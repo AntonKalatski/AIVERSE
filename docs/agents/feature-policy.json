@@ -174,7 +174,7 @@
     "secret-state-transport": {"requires": [], "roadmap": {"system": "gameplay", "id": "secret-state-transport"}, "api_paths": ["libraries/include/aiverselib/mechanics/SecretState.h"]},
     "gameplay-lua-to-cpp": {"requires": [], "roadmap": {"system": "gameplay", "id": "gameplay-lua-to-cpp"}, "api_paths": ["engine/game/GameCore.h", "engine/game/Native.h", "engine/game/Script.h"]},
     "a05s-30fps": {"requires": [], "roadmap": {"system": "render", "id": "a05s-30fps"}, "api_paths": ["engine/render/NereidMobileLite.h"]},
-    "anatomy-damage": {"requires": [], "roadmap": {"system": "gameplay", "id": "anatomy-damage"}, "api_paths": ["libraries/include/aiverselib/mechanics/anatomy/Anatomy.h"]}
+    "anatomy-damage": {"requires": [], "roadmap": {"system": "gameplay", "id": "anatomy-damage"}, "api_paths": ["libraries/include/aiverselib/mechanics/anatomy/Anatomy.h", "libraries/include/aiverselib/mechanics/anatomy/AnatomyEcs.h"]}
   },
   "claims": []
 }

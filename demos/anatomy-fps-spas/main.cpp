@@ -59,8 +59,11 @@ public:
     }
 
     void onEvent(const platform::Event& event) {
-        const bool uiWants = uiReady_ && !input_.gameplayActive() && ui_.handleEvent(event);
-        input_.onPlatformEvent(event, uiWants);
+        const bool uiActive = uiReady_ && !input_.gameplayActive();
+        const bool uiHandled = uiActive && ui_.handleEvent(event);
+        const bool capturePointer = uiHandled || (uiActive && ui_.wantsMouse());
+        const bool captureKeyboard = uiHandled || (uiActive && ui_.wantsKeyboard());
+        input_.onPlatformEvent(event, capturePointer, captureKeyboard);
     }
 
     void frame(gfx::Device& device, double dtSec) {
@@ -94,7 +97,7 @@ public:
                 std::cout << "[anatomy-fps-spas] smoke PASS: enemies=" << enemies_.size()
                           << " hits=" << smokeTotalHits_
                           << " severCount=" << smokeTotalSevered_
-                          << " fragments=" << fragments_.size()
+                          << " peakFragments=" << smokePeakFragments_
                           << " particles=" << particles_.size() << "\n";
                 platform::requestQuit();
                 return;
@@ -237,26 +240,15 @@ private:
     }
 
     void resetEnemiesOnly() {
-        if (device_) {
-            (void)device_->waitForResourceIdle();
-        }
         fragments_.clear();
         particles_.clear();
         const render::float3 positions[5] = {
             {-3.4f, 0.0f, 4.2f}, {-1.3f, 0.0f, 5.8f}, {0.8f, 0.0f, 3.6f},
             {2.9f, 0.0f, 6.4f}, {0.0f, 0.0f, 9.2f}
         };
-        const float heights[5] = {1.74f, 1.78f, 1.70f, 1.82f, 1.76f};
         for (std::size_t i = 0; i < enemies_.size(); ++i) {
-            enemies_[i]->shutdown(*device_);
-            vivid::HumanDNA dna;
-            dna.anatomy.heightMeters = heights[i % 5];
-            const vivid::HumanFigureOutfit outfit{
-                {0.18f + 0.03f * float(i), 0.20f, 0.24f - 0.02f * float(i)},
-                {0.09f, 0.10f, 0.11f}, {0.04f, 0.04f, 0.04f}
-            };
-            (void)enemies_[i]->init(*device_, activeProfile(), dna, outfit,
-                                    positions[i % 5], 3.14159265f, 200 + i * 31 + simTick_);
+            enemies_[i]->resetForNewWave(
+                activeProfile(), positions[i % 5], 3.14159265f, 200 + i * 31 + simTick_);
         }
     }
 
@@ -296,13 +288,27 @@ private:
         const int pelletCount = isSlug ? 1 : 9;
         const float spreadAngle = isSlug ? 0.0f : 0.062f;
         const int32_t pelletPower = isSlug ? 950 : 210;
-        const uint32_t penetrations = isSlug ? 2u : 1u;
+        const uint32_t penetrations = 2u;
 
         int totalZonesHit = 0;
         int totalFractures = 0;
         int totalSevered = 0;
         int totalGibs = 0;
         std::string hitZoneNames;
+        std::string exposedLayerLabel;
+
+        auto layerKindName = [](AnatomyLayerKind k) -> const char* {
+            switch (k) {
+                case AnatomyLayerKind::Armor: return "Armor";
+                case AnatomyLayerKind::Skin: return "Skin";
+                case AnatomyLayerKind::Flesh: return "Flesh";
+                case AnatomyLayerKind::Bone: return "Bone";
+                case AnatomyLayerKind::Internal: return "Internal";
+                case AnatomyLayerKind::Shell: return "Shell";
+                case AnatomyLayerKind::Mechanical: return "Mech";
+            }
+            return "Tissue";
+        };
 
         for (auto& enemy : enemies_) {
             const CombatPose enemyPose = enemy->combatPose();
@@ -364,9 +370,13 @@ private:
                 continue;
             }
             enemy->applyAnatomyOutcome(activeProfile(), *res, fragments_, particles_, shotRng_);
+            smokePeakFragments_ = std::max<std::size_t>(smokePeakFragments_, fragments_.size());
 
             totalZonesHit += static_cast<int>(enemyHits.size());
             totalFractures += static_cast<int>(res->fractures.size());
+            if (!res->surfaceCues.empty()) {
+                exposedLayerLabel = layerKindName(res->surfaceCues.back().exposedKind);
+            }
             for (const auto& f : res->severedFragments) {
                 if (f.isGib) ++totalGibs;
                 else ++totalSevered;
@@ -388,6 +398,7 @@ private:
             lastHitSummary_ = std::string(isSlug ? "Slug" : "Buckshot") +
                 " | hits=" + std::to_string(totalZonesHit) +
                 " [" + hitZoneNames + "]" +
+                (exposedLayerLabel.empty() ? "" : (" | layer=" + exposedLayerLabel)) +
                 " | frac=" + std::to_string(totalFractures) +
                 " | sev=" + std::to_string(totalSevered) +
                 " | gibs=" + std::to_string(totalGibs);
@@ -507,9 +518,10 @@ private:
             ImGui::Separator();
             for (std::size_t i = 0; i < enemies_.size(); ++i) {
                 const auto& e = enemies_[i];
-                ImGui::Text("Enemy #%zu: %s | Move:%d%% | GripL:%d%% | GripR:%d%%",
+                ImGui::Text("Enemy #%zu: %s%s | Move:%d%% | GripL:%d%% | GripR:%d%%",
                             i + 1,
                             e->isDead() ? "DEAD" : (e->isCrawling() ? "CRAWLING" : "ACTIVE"),
+                            e->isDisarmed() ? " [DISARMED]" : "",
                             e->locomotionMilli() / 10,
                             e->gripLMilli() / 10,
                             e->gripRMilli() / 10);
@@ -557,12 +569,14 @@ private:
     uint32_t frameIndex_ = 0;
     int smokeTotalHits_ = 0;
     int smokeTotalSevered_ = 0;
+    std::size_t smokePeakFragments_ = 0;
     bool initOk_ = false;
     Random shotRng_{2026};
     std::string lastHitSummary_ = "Aim at limbs/head and fire (LMB Buckshot, RMB Slug)";
 
 public:
     int smokeTotalHits() const noexcept { return smokeTotalHits_; }
+    int smokeTotalSevered() const noexcept { return smokeTotalSevered_; }
 };
 
 std::string resolvePresetsDirectory(int argc, char** argv) {
@@ -617,8 +631,9 @@ int aiverseMain(int argc, char** argv) {
     if (!app.initOk()) {
         return 1;
     }
-    if (app.smokeMode && app.smokeTotalHits() <= 0) {
-        std::cerr << "[anatomy-fps-spas] smoke FAIL: aimed SPAS-12 shots registered 0 hits\n";
+    if (app.smokeMode && (app.smokeTotalHits() <= 0 || app.smokeTotalSevered() <= 0)) {
+        std::cerr << "[anatomy-fps-spas] smoke FAIL: hits=" << app.smokeTotalHits()
+                  << " severed=" << app.smokeTotalSevered() << "\n";
         return 2;
     }
     return rc;

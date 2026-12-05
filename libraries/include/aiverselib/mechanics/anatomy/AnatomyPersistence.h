@@ -156,4 +156,20 @@ inline uint64_t anatomyHash(const AnatomyProfileDef& profile, const AnatomyBodyS
     return AnatomySerializer::hash(profile, state);
 }
 
+template <class NativeState>
+inline bool storeAnatomy(NativeState& nativeState,
+                         const std::string& key,
+                         const AnatomyProfileDef& profile,
+                         const AnatomyBodyState& state) {
+    return AnatomySerializer::store(nativeState, key, profile, state);
+}
+
+template <class NativeState>
+inline bool restoreAnatomy(const NativeState& nativeState,
+                           const std::string& key,
+                           const AnatomyProfileDef& profile,
+                           AnatomyBodyState& state) {
+    return AnatomySerializer::restore(nativeState, key, profile, state);
+}
+
 } // namespace aiverse::lib::mechanics

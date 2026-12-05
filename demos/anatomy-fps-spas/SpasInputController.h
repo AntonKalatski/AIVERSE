@@ -27,10 +27,12 @@ public:
         setupActionsAndContext();
     }
 
-    void onPlatformEvent(const platform::Event& event, bool uiCapturedPointer) {
+    void onPlatformEvent(const platform::Event& event,
+                         bool uiCapturedPointer,
+                         bool uiCapturedKeyboard) {
         if (event.type == platform::EventType::FocusLost) {
             setGameplayActive(false);
-            flow_.cancelAll();
+            adapter_.focusLost();
             return;
         }
         if (uiCapturedPointer &&
@@ -39,6 +41,12 @@ public:
              event.type == platform::EventType::MouseMove ||
              event.type == platform::EventType::MouseWheel)) {
             adapter_.cancelPointer();
+            return;
+        }
+        if (uiCapturedKeyboard &&
+            (event.type == platform::EventType::KeyDown ||
+             event.type == platform::EventType::KeyUp)) {
+            adapter_.cancelKeyboard();
             return;
         }
         adapter_.onEvent(event);

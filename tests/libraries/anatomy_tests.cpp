@@ -80,6 +80,7 @@ AnatomyProfileDef buildTestFleshProfile() {
     upperArm.stumpCapId = 103;
     upperArm.severable = true;
     upperArm.gibable = true;
+    upperArm.severIntegrityThresholdMilli = 50;
     upperArm.localBoneAxis = {Fixed{}, 1_fx, Fixed{}};
     upperArm.cutAngleCosMaxMilli = 450;
     upperArm.severAngleBonusMilli = 600;
@@ -174,11 +175,17 @@ void testValidationAndCycles() {
     cyclic.id = 1;
     cyclic.version = 1;
     AnatomyZoneDef z1;
-    z1.id = 1; z1.parentId = 2; z1.layers = {AnatomyLayerFactory::makeSingleZone(1, 100)};
+    z1.id = 1;
+    z1.parentId = 2;
+    z1.layers = {AnatomyLayerFactory::makeSingleZone(1, 100)};
     AnatomyZoneDef z2;
-    z2.id = 2; z2.parentId = 1; z2.layers = {AnatomyLayerFactory::makeSingleZone(1, 100)};
+    z2.id = 2;
+    z2.parentId = 1;
+    z2.layers = {AnatomyLayerFactory::makeSingleZone(1, 100)};
     AnatomyZoneDef z3;
-    z3.id = 3; z3.parentId = 0; z3.layers = {AnatomyLayerFactory::makeSingleZone(1, 100)};
+    z3.id = 3;
+    z3.parentId = 0;
+    z3.layers = {AnatomyLayerFactory::makeSingleZone(1, 100)};
     cyclic.zones[1] = z1;
     cyclic.zones[2] = z2;
     cyclic.zones[3] = z3;
@@ -186,6 +193,21 @@ void testValidationAndCycles() {
     std::string err;
     AIVERSE_TEST_CHECK(!AnatomyProfileValidator::validate(cyclic, &err));
     AIVERSE_TEST_CHECK(err.find("cycle") != std::string::npos);
+
+    // Duplicate disarmSlotIds rejected.
+    AnatomyProfileDef dupDisarm;
+    dupDisarm.id = 3;
+    dupDisarm.version = 1;
+    dupDisarm.rules.disarmSlotIds = {2, 2};
+    dupDisarm.zones[3] = z3;
+    AIVERSE_TEST_CHECK(!AnatomyProfileValidator::validate(dupDisarm, &err));
+    AIVERSE_TEST_CHECK(err.find("duplicate") != std::string::npos);
+
+    // Duplicate zone id added to builder rejected instead of silently overwriting.
+    AnatomyProfileBuilder dupBuilder;
+    dupBuilder.withId(4, 1).addZone(z3).addZone(z3);
+    AIVERSE_TEST_CHECK(!dupBuilder.build(&err).has_value());
+    AIVERSE_TEST_CHECK(err.find("duplicate") != std::string::npos);
 
     // Missing parent.
     AnatomyProfileDef broken = cyclic;
@@ -270,7 +292,7 @@ void testCutAngleBonusAndCascadingSever() {
     // State A: glancing Slash parallel to bone axis (0, 1, 0) -> no cross-cut bonus.
     auto stateParallel = *makeAnatomyBodyState(profile, 7);
     const AnatomyHitInput parallelSlash{
-        3, AnatomyDamageType::Slash, 360,
+        3, AnatomyDamageType::Slash, 315,
         {policyMilli(240), policyMilli(1250), Fixed{}},
         {Fixed{}, 1_fx, Fixed{}}, {1_fx, Fixed{}, Fixed{}}, 1000, 300
     };
@@ -282,7 +304,7 @@ void testCutAngleBonusAndCascadingSever() {
     // State B: perpendicular Slash across bone axis (1, 0, 0) -> triggers cross-cut sever bonus!
     auto statePerp = *makeAnatomyBodyState(profile, 7);
     const AnatomyHitInput perpSlash{
-        3, AnatomyDamageType::Slash, 360,
+        3, AnatomyDamageType::Slash, 315,
         {policyMilli(240), policyMilli(1250), Fixed{}},
         {1_fx, Fixed{}, Fixed{}}, {Fixed{}, 1_fx, Fixed{}}, 1000, 300
     };
@@ -457,12 +479,17 @@ void testPersistenceCorruptionAndGoldenHash() {
     AIVERSE_TEST_CHECK(loaded == state);
     AIVERSE_TEST_CHECK(anatomyHash(profile, loaded) == expectedHash);
 
-    // NativeState store/restore roundtrip.
+    // NativeState store/restore roundtrip (both class methods and free-function wrappers).
     FakeNativeState nativeState;
     AIVERSE_TEST_CHECK(AnatomySerializer::store(nativeState, "anat.hero", profile, state));
     AnatomyBodyState fromNative;
     AIVERSE_TEST_CHECK(AnatomySerializer::restore(nativeState, "anat.hero", profile, fromNative));
     AIVERSE_TEST_CHECK(fromNative == state);
+
+    AIVERSE_TEST_CHECK(storeAnatomy(nativeState, "anat.free", profile, state));
+    AnatomyBodyState fromFree;
+    AIVERSE_TEST_CHECK(restoreAnatomy(nativeState, "anat.free", profile, fromFree));
+    AIVERSE_TEST_CHECK(fromFree == state);
 
     // Reject truncated, trailing, wrong kind, wrong version without touching destination.
     const AnatomyBodyState sentinel = loaded;
@@ -508,6 +535,17 @@ void testJsonPresetsAndErrorDiagnostics(const std::string& presetsDir) {
                                 std::span<const AnatomyRepairCommand>(&reattach, 1));
     AIVERSE_TEST_CHECK(m2.has_value() && mechState.zones.at(3).isAlive());
 
+    // Step humanoid_sof.json directly and verify losing hand_l disarms grip_left.
+    auto sofState = *makeAnatomyBodyState(sof, 55);
+    const AnatomyHitInput blowHand{7, AnatomyDamageType::Ballistic, 300, {}, {Fixed{}, Fixed{}, 1_fx}};
+    const auto sofRes = stepAnatomy(sof, sofState, 1, std::span<const AnatomyHitInput>(&blowHand, 1));
+    AIVERSE_TEST_CHECK(sofRes.has_value());
+    AIVERSE_TEST_CHECK(!sofState.zones.at(7).isAlive());
+    AIVERSE_TEST_CHECK(sofRes->capabilities.slotsMilli.at(2) <= sof.rules.disarmThresholdMilli);
+    AIVERSE_TEST_CHECK(std::find(sofRes->capabilities.disarmedSlots.begin(),
+                                 sofRes->capabilities.disarmedSlots.end(), 2) !=
+                       sofRes->capabilities.disarmedSlots.end());
+
     // Negative JSON error path checks.
     auto expectJsonError = [](const std::string& jsonText, const std::string& expectedSubstr) {
         bool threw = false;
@@ -524,9 +562,18 @@ void testJsonPresetsAndErrorDiagnostics(const std::string& presetsDir) {
     // Unknown top-level key.
     expectJsonError(R"({"id":1,"bogus":true,"zones":[{"id":1,"layers":[{"id":1,"kind":"bone","maxIntegrity":100}]}]})",
                     "anatomy.bogus");
-    // Fractional integer rejected.
+    // Fractional integers rejected everywhere (massMilli, disarmSlotIds, damageMultMilli, passThroughMilli).
     expectJsonError(R"({"id":1,"zones":[{"id":1,"massMilli":12.5,"layers":[{"id":1,"kind":"bone","maxIntegrity":100}]}]})",
                     "anatomy.zones[0].massMilli");
+    expectJsonError(R"({"id":1,"rules":{"disarmSlotIds":[2.5]},"zones":[{"id":1,"layers":[{"id":1,"kind":"bone","maxIntegrity":100}]}]})",
+                    "anatomy.rules.disarmSlotIds[0]");
+    expectJsonError(R"({"id":1,"zones":[{"id":1,"layers":[{"id":1,"kind":"skin","maxIntegrity":100,"damageMultMilli":{"slash":1200.5}}]}]})",
+                    "anatomy.zones[0].layers[0].damageMultMilli.slash");
+    expectJsonError(R"({"id":1,"zones":[{"id":1,"layers":[{"id":1,"kind":"skin","maxIntegrity":100,"passThroughMilli":{"blunt":1e2}}]}]})",
+                    "anatomy.zones[0].layers[0].passThroughMilli.blunt");
+    // Extraneous shape key rejected for sphere.
+    expectJsonError(R"({"id":1,"zones":[{"id":1,"shape":{"kind":"sphere","aMilli":[0,0,0],"radiusMilli":100,"halfMilli":[10,10,10]},"layers":[{"id":1,"kind":"bone","maxIntegrity":100}]}]})",
+                    "anatomy.zones[0].shape.halfMilli");
     // Unknown damage type.
     expectJsonError(R"({"id":1,"zones":[{"id":1,"layers":[{"id":1,"kind":"skin","maxIntegrity":100,"damageMultMilli":{"plasma":500}}]}]})",
                     "anatomy.zones[0].layers[0].damageMultMilli.plasma");
@@ -535,24 +582,273 @@ void testJsonPresetsAndErrorDiagnostics(const std::string& presetsDir) {
                     "cycle");
 }
 
+void testReviewRegressionsAndEdgeCases() {
+    // 1. Armor-only vital severable zone must NOT instant-sever or instant-die on 1 HP hit.
+    {
+        AnatomyZoneDef shieldCore;
+        shieldCore.id = 1;
+        shieldCore.parentId = 0;
+        shieldCore.vital = true;
+        shieldCore.severable = true;
+        shieldCore.layers = {AnatomyLayerFactory::makeArmor(1, 500)};
+        const auto prof = AnatomyProfileBuilder().withId(701, 1).addZone(shieldCore).build();
+        AIVERSE_TEST_CHECK(prof.has_value());
+        auto st = *makeAnatomyBodyState(*prof, 1);
+        const AnatomyHitInput chip{1, AnatomyDamageType::Ballistic, 10, {}, {Fixed{}, Fixed{}, 1_fx}};
+        const auto res = stepAnatomy(*prof, st, 1, std::span<const AnatomyHitInput>(&chip, 1));
+        AIVERSE_TEST_CHECK(res.has_value());
+        AIVERSE_TEST_CHECK(!res->fatal && !st.dead && st.zones.at(1).isAlive());
+        // makeArmor has Ballistic mult=1000, passThrough=200: 8 direct applied -> 492 remaining.
+        AIVERSE_TEST_CHECK(st.zones.at(1).layerIntegrity[0] == 492);
+    }
+
+    // 2. Immune layer blocks damage completely: zero stagger, no cross-cut sever through intact armor.
+    {
+        AnatomyLayerDef immuneArmor;
+        immuneArmor.id = 1;
+        immuneArmor.kind = AnatomyLayerKind::Armor;
+        immuneArmor.maxIntegrity = 500;
+        immuneArmor.setResponse(AnatomyDamageType::Slash, 0, 0);
+
+        AnatomyZoneDef z;
+        z.id = 1;
+        z.parentId = 0;
+        z.severable = true;
+        z.severIntegrityThresholdMilli = 300;
+        z.layers = {immuneArmor, AnatomyLayerFactory::makeBone(2, 500)};
+
+        AnatomyCapabilityRules rules;
+        rules.staggerTraumaThresholdMilli = 100;
+        const auto prof = AnatomyProfileBuilder()
+            .withId(702, 1)
+            .withCapabilityRules(rules)
+            .addZone(z)
+            .build();
+        AIVERSE_TEST_CHECK(prof.has_value());
+        auto st = *makeAnatomyBodyState(*prof, 2);
+        // Pre-damage internal bone below sever threshold while armor stays intact.
+        st.zones.at(1).layerIntegrity[1] = 40;
+        const AnatomyHitInput immuneSlash{
+            1, AnatomyDamageType::Slash, 600, {}, {1_fx, Fixed{}, Fixed{}}, {Fixed{}, 1_fx, Fixed{}}, 1000, 500};
+        const auto res = stepAnatomy(*prof, st, 1, std::span<const AnatomyHitInput>(&immuneSlash, 1));
+        AIVERSE_TEST_CHECK(res.has_value());
+        AIVERSE_TEST_CHECK(st.zones.at(1).isAlive());
+        AIVERSE_TEST_CHECK(!res->capabilities.staggered);
+        AIVERSE_TEST_CHECK(res->totalBodyDamage == 0);
+    }
+
+    // 3. Non-Slash severIntegrityThresholdMilli & fractured +15% sever vulnerability + stagger check.
+    {
+        AnatomyZoneDef arm;
+        arm.id = 1;
+        arm.parentId = 0;
+        arm.severable = true;
+        arm.gibable = false; // Verify gibable=false overkill falls back to clean sever.
+        arm.fractureBoneRatioMilli = 400;
+        arm.severIntegrityThresholdMilli = 100; // 10% base, +15% = 25% when fractured.
+        arm.layers = {AnatomyLayerFactory::makeSingleZone(1, 1000)};
+
+        AnatomyCapabilityRules rules;
+        rules.staggerTraumaThresholdMilli = 350;
+        const auto prof = AnatomyProfileBuilder()
+            .withId(703, 1)
+            .withCapabilityRules(rules)
+            .addZone(arm)
+            .build();
+        AIVERSE_TEST_CHECK(prof.has_value());
+        auto st = *makeAnatomyBodyState(*prof, 3);
+
+        // Pierce hit below stagger threshold: no stagger, no fracture.
+        const AnatomyHitInput pierce{1, AnatomyDamageType::Pierce, 200, {}, {Fixed{}, Fixed{}, 1_fx}};
+        const auto r1 = stepAnatomy(*prof, st, 1, std::span<const AnatomyHitInput>(&pierce, 1));
+        AIVERSE_TEST_CHECK(r1.has_value() && !r1->capabilities.staggered && !st.zones.at(1).fractured);
+
+        // Thermal hit >= stagger threshold fractures bone (remaining 300/1000 <= 40%).
+        const AnatomyHitInput thermal{1, AnatomyDamageType::Thermal, 500, {}, {Fixed{}, Fixed{}, 1_fx}};
+        const auto r2 = stepAnatomy(*prof, st, 2, std::span<const AnatomyHitInput>(&thermal, 1));
+        AIVERSE_TEST_CHECK(r2.has_value() && r2->capabilities.staggered && st.zones.at(1).fractured);
+        AIVERSE_TEST_CHECK(st.zones.at(1).isAlive());
+
+        // Ballistic hit leaves 220/1000 (<= 25% fractured sever threshold, > 10% base): must clean sever!
+        const AnatomyHitInput ball{1, AnatomyDamageType::Ballistic, 80, {}, {Fixed{}, Fixed{}, 1_fx}};
+        const auto r3 = stepAnatomy(*prof, st, 3, std::span<const AnatomyHitInput>(&ball, 1));
+        AIVERSE_TEST_CHECK(r3.has_value() && !st.zones.at(1).isAlive());
+        AIVERSE_TEST_CHECK(r3->severedFragments.size() == 1 && !r3->severedFragments[0].isGib);
+
+        // Verify gibable=false with massive overkill still performs clean sever, not gib.
+        auto stOver = *makeAnatomyBodyState(*prof, 4);
+        const AnatomyHitInput huge{1, AnatomyDamageType::Explosive, 5000, {}, {Fixed{}, Fixed{}, 1_fx}};
+        const auto rOver = stepAnatomy(*prof, stOver, 1, std::span<const AnatomyHitInput>(&huge, 1));
+        AIVERSE_TEST_CHECK(rOver.has_value() && !stOver.zones.at(1).isAlive() && !stOver.zones.at(1).gibbed);
+        AIVERSE_TEST_CHECK(rOver->severedFragments.size() == 1 && !rOver->severedFragments[0].isGib);
+    }
+
+    // 4. Non-severable vital parent blocks detach (children remain attached) but triggers fatal,
+    //    plus orphan child reattach rejection & repairable=false / layer-kind isolation / layerIndex=-1.
+    {
+        AnatomyZoneDef root;
+        root.id = 1;
+        root.parentId = 0;
+        root.vital = true;
+        root.severable = false;
+        root.gibable = false;
+        AnatomyLayerDef nonRepArmor = AnatomyLayerFactory::makeArmor(1, 200);
+        nonRepArmor.repairable = false;
+        root.layers = {nonRepArmor, AnatomyLayerFactory::makeFlesh(2, 400)};
+
+        AnatomyZoneDef child;
+        child.id = 2;
+        child.parentId = 1;
+        child.severable = true;
+        child.gibable = true;
+        child.regrowable = true;
+        child.gibOverkillMultiplierMilli = 1500;
+        child.layers = {AnatomyLayerFactory::makeBone(1, 200)};
+
+        AnatomyZoneDef grandChild;
+        grandChild.id = 3;
+        grandChild.parentId = 2;
+        grandChild.severable = true;
+        grandChild.regrowable = true;
+        grandChild.layers = {AnatomyLayerFactory::makeBone(1, 150)};
+
+        const auto prof = AnatomyProfileBuilder()
+            .withId(704, 1)
+            .addZone(root)
+            .addZone(child)
+            .addZone(grandChild)
+            .build();
+        AIVERSE_TEST_CHECK(prof.has_value());
+        auto st = *makeAnatomyBodyState(*prof, 5);
+
+        // Gibbing parent zone 2 with alive child 3 must cascade clean sever to child 3!
+        const AnatomyHitInput gibParent{2, AnatomyDamageType::Explosive, 1000, {}, {1_fx, Fixed{}, Fixed{}}};
+        const auto rGib = stepAnatomy(*prof, st, 1, std::span<const AnatomyHitInput>(&gibParent, 1));
+        AIVERSE_TEST_CHECK(rGib.has_value());
+        AIVERSE_TEST_CHECK(st.zones.at(2).gibbed && st.zones.at(3).detached && !st.zones.at(3).gibbed);
+
+        // Orphan grandchild 3 cannot reattach while parent 2 is detached.
+        const AnatomyRepairCommand orphanReattach{AnatomyRepairKind::ReattachZone, 3, -1, 0};
+        const auto rOrphan = stepAnatomy(*prof, st, 2, {},
+                                         std::span<const AnatomyRepairCommand>(&orphanReattach, 1));
+        AIVERSE_TEST_CHECK(rOrphan.has_value() && rOrphan->rejectedRepairs.size() == 1);
+        AIVERSE_TEST_CHECK(!st.zones.at(3).isAlive());
+
+        // Damage non-severable vital root 1 to 0 -> fatal, but stays alive/attached (children unaffected).
+        const AnatomyHitInput hitRoot{1, AnatomyDamageType::Ballistic, 1200, {}, {Fixed{}, Fixed{}, 1_fx}};
+        const auto rRoot = stepAnatomy(*prof, st, 3, std::span<const AnatomyHitInput>(&hitRoot, 1));
+        AIVERSE_TEST_CHECK(rRoot.has_value() && rRoot->fatal && st.dead);
+        AIVERSE_TEST_CHECK(st.zones.at(1).isAlive()); // non-severable root does not detach.
+
+        // repairable=false armor rejected; HealLayer(layerIndex=-1) restores flesh but NOT armor.
+        const AnatomyRepairCommand repArmor{AnatomyRepairKind::RepairArmor, 1, -1, 100};
+        const AnatomyRepairCommand healFlesh{AnatomyRepairKind::HealLayer, 1, -1, 150};
+        const std::array<AnatomyRepairCommand, 2> reps{repArmor, healFlesh};
+        const auto rRep = stepAnatomy(*prof, st, 4, {}, reps);
+        AIVERSE_TEST_CHECK(rRep.has_value());
+        AIVERSE_TEST_CHECK(rRep->rejectedRepairs.size() == 1 && rRep->repairedZones.size() == 1);
+        AIVERSE_TEST_CHECK(st.zones.at(1).layerIntegrity[0] == 0);
+        AIVERSE_TEST_CHECK(st.zones.at(1).layerIntegrity[1] == 150);
+    }
+
+    // 5. AnatomyWoundsBridge cut (Armor/Mechanical skip) and fracture (deduped against sever).
+    {
+        AnatomyZoneDef z;
+        z.id = 1;
+        z.parentId = 0;
+        z.severable = false;
+        z.fractureBoneRatioMilli = 500;
+        z.cutWoundType = 11;
+        z.fractureWoundType = 12;
+        z.severWoundType = 13;
+        z.layers = {AnatomyLayerFactory::makeArmor(1, 200),
+                    AnatomyLayerFactory::makeFlesh(2, 200),
+                    AnatomyLayerFactory::makeBone(3, 200)};
+        const auto prof = AnatomyProfileBuilder().withId(705, 1).addZone(z).build();
+        AIVERSE_TEST_CHECK(prof.has_value());
+        auto st = *makeAnatomyBodyState(*prof, 6);
+
+        // Armor-only chip emits NO cut wound.
+        const AnatomyHitInput armorHit{1, AnatomyDamageType::Slash, 100, {}, {1_fx, Fixed{}, Fixed{}}};
+        const auto rArmor = stepAnatomy(*prof, st, 1, std::span<const AnatomyHitInput>(&armorHit, 1));
+        AIVERSE_TEST_CHECK(rArmor.has_value());
+        AIVERSE_TEST_CHECK(AnatomyWoundsBridge::buildRequests(*prof, 9, *rArmor).empty());
+
+        // Heavy hit exposes Flesh + fractures Bone -> emits both cut (11) and fracture (12).
+        const AnatomyHitInput deepHit{1, AnatomyDamageType::Ballistic, 500, {}, {Fixed{}, Fixed{}, 1_fx}};
+        const auto rDeep = stepAnatomy(*prof, st, 2, std::span<const AnatomyHitInput>(&deepHit, 1));
+        AIVERSE_TEST_CHECK(rDeep.has_value() && !rDeep->fractures.empty());
+        const auto wDeep = AnatomyWoundsBridge::buildRequests(*prof, 9, *rDeep);
+        bool hasCut = false;
+        bool hasFrac = false;
+        for (const auto& w : wDeep) {
+            if (w.type == 11) hasCut = true;
+            if (w.type == 12) hasFrac = true;
+        }
+        AIVERSE_TEST_CHECK(hasCut && hasFrac);
+    }
+
+    // 6. AnatomyHitResolver: Sphere ray, rotated CombatPose (yaw = 0.25 turn), blast detached-skip, invalid bounds.
+    {
+        const auto prof = buildTestFleshProfile();
+        auto st = *makeAnatomyBodyState(prof, 7);
+        // Rotate 90 degrees (+0.25 turn): local +X arm (zone 3) rotates to -Z or +Z depending on rotateYaw.
+        const CombatPose rotatedPose{{Fixed{}, Fixed{}, Fixed{}}, Fixed::fromRatio(1, 4)};
+        const CombatShape headWorld = toWorld(prof.zones.at(2).localShape, rotatedPose);
+        const auto headHits = AnatomyHitResolver::resolveRayHits(
+            prof, st, rotatedPose,
+            headWorld.a + Vec3{Fixed{}, Fixed{}, -2_fx},
+            headWorld.a + Vec3{Fixed{}, Fixed{}, 2_fx},
+            AnatomyDamageType::Ballistic, 250, 2);
+        AIVERSE_TEST_CHECK(headHits.has_value() && !headHits->empty() && headHits->at(0).zoneId == 2);
+
+        // Invalid power / impulse bounds rejected cleanly.
+        AIVERSE_TEST_CHECK(!AnatomyHitResolver::resolveRayHits(
+            prof, st, rotatedPose,
+            Vec3{Fixed{}, 1_fx, -2_fx}, Vec3{Fixed{}, 1_fx, 2_fx},
+            AnatomyDamageType::Ballistic, kAnatomyMaxLayerIntegrity + 1).has_value());
+        AIVERSE_TEST_CHECK(!AnatomyHitResolver::resolveBlastHits(
+            prof, st, rotatedPose,
+            Vec3{Fixed{}, 1_fx, Fixed{}}, 2_fx,
+            AnatomyDamageType::Explosive, 500, 100001).has_value());
+
+        // Detach zone 2 (head) and verify blast skips detached zone 2.
+        st.zones.at(2).detached = true;
+        const auto blastRes = AnatomyHitResolver::resolveBlastHits(
+            prof, st, CombatPose{},
+            Vec3{Fixed{}, policyMilli(1650), Fixed{}}, 1_fx,
+            AnatomyDamageType::Explosive, 500);
+        AIVERSE_TEST_CHECK(blastRes.has_value());
+        for (const auto& bh : *blastRes) {
+            AIVERSE_TEST_CHECK(bh.zoneId != 2);
+        }
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
-    const std::string presetsDir = (argc > 1 && argv[1] && argv[1][0] != '\0')
-        ? std::string(argv[1])
-        : std::string("examples/libraries/mechanics/anatomy");
+    try {
+        const std::string presetsDir = (argc > 1 && argv[1] && argv[1][0] != '\0')
+            ? std::string(argv[1])
+            : std::string("examples/libraries/mechanics/anatomy");
 
-    testValidationAndCycles();
-    testInvalidInputAndTicksPreserveState();
-    testLayeredFleshBluntFractureAndAcidDot();
-    testCutAngleBonusAndCascadingSever();
-    testGibbingFatalAndFragmentBudget();
-    testRayPenetrationBlastAndDetachedSkip();
-    testRepairHealingAndReattach();
-    testWoundsDiseaseBridgeIntegration();
-    testPersistenceCorruptionAndGoldenHash();
-    testJsonPresetsAndErrorDiagnostics(presetsDir);
+        testValidationAndCycles();
+        testInvalidInputAndTicksPreserveState();
+        testLayeredFleshBluntFractureAndAcidDot();
+        testCutAngleBonusAndCascadingSever();
+        testGibbingFatalAndFragmentBudget();
+        testRayPenetrationBlastAndDetachedSkip();
+        testRepairHealingAndReattach();
+        testWoundsDiseaseBridgeIntegration();
+        testPersistenceCorruptionAndGoldenHash();
+        testJsonPresetsAndErrorDiagnostics(presetsDir);
+        testReviewRegressionsAndEdgeCases();
 
-    std::cout << "anatomy_tests: ALL PASSED\n";
-    return 0;
+        std::cout << "anatomy_tests: ALL PASSED\n";
+        return 0;
+    } catch (const std::exception& ex) {
+        std::cerr << ex.what() << "\n";
+        return 1;
+    }
 }

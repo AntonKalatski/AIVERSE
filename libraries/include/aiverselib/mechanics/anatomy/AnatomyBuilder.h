@@ -122,7 +122,7 @@ public:
             return false;
         }
 
-        int rootCount = 0;
+        std::size_t rootCount = 0;
         for (const auto& [key, zone] : profile.zones) {
             if (key != zone.id) {
                 return fail(error, "zone map key must match zone.id");
@@ -241,9 +241,13 @@ private:
         if (rules.disarmSlotIds.size() > kAnatomyMaxCapabilitySlots) {
             return fail(error, "too many disarmSlotIds");
         }
+        std::set<int32_t> seenDisarmSlots;
         for (int32_t slot : rules.disarmSlotIds) {
             if (slot <= 0) {
                 return fail(error, "disarmSlotIds must be positive");
+            }
+            if (!seenDisarmSlots.insert(slot).second) {
+                return fail(error, "duplicate slot id in disarmSlotIds");
             }
         }
         return true;
@@ -378,11 +382,21 @@ public:
 
     AnatomyProfileBuilder& addZone(AnatomyZoneDef zone) {
         const int64_t zoneId = zone.id;
-        profile_.zones[zoneId] = std::move(zone);
+        if (profile_.zones.contains(zoneId)) {
+            hasDuplicateZoneId_ = true;
+            return *this;
+        }
+        profile_.zones.emplace(zoneId, std::move(zone));
         return *this;
     }
 
     std::optional<AnatomyProfileDef> build(std::string* error = nullptr) const {
+        if (hasDuplicateZoneId_) {
+            if (error) {
+                *error = "duplicate zone id added to AnatomyProfileBuilder";
+            }
+            return std::nullopt;
+        }
         if (!AnatomyProfileValidator::validate(profile_, error)) {
             return std::nullopt;
         }
@@ -391,6 +405,7 @@ public:
 
 private:
     AnatomyProfileDef profile_;
+    bool hasDuplicateZoneId_ = false;
 };
 
 // Constructs a fresh deterministic runtime state from a validated profile and seed.

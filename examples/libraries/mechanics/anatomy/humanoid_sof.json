@@ -59,7 +59,7 @@
       "localBoneAxisMilli": [0, 1000, 0], "cutAngleCosMaxMilli": 500, "severAngleBonusMilli": 600,
       "shape": {"kind": "capsule", "aMilli": [250, 1430, 0], "bMilli": [260, 1130, 0], "radiusMilli": 80},
       "layers": [{"id": 1, "kind": "bone", "maxIntegrity": 500, "surfaceCueTag": 3}],
-      "capabilities": [{"slotId": 2, "intactMilli": 300, "fracturedMilli": 100, "severedMilli": 0}],
+      "capabilities": [{"slotId": 2, "intactMilli": 150, "fracturedMilli": 60, "severedMilli": 0}],
       "cutWoundType": 1, "fractureWoundType": 2, "severWoundType": 3
     },
     {
@@ -70,7 +70,7 @@
       "localBoneAxisMilli": [0, 1000, 0], "cutAngleCosMaxMilli": 500, "severAngleBonusMilli": 600,
       "shape": {"kind": "capsule", "aMilli": [260, 1110, 0], "bMilli": [265, 870, 0], "radiusMilli": 68},
       "layers": [{"id": 1, "kind": "bone", "maxIntegrity": 380, "surfaceCueTag": 3}],
-      "capabilities": [{"slotId": 2, "intactMilli": 350, "fracturedMilli": 100, "severedMilli": 0}],
+      "capabilities": [{"slotId": 2, "intactMilli": 200, "fracturedMilli": 80, "severedMilli": 0}],
       "cutWoundType": 1, "fractureWoundType": 2, "severWoundType": 3
     },
     {
@@ -81,7 +81,7 @@
       "localBoneAxisMilli": [0, 1000, 0],
       "shape": {"kind": "sphere", "aMilli": [265, 790, 10], "radiusMilli": 70},
       "layers": [{"id": 1, "kind": "bone", "maxIntegrity": 260, "surfaceCueTag": 3}],
-      "capabilities": [{"slotId": 2, "intactMilli": 350, "fracturedMilli": 50, "severedMilli": 0}],
+      "capabilities": [{"slotId": 2, "intactMilli": 650, "fracturedMilli": 100, "severedMilli": 0}],
       "cutWoundType": 1, "fractureWoundType": 2, "severWoundType": 3
     },
     {
@@ -92,7 +92,7 @@
       "localBoneAxisMilli": [0, 1000, 0], "cutAngleCosMaxMilli": 500, "severAngleBonusMilli": 600,
       "shape": {"kind": "capsule", "aMilli": [-250, 1430, 0], "bMilli": [-260, 1130, 0], "radiusMilli": 80},
       "layers": [{"id": 1, "kind": "bone", "maxIntegrity": 500, "surfaceCueTag": 3}],
-      "capabilities": [{"slotId": 3, "intactMilli": 300, "fracturedMilli": 100, "severedMilli": 0}],
+      "capabilities": [{"slotId": 3, "intactMilli": 150, "fracturedMilli": 60, "severedMilli": 0}],
       "cutWoundType": 1, "fractureWoundType": 2, "severWoundType": 3
     },
     {
@@ -103,7 +103,7 @@
       "localBoneAxisMilli": [0, 1000, 0], "cutAngleCosMaxMilli": 500, "severAngleBonusMilli": 600,
       "shape": {"kind": "capsule", "aMilli": [-260, 1110, 0], "bMilli": [-265, 870, 0], "radiusMilli": 68},
       "layers": [{"id": 1, "kind": "bone", "maxIntegrity": 380, "surfaceCueTag": 3}],
-      "capabilities": [{"slotId": 3, "intactMilli": 350, "fracturedMilli": 100, "severedMilli": 0}],
+      "capabilities": [{"slotId": 3, "intactMilli": 200, "fracturedMilli": 80, "severedMilli": 0}],
       "cutWoundType": 1, "fractureWoundType": 2, "severWoundType": 3
     },
     {
@@ -114,7 +114,7 @@
       "localBoneAxisMilli": [0, 1000, 0],
       "shape": {"kind": "sphere", "aMilli": [-265, 790, 10], "radiusMilli": 70},
       "layers": [{"id": 1, "kind": "bone", "maxIntegrity": 260, "surfaceCueTag": 3}],
-      "capabilities": [{"slotId": 3, "intactMilli": 350, "fracturedMilli": 50, "severedMilli": 0}],
+      "capabilities": [{"slotId": 3, "intactMilli": 650, "fracturedMilli": 100, "severedMilli": 0}],
       "cutWoundType": 1, "fractureWoundType": 2, "severWoundType": 3
     },
     {

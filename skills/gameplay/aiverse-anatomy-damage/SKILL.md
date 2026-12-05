@@ -16,7 +16,7 @@ Use this skill when entities need data-driven body-part hierarchies with tissue 
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyGeometry.h` (`AnatomyHitResolver`: ray penetration, radial blast, cut-angle alignment over `CombatShape`)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPipeline.h` (`AnatomyDamagePipeline`, `IAnatomyLayerDamagePolicy`, `LayeredFleshDamagePolicy`, `IAnatomyOutcomePass`, `AnatomyRepairService`, `stepAnatomy`)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyData.h` (`AnatomyJsonReader`, `readAnatomyProfile`)
-  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPersistence.h` (`AnatomySerializer`, `saveAnatomy`, `loadAnatomy`, `anatomyHash`, `storeAnatomy`, `restoreAnatomy`)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPersistence.h` (`AnatomySerializer::store`/`restore`, `saveAnatomy`, `loadAnatomy`, `anatomyHash`, `storeAnatomy`, `restoreAnatomy`)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyWoundsBridge.h` (`AnatomyWoundsBridge::buildRequests` for `engine/mechanics/WoundsDisease.h`)
 - Optional ECS adapter: `libraries/include/aiverselib/mechanics/anatomy/AnatomyEcs.h` (`AnatomyProfileRegistry`, `AnatomyBodyComponent`, `AnatomyCommandQueue`, `AnatomyTickEventLog`, `AnatomyEcsSystem`)
 - Build selection: CMake target `AIVERSE::lib_anatomy_damage` (links `aiverse_engine`, depends on `combat-actions` and `wounds-disease`); native OBJECT modules call `aiverse_native_use_libraries(target anatomy-damage)`.
@@ -29,6 +29,7 @@ Start from the three validated example profiles under `examples/libraries/mechan
 - `examples/libraries/mechanics/anatomy/humanoid_flesh.json` — multi-layer tissue model (`armor -> skin -> flesh -> bone`) with damage-type multipliers, pass-through trauma, fractures, cross-cut severing and overkill gibs.
 - `examples/libraries/mechanics/anatomy/combat_mech.json` — modular vehicle hierarchy with `regrowable: true` weapon mounts and struts for hangar reattachment.
 - Headless executable example: `examples/libraries/mechanics/anatomy/AnatomyExample.cpp`.
+- Interactive 3D FPS reference demo (opt-in `AIVERSE_BUILD_ANATOMY_FPS_DEMO=ON`): `demos/anatomy-fps-spas/` — binds `AIVERSE::lib_anatomy_damage` to native VIVID 3D human figures (`vivid::generateHumanFigure`) and canonical `InputFlow` (`AIVERSE::InputFlow`).
 
 `AnatomyJsonReader::parse` rejects unknown keys, fractional numbers, invalid enums, out-of-range milli-units and hierarchy cycles with path-qualified `JsonError`.
 
@@ -41,7 +42,8 @@ Start from the three validated example profiles under `examples/libraries/mechan
    - Apply `result.totalBodyDamage` and `result.fatal` to the canonical health owner (`HitPointsComponent` / `DamageQueue`).
    - Drive movement, crawling, knockdown, stagger and weapon drops from `result.capabilities` (`slotsMilli`, `crawling`, `knockedDown`, `staggered`, `disarmedSlots`).
    - Forward `AnatomyWoundsBridge::buildRequests(profile, bodyId, result)` to `stepHealth` in `engine/mechanics/WoundsDisease.h`.
-   - Feed `result.hiddenZoneIds`, `result.stumpCaps`, `result.severedFragments`, `result.retiredFragments` and `result.surfaceCues` to presentation only (VIVID joints, ragdoll fragments, decals, SpectraFX).
+   - Feed `result.hiddenZoneIds`, `result.stumpCaps`, `result.severedFragments`, `result.retiredFragments` and `result.surfaceCues` to presentation only (VIVID joints via `vivid::generateHumanFigure`, ragdoll fragments, decals, SpectraFX).
+   - Route all interactive aiming, firing, camera and UI controls strictly through canonical `InputFlow` (`skills/ui/aiverse-input/SKILL.md`, `AIVERSE::InputFlow` + `platform::InputFlowAdapter`) — never dispatch raw platform or DOM events directly into gameplay or ECS.
 5. **Repairs and prosthetics:** submit `AnatomyRepairCommand` (`HealLayer`, `RepairArmor`, `ReattachZone`). `ReattachZone` succeeds only when `zone.regrowable` is true and the parent zone is alive.
 
 ## Determinism and persistence

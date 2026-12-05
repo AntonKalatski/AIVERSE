@@ -1,6 +1,6 @@
 // Cross-genre ECS proof for AIVERSE::lib_anatomy_damage:
 // Runs the SAME AnatomyEcsSystem in two independent GameModule hosts (a layered
-// humanoid FLESH host with WoundsDisease + HitPointsComponent, and a repairable
+// humanoid FLESH host with WoundsDisease + HostHealth, and a repairable
 // combat-mech host), verifying no genre dependency, stale-entity safety,
 // persistent v10 serialization, COW rollback and deterministic replay checksums.
 
@@ -247,6 +247,19 @@ void verifyMechHost(const std::string& presetPath) {
     AIVERSE_TEST_CHECK(AnatomyEcsSystem::enqueueRepair(sim.world(), host->mech, reattach));
     sim.step();
     AIVERSE_TEST_CHECK(sim.checksum() == expectedChecksum);
+
+    // Verify stale-entity rejection for enqueueRepair AND destroy-between-enqueue-and-step.
+    const auto* mechProfile = sim.world().resourceConst<AnatomyProfileRegistry>()->find(
+        sim.world().tryGetConst<AnatomyBodyComponent>(host->mech)->state.profileId);
+    AIVERSE_TEST_CHECK(mechProfile != nullptr);
+    const Entity doomed = sim.world().create();
+    sim.world().add<AnatomyBodyComponent>(
+        doomed, AnatomyBodyComponent{*makeAnatomyBodyState(*mechProfile, 777)});
+    AIVERSE_TEST_CHECK(AnatomyEcsSystem::enqueueHit(sim.world(), doomed, blast));
+    AIVERSE_TEST_CHECK(AnatomyEcsSystem::enqueueRepair(sim.world(), doomed, reattach));
+    sim.world().destroy(doomed);
+    AIVERSE_TEST_CHECK(!AnatomyEcsSystem::enqueueRepair(sim.world(), doomed, reattach));
+    sim.step(); // Queued hit/repair for destroyed entity must be skipped cleanly without crash.
 }
 
 } // namespace

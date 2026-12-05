@@ -55,10 +55,12 @@ public:
         asset_ = vivid::generateHumanFigure(
             dna, vivid::GroomQuality::Low, vivid::HumanMaterialQuality::Medium, outfit);
         if (!asset_.head || !uploadModel(device, *asset_.head)) {
+            shutdown(device);
             return false;
         }
-        if (asset_.hair) {
-            (void)uploadModel(device, *asset_.hair);
+        if (asset_.hair && !uploadModel(device, *asset_.hair)) {
+            render::releaseModel(device, *asset_.hair);
+            asset_.hair.reset();
         }
 
         const float modelH = std::max(0.1f, asset_.head->boundsMax.y - asset_.head->boundsMin.y);
@@ -107,6 +109,15 @@ public:
         asset_ = {};
     }
 
+    void resetForNewWave(const lib::mechanics::AnatomyProfileDef& profile,
+                         render::float3 startPos,
+                         float startYawRad,
+                         uint64_t seed) {
+        worldPos_ = startPos;
+        yawRad_ = startYawRad;
+        resetAnatomy(profile, seed);
+    }
+
     void resetAnatomy(const lib::mechanics::AnatomyProfileDef& profile, uint64_t seed) {
         auto st = lib::mechanics::makeAnatomyBodyState(profile, seed);
         if (st) {
@@ -116,6 +127,7 @@ public:
         stumps_.clear();
         crawling_ = false;
         dead_ = false;
+        disarmed_ = false;
         fallProgress_ = 0.0f;
         staggerTimer_ = 0.0f;
         walkTime_ = float(seed % 100) * 0.03f;
@@ -125,11 +137,15 @@ public:
         std::fill(nodeMaterials_.begin(), nodeMaterials_.end(), -1);
     }
 
+    float poseOffsetY() const noexcept {
+        return crawling_ ? -0.42f : (dead_ ? -0.82f : 0.0f);
+    }
+
     lib::mechanics::CombatPose combatPose() const noexcept {
         // CombatPose yaw is in turns around +Y; yaw 0 faces +Z.
         const Fixed yawTurns = Fixed::fromRatio(
             static_cast<int64_t>(std::round((yawRad_ / 6.28318530718f) * 10000.0f)), 10000);
-        const float yShift = crawling_ ? -0.78f : (dead_ ? -0.95f : 0.0f);
+        const float yShift = poseOffsetY();
         return {
             {Fixed::fromRatio(static_cast<int64_t>(worldPos_.x * 1000.0f), 1000),
              Fixed::fromRatio(static_cast<int64_t>((worldPos_.y + yShift) * 1000.0f), 1000),
@@ -159,6 +175,9 @@ public:
         if (result.capabilities.crawling) {
             crawling_ = true;
         }
+        if (!result.capabilities.disarmedSlots.empty()) {
+            disarmed_ = true;
+        }
         if (result.capabilities.staggered || result.capabilities.knockedDown) {
             staggerTimer_ = 0.35f;
         }
@@ -186,10 +205,11 @@ public:
         }
 
         const mat4 enemyRot = mat4::rotateY(yawRad_);
+        const render::float3 shiftedOrigin{worldPos_.x, worldPos_.y + poseOffsetY(), worldPos_.z};
         const auto toWorldPt = [&](Vec3 localPt) -> float3 {
             const float3 lp{float(localPt.x.toDouble()), float(localPt.y.toDouble()),
                             float(localPt.z.toDouble())};
-            return worldPos_ + enemyRot.transformDir(lp);
+            return shiftedOrigin + enemyRot.transformDir(lp);
         };
         const auto toWorldVec = [&](Vec3 localVec) -> float3 {
             const float3 lv{float(localVec.x.toDouble()), float(localVec.y.toDouble()),
@@ -348,6 +368,7 @@ public:
     const lib::mechanics::AnatomyBodyState& anatomyState() const noexcept { return anatomy_; }
     bool isDead() const noexcept { return dead_; }
     bool isCrawling() const noexcept { return crawling_; }
+    bool isDisarmed() const noexcept { return disarmed_; }
     int32_t locomotionMilli() const noexcept { return lastLocomotionMilli_; }
     int32_t gripLMilli() const noexcept { return lastGripLMilli_; }
     int32_t gripRMilli() const noexcept { return lastGripRMilli_; }
@@ -464,6 +485,7 @@ private:
     float staggerTimer_ = 0.0f;
     bool crawling_ = false;
     bool dead_ = false;
+    bool disarmed_ = false;
     int32_t lastLocomotionMilli_ = 1000;
     int32_t lastGripLMilli_ = 1000;
     int32_t lastGripRMilli_ = 1000;

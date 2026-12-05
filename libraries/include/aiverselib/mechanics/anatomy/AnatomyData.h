@@ -85,6 +85,26 @@ private:
         }
     }
 
+    static int64_t readStrictIntNode(const Json& node,
+                                     const std::string& path,
+                                     int64_t minVal,
+                                     int64_t maxVal) {
+        if (!node.isNumber()) {
+            throw JsonError(path + ": expected integer");
+        }
+        const std::string& lit = node.numberLiteral();
+        if (lit.find('.') != std::string::npos || lit.find('e') != std::string::npos ||
+            lit.find('E') != std::string::npos) {
+            throw JsonError(path + ": fractional or exponent value not allowed");
+        }
+        const int64_t v = node.integer(minVal - 1);
+        if (v < minVal || v > maxVal) {
+            throw JsonError(path + ": value out of range [" +
+                            std::to_string(minVal) + ".." + std::to_string(maxVal) + "]");
+        }
+        return v;
+    }
+
     static int64_t readInt(const Json& obj,
                            const std::string& key,
                            const std::string& path,
@@ -98,21 +118,7 @@ private:
             }
             return defValue;
         }
-        const Json& node = obj[key];
-        if (!node.isNumber()) {
-            throw JsonError(path + "." + key + ": expected integer");
-        }
-        const std::string& lit = node.numberLiteral();
-        if (lit.find('.') != std::string::npos || lit.find('e') != std::string::npos ||
-            lit.find('E') != std::string::npos) {
-            throw JsonError(path + "." + key + ": fractional or exponent value not allowed");
-        }
-        const int64_t v = node.integer(minVal - 1);
-        if (v < minVal || v > maxVal) {
-            throw JsonError(path + "." + key + ": value out of range [" +
-                            std::to_string(minVal) + ".." + std::to_string(maxVal) + "]");
-        }
-        return v;
+        return readStrictIntNode(obj[key], path + "." + key, minVal, maxVal);
     }
 
     static bool readBool(const Json& obj,
@@ -152,19 +158,8 @@ private:
         }
         Fixed coords[3];
         for (std::size_t i = 0; i < 3; ++i) {
-            const Json& elem = node[i];
-            if (!elem.isNumber()) {
-                throw JsonError(path + "[" + std::to_string(i) + "]: expected integer");
-            }
-            const std::string& lit = elem.numberLiteral();
-            if (lit.find('.') != std::string::npos || lit.find('e') != std::string::npos ||
-                lit.find('E') != std::string::npos) {
-                throw JsonError(path + "[" + std::to_string(i) + "]: expected integer milli-units");
-            }
-            const int64_t milli = elem.integer(0);
-            if (milli < -100000000 || milli > 100000000) {
-                throw JsonError(path + "[" + std::to_string(i) + "]: coordinate out of range");
-            }
+            const int64_t milli = readStrictIntNode(
+                node[i], path + "[" + std::to_string(i) + "]", -100000000, 100000000);
             coords[i] = policyMilli(milli);
         }
         return Vec3{coords[0], coords[1], coords[2]};
@@ -224,13 +219,8 @@ private:
                 throw JsonError(path + ".disarmSlotIds: expected bounded integer array");
             }
             for (std::size_t i = 0; i < arr.items().size(); ++i) {
-                if (!arr[i].isNumber()) {
-                    throw JsonError(path + ".disarmSlotIds[" + std::to_string(i) + "]: expected integer");
-                }
-                const int64_t slot = arr[i].integer(0);
-                if (slot <= 0 || slot > 1000000) {
-                    throw JsonError(path + ".disarmSlotIds[" + std::to_string(i) + "]: out of range");
-                }
+                const int64_t slot = readStrictIntNode(
+                    arr[i], path + ".disarmSlotIds[" + std::to_string(i) + "]", 1, 1000000);
                 rules.disarmSlotIds.push_back(static_cast<int32_t>(slot));
             }
         }
@@ -261,13 +251,8 @@ private:
             }
             for (const auto& [k, v] : mapNode.members()) {
                 const auto dtype = parseDamageType(k, path + ".damageMultMilli." + k);
-                if (!v.isNumber()) {
-                    throw JsonError(path + ".damageMultMilli." + k + ": expected integer");
-                }
-                const int64_t mult = v.integer(-1);
-                if (mult < 0 || mult > kAnatomyMaxMultiplierMilli) {
-                    throw JsonError(path + ".damageMultMilli." + k + ": out of range 0..10000");
-                }
+                const int64_t mult = readStrictIntNode(
+                    v, path + ".damageMultMilli." + k, 0, kAnatomyMaxMultiplierMilli);
                 layer.damageMultMilli[anatomyDamageTypeIndex(dtype)] = static_cast<int32_t>(mult);
             }
         }
@@ -279,13 +264,8 @@ private:
             }
             for (const auto& [k, v] : mapNode.members()) {
                 const auto dtype = parseDamageType(k, path + ".passThroughMilli." + k);
-                if (!v.isNumber()) {
-                    throw JsonError(path + ".passThroughMilli." + k + ": expected integer");
-                }
-                const int64_t pass = v.integer(-1);
-                if (pass < 0 || pass > kAnatomyMilliScale) {
-                    throw JsonError(path + ".passThroughMilli." + k + ": out of range 0..1000");
-                }
+                const int64_t pass = readStrictIntNode(
+                    v, path + ".passThroughMilli." + k, 0, kAnatomyMilliScale);
                 layer.passThroughMilli[anatomyDamageTypeIndex(dtype)] = static_cast<int32_t>(pass);
             }
         }
@@ -296,21 +276,21 @@ private:
         if (!node.isObject()) {
             throw JsonError(path + ": expected object");
         }
-        checkAllowedKeys(node, path, {
-            "kind", "aMilli", "bMilli", "halfMilli", "radiusMilli", "yawMilliTurns"
-        });
         const std::string kindStr = readString(node, "kind", path, "", true);
         CombatShape shape;
         if (kindStr == "sphere") {
+            checkAllowedKeys(node, path, {"kind", "aMilli", "radiusMilli"});
             shape.kind = ShapeKind::Sphere;
             shape.a = readMilliVec3(node["aMilli"], path + ".aMilli");
             shape.radius = policyMilli(readInt(node, "radiusMilli", path, 0, 1, 1000000, true));
         } else if (kindStr == "capsule") {
+            checkAllowedKeys(node, path, {"kind", "aMilli", "bMilli", "radiusMilli"});
             shape.kind = ShapeKind::Capsule;
             shape.a = readMilliVec3(node["aMilli"], path + ".aMilli");
             shape.b = readMilliVec3(node["bMilli"], path + ".bMilli");
             shape.radius = policyMilli(readInt(node, "radiusMilli", path, 0, 1, 1000000, true));
         } else if (kindStr == "box") {
+            checkAllowedKeys(node, path, {"kind", "aMilli", "halfMilli", "yawMilliTurns"});
             shape.kind = ShapeKind::Box;
             shape.a = readMilliVec3(node["aMilli"], path + ".aMilli");
             shape.half = readMilliVec3(node["halfMilli"], path + ".halfMilli");

@@ -48,9 +48,10 @@ public:
             !valid(bodyPose) ||
             !policyBounded(rayOrigin) || !policyBounded(rayEnd) ||
             !isValidDamageType(damageType) ||
-            basePower <= 0 || maxPenetrations == 0 ||
+            basePower <= 0 || basePower > kAnatomyMaxLayerIntegrity ||
+            maxPenetrations == 0 ||
             energyLossPerZoneMilli < 0 || energyLossPerZoneMilli > kAnatomyMilliScale ||
-            impulseScaleMilli < 0) {
+            impulseScaleMilli < 0 || impulseScaleMilli > 100000) {
             return std::nullopt;
         }
 
@@ -121,7 +122,9 @@ public:
         if (!AnatomyProfileValidator::validateState(profile, state) ||
             !valid(bodyPose) || !policyBounded(blastCenter) ||
             radius.raw <= 0 || radius > kCombatSizeLimit ||
-            !isValidDamageType(damageType) || maxPower <= 0 || maxImpulseScaleMilli < 0) {
+            !isValidDamageType(damageType) ||
+            maxPower <= 0 || maxPower > kAnatomyMaxLayerIntegrity ||
+            maxImpulseScaleMilli < 0 || maxImpulseScaleMilli > 100000) {
             return std::nullopt;
         }
 
@@ -264,7 +267,7 @@ private:
         const Fixed d[3] = {localDelta.x, localDelta.y, localDelta.z};
         const Fixed h[3] = {box.half.x, box.half.y, box.half.z};
 
-        for (int axis = 0; axis < 3; ++axis) {
+        for (int32_t axis = 0; axis < 3; ++axis) {
             if (d[axis].raw == 0) {
                 if (o[axis] < -h[axis] || o[axis] > h[axis]) {
                     return std::nullopt;

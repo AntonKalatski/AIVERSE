@@ -27,6 +27,8 @@ inline constexpr int32_t kAnatomyMaxMultiplierMilli = 10000;
 inline constexpr int32_t kAnatomyMaxLayerIntegrity = 10000000;
 
 // Reserved save record kinds 136..143 in docs/mechanics-packages.md.
+// 136 is used by AnatomySerializer binary state envelopes; 137..138 are reserved for future
+// binary ECS framing (Simulation currently persists ECS state via string keys "anatomy.body"/"anatomy.queue").
 inline constexpr uint16_t kAnatomyRecordKindBody = 136;
 inline constexpr uint16_t kAnatomyRecordKindEcsBody = 137;
 inline constexpr uint16_t kAnatomyRecordKindEcsQueue = 138;
@@ -209,7 +211,7 @@ struct AnatomyHitInput {
     int32_t amount = 0;
     Vec3 localPoint{};
     Vec3 direction{Fixed{}, Fixed{}, 1_fx};
-    Vec3 cutNormal{Fixed{}, 1_fx, Fixed{}};
+    Vec3 cutNormal{Fixed{}, 1_fx, Fixed{}}; // Optional caller cutting-plane normal for custom policies/presentation.
     int32_t impulseScaleMilli = 1000;
     int32_t traumaAmountMilli = 0;
 };
