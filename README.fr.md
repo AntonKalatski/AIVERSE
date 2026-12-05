@@ -7,8 +7,8 @@
 
 <p align="center">
   <img alt="Release 3.1.0" src="https://img.shields.io/badge/release-3.1.0-2ea44f">
-  <img alt="307 agent skills" src="https://img.shields.io/badge/agent%20skills-307-d97757">
-  <img alt="161 libraries" src="https://img.shields.io/badge/libraries-161-6a3de8">
+  <img alt="315 agent skills" src="https://img.shields.io/badge/agent%20skills-315-d97757">
+  <img alt="164 libraries" src="https://img.shields.io/badge/libraries-164-6a3de8">
   <img alt="Deterministic" src="https://img.shields.io/badge/simulation-deterministic-111">
 </p>
 
@@ -19,7 +19,7 @@
 <h3 align="center">Un moteur de jeu pour tous les genres, où un agent IA construit le jeu à partir de données, pas de code</h3>
 
 <p align="center">
-  tous les genres · modules RTS et FPS complets · 161 bibliothèques de mécaniques · simulation déterministe · ~190 outils MCP · 6 plateformes
+  tous les genres · modules RTS et FPS complets · 164 bibliothèques de mécaniques · simulation déterministe · ~190 outils MCP · 6 plateformes
 </p>
 
 <p align="center">
@@ -96,12 +96,12 @@ travailler sur le jeu.
 
 | Problème | Comment AIVERSE le résout |
 |---|---|
-| **Les moteurs généralistes ne fournissent pas de gameplay.** Unity, Unreal et Godot offrent rendu et physique ; recherche de chemin pour des foules, combat avec combos et parades, IA ennemie, ordre des tours, règles de cartes, économie : chaque studio passe des mois à les écrire. | Les mécaniques sont les briques du moteur : modules RTS et FPS complets plus 161 bibliothèques déterministes pour les autres genres. Elles se configurent par les données et, quand cela ne suffit pas, s’étendent avec les modules C++ propres au projet ; Lua sert à la logique d’interface. |
+| **Les moteurs généralistes ne fournissent pas de gameplay.** Unity, Unreal et Godot offrent rendu et physique ; recherche de chemin pour des foules, combat avec combos et parades, IA ennemie, ordre des tours, règles de cartes, économie : chaque studio passe des mois à les écrire. | Les mécaniques sont les briques du moteur : modules RTS et FPS complets plus 164 bibliothèques déterministes pour les autres genres. Elles se configurent par les données et, quand cela ne suffit pas, s’étendent avec les modules C++ propres au projet ; Lua sert à la logique d’interface. |
 | **Les moteurs classiques sont peu pratiques pour les agents IA.** Scènes binaires, tout passe par une interface graphique, pas de retour rapide : l’agent travaille à l’aveugle. | Un projet est fait de fichiers texte lisibles. ~190 outils MCP couvrent cartes, règles, terrain, UI, effets, éclairage et builds. L’agent vérifie lui-même son travail : parties entre bots, scénarios avec contrôles réussi/échoué, matrices d’équilibrage, un linter de règles qui suggère « did you mean… », captures d’écran. |
 | **Le multijoueur, c’est des désynchronisations sans fin.** Un seul `float` suffit pour qu’une partie entre un iPhone et un Android diverge. | La simulation est identique au bit près partout : virgule fixe au lieu de flottants, générateur aléatoire propre, sommes de contrôle. La CI compare les parties sur Linux x64/ARM64, Windows et macOS à chaque push. Seules les commandes transitent sur le réseau ; il y a un lockstep avec rollback et un serveur avec matchmaking et verdict par replay. |
 | **Les GPU mobiles sont faibles, mais le jeu doit être beau.** | Chaque fonction coûteuse — ombres, particules, terrain, post-traitement — a des niveaux de qualité et s’adapte au GPU, des vieux Mali et Adreno jusqu’à Apple Silicon. |
 | **Sortir sur toutes les plateformes est un projet à part entière.** Signatures, icônes, SDK des stores et de la publicité. | `aiversebuild` produit en une commande un .app, un projet Xcode, Gradle/APK, web et .exe. Icônes et écrans de démarrage sont générés. Plugins pour l’App Store, Google Play, RuStore, Yandex Games, Steam, AdMob, AppLovin et d’autres — un build n’embarque que ceux que le jeu choisit. |
-| **Chaque nouveau jeu repart de zéro.** | Plus de 30 modèles jouables, des kits de genre avec listes de recette, 307 compétences pour les agents. Un nouveau jeu part d’un jeu qui fonctionne déjà. |
+| **Chaque nouveau jeu repart de zéro.** | Plus de 30 modèles jouables, des kits de genre avec listes de recette, 315 compétences pour les agents. Un nouveau jeu part d’un jeu qui fonctionne déjà. |
 | **La méta et le LiveOps sont réécrits dans chaque projet.** | `aiverse::meta` : boutique, monnaies, quêtes, passes, récompenses quotidiennes, énergie, clans, tournois, coffres avec garantie — configurés en JSON. |
 
 ---
@@ -116,7 +116,7 @@ configuration validable.
 |---|---|
 | **RTS, tower defense, jeux de conquête** | Module `rts` complet : unités et bâtiments définis par les données, A\* / HPA\* / flow fields pour des armées de milliers d’unités sur des cartes jusqu’à 2048², économie, construction, brouillard de guerre, IA, terrain et planètes, 26 modèles |
 | **FPS et TPS** | Module `fps` complet : client et serveur autoritaire, grands mondes en streaming jusqu’à 100 joueurs, bots, 4 modèles ; `weapon-policies` (recul, balistique, pénétration), `match-rules` (manches, escorte, bombe, extraction) |
-| **Action, combat, soulslike** | `combat-actions`, `melee-combat` : hitbox et hurtbox, combos et fenêtres d’annulation, invulnérabilité en esquive, parade, posture, verrouillage de cible ; `action-bots` pour les adversaires |
+| **Action, combat, soulslike** | `combat-actions`, `melee-combat`, `anatomy-damage` : hitbox et hurtbox, combos et fenêtres d’annulation, invulnérabilité en esquive, parade, posture, verrouillage de cible ; `action-bots` pour les adversaires |
 | **Plateforme, metroidvania** | `character-locomotion` : coyote time, tampon de saut, rebords, échelles, nage, escalade, franchissement ; `zone-graph` : verrous de capacité, points de contrôle et preuve d’absence de blocage |
 | **Infiltration, immersive sim** | `stealth-senses` : cônes de vision, ouïe, soupçon et alerte, fouilles, déguisements ; `physical-interactions` : porter, lancer, cordes, portes, plateformes, objets destructibles |
 | **Jeux narratifs, visual novels** | `narrative-graphs` : dialogues conditionnels, relations, conséquences, historique et défilement automatique de VN ; `cinematic-gameplay` : timelines, QTE, ralenti |
@@ -220,7 +220,7 @@ Les modèles sont des paquets du [catalogue](https://chromealex.github.io/AIVERS
 **Gameplay**
 - Simulation ECS en virgule fixe, replays, instantanés pour le rollback
 - Modules de genre : RTS (économie, construction, armées, IA) et FPS (serveur autoritaire, grands mondes)
-- 161 bibliothèques : déplacement, combat, armes, sens, dialogues, tours, cartes, puzzles, runs, rythme, production
+- 164 bibliothèques : déplacement, combat, armes, sens, dialogues, tours, cartes, puzzles, runs, rythme, production
 - Recherche de chemin : A\*, HPA\*, flow fields, navmesh, ORCA/RVO2
 - Terrain avec pentes et ligne de vue, cartes jusqu’à 2048², planètes sphériques
 - Déclencheurs, Lua 5.4, modules C++ natifs
@@ -245,7 +245,7 @@ Les modèles sont des paquets du [catalogue](https://chromealex.github.io/AIVERS
 - Éditeur à fenêtres ancrables façon Unity : scène, inspecteur, terrain, effets, éclairage, UI, partie de test et simulateur d’appareils
 - `aiversemcp` — serveur MCP pour les agents — configuration PHYSIS des cartes, validation et Undo/Redo
 - Assistant **Créer un jeu**
-- 307 compétences pour les agents et kits de genre avec listes de recette
+- 315 compétences pour les agents et kits de genre avec listes de recette
 - Importateurs de ressources de jeux classiques depuis votre propre copie
 
 </td>

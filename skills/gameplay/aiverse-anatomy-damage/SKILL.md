@@ -1,0 +1,58 @@
+---
+name: aiverse-anatomy-damage
+description: Deterministic layered anatomical damage, bone fractures, cascading limb severing, overkill gibbing, limb capability loss, CombatShape ray-penetration and blast queries, wounds-disease bridge and optional ECS persistence.
+---
+
+# Anatomy damage and dismemberment
+
+Use this skill when entities need data-driven body-part hierarchies with tissue or armour layers, fractures, cascading limb detachment, overkill gibbing, or per-limb functional loss (locomotion drop to crawling, grip/mount disarming, vital-zone lethality). Every profile is data-driven: humanoids, multi-legged creatures and modular vehicles share the same code without genre branches.
+
+## Headers and build target
+
+- Umbrella header (pure simulation): `libraries/include/aiverselib/mechanics/anatomy/Anatomy.h` (`#include <aiverselib/mechanics/anatomy/Anatomy.h>`)
+- Component headers (Archon-style small classes):
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyTypes.h`
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyBuilder.h` (`AnatomyProfileBuilder`, `AnatomyProfileValidator`, `AnatomyLayerFactory`, `makeAnatomyBodyState`)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyGeometry.h` (`AnatomyHitResolver`: ray penetration, radial blast, cut-angle alignment over `CombatShape`)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPipeline.h` (`AnatomyDamagePipeline`, `IAnatomyLayerDamagePolicy`, `LayeredFleshDamagePolicy`, `IAnatomyOutcomePass`, `AnatomyRepairService`, `stepAnatomy`)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyData.h` (`AnatomyJsonReader`, `readAnatomyProfile`)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPersistence.h` (`AnatomySerializer`, `saveAnatomy`, `loadAnatomy`, `anatomyHash`, `storeAnatomy`, `restoreAnatomy`)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyWoundsBridge.h` (`AnatomyWoundsBridge::buildRequests` for `engine/mechanics/WoundsDisease.h`)
+- Optional ECS adapter: `libraries/include/aiverselib/mechanics/anatomy/AnatomyEcs.h` (`AnatomyProfileRegistry`, `AnatomyBodyComponent`, `AnatomyCommandQueue`, `AnatomyTickEventLog`, `AnatomyEcsSystem`)
+- Build selection: CMake target `AIVERSE::lib_anatomy_damage` (links `aiverse_engine`, depends on `combat-actions` and `wounds-disease`); native OBJECT modules call `aiverse_native_use_libraries(target anatomy-damage)`.
+
+## Data first (presets and JSON schema)
+
+Start from the three validated example profiles under `examples/libraries/mechanics/anatomy/`:
+
+- `examples/libraries/mechanics/anatomy/humanoid_sof.json` — single-layer zonal dismemberment aligned with canonical VIVID figure joints (`pelvis`, `spine_01`, `spine_03`, `head`, `upperarm_l/r`, `lowerarm_l/r`, `hand_l/r`, `thigh_l/r`, `calf_l/r`).
+- `examples/libraries/mechanics/anatomy/humanoid_flesh.json` — multi-layer tissue model (`armor -> skin -> flesh -> bone`) with damage-type multipliers, pass-through trauma, fractures, cross-cut severing and overkill gibs.
+- `examples/libraries/mechanics/anatomy/combat_mech.json` — modular vehicle hierarchy with `regrowable: true` weapon mounts and struts for hangar reattachment.
+- Headless executable example: `examples/libraries/mechanics/anatomy/AnatomyExample.cpp`.
+
+`AnatomyJsonReader::parse` rejects unknown keys, fractional numbers, invalid enums, out-of-range milli-units and hierarchy cycles with path-qualified `JsonError`.
+
+## Tick order and authority boundaries
+
+1. **Hit resolution:** supply direct `AnatomyHitInput` records (from a host collider or `CombatActions`), or call `AnatomyHitResolver::resolveRayHits` / `resolveBlastHits` over each zone's `CombatShape` (detached and gibbed zones are skipped automatically).
+2. **External DoT:** thermal, acid or bleed timers belong to `status-effects` or `wounds-disease`; feed per-tick thermal/acid damage in as ordinary `AnatomyHitInput` hits.
+3. **Authoritative step:** call `stepAnatomy(profile, state, tick, hits, repairs)` once per strictly increasing tick, or register `AnatomyEcsSystem::addSystem(sim, "anatomy.damage", callback)`.
+4. **Apply outputs to existing owners:**
+   - Apply `result.totalBodyDamage` and `result.fatal` to the canonical health owner (`HitPointsComponent` / `DamageQueue`).
+   - Drive movement, crawling, knockdown, stagger and weapon drops from `result.capabilities` (`slotsMilli`, `crawling`, `knockedDown`, `staggered`, `disarmedSlots`).
+   - Forward `AnatomyWoundsBridge::buildRequests(profile, bodyId, result)` to `stepHealth` in `engine/mechanics/WoundsDisease.h`.
+   - Feed `result.hiddenZoneIds`, `result.stumpCaps`, `result.severedFragments`, `result.retiredFragments` and `result.surfaceCues` to presentation only (VIVID joints, ragdoll fragments, decals, SpectraFX).
+5. **Repairs and prosthetics:** submit `AnatomyRepairCommand` (`HealLayer`, `RepairArmor`, `ReattachZone`). `ReattachZone` succeeds only when `zone.regrowable` is true and the parent zone is alive.
+
+## Determinism and persistence
+
+- Simulation uses Q47.16 `Fixed` and integer arithmetic, ordered maps and an explicit PCG32 stream stored inside `AnatomyBodyState`.
+- Invalid inputs, repeated ticks or backward ticks return `std::nullopt` and leave state untouched.
+- Persist `AnatomyBodyState` via `saveAnatomy` / `loadAnatomy` (reserved save record kinds `136..143` in `docs/mechanics-packages.md`) and hash with `anatomyHash`. For ECS hosts, call `AnatomyEcsSystem::registerPersistence(sim)` during `GameModule::setup` to register `"anatomy.body"` v1 and `"anatomy.queue"` v1 for save v10 and COW rollback.
+
+## Validation and limits
+
+- Unit and preset suite: CTest `library_anatomy_damage` (`tests/libraries/anatomy_tests.cpp`) and `library_anatomy_example` (`examples/libraries/mechanics/anatomy/AnatomyExample.cpp`).
+- Cross-genre ECS proof: CTest `ecs_cross_genre_anatomy_test` (`tests/ecs_cross_genre_anatomy_test.cpp`).
+- Catalog and layer checks: `python3 tools/libraries/catalog.py check`, `python3 tools/skills/catalog.py check`, `python3 tools/skills/audit.py --strict`, `python3 tools/layers/check_layers.py`.
+- Limits: this library is pure deterministic simulation; it does not slice arbitrary triangle meshes at runtime, own ragdoll physics or mutate renderer GPU buffers directly.

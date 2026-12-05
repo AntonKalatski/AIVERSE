@@ -151,6 +151,58 @@
       "contentPackages": []
     },
     {
+      "id": "aiverse-anatomy-damage",
+      "package": "anatomy-damage",
+      "path": "skills/gameplay/aiverse-anatomy-damage/SKILL.md",
+      "domain": "gameplay",
+      "summary": "Deterministic layered anatomical damage, fractures, cascading limb severing, overkill gibbing, capability loss, CombatShape ray-penetration/blast resolution, wounds-disease bridge and optional ECS persistence",
+      "side": "simulation",
+      "runtime": "header",
+      "target": "AIVERSE::lib_anatomy_damage",
+      "dependencies": [
+        "aiverse-combat-actions",
+        "aiverse-wounds-disease"
+      ],
+      "backendDependencies": [
+        "aiverse_engine"
+      ],
+      "requiresOwner": null,
+      "source": "libraries/include/aiverselib/mechanics/anatomy/Anatomy.h",
+      "keywords": [
+        "anatomy",
+        "dismemberment",
+        "gore",
+        "flesh",
+        "limb",
+        "sever",
+        "amputation",
+        "fracture",
+        "gib",
+        "torso",
+        "head",
+        "arm",
+        "leg",
+        "hitzone",
+        "tissue",
+        "layer",
+        "capability",
+        "loss",
+        "crawling",
+        "disarm",
+        "stump",
+        "расчленение",
+        "конечности",
+        "ткани",
+        "перелом",
+        "отсечение",
+        "анатомия",
+        "ранение",
+        "ползание",
+        "обезоруживание"
+      ],
+      "contentPackages": []
+    },
+    {
       "id": "aiverse-animation-ecs",
       "package": null,
       "path": "skills/gameplay/aiverse-animation-ecs/SKILL.md",
