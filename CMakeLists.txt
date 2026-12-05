@@ -3326,6 +3326,12 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
         aiverse_engine aiverse_world AIVERSE::libraries)
     add_test(NAME ecs_cross_genre_weapon_pipeline_test
         COMMAND aiverse_ecs_cross_genre_weapon_pipeline_test)
+    add_executable(aiverse_ecs_cross_genre_anatomy_test
+        tests/ecs_cross_genre_anatomy_test.cpp)
+    target_link_libraries(aiverse_ecs_cross_genre_anatomy_test PRIVATE
+        aiverse_engine AIVERSE::lib_anatomy_damage)
+    add_test(NAME ecs_cross_genre_anatomy_test
+        COMMAND aiverse_ecs_cross_genre_anatomy_test "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy")
     add_executable(aiverse_ecs_kinematic_projectile_test
         tests/ecs_kinematic_projectile_test.cpp)
     target_link_libraries(aiverse_ecs_kinematic_projectile_test PRIVATE
@@ -3848,6 +3854,12 @@ if(AIVERSE_BUILD_TESTS)
     add_executable(aiverse_prestige_layers_tests tests/libraries/prestige_tests.cpp)
     target_link_libraries(aiverse_prestige_layers_tests PRIVATE aiverse_engine AIVERSE::lib_prestige_layers)
     add_test(NAME prestige_layers COMMAND aiverse_prestige_layers_tests)
+    add_executable(aiverse_anatomy_damage_tests tests/libraries/anatomy_tests.cpp)
+    target_link_libraries(aiverse_anatomy_damage_tests PRIVATE aiverse_engine AIVERSE::lib_anatomy_damage)
+    add_test(NAME library_anatomy_damage COMMAND aiverse_anatomy_damage_tests "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy")
+    add_executable(aiverse_anatomy_example examples/libraries/mechanics/anatomy/AnatomyExample.cpp)
+    target_link_libraries(aiverse_anatomy_example PRIVATE aiverse_engine AIVERSE::lib_anatomy_damage)
+    add_test(NAME library_anatomy_example COMMAND aiverse_anatomy_example "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy")
     add_executable(aiverse_library_genre_puzzles_tests tests/libraries/genre_puzzles_tests.cpp)
     add_executable(aiverse_puzzles_example examples/libraries/mechanics/puzzles/PuzzlesExample.cpp)
     add_executable(aiverse_library_cards_turns_tests tests/libraries/genre_cards_turns_tests.cpp)

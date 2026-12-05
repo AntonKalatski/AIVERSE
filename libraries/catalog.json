@@ -3402,6 +3402,43 @@
       "packageDependencies": [
         "random"
       ]
+    },
+    {
+      "id": "anatomy-damage",
+      "version": "0.1.0",
+      "layer": "simulation",
+      "status": "cpp-subsystem",
+      "source": "libraries/include/aiverselib/mechanics/anatomy/Anatomy.h",
+      "skill": "skills/gameplay/aiverse-anatomy-damage/SKILL.md",
+      "summary": "Deterministic layered anatomical damage, fractures, cascading limb severing, overkill gibbing, capability loss, CombatShape ray-penetration/blast resolution, wounds-disease bridge and optional ECS persistence",
+      "notes": "Read docs/mechanics-packages.md (anatomy-damage). Fixed/integer simulation only; no genre split; supports arbitrary creature or vehicle zone hierarchies. Single owner for anatomical layers, severing and limb capability loss: HitPoints, WoundsDisease, StatusEffects, Box3D, VIVID and SpectraFX remain separate owners. Reserves save record kinds 136..143. Tests: tests/libraries/anatomy_tests.cpp and tests/ecs_cross_genre_anatomy_test.cpp.",
+      "verifiedPlatforms": [],
+      "cmakeTarget": "AIVERSE::lib_anatomy_damage",
+      "runtime": "header",
+      "dependencies": [
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyTypes.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyBuilder.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyGeometry.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyPipeline.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyPersistence.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyData.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyWoundsBridge.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyEcs.h",
+        "examples/libraries/mechanics/anatomy/humanoid_sof.json",
+        "examples/libraries/mechanics/anatomy/humanoid_flesh.json",
+        "examples/libraries/mechanics/anatomy/combat_mech.json",
+        "examples/libraries/mechanics/anatomy/AnatomyExample.cpp",
+        "tests/libraries/anatomy_tests.cpp",
+        "tests/ecs_cross_genre_anatomy_test.cpp",
+        "docs/mechanics-packages.md"
+      ],
+      "linkDependencies": [
+        "aiverse_engine"
+      ],
+      "packageDependencies": [
+        "combat-actions",
+        "wounds-disease"
+      ]
     }
   ]
 }
