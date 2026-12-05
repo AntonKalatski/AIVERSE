@@ -4239,6 +4239,18 @@ if(AIVERSE_DESKTOP AND (AIVERSE_BUILD_TOOLS OR AIVERSE_BUILD_TESTS))
     target_compile_definitions(aiverse_vivid_creator PRIVATE AIVERSE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 endif()
 
+option(AIVERSE_BUILD_ANATOMY_FPS_DEMO "Build the interactive 3D SPAS-12 anatomy dismemberment FPS demo" OFF)
+if(AIVERSE_BUILD_ANATOMY_FPS_DEMO AND AIVERSE_DESKTOP)
+    add_executable(aiverse_demo_anatomy_fps_spas demos/anatomy-fps-spas/main.cpp)
+    target_link_libraries(aiverse_demo_anatomy_fps_spas PRIVATE
+        aiverse_runtime
+        AIVERSE::vivid_human
+        AIVERSE::InputFlow
+        AIVERSE::lib_anatomy_damage
+        aiverse_zstd_dec)
+    target_compile_features(aiverse_demo_anatomy_fps_spas PRIVATE cxx_std_20)
+endif()
+
 # Geometry visibility verification uses the same renderer on GL and Metal.
 if(AIVERSE_BUILD_TESTS AND AIVERSE_DESKTOP)
     add_executable(aiverse_geometry_preview tests/geometry/preview.cpp)
