@@ -1,0 +1,159 @@
+#pragma once
+// anatomy-damage: deterministic binary persistence and FNV-1a state hashing.
+// Reserves save record kinds 136..143 in docs/mechanics-packages.md.
+
+#include "AnatomyBuilder.h"
+#include "engine/core/Archive.h"
+#include "engine/core/Hash.h"
+#include "engine/core/NativeBytes.h"
+#include <cstdint>
+#include <string>
+
+namespace aiverse::lib::mechanics {
+
+inline constexpr uint32_t kAnatomySaveVersion = 1;
+inline constexpr std::size_t kAnatomyMaxSaveBytes = 512 * 1024;
+
+inline void io(Archive& a, AnatomyZoneState& z) {
+    a(z.detached, z.gibbed, z.fractured, z.exposedLayerIndex, z.layerIntegrity,
+      z.accumulatedTraumaMilli);
+}
+
+inline void io(Archive& a, AnatomyActiveFragment& f) {
+    a(f.fragmentId, f.rootZoneId, f.spawnTick, f.isGib);
+}
+
+inline void io(Archive& a, AnatomyBodyState& s) {
+    a(s.profileId, s.profileVersion, s.lastTick, s.initialized, s.dead,
+      s.nextFragmentId, s.rngState, s.rngInc, s.zones, s.activeFragments);
+}
+
+inline uint16_t stateKind(const AnatomyBodyState&) noexcept {
+    return kAnatomyRecordKindBody;
+}
+
+// Structural validity check (without profile); full semantic checks use AnatomyProfileValidator.
+inline bool valid(const AnatomyBodyState& s) noexcept {
+    if (s.profileId <= 0 || s.profileVersion == 0 || s.nextFragmentId == 0) {
+        return false;
+    }
+    if (s.zones.empty() || s.zones.size() > kAnatomyMaxZones) {
+        return false;
+    }
+    if (s.activeFragments.size() > kAnatomyMaxActiveFragments) {
+        return false;
+    }
+    for (const auto& [zoneId, zs] : s.zones) {
+        if (zoneId <= 0 || zs.layerIntegrity.empty() ||
+            zs.layerIntegrity.size() > kAnatomyMaxLayersPerZone ||
+            zs.exposedLayerIndex > zs.layerIntegrity.size() ||
+            zs.accumulatedTraumaMilli < 0 ||
+            (zs.gibbed && !zs.detached)) {
+            return false;
+        }
+        for (int32_t integrity : zs.layerIntegrity) {
+            if (integrity < 0 || integrity > kAnatomyMaxLayerIntegrity) {
+                return false;
+            }
+        }
+    }
+    uint64_t prevId = 0;
+    for (const auto& frag : s.activeFragments) {
+        if (frag.fragmentId == 0 || frag.fragmentId >= s.nextFragmentId ||
+            frag.fragmentId <= prevId || frag.rootZoneId <= 0) {
+            return false;
+        }
+        prevId = frag.fragmentId;
+    }
+    return true;
+}
+
+class AnatomySerializer final {
+public:
+    static std::string save(const AnatomyProfileDef& profile, AnatomyBodyState state) {
+        if (!AnatomyProfileValidator::validateState(profile, state)) {
+            return {};
+        }
+        std::string bytes;
+        Archive archive(&bytes);
+        uint32_t version = kAnatomySaveVersion;
+        uint16_t kind = kAnatomyRecordKindBody;
+        archive(version, kind, state);
+        if (!archive.ok() || bytes.size() > kAnatomyMaxSaveBytes) {
+            return {};
+        }
+        return bytes;
+    }
+
+    static bool load(const AnatomyProfileDef& profile,
+                     const std::string& bytes,
+                     AnatomyBodyState& destination) {
+        if (bytes.empty() || bytes.size() > kAnatomyMaxSaveBytes) {
+            return false;
+        }
+        Archive archive(bytes);
+        uint32_t version = 0;
+        uint16_t kind = 0;
+        archive(version, kind);
+        if (!archive.ok() || version != kAnatomySaveVersion || kind != kAnatomyRecordKindBody) {
+            return false;
+        }
+        AnatomyBodyState copy;
+        archive(copy);
+        if (!archive.ok() || archive.remaining() != 0) {
+            return false;
+        }
+        if (!AnatomyProfileValidator::validateState(profile, copy)) {
+            return false;
+        }
+        if (save(profile, copy) != bytes) {
+            return false;
+        }
+        destination = std::move(copy);
+        return true;
+    }
+
+    static uint64_t hash(const AnatomyProfileDef& profile, const AnatomyBodyState& state) {
+        const std::string bytes = save(profile, state);
+        if (bytes.empty()) {
+            return 0;
+        }
+        Hasher h;
+        h.str(bytes);
+        return h.value();
+    }
+
+    template <class NativeState>
+    static bool store(NativeState& nativeState,
+                      const std::string& key,
+                      const AnatomyProfileDef& profile,
+                      const AnatomyBodyState& state) {
+        const std::string bytes = save(profile, state);
+        return !key.empty() && !bytes.empty() && runtime::storeBytes(nativeState, key, bytes);
+    }
+
+    template <class NativeState>
+    static bool restore(const NativeState& nativeState,
+                        const std::string& key,
+                        const AnatomyProfileDef& profile,
+                        AnatomyBodyState& state) {
+        const auto bytes = runtime::loadBytes(nativeState, key);
+        return bytes.has_value() && load(profile, *bytes, state);
+    }
+};
+
+inline std::string saveAnatomy(const AnatomyProfileDef& profile, const AnatomyBodyState& state) {
+    return AnatomySerializer::save(profile, state);
+}
+
+inline bool loadAnatomy(const AnatomyProfileDef& profile,
+                        const std::string& bytes,
+                        AnatomyBodyState& state) {
+    return AnatomySerializer::load(profile, bytes, state);
+}
+
+inline uint64_t anatomyHash(const AnatomyProfileDef& profile, const AnatomyBodyState& state) {
+    return AnatomySerializer::hash(profile, state);
+}
+
+} // namespace aiverse::lib::mechanics

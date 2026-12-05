@@ -1,0 +1,421 @@
+#pragma once
+// anatomy-damage: Archon-style Profile Validator, Layer Factory, and Fluent Builder.
+// Enforces tree acyclicity, strict bounds, and canonical state initialization.
+
+#include "AnatomyTypes.h"
+#include <set>
+#include <string>
+
+namespace aiverse::lib::mechanics {
+
+class AnatomyProfileValidator final {
+public:
+    static bool validateLayer(const AnatomyLayerDef& layer, std::string* error = nullptr) {
+        if (layer.id <= 0) {
+            return fail(error, "layer id must be positive");
+        }
+        if (!isValidLayerKind(layer.kind)) {
+            return fail(error, "layer kind out of range");
+        }
+        if (layer.maxIntegrity <= 0 || layer.maxIntegrity > kAnatomyMaxLayerIntegrity) {
+            return fail(error, "layer maxIntegrity out of range");
+        }
+        for (std::size_t i = 0; i < kAnatomyDamageTypeCount; ++i) {
+            if (layer.damageMultMilli[i] < 0 ||
+                layer.damageMultMilli[i] > kAnatomyMaxMultiplierMilli) {
+                return fail(error, "layer damageMultMilli out of range");
+            }
+            if (layer.passThroughMilli[i] < 0 ||
+                layer.passThroughMilli[i] > kAnatomyMilliScale) {
+                return fail(error, "layer passThroughMilli out of range");
+            }
+        }
+        return true;
+    }
+
+    static bool validateZone(const AnatomyZoneDef& zone, std::string* error = nullptr) {
+        if (zone.id <= 0) {
+            return fail(error, "zone id must be positive");
+        }
+        if (zone.parentId < 0 || zone.parentId == zone.id) {
+            return fail(error, "zone parentId invalid or self-referential");
+        }
+        if (zone.massMilli <= 0 || zone.massMilli > 100000000) {
+            return fail(error, "zone massMilli out of range");
+        }
+        if (zone.bodyDamageScaleMilli < 0 ||
+            zone.bodyDamageScaleMilli > kAnatomyMaxMultiplierMilli) {
+            return fail(error, "zone bodyDamageScaleMilli out of range");
+        }
+        if (zone.fractureBoneRatioMilli < 0 ||
+            zone.fractureBoneRatioMilli > kAnatomyMilliScale) {
+            return fail(error, "zone fractureBoneRatioMilli out of range");
+        }
+        if (zone.severIntegrityThresholdMilli < 0 ||
+            zone.severIntegrityThresholdMilli > kAnatomyMilliScale) {
+            return fail(error, "zone severIntegrityThresholdMilli out of range");
+        }
+        if (zone.gibOverkillMultiplierMilli < 0 ||
+            zone.gibOverkillMultiplierMilli > kAnatomyMaxMultiplierMilli) {
+            return fail(error, "zone gibOverkillMultiplierMilli out of range");
+        }
+        if (zone.cutAngleCosMaxMilli < 0 || zone.cutAngleCosMaxMilli > kAnatomyMilliScale) {
+            return fail(error, "zone cutAngleCosMaxMilli out of range");
+        }
+        if (zone.severAngleBonusMilli < 0 ||
+            zone.severAngleBonusMilli > kAnatomyMaxMultiplierMilli) {
+            return fail(error, "zone severAngleBonusMilli out of range");
+        }
+        if (zone.localBoneAxis.lengthSq().raw <= 0 || !policyBounded(zone.localBoneAxis)) {
+            return fail(error, "zone localBoneAxis must be non-zero and bounded");
+        }
+        if (zone.hasLocalShape && !valid(zone.localShape)) {
+            return fail(error, "zone localShape is invalid");
+        }
+        if (zone.layers.empty() || zone.layers.size() > kAnatomyMaxLayersPerZone) {
+            return fail(error, "zone must contain 1..8 layers");
+        }
+        std::set<int32_t> layerIds;
+        for (const auto& layer : zone.layers) {
+            if (!layerIds.insert(layer.id).second) {
+                return fail(error, "duplicate layer id within zone");
+            }
+            if (!validateLayer(layer, error)) {
+                return false;
+            }
+        }
+        if (zone.capabilities.size() > kAnatomyMaxCapabilitySlots) {
+            return fail(error, "too many capability contributions on zone");
+        }
+        std::set<int32_t> slotIds;
+        for (const auto& cap : zone.capabilities) {
+            if (cap.slotId <= 0 || !slotIds.insert(cap.slotId).second) {
+                return fail(error, "capability slotId must be positive and unique per zone");
+            }
+            if (cap.intactMilli < 0 || cap.intactMilli > kAnatomyMilliScale ||
+                cap.fracturedMilli < 0 || cap.fracturedMilli > kAnatomyMilliScale ||
+                cap.severedMilli < 0 || cap.severedMilli > kAnatomyMilliScale) {
+                return fail(error, "capability contribution must be within 0..1000");
+            }
+        }
+        if (zone.cutWoundType < 0 || zone.fractureWoundType < 0 || zone.severWoundType < 0) {
+            return fail(error, "wound type ids must be non-negative");
+        }
+        return true;
+    }
+
+    static bool validate(const AnatomyProfileDef& profile, std::string* error = nullptr) {
+        if (profile.id <= 0 || profile.version == 0) {
+            return fail(error, "profile id and version must be positive");
+        }
+        if (profile.zones.empty() || profile.zones.size() > kAnatomyMaxZones) {
+            return fail(error, "profile must contain 1..64 zones");
+        }
+        if (profile.maxActiveFragments == 0 ||
+            profile.maxActiveFragments > kAnatomyMaxActiveFragments) {
+            return fail(error, "profile maxActiveFragments out of range");
+        }
+        if (profile.maxGibsPerSever == 0 || profile.maxGibsPerSever > kAnatomyMaxGibsPerSever) {
+            return fail(error, "profile maxGibsPerSever out of range");
+        }
+        if (!validateRules(profile.rules, error)) {
+            return false;
+        }
+
+        int rootCount = 0;
+        for (const auto& [key, zone] : profile.zones) {
+            if (key != zone.id) {
+                return fail(error, "zone map key must match zone.id");
+            }
+            if (!validateZone(zone, error)) {
+                return false;
+            }
+            if (zone.parentId == 0) {
+                ++rootCount;
+            } else if (!profile.zones.contains(zone.parentId)) {
+                return fail(error, "zone references missing parentId");
+            }
+        }
+        if (rootCount == 0) {
+            return fail(error, "profile anatomy tree must have at least one root zone");
+        }
+
+        // Verify strict acyclicity by walking parent links with bounded depth.
+        for (const auto& [zoneId, zone] : profile.zones) {
+            int64_t cursor = zone.parentId;
+            std::size_t hops = 0;
+            while (cursor != 0) {
+                if (cursor == zoneId || hops >= profile.zones.size()) {
+                    return fail(error, "cycle detected in anatomy zone hierarchy");
+                }
+                const auto it = profile.zones.find(cursor);
+                if (it == profile.zones.end()) {
+                    return fail(error, "broken parent link in anatomy hierarchy");
+                }
+                cursor = it->second.parentId;
+                ++hops;
+            }
+        }
+        return true;
+    }
+
+    static bool validateState(const AnatomyProfileDef& profile,
+                              const AnatomyBodyState& state,
+                              std::string* error = nullptr) {
+        if (!validate(profile, error)) {
+            return false;
+        }
+        if (state.profileId != profile.id || state.profileVersion != profile.version) {
+            return fail(error, "state profile id/version mismatch");
+        }
+        if (state.nextFragmentId == 0) {
+            return fail(error, "nextFragmentId must be positive");
+        }
+        if (state.zones.size() != profile.zones.size()) {
+            return fail(error, "state zone count does not match profile");
+        }
+        if (state.activeFragments.size() > profile.maxActiveFragments) {
+            return fail(error, "activeFragments exceeds profile budget");
+        }
+
+        for (const auto& [zoneId, zoneDef] : profile.zones) {
+            const auto it = state.zones.find(zoneId);
+            if (it == state.zones.end()) {
+                return fail(error, "state missing zone from profile");
+            }
+            const auto& zs = it->second;
+            if (zs.layerIntegrity.size() != zoneDef.layers.size()) {
+                return fail(error, "state zone layer count mismatch");
+            }
+            if (zs.exposedLayerIndex > zoneDef.layers.size()) {
+                return fail(error, "state exposedLayerIndex out of range");
+            }
+            if (zs.accumulatedTraumaMilli < 0) {
+                return fail(error, "accumulatedTraumaMilli must be non-negative");
+            }
+            if (zs.gibbed && !zs.detached) {
+                return fail(error, "gibbed zone must also be marked detached");
+            }
+            for (std::size_t i = 0; i < zoneDef.layers.size(); ++i) {
+                if (zs.layerIntegrity[i] < 0 ||
+                    zs.layerIntegrity[i] > zoneDef.layers[i].maxIntegrity) {
+                    return fail(error, "state layer integrity out of range");
+                }
+            }
+            if (zoneDef.parentId != 0) {
+                const auto parentIt = state.zones.find(zoneDef.parentId);
+                if (parentIt != state.zones.end() &&
+                    !parentIt->second.isAlive() && zs.isAlive()) {
+                    return fail(error, "alive child zone under detached parent");
+                }
+            }
+        }
+
+        uint64_t prevFragmentId = 0;
+        for (const auto& frag : state.activeFragments) {
+            if (frag.fragmentId == 0 || frag.fragmentId >= state.nextFragmentId ||
+                frag.fragmentId <= prevFragmentId) {
+                return fail(error, "activeFragments ids must be strictly increasing and < nextFragmentId");
+            }
+            if (!profile.zones.contains(frag.rootZoneId)) {
+                return fail(error, "activeFragment references unknown zone");
+            }
+            prevFragmentId = frag.fragmentId;
+        }
+        return true;
+    }
+
+private:
+    static bool validateRules(const AnatomyCapabilityRules& rules, std::string* error) {
+        if (rules.crawlSlotId < 0 || rules.knockdownSlotId < 0) {
+            return fail(error, "capability rule slot ids must be non-negative");
+        }
+        if (rules.crawlThresholdMilli < 0 || rules.crawlThresholdMilli > kAnatomyMilliScale ||
+            rules.knockdownDropMilli < 0 || rules.knockdownDropMilli > kAnatomyMilliScale ||
+            rules.disarmThresholdMilli < 0 || rules.disarmThresholdMilli > kAnatomyMilliScale) {
+            return fail(error, "capability rule thresholds must be within 0..1000");
+        }
+        if (rules.staggerTraumaThresholdMilli < 0) {
+            return fail(error, "staggerTraumaThresholdMilli must be non-negative");
+        }
+        if (rules.disarmSlotIds.size() > kAnatomyMaxCapabilitySlots) {
+            return fail(error, "too many disarmSlotIds");
+        }
+        for (int32_t slot : rules.disarmSlotIds) {
+            if (slot <= 0) {
+                return fail(error, "disarmSlotIds must be positive");
+            }
+        }
+        return true;
+    }
+
+    static bool fail(std::string* error, const char* message) {
+        if (error) {
+            *error = message;
+        }
+        return false;
+    }
+};
+
+// Convenience factory for common FLESH / SoF / mechanical tissue layers.
+class AnatomyLayerFactory final {
+public:
+    static AnatomyLayerDef makeArmor(int32_t id, int32_t integrity, int32_t cueTag = 1) noexcept {
+        AnatomyLayerDef layer;
+        layer.id = id;
+        layer.kind = AnatomyLayerKind::Armor;
+        layer.maxIntegrity = integrity;
+        layer.surfaceCueTag = cueTag;
+        layer.repairable = true;
+        layer.setResponse(AnatomyDamageType::Slash, 350, 0)
+            .setResponse(AnatomyDamageType::Blunt, 700, 300)
+            .setResponse(AnatomyDamageType::Pierce, 900, 250)
+            .setResponse(AnatomyDamageType::Ballistic, 1000, 200)
+            .setResponse(AnatomyDamageType::Explosive, 1200, 350)
+            .setResponse(AnatomyDamageType::Thermal, 400, 150)
+            .setResponse(AnatomyDamageType::Acid, 1400, 100);
+        return layer;
+    }
+
+    static AnatomyLayerDef makeSkin(int32_t id, int32_t integrity, int32_t cueTag = 2) noexcept {
+        AnatomyLayerDef layer;
+        layer.id = id;
+        layer.kind = AnatomyLayerKind::Skin;
+        layer.maxIntegrity = integrity;
+        layer.surfaceCueTag = cueTag;
+        layer.repairable = true;
+        layer.setResponse(AnatomyDamageType::Slash, 1400, 150)
+            .setResponse(AnatomyDamageType::Blunt, 250, 800)
+            .setResponse(AnatomyDamageType::Pierce, 900, 650)
+            .setResponse(AnatomyDamageType::Ballistic, 1100, 700)
+            .setResponse(AnatomyDamageType::Explosive, 1300, 600)
+            .setResponse(AnatomyDamageType::Thermal, 1500, 200)
+            .setResponse(AnatomyDamageType::Acid, 1600, 200);
+        return layer;
+    }
+
+    static AnatomyLayerDef makeFlesh(int32_t id, int32_t integrity, int32_t cueTag = 3) noexcept {
+        AnatomyLayerDef layer;
+        layer.id = id;
+        layer.kind = AnatomyLayerKind::Flesh;
+        layer.maxIntegrity = integrity;
+        layer.surfaceCueTag = cueTag;
+        layer.repairable = true;
+        layer.setResponse(AnatomyDamageType::Slash, 1350, 250)
+            .setResponse(AnatomyDamageType::Blunt, 450, 750)
+            .setResponse(AnatomyDamageType::Pierce, 1050, 600)
+            .setResponse(AnatomyDamageType::Ballistic, 1250, 550)
+            .setResponse(AnatomyDamageType::Explosive, 1400, 550)
+            .setResponse(AnatomyDamageType::Thermal, 1300, 250)
+            .setResponse(AnatomyDamageType::Acid, 1450, 300);
+        return layer;
+    }
+
+    static AnatomyLayerDef makeBone(int32_t id, int32_t integrity, int32_t cueTag = 4) noexcept {
+        AnatomyLayerDef layer;
+        layer.id = id;
+        layer.kind = AnatomyLayerKind::Bone;
+        layer.maxIntegrity = integrity;
+        layer.surfaceCueTag = cueTag;
+        layer.repairable = true;
+        layer.setResponse(AnatomyDamageType::Slash, 1150, 0)
+            .setResponse(AnatomyDamageType::Blunt, 1600, 0)
+            .setResponse(AnatomyDamageType::Pierce, 700, 0)
+            .setResponse(AnatomyDamageType::Ballistic, 1200, 0)
+            .setResponse(AnatomyDamageType::Explosive, 1500, 0)
+            .setResponse(AnatomyDamageType::Thermal, 600, 0)
+            .setResponse(AnatomyDamageType::Acid, 1100, 0);
+        return layer;
+    }
+
+    static AnatomyLayerDef makeSingleZone(int32_t id, int32_t integrity, int32_t cueTag = 3) noexcept {
+        AnatomyLayerDef layer;
+        layer.id = id;
+        layer.kind = AnatomyLayerKind::Bone;
+        layer.maxIntegrity = integrity;
+        layer.surfaceCueTag = cueTag;
+        layer.repairable = true;
+        return layer;
+    }
+
+    static AnatomyLayerDef makeMechanical(int32_t id, int32_t integrity, int32_t cueTag = 5) noexcept {
+        AnatomyLayerDef layer;
+        layer.id = id;
+        layer.kind = AnatomyLayerKind::Mechanical;
+        layer.maxIntegrity = integrity;
+        layer.surfaceCueTag = cueTag;
+        layer.repairable = true;
+        layer.setResponse(AnatomyDamageType::Slash, 500, 0)
+            .setResponse(AnatomyDamageType::Blunt, 1100, 0)
+            .setResponse(AnatomyDamageType::Pierce, 950, 0)
+            .setResponse(AnatomyDamageType::Ballistic, 1000, 0)
+            .setResponse(AnatomyDamageType::Explosive, 1500, 0)
+            .setResponse(AnatomyDamageType::Thermal, 800, 0)
+            .setResponse(AnatomyDamageType::Acid, 1200, 0);
+        return layer;
+    }
+};
+
+// Fluent Builder pattern (Archon BridgeBuilder equivalent) for native C++ profile authoring.
+class AnatomyProfileBuilder final {
+public:
+    AnatomyProfileBuilder& withId(int64_t id, uint32_t version = 1) noexcept {
+        profile_.id = id;
+        profile_.version = version;
+        return *this;
+    }
+
+    AnatomyProfileBuilder& withFragmentBudget(uint32_t maxActive, uint32_t maxGibs = 4) noexcept {
+        profile_.maxActiveFragments = maxActive;
+        profile_.maxGibsPerSever = maxGibs;
+        return *this;
+    }
+
+    AnatomyProfileBuilder& withCapabilityRules(AnatomyCapabilityRules rules) {
+        profile_.rules = std::move(rules);
+        return *this;
+    }
+
+    AnatomyProfileBuilder& addZone(AnatomyZoneDef zone) {
+        const int64_t zoneId = zone.id;
+        profile_.zones[zoneId] = std::move(zone);
+        return *this;
+    }
+
+    std::optional<AnatomyProfileDef> build(std::string* error = nullptr) const {
+        if (!AnatomyProfileValidator::validate(profile_, error)) {
+            return std::nullopt;
+        }
+        return profile_;
+    }
+
+private:
+    AnatomyProfileDef profile_;
+};
+
+// Constructs a fresh deterministic runtime state from a validated profile and seed.
+inline std::optional<AnatomyBodyState> makeAnatomyBodyState(const AnatomyProfileDef& profile,
+                                                            uint64_t seed = 1) {
+    if (!AnatomyProfileValidator::validate(profile)) {
+        return std::nullopt;
+    }
+    Random rng(seed, 0x9e3779b97f4a7c15ull);
+    AnatomyBodyState state;
+    state.profileId = profile.id;
+    state.profileVersion = profile.version;
+    state.nextFragmentId = 1;
+    state.rngState = rng.state();
+    state.rngInc = rng.inc();
+
+    for (const auto& [zoneId, zoneDef] : profile.zones) {
+        AnatomyZoneState zs;
+        zs.layerIntegrity.reserve(zoneDef.layers.size());
+        for (const auto& layer : zoneDef.layers) {
+            zs.layerIntegrity.push_back(layer.maxIntegrity);
+        }
+        state.zones.emplace(zoneId, std::move(zs));
+    }
+    return state;
+}
+
+} // namespace aiverse::lib::mechanics
