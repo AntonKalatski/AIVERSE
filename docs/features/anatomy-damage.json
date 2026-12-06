@@ -13,17 +13,22 @@
     "README.pt-BR.md",
     "README.ru.md",
     "README.zh-CN.md",
+    "demos/anatomy-fps-spas/EmbeddedAnatomyPresets.h",
     "demos/anatomy-fps-spas/README.md",
+    "demos/anatomy-fps-spas/SofArenaLevel.h",
+    "demos/anatomy-fps-spas/SpasAudioSystem.h",
     "demos/anatomy-fps-spas/SpasInputController.h",
     "demos/anatomy-fps-spas/SpasWeaponView.h",
     "demos/anatomy-fps-spas/VividEnemyActor.h",
     "demos/anatomy-fps-spas/main.cpp",
+    "demos/anatomy-fps-spas/run_windows.cmd",
     "docs/agent-handoffs/anatomy-damage-initial.md",
     "docs/agent-handoffs/anatomy-damage-stage1.md",
     "docs/agent-handoffs/anatomy-damage-stage2.md",
     "docs/agent-handoffs/anatomy-damage-stage3.md",
     "docs/agent-handoffs/anatomy-damage-stage4.md",
     "docs/agent-handoffs/anatomy-damage-stage5-review.md",
+    "docs/agent-handoffs/anatomy-damage-stage6-demo-upgrade.md",
     "docs/agents/feature-policy.json",
     "docs/capability-status.json",
     "docs/devlog/systems.json",
@@ -32,6 +37,10 @@
     "docs/evidence/anatomy-damage-msvc-runtime.log.txt",
     "docs/evidence/anatomy-damage-repo-audits.json",
     "docs/evidence/anatomy-damage-repo-audits.log.txt",
+    "docs/evidence/anatomy-damage-stage6-msvc-runtime.json",
+    "docs/evidence/anatomy-damage-stage6-msvc-runtime.log.txt",
+    "docs/evidence/anatomy-damage-stage6-repo-audits.json",
+    "docs/evidence/anatomy-damage-stage6-repo-audits.log.txt",
     "docs/features/anatomy-damage.json",
     "docs/mechanics-packages.md",
     "examples/libraries/mechanics/anatomy/AnatomyExample.cpp",
@@ -64,18 +73,18 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Archon-style layered anatomy library, presets, ECS adapter, and opt-in VIVID+InputFlow SPAS-12 FPS demo implemented and verified after QA, style and contract review fixes.",
+      "note": "Archon-style layered anatomy library, 14-zone SoF & FLESH presets, ECS adapter, and standalone VIVID+SoF-yard+AudioEngine+InputFlow SPAS-12 FPS demo with persistent 3D severed limbs verified.",
       "evidence": [
-        "docs/evidence/anatomy-damage-msvc-runtime.json",
-        "docs/agent-handoffs/anatomy-damage-stage5-review.md"
+        "docs/evidence/anatomy-damage-stage6-msvc-runtime.json",
+        "docs/agent-handoffs/anatomy-damage-stage6-demo-upgrade.md"
       ]
     },
     "architecture": {
       "status": "pass",
-      "note": "No genre split, single-owner boundaries respected, zero layer violations, zero save-record collisions in 136..143, and strict InputFlow + VIVID usage in demo.",
+      "note": "No genre split, single-owner boundaries respected, zero layer violations, zero save-record collisions in 136..143, public CombatActions geometry only, and strict InputFlow + VIVID usage in demo.",
       "evidence": [
-        "docs/evidence/anatomy-damage-repo-audits.json",
-        "docs/agent-handoffs/anatomy-damage-stage5-review.md"
+        "docs/evidence/anatomy-damage-stage6-repo-audits.json",
+        "docs/agent-handoffs/anatomy-damage-stage6-demo-upgrade.md"
       ]
     },
     "native_api": {
@@ -161,17 +170,17 @@
     },
     "tests": {
       "status": "pass",
-      "note": "library_anatomy_damage, library_anatomy_example (Release + Debug portable-mul), ecs_cross_genre_anatomy_test and SPAS-12 demo smoke PASSED on Windows MSVC; all 6 Python audits PASSED.",
+      "note": "library_anatomy_damage, library_anatomy_example (Release + Debug portable-mul), ecs_cross_genre_anatomy_test and standalone SPAS-12 demo smoke PASSED on Windows MSVC; all 6 Python audits PASSED.",
       "evidence": [
-        "docs/evidence/anatomy-damage-msvc-runtime.json",
-        "docs/evidence/anatomy-damage-repo-audits.json"
+        "docs/evidence/anatomy-damage-stage6-msvc-runtime.json",
+        "docs/evidence/anatomy-damage-stage6-repo-audits.json"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "Complete stage handoff chain recorded (initial + Stages 1..5) with exact 40-char SHAs, real evidence and honest platform status.",
+      "note": "Complete stage handoff chain recorded (initial + Stages 1..6) with exact 40-char SHAs, real evidence and honest platform status.",
       "evidence": [
-        "docs/agent-handoffs/anatomy-damage-stage5-review.md"
+        "docs/agent-handoffs/anatomy-damage-stage6-demo-upgrade.md"
       ]
     },
     "documentation": {
@@ -199,6 +208,8 @@
   },
   "test_reports": [
     "docs/evidence/anatomy-damage-msvc-runtime.json",
-    "docs/evidence/anatomy-damage-repo-audits.json"
+    "docs/evidence/anatomy-damage-repo-audits.json",
+    "docs/evidence/anatomy-damage-stage6-msvc-runtime.json",
+    "docs/evidence/anatomy-damage-stage6-repo-audits.json"
   ]
 }
