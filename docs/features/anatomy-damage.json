@@ -30,6 +30,7 @@
     "docs/agent-handoffs/anatomy-damage-stage5-review.md",
     "docs/agent-handoffs/anatomy-damage-stage6-demo-upgrade.md",
     "docs/agent-handoffs/anatomy-damage-stage7-polish.md",
+    "docs/agent-handoffs/anatomy-damage-stage8-torso-gib.md",
     "docs/agents/feature-policy.json",
     "docs/capability-status.json",
     "docs/devlog/systems.json",
@@ -46,6 +47,8 @@
     "docs/evidence/anatomy-damage-stage7-msvc-runtime.log.txt",
     "docs/evidence/anatomy-damage-stage7-repo-audits.json",
     "docs/evidence/anatomy-damage-stage7-repo-audits.log.txt",
+    "docs/evidence/anatomy-damage-stage8-msvc-runtime.json",
+    "docs/evidence/anatomy-damage-stage8-msvc-runtime.log.txt",
     "docs/features/anatomy-damage.json",
     "docs/mechanics-packages.md",
     "examples/libraries/mechanics/anatomy/AnatomyExample.cpp",
@@ -78,10 +81,10 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Archon-style layered anatomy library, 14-zone SoF & FLESH presets, ECS adapter, and standalone VIVID+SoF-yard+HDR PhysicalSky+AudioEngine+InputFlow SPAS-12 FPS demo with back-fall leg loss, FLESH armor/bones, and shootable floor gore verified.",
+      "note": "Archon-style layered anatomy library, 14-zone SoF & FLESH presets with full torso gibbing, ECS adapter, and standalone VIVID+SoF-yard+HDR PhysicalSky+AudioEngine+InputFlow SPAS-12 FPS demo verified.",
       "evidence": [
-        "docs/evidence/anatomy-damage-stage7-msvc-runtime.json",
-        "docs/agent-handoffs/anatomy-damage-stage7-polish.md"
+        "docs/evidence/anatomy-damage-stage8-msvc-runtime.json",
+        "docs/agent-handoffs/anatomy-damage-stage8-torso-gib.md"
       ]
     },
     "architecture": {
@@ -175,17 +178,17 @@
     },
     "tests": {
       "status": "pass",
-      "note": "library_anatomy_damage, library_anatomy_example (Release + Debug portable-mul), ecs_cross_genre_anatomy_test and standalone SPAS-12 demo smoke (skyEncoded=1, floorHits>0) PASSED on Windows MSVC; all 6 Python audits PASSED.",
+      "note": "library_anatomy_damage (including torso obliteration), library_anatomy_example (Release + Debug portable-mul), ecs_cross_genre_anatomy_test and standalone SPAS-12 demo smoke (skyEncoded=1, floorHits>0) PASSED on Windows MSVC; all 6 Python audits PASSED.",
       "evidence": [
-        "docs/evidence/anatomy-damage-stage7-msvc-runtime.json",
+        "docs/evidence/anatomy-damage-stage8-msvc-runtime.json",
         "docs/evidence/anatomy-damage-stage7-repo-audits.json"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "Complete stage handoff chain recorded (initial + Stages 1..7) with exact 40-char SHAs, real evidence and honest platform status.",
+      "note": "Complete stage handoff chain recorded (initial + Stages 1..8) with exact 40-char SHAs, real evidence and honest platform status.",
       "evidence": [
-        "docs/agent-handoffs/anatomy-damage-stage7-polish.md"
+        "docs/agent-handoffs/anatomy-damage-stage8-torso-gib.md"
       ]
     },
     "documentation": {
@@ -217,6 +220,7 @@
     "docs/evidence/anatomy-damage-stage6-msvc-runtime.json",
     "docs/evidence/anatomy-damage-stage6-repo-audits.json",
     "docs/evidence/anatomy-damage-stage7-msvc-runtime.json",
-    "docs/evidence/anatomy-damage-stage7-repo-audits.json"
+    "docs/evidence/anatomy-damage-stage7-repo-audits.json",
+    "docs/evidence/anatomy-damage-stage8-msvc-runtime.json"
   ]
 }
