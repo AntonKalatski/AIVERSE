@@ -111,30 +111,38 @@ public:
         float3 lampColor{1.0f, 0.90f, 0.74f};
 
         if (atmosphere == YardAtmosphere::Daylight) {
-            l.sunDir = normalize({-0.48f, 0.78f, -0.40f});
+            l.sunDir = normalize({-0.42f, 0.56f, 0.71f});
             l.sunColor = {1.0f, 0.96f, 0.89f};
-            l.sunIntensity = 1.25f;
+            l.sunIntensity = 1.28f;
             l.skyColor = {0.42f, 0.54f, 0.72f};
             l.groundColor = {0.26f, 0.25f, 0.23f};
             l.fogColor = {0.58f, 0.68f, 0.80f};
-            l.fogDensity = 0.0045f;
-            sky.coverage = 0.54f;
-            sky.cloudBase = 1200.0f;
+            l.fogDensity = 0.0038f;
+            sky.coverage = 0.48f;
+            sky.cloudBase = 1100.0f;
+            sky.cloudThickness = 1400.0f;
+            sky.cloudScale = 2200.0f;
+            sky.rayleigh = 1.2f;
+            sky.mie = 1.1f;
             sky.sunRadiance = 24.0f;
             sky.haze = 0.000018f;
             lampIntensity = 0.40f;
         } else if (atmosphere == YardAtmosphere::GoldenDusk) {
-            l.sunDir = normalize({-0.78f, 0.28f, -0.55f});
-            l.sunColor = {1.0f, 0.64f, 0.34f};
-            l.sunIntensity = 1.18f;
-            l.skyColor = {0.30f, 0.26f, 0.34f};
+            l.sunDir = normalize({-0.55f, 0.16f, 0.82f});
+            l.sunColor = {1.0f, 0.62f, 0.30f};
+            l.sunIntensity = 1.22f;
+            l.skyColor = {0.32f, 0.25f, 0.34f};
             l.groundColor = {0.18f, 0.14f, 0.12f};
-            l.fogColor = {0.52f, 0.36f, 0.26f};
-            l.fogDensity = 0.0075f;
-            sky.coverage = 0.52f;
-            sky.sunRadiance = 18.0f;
-            sky.haze = 0.000045f;
-            lampIntensity = 1.65f;
+            l.fogColor = {0.54f, 0.35f, 0.24f};
+            l.fogDensity = 0.0060f;
+            sky.coverage = 0.54f;
+            sky.cloudBase = 1050.0f;
+            sky.cloudThickness = 1500.0f;
+            sky.rayleigh = 1.35f;
+            sky.mie = 1.6f;
+            sky.sunRadiance = 22.0f;
+            sky.haze = 0.000042f;
+            lampIntensity = 1.75f;
             lampColor = {1.0f, 0.80f, 0.50f};
         } else {
             l.sunDir = normalize({0.35f, -0.32f, 0.88f});
@@ -143,12 +151,14 @@ public:
             l.skyColor = {0.11f, 0.15f, 0.24f};
             l.groundColor = {0.06f, 0.07f, 0.09f};
             l.fogColor = {0.07f, 0.09f, 0.14f};
-            l.fogDensity = 0.011f;
-            sky.coverage = 0.26f;
+            l.fogDensity = 0.0090f;
+            sky.coverage = 0.30f;
             sky.stars = true;
             sky.moon = true;
-            sky.moonPhase = 0.45f;
-            sky.moonBrightness = 2.0f;
+            sky.moonPhase = 0.46f;
+            sky.moonSize = 3.2f;
+            sky.moonBrightness = 2.4f;
+            sky.starBrightness = 1.8f;
             sky.nightGlow = 1.4f;
             lampIntensity = 3.2f;
             lampColor = {1.0f, 0.86f, 0.62f};
@@ -564,7 +574,7 @@ private:
         return img;
     }
 
-    // Procedural alpha-cutout leaf cluster texture so TerraWeave Arbor cards render as organic foliage.
+    // Procedural botanical twig + pointed leaf / needle spray alpha-cutout texture for TerraWeave Arbor.
     static render::Image makeFoliageCutoutTexture(int size, bool conifer, uint32_t seed) {
         render::Image img;
         img.name = conifer ? "arbor.needles" : "arbor.leaves";
@@ -572,47 +582,100 @@ private:
         img.height = size;
         img.rgba.resize(static_cast<std::size_t>(size) * static_cast<std::size_t>(size) * 4u, 0u);
 
-        struct LeafBlob { float cx, cy, rx, ry, shade; };
-        std::vector<LeafBlob> blobs;
-        const int count = conifer ? 34 : 20;
-        for (int i = 0; i < count; ++i) {
-            const uint32_t h1 = hash2d(i, 1, seed);
-            const uint32_t h2 = hash2d(i, 2, seed);
-            const float angle = (float(h1 & 1023u) / 1023.0f) * 6.2831853f;
-            const float rad = std::sqrt(float((h1 >> 10) & 1023u) / 1023.0f) * 0.34f;
-            const float cx = 0.5f + std::cos(angle) * rad;
-            const float cy = 0.5f + std::sin(angle) * rad;
-            const float rx = conifer ? 0.05f : (0.11f + float(h2 & 255u) / 255.0f * 0.08f);
-            const float ry = conifer ? 0.16f : (0.10f + float((h2 >> 8) & 255u) / 255.0f * 0.08f);
-            const float shade = 0.72f + float((h2 >> 16) & 255u) / 255.0f * 0.42f;
-            blobs.push_back({cx, cy, rx, ry, shade});
+        struct LeafDef { float cx, cy, len, wid, angle, shade, warmth; };
+        std::vector<LeafDef> leaves;
+        if (!conifer) {
+            // Arranged along a central twig (u=0.5, v=0.12..0.88) in realistic alternating pairs + tip leaf.
+            const int pairs = 6;
+            for (int i = 0; i < pairs; ++i) {
+                const float v = 0.20f + float(i) * 0.115f;
+                const float scale = 1.0f - 0.35f * std::abs(v - 0.52f);
+                for (int side : {-1, 1}) {
+                    const uint32_t h = hash2d(i * 2 + (side > 0 ? 1 : 0), 17, seed);
+                    const float jitterA = (float(h & 255u) / 255.0f - 0.5f) * 0.25f;
+                    const float angle = float(side) * (0.95f + jitterA);
+                    const float len = (0.14f + float((h >> 8) & 127u) / 127.0f * 0.06f) * scale;
+                    const float wid = len * 0.48f;
+                    const float cx = 0.5f + std::sin(angle) * len * 0.62f;
+                    const float cy = v + std::cos(angle) * len * 0.35f;
+                    const float shade = 0.72f + float((h >> 16) & 255u) / 255.0f * 0.42f;
+                    const float warmth = float((h >> 24) & 255u) / 255.0f;
+                    leaves.push_back({cx, cy, len, wid, angle, shade, warmth});
+                }
+            }
+            leaves.push_back({0.5f, 0.87f, 0.13f, 0.062f, 0.0f, 1.05f, 0.6f});
+        } else {
+            // Conifer needle spray radiating from twig stem.
+            for (int i = 0; i < 42; ++i) {
+                const uint32_t h = hash2d(i, 29, seed);
+                const float v = 0.12f + (float(i) / 42.0f) * 0.78f;
+                const float side = (i % 2 == 0) ? 1.0f : -1.0f;
+                const float spread = 0.55f + (float(h & 255u) / 255.0f) * 0.75f;
+                const float angle = side * spread;
+                const float len = 0.13f + float((h >> 8) & 255u) / 255.0f * 0.09f;
+                const float cx = 0.5f + std::sin(angle) * len * 0.55f;
+                const float cy = v + std::cos(angle) * len * 0.35f;
+                const float shade = 0.68f + float((h >> 16) & 255u) / 255.0f * 0.44f;
+                leaves.push_back({cx, cy, len, 0.018f, angle, shade, 0.25f});
+            }
         }
 
         for (int y = 0; y < size; ++y) {
             const float v = (float(y) + 0.5f) / float(size);
             for (int x = 0; x < size; ++x) {
                 const float u = (float(x) + 0.5f) / float(size);
-                float bestShade = 0.0f;
-                bool inside = false;
-                for (const auto& b : blobs) {
-                    const float dx = (u - b.cx) / b.rx;
-                    const float dy = (v - b.cy) / b.ry;
-                    if (dx * dx + dy * dy <= 1.0f) {
-                        inside = true;
-                        bestShade = std::max(bestShade, b.shade);
+                bool hit = false;
+                bool isTwig = false;
+                float bestShade = 0.8f;
+                float bestWarmth = 0.4f;
+                float midrib = 0.0f;
+
+                // Thin woody central twig stem
+                if (v >= 0.08f && v <= 0.85f && std::abs(u - 0.5f) < (conifer ? 0.014f : 0.011f)) {
+                    hit = true;
+                    isTwig = true;
+                }
+
+                for (const auto& lf : leaves) {
+                    const float dx = u - lf.cx;
+                    const float dy = v - lf.cy;
+                    const float c = std::cos(-lf.angle);
+                    const float s = std::sin(-lf.angle);
+                    const float lx = dx * c - dy * s;
+                    const float ly = dx * s + dy * c;
+                    // Pointed botanical leaf profile: tapers cleanly at base and tip.
+                    const float ny = ly / lf.len;
+                    if (std::abs(ny) > 1.0f) {
+                        continue;
+                    }
+                    const float widthAtY = lf.wid * std::max(0.0f, 1.0f - ny * ny) * (1.0f - 0.22f * ny);
+                    if (std::abs(lx) <= widthAtY) {
+                        hit = true;
+                        isTwig = false;
+                        bestShade = lf.shade * (0.86f + 0.22f * (1.0f - std::abs(lx) / std::max(0.001f, widthAtY)));
+                        bestWarmth = lf.warmth;
+                        midrib = std::exp(-std::abs(lx) * 95.0f) * 0.18f;
                     }
                 }
-                const float vein = 0.90f + 0.15f * noise2d(u * 14.0f, v * 14.0f, seed + 7u);
-                const float s = (inside ? bestShade : 0.7f) * vein;
+
                 const std::size_t idx = (static_cast<std::size_t>(y) * static_cast<std::size_t>(size) +
                                          static_cast<std::size_t>(x)) * 4u;
-                const float baseR = conifer ? 46.0f : 66.0f;
-                const float baseG = conifer ? 98.0f : 126.0f;
-                const float baseB = conifer ? 42.0f : 44.0f;
-                img.rgba[idx + 0] = static_cast<uint8_t>(std::clamp(baseR * s, 10.0f, 255.0f));
-                img.rgba[idx + 1] = static_cast<uint8_t>(std::clamp(baseG * s, 20.0f, 255.0f));
-                img.rgba[idx + 2] = static_cast<uint8_t>(std::clamp(baseB * s, 10.0f, 255.0f));
-                img.rgba[idx + 3] = inside ? 255u : 0u;
+                if (isTwig) {
+                    img.rgba[idx + 0] = 86u;
+                    img.rgba[idx + 1] = 62u;
+                    img.rgba[idx + 2] = 42u;
+                    img.rgba[idx + 3] = 255u;
+                } else {
+                    const float grain = 0.92f + 0.14f * noise2d(u * 22.0f, v * 22.0f, seed + 13u);
+                    const float s = bestShade * grain;
+                    const float baseR = (conifer ? 42.0f : (58.0f + bestWarmth * 26.0f)) + midrib * 45.0f;
+                    const float baseG = (conifer ? 96.0f : (116.0f + bestWarmth * 24.0f)) + midrib * 38.0f;
+                    const float baseB = (conifer ? 44.0f : 38.0f) + midrib * 16.0f;
+                    img.rgba[idx + 0] = static_cast<uint8_t>(std::clamp(baseR * s, 12.0f, 255.0f));
+                    img.rgba[idx + 1] = static_cast<uint8_t>(std::clamp(baseG * s, 22.0f, 255.0f));
+                    img.rgba[idx + 2] = static_cast<uint8_t>(std::clamp(baseB * s, 10.0f, 255.0f));
+                    img.rgba[idx + 3] = hit ? 255u : 0u;
+                }
             }
         }
         return img;
@@ -919,13 +982,13 @@ private:
             float yawRad;
         };
         const Spec specs[5] = {
-            {"industrial-steel", "hall",       101u, {26.0f, 9.5f, 12.0f}, {-13.0f, 0.0f, 19.0f}, 0.0f},
-            {"industrial-steel", "watchtower", 202u, { 7.0f, 13.0f, 7.0f}, { 16.5f, 0.0f, 17.5f}, 0.0f},
+            {"industrial-steel", "hall",       101u, {26.0f, 9.5f, 12.0f}, {-13.0f, 0.0f, 21.0f}, 0.0f},
+            {"industrial-steel", "watchtower", 202u, { 7.0f, 13.0f, 7.0f}, { 22.5f, 0.0f, 21.5f}, 0.0f},
             {hasModern ? "modern" : "industrial-steel",
-             hasModern ? "residence" : "workshop", 303u, {11.0f, 11.5f, 24.0f}, {-29.5f, 0.0f, -10.0f}, 0.0f},
-            {"industrial-steel", "workshop",   404u, {11.0f, 9.0f, 22.0f}, { 19.0f, 0.0f, -9.0f}, 0.0f},
+             hasModern ? "residence" : "workshop", 303u, {11.0f, 11.5f, 22.0f}, {-33.5f, 0.0f, -10.0f}, 0.0f},
+            {"industrial-steel", "workshop",   404u, {11.0f, 9.0f, 20.0f}, { 23.0f, 0.0f, -9.0f}, 0.0f},
             {hasModern ? "modern" : "industrial-steel",
-             hasModern ? "workshop" : "hall",  505u, {28.0f, 9.5f, 10.0f}, {-14.0f, 0.0f, -27.0f}, 0.0f}
+             hasModern ? "workshop" : "hall",  505u, {28.0f, 9.5f, 10.0f}, {-14.0f, 0.0f, -29.0f}, 0.0f}
         };
 
         for (std::size_t i = 0; i < 5; ++i) {
@@ -1028,16 +1091,16 @@ private:
             float scale;
             float yaw;
         };
-        const Spot spots[9] = {
-            {0, {-13.5f, 0.0f,  13.5f}, 0.62f, 0.4f},
-            {1, { 13.5f, 0.0f,  13.5f}, 0.56f, 1.2f},
-            {2, {-13.8f, 0.0f, -11.2f}, 0.60f, 2.1f},
-            {0, { 13.8f, 0.0f, -11.2f}, 0.58f, 0.9f},
-            {1, {-18.8f, 0.0f,  15.5f}, 0.72f, 1.7f},
-            {2, { 18.8f, 0.0f,  13.0f}, 0.68f, 2.8f},
-            {0, {-19.5f, 0.0f,  -1.5f}, 0.75f, 0.2f},
-            {1, { 19.5f, 0.0f,  -1.0f}, 0.66f, 1.5f},
-            {0, { -1.5f, 0.0f,  33.0f}, 0.82f, 2.4f}
+        // All tree positions maintain >= 4.5 m clearance from building walls so branches never clip facades.
+        const Spot spots[8] = {
+            {0, {-13.4f, 0.0f,  13.2f}, 0.48f, 0.4f},
+            {1, { 13.4f, 0.0f,  13.2f}, 0.46f, 1.2f},
+            {2, {-13.6f, 0.0f, -11.0f}, 0.48f, 2.1f},
+            {0, { 13.6f, 0.0f, -11.0f}, 0.46f, 0.9f},
+            {1, {-22.0f, 0.0f,  21.5f}, 0.68f, 1.7f},
+            {2, {-22.0f, 0.0f, -19.5f}, 0.64f, 2.8f},
+            {1, { 22.0f, 0.0f, -19.0f}, 0.64f, 1.5f},
+            {0, { -1.5f, 0.0f,  38.0f}, 0.78f, 2.4f}
         };
 
         for (const auto& s : spots) {

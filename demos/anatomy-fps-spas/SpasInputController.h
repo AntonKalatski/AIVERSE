@@ -1,7 +1,8 @@
 #pragma once
 // Archon-style InputFlow controller for the SPAS-12 anatomy dismemberment FPS demo.
-// Routes ALL interactive controls (including click-to-engage viewport) strictly through
-// AIVERSE's canonical InputFlow pipeline with safe focus-loss and pause cancellation.
+// Routes ALL interactive controls strictly through AIVERSE's canonical InputFlow pipeline.
+// Escape (toggle_pause) always passes through even when ImGui has keyboard focus so the
+// user can toggle between Menu and FPS mode reliably any number of times.
 
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
@@ -47,6 +48,16 @@ public:
             adapter_.focusLost();
             return;
         }
+        // Ignore OS key-repeat events so holding Escape/Tab/F5 never double-toggles actions.
+        if (event.type == platform::EventType::KeyDown && event.repeat) {
+            return;
+        }
+        // Escape must ALWAYS toggle pause/cursor even if an ImGui combo/slider holds keyboard focus.
+        if ((event.type == platform::EventType::KeyDown || event.type == platform::EventType::KeyUp) &&
+            event.key == platform::Key::Escape) {
+            adapter_.onEvent(event);
+            return;
+        }
         if (uiCapturedPointer &&
             (event.type == platform::EventType::MouseDown ||
              event.type == platform::EventType::MouseUp ||
@@ -82,6 +93,8 @@ public:
             adapter_.cancelKeyboard();
             flow_.activateContext("fps.spas.menu", 10);
             platform::setPointerLock(false);
+            // Require a fresh click release/press before viewport click can re-engage.
+            swallowNextEngageFrame_ = true;
         }
     }
 
@@ -112,7 +125,11 @@ public:
         frame.toggleHitboxes = triggered("toggle_hitboxes");
 
         if (!gameplayActive_) {
-            frame.engageViewport = triggered("engage_viewport");
+            if (swallowNextEngageFrame_) {
+                swallowNextEngageFrame_ = false;
+            } else {
+                frame.engageViewport = triggered("engage_viewport");
+            }
             return frame;
         }
 
@@ -203,6 +220,7 @@ private:
     platform::InputFlowAdapter adapter_;
     bool gameplayActive_ = false;
     bool swallowNextFireFrame_ = false;
+    bool swallowNextEngageFrame_ = false;
 };
 
 } // namespace aiverse::demo::anatomy_fps
