@@ -215,16 +215,16 @@ public:
         bundle->fleshMaterialIndex = static_cast<int>(bundle->materials.size());
         Material fleshMat;
         fleshMat.name = "anatomy.flesh_exposed";
-        fleshMat.baseColor = {0.42f, 0.020f, 0.022f, 1.0f};
-        fleshMat.roughness = 0.28f;
+        fleshMat.baseColor = {0.26f, 0.012f, 0.014f, 1.0f};
+        fleshMat.roughness = 0.24f;
         fleshMat.metallic = 0.0f;
         bundle->materials.push_back(fleshMat);
 
         bundle->boneMaterialIndex = static_cast<int>(bundle->materials.size());
         Material boneMat;
         boneMat.name = "anatomy.bone_exposed";
-        boneMat.baseColor = {0.58f, 0.09f, 0.07f, 1.0f};
-        boneMat.roughness = 0.34f;
+        boneMat.baseColor = {0.36f, 0.022f, 0.020f, 1.0f};
+        boneMat.roughness = 0.30f;
         boneMat.metallic = 0.0f;
         bundle->materials.push_back(boneMat);
 
@@ -643,9 +643,10 @@ public:
                 spawnBloodPool(bloodPools, {hitWorld.x, 0.018f, hitWorld.z}, 0.38f, visualRng);
             } else {
                 summary.anyGib = true;
-                spawnExtraMeatChunks(hitWorld, rawVel, 2, pieces, visualRng, maxPiecesBudget);
-                spawnBloodBurst(hitWorld, normalize(rawVel), 16, particles, visualRng);
-                spawnBloodPool(bloodPools, {hitWorld.x, 0.018f, hitWorld.z}, 0.42f, visualRng);
+                const bool isTorsoZone = frag.rootZoneId >= 1 && frag.rootZoneId <= 3;
+                spawnExtraMeatChunks(hitWorld, rawVel, isTorsoZone ? 5 : 2, pieces, visualRng, maxPiecesBudget);
+                spawnBloodBurst(hitWorld, normalize(rawVel), isTorsoZone ? 28 : 16, particles, visualRng);
+                spawnBloodPool(bloodPools, {hitWorld.x, 0.018f, hitWorld.z}, isTorsoZone ? 0.52f : 0.42f, visualRng);
             }
         }
 
@@ -793,7 +794,7 @@ public:
               const lib::mechanics::AnatomyProfileDef& profile,
               const EnemyOverlayMeshes& overlays) {
         using namespace render;
-        if (!bundle_ || !bundle_->asset.head) {
+        if (!bundle_ || !bundle_->asset.head || isObliterated()) {
             return;
         }
 
@@ -853,7 +854,7 @@ public:
                 const bool chestExposed = stChest->second.fractured ||
                                           (!hasIntactChestArmor(profile) && stChest->second.exposedLayerIndex >= 2);
                 if (chestExposed) {
-                    const mat4 ribXf = bodyFrame * mat4::translate({0.0f, 1.34f, 0.115f});
+                    const mat4 ribXf = bodyFrame * mat4::translate({0.0f, 1.35f, 0.095f});
                     renderer.drawMesh(*overlays.exposedRibs, ribXf, {1.0f, 1.0f, 1.0f, 1.0f}, 0, 0.35f, 0.0f);
                 }
             }
@@ -916,6 +917,9 @@ public:
                       const lib::mechanics::AnatomyProfileDef& profile) const {
         using namespace render;
         using namespace lib::mechanics;
+        if (isObliterated()) {
+            return;
+        }
         const mat4 bodyWorld = bodyFrameMatrix();
 
         auto drawCircle = [&](float3 center, float3 uAxis, float3 vAxis, float radius, uint32_t col) {
@@ -1017,6 +1021,18 @@ public:
     lib::mechanics::AnatomyBodyState& anatomyState() noexcept { return anatomy_; }
     const lib::mechanics::AnatomyBodyState& anatomyState() const noexcept { return anatomy_; }
     bool isDead() const noexcept { return dead_; }
+    bool isObliterated() const noexcept {
+        if (anatomy_.zones.empty()) {
+            return false;
+        }
+        for (const auto& [zid, zs] : anatomy_.zones) {
+            (void)zid;
+            if (zs.isAlive()) {
+                return false;
+            }
+        }
+        return true;
+    }
     bool isCrawling() const noexcept { return crawling_; }
     bool isFallen() const noexcept { return fallState_ != EnemyFallState::Standing; }
     bool isDisarmed() const noexcept { return disarmed_; }

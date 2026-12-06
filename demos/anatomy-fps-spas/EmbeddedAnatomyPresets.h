@@ -101,11 +101,11 @@ inline lib::mechanics::AnatomyProfileDef buildEmbeddedHumanoidProfile(bool multi
         b.addZone(std::move(z));
     };
 
-    addZone(1, 0, "pelvis", 14000, false, false, false, 950, 0,
+    addZone(1, 0, "pelvis", 14000, false, false, true, 950, 450,
             makeBox(0, 970, 0, 170, 110, 120), makeTissueLayers(1200, 260, 520, 700));
-    addZone(2, 1, "spine_01", 12000, true, false, false, 1100, 0,
+    addZone(2, 1, "spine_01", 12000, true, false, true, 1100, 450,
             makeBox(0, 1160, 0, 165, 110, 115), makeTissueLayers(1100, 220, 480, 560));
-    addZone(3, 2, "spine_03", 16000, true, false, false, 1250, 0,
+    addZone(3, 2, "spine_03", 16000, true, false, true, 1250, 450,
             makeBox(0, 1360, 0, 190, 125, 125), makeTissueLayers(1300, 260, 550, 680, 400));
     addZone(4, 3, "head", 4800, true, true, true, 2500, 1200,
             makeSphere(0, 1650, 0, 145), makeTissueLayers(450, 120, 180, 280),

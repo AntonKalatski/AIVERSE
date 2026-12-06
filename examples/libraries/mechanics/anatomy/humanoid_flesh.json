@@ -15,8 +15,8 @@
   "zones": [
     {
       "id": 1, "parentId": 0, "name": "pelvis", "visualBoneId": 1, "stumpCapId": 201, "massMilli": 14000,
-      "vital": false, "severable": false, "gibable": false, "regrowable": false,
-      "bodyDamageScaleMilli": 950, "fractureBoneRatioMilli": 350, "gibOverkillMultiplierMilli": 0,
+      "vital": false, "severable": false, "gibable": true, "regrowable": false,
+      "bodyDamageScaleMilli": 950, "fractureBoneRatioMilli": 350, "gibOverkillMultiplierMilli": 450,
       "localBoneAxisMilli": [0, 1000, 0],
       "shape": {"kind": "box", "aMilli": [0, 970, 0], "halfMilli": [170, 110, 120]},
       "layers": [
@@ -28,8 +28,8 @@
     },
     {
       "id": 2, "parentId": 1, "name": "spine_01", "visualBoneId": 2, "stumpCapId": 202, "massMilli": 12000,
-      "vital": true, "severable": false, "gibable": false, "regrowable": false,
-      "bodyDamageScaleMilli": 1050, "fractureBoneRatioMilli": 350, "gibOverkillMultiplierMilli": 0,
+      "vital": true, "severable": false, "gibable": true, "regrowable": false,
+      "bodyDamageScaleMilli": 1050, "fractureBoneRatioMilli": 350, "gibOverkillMultiplierMilli": 450,
       "localBoneAxisMilli": [0, 1000, 0],
       "shape": {"kind": "box", "aMilli": [0, 1160, 0], "halfMilli": [165, 110, 115]},
       "layers": [
@@ -41,8 +41,8 @@
     },
     {
       "id": 3, "parentId": 2, "name": "spine_03", "visualBoneId": 3, "stumpCapId": 203, "massMilli": 16000,
-      "vital": true, "severable": false, "gibable": false, "regrowable": false,
-      "bodyDamageScaleMilli": 1200, "fractureBoneRatioMilli": 350, "gibOverkillMultiplierMilli": 0,
+      "vital": true, "severable": false, "gibable": true, "regrowable": false,
+      "bodyDamageScaleMilli": 1200, "fractureBoneRatioMilli": 350, "gibOverkillMultiplierMilli": 450,
       "localBoneAxisMilli": [0, 1000, 0],
       "shape": {"kind": "box", "aMilli": [0, 1360, 0], "halfMilli": [190, 125, 125]},
       "layers": [

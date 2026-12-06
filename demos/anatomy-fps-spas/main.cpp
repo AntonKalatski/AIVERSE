@@ -356,22 +356,37 @@ private:
             armorVestMesh_ = vest.upload(device);
         }
 
-        // Exposed bloody chest cavity + protruding white ribs for stripped FLESH torsos!
+        // Organic exposed bloody chest cavity + jagged broken ribs recessed into the torso curve!
         {
             MeshBuilder ribs;
-            const uint32_t cavityRed = rgba(96, 10, 12);
-            const uint32_t meatEdge = rgba(152, 20, 20);
-            const uint32_t boneIvory = rgba(235, 224, 198);
-            ribs.color(cavityRed).box({0.0f, 0.0f, 0.0f}, {0.26f, 0.29f, 0.045f});
-            ribs.color(meatEdge).sphere({-0.12f, 0.04f, 0.01f}, 0.055f, 8, 8);
-            ribs.color(meatEdge).sphere({0.12f, -0.03f, 0.01f}, 0.052f, 8, 8);
-            // Sternum + 4 pairs of white curved rib bars jutting out of the open chest wound
-            ribs.color(boneIvory).box({0.0f, 0.01f, 0.032f}, {0.038f, 0.23f, 0.024f});
+            const uint32_t cavityDeep = rgba(68, 6, 8);
+            const uint32_t meatEdge = rgba(126, 14, 16);
+            const uint32_t boneIvory = rgba(232, 220, 192);
+            // Organic dark blood-soaked wound bed (overlapping rounded spheres, never a flat square)
+            ribs.color(cavityDeep).sphere({0.0f, 0.01f, -0.005f}, 0.095f, 10, 12);
+            ribs.color(meatEdge).sphere({-0.065f, 0.045f, 0.002f}, 0.055f, 8, 10);
+            ribs.color(meatEdge).sphere({0.068f, -0.035f, 0.002f}, 0.052f, 8, 10);
+            ribs.color(meatEdge).sphere({-0.052f, -0.055f, 0.001f}, 0.048f, 8, 10);
+            ribs.color(meatEdge).sphere({0.055f, 0.058f, 0.001f}, 0.048f, 8, 10);
+            // Jagged broken sternum + staggered curved white rib splinters protruding from the wound
+            ribs.color(boneIvory).box({0.0f, 0.015f, 0.022f}, {0.024f, 0.145f, 0.016f});
+            const float ribOffsetsL[4][4] = {
+                {-0.052f,  0.072f, 0.024f, 0.088f},
+                {-0.058f,  0.028f, 0.032f, 0.102f},
+                {-0.046f, -0.018f, 0.028f, 0.078f},
+                {-0.040f, -0.062f, 0.020f, 0.064f}
+            };
+            const float ribOffsetsR[4][4] = {
+                { 0.050f,  0.068f, 0.024f, 0.082f},
+                { 0.056f,  0.022f, 0.030f, 0.094f},
+                { 0.052f, -0.024f, 0.034f, 0.090f},
+                { 0.038f, -0.066f, 0.018f, 0.058f}
+            };
             for (int r = 0; r < 4; ++r) {
-                const float ry = 0.095f - float(r) * 0.058f;
-                const float rw = 0.115f - float(r) * 0.008f;
-                ribs.color(boneIvory).box({-0.065f, ry, 0.034f}, {rw, 0.020f, 0.026f});
-                ribs.color(boneIvory).box({0.065f, ry, 0.034f}, {rw, 0.020f, 0.026f});
+                ribs.color(boneIvory).box({ribOffsetsL[r][0], ribOffsetsL[r][1], ribOffsetsL[r][2]},
+                                          {ribOffsetsL[r][3], 0.013f, 0.016f});
+                ribs.color(boneIvory).box({ribOffsetsR[r][0], ribOffsetsR[r][1], ribOffsetsR[r][2]},
+                                          {ribOffsetsR[r][3], 0.013f, 0.016f});
             }
             exposedRibsMesh_ = ribs.upload(device);
         }
@@ -722,7 +737,10 @@ private:
 
         const CombatPose identityPose{{Fixed{}, Fixed{}, Fixed{}}, Fixed{}};
         for (auto& enemy : enemies_) {
-            std::vector<AnatomyHitInput> enemyHits;
+            if (enemy->isObliterated()) {
+                continue;
+            }
+            std::vector<AnatomyHitInput> rawPelletHits;
             for (const auto& pr : pellets) {
                 const render::float3 localOrigin = enemy->bodyLocalPointFromWorld(eyePos);
                 const render::float3 localEnd = enemy->bodyLocalPointFromWorld(eyePos + pr.dir * pr.maxDist);
@@ -733,21 +751,41 @@ private:
                     pelletPower, penetrations, 300, isSlug ? 1450 : 1050);
                 if (resolved) {
                     for (const auto& h : *resolved) {
-                        enemyHits.push_back(h);
+                        rawPelletHits.push_back(h);
                     }
                 }
             }
 
-            // Close-range SPAS-12 buckshot blast wave (< 3.2 m) for brutal SoF point-blank gibs!
+            // Combine simultaneous buckshot pellets striking the SAME zone on the same tick
+            // into one unified ballistic shock impact so 0-HP torsos/limbs obliterate cleanly!
+            std::vector<AnatomyHitInput> enemyHits;
+            for (const auto& h : rawPelletHits) {
+                auto it = std::find_if(enemyHits.begin(), enemyHits.end(),
+                    [&](const AnatomyHitInput& existing) {
+                        return existing.zoneId == h.zoneId && existing.damageType == h.damageType;
+                    });
+                if (it == enemyHits.end()) {
+                    enemyHits.push_back(h);
+                } else {
+                    it->amount = static_cast<int32_t>(std::min<int64_t>(
+                        int64_t(it->amount) + int64_t(h.amount), kAnatomyMaxLayerIntegrity));
+                    it->impulseScaleMilli = static_cast<int32_t>(std::min<int64_t>(
+                        int64_t(it->impulseScaleMilli) + int64_t(h.impulseScaleMilli) / 2, 4000));
+                    it->traumaAmountMilli = static_cast<int32_t>(std::min<int64_t>(
+                        int64_t(it->traumaAmountMilli) + int64_t(h.traumaAmountMilli) / 2, 1000));
+                }
+            }
+
+            // Close-range SPAS-12 buckshot blast wave (< 3.5 m) for brutal SoF point-blank gibs!
             if (!isSlug && !enemyHits.empty()) {
                 const float dist = render::length(enemy->worldPos() - playerPos_);
-                if (dist < 3.2f) {
+                if (dist < 3.5f) {
                     const render::float3 blastWorld = eyePos + forward * (dist * 0.92f);
                     const render::float3 blastLocal = enemy->bodyLocalPointFromWorld(blastWorld);
                     const auto blast = AnatomyHitResolver::resolveBlastHits(
                         activeProfile(), enemy->anatomyState(), identityPose,
-                        toFixedVec(blastLocal), policyMilli(420),
-                        AnatomyDamageType::Explosive, 920, 1500);
+                        toFixedVec(blastLocal), policyMilli(450),
+                        AnatomyDamageType::Explosive, 980, 1550);
                     if (blast) {
                         for (const auto& bh : *blast) {
                             enemyHits.push_back(bh);
@@ -786,7 +824,7 @@ private:
                 audio_.play3D("flesh_hit", outcome.mainImpactWorld, 0.85f);
             }
 
-            totalZonesHit += static_cast<int>(enemyHits.size());
+            totalZonesHit += static_cast<int>(rawPelletHits.size());
             totalFractures += static_cast<int>(res->fractures.size());
             if (!res->surfaceCues.empty()) {
                 exposedLayerLabel = layerKindName(res->surfaceCues.back().exposedKind);
@@ -1371,8 +1409,9 @@ private:
                 ImGui::Separator();
                 ImGui::Text("Target: %s [%s%s]",
                             target->archetypeName(),
-                            target->isDead() ? "DEAD" : (target->isCrawling() ? "CRAWL" : "ALIVE"),
-                            target->isDisarmed() ? " DISARMED" : "");
+                            target->isObliterated() ? "OBLITERATED"
+                                : (target->isDead() ? "DEAD" : (target->isCrawling() ? "CRAWL" : "ALIVE")),
+                            (!target->isObliterated() && target->isDisarmed()) ? " DISARMED" : "");
                 ImGui::Text("Move:%d%% | GripL:%d%% | GripR:%d%%",
                             target->locomotionMilli() / 10,
                             target->gripLMilli() / 10,

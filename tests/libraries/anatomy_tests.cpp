@@ -557,6 +557,24 @@ void testJsonPresetsAndErrorDiagnostics(const std::string& presetsDir) {
                                  fleshRes->capabilities.disarmedSlots.end(), 2) !=
                        fleshRes->capabilities.disarmedSlots.end());
 
+    // Verify torso zones (pelvis, spine_01, spine_03) can be fully gibbed under overkill in both presets.
+    for (const auto* prof : {&sof, &flesh}) {
+        auto torsoSt = *makeAnatomyBodyState(*prof, 57);
+        const AnatomyHitInput gibChest{3, AnatomyDamageType::Explosive, 3500, {}, {Fixed{}, Fixed{}, 1_fx}};
+        const AnatomyHitInput gibBelly{2, AnatomyDamageType::Explosive, 3500, {}, {Fixed{}, Fixed{}, 1_fx}};
+        const AnatomyHitInput gibPelvis{1, AnatomyDamageType::Explosive, 3500, {}, {Fixed{}, Fixed{}, 1_fx}};
+        const auto rc1 = stepAnatomy(*prof, torsoSt, 1, std::span<const AnatomyHitInput>(&gibChest, 1));
+        const auto rc2 = stepAnatomy(*prof, torsoSt, 2, std::span<const AnatomyHitInput>(&gibBelly, 1));
+        const auto rc3 = stepAnatomy(*prof, torsoSt, 3, std::span<const AnatomyHitInput>(&gibPelvis, 1));
+        AIVERSE_TEST_CHECK(rc1.has_value() && rc2.has_value() && rc3.has_value());
+        AIVERSE_TEST_CHECK(torsoSt.dead);
+        AIVERSE_TEST_CHECK(torsoSt.zones.at(3).gibbed && torsoSt.zones.at(2).gibbed && torsoSt.zones.at(1).gibbed);
+        for (const auto& [zid, zs] : torsoSt.zones) {
+            (void)zid;
+            AIVERSE_TEST_CHECK(!zs.isAlive());
+        }
+    }
+
     // Negative JSON error path checks.
     auto expectJsonError = [](const std::string& jsonText, const std::string& expectedSubstr) {
         bool threw = false;
