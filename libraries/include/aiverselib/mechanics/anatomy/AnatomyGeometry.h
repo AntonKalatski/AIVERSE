@@ -145,7 +145,7 @@ public:
                 continue;
             }
             const CombatShape worldShape = toWorld(zoneDef.localShape, bodyPose);
-            const Fixed coreDistSq = detail::pointCoreSq(blastCenter, worldShape);
+            const Fixed coreDistSq = pointShapeCoreSq(blastCenter, worldShape);
             const Fixed reach = radius + worldShape.radius;
             if (coreDistSq > reach * reach) {
                 continue;
@@ -197,6 +197,33 @@ private:
         return s.a;
     }
 
+    static Fixed pointSegmentDistSq(Vec3 p, Vec3 a, Vec3 b) noexcept {
+        const Vec3 ab = b - a;
+        const Fixed lenSq = ab.lengthSq();
+        if (lenSq.raw <= 0) {
+            return (p - a).lengthSq();
+        }
+        const Fixed t = fxClamp((p - a).dot(ab) / lenSq, Fixed{}, 1_fx);
+        return (p - (a + ab * t)).lengthSq();
+    }
+
+    // Squared distance from a point to a CombatShape core using only public CombatActions APIs.
+    static Fixed pointShapeCoreSq(Vec3 p, const CombatShape& s) noexcept {
+        if (s.kind == ShapeKind::Sphere) {
+            return (p - s.a).lengthSq();
+        }
+        if (s.kind == ShapeKind::Capsule) {
+            return pointSegmentDistSq(p, s.a, s.b);
+        }
+        const Vec3 local = rotateYaw(p - s.a, -s.yaw);
+        const Vec3 clamped{
+            fxClamp(local.x, -s.half.x, s.half.x),
+            fxClamp(local.y, -s.half.y, s.half.y),
+            fxClamp(local.z, -s.half.z, s.half.z)
+        };
+        return (local - clamped).lengthSq();
+    }
+
     // Deterministic Fixed-point ray [origin, origin + delta] vs CombatShape entry fraction in [0, 1].
     static std::optional<Fixed> intersectRayShape(Vec3 origin,
                                                   Vec3 delta,
@@ -209,7 +236,7 @@ private:
         const Fixed radiusSq = shape.radius * shape.radius;
         auto distSqAt = [&](int64_t tRaw) -> Fixed {
             const Vec3 p = origin + delta * Fixed::fromRaw(tRaw);
-            return detail::pointCoreSq(p, shape);
+            return pointShapeCoreSq(p, shape);
         };
 
         if (distSqAt(0) <= radiusSq) {

@@ -1,13 +1,18 @@
 # Anatomy Dismemberment FPS Demo (SPAS-12 + VIVID)
 
-Opt-in interactive 3D first-person demo exercising `AIVERSE::lib_anatomy_damage` against AIVERSE's native 3D VIVID human figures (`vivid::generateHumanFigure`) with canonical `InputFlow` controls.
+Opt-in interactive 3D first-person demo exercising `AIVERSE::lib_anatomy_damage` inside a Soldier-of-Fortune style industrial tactical yard built on AIVERSE's native subsystems.
 
-## Features
-- **SPAS-12 shotgun**: Buckshot spread (`LMB`) with close-range overkill gib shockwave and high-penetration Slug (`RMB`) using `AnatomyHitResolver::resolveRayHits` / `resolveBlastHits`.
-- **Two live JSON profiles (`Tab`):**
-  - `examples/libraries/mechanics/anatomy/humanoid_sof.json` (single-layer zonal dismemberment).
-  - `examples/libraries/mechanics/anatomy/humanoid_flesh.json` (multi-layer `Armor -> Skin -> Flesh -> Bone` tearing, fractures and dismemberment).
-- **Native VIVID 3D characters:** detached joints hide cleanly on `render::Model`, bloody stump caps appear on parent joints, detached limbs/gibs fly with deterministic impulses, and leg loss transitions enemies to crawling.
+## Native AIVERSE Technologies Used
+- **VIVID Digital Humans (`vivid::generateHumanFigure`):** High PBR skin/eye/hair materials, High draped groom hair cards rigidly attached to the animated `head` joint (`vivid::humanRigidMatrix`), and live facial expression/blink/pain reactions (`vivid::FaceController` + `humanIdleFace`).
+- **Persistent 3D Severed Limbs & Gibs:** Clean dismemberment spawns persistent physical 3D pieces rendered directly from the detached VIVID model nodes (including hair on severed heads), complete with exposed bone stubs, wall/cover bounce collisions, 3D impact sounds, and expanding asphalt blood pools.
+- **Tactical Yard Level (`SofArenaLevel.h`):** Procedural PBR buildings (`RuntimeBuildingGenerator` + `runtimeTexturedBuildingModel`), botanical trees (`TerraWeaveArbor` `makeArborModel`), atmospheric sky & clouds (`Prisma` + `PhysicalSky`), shipping containers, concrete cover barriers, crates, floodlight poles, and solid ray/body collisions.
+- **Procedural 3D Audio (`SpasAudioSystem.h`):** Self-contained 44.1 kHz PCM synthesis on `aiverse::audio::AudioEngine` with 3D spatial positioning and courtyard reverb (buckshot, slug, pump rack, reload, flesh/armor hits, bone crack, dismemberment, limb thuds, grenade blast, footsteps).
+- **Canonical Input (`SpasInputController.h`):** All gameplay and click-to-engage controls route through `InputFlow`. Starts with a free cursor and on-screen control menu (never locks the mouse in `init()`).
+
+## Two Live 14-Zone Profiles (`Tab`)
+- `examples/libraries/mechanics/anatomy/humanoid_sof.json` — *Soldier of Fortune* single-layer zonal dismemberment.
+- `examples/libraries/mechanics/anatomy/humanoid_flesh.json` — *Dead Island 2 FLESH* multi-layer (`Armor -> Skin -> Flesh -> Bone`) tearing, fractures, and dismemberment.
+- Both presets (plus building styles and UI font) are staged next to the executable at build time, with embedded C++ fallbacks so direct double-click launch works from any folder.
 
 ## Build (external `$BUILD_ROOT`)
 ```sh
@@ -16,11 +21,17 @@ cmake --build $BUILD_ROOT/anatomy-fps --config Release --target aiverse_demo_ana
 ```
 
 ## Controls (`InputFlow`)
+- **Click 3D Viewport** or **"Play / Lock Mouse"** button — Capture mouse and shoot
+- `Esc` — Unlock cursor & use the on-screen Demo Control Menu
 - `WASD` — Move
-- `Mouse` — Look
-- `LMB` — SPAS-12 Buckshot (pellet spread + point-blank gib blast)
+- `Mouse` — Aim
+- `LMB` — SPAS-12 Buckshot (pellet spread + point-blank overkill gib blast)
 - `RMB` — SPAS-12 Heavy Slug (surgical limb severing + through-penetration)
 - `R` — Reload 8-shell tube
-- `Tab` — Switch between *Soldier of Fortune* and *Dead Island 2 FLESH* profiles
-- `F5` — Respawn enemy wave
-- `Esc` — Toggle mouse lock / pause
+- `G` — Throw Frag Grenade (radial `resolveBlastHits` blast test)
+- `Tab` — Toggle *Soldier of Fortune* / *Dead Island 2 FLESH* profiles
+- `F5` — Spawn +1 VIVID enemy (starts with 1 target)
+- `F6` — Reset to 1 fresh VIVID enemy (keeps severed pieces)
+- `F7` — Clear severed limbs, gibs, and blood pools
+- `T` — Toggle Slow-Motion (0.25x / 1.0x)
+- `H` — Toggle 3D anatomy hitbox wireframe overlay

@@ -1,7 +1,7 @@
 #pragma once
 // Archon-style InputFlow controller for the SPAS-12 anatomy dismemberment FPS demo.
-// Routes ALL interactive controls through AIVERSE's canonical InputFlow pipeline
-// (never raw Win32/OS polling) with clean focus-loss and pause cancellation.
+// Routes ALL interactive controls (including click-to-engage viewport) strictly through
+// AIVERSE's canonical InputFlow pipeline with safe focus-loss and pause cancellation.
 
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
@@ -16,15 +16,27 @@ struct SpasInputFrame {
     bool fireBuckshot = false;
     bool fireSlug = false;
     bool reload = false;
+    bool throwGrenade = false;
     bool toggleProfile = false;
-    bool respawnWave = false;
+    bool spawnEnemy = false;
+    bool resetScene = false;
+    bool clearGore = false;
+    bool toggleSlowMo = false;
+    bool toggleHitboxes = false;
     bool togglePause = false;
+    bool engageViewport = false;
 };
 
 class SpasInputController final {
 public:
     SpasInputController() : adapter_(flow_) {
-        setupActionsAndContext();
+        setupActionsAndContexts();
+    }
+
+    ~SpasInputController() {
+        if (gameplayActive_) {
+            platform::setPointerLock(false);
+        }
     }
 
     void onPlatformEvent(const platform::Event& event,
@@ -58,12 +70,17 @@ public:
         }
         gameplayActive_ = active;
         if (active) {
+            flow_.deactivateContext("fps.spas.menu");
+            adapter_.cancelPointer();
             flow_.activateContext("fps.spas.gameplay", 10);
             platform::setPointerLock(true);
+            // Swallow any stale trigger on the exact click that locked the mouse.
+            swallowNextFireFrame_ = true;
         } else {
             flow_.deactivateContext("fps.spas.gameplay");
             adapter_.cancelPointer();
             adapter_.cancelKeyboard();
+            flow_.activateContext("fps.spas.menu", 10);
             platform::setPointerLock(false);
         }
     }
@@ -87,7 +104,15 @@ public:
         };
 
         frame.togglePause = triggered("toggle_pause");
+        frame.toggleProfile = triggered("toggle_profile");
+        frame.spawnEnemy = triggered("spawn_enemy");
+        frame.resetScene = triggered("reset_scene");
+        frame.clearGore = triggered("clear_gore");
+        frame.toggleSlowMo = triggered("toggle_slowmo");
+        frame.toggleHitboxes = triggered("toggle_hitboxes");
+
         if (!gameplayActive_) {
+            frame.engageViewport = triggered("engage_viewport");
             return frame;
         }
 
@@ -106,16 +131,19 @@ public:
         frame.lookDeltaX = axisX("look_x");
         frame.lookDeltaY = axisX("look_y");
 
-        frame.fireBuckshot = triggered("fire_buckshot");
-        frame.fireSlug = triggered("fire_slug");
+        if (swallowNextFireFrame_) {
+            swallowNextFireFrame_ = false;
+        } else {
+            frame.fireBuckshot = triggered("fire_buckshot");
+            frame.fireSlug = triggered("fire_slug");
+        }
         frame.reload = triggered("reload");
-        frame.toggleProfile = triggered("toggle_profile");
-        frame.respawnWave = triggered("respawn_wave");
+        frame.throwGrenade = triggered("throw_grenade");
         return frame;
     }
 
 private:
-    void setupActionsAndContext() {
+    void setupActionsAndContexts() {
         using namespace lib::gameplay::inputflow;
         using platform::Key;
 
@@ -128,15 +156,33 @@ private:
         flow_.defineAction({"fire_buckshot", ValueType::Boolean, {}, {Trigger::pressed()}});
         flow_.defineAction({"fire_slug", ValueType::Boolean, {}, {Trigger::pressed()}});
         flow_.defineAction({"reload", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"throw_grenade", ValueType::Boolean, {}, {Trigger::pressed()}});
         flow_.defineAction({"toggle_profile", ValueType::Boolean, {}, {Trigger::pressed()}});
-        flow_.defineAction({"respawn_wave", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"spawn_enemy", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"reset_scene", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"clear_gore", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"toggle_slowmo", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"toggle_hitboxes", ValueType::Boolean, {}, {Trigger::pressed()}});
         flow_.defineAction({"toggle_pause", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"engage_viewport", ValueType::Boolean, {}, {Trigger::pressed()}});
 
-        MappingContext pauseCtx;
-        pauseCtx.name = "fps.spas.system";
-        pauseCtx.bind("toggle_pause", {Device::Keyboard, int(Key::Escape)});
-        flow_.registerContext(pauseCtx);
+        MappingContext sysCtx;
+        sysCtx.name = "fps.spas.system";
+        sysCtx.bind("toggle_pause", {Device::Keyboard, int(Key::Escape)});
+        sysCtx.bind("toggle_profile", {Device::Keyboard, int(Key::Tab)});
+        sysCtx.bind("spawn_enemy", {Device::Keyboard, int(Key::F5)});
+        sysCtx.bind("reset_scene", {Device::Keyboard, int(Key::F6)});
+        sysCtx.bind("clear_gore", {Device::Keyboard, int(Key::F7)});
+        sysCtx.bind("toggle_slowmo", {Device::Keyboard, int(Key::T)});
+        sysCtx.bind("toggle_hitboxes", {Device::Keyboard, int(Key::H)});
+        flow_.registerContext(sysCtx);
         flow_.activateContext("fps.spas.system", 20);
+
+        MappingContext menuCtx;
+        menuCtx.name = "fps.spas.menu";
+        menuCtx.bind("engage_viewport", {Device::MouseButton, 0});
+        flow_.registerContext(menuCtx);
+        flow_.activateContext("fps.spas.menu", 10);
 
         MappingContext playCtx;
         playCtx.name = "fps.spas.gameplay";
@@ -149,14 +195,14 @@ private:
         playCtx.bind("fire_buckshot", {Device::MouseButton, 0});
         playCtx.bind("fire_slug", {Device::MouseButton, 1});
         playCtx.bind("reload", {Device::Keyboard, int(Key::R)});
-        playCtx.bind("toggle_profile", {Device::Keyboard, int(Key::Tab)});
-        playCtx.bind("respawn_wave", {Device::Keyboard, int(Key::F5)});
+        playCtx.bind("throw_grenade", {Device::Keyboard, int(Key::G)});
         flow_.registerContext(playCtx);
     }
 
     lib::gameplay::inputflow::InputFlow flow_;
     platform::InputFlowAdapter adapter_;
     bool gameplayActive_ = false;
+    bool swallowNextFireFrame_ = false;
 };
 
 } // namespace aiverse::demo::anatomy_fps

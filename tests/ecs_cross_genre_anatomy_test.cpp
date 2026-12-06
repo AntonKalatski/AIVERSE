@@ -183,6 +183,7 @@ void verifyHumanoidHost(const std::string& presetPath) {
     AIVERSE_TEST_CHECK(body && hp && log);
     AIVERSE_TEST_CHECK(!body->state.zones.at(5).isAlive()); // upperarm_l detached
     AIVERSE_TEST_CHECK(!body->state.zones.at(6).isAlive()); // lowerarm_l cascaded
+    AIVERSE_TEST_CHECK(!body->state.zones.at(7).isAlive()); // hand_l cascaded
     AIVERSE_TEST_CHECK(hp->current < 5000);
     AIVERSE_TEST_CHECK(log->byEntityPacked.contains(host->actor.packed()));
     AIVERSE_TEST_CHECK(!host->healthState.bodies.empty());

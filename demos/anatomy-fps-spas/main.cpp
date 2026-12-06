@@ -1,16 +1,23 @@
 // Interactive 3D FPS demo showcasing AIVERSE::lib_anatomy_damage with a SPAS-12 shotgun
-// against native VIVID 3D human figures (Soldier of Fortune / Dead Island 2 FLESH modes).
-// All interactive controls route strictly through InputFlow; characters use vivid::generateHumanFigure.
+// in a Soldier-of-Fortune style industrial tactical yard against native VIVID 3D digital humans.
+// Uses native AIVERSE subsystems: VIVID (High PBR + draped groom + FaceController),
+// RuntimeBuildingGenerator + PBR surfaces, TerraWeaveArbor trees, Prisma PhysicalSky,
+// AudioEngine 3D sound, and InputFlow.
 
+#include "EmbeddedAnatomyPresets.h"
+#include "SofArenaLevel.h"
+#include "SpasAudioSystem.h"
 #include "SpasInputController.h"
 #include "SpasWeaponView.h"
 #include "VividEnemyActor.h"
 #include "engine/platform/EngineDir.h"
 #include "engine/platform/Platform.h"
 #include "engine/render/ImGuiLayer.h"
+#include "engine/render/Prisma.h"
 #include "engine/render/Renderer3D.h"
 #include "imgui.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
@@ -18,44 +25,88 @@
 #include <string>
 #include <vector>
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 using namespace aiverse;
 using namespace aiverse::lib::mechanics;
 using namespace aiverse::demo::anatomy_fps;
 
 namespace {
 
+struct ThrownGrenade {
+    render::float3 pos{};
+    render::float3 vel{};
+    float fuseSec = 1.15f;
+};
+
+struct SparkParticle {
+    render::float3 pos{};
+    render::float3 vel{};
+    float age = 0.0f;
+    float maxAge = 0.28f;
+};
+
+struct BlastFlash {
+    render::float3 pos{};
+    float age = 0.0f;
+    float maxAge = 0.32f;
+};
+
 class SpasAnatomyDemoApp final {
 public:
     bool smokeMode = false;
     std::string presetsDir;
+    std::string stylesDir;
+    std::string uiFontPath;
 
     bool initOk() const noexcept { return initOk_; }
+    const std::string& lastInitError() const noexcept { return initError_; }
 
     bool init(gfx::Device& device) {
         device_ = &device;
-        if (!renderer_.init(device)) {
-            std::cerr << "Failed to initialize Renderer3D\n";
-            return false;
-        }
-        uiReady_ = ui_.init(device);
-
         try {
-            sofProfile_ = AnatomyJsonReader::parseFile(presetsDir + "/humanoid_sof.json");
-            fleshProfile_ = AnatomyJsonReader::parseFile(presetsDir + "/humanoid_flesh.json");
+            if (!renderer_.init(device)) {
+                initError_ = "Failed to initialize Renderer3D on this GPU device.";
+                std::cerr << initError_ << "\n";
+                return false;
+            }
+            renderer_.setMaterialQuality(render::MaterialQuality::High);
+            renderer_.setShadowQuality(render::ShadowQuality::High);
+
+            prismaReady_ = prisma_.init(device);
+            if (prismaReady_) {
+                prisma_.setQuality(render::PrismaQuality::Medium);
+                prisma_.setEnabled(true);
+            }
+
+            uiReady_ = ui_.init(device, uiFontPath.empty() ? nullptr : uiFontPath.c_str(), 15.0f);
+            loadProfilesWithFallback();
+
+            level_.init(device, stylesDir);
+            buildGoreAndFxMeshes(device);
+            weapon_.init(device);
+            (void)audio_.init(smokeMode);
+
+            // Spawn a single VIVID enemy in the center of the yard (user can spawn more anytime).
+            spawnOneEnemy(device, true);
+
+            // Never auto-lock mouse cursor in init(): start with free cursor and clean menu.
+            // Click 3D viewport or "Play (Lock Mouse)" button to enter FPS aim mode; Esc unlocks.
+            initOk_ = true;
+            return true;
         } catch (const std::exception& ex) {
-            std::cerr << "Failed to load anatomy presets: " << ex.what() << "\n";
+            initError_ = std::string("Demo init exception: ") + ex.what();
+            std::cerr << "[anatomy-fps-spas] " << initError_ << "\n";
             return false;
         }
-
-        buildArenaGeometry(device);
-        weapon_.init(device);
-        spawnWave(device);
-
-        if (!smokeMode) {
-            input_.setGameplayActive(true);
-        }
-        initOk_ = true;
-        return true;
     }
 
     void onEvent(const platform::Event& event) {
@@ -67,105 +118,154 @@ public:
     }
 
     void frame(gfx::Device& device, double dtSec) {
-        const float dt = std::clamp(static_cast<float>(dtSec), 0.001f, 0.05f);
+        const float rawDt = std::clamp(static_cast<float>(dtSec), 0.001f, 0.05f);
+        const float simDt = rawDt * (slowMo_ ? 0.25f : 1.0f);
+        elapsedSec_ += static_cast<double>(simDt);
         ++frameIndex_;
 
         if (smokeMode) {
-            if (frameIndex_ == 2 && enemies_.size() >= 3) {
-                // Aim directly at front-center enemy #2 head and fire SPAS-12 slug to verify dismemberment.
-                const render::float3 target = enemies_[2]->worldPos() + render::float3{0.0f, 1.65f, 0.0f};
-                const render::float3 eye{playerPos_.x, playerPos_.y + 1.62f, playerPos_.z};
-                const render::float3 d = target - eye;
-                playerYaw_ = std::atan2(-d.x, -d.z);
-                playerPitch_ = std::atan2(d.y, std::hypot(d.x, d.z));
-                if (weapon_.tryFire(true)) {
-                    fireShotgun(true);
-                }
-            } else if (frameIndex_ == 3 && enemies_.size() >= 3) {
-                useFleshMode_ = true;
-                resetEnemiesOnly();
-                const render::float3 target = enemies_[2]->worldPos() + render::float3{0.0f, 1.65f, 0.0f};
-                const render::float3 eye{playerPos_.x, playerPos_.y + 1.62f, playerPos_.z};
-                const render::float3 d = target - eye;
-                playerYaw_ = std::atan2(-d.x, -d.z);
-                playerPitch_ = std::atan2(d.y, std::hypot(d.x, d.z));
-                weapon_.forceReadyForSmoke();
-                if (weapon_.tryFire(false)) {
-                    fireShotgun(false);
-                }
-            } else if (frameIndex_ >= 4) {
-                std::cout << "[anatomy-fps-spas] smoke PASS: enemies=" << enemies_.size()
-                          << " hits=" << smokeTotalHits_
-                          << " severCount=" << smokeTotalSevered_
-                          << " peakFragments=" << smokePeakFragments_
-                          << " particles=" << particles_.size() << "\n";
-                platform::requestQuit();
+            runSmokeSequence(device);
+            if (smokeDone_) {
                 return;
             }
         }
 
-        const SpasInputFrame controls = input_.sample(dt);
+        const SpasInputFrame controls = input_.sample(rawDt);
         if (controls.togglePause) {
             input_.setGameplayActive(!input_.gameplayActive());
+        } else if (controls.engageViewport && !smokeMode) {
+            input_.setGameplayActive(true);
         }
+
         if (controls.toggleProfile) {
-            useFleshMode_ = !useFleshMode_;
-            resetEnemiesOnly();
-            lastHitSummary_ = useFleshMode_
-                ? "Switched to Dead Island 2 FLESH multi-layer profile"
-                : "Switched to Soldier of Fortune single-layer profile";
+            toggleAnatomyProfile(device);
         }
-        if (controls.respawnWave) {
-            resetEnemiesOnly();
-            lastHitSummary_ = "Respawned wave of 5 VIVID enemies";
+        if (controls.spawnEnemy) {
+            spawnOneEnemy(device, false);
         }
-        if (controls.reload) {
-            weapon_.startReload();
+        if (controls.resetScene) {
+            resetToSingleEnemy(device);
+        }
+        if (controls.clearGore) {
+            clearPiecesAndBlood();
+        }
+        if (controls.toggleSlowMo) {
+            slowMo_ = !slowMo_;
+            lastHitSummary_ = slowMo_ ? "Slow-Motion enabled (0.25x)" : "Normal speed (1.0x)";
+        }
+        if (controls.toggleHitboxes) {
+            showHitboxes_ = !showHitboxes_;
+        }
+        if (controls.reload && weapon_.startReload()) {
+            audio_.play2D("reload_shell", 0.9f);
+        }
+        if (controls.throwGrenade) {
+            throwGrenade();
         }
 
-        updateCameraAndMovement(dt, controls);
-        weapon_.update(dt, walkSpeedRatio_);
-
-        if (controls.fireBuckshot && weapon_.tryFire(false)) {
-            fireShotgun(false);
-        } else if (controls.fireSlug && weapon_.tryFire(true)) {
-            fireShotgun(true);
+        updateCameraAndMovement(rawDt, controls);
+        const WeaponAudioCues wCues = weapon_.update(simDt, walkSpeedRatio_);
+        if (wCues.playPumpRack) {
+            audio_.play2D("pump_rack", 0.85f);
+        }
+        if (wCues.playReloadShell) {
+            audio_.play2D("reload_shell", 0.78f);
         }
 
+        if (controls.fireBuckshot) {
+            if (weapon_.tryFire(false, infiniteAmmo_)) {
+                fireShotgun(false);
+            } else if (!weapon_.reloading() && weapon_.shells() == 0) {
+                audio_.play2D("dry_fire", 0.9f);
+            }
+        } else if (controls.fireSlug) {
+            if (weapon_.tryFire(true, infiniteAmmo_)) {
+                fireShotgun(true);
+            } else if (!weapon_.reloading() && weapon_.shells() == 0) {
+                audio_.play2D("dry_fire", 0.9f);
+            }
+        }
+
+        auto slideFn = [&](render::float3 p, float rad) {
+            return level_.clampAndSlideXZ(p, rad);
+        };
         for (auto& enemy : enemies_) {
-            enemy->update(dt, playerPos_);
+            enemy->update(simDt, playerPos_, enemyBehavior_, slideFn, bloodPools_, shotRng_);
         }
-        updateFragmentsAndBlood(dt);
+        updateGrenades(simDt);
+        updatePiecesAndParticles(simDt);
 
-        renderScene(device, dt);
+        const render::float3 eyePos{playerPos_.x, playerPos_.y + 1.62f, playerPos_.z};
+        const render::quat camRot = cameraRotation();
+        audio_.update(rawDt, eyePos, camRot.rotate({0, 0, -1}), camRot.rotate({0, 1, 0}));
+
+        renderScene(device, rawDt);
     }
 
     void shutdown() {
+        input_.setGameplayActive(false);
+        audio_.shutdown();
         if (!device_) {
             return;
         }
         (void)device_->waitForResourceIdle();
-        for (auto& enemy : enemies_) {
-            enemy->shutdown(*device_);
-        }
         enemies_.clear();
+        pieces_.clear();
+        for (auto& bundle : bundleRegistry_) {
+            if (bundle) {
+                bundle->releaseGpu(*device_);
+            }
+        }
+        bundleRegistry_.clear();
+
+        level_.shutdown(*device_);
         weapon_.shutdown(*device_);
-        destroyMesh(floorMesh_);
-        destroyMesh(wallMesh_);
-        destroyMesh(stumpMesh_);
-        destroyMesh(limbMesh_);
-        destroyMesh(headMesh_);
+        destroyMesh(stumpFleshMesh_);
+        destroyMesh(stumpBoneMesh_);
+        for (auto& gm : gibMeshes_) {
+            destroyMesh(gm);
+        }
         destroyMesh(bloodMesh_);
+        destroyMesh(bloodPoolMesh_);
+        destroyMesh(sparkMesh_);
+        destroyMesh(grenadeMesh_);
+        destroyMesh(blastMesh_);
+        if (prismaReady_) {
+            prisma_.shutdown();
+            prismaReady_ = false;
+        }
         if (uiReady_) {
             ui_.shutdown();
+            uiReady_ = false;
         }
         renderer_.shutdown();
         device_ = nullptr;
     }
 
+    int smokeTotalHits() const noexcept { return smokeTotalHits_; }
+    int smokeTotalSevered() const noexcept { return smokeTotalSevered_; }
+    std::size_t smokePeakPieces() const noexcept { return smokePeakPieces_; }
+    void setSmokeSettleFrames(uint32_t frames) noexcept { smokeExitFrame_ = frames; }
+
 private:
     const AnatomyProfileDef& activeProfile() const noexcept {
         return useFleshMode_ ? fleshProfile_ : sofProfile_;
+    }
+
+    void loadProfilesWithFallback() {
+        loadedExternalPresets_ = false;
+        if (!presetsDir.empty()) {
+            try {
+                sofProfile_ = AnatomyJsonReader::parseFile(presetsDir + "/humanoid_sof.json");
+                fleshProfile_ = AnatomyJsonReader::parseFile(presetsDir + "/humanoid_flesh.json");
+                loadedExternalPresets_ = true;
+                return;
+            } catch (const std::exception& ex) {
+                std::cerr << "[anatomy-fps-spas] Preset JSON fallback (" << ex.what() << ")\n";
+            }
+        }
+        sofProfile_ = buildEmbeddedHumanoidProfile(false);
+        fleshProfile_ = buildEmbeddedHumanoidProfile(true);
     }
 
     void destroyMesh(render::Mesh& m) {
@@ -174,82 +274,188 @@ private:
         m = {};
     }
 
-    void buildArenaGeometry(gfx::Device& device) {
+    void buildGoreAndFxMeshes(gfx::Device& device) {
         using namespace render;
-        // Concrete shooting range floor + lane stripes.
-        MeshBuilder floor;
-        floor.color(rgba(74, 78, 84)).box({0.0f, -0.10f, 0.0f}, {28.0f, 0.20f, 34.0f});
-        floor.color(rgba(185, 160, 75)).box({0.0f, 0.005f, 3.5f}, {14.0f, 0.01f, 0.12f});
-        floor.color(rgba(185, 160, 75)).box({0.0f, 0.005f, 7.5f}, {14.0f, 0.01f, 0.12f});
-        floorMesh_ = floor.upload(device);
+        MeshBuilder sf;
+        sf.color(rgba(255, 255, 255)).sphere({0, 0, 0}, 1.0f, 10, 12);
+        stumpFleshMesh_ = sf.upload(device);
 
-        // Tactical warehouse walls & cover blocks.
-        MeshBuilder walls;
-        walls.color(rgba(58, 62, 68)).box({0.0f, 2.2f, -15.0f}, {28.0f, 4.4f, 0.6f});
-        walls.color(rgba(58, 62, 68)).box({0.0f, 2.2f, 15.0f}, {28.0f, 4.4f, 0.6f});
-        walls.color(rgba(66, 70, 76)).box({-13.5f, 2.2f, 0.0f}, {0.6f, 4.4f, 30.0f});
-        walls.color(rgba(66, 70, 76)).box({13.5f, 2.2f, 0.0f}, {0.6f, 4.4f, 30.0f});
-        walls.color(rgba(96, 84, 72)).box({-4.5f, 0.6f, 5.0f}, {1.6f, 1.2f, 0.8f});
-        walls.color(rgba(96, 84, 72)).box({4.5f, 0.6f, 6.5f}, {1.6f, 1.2f, 0.8f});
-        wallMesh_ = walls.upload(device);
+        MeshBuilder sb;
+        sb.color(rgba(255, 255, 255)).cylinder({0, -0.5f, 0}, 0.5f, 1.0f, 10, true, 0.35f);
+        stumpBoneMesh_ = sb.upload(device);
 
-        MeshBuilder stump;
-        stump.color(rgba(255, 255, 255)).sphere({0, 0, 0}, 1.0f, 10, 12);
-        stumpMesh_ = stump.upload(device);
-
-        MeshBuilder limb;
-        limb.color(rgba(255, 255, 255)).cylinder({0, -0.5f, 0}, 0.5f, 1.0f, 10, true);
-        limbMesh_ = limb.upload(device);
-
-        MeshBuilder head;
-        head.color(rgba(255, 255, 255)).sphere({0, 0, 0}, 1.0f, 12, 16);
-        headMesh_ = head.upload(device);
+        // 3 chunky asymmetric meat + bone-shard gib meshes (not tiny uniform balls!).
+        for (int v = 0; v < 3; ++v) {
+            MeshBuilder gb;
+            const uint32_t meatDark = rgba(132, 16, 16);
+            const uint32_t meatBright = rgba(178, 28, 24);
+            const uint32_t boneCol = rgba(226, 210, 178);
+            gb.color(meatDark).box({0.0f, 0.0f, 0.0f}, {1.25f, 0.85f, 1.45f});
+            gb.color(meatBright).sphere({0.35f, 0.22f, 0.25f}, 0.58f, 8, 10);
+            gb.color(meatDark).sphere({-0.38f, -0.10f, -0.32f}, 0.52f, 8, 10);
+            if (v == 0) {
+                gb.color(boneCol).cylinder({0.10f, 0.0f, 0.0f}, 0.16f, 1.35f, 8, true);
+            } else if (v == 1) {
+                gb.color(boneCol).box({-0.25f, 0.15f, 0.45f}, {0.32f, 0.28f, 0.95f});
+            } else {
+                gb.color(boneCol).cone({0.0f, -0.2f, 0.0f}, 0.26f, 1.15f, 8);
+            }
+            gibMeshes_[static_cast<std::size_t>(v)] = gb.upload(device);
+        }
 
         MeshBuilder blood;
         blood.color(rgba(255, 255, 255)).sphere({0, 0, 0}, 1.0f, 6, 8);
         bloodMesh_ = blood.upload(device);
+
+        // Thin solid cylinder guarantees upward top cap normals & proper winding for floor blood pools.
+        MeshBuilder pool;
+        pool.color(rgba(255, 255, 255)).cylinder({0.0f, 0.0f, 0.0f}, 1.0f, 0.009f, 20, true);
+        bloodPoolMesh_ = pool.upload(device);
+
+        MeshBuilder spark;
+        spark.color(rgba(255, 230, 120)).sphere({0, 0, 0}, 1.0f, 6, 8);
+        sparkMesh_ = spark.upload(device);
+
+        MeshBuilder gren;
+        gren.color(rgba(52, 72, 46)).sphere({0, 0, 0}, 0.07f, 10, 12);
+        gren.color(rgba(165, 165, 155)).box({0.0f, 0.075f, 0.0f}, {0.032f, 0.032f, 0.032f});
+        grenadeMesh_ = gren.upload(device);
+
+        MeshBuilder blast;
+        blast.color(rgba(255, 168, 52)).sphere({0, 0, 0}, 1.0f, 10, 14);
+        blastMesh_ = blast.upload(device);
     }
 
-    void spawnWave(gfx::Device& device) {
-        enemies_.clear();
-        fragments_.clear();
-        particles_.clear();
-
-        struct SpawnSlot {
-            render::float3 pos;
-            vivid::HumanFigureOutfit outfit;
-            float height;
-        };
-        const SpawnSlot slots[5] = {
-            {{-3.4f, 0.0f, 4.2f}, {{0.22f, 0.25f, 0.18f}, {0.10f, 0.11f, 0.09f}, {0.05f, 0.04f, 0.03f}}, 1.74f},
-            {{-1.3f, 0.0f, 5.8f}, {{0.16f, 0.20f, 0.28f}, {0.09f, 0.10f, 0.12f}, {0.04f, 0.04f, 0.04f}}, 1.78f},
-            {{ 0.8f, 0.0f, 3.6f}, {{0.30f, 0.16f, 0.14f}, {0.11f, 0.10f, 0.10f}, {0.05f, 0.04f, 0.03f}}, 1.70f},
-            {{ 2.9f, 0.0f, 6.4f}, {{0.18f, 0.24f, 0.26f}, {0.08f, 0.09f, 0.11f}, {0.04f, 0.04f, 0.04f}}, 1.82f},
-            {{ 0.0f, 0.0f, 9.2f}, {{0.24f, 0.22f, 0.16f}, {0.10f, 0.09f, 0.08f}, {0.05f, 0.04f, 0.03f}}, 1.76f}
-        };
-
-        for (int i = 0; i < 5; ++i) {
-            vivid::HumanDNA dna;
-            dna.anatomy.heightMeters = slots[i].height;
-            auto enemy = std::make_unique<VividEnemyActor>();
-            if (enemy->init(device, activeProfile(), dna, slots[i].outfit,
-                            slots[i].pos, 3.14159265f, 100 + static_cast<uint64_t>(i) * 17)) {
-                enemies_.push_back(std::move(enemy));
+    render::float3 chooseFreeSpawnPosition(bool preferCenter) const {
+        static const std::array<render::float3, 9> kSpawnSpots = {{
+            { 0.0f, 0.0f,  0.5f},
+            {-2.8f, 0.0f,  2.2f},
+            { 2.8f, 0.0f,  2.2f},
+            {-1.6f, 0.0f,  5.2f},
+            { 1.8f, 0.0f,  5.0f},
+            {-4.6f, 0.0f,  4.2f},
+            { 4.6f, 0.0f,  4.2f},
+            { 0.0f, 0.0f,  7.4f},
+            { 0.0f, 0.0f, -1.5f}
+        }};
+        if (preferCenter) {
+            return kSpawnSpots[0];
+        }
+        // Pick first slot with >= 1.5m clearance from existing enemies and player.
+        for (std::size_t attempt = 0; attempt < kSpawnSpots.size(); ++attempt) {
+            const auto& spot = kSpawnSpots[(nextSpawnSlot_ + attempt) % kSpawnSpots.size()];
+            bool occupied = render::length(spot - playerPos_) < 2.2f;
+            for (const auto& e : enemies_) {
+                if (render::length(e->worldPos() - spot) < 1.5f) {
+                    occupied = true;
+                    break;
+                }
+            }
+            if (!occupied) {
+                return spot;
             }
         }
+        return kSpawnSpots[nextSpawnSlot_ % kSpawnSpots.size()];
     }
 
-    void resetEnemiesOnly() {
-        fragments_.clear();
-        particles_.clear();
-        const render::float3 positions[5] = {
-            {-3.4f, 0.0f, 4.2f}, {-1.3f, 0.0f, 5.8f}, {0.8f, 0.0f, 3.6f},
-            {2.9f, 0.0f, 6.4f}, {0.0f, 0.0f, 9.2f}
-        };
-        for (std::size_t i = 0; i < enemies_.size(); ++i) {
-            enemies_[i]->resetForNewWave(
-                activeProfile(), positions[i % 5], 3.14159265f, 200 + i * 31 + simTick_);
+    void spawnOneEnemy(gfx::Device& device, bool preferCenter) {
+        if (enemies_.size() >= 10) {
+            lastHitSummary_ = "Max 10 active VIVID enemies reached (reset or clear first).";
+            return;
         }
+        const render::float3 pos = chooseFreeSpawnPosition(preferCenter);
+        ++nextSpawnSlot_;
+
+        const int archetype = (selectedArchetype_ < 0)
+            ? static_cast<int>(shotRng_.below(static_cast<uint32_t>(vividEnemyArchetypes().size())))
+            : selectedArchetype_;
+
+        const render::float3 toPlayer = playerPos_ - pos;
+        const float faceYaw = std::atan2(toPlayer.x, toPlayer.z);
+
+        auto enemy = std::make_unique<VividEnemyActor>();
+        const uint64_t seed = 100u + static_cast<uint64_t>(spawnCounter_++) * 29u + simTick_;
+        if (enemy->init(device, activeProfile(), archetype, pos, faceYaw, seed, bundleRegistry_)) {
+            const std::string label = enemy->archetypeName();
+            enemies_.push_back(std::move(enemy));
+            lastHitSummary_ = "Spawned VIVID enemy #" + std::to_string(enemies_.size()) + " (" + label + ")";
+        }
+    }
+
+    void resetToSingleEnemy(gfx::Device& device) {
+        enemies_.clear();
+        grenades_.clear();
+        spawnOneEnemy(device, true);
+        lastHitSummary_ = "Scene reset: 1 fresh VIVID enemy ready (severed pieces preserved)";
+    }
+
+    void clearPiecesAndBlood() {
+        pieces_.clear();
+        particles_.clear();
+        bloodPools_.clear();
+        sparks_.clear();
+        lastHitSummary_ = "Cleared all severed limbs, gibs, and blood pools";
+    }
+
+    void toggleAnatomyProfile(gfx::Device& device) {
+        useFleshMode_ = !useFleshMode_;
+        for (std::size_t i = 0; i < enemies_.size(); ++i) {
+            enemies_[i]->resetAnatomy(activeProfile(), 500u + i * 37u + simTick_);
+        }
+        if (enemies_.empty()) {
+            spawnOneEnemy(device, true);
+        }
+        lastHitSummary_ = useFleshMode_
+            ? "Profile: Dead Island 2 FLESH (14-zone multi-layer tissue)"
+            : "Profile: Soldier of Fortune (14-zone single-layer)";
+    }
+
+    void runSmokeSequence(gfx::Device& device) {
+        if (frameIndex_ == 2 && !enemies_.empty()) {
+            // Aim squarely at enemy #1 left forearm and shoot buckshot -> clean limb sever piece!
+            const render::float3 target = enemies_[0]->worldPointFromBodyLocal({0.26f, 0.99f, 0.0f});
+            aimAtWorldPoint(target);
+            weapon_.forceReadyForSmoke();
+            if (weapon_.tryFire(true, true)) {
+                fireShotgun(true);
+            }
+        } else if (frameIndex_ == 3 && !enemies_.empty()) {
+            // Aim at head and blow it off -> persistent head piece with VIVID hair!
+            const render::float3 target = enemies_[0]->worldPointFromBodyLocal({0.0f, 1.65f, 0.0f});
+            aimAtWorldPoint(target);
+            weapon_.forceReadyForSmoke();
+            if (weapon_.tryFire(true, true)) {
+                fireShotgun(true);
+            }
+        } else if (frameIndex_ == 4) {
+            // Spawn a second enemy in FLESH mode to exercise both modes & multi-spawn in smoke.
+            useFleshMode_ = true;
+            spawnOneEnemy(device, false);
+            if (enemies_.size() >= 2) {
+                const render::float3 target = enemies_[1]->worldPointFromBodyLocal({0.0f, 1.36f, 0.0f});
+                aimAtWorldPoint(target);
+                weapon_.forceReadyForSmoke();
+                if (weapon_.tryFire(false, true)) {
+                    fireShotgun(false);
+                }
+            }
+        } else if (frameIndex_ >= smokeExitFrame_) {
+            std::cout << "[anatomy-fps-spas] smoke PASS: enemies=" << enemies_.size()
+                      << " hits=" << smokeTotalHits_
+                      << " severCount=" << smokeTotalSevered_
+                      << " persistentPieces=" << pieces_.size()
+                      << " bloodPools=" << bloodPools_.size()
+                      << " externalPresets=" << (loadedExternalPresets_ ? 1 : 0) << "\n";
+            smokeDone_ = true;
+            platform::requestQuit();
+        }
+    }
+
+    void aimAtWorldPoint(const render::float3& target) noexcept {
+        const render::float3 eye{playerPos_.x, playerPos_.y + 1.62f, playerPos_.z};
+        const render::float3 d = target - eye;
+        playerYaw_ = std::atan2(-d.x, -d.z);
+        playerPitch_ = std::atan2(d.y, std::hypot(d.x, d.z));
     }
 
     void updateCameraAndMovement(float dt, const SpasInputFrame& controls) {
@@ -263,12 +469,19 @@ private:
         const float wishLen = render::length(wish);
         if (wishLen > 0.001f) {
             wish = wish * (1.0f / wishLen);
-            const float moveSpeed = 4.6f;
-            playerPos_.x = std::clamp(playerPos_.x + wish.x * moveSpeed * dt, -12.0f, 12.0f);
-            playerPos_.z = std::clamp(playerPos_.z + wish.z * moveSpeed * dt, -13.0f, 13.0f);
+            const float moveSpeed = 4.9f;
+            playerPos_.x += wish.x * moveSpeed * dt;
+            playerPos_.z += wish.z * moveSpeed * dt;
+            playerPos_ = level_.clampAndSlideXZ(playerPos_, 0.48f);
             walkSpeedRatio_ = 1.0f;
+            footstepTimer_ -= dt;
+            if (footstepTimer_ <= 0.0f) {
+                footstepTimer_ = 0.42f;
+                audio_.play2D("footstep", 0.65f);
+            }
         } else {
             walkSpeedRatio_ = 0.0f;
+            footstepTimer_ = 0.12f;
         }
     }
 
@@ -277,8 +490,35 @@ private:
                render::quat::axisAngle({1, 0, 0}, playerPitch_);
     }
 
+    static Vec3 toFixedVec(render::float3 v) noexcept {
+        return {
+            Fixed::fromRatio(static_cast<int64_t>(std::round(v.x * 1000.0f)), 1000),
+            Fixed::fromRatio(static_cast<int64_t>(std::round(v.y * 1000.0f)), 1000),
+            Fixed::fromRatio(static_cast<int64_t>(std::round(v.z * 1000.0f)), 1000)
+        };
+    }
+
+    void spawnSparks(const render::float3& pos, const render::float3& normal, int count) {
+        for (int i = 0; i < count; ++i) {
+            SparkParticle s;
+            s.pos = pos + normal * 0.02f;
+            s.vel = normal * 2.5f + render::float3{
+                (float(shotRng_.below(2001)) - 1000.0f) * 0.0025f,
+                (float(shotRng_.below(1501)) + 200.0f) * 0.0025f,
+                (float(shotRng_.below(2001)) - 1000.0f) * 0.0025f
+            };
+            s.maxAge = 0.18f + float(shotRng_.below(18)) * 0.01f;
+            sparks_.push_back(s);
+            if (sparks_.size() > 160) {
+                sparks_.erase(sparks_.begin());
+            }
+        }
+    }
+
     void fireShotgun(bool isSlug) {
         ++simTick_;
+        audio_.play2D(isSlug ? "shot_slug" : "shot_buckshot", 1.0f);
+
         const render::float3 eyePos{playerPos_.x, playerPos_.y + 1.62f, playerPos_.z};
         const render::quat camRot = cameraRotation();
         const render::float3 forward = camRot.rotate({0, 0, -1});
@@ -286,9 +526,31 @@ private:
         const render::float3 up = camRot.rotate({0, 1, 0});
 
         const int pelletCount = isSlug ? 1 : 9;
-        const float spreadAngle = isSlug ? 0.0f : 0.062f;
-        const int32_t pelletPower = isSlug ? 950 : 210;
+        const float spreadAngle = isSlug ? 0.0f : 0.056f;
+        const int32_t pelletPower = isSlug ? 980 : 220;
         const uint32_t penetrations = 2u;
+
+        // Precompute pellet rays clipped against solid cover/walls/floor.
+        struct PelletRay {
+            render::float3 dir;
+            float maxDist;
+            RaySolidHit solidHit;
+        };
+        std::vector<PelletRay> pellets;
+        pellets.reserve(static_cast<std::size_t>(pelletCount));
+        for (int p = 0; p < pelletCount; ++p) {
+            float sx = 0.0f;
+            float sy = 0.0f;
+            if (!isSlug && p > 0) {
+                const float ringAngle = float(p - 1) * (6.2831853f / float(pelletCount - 1));
+                const float jitter = 0.65f + float(shotRng_.below(350)) * 0.001f;
+                sx = std::cos(ringAngle) * spreadAngle * jitter;
+                sy = std::sin(ringAngle) * spreadAngle * jitter;
+            }
+            const render::float3 dir = render::normalize(forward + right * sx + up * sy);
+            const RaySolidHit sh = level_.raycastSolids(eyePos, dir, 36.0f);
+            pellets.push_back({dir, sh.hit ? sh.distance : 36.0f, sh});
+        }
 
         int totalZonesHit = 0;
         int totalFractures = 0;
@@ -310,35 +572,17 @@ private:
             return "Tissue";
         };
 
+        const CombatPose identityPose{{Fixed{}, Fixed{}, Fixed{}}, Fixed{}};
         for (auto& enemy : enemies_) {
-            const CombatPose enemyPose = enemy->combatPose();
             std::vector<AnatomyHitInput> enemyHits;
-
-            const auto toFixedVec = [](render::float3 v) -> Vec3 {
-                return {
-                    Fixed::fromRatio(static_cast<int64_t>(std::round(v.x * 1000.0f)), 1000),
-                    Fixed::fromRatio(static_cast<int64_t>(std::round(v.y * 1000.0f)), 1000),
-                    Fixed::fromRatio(static_cast<int64_t>(std::round(v.z * 1000.0f)), 1000)
-                };
-            };
-
-            const Vec3 rayOrigin = toFixedVec(eyePos);
-            for (int p = 0; p < pelletCount; ++p) {
-                float sx = 0.0f;
-                float sy = 0.0f;
-                if (!isSlug && p > 0) {
-                    const float ringAngle = float(p - 1) * (6.2831853f / float(pelletCount - 1));
-                    const float jitter = 0.65f + float(shotRng_.below(350)) * 0.001f;
-                    sx = std::cos(ringAngle) * spreadAngle * jitter;
-                    sy = std::sin(ringAngle) * spreadAngle * jitter;
-                }
-                const render::float3 dir = render::normalize(forward + right * sx + up * sy);
-                const Vec3 rayEnd = toFixedVec(eyePos + dir * 24.0f);
-
+            for (const auto& pr : pellets) {
+                const render::float3 localOrigin = enemy->bodyLocalPointFromWorld(eyePos);
+                const render::float3 localEnd = enemy->bodyLocalPointFromWorld(eyePos + pr.dir * pr.maxDist);
                 const auto resolved = AnatomyHitResolver::resolveRayHits(
-                    activeProfile(), enemy->anatomyState(), enemyPose,
-                    rayOrigin, rayEnd, AnatomyDamageType::Ballistic,
-                    pelletPower, penetrations, 300, isSlug ? 1600 : 1100);
+                    activeProfile(), enemy->anatomyState(), identityPose,
+                    toFixedVec(localOrigin), toFixedVec(localEnd),
+                    AnatomyDamageType::Ballistic,
+                    pelletPower, penetrations, 300, isSlug ? 1450 : 1050);
                 if (resolved) {
                     for (const auto& h : *resolved) {
                         enemyHits.push_back(h);
@@ -346,14 +590,16 @@ private:
                 }
             }
 
-            // Close-range SPAS-12 buckshot blast shockwave (< 3.8 m) for brutal SoF gibs!
+            // Close-range SPAS-12 buckshot blast wave (< 3.2 m) for brutal SoF point-blank gibs!
             if (!isSlug && !enemyHits.empty()) {
                 const float dist = render::length(enemy->worldPos() - playerPos_);
-                if (dist < 3.8f) {
+                if (dist < 3.2f) {
+                    const render::float3 blastWorld = eyePos + forward * (dist * 0.92f);
+                    const render::float3 blastLocal = enemy->bodyLocalPointFromWorld(blastWorld);
                     const auto blast = AnatomyHitResolver::resolveBlastHits(
-                        activeProfile(), enemy->anatomyState(), enemyPose,
-                        toFixedVec(eyePos + forward * (dist * 0.92f)),
-                        policyMilli(480), AnatomyDamageType::Explosive, 900, 1800);
+                        activeProfile(), enemy->anatomyState(), identityPose,
+                        toFixedVec(blastLocal), policyMilli(420),
+                        AnatomyDamageType::Explosive, 920, 1500);
                     if (blast) {
                         for (const auto& bh : *blast) {
                             enemyHits.push_back(bh);
@@ -369,8 +615,23 @@ private:
             if (!res) {
                 continue;
             }
-            enemy->applyAnatomyOutcome(activeProfile(), *res, fragments_, particles_, shotRng_);
-            smokePeakFragments_ = std::max<std::size_t>(smokePeakFragments_, fragments_.size());
+            const auto outcome = enemy->applyAnatomyOutcome(
+                activeProfile(), *res, pieces_, particles_, bloodPools_, shotRng_);
+            smokePeakPieces_ = std::max<std::size_t>(smokePeakPieces_, pieces_.size());
+
+            // Spatialized 3D audio feedback for impact / fracture / dismember / gib!
+            if (outcome.anyGib) {
+                audio_.play3D("gib_splat", outcome.mainImpactWorld, 1.0f);
+            } else if (outcome.anyCleanSever) {
+                audio_.play3D("dismember", outcome.mainImpactWorld, 1.0f);
+            } else if (outcome.anyFracture) {
+                audio_.play3D("bone_crack", outcome.mainImpactWorld, 0.95f);
+            } else if (outcome.hitArmorOnly) {
+                audio_.play3D("armor_hit", outcome.mainImpactWorld, 0.90f);
+                spawnSparks(outcome.mainImpactWorld, forward * -1.0f, 6);
+            } else {
+                audio_.play3D("flesh_hit", outcome.mainImpactWorld, 0.85f);
+            }
 
             totalZonesHit += static_cast<int>(enemyHits.size());
             totalFractures += static_cast<int>(res->fractures.size());
@@ -390,8 +651,19 @@ private:
             }
         }
 
+        // Spawn wall/cover ricochet sparks when pellets strike cover instead of flesh.
         if (totalZonesHit == 0) {
-            lastHitSummary_ = isSlug ? "SPAS-12 Slug: miss" : "SPAS-12 Buckshot: miss";
+            bool playedRicochet = false;
+            for (const auto& pr : pellets) {
+                if (pr.solidHit.hit) {
+                    spawnSparks(pr.solidHit.point, pr.solidHit.normal, isSlug ? 8 : 3);
+                    if (!playedRicochet) {
+                        audio_.play3D("ricochet", pr.solidHit.point, pr.solidHit.metallic ? 0.85f : 0.45f);
+                        playedRicochet = true;
+                    }
+                }
+            }
+            lastHitSummary_ = isSlug ? "SPAS-12 Slug: cover/miss" : "SPAS-12 Buckshot: cover/miss";
         } else {
             smokeTotalHits_ += totalZonesHit;
             smokeTotalSevered_ += totalSevered + totalGibs;
@@ -405,189 +677,535 @@ private:
         }
     }
 
-    void updateFragmentsAndBlood(float dt) {
-        for (auto& frag : fragments_) {
-            frag.age += dt;
-            if (frag.pos.y > 0.08f || frag.vel.y > 0.0f) {
-                frag.vel.y -= 14.5f * dt;
-                frag.pos += frag.vel * dt;
-                frag.rot += frag.angVel * dt;
-                if (frag.pos.y < 0.08f) {
-                    frag.pos.y = 0.08f;
-                    frag.vel.y = -frag.vel.y * 0.28f;
-                    frag.vel.x *= 0.62f;
-                    frag.vel.z *= 0.62f;
-                    frag.angVel = frag.angVel * 0.55f;
-                    if (std::abs(frag.vel.y) < 0.25f) {
-                        frag.vel = {};
-                        frag.angVel = {};
+    void throwGrenade() {
+        const render::float3 eyePos{playerPos_.x, playerPos_.y + 1.56f, playerPos_.z};
+        const render::float3 fwd = cameraRotation().rotate({0, 0, -1});
+        ThrownGrenade g;
+        g.pos = eyePos + fwd * 0.5f;
+        g.vel = fwd * 11.5f + render::float3{0.0f, 3.2f, 0.0f};
+        g.fuseSec = 1.15f;
+        grenades_.push_back(g);
+        lastHitSummary_ = "Frag grenade thrown (tests radial resolveBlastHits)";
+    }
+
+    void detonateGrenade(const render::float3& center) {
+        ++simTick_;
+        audio_.play3D("blast_boom", center, 1.0f);
+        blastFlashes_.push_back({center, 0.0f, 0.34f});
+        spawnSparks(center + render::float3{0, 0.2f, 0}, {0, 1, 0}, 24);
+
+        const CombatPose identityPose{{Fixed{}, Fixed{}, Fixed{}}, Fixed{}};
+        int totalSev = 0;
+        int totalGib = 0;
+        for (auto& enemy : enemies_) {
+            const float dist = render::length(enemy->worldPos() - center);
+            if (dist > 5.0f) {
+                continue;
+            }
+            const render::float3 blastLocal = enemy->bodyLocalPointFromWorld(center);
+            const auto hits = AnatomyHitResolver::resolveBlastHits(
+                activeProfile(), enemy->anatomyState(), identityPose,
+                toFixedVec(blastLocal), policyMilli(4200),
+                AnatomyDamageType::Explosive, 1650, 1800);
+            if (!hits || hits->empty()) {
+                continue;
+            }
+            const auto res = stepAnatomy(activeProfile(), enemy->anatomyState(), simTick_, *hits);
+            if (!res) {
+                continue;
+            }
+            const auto outcome = enemy->applyAnatomyOutcome(
+                activeProfile(), *res, pieces_, particles_, bloodPools_, shotRng_);
+            if (outcome.anyGib) {
+                audio_.play3D("gib_splat", outcome.mainImpactWorld, 1.0f);
+            } else if (outcome.anyCleanSever) {
+                audio_.play3D("dismember", outcome.mainImpactWorld, 0.95f);
+            }
+            for (const auto& f : res->severedFragments) {
+                if (f.isGib) ++totalGib;
+                else ++totalSev;
+            }
+        }
+        lastHitSummary_ = "Frag Grenade Blast | severed=" + std::to_string(totalSev) +
+                          " | gibs=" + std::to_string(totalGib);
+    }
+
+    void updateGrenades(float dt) {
+        for (auto it = grenades_.begin(); it != grenades_.end();) {
+            it->fuseSec -= dt;
+            it->vel.y -= 14.5f * dt;
+            it->pos += it->vel * dt;
+            bool bounced = false;
+            level_.collideFragment(it->pos, it->vel, 0.08f, bounced);
+            if (it->pos.y < 0.08f) {
+                it->pos.y = 0.08f;
+                it->vel.y = -it->vel.y * 0.42f;
+                it->vel.x *= 0.72f;
+                it->vel.z *= 0.72f;
+                bounced = true;
+            }
+            if (bounced && render::length(it->vel) > 0.8f) {
+                audio_.play3D("ricochet", it->pos, 0.45f, 0.8f);
+            }
+            if (it->fuseSec <= 0.0f) {
+                const render::float3 c = it->pos;
+                it = grenades_.erase(it);
+                detonateGrenade(c);
+            } else {
+                ++it;
+            }
+        }
+        for (auto& bf : blastFlashes_) {
+            bf.age += dt;
+        }
+        std::erase_if(blastFlashes_, [](const BlastFlash& b) { return b.age >= b.maxAge; });
+    }
+
+    void updatePiecesAndParticles(float dt) {
+        for (auto& piece : pieces_) {
+            piece.age += dt;
+            if (!piece.settled) {
+                piece.vel.y -= 14.5f * dt;
+                piece.pos += piece.vel * dt;
+                piece.rot += piece.angVel * dt;
+
+                bool wallBounce = false;
+                level_.collideFragment(piece.pos, piece.vel, piece.restRadius, wallBounce);
+                if (wallBounce && render::length(piece.vel) > 0.9f) {
+                    audio_.play3D("limb_thud", piece.pos, 0.65f);
+                }
+
+                if (piece.pos.y <= piece.restRadius) {
+                    piece.pos.y = piece.restRadius;
+                    const float impactSpeed = std::abs(piece.vel.y);
+                    if (!piece.playedImpactSound && impactSpeed > 0.6f) {
+                        piece.playedImpactSound = true;
+                        audio_.play3D("limb_thud", piece.pos, std::clamp(impactSpeed * 0.22f, 0.35f, 1.0f));
+                    }
+                    if (!piece.spawnedPool) {
+                        piece.spawnedPool = true;
+                        VividEnemyActor::spawnBloodPool(
+                            bloodPools_, {piece.pos.x, 0.018f, piece.pos.z},
+                            piece.isGib ? 0.38f : 0.56f, shotRng_);
+                    }
+                    piece.vel.y = -piece.vel.y * 0.26f;
+                    piece.vel.x *= 0.58f;
+                    piece.vel.z *= 0.58f;
+                    piece.angVel = piece.angVel * 0.52f;
+                    if (std::abs(piece.vel.y) < 0.28f &&
+                        std::hypot(piece.vel.x, piece.vel.z) < 0.25f) {
+                        piece.vel = {};
+                        piece.angVel = {};
+                        piece.settled = true;
                     }
                 }
             }
         }
 
+        // Blood pools slowly spread on the asphalt after impact.
+        for (auto& pool : bloodPools_) {
+            if (pool.currentRadius < pool.targetRadius) {
+                pool.currentRadius = std::min(pool.targetRadius, pool.currentRadius + dt * 0.38f);
+            }
+        }
+
         for (auto& p : particles_) {
             p.age += dt;
-            p.vel.y -= 11.0f * dt;
+            p.vel.y -= 11.5f * dt;
             p.pos += p.vel * dt;
-            if (p.pos.y < 0.02f) {
-                p.pos.y = 0.02f;
+            if (p.pos.y < 0.015f) {
+                p.pos.y = 0.015f;
                 p.vel = {};
             }
         }
         std::erase_if(particles_, [](const BloodParticle& p) { return p.age >= p.maxAge; });
+
+        for (auto& s : sparks_) {
+            s.age += dt;
+            s.vel.y -= 9.5f * dt;
+            s.pos += s.vel * dt;
+        }
+        std::erase_if(sparks_, [](const SparkParticle& s) { return s.age >= s.maxAge; });
     }
 
     void renderScene(gfx::Device& device, float dt) {
         using namespace render;
         Camera3D cam;
         cam.zNear = 0.08f;
-        cam.zFar = 120.0f;
-        cam.fovY = 1.15f;
+        cam.zFar = 160.0f;
+        cam.fovY = 1.12f;
         const float3 eyePos{playerPos_.x, playerPos_.y + 1.62f, playerPos_.z};
         const quat camRot = cameraRotation();
         cam.setPose(eyePos, camRot);
 
         renderer_.beginScene(cam, platform::framebufferWidth(), platform::framebufferHeight());
-        renderer_.drawMesh(floorMesh_, mat4::identity(), {1, 1, 1, 1}, 0, 0.1f, 0.0f);
-        renderer_.drawMesh(wallMesh_, mat4::identity(), {1, 1, 1, 1}, 0, 0.12f, 0.0f);
+        level_.applyLighting(
+            renderer_,
+            prismaReady_ ? &prisma_ : nullptr,
+            atmosphere_,
+            elapsedSec_,
+            weapon_.worldMuzzlePosition(eyePos, camRot),
+            weapon_.muzzleLightStrength());
 
+        level_.draw(renderer_);
+
+        // Persistent spreading blood pools on the yard asphalt (above lane markings).
+        for (const auto& pool : bloodPools_) {
+            const mat4 xf = mat4::translate({pool.pos.x, pool.pos.y, pool.pos.z}) *
+                            mat4::rotateY(pool.yaw) *
+                            mat4::scale({pool.currentRadius, 1.0f, pool.currentRadius * 0.86f});
+            renderer_.drawMesh(bloodPoolMesh_, xf, {0.36f, 0.012f, 0.012f, 1.0f}, 0, 0.12f, 0.0f);
+        }
+
+        // VIVID enemies (High PBR + draped hair + FaceController + bloody bone stumps).
         for (auto& enemy : enemies_) {
-            enemy->draw(renderer_, stumpMesh_);
+            enemy->draw(renderer_, stumpFleshMesh_, stumpBoneMesh_);
+            if (showHitboxes_) {
+                enemy->drawHitboxes(renderer_, activeProfile());
+            }
         }
 
-        for (const auto& frag : fragments_) {
-            const mat4 xf = mat4::translate(frag.pos) *
-                            mat4::rotateY(frag.rot.y) *
-                            mat4::rotateX(frag.rot.x) *
-                            mat4::scale(frag.scale);
-            const float4 color = frag.isGib
-                ? float4{0.58f, 0.03f, 0.03f, 1.0f}
-                : (frag.isHead ? float4{0.76f, 0.58f, 0.48f, 1.0f}
-                               : float4{0.48f, 0.14f, 0.12f, 1.0f});
-            renderer_.drawMesh(frag.isHead ? headMesh_ : limbMesh_, xf, color, 0, 0.25f, 0.0f);
+        // Persistent severed 3D VIVID limbs (real detached mesh nodes + hair + cut bone) and chunky gibs!
+        for (const auto& piece : pieces_) {
+            const mat4 pieceWorld = mat4::translate(piece.pos) *
+                                    mat4::rotateY(piece.rot.y) *
+                                    mat4::rotateX(piece.rot.x) *
+                                    mat4::rotateZ(piece.rot.z);
+            if (!piece.isGib && piece.bundle && piece.bundle->asset.head) {
+                ModelDraw limbDraw;
+                limbDraw.model = piece.bundle->asset.head.get();
+                limbDraw.world = pieceWorld;
+                limbDraw.nodeWorld = &piece.localNodeMatrices;
+                limbDraw.materials = &piece.bundle->materials;
+                limbDraw.nodeMaterial = &piece.nodeMaterials;
+                renderer_.drawModel(limbDraw);
+
+                if (piece.includeHair && piece.bundle->asset.hair) {
+                    ModelDraw hairDraw;
+                    hairDraw.model = piece.bundle->asset.hair.get();
+                    hairDraw.world = pieceWorld * piece.hairLocalMatrix;
+                    renderer_.drawModel(hairDraw);
+                }
+
+                // Bloody flesh + compact exposed bone tip on the severed end of the detached limb.
+                const mat4 capXf = pieceWorld * mat4::translate(piece.cutCapLocalPos) *
+                                   mat4::scale({piece.cutCapRadius * 0.85f, piece.cutCapRadius * 0.72f, piece.cutCapRadius * 0.85f});
+                renderer_.drawMesh(stumpFleshMesh_, capXf, {0.48f, 0.02f, 0.02f, 1.0f}, 0, 0.22f, 0.0f);
+                const mat4 boneXf = pieceWorld * mat4::translate(piece.cutCapLocalPos) *
+                                    mat4::scale({piece.cutCapRadius * 0.28f, piece.cutCapRadius * 0.68f, piece.cutCapRadius * 0.28f});
+                renderer_.drawMesh(stumpBoneMesh_, boneXf, {0.86f, 0.80f, 0.68f, 1.0f}, 0, 0.45f, 0.0f);
+            } else {
+                const mat4 gibXf = pieceWorld * mat4::scale(piece.gibScale);
+                const std::size_t variant = static_cast<std::size_t>(piece.gibVariant) % gibMeshes_.size();
+                renderer_.drawMesh(gibMeshes_[variant], gibXf, {1.0f, 1.0f, 1.0f, 1.0f}, 0, 0.28f, 0.0f);
+            }
         }
 
+        // Flying blood spray & cover ricochet sparks & grenades.
         for (const auto& p : particles_) {
-            const mat4 xf = mat4::translate(p.pos) * mat4::scale({p.size, p.size, p.size});
-            renderer_.drawMesh(bloodMesh_, xf, {0.62f, 0.02f, 0.02f, 1.0f}, 0, 0.1f, 0.0f);
+            const mat4 xf = mat4::translate(p.pos) * mat4::scale({p.size, p.size * 0.85f, p.size * 1.35f});
+            renderer_.drawMesh(bloodMesh_, xf, {0.42f, 0.010f, 0.010f, 1.0f}, 0, 0.14f, 0.0f);
+        }
+        for (const auto& s : sparks_) {
+            const mat4 xf = mat4::translate(s.pos) * mat4::scale({0.022f, 0.022f, 0.022f});
+            renderer_.drawMesh(sparkMesh_, xf, {1.0f, 0.82f, 0.35f, 1.0f}, 0, 0.0f, 3.0f);
+        }
+        for (const auto& g : grenades_) {
+            renderer_.drawMesh(grenadeMesh_, mat4::translate(g.pos), {1, 1, 1, 1}, 0, 0.45f, 0.0f);
+        }
+        for (const auto& bf : blastFlashes_) {
+            const float u = bf.age / bf.maxAge;
+            const float rad = 0.4f + u * 2.4f;
+            const float glow = (1.0f - u) * 3.5f;
+            renderer_.drawMesh(blastMesh_,
+                               mat4::translate(bf.pos) * mat4::scale({rad, rad, rad}),
+                               {1.0f, 0.62f, 0.18f, 1.0f}, 0, 0.0f, glow);
         }
 
         weapon_.draw(renderer_, eyePos, camRot);
 
         gfx::PassDesc pass;
-        pass.clearColor[0] = 0.08f;
-        pass.clearColor[1] = 0.10f;
-        pass.clearColor[2] = 0.13f;
-        renderer_.render(pass);
+        pass.clearColor[0] = 0.25f;
+        pass.clearColor[1] = 0.36f;
+        pass.clearColor[2] = 0.52f;
+        renderer_.render(pass, prismaReady_ ? static_cast<PostProcess*>(&prisma_) : nullptr);
+        if (prismaReady_) {
+            renderer_.resolvePrisma();
+        }
 
         if (uiReady_) {
-            drawHud(dt);
+            drawHud(device, dt);
         }
         device.endPass();
     }
 
-    void drawHud(float dt) {
+    const VividEnemyActor* nearestEnemy() const {
+        const VividEnemyActor* best = nullptr;
+        float bestDist = 1e9f;
+        for (const auto& e : enemies_) {
+            const float d = render::length(e->worldPos() - playerPos_);
+            if (d < bestDist) {
+                bestDist = d;
+                best = e.get();
+            }
+        }
+        return best;
+    }
+
+    void drawHud(gfx::Device& device, float dt) {
         ui_.newFrame(dt);
 
         const float w = platform::windowWidth();
         const float h = platform::windowHeight();
         auto* drawList = ImGui::GetForegroundDrawList();
         const ImVec2 center(w * 0.5f, h * 0.5f);
-        const ImU32 reticleCol = IM_COL32(255, 220, 90, 220);
-        const float gap = 10.0f;
+
+        // Tactical shotgun reticle in screen center
+        const ImU32 reticleCol = input_.gameplayActive()
+            ? IM_COL32(255, 224, 96, 230)
+            : IM_COL32(200, 210, 220, 110);
+        const float gap = 9.0f;
         const float arm = 12.0f;
-        drawList->AddCircle(center, 22.0f, IM_COL32(255, 200, 80, 120), 24, 1.5f);
+        drawList->AddCircle(center, 20.0f, IM_COL32(255, 210, 90, input_.gameplayActive() ? 130 : 60), 24, 1.5f);
         drawList->AddLine({center.x - gap - arm, center.y}, {center.x - gap, center.y}, reticleCol, 2.0f);
         drawList->AddLine({center.x + gap, center.y}, {center.x + gap + arm, center.y}, reticleCol, 2.0f);
         drawList->AddLine({center.x, center.y - gap - arm}, {center.x, center.y - gap}, reticleCol, 2.0f);
         drawList->AddLine({center.x, center.y + gap}, {center.x, center.y + gap + arm}, reticleCol, 2.0f);
 
-        ImGui::SetNextWindowPos({16.0f, 16.0f}, ImGuiCond_Always);
+        // Top-left compact telemetry HUD (always visible, non-blocking)
+        ImGui::SetNextWindowPos({14.0f, 14.0f}, ImGuiCond_Always);
         ImGui::SetNextWindowBgAlpha(0.72f);
-        if (ImGui::Begin("AIVERSE Anatomy FPS - SPAS-12", nullptr,
-                         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize)) {
-            ImGui::Text("Profile: %s",
-                        useFleshMode_ ? "Dead Island 2 FLESH (Multi-Layer)"
-                                      : "Soldier of Fortune (Single-Layer)");
-            ImGui::Text("SPAS-12 Shells: %d / %d %s",
-                        weapon_.shells(), SpasWeaponView::kMagazineCapacity,
-                        weapon_.reloading() ? "[RELOADING]" : "");
-            ImGui::Separator();
-            ImGui::Text("Last shot: %s", lastHitSummary_.c_str());
-            ImGui::Separator();
-            for (std::size_t i = 0; i < enemies_.size(); ++i) {
-                const auto& e = enemies_[i];
-                ImGui::Text("Enemy #%zu: %s%s | Move:%d%% | GripL:%d%% | GripR:%d%%",
-                            i + 1,
-                            e->isDead() ? "DEAD" : (e->isCrawling() ? "CRAWLING" : "ACTIVE"),
-                            e->isDisarmed() ? " [DISARMED]" : "",
-                            e->locomotionMilli() / 10,
-                            e->gripLMilli() / 10,
-                            e->gripRMilli() / 10);
+        if (ImGui::Begin("SPAS-12 Telemetry", nullptr,
+                         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoTitleBar)) {
+            ImGui::Text("AIVERSE Anatomy FPS | %s%s",
+                        useFleshMode_ ? "FLESH (Multi-Layer)" : "Soldier of Fortune (Single-Layer)",
+                        slowMo_ ? " [SLOW-MO 0.25x]" : "");
+            if (infiniteAmmo_) {
+                ImGui::Text("SPAS-12: INF shells | Enemies: %zu | Pieces on ground: %zu | Pools: %zu",
+                            enemies_.size(), pieces_.size(), bloodPools_.size());
+            } else {
+                ImGui::Text("SPAS-12: %d / %d %s | Enemies: %zu | Pieces on ground: %zu",
+                            weapon_.shells(), SpasWeaponView::kMagazineCapacity,
+                            weapon_.reloading() ? "[RELOADING]" : "",
+                            enemies_.size(), pieces_.size());
             }
-            ImGui::Separator();
-            ImGui::Text("WASD Move | Mouse Look | LMB Buckshot | RMB Slug | R Reload");
-            ImGui::Text("Tab Toggle SoF/FLESH | F5 Respawn Wave | Esc Pause/Cursor");
+            ImGui::TextColored({1.0f, 0.86f, 0.45f, 1.0f}, "%s", lastHitSummary_.c_str());
+            ImGui::TextDisabled("LMB Buckshot | RMB Slug | G Grenade | R Reload | F5 +Enemy | Tab SoF/FLESH | Esc Menu");
+        }
+        ImGui::End();
+
+        // Compact right-side Demo Control Menu (interactive when cursor is unlocked, collapsible anytime).
+        ImGui::SetNextWindowPos({w - 318.0f, 14.0f}, ImGuiCond_Always);
+        ImGui::SetNextWindowSize({304.0f, 0.0f}, ImGuiCond_Always);
+        ImGui::SetNextWindowBgAlpha(input_.gameplayActive() ? 0.48f : 0.86f);
+        if (ImGui::Begin("Demo Control Menu (Esc)", nullptr,
+                         ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove)) {
             if (!input_.gameplayActive()) {
-                if (ImGui::Button("Resume Shooting (Lock Mouse)")) {
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.16f, 0.52f, 0.24f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.22f, 0.65f, 0.32f, 1.0f));
+                if (ImGui::Button("PLAY / LOCK MOUSE (or Click 3D View)", {-1.0f, 34.0f})) {
                     input_.setGameplayActive(true);
+                }
+                ImGui::PopStyleColor(2);
+                ImGui::Separator();
+            } else {
+                ImGui::TextColored({0.55f, 0.95f, 0.62f, 1.0f}, "FPS Active - Press ESC for Cursor/Menu");
+                ImGui::Separator();
+            }
+
+            // Anatomy profile toggle
+            if (ImGui::RadioButton("Soldier of Fortune (1L)", !useFleshMode_)) {
+                if (useFleshMode_) toggleAnatomyProfile(device);
+            }
+            ImGui::SameLine();
+            if (ImGui::RadioButton("FLESH (Multi)", useFleshMode_)) {
+                if (!useFleshMode_) toggleAnatomyProfile(device);
+            }
+
+            ImGui::Separator();
+            ImGui::Text("VIVID Enemy Spawner");
+            static const char* kArchetypeLabels[] = {
+                "Random VIVID DNA", "Neutral Operative", "Warm Mercenary",
+                "Cool Specialist", "Heavy Bruiser", "Tactical Recon", "Grey Veteran"
+            };
+            int comboIdx = selectedArchetype_ + 1;
+            if (ImGui::Combo("Character", &comboIdx, kArchetypeLabels, 7)) {
+                selectedArchetype_ = comboIdx - 1;
+            }
+            if (ImGui::Button("+ Spawn 1 Enemy (F5)", {142.0f, 0.0f})) {
+                spawnOneEnemy(device, false);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Reset to 1 (F6)", {134.0f, 0.0f})) {
+                resetToSingleEnemy(device);
+            }
+            if (ImGui::Button("Clear Pieces & Blood (F7)", {-1.0f, 0.0f})) {
+                clearPiecesAndBlood();
+            }
+
+            static const char* kBehaviors[] = {"Stand Still (Test)", "Patrol Yard", "Advance on Player"};
+            int behIdx = static_cast<int>(enemyBehavior_);
+            if (ImGui::Combo("AI Behavior", &behIdx, kBehaviors, 3)) {
+                enemyBehavior_ = static_cast<EnemyBehaviorMode>(behIdx);
+            }
+
+            ImGui::Separator();
+            ImGui::Text("Weapon, Test & Atmosphere");
+            ImGui::Checkbox("Infinite Ammo", &infiniteAmmo_);
+            ImGui::SameLine();
+            ImGui::Checkbox("Hitboxes (H)", &showHitboxes_);
+            ImGui::Checkbox("Slow-Mo 0.25x (T)", &slowMo_);
+            ImGui::SameLine();
+            if (ImGui::Button("Throw Grenade (G)")) {
+                throwGrenade();
+            }
+
+            static const char* kAtmospheres[] = {"Daylight Yard (SoF)", "Golden Dusk", "Night Floodlights"};
+            int atmIdx = static_cast<int>(atmosphere_);
+            if (ImGui::Combo("Sky & Light", &atmIdx, kAtmospheres, 3)) {
+                atmosphere_ = static_cast<YardAtmosphere>(atmIdx);
+            }
+
+            float vol = audio_.masterVolume();
+            if (ImGui::SliderFloat("Sound Vol", &vol, 0.0f, 1.0f, "%.2f")) {
+                audio_.setMasterVolume(vol);
+            }
+            bool muted = audio_.muted();
+            if (ImGui::Checkbox("Mute Audio", &muted)) {
+                audio_.setMuted(muted);
+            }
+
+            // Live zone damage inspector for the nearest VIVID enemy
+            if (const VividEnemyActor* target = nearestEnemy()) {
+                ImGui::Separator();
+                ImGui::Text("Target: %s [%s%s]",
+                            target->archetypeName(),
+                            target->isDead() ? "DEAD" : (target->isCrawling() ? "CRAWL" : "ALIVE"),
+                            target->isDisarmed() ? " DISARMED" : "");
+                ImGui::Text("Move:%d%% | GripL:%d%% | GripR:%d%%",
+                            target->locomotionMilli() / 10,
+                            target->gripLMilli() / 10,
+                            target->gripRMilli() / 10);
+                if (ImGui::CollapsingHeader("Zone Integrity Inspector")) {
+                    const auto& prof = activeProfile();
+                    const auto& st = target->anatomyState();
+                    for (const auto& [zid, zdef] : prof.zones) {
+                        const auto it = st.zones.find(zid);
+                        if (it == st.zones.end()) continue;
+                        const auto& zs = it->second;
+                        const char* status = "OK";
+                        ImVec4 col{0.45f, 0.92f, 0.50f, 1.0f};
+                        if (zs.gibbed) {
+                            status = "GIBBED";
+                            col = {0.95f, 0.22f, 0.22f, 1.0f};
+                        } else if (zs.detached) {
+                            status = "SEVERED";
+                            col = {0.95f, 0.42f, 0.22f, 1.0f};
+                        } else if (zs.fractured) {
+                            status = "FRACTURED";
+                            col = {1.0f, 0.78f, 0.25f, 1.0f};
+                        } else if (zs.exposedLayerIndex > 0) {
+                            status = "EXPOSED";
+                            col = {1.0f, 0.88f, 0.45f, 1.0f};
+                        }
+                        int32_t curHp = 0;
+                        for (int32_t v : zs.layerIntegrity) curHp += v;
+                        ImGui::TextColored(col, "%-11s : %-9s (%d)", zdef.name.c_str(), status, curHp);
+                    }
                 }
             }
         }
         ImGui::End();
+
         ui_.render();
     }
 
     gfx::Device* device_ = nullptr;
     render::Renderer3D renderer_;
+    render::Prisma prisma_;
+    bool prismaReady_ = false;
     render::ImGuiLayer ui_;
     bool uiReady_ = false;
 
     SpasInputController input_;
     SpasWeaponView weapon_;
+    SofArenaLevel level_;
+    SpasAudioSystem audio_;
+
     AnatomyProfileDef sofProfile_;
     AnatomyProfileDef fleshProfile_;
-    bool useFleshMode_ = false; // Starts in Soldier of Fortune mode as requested.
+    bool useFleshMode_ = false;
+    bool loadedExternalPresets_ = false;
 
+    std::vector<std::shared_ptr<VividModelBundle>> bundleRegistry_;
     std::vector<std::unique_ptr<VividEnemyActor>> enemies_;
-    std::vector<FlyingFragment> fragments_;
+    std::vector<SeveredLimbPiece> pieces_;
     std::vector<BloodParticle> particles_;
+    std::vector<BloodPool> bloodPools_;
+    std::vector<SparkParticle> sparks_;
+    std::vector<ThrownGrenade> grenades_;
+    std::vector<BlastFlash> blastFlashes_;
 
-    render::Mesh floorMesh_{};
-    render::Mesh wallMesh_{};
-    render::Mesh stumpMesh_{};
-    render::Mesh limbMesh_{};
-    render::Mesh headMesh_{};
+    render::Mesh stumpFleshMesh_{};
+    render::Mesh stumpBoneMesh_{};
+    std::array<render::Mesh, 3> gibMeshes_{};
     render::Mesh bloodMesh_{};
+    render::Mesh bloodPoolMesh_{};
+    render::Mesh sparkMesh_{};
+    render::Mesh grenadeMesh_{};
+    render::Mesh blastMesh_{};
 
-    render::float3 playerPos_{0.0f, 0.0f, -1.5f};
-    float playerYaw_ = 3.14159265f; // Facing +Z toward the 5 enemies.
-    float playerPitch_ = -0.04f;
+    render::float3 playerPos_{0.0f, 0.0f, -6.4f};
+    float playerYaw_ = 3.14159265f; // Facing +Z toward center yard & enemy #1
+    float playerPitch_ = -0.02f;
     float walkSpeedRatio_ = 0.0f;
+    float footstepTimer_ = 0.15f;
+    double elapsedSec_ = 0.0;
+
+    EnemyBehaviorMode enemyBehavior_ = EnemyBehaviorMode::StandTarget;
+    YardAtmosphere atmosphere_ = YardAtmosphere::Daylight;
+    int selectedArchetype_ = -1; // -1 = random VIVID DNA preset
+    bool infiniteAmmo_ = false;
+    bool showHitboxes_ = false;
+    bool slowMo_ = false;
+
     uint32_t simTick_ = 0;
     uint32_t frameIndex_ = 0;
+    uint32_t smokeExitFrame_ = 6;
+    std::size_t nextSpawnSlot_ = 0;
+    int spawnCounter_ = 0;
     int smokeTotalHits_ = 0;
     int smokeTotalSevered_ = 0;
-    std::size_t smokePeakFragments_ = 0;
+    std::size_t smokePeakPieces_ = 0;
+    bool smokeDone_ = false;
     bool initOk_ = false;
+    std::string initError_;
     Random shotRng_{2026};
-    std::string lastHitSummary_ = "Aim at limbs/head and fire (LMB Buckshot, RMB Slug)";
-
-public:
-    int smokeTotalHits() const noexcept { return smokeTotalHits_; }
-    int smokeTotalSevered() const noexcept { return smokeTotalSevered_; }
+    std::string lastHitSummary_ = "Click 3D viewport or Play button to shoot (1 VIVID target ready)";
 };
 
-std::string resolvePresetsDirectory(int argc, char** argv) {
+std::string resolveRelativeDir(int argc,
+                               char** argv,
+                               const char* cliFlag,
+                               const char* exeAdjacentSubdir,
+                               const char* repoRelativeSubdir) {
     namespace fs = std::filesystem;
-    for (int i = 1; i + 1 < argc; ++i) {
-        if (std::string(argv[i]) == "--presets") {
-            return argv[i + 1];
+    std::error_code ec;
+    if (cliFlag) {
+        for (int i = 1; i + 1 < argc; ++i) {
+            if (std::string(argv[i]) == cliFlag && fs::is_directory(argv[i + 1], ec)) {
+                return argv[i + 1];
+            }
         }
     }
-    const fs::path rel("examples/libraries/mechanics/anatomy");
-    std::error_code ec;
+    const fs::path exeDir = platform::hostExecutablePath(argc > 0 ? argv[0] : "").parent_path();
+    if (!exeDir.empty() && exeAdjacentSubdir) {
+        const fs::path nextToExe = exeDir / exeAdjacentSubdir;
+        if (fs::is_directory(nextToExe, ec)) {
+            return nextToExe.string();
+        }
+    }
+    const fs::path rel(repoRelativeSubdir);
     if (fs::is_directory(rel, ec)) {
         return rel.string();
     }
@@ -598,7 +1216,25 @@ std::string resolvePresetsDirectory(int argc, char** argv) {
             return candidate.string();
         }
     }
-    return rel.string();
+    return {};
+}
+
+std::string resolveUiFont(int argc, char** argv) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path exeDir = platform::hostExecutablePath(argc > 0 ? argv[0] : "").parent_path();
+    if (!exeDir.empty() && fs::is_regular_file(exeDir / "ui.ttf", ec)) {
+        return (exeDir / "ui.ttf").string();
+    }
+    const fs::path rel("engine/assets/fonts/ui.ttf");
+    if (fs::is_regular_file(rel, ec)) {
+        return rel.string();
+    }
+    const std::string engineDir = platform::resolveEngineDir("", argc > 0 ? argv[0] : "");
+    if (!engineDir.empty() && fs::is_regular_file(fs::path(engineDir) / rel, ec)) {
+        return (fs::path(engineDir) / rel).string();
+    }
+    return {};
 }
 
 } // namespace
@@ -608,12 +1244,17 @@ int aiverseMain(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::string(argv[i]) == "--smoke") {
             app.smokeMode = true;
+        } else if (std::string(argv[i]) == "--smoke-settle") {
+            app.smokeMode = true;
+            app.setSmokeSettleFrames(48u);
         }
     }
-    app.presetsDir = resolvePresetsDirectory(argc, argv);
+    app.presetsDir = resolveRelativeDir(argc, argv, "--presets", "presets", "examples/libraries/mechanics/anatomy");
+    app.stylesDir = resolveRelativeDir(argc, argv, "--styles", "styles", "engine/assets/building-styles");
+    app.uiFontPath = resolveUiFont(argc, argv);
 
     platform::AppConfig cfg;
-    cfg.title = "AIVERSE — Anatomy Dismemberment FPS Demo (SPAS-12 / VIVID)";
+    cfg.title = "AIVERSE — SPAS-12 Anatomy Dismemberment FPS (VIVID / SoF / FLESH)";
     cfg.width = 1280;
     cfg.height = 720;
 
@@ -629,11 +1270,20 @@ int aiverseMain(int argc, char** argv) {
 
     const int rc = platform::run(cfg, cb);
     if (!app.initOk()) {
+#if defined(_WIN32)
+        if (!app.smokeMode) {
+            const std::string msg = app.lastInitError().empty()
+                ? "Failed to initialize AIVERSE Anatomy FPS Demo."
+                : app.lastInitError();
+            MessageBoxA(nullptr, msg.c_str(), "AIVERSE Anatomy FPS Demo — Startup Error", MB_OK | MB_ICONERROR);
+        }
+#endif
         return 1;
     }
-    if (app.smokeMode && (app.smokeTotalHits() <= 0 || app.smokeTotalSevered() <= 0)) {
+    if (app.smokeMode && (app.smokeTotalHits() <= 0 || app.smokeTotalSevered() <= 0 || app.smokePeakPieces() == 0)) {
         std::cerr << "[anatomy-fps-spas] smoke FAIL: hits=" << app.smokeTotalHits()
-                  << " severed=" << app.smokeTotalSevered() << "\n";
+                  << " severed=" << app.smokeTotalSevered()
+                  << " peakPieces=" << app.smokePeakPieces() << "\n";
         return 2;
     }
     return rc;

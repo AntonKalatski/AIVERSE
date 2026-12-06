@@ -4244,11 +4244,29 @@ if(AIVERSE_BUILD_ANATOMY_FPS_DEMO AND AIVERSE_DESKTOP)
     add_executable(aiverse_demo_anatomy_fps_spas demos/anatomy-fps-spas/main.cpp)
     target_link_libraries(aiverse_demo_anatomy_fps_spas PRIVATE
         aiverse_runtime
+        aiverse_audio
         AIVERSE::vivid_human
         AIVERSE::InputFlow
         AIVERSE::lib_anatomy_damage
         aiverse_zstd_dec)
     target_compile_features(aiverse_demo_anatomy_fps_spas PRIVATE cxx_std_20)
+    # Stage presets, building styles and UI font next to the executable so direct double-click launches work anywhere.
+    add_custom_command(TARGET aiverse_demo_anatomy_fps_spas POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:aiverse_demo_anatomy_fps_spas>/presets"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy/humanoid_sof.json"
+            "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy/humanoid_flesh.json"
+            "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy/combat_mech.json"
+            "$<TARGET_FILE_DIR:aiverse_demo_anatomy_fps_spas>/presets"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:aiverse_demo_anatomy_fps_spas>/styles"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/engine/assets/building-styles/industrial-steel.json"
+            "${CMAKE_CURRENT_SOURCE_DIR}/engine/assets/building-styles/modern.json"
+            "$<TARGET_FILE_DIR:aiverse_demo_anatomy_fps_spas>/styles"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/engine/assets/fonts/ui.ttf"
+            "$<TARGET_FILE_DIR:aiverse_demo_anatomy_fps_spas>/ui.ttf"
+        COMMENT "Staging anatomy FPS demo presets, building styles, and font next to executable")
 endif()
 
 # Geometry visibility verification uses the same renderer on GL and Metal.

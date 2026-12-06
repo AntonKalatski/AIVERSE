@@ -523,7 +523,7 @@ void testJsonPresetsAndErrorDiagnostics(const std::string& presetsDir) {
     const auto mech = AnatomyJsonReader::parseFile(presetsDir + "/combat_mech.json");
 
     AIVERSE_TEST_CHECK(sof.zones.size() == 14);
-    AIVERSE_TEST_CHECK(flesh.zones.size() == 11);
+    AIVERSE_TEST_CHECK(flesh.zones.size() == 14);
     AIVERSE_TEST_CHECK(mech.zones.size() == 6);
 
     auto mechState = *makeAnatomyBodyState(mech, 88);
@@ -545,6 +545,17 @@ void testJsonPresetsAndErrorDiagnostics(const std::string& presetsDir) {
     AIVERSE_TEST_CHECK(std::find(sofRes->capabilities.disarmedSlots.begin(),
                                  sofRes->capabilities.disarmedSlots.end(), 2) !=
                        sofRes->capabilities.disarmedSlots.end());
+
+    // Verify humanoid_flesh.json also has 14 VIVID-aligned zones and losing hand_l disarms grip_left.
+    auto fleshState = *makeAnatomyBodyState(flesh, 56);
+    const AnatomyHitInput blowFleshHand{7, AnatomyDamageType::Ballistic, 420, {}, {Fixed{}, Fixed{}, 1_fx}};
+    const auto fleshRes = stepAnatomy(flesh, fleshState, 1, std::span<const AnatomyHitInput>(&blowFleshHand, 1));
+    AIVERSE_TEST_CHECK(fleshRes.has_value());
+    AIVERSE_TEST_CHECK(!fleshState.zones.at(7).isAlive());
+    AIVERSE_TEST_CHECK(fleshRes->capabilities.slotsMilli.at(2) <= flesh.rules.disarmThresholdMilli);
+    AIVERSE_TEST_CHECK(std::find(fleshRes->capabilities.disarmedSlots.begin(),
+                                 fleshRes->capabilities.disarmedSlots.end(), 2) !=
+                       fleshRes->capabilities.disarmedSlots.end());
 
     // Negative JSON error path checks.
     auto expectJsonError = [](const std::string& jsonText, const std::string& expectedSubstr) {
