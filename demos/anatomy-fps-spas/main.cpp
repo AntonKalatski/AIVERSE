@@ -66,6 +66,8 @@ public:
     std::string presetsDir;
     std::string stylesDir;
     std::string uiFontPath;
+    std::string vividActorsDir;
+    std::string customActorFile;
 
     bool initOk() const noexcept { return initOk_; }
     const std::string& lastInitError() const noexcept { return initError_; }
@@ -257,6 +259,7 @@ public:
         (void)device_->waitForResourceIdle();
         enemies_.clear();
         pieces_.clear();
+        bundleCache_.clear();
         for (auto& bundle : bundleRegistry_) {
             if (bundle) {
                 bundle->releaseGpu(*device_);
@@ -496,10 +499,12 @@ private:
 
         auto enemy = std::make_unique<VividEnemyActor>();
         const uint64_t seed = 100u + static_cast<uint64_t>(spawnCounter_++) * 29u + simTick_;
-        if (enemy->init(device, activeProfile(), archetype, pos, faceYaw, seed, bundleRegistry_)) {
+        if (enemy->init(device, activeProfile(), archetype, pos, faceYaw, seed,
+                        bundleRegistry_, bundleCache_, vividActorsDir, customActorFile)) {
             const std::string label = enemy->archetypeName();
+            const std::string src = enemy->sourceLabel();
             enemies_.push_back(std::move(enemy));
-            lastHitSummary_ = "Spawned VIVID enemy #" + std::to_string(enemies_.size()) + " (" + label + ")";
+            lastHitSummary_ = "Spawned " + src + " #" + std::to_string(enemies_.size()) + " (" + label + ")";
         }
     }
 
@@ -575,6 +580,8 @@ private:
             playerYaw_ = 3.14159265f;
             playerPitch_ = -0.03f;
         } else if (frameIndex_ >= smokeExitFrame_) {
+            const bool anyRealVivid = std::any_of(enemies_.begin(), enemies_.end(),
+                [](const auto& e) { return e->isSkinnedActor(); });
             std::cout << "[anatomy-fps-spas] smoke PASS: enemies=" << enemies_.size()
                       << " hits=" << smokeTotalHits_
                       << " severCount=" << smokeTotalSevered_
@@ -582,6 +589,7 @@ private:
                       << " persistentPieces=" << pieces_.size()
                       << " bloodPools=" << bloodPools_.size()
                       << " skyEncoded=" << (smokeSkyEncoded_ ? 1 : 0)
+                      << " realVivid=" << (anyRealVivid ? 1 : 0)
                       << " externalPresets=" << (loadedExternalPresets_ ? 1 : 0) << "\n";
             smokeDone_ = true;
             platform::requestQuit();
@@ -1184,6 +1192,12 @@ private:
                 limbDraw.nodeWorld = &piece.localNodeMatrices;
                 limbDraw.materials = &piece.bundle->materials;
                 limbDraw.nodeMaterial = &piece.nodeMaterials;
+                if (!piece.nodeMask.empty()) {
+                    limbDraw.nodeMask = &piece.nodeMask;
+                }
+                if (!piece.frozenPose.empty()) {
+                    limbDraw.pose = &piece.frozenPose;
+                }
                 renderer_.drawModel(limbDraw);
 
                 if (piece.includeHair && piece.bundle->asset.hair) {
@@ -1352,10 +1366,11 @@ private:
             }
 
             ImGui::Separator();
-            ImGui::Text("VIVID Enemy Spawner");
+            const bool realActorsActive = !enemies_.empty() && enemies_.front()->isSkinnedActor();
+            ImGui::Text("VIVID Spawner (%s)", realActorsActive ? "VividActors CC0" : "Procedural");
             static const char* kArchetypeLabels[] = {
-                "Random VIVID DNA", "Neutral Operative", "Warm Mercenary",
-                "Cool Specialist", "Heavy Bruiser", "Tactical Recon", "Grey Veteran"
+                "Random VIVID Actor", "Luca (Operative)", "Omar (Mercenary)",
+                "Kofi (Bruiser)", "Mateo (Veteran)", "Iris (Specialist)", "Ama (Recon)"
             };
             int comboIdx = selectedArchetype_ + 1;
             if (ImGui::Combo("Character", &comboIdx, kArchetypeLabels, 7)) {
@@ -1483,6 +1498,7 @@ private:
     bool loadedExternalPresets_ = false;
 
     std::vector<std::shared_ptr<VividModelBundle>> bundleRegistry_;
+    std::map<std::string, std::shared_ptr<VividModelBundle>> bundleCache_;
     std::vector<std::unique_ptr<VividEnemyActor>> enemies_;
     std::vector<SeveredLimbPiece> pieces_;
     std::vector<BloodParticle> particles_;
@@ -1601,10 +1617,13 @@ int aiverseMain(int argc, char** argv) {
         } else if (std::string(argv[i]) == "--smoke-settle") {
             app.smokeMode = true;
             app.setSmokeSettleFrames(48u);
+        } else if (std::string(argv[i]) == "--vivid-actor" && i + 1 < argc) {
+            app.customActorFile = argv[++i];
         }
     }
     app.presetsDir = resolveRelativeDir(argc, argv, "--presets", "presets", "examples/libraries/mechanics/anatomy");
     app.stylesDir = resolveRelativeDir(argc, argv, "--styles", "styles", "engine/assets/building-styles");
+    app.vividActorsDir = resolveRelativeDir(argc, argv, "--vivid-actors", "VividActors", "VividActors");
     app.uiFontPath = resolveUiFont(argc, argv);
 
     platform::AppConfig cfg;

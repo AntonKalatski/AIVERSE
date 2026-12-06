@@ -4246,6 +4246,7 @@ if(AIVERSE_BUILD_ANATOMY_FPS_DEMO AND AIVERSE_DESKTOP)
         aiverse_runtime
         aiverse_audio
         AIVERSE::vivid_human
+        AIVERSE::vivid_render
         AIVERSE::InputFlow
         AIVERSE::lib_anatomy_damage
         aiverse_zstd_dec)

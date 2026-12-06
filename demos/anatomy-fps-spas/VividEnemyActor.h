@@ -9,17 +9,26 @@
 
 #include <aiverselib/mechanics/anatomy/Anatomy.h>
 #include "engine/character/vivid/Face.h"
+#include "engine/character/vivid/HumanAppearance.h"
 #include "engine/character/vivid/HumanDNA.h"
+#include "engine/character/vivid/HumanFaceShape.h"
+#include "engine/character/vivid/HumanHairFringe.h"
 #include "engine/character/vivid/HumanIdleFace.h"
 #include "engine/character/vivid/HumanPreview.h"
 #include "engine/character/vivid/HumanPreviewAnimation.h"
 #include "engine/character/vivid/HumanRig.h"
 #include "engine/character/vivid/HumanWalkPreview.h"
+#include "engine/character/vivid/MorphBinding.h"
 #include "engine/render/Animation.h"
+#include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <string>
@@ -47,6 +56,11 @@ struct VividModelBundle {
     int fleshMaterialIndex = -1;
     int boneMaterialIndex = -1;
     int headNodeIndex = -1;
+    int portraitNodeIndex = -1;
+    bool isSkinnedActor = false;
+    vivid::MorphBinding morphBinding;
+    std::map<int64_t, std::vector<int>> zoneRenderNodes;
+    std::string sourceLabel;
     float modelScale = 1.0f;
     float modelFloorOffsetY = 0.0f;
 
@@ -82,6 +96,8 @@ struct SeveredLimbPiece {
     std::shared_ptr<VividModelBundle> bundle;
     std::vector<render::mat4> localNodeMatrices;
     std::vector<int> nodeMaterials;
+    std::vector<uint8_t> nodeMask;   // For zone-sliced skinned VividActors
+    render::Pose frozenPose;          // Preserves facial morphs on severed VividActors heads
     bool includeHair = false;
     render::mat4 hairLocalMatrix = render::mat4::identity();
     render::float3 cutCapLocalPos{};
@@ -121,97 +137,348 @@ struct EnemyOverlayMeshes {
 struct VividArchetypeSpec {
     const char* label;
     const char* dnaPreset;
+    const char* actorRelPath;   // Relative path inside VividActors/ (CC0 MakeHuman pack)
+    const char* actorIdentity;  // VIVID_ID_<actorIdentity> morph target name
     float heightMeters;
     float shoulderWidth;
     float bodyBuild;
     float hairLengthMeters;
+    float hairMelanin;
+    float hairGray;
+    std::array<float, 3> clothTint;
     std::array<float, 3> hairColor;
     vivid::HumanFigureOutfit outfit;
 };
 
 inline const std::array<VividArchetypeSpec, 6>& vividEnemyArchetypes() {
     static const std::array<VividArchetypeSpec, 6> kSpecs = {{
-        {"Neutral Operative", "neutral", 1.78f, 0.56f, 0.54f, 0.18f, {0.14f, 0.09f, 0.06f},
+        {"Luca (Operative)", "neutral", "Male/luca-short.gltf", "luca", 1.79f, 0.56f, 0.54f, 0.18f, 0.52f, 0.0f,
+         {0.78f, 0.86f, 0.72f}, {0.14f, 0.09f, 0.06f},
          {{0.20f, 0.24f, 0.17f}, {0.09f, 0.10f, 0.09f}, {0.04f, 0.035f, 0.03f}, 0.80f, 0.86f, 0.45f}},
-        {"Warm Mercenary", "warm", 1.81f, 0.62f, 0.62f, 0.19f, {0.22f, 0.13f, 0.06f},
+        {"Omar (Mercenary)", "warm", "Male/omar-short.gltf", "omar", 1.82f, 0.62f, 0.62f, 0.19f, 0.86f, 0.08f,
+         {0.68f, 0.78f, 0.92f}, {0.22f, 0.13f, 0.06f},
          {{0.15f, 0.21f, 0.30f}, {0.08f, 0.09f, 0.11f}, {0.04f, 0.04f, 0.04f}, 0.78f, 0.85f, 0.42f}},
-        {"Cool Specialist", "cool", 1.75f, 0.50f, 0.48f, 0.20f, {0.42f, 0.34f, 0.22f},
-         {{0.26f, 0.27f, 0.29f}, {0.10f, 0.10f, 0.11f}, {0.05f, 0.045f, 0.04f}, 0.82f, 0.86f, 0.44f}},
-        {"Heavy Bruiser", "warm", 1.87f, 0.82f, 0.84f, 0.17f, {0.28f, 0.13f, 0.06f},
+        {"Kofi (Bruiser)", "warm", "Male/kofi-curls.gltf", "kofi", 1.85f, 0.82f, 0.84f, 0.17f, 0.96f, 0.0f,
+         {0.92f, 0.66f, 0.62f}, {0.10f, 0.07f, 0.05f},
          {{0.34f, 0.15f, 0.13f}, {0.11f, 0.10f, 0.10f}, {0.04f, 0.035f, 0.03f}, 0.80f, 0.86f, 0.45f}},
-        {"Tactical Recon", "neutral", 1.73f, 0.44f, 0.38f, 0.24f, {0.09f, 0.08f, 0.07f},
-         {{0.25f, 0.22f, 0.15f}, {0.10f, 0.09f, 0.08f}, {0.045f, 0.04f, 0.035f}, 0.82f, 0.86f, 0.45f}},
-        {"Grey Veteran", "cool", 1.80f, 0.66f, 0.60f, 0.18f, {0.50f, 0.51f, 0.54f},
-         {{0.14f, 0.18f, 0.16f}, {0.08f, 0.09f, 0.08f}, {0.04f, 0.038f, 0.035f}, 0.80f, 0.86f, 0.45f}}
+        {"Mateo (Veteran)", "cool", "Male/mateo-short.gltf", "mateo", 1.80f, 0.66f, 0.60f, 0.18f, 0.60f, 0.70f,
+         {0.72f, 0.75f, 0.78f}, {0.50f, 0.51f, 0.54f},
+         {{0.14f, 0.18f, 0.16f}, {0.08f, 0.09f, 0.08f}, {0.04f, 0.038f, 0.035f}, 0.80f, 0.86f, 0.45f}},
+        {"Iris (Specialist)", "cool", "Female/iris-waves.gltf", "iris", 1.72f, 0.50f, 0.48f, 0.20f, 0.40f, 0.0f,
+         {0.82f, 0.84f, 0.90f}, {0.42f, 0.34f, 0.22f},
+         {{0.26f, 0.27f, 0.29f}, {0.10f, 0.10f, 0.11f}, {0.05f, 0.045f, 0.04f}, 0.82f, 0.86f, 0.44f}},
+        {"Ama (Recon)", "neutral", "Female/ama-curls.gltf", "ama", 1.74f, 0.44f, 0.38f, 0.24f, 0.95f, 0.0f,
+         {0.86f, 0.80f, 0.66f}, {0.09f, 0.08f, 0.07f},
+         {{0.25f, 0.22f, 0.15f}, {0.10f, 0.09f, 0.08f}, {0.045f, 0.04f, 0.035f}, 0.82f, 0.86f, 0.45f}}
     }};
     return kSpecs;
 }
 
-class VividEnemyActor final {
-public:
-    bool init(gfx::Device& device,
-              const lib::mechanics::AnatomyProfileDef& profile,
-              int archetypeIndex,
-              render::float3 startPos,
-              float startYawRad,
-              uint64_t seed,
-              std::vector<std::shared_ptr<VividModelBundle>>& bundleRegistry) {
-        using namespace render;
-        const auto& specs = vividEnemyArchetypes();
-        archetypeIndex_ = std::clamp(archetypeIndex, 0, static_cast<int>(specs.size()) - 1);
-        const auto& spec = specs[static_cast<std::size_t>(archetypeIndex_)];
+inline int64_t mapBoneNameToAnatomyZoneId(const std::string& rawName) {
+    std::string s;
+    s.reserve(rawName.size());
+    for (unsigned char c : rawName) {
+        s.push_back(static_cast<char>(std::tolower(c)));
+    }
+    if (s == "pelvis" || s == "hips" || s == "root") return 1;
+    if (s == "spine_01" || s == "spine_02" || s == "spine" || s == "spine1") return 2;
+    if (s == "spine_03" || s == "spine_04" || s == "spine_05" || s == "spine2" ||
+        s == "chest" || s == "clavicle_l" || s == "clavicle_r" ||
+        s == "leftshoulder" || s == "rightshoulder") return 3;
+    if (s == "head" || s == "neck_01" || s == "neck_02" || s == "neck" || s == "jaw" ||
+        s.rfind("vivideye", 0) == 0 || s.rfind("vividlock", 0) == 0 || s.rfind("facial_", 0) == 0) return 4;
+    if (s == "upperarm_l" || s == "leftarm") return 5;
+    if (s == "lowerarm_l" || s == "leftforearm") return 6;
+    if (s == "hand_l" || s == "lefthand" || s.find("hand_l") != std::string::npos) return 7;
+    if (s == "upperarm_r" || s == "rightarm") return 8;
+    if (s == "lowerarm_r" || s == "rightforearm") return 9;
+    if (s == "hand_r" || s == "righthand" || s.find("hand_r") != std::string::npos) return 10;
+    if (s == "thigh_l" || s == "leftupleg") return 11;
+    if (s == "calf_l" || s == "foot_l" || s == "leftleg" || s == "leftfoot" || s == "lefttoebase") return 12;
+    if (s == "thigh_r" || s == "rightupleg") return 13;
+    if (s == "calf_r" || s == "foot_r" || s == "rightleg" || s == "rightfoot" || s == "righttoebase") return 14;
+    return 0;
+}
 
-        vivid::HumanDNA dna = vivid::HumanDNA::preset(spec.dnaPreset);
-        dna.id = "enemy_" + std::to_string(seed);
-        dna.displayName = spec.label;
-        // Keep dna.seed small so HumanGroom's float golden-angle spiral keeps full 24-bit precision.
-        dna.seed = static_cast<uint32_t>(101u + (seed % 2048u) * 7u);
-        dna.anatomy.heightMeters = spec.heightMeters;
-        dna.anatomy.shoulderWidth = spec.shoulderWidth;
-        dna.anatomy.bodyBuild = spec.bodyBuild;
-        // Grounded facial proportions so procedural VIVID heads read sterner and less wide-eyed.
-        dna.anatomy.eyeScale = 0.84f;
-        dna.anatomy.cheekFullness = 0.34f;
-        dna.anatomy.browHeight = 0.38f;
-        dna.eyes.irisRadius = 0.68f;
-        dna.eyes.pupil = 0.45f;
-        dna.groom.lengthMeters = spec.hairLengthMeters;
-        dna.groom.color = spec.hairColor;
-        dna.groom.density = 0.84f;
-        dna.groom.guideCount = 768;
-        dna.groom.segments = 8;
+// Splits skinned body meshes into 14 per-anatomy-zone skinned sub-meshes sharing the exact
+// same vertex buffer, textures, materials and skinning matrices so severing/gibbing hides
+// detached limbs cleanly via ModelDraw::nodeMask with ZERO stretched triangles.
+inline void sliceSkinnedModelByAnatomyZone(render::Model& model,
+                                           std::map<int64_t, std::vector<int>>& outZoneNodes,
+                                           int& outPortraitNode) {
+    outZoneNodes.clear();
+    outPortraitNode = -1;
+
+    const std::size_t origNodeCount = model.nodes.size();
+    struct SliceJob {
+        int nodeIdx;
+        int meshIdx;
+        int skinIdx;
+        int parentIdx;
+        render::float3 t;
+        render::quat r;
+        render::float3 s;
+    };
+    std::vector<SliceJob> jobs;
+
+    for (std::size_t ni = 0; ni < origNodeCount; ++ni) {
+        auto& nd = model.nodes[ni];
+        if (nd.mesh < 0 || static_cast<std::size_t>(nd.mesh) >= model.meshes.size()) {
+            continue;
+        }
+        const auto& mesh = model.meshes[static_cast<std::size_t>(nd.mesh)];
+        const bool isPortraitHead =
+            (mesh.name == "VividHead" || nd.name == "Portrait" || !mesh.morphTargetNames.empty());
+        if (isPortraitHead) {
+            nd.runtimeMutable = true;
+            outZoneNodes[4].push_back(static_cast<int>(ni));
+            outPortraitNode = static_cast<int>(ni);
+            continue;
+        }
+        if (nd.skin < 0 || static_cast<std::size_t>(nd.skin) >= model.skins.size()) {
+            // Unskinned mesh attachment: infer zone from node hierarchy.
+            int64_t z = 0;
+            int cur = static_cast<int>(ni);
+            while (z == 0 && cur >= 0 && static_cast<std::size_t>(cur) < model.nodes.size()) {
+                z = mapBoneNameToAnatomyZoneId(model.nodes[static_cast<std::size_t>(cur)].name);
+                cur = model.nodes[static_cast<std::size_t>(cur)].parent;
+            }
+            if (z == 0) z = 3;
+            nd.runtimeMutable = true;
+            outZoneNodes[z].push_back(static_cast<int>(ni));
+            continue;
+        }
+        jobs.push_back({static_cast<int>(ni), nd.mesh, nd.skin, nd.parent, nd.t, nd.r, nd.s});
+    }
+
+    for (const auto& job : jobs) {
+        const auto& skin = model.skins[static_cast<std::size_t>(job.skinIdx)];
+        std::vector<int64_t> skinJointZone(skin.joints.size(), 1);
+        for (std::size_t j = 0; j < skin.joints.size(); ++j) {
+            int64_t z = 0;
+            int cur = skin.joints[j];
+            while (z == 0 && cur >= 0 && static_cast<std::size_t>(cur) < model.nodes.size()) {
+                z = mapBoneNameToAnatomyZoneId(model.nodes[static_cast<std::size_t>(cur)].name);
+                cur = model.nodes[static_cast<std::size_t>(cur)].parent;
+            }
+            skinJointZone[j] = (z > 0) ? z : 1;
+        }
+
+        const std::vector<render::Primitive> origPrims =
+            model.meshes[static_cast<std::size_t>(job.meshIdx)].primitives;
+        std::array<std::vector<render::Primitive>, 15> zonePrims;
+
+        for (const auto& prim : origPrims) {
+            if (prim.indexCount < 3 || prim.firstIndex + prim.indexCount > model.indices.size()) {
+                continue;
+            }
+            std::array<std::vector<uint32_t>, 15> buckets;
+            for (uint32_t t = 0; t + 2 < prim.indexCount; t += 3) {
+                const uint32_t i0 = model.indices[prim.firstIndex + t + 0];
+                const uint32_t i1 = model.indices[prim.firstIndex + t + 1];
+                const uint32_t i2 = model.indices[prim.firstIndex + t + 2];
+                if (i0 >= model.vertices.size() || i1 >= model.vertices.size() || i2 >= model.vertices.size()) {
+                    continue;
+                }
+                std::array<float, 15> zw{};
+                const uint32_t tri[3] = {i0, i1, i2};
+                for (uint32_t vi : tri) {
+                    const auto& v = model.vertices[vi];
+                    for (int k = 0; k < 4; ++k) {
+                        const uint8_t w = v.weights[k];
+                        if (w == 0) continue;
+                        const uint16_t rawJ = v.joints[k];
+                        const uint16_t sj = prim.jointPalette.empty()
+                            ? rawJ
+                            : (rawJ < prim.jointPalette.size() ? prim.jointPalette[rawJ] : 0u);
+                        const int64_t zid = (sj < skinJointZone.size()) ? skinJointZone[sj] : 1;
+                        if (zid >= 1 && zid <= 14) {
+                            zw[static_cast<std::size_t>(zid)] += static_cast<float>(w);
+                        }
+                    }
+                }
+                int bestZone = 1;
+                float bestW = -1.0f;
+                for (int z = 1; z <= 14; ++z) {
+                    // Prefer distal limb zone on exact tie so limb seams detach cleanly.
+                    if (zw[static_cast<std::size_t>(z)] >= bestW && zw[static_cast<std::size_t>(z)] > 0.0f) {
+                        bestW = zw[static_cast<std::size_t>(z)];
+                        bestZone = z;
+                    }
+                }
+                auto& b = buckets[static_cast<std::size_t>(bestZone)];
+                b.push_back(i0);
+                b.push_back(i1);
+                b.push_back(i2);
+            }
+
+            for (int z = 1; z <= 14; ++z) {
+                const auto& b = buckets[static_cast<std::size_t>(z)];
+                if (b.empty()) {
+                    continue;
+                }
+                render::Primitive slice = prim;
+                slice.firstIndex = static_cast<uint32_t>(model.indices.size());
+                slice.indexCount = static_cast<uint32_t>(b.size());
+                slice.shadowBatched = false;
+                model.indices.insert(model.indices.end(), b.begin(), b.end());
+                zonePrims[static_cast<std::size_t>(z)].push_back(std::move(slice));
+            }
+        }
+
+        // Disable original unsplit mesh node and attach 14 per-zone skinned slice nodes.
+        model.nodes[static_cast<std::size_t>(job.nodeIdx)].mesh = -1;
+        for (int z = 1; z <= 14; ++z) {
+            if (zonePrims[static_cast<std::size_t>(z)].empty()) {
+                continue;
+            }
+            render::MeshDef zMesh;
+            zMesh.name = "anatomy_zone_" + std::to_string(z);
+            zMesh.primitives = std::move(zonePrims[static_cast<std::size_t>(z)]);
+            zMesh.deformable = true;
+            const int newMeshIdx = static_cast<int>(model.meshes.size());
+            model.meshes.push_back(std::move(zMesh));
+
+            render::Node zNode;
+            zNode.name = "anatomy_zone_" + std::to_string(z);
+            zNode.parent = job.parentIdx;
+            zNode.t = job.t;
+            zNode.r = job.r;
+            zNode.s = job.s;
+            zNode.mesh = newMeshIdx;
+            zNode.skin = job.skinIdx;
+            zNode.runtimeMutable = true;
+            const int newNodeIdx = static_cast<int>(model.nodes.size());
+            model.nodes.push_back(std::move(zNode));
+            if (job.parentIdx >= 0 && static_cast<std::size_t>(job.parentIdx) < model.nodes.size()) {
+                model.nodes[static_cast<std::size_t>(job.parentIdx)].children.push_back(newNodeIdx);
+            }
+            outZoneNodes[z].push_back(newNodeIdx);
+        }
+    }
+    model.finalize();
+}
+
+inline std::shared_ptr<VividModelBundle> loadRealVividActorBundle(
+    gfx::Device& device,
+    const std::string& gltfPath,
+    const VividArchetypeSpec& spec,
+    bool isVividActorsLibrary) {
+    using namespace render;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!fs::is_regular_file(gltfPath, ec)) {
+        return nullptr;
+    }
+
+    auto readFile = [](const std::string& path, std::string& out) -> bool {
+        std::ifstream f(path, std::ios::binary);
+        if (!f) return false;
+        f.seekg(0, std::ios::end);
+        const auto sz = f.tellg();
+        if (sz < 0) return false;
+        out.resize(static_cast<std::size_t>(sz));
+        f.seekg(0, std::ios::beg);
+        if (sz > 0) f.read(out.data(), sz);
+        return static_cast<bool>(f);
+    };
+
+    try {
+        std::vector<std::string> warnings;
+        auto model = loadModel(gltfPath, readFile, &warnings);
+        if (!model || model->nodes.empty() || model->vertices.empty()) {
+            return nullptr;
+        }
+
+        if (isVividActorsLibrary) {
+            vivid::addHumanHairFringes(*model, [](const Material& m) {
+                return m.alpha == AlphaMode::Mask &&
+                       (m.name == "Hair" || m.name == "Brows" || m.name == "Lashes");
+            });
+
+            // Apply the character's identity target (VIVID_ID_<name>) + canonical eye UV/cornea.
+            if (spec.actorIdentity && spec.actorIdentity[0] != '\0') {
+                vivid::HumanFaceShape shape;
+                shape.meshes = {"VividHead"};
+                shape.identities[spec.actorIdentity] = 1.0f;
+                try {
+                    vivid::applyHumanFaceShape(*model, shape);
+                } catch (const std::exception& ex) {
+                    std::cerr << "[anatomy-fps-spas] applyHumanFaceShape note: " << ex.what() << "\n";
+                }
+            }
+
+            // Apply Studio's native VIVID portrait shader graphs (Skin SSS, Eyes, Hair, Brows, Lashes, Teeth, Cloth).
+            vivid::HumanAppearance look;
+            auto assignRoleIfPresent = [&](const char* matName, const char* role) {
+                if (model->findMaterial(matName) >= 0) {
+                    look.materials[matName] = role;
+                }
+            };
+            assignRoleIfPresent("Skin", "skin");
+            assignRoleIfPresent("Eyes", "eyes");
+            assignRoleIfPresent("Brows", "brows");
+            assignRoleIfPresent("Lashes", "lashes");
+            assignRoleIfPresent("Teeth", "teeth");
+            assignRoleIfPresent("Tongue", "oral");
+            assignRoleIfPresent("Hair", "hair");
+            assignRoleIfPresent("Outfit", "cloth");
+            assignRoleIfPresent("Shoes", "cloth");
+            // Studio portrait values from docs/vivid-creator.md
+            look.values["skin.roughness"] = 0.56f;
+            look.values["skin.scatter"] = 0.85f;
+            look.values["skin.normal"] = 1.05f;
+            look.values["eyes.roughness"] = 0.36f;
+            look.values["eyes.tearFilm"] = 0.47f;
+            look.values["eyes.irisSize"] = 0.103f;
+            look.values["eyes.pupilSize"] = 0.038f;
+            look.values["eyes.scleraLightness"] = 0.53f;
+            look.values["eyes.scleraDetail"] = 0.31f;
+            look.values["eyes.redness"] = 0.18f;
+            look.values["eyes.lidShadow"] = 0.69f;
+            look.values["eyes.bakedIris"] = 1.0f;
+            look.values["hair.melanin"] = spec.hairMelanin;
+            look.values["hair.gray"] = spec.hairGray;
+            look.values["hair.diffuseDetail"] = 0.90f;
+            look.values["brows.melanin"] = std::min(1.0f, spec.hairMelanin + 0.1f);
+            look.values["brows.gray"] = spec.hairGray;
+            look.values["cloth.tintR"] = spec.clothTint[0];
+            look.values["cloth.tintG"] = spec.clothTint[1];
+            look.values["cloth.tintB"] = spec.clothTint[2];
+            look.values["cloth.roughness"] = 0.86f;
+            try {
+                vivid::applyHumanAppearance(*model, look);
+                vivid::syncHumanHairFringes(model->materials, vivid::HairCardLayout::FittedQuarterAtlas);
+            } catch (const std::exception& ex) {
+                std::cerr << "[anatomy-fps-spas] applyHumanAppearance note: " << ex.what() << "\n";
+            }
+        }
 
         auto bundle = std::make_shared<VividModelBundle>();
-        bundle->asset = vivid::generateHumanFigure(
-            dna, vivid::GroomQuality::High, vivid::HumanMaterialQuality::High, spec.outfit);
-        if (!bundle->asset.head) {
-            return false;
+        bundle->isSkinnedActor = true;
+        bundle->sourceLabel = isVividActorsLibrary ? "VividActors (CC0)" : "Custom VIVID GLB/glTF";
+
+        sliceSkinnedModelByAnatomyZone(*model, bundle->zoneRenderNodes, bundle->portraitNodeIndex);
+
+        const auto routes = vivid::namedMorphRoutes(*model);
+        if (!routes.empty()) {
+            try {
+                bundle->morphBinding = vivid::MorphBinding::compile(*model, routes);
+            } catch (const std::exception&) {}
         }
 
-        const float modelH = std::max(0.1f, bundle->asset.head->boundsMax.y - bundle->asset.head->boundsMin.y);
-        bundle->modelScale = dna.anatomy.heightMeters / modelH;
-        bundle->modelFloorOffsetY = -bundle->asset.head->boundsMin.y * bundle->modelScale;
-        bundle->headNodeIndex = bundle->asset.rig.head >= 0
-            ? bundle->asset.rig.head
-            : bundle->asset.head->findNode("head");
+        const float modelH = std::max(0.1f, model->boundsMax.y - model->boundsMin.y);
+        bundle->modelScale = spec.heightMeters / modelH;
+        bundle->modelFloorOffsetY = -model->boundsMin.y * bundle->modelScale;
+        bundle->headNodeIndex = model->findNode("head");
 
-        vivid::GroomShape groomShape;
-        groomShape.unitsPerMeter = 1.0f / bundle->modelScale;
-        groomShape.drape = true;
-        groomShape.cardHalfWidthMeters = 0.0105f;
-        bundle->asset.groom.generate(dna, vivid::GroomQuality::High, groomShape);
-        bundle->asset.hair = bundle->asset.groom.makeCardModel(dna, vivid::HumanMaterialQuality::High);
-
-        if (!uploadModel(device, *bundle->asset.head)) {
-            bundle->releaseGpu(device);
-            return false;
-        }
-        if (bundle->asset.hair && !uploadModel(device, *bundle->asset.hair)) {
-            render::releaseModel(device, *bundle->asset.hair);
-            bundle->asset.hair.reset();
+        if (!uploadModel(device, *model)) {
+            return nullptr;
         }
 
+        bundle->asset.head = std::move(model);
         bundle->materials = bundle->asset.head->materials;
+
         bundle->fleshMaterialIndex = static_cast<int>(bundle->materials.size());
         Material fleshMat;
         fleshMat.name = "anatomy.flesh_exposed";
@@ -228,13 +495,146 @@ public:
         boneMat.metallic = 0.0f;
         bundle->materials.push_back(boneMat);
 
-        bundle_ = bundle;
-        bundleRegistry.push_back(std::move(bundle));
+        return bundle;
+    } catch (const std::exception& ex) {
+        std::cerr << "[anatomy-fps-spas] VividActors load fallback (" << ex.what() << ")\n";
+        return nullptr;
+    }
+}
+
+class VividEnemyActor final {
+public:
+    bool init(gfx::Device& device,
+              const lib::mechanics::AnatomyProfileDef& profile,
+              int archetypeIndex,
+              render::float3 startPos,
+              float startYawRad,
+              uint64_t seed,
+              std::vector<std::shared_ptr<VividModelBundle>>& bundleRegistry,
+              std::map<std::string, std::shared_ptr<VividModelBundle>>& bundleCache,
+              const std::string& vividActorsDir = {},
+              const std::string& customActorFile = {}) {
+        using namespace render;
+        const auto& specs = vividEnemyArchetypes();
+        archetypeIndex_ = std::clamp(archetypeIndex, 0, static_cast<int>(specs.size()) - 1);
+        const auto& spec = specs[static_cast<std::size_t>(archetypeIndex_)];
+
+        const uint32_t smallSeed = static_cast<uint32_t>(101u + (seed % 2048u) * 7u);
+        std::shared_ptr<VividModelBundle> bundle;
+
+        // 1) Try loading real skinned VividActors (CC0 MakeHuman pack) or custom --vivid-actor glTF/GLB.
+        std::string actorPath;
+        bool isVividActorsLib = false;
+        if (!customActorFile.empty()) {
+            actorPath = customActorFile;
+        } else if (!vividActorsDir.empty() && spec.actorRelPath && spec.actorRelPath[0] != '\0') {
+            actorPath = (std::filesystem::path(vividActorsDir) / spec.actorRelPath).string();
+            isVividActorsLib = true;
+        }
+        if (!actorPath.empty()) {
+            const std::string cacheKey = actorPath + "#" + std::to_string(archetypeIndex_);
+            if (auto it = bundleCache.find(cacheKey); it != bundleCache.end()) {
+                bundle = it->second;
+            } else {
+                bundle = loadRealVividActorBundle(device, actorPath, spec, isVividActorsLib);
+                if (bundle) {
+                    bundleCache[cacheKey] = bundle;
+                    bundleRegistry.push_back(bundle);
+                }
+            }
+        }
+
+        // 2) Fallback: native procedural VIVID figure when no external VividActors pack is installed.
+        if (!bundle) {
+            const std::string procKey = "procedural#" + std::to_string(archetypeIndex_);
+            if (auto it = bundleCache.find(procKey); it != bundleCache.end()) {
+                bundle = it->second;
+            } else {
+                vivid::HumanDNA dna = vivid::HumanDNA::preset(spec.dnaPreset);
+                dna.id = "enemy_" + std::to_string(archetypeIndex_);
+                dna.displayName = spec.label;
+                dna.seed = static_cast<uint32_t>(101u + archetypeIndex_ * 53u);
+                dna.anatomy.heightMeters = spec.heightMeters;
+                dna.anatomy.shoulderWidth = spec.shoulderWidth;
+                dna.anatomy.bodyBuild = spec.bodyBuild;
+                dna.anatomy.eyeScale = 0.84f;
+                dna.anatomy.cheekFullness = 0.34f;
+                dna.anatomy.browHeight = 0.38f;
+                dna.eyes.irisRadius = 0.68f;
+                dna.eyes.pupil = 0.45f;
+                dna.groom.lengthMeters = spec.hairLengthMeters;
+                dna.groom.color = spec.hairColor;
+                dna.groom.density = 0.84f;
+                dna.groom.guideCount = 768;
+                dna.groom.segments = 8;
+
+                bundle = std::make_shared<VividModelBundle>();
+                bundle->sourceLabel = "VIVID Procedural";
+                bundle->asset = vivid::generateHumanFigure(
+                    dna, vivid::GroomQuality::High, vivid::HumanMaterialQuality::High, spec.outfit);
+                if (!bundle->asset.head) {
+                    return false;
+                }
+
+                const float modelH = std::max(0.1f, bundle->asset.head->boundsMax.y - bundle->asset.head->boundsMin.y);
+                bundle->modelScale = dna.anatomy.heightMeters / modelH;
+                bundle->modelFloorOffsetY = -bundle->asset.head->boundsMin.y * bundle->modelScale;
+                bundle->headNodeIndex = bundle->asset.rig.head >= 0
+                    ? bundle->asset.rig.head
+                    : bundle->asset.head->findNode("head");
+
+                vivid::GroomShape groomShape;
+                groomShape.unitsPerMeter = 1.0f / bundle->modelScale;
+                groomShape.drape = true;
+                groomShape.cardHalfWidthMeters = 0.0105f;
+                bundle->asset.groom.generate(dna, vivid::GroomQuality::High, groomShape);
+                bundle->asset.hair = bundle->asset.groom.makeCardModel(dna, vivid::HumanMaterialQuality::High);
+
+                if (!uploadModel(device, *bundle->asset.head)) {
+                    bundle->releaseGpu(device);
+                    return false;
+                }
+                if (bundle->asset.hair && !uploadModel(device, *bundle->asset.hair)) {
+                    render::releaseModel(device, *bundle->asset.hair);
+                    bundle->asset.hair.reset();
+                }
+
+                bundle->materials = bundle->asset.head->materials;
+                bundle->fleshMaterialIndex = static_cast<int>(bundle->materials.size());
+                Material fleshMat;
+                fleshMat.name = "anatomy.flesh_exposed";
+                fleshMat.baseColor = {0.26f, 0.012f, 0.014f, 1.0f};
+                fleshMat.roughness = 0.24f;
+                fleshMat.metallic = 0.0f;
+                bundle->materials.push_back(fleshMat);
+
+                bundle->boneMaterialIndex = static_cast<int>(bundle->materials.size());
+                Material boneMat;
+                boneMat.name = "anatomy.bone_exposed";
+                boneMat.baseColor = {0.36f, 0.022f, 0.020f, 1.0f};
+                boneMat.roughness = 0.30f;
+                boneMat.metallic = 0.0f;
+                bundle->materials.push_back(boneMat);
+
+                bundleCache[procKey] = bundle;
+                bundleRegistry.push_back(bundle);
+            }
+        }
+
+        bundle_ = std::move(bundle);
 
         WalkCycleSettings walkCfg;
         walkCfg.duration = 1.12f;
-        walkClip_ = vivid::humanWalkPreviewClip(*bundle_->asset.head, walkCfg);
-        idleClip_ = vivid::humanPreviewClip(*bundle_->asset.head, 0, true);
+        try {
+            walkClip_ = vivid::humanWalkPreviewClip(*bundle_->asset.head, walkCfg);
+        } catch (const std::exception&) {
+            walkClip_ = {};
+        }
+        try {
+            idleClip_ = vivid::humanPreviewClip(*bundle_->asset.head, 0, true);
+        } catch (const std::exception&) {
+            idleClip_ = {};
+        }
         bindPose(*bundle_->asset.head, pose_);
 
         // Cache key joint indices for procedural leg-loss grab-stump pose & chest armor/rib attachments.
@@ -246,9 +646,10 @@ public:
         nodePelvis_ = bundle_->asset.head->findNode("pelvis");
 
         nodeMaterials_.assign(bundle_->asset.head->nodes.size(), -1);
+        liveNodeMask_.assign(bundle_->asset.head->nodes.size(), 1u);
         buildNodeZoneMapping(profile);
 
-        idleFaceCfg_.seed = dna.seed;
+        idleFaceCfg_.seed = smallSeed;
         idleFaceCfg_.saccades = true;
         idleFaceCfg_.expressions = true;
         idleFaceCfg_.microMotion = 0.85f;
@@ -490,24 +891,41 @@ public:
 
         // Update exposed FLESH / Bone damage materials per node on the living actor.
         for (const auto& [zoneId, zs] : anatomy_.zones) {
-            const auto nodesIt = zoneToNodes_.find(zoneId);
-            if (nodesIt == zoneToNodes_.end()) {
-                continue;
-            }
             int matIdx = -1;
             const auto defIt = profile.zones.find(zoneId);
             const bool hasArmorFirst = defIt != profile.zones.end() &&
                                        !defIt->second.layers.empty() &&
                                        defIt->second.layers[0].kind == AnatomyLayerKind::Armor;
             const uint8_t fleshStartIdx = hasArmorFirst ? 2u : 1u;
-            if (zs.fractured) {
-                matIdx = bundle_->boneMaterialIndex;
-            } else if (zs.exposedLayerIndex >= fleshStartIdx) {
-                matIdx = bundle_->fleshMaterialIndex;
-            }
-            for (int nodeIdx : nodesIt->second) {
-                if (nodeIdx >= 0 && static_cast<std::size_t>(nodeIdx) < nodeMaterials_.size()) {
-                    nodeMaterials_[static_cast<std::size_t>(nodeIdx)] = matIdx;
+            if (bundle_->isSkinnedActor) {
+                // On textured VividActors, keep realistic skin/clothing crisp until deep bone fracture,
+                // and never overwrite the Portrait node (which carries eyes/hair/teeth materials).
+                if (zs.fractured && zoneId != 4) {
+                    matIdx = bundle_->boneMaterialIndex;
+                }
+                const auto rIt = bundle_->zoneRenderNodes.find(zoneId);
+                if (rIt != bundle_->zoneRenderNodes.end()) {
+                    for (int nodeIdx : rIt->second) {
+                        if (nodeIdx >= 0 && nodeIdx != bundle_->portraitNodeIndex &&
+                            static_cast<std::size_t>(nodeIdx) < nodeMaterials_.size()) {
+                            nodeMaterials_[static_cast<std::size_t>(nodeIdx)] = matIdx;
+                        }
+                    }
+                }
+            } else {
+                const auto nodesIt = zoneToNodes_.find(zoneId);
+                if (nodesIt == zoneToNodes_.end()) {
+                    continue;
+                }
+                if (zs.fractured) {
+                    matIdx = bundle_->boneMaterialIndex;
+                } else if (zs.exposedLayerIndex >= fleshStartIdx) {
+                    matIdx = bundle_->fleshMaterialIndex;
+                }
+                for (int nodeIdx : nodesIt->second) {
+                    if (nodeIdx >= 0 && static_cast<std::size_t>(nodeIdx) < nodeMaterials_.size()) {
+                        nodeMaterials_[static_cast<std::size_t>(nodeIdx)] = matIdx;
+                    }
                 }
             }
         }
@@ -583,7 +1001,13 @@ public:
                         nIt != zoneToName_.end() && nIt->second == "head") {
                         includesHead = true;
                     }
-                    if (const auto it = zoneToNodes_.find(zid); it != zoneToNodes_.end()) {
+                    if (bundle_->isSkinnedActor) {
+                        if (const auto rIt = bundle_->zoneRenderNodes.find(zid); rIt != bundle_->zoneRenderNodes.end()) {
+                            for (int idx : rIt->second) {
+                                detachedNodes.push_back(idx);
+                            }
+                        }
+                    } else if (const auto it = zoneToNodes_.find(zid); it != zoneToNodes_.end()) {
                         for (int idx : it->second) {
                             detachedNodes.push_back(idx);
                         }
@@ -594,11 +1018,23 @@ public:
 
                 float3 pivotWorld{0.0f, 0.0f, 0.0f};
                 int pivotSamples = 0;
-                for (int idx : detachedNodes) {
-                    if (idx >= 0 && static_cast<std::size_t>(idx) < facePose_.size()) {
-                        const mat4 nw = modelWorld * facePose_[static_cast<std::size_t>(idx)];
-                        pivotWorld += nw.transformPoint({0.0f, 0.0f, 0.0f});
-                        ++pivotSamples;
+                if (bundle_->isSkinnedActor) {
+                    for (int64_t zid : frag.includedZones) {
+                        if (const auto aIt = zoneToAnchorNode_.find(zid);
+                            aIt != zoneToAnchorNode_.end() &&
+                            aIt->second >= 0 && static_cast<std::size_t>(aIt->second) < facePose_.size()) {
+                            const mat4 nw = modelWorld * facePose_[static_cast<std::size_t>(aIt->second)];
+                            pivotWorld += nw.transformPoint({0.0f, 0.0f, 0.0f});
+                            ++pivotSamples;
+                        }
+                    }
+                } else {
+                    for (int idx : detachedNodes) {
+                        if (idx >= 0 && static_cast<std::size_t>(idx) < facePose_.size()) {
+                            const mat4 nw = modelWorld * facePose_[static_cast<std::size_t>(idx)];
+                            pivotWorld += nw.transformPoint({0.0f, 0.0f, 0.0f});
+                            ++pivotSamples;
+                        }
                     }
                 }
                 if (pivotSamples > 0) {
@@ -615,24 +1051,40 @@ public:
                     (float(visualRng.below(2001)) - 1000.0f) * 0.0065f,
                     (float(visualRng.below(2001)) - 1000.0f) * 0.0085f
                 };
-                piece.includeHair = includesHead && (bundle_->asset.hair != nullptr);
+                piece.includeHair = !bundle_->isSkinnedActor && includesHead && (bundle_->asset.hair != nullptr);
                 piece.cutCapLocalPos = hitWorld - pivotWorld;
                 piece.cutCapRadius = includesHead ? 0.068f : 0.056f;
                 piece.restRadius = includesHead ? 0.125f : 0.085f;
                 piece.hitRadius = includesHead ? 0.22f : 0.24f;
 
-                piece.localNodeMatrices.assign(facePose_.size(), mat4::scale({0.0f, 0.0f, 0.0f}));
                 const mat4 recenter = mat4::translate(-pivotWorld) * modelWorld;
-                for (int idx : detachedNodes) {
-                    if (idx >= 0 && static_cast<std::size_t>(idx) < facePose_.size()) {
-                        piece.localNodeMatrices[static_cast<std::size_t>(idx)] =
-                            recenter * facePose_[static_cast<std::size_t>(idx)];
+                if (bundle_->isSkinnedActor) {
+                    // Keep ALL skin joint transforms recentered around pivotWorld, and draw ONLY
+                    // the detached zone-sliced nodes via ModelDraw::nodeMask (zero triangle stretch!).
+                    piece.localNodeMatrices.resize(facePose_.size());
+                    for (std::size_t i = 0; i < facePose_.size(); ++i) {
+                        piece.localNodeMatrices[i] = recenter * facePose_[i];
                     }
-                }
-                if (piece.includeHair && bundle_->headNodeIndex >= 0 &&
-                    static_cast<std::size_t>(bundle_->headNodeIndex) < facePose_.size()) {
-                    piece.hairLocalMatrix =
-                        recenter * vivid::humanRigidMatrix(facePose_[static_cast<std::size_t>(bundle_->headNodeIndex)]);
+                    piece.nodeMask.assign(facePose_.size(), 0u);
+                    for (int idx : detachedNodes) {
+                        if (idx >= 0 && static_cast<std::size_t>(idx) < piece.nodeMask.size()) {
+                            piece.nodeMask[static_cast<std::size_t>(idx)] = 1u;
+                        }
+                    }
+                    piece.frozenPose = pose_;
+                } else {
+                    piece.localNodeMatrices.assign(facePose_.size(), mat4::scale({0.0f, 0.0f, 0.0f}));
+                    for (int idx : detachedNodes) {
+                        if (idx >= 0 && static_cast<std::size_t>(idx) < facePose_.size()) {
+                            piece.localNodeMatrices[static_cast<std::size_t>(idx)] =
+                                recenter * facePose_[static_cast<std::size_t>(idx)];
+                        }
+                    }
+                    if (piece.includeHair && bundle_->headNodeIndex >= 0 &&
+                        static_cast<std::size_t>(bundle_->headNodeIndex) < facePose_.size()) {
+                        piece.hairLocalMatrix =
+                            recenter * vivid::humanRigidMatrix(facePose_[static_cast<std::size_t>(bundle_->headNodeIndex)]);
+                    }
                 }
 
                 pushPiece(std::move(piece));
@@ -798,45 +1250,72 @@ public:
             return;
         }
 
-        drawNodeWorld_ = facePose_;
-        bool headDetached = false;
-        for (const auto& [zoneId, zs] : anatomy_.zones) {
-            if (zs.isAlive()) {
-                continue;
-            }
-            const auto zIt = zoneToName_.find(zoneId);
-            if (zIt != zoneToName_.end() && zIt->second == "head") {
-                headDetached = true;
-            }
-            const auto nodesIt = zoneToNodes_.find(zoneId);
-            if (nodesIt == zoneToNodes_.end()) {
-                continue;
-            }
-            for (int nodeIdx : nodesIt->second) {
-                if (nodeIdx >= 0 && static_cast<std::size_t>(nodeIdx) < drawNodeWorld_.size()) {
-                    drawNodeWorld_[static_cast<std::size_t>(nodeIdx)] = mat4::scale({0.0f, 0.0f, 0.0f});
-                }
-            }
-        }
-
         const mat4 worldTransform = modelWorldMatrix();
 
-        ModelDraw bodyDraw;
-        bodyDraw.model = bundle_->asset.head.get();
-        bodyDraw.world = worldTransform;
-        bodyDraw.nodeWorld = &drawNodeWorld_;
-        bodyDraw.materials = &bundle_->materials;
-        bodyDraw.nodeMaterial = &nodeMaterials_;
-        renderer.drawModel(bodyDraw);
+        if (bundle_->isSkinnedActor) {
+            liveNodeMask_.assign(facePose_.size(), 1u);
+            for (const auto& [zoneId, zs] : anatomy_.zones) {
+                if (zs.isAlive()) {
+                    continue;
+                }
+                if (const auto rIt = bundle_->zoneRenderNodes.find(zoneId);
+                    rIt != bundle_->zoneRenderNodes.end()) {
+                    for (int nodeIdx : rIt->second) {
+                        if (nodeIdx >= 0 && static_cast<std::size_t>(nodeIdx) < liveNodeMask_.size()) {
+                            liveNodeMask_[static_cast<std::size_t>(nodeIdx)] = 0u;
+                        }
+                    }
+                }
+            }
 
-        if (bundle_->asset.hair && !headDetached &&
-            bundle_->headNodeIndex >= 0 &&
-            static_cast<std::size_t>(bundle_->headNodeIndex) < facePose_.size()) {
-            ModelDraw hairDraw;
-            hairDraw.model = bundle_->asset.hair.get();
-            hairDraw.world = worldTransform *
-                             vivid::humanRigidMatrix(facePose_[static_cast<std::size_t>(bundle_->headNodeIndex)]);
-            renderer.drawModel(hairDraw);
+            ModelDraw bodyDraw;
+            bodyDraw.model = bundle_->asset.head.get();
+            bodyDraw.world = worldTransform;
+            bodyDraw.nodeWorld = &facePose_;
+            bodyDraw.pose = &pose_;
+            bodyDraw.materials = &bundle_->materials;
+            bodyDraw.nodeMaterial = &nodeMaterials_;
+            bodyDraw.nodeMask = &liveNodeMask_;
+            renderer.drawModel(bodyDraw);
+        } else {
+            drawNodeWorld_ = facePose_;
+            bool headDetached = false;
+            for (const auto& [zoneId, zs] : anatomy_.zones) {
+                if (zs.isAlive()) {
+                    continue;
+                }
+                const auto zIt = zoneToName_.find(zoneId);
+                if (zIt != zoneToName_.end() && zIt->second == "head") {
+                    headDetached = true;
+                }
+                const auto nodesIt = zoneToNodes_.find(zoneId);
+                if (nodesIt == zoneToNodes_.end()) {
+                    continue;
+                }
+                for (int nodeIdx : nodesIt->second) {
+                    if (nodeIdx >= 0 && static_cast<std::size_t>(nodeIdx) < drawNodeWorld_.size()) {
+                        drawNodeWorld_[static_cast<std::size_t>(nodeIdx)] = mat4::scale({0.0f, 0.0f, 0.0f});
+                    }
+                }
+            }
+
+            ModelDraw bodyDraw;
+            bodyDraw.model = bundle_->asset.head.get();
+            bodyDraw.world = worldTransform;
+            bodyDraw.nodeWorld = &drawNodeWorld_;
+            bodyDraw.materials = &bundle_->materials;
+            bodyDraw.nodeMaterial = &nodeMaterials_;
+            renderer.drawModel(bodyDraw);
+
+            if (bundle_->asset.hair && !headDetached &&
+                bundle_->headNodeIndex >= 0 &&
+                static_cast<std::size_t>(bundle_->headNodeIndex) < facePose_.size()) {
+                ModelDraw hairDraw;
+                hairDraw.model = bundle_->asset.hair.get();
+                hairDraw.world = worldTransform *
+                                 vivid::humanRigidMatrix(facePose_[static_cast<std::size_t>(bundle_->headNodeIndex)]);
+                renderer.drawModel(hairDraw);
+            }
         }
 
         const mat4 bodyFrame = bodyFrameMatrix();
@@ -1040,6 +1519,10 @@ public:
     int32_t gripLMilli() const noexcept { return lastGripLMilli_; }
     int32_t gripRMilli() const noexcept { return lastGripRMilli_; }
     render::float3 worldPos() const noexcept { return worldPos_; }
+    bool isSkinnedActor() const noexcept { return bundle_ && bundle_->isSkinnedActor; }
+    const char* sourceLabel() const noexcept {
+        return bundle_ ? bundle_->sourceLabel.c_str() : "None";
+    }
     const char* archetypeName() const noexcept {
         return vividEnemyArchetypes()[static_cast<std::size_t>(archetypeIndex_)].label;
     }
@@ -1053,10 +1536,15 @@ private:
         const auto& model = *bundle_->asset.head;
         bindPose(model, pose_);
 
+        // Always start from relaxed preview clip so A-pose skinned VividActors lower their arms naturally.
+        if (idleClip_.duration > 0.0f) {
+            const float sampleT = (!dead_ && fallState_ == EnemyFallState::Standing)
+                ? std::fmod(animTime_, idleClip_.duration)
+                : 0.0f;
+            sampleClip(idleClip_, sampleT, pose_);
+        }
+
         if (!dead_ && fallState_ == EnemyFallState::Standing) {
-            if (idleClip_.duration > 0.0f) {
-                sampleClip(idleClip_, std::fmod(animTime_, idleClip_.duration), pose_);
-            }
             if (movingRatio_ > 0.05f && walkClip_.duration > 0.0f) {
                 sampleClip(walkClip_, std::fmod(walkTime_, walkClip_.duration), pose_, movingRatio_);
             }
@@ -1066,27 +1554,31 @@ private:
             const float twitch = 0.08f * std::sin(animTime_ * 7.5f);
             if (nodeUpperArmL_ >= 0 && static_cast<std::size_t>(nodeUpperArmL_) < pose_.size()) {
                 pose_[static_cast<std::size_t>(nodeUpperArmL_)].r =
-                    quat::axisAngle({1, 0, 0}, -0.55f + twitch) * quat::axisAngle({0, 0, 1}, -0.35f);
+                    pose_[static_cast<std::size_t>(nodeUpperArmL_)].r *
+                    quat::axisAngle({1, 0, 0}, -0.55f + twitch) * quat::axisAngle({0, 0, 1}, -0.30f);
             }
             if (nodeLowerArmL_ >= 0 && static_cast<std::size_t>(nodeLowerArmL_) < pose_.size()) {
                 pose_[static_cast<std::size_t>(nodeLowerArmL_)].r =
-                    quat::axisAngle({1, 0, 0}, -0.65f);
+                    pose_[static_cast<std::size_t>(nodeLowerArmL_)].r * quat::axisAngle({1, 0, 0}, -0.60f);
             }
             if (nodeUpperArmR_ >= 0 && static_cast<std::size_t>(nodeUpperArmR_) < pose_.size()) {
                 pose_[static_cast<std::size_t>(nodeUpperArmR_)].r =
-                    quat::axisAngle({1, 0, 0}, -0.55f - twitch) * quat::axisAngle({0, 0, 1}, 0.35f);
+                    pose_[static_cast<std::size_t>(nodeUpperArmR_)].r *
+                    quat::axisAngle({1, 0, 0}, -0.55f - twitch) * quat::axisAngle({0, 0, 1}, 0.30f);
             }
             if (nodeLowerArmR_ >= 0 && static_cast<std::size_t>(nodeLowerArmR_) < pose_.size()) {
                 pose_[static_cast<std::size_t>(nodeLowerArmR_)].r =
-                    quat::axisAngle({1, 0, 0}, -0.65f);
+                    pose_[static_cast<std::size_t>(nodeLowerArmR_)].r * quat::axisAngle({1, 0, 0}, -0.60f);
             }
         } else if (dead_) {
             // Limp arms splayed naturally outward on the floor when dead.
             if (nodeUpperArmL_ >= 0 && static_cast<std::size_t>(nodeUpperArmL_) < pose_.size()) {
-                pose_[static_cast<std::size_t>(nodeUpperArmL_)].r = quat::axisAngle({0, 0, 1}, 0.42f);
+                pose_[static_cast<std::size_t>(nodeUpperArmL_)].r =
+                    pose_[static_cast<std::size_t>(nodeUpperArmL_)].r * quat::axisAngle({0, 0, 1}, 0.38f);
             }
             if (nodeUpperArmR_ >= 0 && static_cast<std::size_t>(nodeUpperArmR_) < pose_.size()) {
-                pose_[static_cast<std::size_t>(nodeUpperArmR_)].r = quat::axisAngle({0, 0, 1}, -0.42f);
+                pose_[static_cast<std::size_t>(nodeUpperArmR_)].r =
+                    pose_[static_cast<std::size_t>(nodeUpperArmR_)].r * quat::axisAngle({0, 0, 1}, -0.38f);
             }
         }
 
@@ -1110,9 +1602,16 @@ private:
             face_.advance(dt);
         }
 
-        facePose_.resize(nodeWorld_.size());
-        if (!bundle_->asset.rig.compose(nodeWorld_, facePose_, face_.frame())) {
+        if (bundle_->isSkinnedActor) {
+            if (bundle_->morphBinding.routes() > 0) {
+                (void)bundle_->morphBinding.apply(face_.frame(), pose_, 1.0f);
+            }
             facePose_ = nodeWorld_;
+        } else {
+            facePose_.resize(nodeWorld_.size());
+            if (!bundle_->asset.rig.compose(nodeWorld_, facePose_, face_.frame())) {
+                facePose_ = nodeWorld_;
+            }
         }
     }
 
@@ -1196,6 +1695,7 @@ private:
     std::vector<render::mat4> facePose_;
     std::vector<render::mat4> drawNodeWorld_;
     std::vector<int> nodeMaterials_;
+    std::vector<uint8_t> liveNodeMask_;
 
     int nodeUpperArmL_ = -1;
     int nodeLowerArmL_ = -1;
