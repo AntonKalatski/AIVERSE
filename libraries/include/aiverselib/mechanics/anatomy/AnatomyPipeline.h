@@ -423,9 +423,12 @@ public:
         if (penetratedToStructure &&
             hit.damageType == AnatomyDamageType::Slash &&
             zoneDef->severAngleBonusMilli > 0) {
-            const int32_t cosAbsMilli =
+            const int32_t cosDirMilli =
                 AnatomyHitResolver::evaluateCutAlignmentMilli(hit.direction, zoneDef->localBoneAxis);
-            if (cosAbsMilli <= zoneDef->cutAngleCosMaxMilli) {
+            const bool planeCrossesBone = hit.cutNormal.lengthSq().raw <= 0 ||
+                AnatomyHitResolver::evaluateCutAlignmentMilli(hit.cutNormal, zoneDef->localBoneAxis) >=
+                    (kAnatomyMilliScale - zoneDef->cutAngleCosMaxMilli);
+            if (cosDirMilli <= zoneDef->cutAngleCosMaxMilli && planeCrossesBone) {
                 const int64_t extra =
                     (int64_t(hit.amount) * zoneDef->severAngleBonusMilli) / kAnatomyMilliScale;
                 outcome.effectiveSeverEnergy += static_cast<int32_t>(
@@ -590,7 +593,9 @@ public:
     static void finalize(AnatomyStepContext& ctx,
                          const std::map<int32_t, int32_t>& previousSlots,
                          int32_t tickTraumaMilli) {
-        bool fatal = ctx.state().dead;
+        // Post-mortem hits remain permitted when dead == true (corpse dismemberment/gibbing).
+        // If repairs/reattach restore every vital zone to alive & >0 structural integrity, clear dead.
+        bool anyVitalLethal = false;
         ctx.result().hiddenZoneIds.clear();
 
         for (const auto& [zoneId, zoneDef] : ctx.profile().zones) {
@@ -601,13 +606,15 @@ public:
             if (!zs->isAlive()) {
                 ctx.result().hiddenZoneIds.push_back(zoneId);
                 if (zoneDef.vital) {
-                    fatal = true;
+                    anyVitalLethal = true;
                 }
             } else if (zoneDef.vital && ctx.remainingNonArmorIntegrity(zoneId) == 0) {
-                fatal = true;
+                anyVitalLethal = true;
             }
         }
 
+        const bool fatal = anyVitalLethal ||
+            (ctx.state().dead && ctx.result().repairedZones.empty());
         ctx.state().dead = fatal;
         ctx.result().fatal = fatal;
 

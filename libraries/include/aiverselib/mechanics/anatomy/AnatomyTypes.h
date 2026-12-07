@@ -211,7 +211,7 @@ struct AnatomyHitInput {
     int32_t amount = 0;
     Vec3 localPoint{};
     Vec3 direction{Fixed{}, Fixed{}, 1_fx};
-    Vec3 cutNormal{Fixed{}, 1_fx, Fixed{}}; // Optional caller cutting-plane normal for custom policies/presentation.
+    Vec3 cutNormal{Fixed{}, 1_fx, Fixed{}}; // Cutting-plane normal: must align across localBoneAxis for Slash cross-cut bonus.
     int32_t impulseScaleMilli = 1000;
     int32_t traumaAmountMilli = 0;
 };
