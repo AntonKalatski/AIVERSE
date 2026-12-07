@@ -5,6 +5,7 @@
 // AudioEngine 3D sound, and InputFlow.
 
 #include "EmbeddedAnatomyPresets.h"
+#include "GoreAssetBuilder.h"
 #include "SofArenaLevel.h"
 #include "SpasAudioSystem.h"
 #include "SpasInputController.h"
@@ -68,6 +69,9 @@ public:
     std::string uiFontPath;
     std::string vividActorsDir;
     std::string customActorFile;
+    std::string mocapDir;
+    std::string weaponModelPath;
+    EnemyBehaviorMode initialBehavior = EnemyBehaviorMode::StandTarget;
 
     bool initOk() const noexcept { return initOk_; }
     const std::string& lastInitError() const noexcept { return initError_; }
@@ -97,9 +101,12 @@ public:
             loadProfilesWithFallback();
 
             level_.init(device, stylesDir);
+            mocapLib_.loadFromDir(mocapDir);
+            goreAssets_.init(device);
             buildGoreAndFxMeshes(device);
-            weapon_.init(device);
+            weapon_.init(device, weaponModelPath);
             (void)audio_.init(smokeMode);
+            enemyBehavior_ = initialBehavior;
 
             // Spawn a single VIVID enemy in the center of the yard (user can spawn more anytime).
             spawnOneEnemy(device, true);
@@ -269,16 +276,10 @@ public:
 
         level_.shutdown(*device_);
         weapon_.shutdown(*device_);
-        destroyMesh(stumpFleshMesh_);
-        destroyMesh(stumpBoneMesh_);
+        goreAssets_.shutdown(*device_);
         destroyMesh(armorVestMesh_);
-        destroyMesh(exposedRibsMesh_);
         destroyMesh(armorShardMesh_);
-        for (auto& gm : gibMeshes_) {
-            destroyMesh(gm);
-        }
         destroyMesh(bloodMesh_);
-        destroyMesh(bloodPoolMesh_);
         destroyMesh(sparkMesh_);
         destroyMesh(grenadeMesh_);
         destroyMesh(blastMesh_);
@@ -330,68 +331,25 @@ private:
 
     void buildGoreAndFxMeshes(gfx::Device& device) {
         using namespace render;
-        MeshBuilder sf;
-        sf.color(rgba(255, 255, 255)).sphere({0, 0, 0}, 1.0f, 10, 12);
-        stumpFleshMesh_ = sf.upload(device);
-
-        MeshBuilder sb;
-        sb.color(rgba(255, 255, 255)).cylinder({0, -0.5f, 0}, 0.5f, 1.0f, 10, true, 0.35f);
-        stumpBoneMesh_ = sb.upload(device);
-
         // Tactical FLESH chest armor vest (charcoal ballistic front/back plates + shoulder straps + cummerbund).
         {
             MeshBuilder vest;
             const uint32_t plateDark = rgba(36, 40, 44);
             const uint32_t plateMid = rgba(52, 58, 64);
             const uint32_t trimTan = rgba(138, 122, 88);
-            // Front & back ballistic plates
-            vest.color(plateDark).box({0.0f, 0.02f, 0.135f}, {0.30f, 0.34f, 0.055f});
-            vest.color(plateDark).box({0.0f, 0.02f, -0.135f}, {0.30f, 0.34f, 0.055f});
-            // Side cummerbund + ammo pouches
-            vest.color(plateMid).box({-0.175f, -0.04f, 0.0f}, {0.06f, 0.20f, 0.27f});
-            vest.color(plateMid).box({0.175f, -0.04f, 0.0f}, {0.06f, 0.20f, 0.27f});
-            vest.color(plateMid).box({-0.08f, -0.07f, 0.172f}, {0.085f, 0.11f, 0.045f});
-            vest.color(plateMid).box({0.08f, -0.07f, 0.172f}, {0.085f, 0.11f, 0.045f});
-            // Shoulder straps & chest insignia strip
-            vest.color(plateMid).box({-0.115f, 0.20f, 0.0f}, {0.065f, 0.05f, 0.28f});
-            vest.color(plateMid).box({0.115f, 0.20f, 0.0f}, {0.065f, 0.05f, 0.28f});
-            vest.color(trimTan).box({0.0f, 0.105f, 0.168f}, {0.13f, 0.045f, 0.018f});
+            // Sleek contoured plate-carrier vest fitted closely to humanoid chest proportions
+            vest.color(plateDark).box({0.0f, 0.01f, 0.118f}, {0.255f, 0.295f, 0.036f});
+            vest.color(plateDark).box({0.0f, 0.01f, -0.108f}, {0.255f, 0.295f, 0.036f});
+            // Slim side cummerbund + front mag pouches
+            vest.color(plateMid).box({-0.145f, -0.045f, 0.005f}, {0.038f, 0.165f, 0.225f});
+            vest.color(plateMid).box({0.145f, -0.045f, 0.005f}, {0.038f, 0.165f, 0.225f});
+            vest.color(plateMid).box({-0.068f, -0.065f, 0.146f}, {0.072f, 0.095f, 0.032f});
+            vest.color(plateMid).box({0.068f, -0.065f, 0.146f}, {0.072f, 0.095f, 0.032f});
+            // Shoulder straps & chest ID patch
+            vest.color(plateMid).box({-0.098f, 0.172f, 0.005f}, {0.052f, 0.036f, 0.235f});
+            vest.color(plateMid).box({0.098f, 0.172f, 0.005f}, {0.052f, 0.036f, 0.235f});
+            vest.color(trimTan).box({0.0f, 0.090f, 0.140f}, {0.115f, 0.038f, 0.014f});
             armorVestMesh_ = vest.upload(device);
-        }
-
-        // Organic exposed bloody chest cavity + jagged broken ribs recessed into the torso curve!
-        {
-            MeshBuilder ribs;
-            const uint32_t cavityDeep = rgba(68, 6, 8);
-            const uint32_t meatEdge = rgba(126, 14, 16);
-            const uint32_t boneIvory = rgba(232, 220, 192);
-            // Organic dark blood-soaked wound bed (overlapping rounded spheres, never a flat square)
-            ribs.color(cavityDeep).sphere({0.0f, 0.01f, -0.005f}, 0.095f, 10, 12);
-            ribs.color(meatEdge).sphere({-0.065f, 0.045f, 0.002f}, 0.055f, 8, 10);
-            ribs.color(meatEdge).sphere({0.068f, -0.035f, 0.002f}, 0.052f, 8, 10);
-            ribs.color(meatEdge).sphere({-0.052f, -0.055f, 0.001f}, 0.048f, 8, 10);
-            ribs.color(meatEdge).sphere({0.055f, 0.058f, 0.001f}, 0.048f, 8, 10);
-            // Jagged broken sternum + staggered curved white rib splinters protruding from the wound
-            ribs.color(boneIvory).box({0.0f, 0.015f, 0.022f}, {0.024f, 0.145f, 0.016f});
-            const float ribOffsetsL[4][4] = {
-                {-0.052f,  0.072f, 0.024f, 0.088f},
-                {-0.058f,  0.028f, 0.032f, 0.102f},
-                {-0.046f, -0.018f, 0.028f, 0.078f},
-                {-0.040f, -0.062f, 0.020f, 0.064f}
-            };
-            const float ribOffsetsR[4][4] = {
-                { 0.050f,  0.068f, 0.024f, 0.082f},
-                { 0.056f,  0.022f, 0.030f, 0.094f},
-                { 0.052f, -0.024f, 0.034f, 0.090f},
-                { 0.038f, -0.066f, 0.018f, 0.058f}
-            };
-            for (int r = 0; r < 4; ++r) {
-                ribs.color(boneIvory).box({ribOffsetsL[r][0], ribOffsetsL[r][1], ribOffsetsL[r][2]},
-                                          {ribOffsetsL[r][3], 0.013f, 0.016f});
-                ribs.color(boneIvory).box({ribOffsetsR[r][0], ribOffsetsR[r][1], ribOffsetsR[r][2]},
-                                          {ribOffsetsR[r][3], 0.013f, 0.016f});
-            }
-            exposedRibsMesh_ = ribs.upload(device);
         }
 
         // Shattered ceramic/Kevlar armor shard (pieceKind == 2).
@@ -402,39 +360,9 @@ private:
             armorShardMesh_ = shard.upload(device);
         }
 
-        // 3 chunky asymmetric meat + protruding white bone-splinter gib meshes.
-        for (int v = 0; v < 3; ++v) {
-            MeshBuilder gb;
-            const uint32_t meatDark = rgba(124, 14, 14);
-            const uint32_t meatBright = rgba(168, 24, 22);
-            const uint32_t boneCol = rgba(235, 222, 194);
-            gb.color(meatDark).box({0.0f, 0.0f, 0.0f}, {1.20f, 0.80f, 1.38f});
-            gb.color(meatBright).sphere({0.34f, 0.22f, 0.24f}, 0.56f, 8, 10);
-            gb.color(meatDark).sphere({-0.36f, -0.08f, -0.30f}, 0.50f, 8, 10);
-            if (v == 0) {
-                gb.color(boneCol).cylinder({0.12f, -0.35f, 0.0f}, 0.20f, 1.85f, 8, true);
-            } else if (v == 1) {
-                gb.color(boneCol).box({-0.20f, 0.14f, 0.55f}, {0.34f, 0.28f, 1.35f});
-            } else {
-                gb.color(boneCol).cone({0.0f, -0.25f, 0.0f}, 0.28f, 1.55f, 8);
-            }
-            gibMeshes_[static_cast<std::size_t>(v)] = gb.upload(device);
-        }
-
         MeshBuilder blood;
         blood.color(rgba(255, 255, 255)).sphere({0, 0, 0}, 1.0f, 6, 8);
         bloodMesh_ = blood.upload(device);
-
-        // Organic irregular multi-lobe blood puddle (instead of a single flat geometric circle).
-        {
-            MeshBuilder pool;
-            pool.color(rgba(255, 255, 255)).cylinder({0.0f, 0.0f, 0.0f}, 0.72f, 0.005f, 16, true);
-            pool.color(rgba(245, 245, 245)).cylinder({0.46f, 0.0005f, 0.22f}, 0.48f, 0.005f, 14, true);
-            pool.color(rgba(240, 240, 240)).cylinder({-0.44f, 0.0004f, -0.18f}, 0.42f, 0.005f, 14, true);
-            pool.color(rgba(235, 235, 235)).cylinder({0.12f, 0.0003f, -0.50f}, 0.34f, 0.005f, 12, true);
-            pool.color(rgba(250, 250, 250)).cylinder({-0.25f, 0.0006f, 0.44f}, 0.26f, 0.005f, 10, true);
-            bloodPoolMesh_ = pool.upload(device);
-        }
 
         MeshBuilder spark;
         spark.color(rgba(255, 230, 120)).sphere({0, 0, 0}, 1.0f, 6, 8);
@@ -500,7 +428,7 @@ private:
         auto enemy = std::make_unique<VividEnemyActor>();
         const uint64_t seed = 100u + static_cast<uint64_t>(spawnCounter_++) * 29u + simTick_;
         if (enemy->init(device, activeProfile(), archetype, pos, faceYaw, seed,
-                        bundleRegistry_, bundleCache_, vividActorsDir, customActorFile)) {
+                        bundleRegistry_, bundleCache_, vividActorsDir, customActorFile, &mocapLib_)) {
             const std::string label = enemy->archetypeName();
             const std::string src = enemy->sourceLabel();
             enemies_.push_back(std::move(enemy));
@@ -554,8 +482,10 @@ private:
                 fireShotgun(true);
             }
         } else if (frameIndex_ == 4) {
-            // Spawn a second enemy in FLESH mode (wearing destructible tactical chest vest!).
+            // Spawn a second enemy in FLESH mode (wearing destructible tactical chest vest!)
+            // and let standing enemies patrol with real CMU BVH mocap + IK stance lock.
             useFleshMode_ = true;
+            enemyBehavior_ = EnemyBehaviorMode::PatrolYard;
             spawnOneEnemy(device, false);
             if (enemies_.size() >= 2) {
                 const render::float3 target = enemies_[1]->worldPointFromBodyLocal({0.0f, 1.36f, 0.0f});
@@ -565,31 +495,49 @@ private:
                     fireShotgun(false);
                 }
             }
-            // Also look back at the center yard so smoke screenshots frame both enemies & skybox!
+            // Frame both yard enemies, SPAS-12 viewmodel, and PhysicalSky cleanly.
             playerYaw_ = 3.14159265f;
-            playerPitch_ = -0.02f;
+            playerPitch_ = -0.04f;
         } else if (frameIndex_ == 26 && !pieces_.empty()) {
-            // Once severed pieces settle on the floor, aim directly at a detached piece and shoot it!
-            const render::float3 target = pieces_.front().pos;
+            // Shoot a settled whole severed limb (`pieceKind == 0`) on the floor to verify
+            // character-matched textured sub-chunk shredding + sculpted PBR meat/bone bursts!
+            std::size_t targetPieceIdx = 0;
+            for (std::size_t i = 0; i < pieces_.size(); ++i) {
+                if (pieces_[i].pieceKind == 0) {
+                    targetPieceIdx = i;
+                    break;
+                }
+            }
+            const render::float3 target = pieces_[targetPieceIdx].pos;
             aimAtWorldPoint(target);
             weapon_.forceReadyForSmoke();
             if (weapon_.tryFire(false, true)) {
                 fireShotgun(false);
             }
-            // Reframe back to yard + skybox + fallen enemy for clear capture.
             playerYaw_ = 3.14159265f;
-            playerPitch_ = -0.03f;
+            playerPitch_ = -0.08f;
         } else if (frameIndex_ >= smokeExitFrame_) {
             const bool anyRealVivid = std::any_of(enemies_.begin(), enemies_.end(),
                 [](const auto& e) { return e->isSkinnedActor(); });
+            const bool anyRealMocap = std::any_of(enemies_.begin(), enemies_.end(),
+                [](const auto& e) { return e->hasMocapWalk(); });
+            std::size_t texturedChunks = 0;
+            for (const auto& pc : pieces_) {
+                if (pc.pieceKind == 3) {
+                    ++texturedChunks;
+                }
+            }
             std::cout << "[anatomy-fps-spas] smoke PASS: enemies=" << enemies_.size()
                       << " hits=" << smokeTotalHits_
                       << " severCount=" << smokeTotalSevered_
                       << " floorHits=" << smokeFloorPieceHits_
                       << " persistentPieces=" << pieces_.size()
+                      << " texturedChunks=" << texturedChunks
                       << " bloodPools=" << bloodPools_.size()
                       << " skyEncoded=" << (smokeSkyEncoded_ ? 1 : 0)
                       << " realVivid=" << (anyRealVivid ? 1 : 0)
+                      << " realWeapon=" << (weapon_.hasRealModel() ? 1 : 0)
+                      << " realMocap=" << (anyRealMocap ? 1 : 0)
                       << " externalPresets=" << (loadedExternalPresets_ ? 1 : 0) << "\n";
             smokeDone_ = true;
             platform::requestQuit();
@@ -902,26 +850,23 @@ private:
                 }
             }
             if (floorLimbsShredded > 0) {
-                struct ShredJob { render::float3 pos; render::float3 dir; };
+                struct ShredJob { SeveredLimbPiece limb; render::float3 dir; };
                 std::vector<ShredJob> jobs;
                 std::vector<SeveredLimbPiece> remaining;
                 remaining.reserve(pieces_.size());
                 for (std::size_t idx = 0; idx < pieces_.size(); ++idx) {
                     if (shredLimb[idx]) {
-                        jobs.push_back({pieces_[idx].pos, shredDir[idx]});
+                        jobs.push_back({std::move(pieces_[idx]), shredDir[idx]});
                     } else {
                         remaining.push_back(std::move(pieces_[idx]));
                     }
                 }
                 pieces_ = std::move(remaining);
                 for (const auto& job : jobs) {
-                    VividEnemyActor::spawnExtraMeatChunks(
-                        job.pos + render::float3{0.0f, 0.06f, 0.0f},
-                        job.dir * 3.4f + render::float3{0.0f, 2.0f, 0.0f},
-                        5, pieces_, shotRng_);
-                    VividEnemyActor::spawnBloodBurst(job.pos, {0.0f, 1.0f, 0.0f}, 24, particles_, shotRng_);
-                    VividEnemyActor::spawnBloodPool(bloodPools_, {job.pos.x, 0.018f, job.pos.z}, 0.40f, shotRng_);
-                    audio_.play3D("gib_splat", job.pos, 0.95f);
+                    VividEnemyActor::shredWholeFloorLimb(job.limb, job.dir, pieces_, shotRng_);
+                    VividEnemyActor::spawnBloodBurst(job.limb.pos, {0.0f, 1.0f, 0.0f}, 24, particles_, shotRng_);
+                    VividEnemyActor::spawnBloodPool(bloodPools_, {job.limb.pos.x, 0.018f, job.limb.pos.z}, 0.44f, shotRng_);
+                    audio_.play3D("gib_splat", job.limb.pos, 0.95f);
                 }
             }
             smokeFloorPieceHits_ += floorLimbsShredded + floorChunksKicked;
@@ -1008,9 +953,9 @@ private:
                 else ++totalSev;
             }
         }
-        // Grenade shockwave also shreds intact floor limbs into chunks & launches nearby gore!
+        // Grenade shockwave also shreds intact floor limbs into character-matched chunks & launches nearby gore!
         if (!pieces_.empty()) {
-            std::vector<render::float3> blastShredPos;
+            std::vector<SeveredLimbPiece> blastShredLimbs;
             std::vector<SeveredLimbPiece> kept;
             kept.reserve(pieces_.size());
             for (auto& pc : pieces_) {
@@ -1018,7 +963,7 @@ private:
                 const float d = render::length(delta);
                 if (d < 4.5f) {
                     if (pc.pieceKind == 0) {
-                        blastShredPos.push_back(pc.pos);
+                        blastShredLimbs.push_back(std::move(pc));
                         continue;
                     }
                     const render::float3 dir = d > 0.05f ? (delta * (1.0f / d)) : render::float3{0, 1, 0};
@@ -1029,10 +974,10 @@ private:
                 kept.push_back(std::move(pc));
             }
             pieces_ = std::move(kept);
-            for (const auto& sp : blastShredPos) {
-                const render::float3 dir = render::normalize(sp - center + render::float3{0.0f, 0.6f, 0.0f});
-                VividEnemyActor::spawnExtraMeatChunks(sp, dir * 5.2f, 4, pieces_, shotRng_);
-                VividEnemyActor::spawnBloodBurst(sp, dir, 18, particles_, shotRng_);
+            for (const auto& limb : blastShredLimbs) {
+                const render::float3 dir = render::normalize(limb.pos - center + render::float3{0.0f, 0.6f, 0.0f});
+                VividEnemyActor::shredWholeFloorLimb(limb, dir * 1.4f, pieces_, shotRng_);
+                VividEnemyActor::spawnBloodBurst(limb.pos, dir, 18, particles_, shotRng_);
                 ++totalGib;
             }
         }
@@ -1161,17 +1106,25 @@ private:
 
         level_.draw(renderer_);
 
-        // Persistent spreading organic dark venous blood pools on the yard asphalt.
-        for (const auto& pool : bloodPools_) {
-            const mat4 xf = mat4::translate({pool.pos.x, pool.pos.y, pool.pos.z}) *
-                            mat4::rotateY(pool.yaw) *
-                            mat4::scale({pool.currentRadius, 1.0f, pool.currentRadius * 0.88f});
-            renderer_.drawMesh(bloodPoolMesh_, xf, {0.16f, 0.005f, 0.006f, 1.0f}, 0, 0.14f, 0.0f);
+        // Persistent spreading organic glistening venous blood splatter pools on the yard asphalt.
+        if (goreAssets_.bloodPoolModel) {
+            for (const auto& pool : bloodPools_) {
+                ModelDraw poolDraw;
+                poolDraw.model = goreAssets_.bloodPoolModel.get();
+                poolDraw.world = mat4::translate({pool.pos.x, pool.pos.y, pool.pos.z}) *
+                                 mat4::rotateY(pool.yaw) *
+                                 mat4::scale({pool.currentRadius, 1.0f, pool.currentRadius * 0.90f});
+                renderer_.drawModel(poolDraw);
+            }
         }
 
-        // VIVID enemies (High PBR + draped hair + FaceController + FLESH vest / exposed ribs / bones).
+        // VIVID enemies (VividActors CC0 + CMU BVH mocap + sculpted PBR stumps/ribs + FLESH vest).
         const EnemyOverlayMeshes overlays{
-            &stumpFleshMesh_, &stumpBoneMesh_, &armorVestMesh_, &exposedRibsMesh_};
+            goreAssets_.stumpFleshModel.get(),
+            goreAssets_.stumpBoneModel.get(),
+            goreAssets_.exposedRibsModel.get(),
+            &armorVestMesh_
+        };
         for (auto& enemy : enemies_) {
             enemy->draw(renderer_, activeProfile(), overlays);
             if (showHitboxes_) {
@@ -1179,13 +1132,14 @@ private:
             }
         }
 
-        // Persistent shootable severed 3D VIVID limbs, meat+bone gib chunks, and shattered FLESH armor plates!
+        // Persistent shootable severed 3D VIVID limbs, character-matched textured sub-chunks,
+        // sculpted PBR meat+bone gib chunks, and shattered FLESH armor shards!
         for (const auto& piece : pieces_) {
             const mat4 pieceWorld = mat4::translate(piece.pos) *
                                     mat4::rotateY(piece.rot.y) *
                                     mat4::rotateX(piece.rot.x) *
                                     mat4::rotateZ(piece.rot.z);
-            if (piece.pieceKind == 0 && piece.bundle && piece.bundle->asset.head) {
+            if ((piece.pieceKind == 0 || piece.pieceKind == 3) && piece.bundle && piece.bundle->asset.head) {
                 ModelDraw limbDraw;
                 limbDraw.model = piece.bundle->asset.head.get();
                 limbDraw.world = pieceWorld;
@@ -1207,20 +1161,32 @@ private:
                     renderer_.drawModel(hairDraw);
                 }
 
-                // Bloody flesh + clearly protruding white bone shaft on the severed end of the detached limb.
-                const mat4 capXf = pieceWorld * mat4::translate(piece.cutCapLocalPos) *
-                                   mat4::scale({piece.cutCapRadius * 0.88f, piece.cutCapRadius * 0.78f, piece.cutCapRadius * 0.88f});
-                renderer_.drawMesh(stumpFleshMesh_, capXf, {0.42f, 0.015f, 0.015f, 1.0f}, 0, 0.22f, 0.0f);
-                const mat4 boneXf = pieceWorld * mat4::translate(piece.cutCapLocalPos) *
-                                    mat4::scale({piece.cutCapRadius * 0.34f, piece.cutCapRadius * 1.40f, piece.cutCapRadius * 0.34f});
-                renderer_.drawMesh(stumpBoneMesh_, boneXf, {0.92f, 0.87f, 0.76f, 1.0f}, 0, 0.45f, 0.0f);
+                // Sculpted PBR torn flesh + jagged snapped bone backing on the severed face.
+                if (goreAssets_.stumpFleshModel) {
+                    ModelDraw capDraw;
+                    capDraw.model = goreAssets_.stumpFleshModel.get();
+                    capDraw.world = pieceWorld * mat4::translate(piece.cutCapLocalPos) *
+                                    mat4::scale({piece.cutCapRadius * 0.90f, piece.cutCapRadius * 0.78f, piece.cutCapRadius * 0.90f});
+                    renderer_.drawModel(capDraw);
+                }
+                if (piece.pieceKind == 0 && goreAssets_.stumpBoneModel) {
+                    ModelDraw boneDraw;
+                    boneDraw.model = goreAssets_.stumpBoneModel.get();
+                    boneDraw.world = pieceWorld * mat4::translate(piece.cutCapLocalPos) *
+                                     mat4::scale({piece.cutCapRadius * 0.36f, piece.cutCapRadius * 1.40f, piece.cutCapRadius * 0.36f});
+                    renderer_.drawModel(boneDraw);
+                }
             } else if (piece.pieceKind == 2) {
                 const mat4 shardXf = pieceWorld * mat4::scale(piece.gibScale);
                 renderer_.drawMesh(armorShardMesh_, shardXf, {1.0f, 1.0f, 1.0f, 1.0f}, 0, 0.48f, 0.0f);
             } else {
-                const mat4 gibXf = pieceWorld * mat4::scale(piece.gibScale);
-                const std::size_t variant = static_cast<std::size_t>(piece.gibVariant) % gibMeshes_.size();
-                renderer_.drawMesh(gibMeshes_[variant], gibXf, {1.0f, 1.0f, 1.0f, 1.0f}, 0, 0.28f, 0.0f);
+                const std::size_t variant = static_cast<std::size_t>(piece.gibVariant) % goreAssets_.gibModels.size();
+                if (goreAssets_.gibModels[variant]) {
+                    ModelDraw gibDraw;
+                    gibDraw.model = goreAssets_.gibModels[variant].get();
+                    gibDraw.world = pieceWorld * mat4::scale(piece.gibScale);
+                    renderer_.drawModel(gibDraw);
+                }
             }
         }
 
@@ -1367,7 +1333,11 @@ private:
 
             ImGui::Separator();
             const bool realActorsActive = !enemies_.empty() && enemies_.front()->isSkinnedActor();
-            ImGui::Text("VIVID Spawner (%s)", realActorsActive ? "VividActors CC0" : "Procedural");
+            const bool realMocapActive = !enemies_.empty() && enemies_.front()->hasMocapWalk();
+            ImGui::Text("VIVID: %s | Anim: %s",
+                        realActorsActive ? "VividActors" : "Procedural",
+                        realMocapActive ? "CMU BVH" : "Procedural");
+            ImGui::TextDisabled("Weapon: %s", weapon_.hasRealModel() ? "SPAS-12 PBR GLB" : "SPAS-12 Procedural");
             static const char* kArchetypeLabels[] = {
                 "Random VIVID Actor", "Luca (Operative)", "Omar (Mercenary)",
                 "Kofi (Bruiser)", "Mateo (Veteran)", "Iris (Specialist)", "Ama (Recon)"
@@ -1499,6 +1469,8 @@ private:
 
     std::vector<std::shared_ptr<VividModelBundle>> bundleRegistry_;
     std::map<std::string, std::shared_ptr<VividModelBundle>> bundleCache_;
+    VividMocapLibrary mocapLib_;
+    GoreAssetSet goreAssets_;
     std::vector<std::unique_ptr<VividEnemyActor>> enemies_;
     std::vector<SeveredLimbPiece> pieces_;
     std::vector<BloodParticle> particles_;
@@ -1507,14 +1479,9 @@ private:
     std::vector<ThrownGrenade> grenades_;
     std::vector<BlastFlash> blastFlashes_;
 
-    render::Mesh stumpFleshMesh_{};
-    render::Mesh stumpBoneMesh_{};
     render::Mesh armorVestMesh_{};
-    render::Mesh exposedRibsMesh_{};
     render::Mesh armorShardMesh_{};
-    std::array<render::Mesh, 3> gibMeshes_{};
     render::Mesh bloodMesh_{};
-    render::Mesh bloodPoolMesh_{};
     render::Mesh sparkMesh_{};
     render::Mesh grenadeMesh_{};
     render::Mesh blastMesh_{};
@@ -1589,6 +1556,41 @@ std::string resolveRelativeDir(int argc,
     return {};
 }
 
+std::string resolveRelativeFile(int argc,
+                                char** argv,
+                                const char* cliFlag,
+                                const char* exeAdjacentSubpath,
+                                const char* repoRelativeSubpath) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (cliFlag) {
+        for (int i = 1; i + 1 < argc; ++i) {
+            if (std::string(argv[i]) == cliFlag && fs::is_regular_file(argv[i + 1], ec)) {
+                return argv[i + 1];
+            }
+        }
+    }
+    const fs::path exeDir = platform::hostExecutablePath(argc > 0 ? argv[0] : "").parent_path();
+    if (!exeDir.empty() && exeAdjacentSubpath) {
+        const fs::path nextToExe = exeDir / exeAdjacentSubpath;
+        if (fs::is_regular_file(nextToExe, ec)) {
+            return nextToExe.string();
+        }
+    }
+    const fs::path rel(repoRelativeSubpath);
+    if (fs::is_regular_file(rel, ec)) {
+        return rel.string();
+    }
+    const std::string engineDir = platform::resolveEngineDir("", argc > 0 ? argv[0] : "");
+    if (!engineDir.empty()) {
+        const fs::path candidate = fs::path(engineDir) / rel;
+        if (fs::is_regular_file(candidate, ec)) {
+            return candidate.string();
+        }
+    }
+    return {};
+}
+
 std::string resolveUiFont(int argc, char** argv) {
     namespace fs = std::filesystem;
     std::error_code ec;
@@ -1619,11 +1621,18 @@ int aiverseMain(int argc, char** argv) {
             app.setSmokeSettleFrames(48u);
         } else if (std::string(argv[i]) == "--vivid-actor" && i + 1 < argc) {
             app.customActorFile = argv[++i];
+        } else if (std::string(argv[i]) == "--behavior" && i + 1 < argc) {
+            const std::string b = argv[++i];
+            if (b == "patrol") app.initialBehavior = EnemyBehaviorMode::PatrolYard;
+            else if (b == "advance") app.initialBehavior = EnemyBehaviorMode::AdvanceToPlayer;
+            else app.initialBehavior = EnemyBehaviorMode::StandTarget;
         }
     }
     app.presetsDir = resolveRelativeDir(argc, argv, "--presets", "presets", "examples/libraries/mechanics/anatomy");
     app.stylesDir = resolveRelativeDir(argc, argv, "--styles", "styles", "engine/assets/building-styles");
     app.vividActorsDir = resolveRelativeDir(argc, argv, "--vivid-actors", "VividActors", "VividActors");
+    app.mocapDir = resolveRelativeDir(argc, argv, "--mocap-dir", "mocap", "mocap");
+    app.weaponModelPath = resolveRelativeFile(argc, argv, "--weapon-model", "models/spas12.glb", "models/spas12.glb");
     app.uiFontPath = resolveUiFont(argc, argv);
 
     platform::AppConfig cfg;
