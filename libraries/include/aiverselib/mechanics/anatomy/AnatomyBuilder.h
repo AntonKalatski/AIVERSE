@@ -101,6 +101,9 @@ public:
         if (zone.cutWoundType < 0 || zone.fractureWoundType < 0 || zone.severWoundType < 0) {
             return fail(error, "wound type ids must be non-negative");
         }
+        if (!isValidSupportRole(zone.supportRole)) {
+            return fail(error, "zone supportRole out of range");
+        }
         return true;
     }
 
@@ -117,6 +120,12 @@ public:
         }
         if (profile.maxGibsPerSever == 0 || profile.maxGibsPerSever > kAnatomyMaxGibsPerSever) {
             return fail(error, "profile maxGibsPerSever out of range");
+        }
+        if (profile.maxPersistentWounds > kAnatomyMaxPersistentWounds) {
+            return fail(error, "profile maxPersistentWounds out of range");
+        }
+        if (!validateDamageConfig(profile.damageConfig, error)) {
+            return false;
         }
         if (!validateRules(profile.rules, error)) {
             return false;
@@ -168,14 +177,19 @@ public:
         if (state.profileId != profile.id || state.profileVersion != profile.version) {
             return fail(error, "state profile id/version mismatch");
         }
-        if (state.nextFragmentId == 0) {
-            return fail(error, "nextFragmentId must be positive");
+        if (state.nextFragmentId == 0 || state.nextWoundId == 0) {
+            return fail(error, "nextFragmentId and nextWoundId must be positive");
         }
         if (state.zones.size() != profile.zones.size()) {
             return fail(error, "state zone count does not match profile");
         }
         if (state.activeFragments.size() > profile.maxActiveFragments) {
             return fail(error, "activeFragments exceeds profile budget");
+        }
+        if (state.wounds.size() > kAnatomyMaxPersistentWounds ||
+            (profile.maxPersistentWounds > 0 && state.wounds.size() > profile.maxPersistentWounds) ||
+            (profile.maxPersistentWounds == 0 && !state.wounds.empty())) {
+            return fail(error, "wounds exceed profile persistent wound budget");
         }
 
         for (const auto& [zoneId, zoneDef] : profile.zones) {
@@ -222,10 +236,40 @@ public:
             }
             prevFragmentId = frag.fragmentId;
         }
+        uint64_t prevWoundId = 0;
+        for (const auto& w : state.wounds) {
+            if (w.woundId == 0 || w.woundId >= state.nextWoundId || w.woundId <= prevWoundId) {
+                return fail(error, "wound ids must be strictly increasing and < nextWoundId");
+            }
+            if (!profile.zones.contains(w.zoneId)) {
+                return fail(error, "wound references unknown zone");
+            }
+            if (!isValidWoundKind(w.kind) || !isValidDamageType(w.damageType) ||
+                !isValidLayerKind(w.exposedKind)) {
+                return fail(error, "wound enum field out of range");
+            }
+            if (!policyBounded(w.localPoint) || !policyBounded(w.localNormal) ||
+                !policyBounded(w.exitLocalPoint) ||
+                w.radiusMilli <= 0 || w.radiusMilli > 2000 ||
+                w.depthMilli < 0 || w.depthMilli > 2000 ||
+                w.severityMilli < 0 || w.severityMilli > kAnatomyMilliScale) {
+                return fail(error, "wound geometry or intensity out of range");
+            }
+            prevWoundId = w.woundId;
+        }
         return true;
     }
 
 private:
+    static bool validateDamageConfig(const AnatomyDamageConfig& cfg, std::string* error) {
+        if (cfg.severThresholdScaleMilli < 0 || cfg.severThresholdScaleMilli > kAnatomyMaxMultiplierMilli ||
+            cfg.gibThresholdScaleMilli < 0 || cfg.gibThresholdScaleMilli > kAnatomyMaxMultiplierMilli ||
+            cfg.woundRadiusScaleMilli < 100 || cfg.woundRadiusScaleMilli > 5000 ||
+            cfg.maxGibChunksPerZone > kAnatomyMaxGibsPerSever) {
+            return fail(error, "damageConfig field out of range");
+        }
+        return true;
+    }
     static bool validateRules(const AnatomyCapabilityRules& rules, std::string* error) {
         if (rules.crawlSlotId < 0 || rules.knockdownSlotId < 0) {
             return fail(error, "capability rule slot ids must be non-negative");
@@ -372,6 +416,16 @@ public:
     AnatomyProfileBuilder& withFragmentBudget(uint32_t maxActive, uint32_t maxGibs = 4) noexcept {
         profile_.maxActiveFragments = maxActive;
         profile_.maxGibsPerSever = maxGibs;
+        return *this;
+    }
+
+    AnatomyProfileBuilder& withWoundBudget(uint32_t maxPersistentWounds) noexcept {
+        profile_.maxPersistentWounds = maxPersistentWounds;
+        return *this;
+    }
+
+    AnatomyProfileBuilder& withDamageConfig(AnatomyDamageConfig config) noexcept {
+        profile_.damageConfig = config;
         return *this;
     }
 

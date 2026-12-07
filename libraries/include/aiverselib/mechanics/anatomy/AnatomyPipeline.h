@@ -3,6 +3,7 @@
 // and Repair Service. Deterministic, transactional (works on a copy, commits on success).
 
 #include "AnatomyGeometry.h"
+#include "AnatomyWoundAndSupport.h"
 #include <algorithm>
 #include <span>
 
@@ -154,6 +155,36 @@ public:
         return id;
     }
 
+    uint64_t registerWound(AnatomyWoundRecord wound) {
+        if (profile_.maxPersistentWounds > 0) {
+            wound.woundId = state_.nextWoundId++;
+            state_.wounds.push_back(wound);
+            while (state_.wounds.size() > profile_.maxPersistentWounds) {
+                const uint64_t oldestId = state_.wounds.front().woundId;
+                state_.wounds.erase(state_.wounds.begin());
+                result_.retiredWoundIds.push_back(oldestId);
+            }
+        } else {
+            wound.woundId = ++transientWoundCounter_;
+        }
+        result_.wounds.push_back(wound);
+        return wound.woundId;
+    }
+
+    void removeWoundsForZone(int64_t zoneId) {
+        if (state_.wounds.empty()) {
+            return;
+        }
+        for (const auto& w : state_.wounds) {
+            if (w.zoneId == zoneId) {
+                result_.retiredWoundIds.push_back(w.woundId);
+            }
+        }
+        std::erase_if(state_.wounds, [zoneId](const AnatomyWoundRecord& w) {
+            return w.zoneId == zoneId;
+        });
+    }
+
     static std::map<int32_t, int32_t> computeCapabilitySlots(const AnatomyProfileDef& profile,
                                                              const AnatomyBodyState& state) {
         std::map<int32_t, int32_t> slots;
@@ -183,6 +214,7 @@ private:
     uint32_t tick_ = 0;
     AnatomyStepResult& result_;
     Random rng_{1};
+    uint64_t transientWoundCounter_ = 0;
 };
 
 // Strategy interface (C# equivalent: interface IAnatomyLayerDamagePolicy).
@@ -397,6 +429,28 @@ public:
     }
 };
 
+// Pass 2.5: emits local wound/hole/cavity records (including optional exit wounds).
+class WoundEmissionPass final : public IAnatomyOutcomePass {
+public:
+    void execute(AnatomyStepContext& ctx,
+                 const AnatomyHitInput& hit,
+                 AnatomyHitOutcome& outcome) const override {
+        if (!outcome.hitApplied) {
+            return;
+        }
+        const auto* zoneDef = ctx.findZoneDef(hit.zoneId);
+        const auto* zoneState = ctx.findZoneState(hit.zoneId);
+        if (!zoneDef || !zoneState || !zoneState->isAlive()) {
+            return;
+        }
+        AnatomyWoundRecord rec = AnatomyWoundHelper::buildWoundRecord(
+            ctx.profile(), *zoneDef, *zoneState, hit,
+            outcome.appliedLayerDamage, outcome.overkillEnergy,
+            outcome.reachedStructuralLayer, ctx.tick());
+        ctx.registerWound(std::move(rec));
+    }
+};
+
 // Pass 3: evaluates cross-cut sever bonus, cascading limb detachment, and overkill gibbing.
 class SeverAndGibPass final : public IAnatomyOutcomePass {
 public:
@@ -442,22 +496,52 @@ public:
                 (int64_t(maxStructural) * 150) / kAnatomyMilliScale);
         }
 
-        const bool gibEligible = zoneDef->gibable &&
+        const auto& cfg = ctx.profile().damageConfig;
+        const int64_t effGibMultMilli =
+            (int64_t(zoneDef->gibOverkillMultiplierMilli) * cfg.gibThresholdScaleMilli) /
+            kAnatomyMilliScale;
+
+        const bool gibEligible = cfg.allowGibbing &&
+            zoneDef->gibable &&
             zoneDef->gibOverkillMultiplierMilli > 0 &&
+            effGibMultMilli > 0 &&
             remaining == 0 &&
             (int64_t(outcome.overkillEnergy) * kAnatomyMilliScale >=
-             int64_t(maxStructural) * zoneDef->gibOverkillMultiplierMilli);
+             int64_t(maxStructural) * effGibMultMilli);
 
         if (gibEligible) {
             executeGib(ctx, *zoneDef, *zoneState, hit);
             return;
         }
 
-        const bool severEligible = zoneDef->severable &&
+        bool severThresholdMet = false;
+        if (cfg.severThresholdScaleMilli <= kAnatomyMilliScale) {
+            const int32_t scaledBonus = cfg.severThresholdScaleMilli == kAnatomyMilliScale
+                ? bonusSeverThreshold
+                : static_cast<int32_t>(
+                      std::min<int64_t>(
+                          maxStructural,
+                          (int64_t(bonusSeverThreshold) * (2 * kAnatomyMilliScale - cfg.severThresholdScaleMilli)) /
+                              kAnatomyMilliScale));
+            severThresholdMet =
+                (remaining == 0 ||
+                 (remaining <= scaledBonus &&
+                  (outcome.structuralDamageApplied > 0 || outcome.effectiveSeverEnergy > 0)));
+        } else {
+            // Realistic / hardened dismemberment mode: reaching 0 HP fractures/disables the zone
+            // without ripping it off until effective overkill energy exceeds the scaled threshold.
+            const int64_t requiredOverkill =
+                (int64_t(maxStructural) * (cfg.severThresholdScaleMilli - kAnatomyMilliScale)) /
+                kAnatomyMilliScale;
+            severThresholdMet =
+                (remaining == 0 &&
+                 int64_t(outcome.effectiveSeverEnergy) >= requiredOverkill);
+        }
+
+        const bool severEligible = cfg.allowDismemberment &&
+            zoneDef->severable &&
             penetratedToStructure &&
-            (remaining == 0 ||
-             (remaining <= bonusSeverThreshold &&
-              (outcome.structuralDamageApplied > 0 || outcome.effectiveSeverEnergy > 0)));
+            severThresholdMet;
 
         if (severEligible) {
             executeCleanSever(ctx, *zoneDef, hit);
@@ -521,6 +605,7 @@ private:
                 continue;
             }
             zs->detached = true;
+            ctx.removeWoundsForZone(id);
             totalMass += def->massMilli;
         }
 
@@ -547,13 +632,17 @@ private:
         const auto aliveChildren = ctx.directAliveChildren(zoneDef.id);
         zoneState.detached = true;
         zoneState.gibbed = true;
+        ctx.removeWoundsForZone(zoneDef.id);
         for (int32_t& val : zoneState.layerIntegrity) {
             val = 0;
         }
         emitStumpForParent(ctx, zoneDef, hit.localPoint);
 
+        const uint32_t rawGibCount = ctx.profile().damageConfig.maxGibChunksPerZone > 0
+            ? ctx.profile().damageConfig.maxGibChunksPerZone
+            : ctx.profile().maxGibsPerSever;
         const uint32_t gibCount = std::clamp<uint32_t>(
-            ctx.profile().maxGibsPerSever, 1u, static_cast<uint32_t>(kAnatomyMaxGibsPerSever));
+            rawGibCount, 1u, static_cast<uint32_t>(kAnatomyMaxGibsPerSever));
         const int32_t chunkMass = std::max<int32_t>(100, zoneDef.massMilli / static_cast<int32_t>(gibCount));
         const Vec3 baseDir = hit.direction.lengthSq().raw > 0
             ? fxNormalize(hit.direction)
@@ -592,7 +681,8 @@ class VitalAndCapabilityPass final {
 public:
     static void finalize(AnatomyStepContext& ctx,
                          const std::map<int32_t, int32_t>& previousSlots,
-                         int32_t tickTraumaMilli) {
+                         int32_t tickTraumaMilli,
+                         const AnatomyTickImpactSummary& impactSummary = {}) {
         // Post-mortem hits remain permitted when dead == true (corpse dismemberment/gibbing).
         // If repairs/reattach restore every vital zone to alive & >0 structural integrity, clear dead.
         bool anyVitalLethal = false;
@@ -649,6 +739,9 @@ public:
             report.staggered = true;
         }
 
+        report.support = AnatomySupportEvaluator::evaluate(
+            ctx.profile(), ctx.state(), report, impactSummary);
+
         ctx.result().capabilities = std::move(report);
     }
 };
@@ -693,6 +786,7 @@ private:
         for (std::size_t i = 0; i < zoneDef.layers.size(); ++i) {
             zoneState.layerIntegrity[i] = zoneDef.layers[i].maxIntegrity;
         }
+        ctx.removeWoundsForZone(zoneDef.id);
         return true;
     }
 
@@ -808,8 +902,10 @@ public:
         AnatomyStepContext ctx(profile, working, tick, result);
 
         int32_t tickTraumaMilli = 0;
-        const std::array<const IAnatomyOutcomePass*, 3> passes{
-            &layerPass_, &fracturePass_, &severPass_
+        AnatomyTickImpactSummary impactSummary{};
+        int64_t bestImpactScore = -1;
+        const std::array<const IAnatomyOutcomePass*, 4> passes{
+            &layerPass_, &fracturePass_, &woundPass_, &severPass_
         };
 
         for (const auto& hit : hits) {
@@ -821,6 +917,17 @@ public:
                 tickTraumaMilli = static_cast<int32_t>(std::min<int64_t>(
                     int64_t(tickTraumaMilli) + outcome.mitigatedTraumaMilli,
                     kAnatomyMaxLayerIntegrity));
+                const int64_t score =
+                    int64_t(hit.amount) * std::max<int64_t>(1, hit.impulseScaleMilli);
+                if (score > bestImpactScore) {
+                    bestImpactScore = score;
+                    impactSummary.strongestZoneId = hit.zoneId;
+                    impactSummary.strongestLocalPoint = hit.localPoint;
+                    impactSummary.strongestDirection = hit.direction.lengthSq().raw > 0
+                        ? fxNormalize(hit.direction)
+                        : Vec3{Fixed{}, Fixed{}, 1_fx};
+                    impactSummary.strongestImpulseMilli = hit.impulseScaleMilli;
+                }
             }
         }
 
@@ -832,7 +939,7 @@ public:
             }
         }
 
-        VitalAndCapabilityPass::finalize(ctx, previousSlots, tickTraumaMilli);
+        VitalAndCapabilityPass::finalize(ctx, previousSlots, tickTraumaMilli, impactSummary);
         ctx.flushRng();
 
         state = std::move(working);
@@ -849,7 +956,8 @@ private:
             policyBounded(hit.direction) &&
             policyBounded(hit.cutNormal) &&
             hit.impulseScaleMilli >= 0 && hit.impulseScaleMilli <= 100000 &&
-            hit.traumaAmountMilli >= 0 && hit.traumaAmountMilli <= kAnatomyMaxLayerIntegrity;
+            hit.traumaAmountMilli >= 0 && hit.traumaAmountMilli <= kAnatomyMaxLayerIntegrity &&
+            hit.caliberRadiusMilli >= 0 && hit.caliberRadiusMilli <= 500;
     }
 
     static bool validateRepairCommand(const AnatomyProfileDef& profile,
@@ -863,6 +971,7 @@ private:
     LayeredFleshDamagePolicy defaultPolicy_;
     LayerMitigationPass layerPass_;
     FractureEvaluationPass fracturePass_;
+    WoundEmissionPass woundPass_;
     SeverAndGibPass severPass_;
 };
 

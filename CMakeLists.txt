@@ -400,7 +400,7 @@ endif()
 option(AIVERSE_ENABLE_PHYSICS "Build optional Box3D physics module" OFF)
 if(AIVERSE_ENABLE_PHYSICS)
     add_subdirectory(engine/physics)
-elseif(AIVERSE_BUILD_MEDICAL_SDK)
+elseif(AIVERSE_BUILD_MEDICAL_SDK OR (AIVERSE_BUILD_ANATOMY_FPS_DEMO AND AIVERSE_DESKTOP))
     add_subdirectory(engine/physics EXCLUDE_FROM_ALL)
 endif()
 add_subdirectory(engine/meta)
@@ -4249,6 +4249,7 @@ if(AIVERSE_BUILD_ANATOMY_FPS_DEMO AND AIVERSE_DESKTOP)
         AIVERSE::vivid_render
         AIVERSE::InputFlow
         AIVERSE::lib_anatomy_damage
+        box3d::box3d
         aiverse_zstd_dec)
     target_compile_features(aiverse_demo_anatomy_fps_spas PRIVATE cxx_std_20)
     # Stage presets, building styles and UI font next to the executable so direct double-click launches work anywhere.

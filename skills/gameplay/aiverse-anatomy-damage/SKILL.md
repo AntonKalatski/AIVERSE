@@ -14,7 +14,8 @@ Use this skill when entities need data-driven body-part hierarchies with tissue 
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyTypes.h`
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyBuilder.h` (`AnatomyProfileBuilder`, `AnatomyProfileValidator`, `AnatomyLayerFactory`, `makeAnatomyBodyState`)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyGeometry.h` (`AnatomyHitResolver`: ray penetration, radial blast, cut-angle alignment over `CombatShape`)
-  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPipeline.h` (`AnatomyDamagePipeline`, `IAnatomyLayerDamagePolicy`, `LayeredFleshDamagePolicy`, `IAnatomyOutcomePass`, `AnatomyRepairService`, `stepAnatomy`)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPipeline.h` (`AnatomyDamagePipeline`, `IAnatomyLayerDamagePolicy`, `LayeredFleshDamagePolicy`, `IAnatomyOutcomePass`, `WoundEmissionPass`, `AnatomyRepairService`, `stepAnatomy`)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyWoundAndSupport.h` (`AnatomyWoundHelper`, `AnatomySupportEvaluator`: persistent local entry/exit wound records and morphology-agnostic support/balance/limp/impact telemetry)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyData.h` (`AnatomyJsonReader`, `readAnatomyProfile`)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPersistence.h` (`AnatomySerializer::store`/`restore`, `saveAnatomy`, `loadAnatomy`, `anatomyHash`, `storeAnatomy`, `restoreAnatomy`)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyWoundsBridge.h` (`AnatomyWoundsBridge::buildRequests` for `engine/mechanics/WoundsDisease.h`)
@@ -29,7 +30,7 @@ Start from the three validated example profiles under `examples/libraries/mechan
 - `examples/libraries/mechanics/anatomy/humanoid_flesh.json` — matching 14-zone multi-layer tissue model (`armor -> skin -> flesh -> bone`) aligned with the same VIVID joints, with damage-type multipliers, pass-through trauma, fractures, cross-cut severing and overkill gibs.
 - `examples/libraries/mechanics/anatomy/combat_mech.json` — modular vehicle hierarchy with `regrowable: true` weapon mounts and struts for hangar reattachment.
 - Headless executable example: `examples/libraries/mechanics/anatomy/AnatomyExample.cpp`.
-- Interactive 3D FPS reference demo (opt-in `AIVERSE_BUILD_ANATOMY_FPS_DEMO=ON`): `demos/anatomy-fps-spas/` — binds `AIVERSE::lib_anatomy_damage` to native VIVID 3D actors (skinned `VividActors` + CMU BVH mocap or procedural `vivid::generateHumanFigure` fallback), pose-synchronized `CombatShape` hitboxes, sculpted PBR gore, verbatim JSON fallback (`EmbeddedAnatomyPresets.h`), pause-only control menu and canonical `InputFlow` (`AIVERSE::InputFlow`).
+- Interactive 3D FPS reference demo (opt-in `AIVERSE_BUILD_ANATOMY_FPS_DEMO=ON`): `demos/anatomy-fps-spas/` — binds `AIVERSE::lib_anatomy_damage` to native VIVID 3D actors, localized per-actor `ModelDraw::vertexOverride` + `AlphaMode::Mask` bullet holes/cutout cavities (`VividWoundDeformer.h`), biomechanical limp/IK collapse (`VividEnemyPose.h`), articulated Box3D ragdoll via `blendPhysicalPose` (`VividRagdoll.h`), 3 realism presets (`Realistic Tactical`, `Deep Wounds / FLESH`, `Arcade SoF`), 4 weapons (`1-4`), 4 reaction modes, verbatim JSON fallback (`EmbeddedAnatomyPresets.h`), pause-only control menu and canonical `InputFlow` (`AIVERSE::InputFlow`).
 
 `AnatomyJsonReader::parse` rejects unknown keys, fractional numbers, invalid enums, out-of-range milli-units and hierarchy cycles with path-qualified `JsonError`.
 
@@ -40,9 +41,10 @@ Start from the three validated example profiles under `examples/libraries/mechan
 3. **Authoritative step:** call `stepAnatomy(profile, state, tick, hits, repairs)` once per strictly increasing tick, or register `AnatomyEcsSystem::addSystem(sim, "anatomy.damage", callback)`. Setting `state.dead = true` does not block subsequent hits: corpse dismemberment and gibbing remain permitted until the host stops submitting hits.
 4. **Apply outputs to existing owners:**
    - Apply `result.totalBodyDamage` and `result.fatal` to the canonical health owner (`HitPointsComponent` / `DamageQueue`).
-   - Drive movement, crawling, knockdown, stagger and weapon drops from `result.capabilities` (`slotsMilli`, `crawling`, `knockedDown`, `staggered`, `disarmedSlots`).
+   - Drive movement, limp/tilt, crawling, knockdown, stagger, collapse/ragdoll handover and weapon drops from `result.capabilities` (`slotsMilli`, `crawling`, `knockedDown`, `staggered`, `disarmedSlots`, and morphology-agnostic `support`: `totalSupportZones`, `intactSupportZones`, `balanceShiftMilli`, `limpFactorMilli`, `collapseReason`, `disabledSupportZoneIds`, `lastImpactDirection` — works uniformly across bipeds, quadrupeds, spiders, mechs, winged creatures and vehicles).
+   - Tune realism/gore policy per profile or at runtime via `AnatomyProfileDef::damageConfig` (`allowDismemberment`, `allowGibbing`, `allowExitWounds`, `allowCavityWounds`, `severThresholdScaleMilli`, `gibThresholdScaleMilli`, `woundRadiusScaleMilli`, `maxGibChunksPerZone`) and `maxPersistentWounds`.
    - Forward `AnatomyWoundsBridge::buildRequests(profile, bodyId, result)` to `stepHealth` in `engine/mechanics/WoundsDisease.h`.
-   - Feed `result.hiddenZoneIds`, `result.stumpCaps`, `result.severedFragments`, `result.retiredFragments` and `result.surfaceCues` to presentation only (VIVID joints via `vivid::generateHumanFigure`, ragdoll fragments, decals, SpectraFX).
+   - Feed `result.wounds`, `result.retiredWoundIds`, `result.hiddenZoneIds`, `result.stumpCaps`, `result.severedFragments`, `result.retiredFragments` and `result.surfaceCues` to presentation only (VIVID mesh cutout wounds/decals, IK/Box3D ragdoll via `blendPhysicalPose`, SpectraFX).
    - Route all interactive aiming, firing, camera and UI controls strictly through canonical `InputFlow` (`skills/ui/aiverse-input/SKILL.md`, `AIVERSE::InputFlow` + `platform::InputFlowAdapter`) — never dispatch raw platform or DOM events directly into gameplay or ECS.
 5. **Repairs and prosthetics:** submit `AnatomyRepairCommand` (`HealLayer`, `RepairArmor`, `ReattachZone`). `ReattachZone` succeeds only when `zone.regrowable` is true and the parent zone is alive. When repairs or reattachments restore every `vital` zone to an alive state with positive structural integrity, `state.dead` clears to `false`.
 
@@ -50,7 +52,7 @@ Start from the three validated example profiles under `examples/libraries/mechan
 
 - Simulation uses Q47.16 `Fixed` and integer arithmetic, ordered maps and an explicit PCG32 stream stored inside `AnatomyBodyState`.
 - Invalid inputs, repeated ticks or backward ticks return `std::nullopt` and leave state untouched.
-- Persist `AnatomyBodyState` via `saveAnatomy` / `loadAnatomy` (reserved save record kinds `136..143` in `docs/mechanics-packages.md`) and hash with `anatomyHash`. For ECS hosts, call `AnatomyEcsSystem::registerPersistence(sim)` during `GameModule::setup` to register `"anatomy.body"` v1 and `"anatomy.queue"` v1 for save v10 and COW rollback.
+- Persist `AnatomyBodyState` via `saveAnatomy` / `loadAnatomy` (v1 format preserved when `maxPersistentWounds == 0`, v2 format when persistent wounds are enabled; reserved save record kinds `136..143` in `docs/mechanics-packages.md`) and hash with `anatomyHash`. For ECS hosts, call `AnatomyEcsSystem::registerPersistence(sim)` during `GameModule::setup` to register `"anatomy.body"` v1 and `"anatomy.queue"` v1 for save v10 and COW rollback.
 
 ## Validation and limits
 

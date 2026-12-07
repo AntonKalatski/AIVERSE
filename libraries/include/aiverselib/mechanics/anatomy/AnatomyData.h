@@ -16,7 +16,8 @@ public:
             throw JsonError(path + ": expected object");
         }
         checkAllowedKeys(root, path, {
-            "id", "version", "maxActiveFragments", "maxGibsPerSever", "rules", "zones"
+            "id", "version", "maxActiveFragments", "maxGibsPerSever",
+            "maxPersistentWounds", "damageConfig", "rules", "zones"
         });
 
         AnatomyProfileDef profile;
@@ -29,6 +30,12 @@ public:
         profile.maxGibsPerSever = static_cast<uint32_t>(
             readInt(root, "maxGibsPerSever", path, 4, 1,
                     static_cast<int64_t>(kAnatomyMaxGibsPerSever), false));
+        profile.maxPersistentWounds = static_cast<uint32_t>(
+            readInt(root, "maxPersistentWounds", path, 0, 0,
+                    static_cast<int64_t>(kAnatomyMaxPersistentWounds), false));
+        if (root.has("damageConfig")) {
+            profile.damageConfig = parseDamageConfig(root["damageConfig"], path + ".damageConfig");
+        }
 
         if (root.has("rules")) {
             profile.rules = parseRules(root["rules"], path + ".rules");
@@ -191,6 +198,44 @@ private:
         throw JsonError(path + ": unknown layer kind '" + name + "'");
     }
 
+    static AnatomySupportRole parseSupportRole(const std::string& name, const std::string& path) {
+        if (name == "none") return AnatomySupportRole::None;
+        if (name == "leg") return AnatomySupportRole::Leg;
+        if (name == "wheel") return AnatomySupportRole::Wheel;
+        if (name == "wing") return AnatomySupportRole::Wing;
+        if (name == "thruster") return AnatomySupportRole::Thruster;
+        if (name == "arm") return AnatomySupportRole::Arm;
+        throw JsonError(path + ": unknown support role '" + name + "'");
+    }
+
+    static AnatomyDamageConfig parseDamageConfig(const Json& node, const std::string& path) {
+        if (!node.isObject()) {
+            throw JsonError(path + ": expected object");
+        }
+        checkAllowedKeys(node, path, {
+            "allowDismemberment", "allowGibbing", "allowExitWounds", "allowCavityWounds",
+            "severThresholdScaleMilli", "gibThresholdScaleMilli",
+            "woundRadiusScaleMilli", "maxGibChunksPerZone"
+        });
+        AnatomyDamageConfig cfg;
+        cfg.allowDismemberment = readBool(node, "allowDismemberment", path, true);
+        cfg.allowGibbing = readBool(node, "allowGibbing", path, true);
+        cfg.allowExitWounds = readBool(node, "allowExitWounds", path, true);
+        cfg.allowCavityWounds = readBool(node, "allowCavityWounds", path, true);
+        cfg.severThresholdScaleMilli = static_cast<int32_t>(
+            readInt(node, "severThresholdScaleMilli", path, kAnatomyMilliScale, 0,
+                    kAnatomyMaxMultiplierMilli, false));
+        cfg.gibThresholdScaleMilli = static_cast<int32_t>(
+            readInt(node, "gibThresholdScaleMilli", path, kAnatomyMilliScale, 0,
+                    kAnatomyMaxMultiplierMilli, false));
+        cfg.woundRadiusScaleMilli = static_cast<int32_t>(
+            readInt(node, "woundRadiusScaleMilli", path, kAnatomyMilliScale, 100, 5000, false));
+        cfg.maxGibChunksPerZone = static_cast<uint32_t>(
+            readInt(node, "maxGibChunksPerZone", path, 0, 0,
+                    static_cast<int64_t>(kAnatomyMaxGibsPerSever), false));
+        return cfg;
+    }
+
     static AnatomyCapabilityRules parseRules(const Json& node, const std::string& path) {
         if (!node.isObject()) {
             throw JsonError(path + ": expected object");
@@ -315,7 +360,8 @@ private:
             "severIntegrityThresholdMilli", "gibOverkillMultiplierMilli",
             "localBoneAxisMilli", "cutAngleCosMaxMilli", "severAngleBonusMilli",
             "shape", "layers", "capabilities",
-            "cutWoundType", "fractureWoundType", "severWoundType"
+            "cutWoundType", "fractureWoundType", "severWoundType",
+            "supportRole"
         });
 
         AnatomyZoneDef zone;
@@ -395,6 +441,10 @@ private:
         zone.cutWoundType = readInt(node, "cutWoundType", path, 0, 0, 1000000, false);
         zone.fractureWoundType = readInt(node, "fractureWoundType", path, 0, 0, 1000000, false);
         zone.severWoundType = readInt(node, "severWoundType", path, 0, 0, 1000000, false);
+        if (node.has("supportRole")) {
+            zone.supportRole = parseSupportRole(
+                readString(node, "supportRole", path, "none", true), path + ".supportRole");
+        }
         return zone;
     }
 };

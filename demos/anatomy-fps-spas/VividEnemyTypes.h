@@ -27,10 +27,44 @@ enum class EnemyBehaviorMode : int {
     AdvanceToPlayer = 2
 };
 
+enum class EnemyReactionMode : int {
+    HybridIkRagdoll = 0,   // Active biomechanical IK recoil/collapse -> Box3D Ragdoll handover (Default)
+    BiomechanicalIK = 1,   // Procedural pelvis drop + solveTwoBoneIK stance + directional collapse + limp
+    FullBox3DRagdoll = 2,  // Immediate articulated Box3D rigidbody + joint ragdoll on collapse/death
+    ClipsOnly = 3          // Animation-driven stagger/limp/kneel collapse without physics ragdoll
+};
+
+enum class DamageRealismPreset : int {
+    RealisticTactical = 0, // TLOU2 / Max Payne 3 / RE2: neat bullet holes, rare heavy-caliber dismemberment
+    DeepWoundsFlesh = 1,   // Left 4 Dead 2 / Dead Island 2 FLESH: deep mesh cutout cavities + layered tissue
+    ArcadeSof = 2          // Soldier of Fortune: 1-layer arcade dismemberment & high-impact gibs
+};
+
+enum class DemoWeaponKind : int {
+    TacticalCarbine = 0,   // 5.56mm rifle: crisp entry/exit bullet holes, fracture on repeat hits, no sudden chunks
+    SpasBuckshot = 1,      // 12ga 00 buckshot: pellet cluster holes; close-range sever only
+    SpasSlug = 2,          // 12ga heavy slug: deep wound cavity, bone fracture, high-energy sever
+    FragGrenade = 3        // Explosive radial blast: shrapnel cavities + dismemberment/gibbing
+};
+
+struct DemoGoreSettings {
+    DamageRealismPreset preset = DamageRealismPreset::RealisticTactical;
+    EnemyReactionMode reactionMode = EnemyReactionMode::HybridIkRagdoll;
+    DemoWeaponKind weapon = DemoWeaponKind::SpasBuckshot;
+    float goreChunkIntensity = 0.25f; // 0.0 = zero extra meat chunks, 1.0 = full arcade splatter
+    bool meshCutoutHoles = true;      // Real AlphaMode::Mask vertex cutout holes on deep/cavity hits
+    bool exitWounds = true;           // Emit smaller/ragged exit wound on opposite side of hit zone
+    bool allowDismemberment = true;   // Allow limb detachment when threshold is exceeded
+    bool allowGibbing = false;        // Disabled by default in Realistic Tactical (enabled in FLESH/SoF/Grenades)
+    bool chestArmorVest = false;      // Toggle tactical chest plate (off in Tactical so neat holes show on clothing)
+    bool pointBlankBlast = false;     // Optional <3.5m explosive shockwave
+};
+
 enum class EnemyFallState : uint8_t {
     Standing = 0,
-    HoppingGrabStump = 1,
-    FallenOnBack = 2
+    CollapsingIK = 1,      // Biomechanical pelvis drop + knee buckle + directional fall
+    RagdollActive = 2,     // Driven by articulated Box3D physics ragdoll
+    Downed = 3             // Settled on ground (alive wounded / incapacitated / dead)
 };
 
 // Shared CMU MotionBuilder BVH library loaded once from mocap/ (outside git).
@@ -86,6 +120,8 @@ struct VividMocapLibrary {
 struct VividModelBundle {
     vivid::HumanPreviewAsset asset;
     std::vector<render::Material> materials;
+    std::vector<render::ModelVertex> baseVertices;
+    std::vector<uint8_t> woundableVertexMask; // 1 = Skin/Outfit vertex eligible for localized wound staining/cutout
     int fleshMaterialIndex = -1;
     int boneMaterialIndex = -1;
     int headNodeIndex = -1;
@@ -168,13 +204,30 @@ struct ActiveStump {
     int64_t detachedZoneId = 0;
     int anchorNodeIdx = -1;
     render::float3 fallbackLocalOffset{};
+    render::float3 boneAxisLocal{0.0f, 1.0f, 0.0f};
     float radius = 0.062f;
+};
+
+struct ActiveWoundPatch {
+    uint64_t woundId = 0;
+    int64_t zoneId = 0;
+    int anchorNodeIdx = -1;
+    render::float3 bindLocalPos{};    // Model-space bind position on the mesh surface
+    render::float3 bindLocalNormal{0.0f, 0.0f, 1.0f};
+    float radiusMeters = 0.022f;
+    bool isExit = false;
+    bool isCavity = false;
+    bool isFracture = false;
+    bool isArmor = false;
 };
 
 struct EnemyOverlayMeshes {
     const render::Model* stumpFleshModel = nullptr;
     const render::Model* stumpBoneModel = nullptr;
     const render::Model* exposedRibsModel = nullptr;
+    const render::Model* bulletHoleModel = nullptr;
+    const render::Model* exitWoundModel = nullptr;
+    const render::Model* cavityPlugModel = nullptr;
     const render::Mesh* armorVest = nullptr;
 };
 

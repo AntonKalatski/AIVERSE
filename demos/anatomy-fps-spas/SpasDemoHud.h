@@ -1,6 +1,6 @@
 #pragma once
-// ImGui HUD, tactical shotgun reticle, pause-only Demo Control Menu, and
-// 14-zone Anatomy Integrity Inspector for the SPAS-12 FPS demo.
+// ImGui HUD, tactical reticle, pause-only Demo Control Menu (with realism presets,
+// weapons, gore/cutout tuning, 4 reaction/physics modes), and 14-zone Anatomy Inspector.
 
 #include "SofArenaLevel.h"
 #include "SpasAudioSystem.h"
@@ -16,11 +16,10 @@ namespace aiverse::demo::anatomy_fps {
 
 struct SpasHudState {
     bool gameplayActive = false;
-    bool useFleshMode = false;
     bool infiniteAmmo = false;
     bool showHitboxes = false;
     bool slowMo = false;
-    bool pointBlankBlast = false;
+    DemoGoreSettings gore{};
     int selectedArchetype = -1;
     EnemyBehaviorMode enemyBehavior = EnemyBehaviorMode::StandTarget;
     YardAtmosphere atmosphere = YardAtmosphere::Daylight;
@@ -40,7 +39,9 @@ struct SpasHudState {
 
 struct SpasHudOutput {
     bool enterGameplay = false;
-    bool toggleProfile = false;
+    bool presetChanged = false;
+    bool goreConfigChanged = false;
+    bool armorToggleChanged = false;
     bool spawnEnemy = false;
     bool resetScene = false;
     bool clearGore = false;
@@ -50,6 +51,35 @@ struct SpasHudOutput {
     ImVec2 menuRectMin{0.0f, 0.0f};
     ImVec2 menuRectMax{0.0f, 0.0f};
 };
+
+inline const char* presetLabel(DamageRealismPreset p) noexcept {
+    switch (p) {
+        case DamageRealismPreset::RealisticTactical: return "Realistic Tactical (TLOU2/RE2)";
+        case DamageRealismPreset::DeepWoundsFlesh:   return "Deep Wounds / FLESH (L4D2/DI2)";
+        case DamageRealismPreset::ArcadeSof:         return "Arcade Brutal (SoF)";
+    }
+    return "Realistic Tactical";
+}
+
+inline const char* weaponLabel(DemoWeaponKind w) noexcept {
+    switch (w) {
+        case DemoWeaponKind::TacticalCarbine: return "[1] 5.56 Carbine (Neat Holes)";
+        case DemoWeaponKind::SpasBuckshot:    return "[2] SPAS-12 Buckshot";
+        case DemoWeaponKind::SpasSlug:        return "[3] SPAS-12 Heavy Slug";
+        case DemoWeaponKind::FragGrenade:     return "[4] Frag Grenade";
+    }
+    return "SPAS-12";
+}
+
+inline const char* reactionLabel(EnemyReactionMode r) noexcept {
+    switch (r) {
+        case EnemyReactionMode::HybridIkRagdoll:  return "Hybrid: IK -> Box3D Ragdoll";
+        case EnemyReactionMode::BiomechanicalIK:  return "Biomechanical IK + Limp";
+        case EnemyReactionMode::FullBox3DRagdoll: return "Full Box3D Ragdoll";
+        case EnemyReactionMode::ClipsOnly:        return "Clips / Stagger Only";
+    }
+    return "Hybrid";
+}
 
 inline SpasHudOutput drawSpasDemoHud(render::ImGuiLayer& ui,
                                      float dt,
@@ -63,31 +93,40 @@ inline SpasHudOutput drawSpasDemoHud(render::ImGuiLayer& ui,
     auto* drawList = ImGui::GetForegroundDrawList();
     const ImVec2 center(w * 0.5f, h * 0.5f);
 
-    // Tactical shotgun reticle in screen center.
+    // Weapon-aware tactical reticle (tight dot for Carbine/Slug, spread ring for Buckshot).
     const ImU32 reticleCol = state.gameplayActive
         ? IM_COL32(255, 224, 96, 230)
         : IM_COL32(200, 210, 220, 110);
-    const float gap = 9.0f;
-    const float arm = 12.0f;
-    drawList->AddCircle(center, 20.0f, IM_COL32(255, 210, 90, state.gameplayActive ? 130 : 60), 24, 1.5f);
-    drawList->AddLine({center.x - gap - arm, center.y}, {center.x - gap, center.y}, reticleCol, 2.0f);
-    drawList->AddLine({center.x + gap, center.y}, {center.x + gap + arm, center.y}, reticleCol, 2.0f);
-    drawList->AddLine({center.x, center.y - gap - arm}, {center.x, center.y - gap}, reticleCol, 2.0f);
-    drawList->AddLine({center.x, center.y + gap}, {center.x, center.y + gap + arm}, reticleCol, 2.0f);
+    const bool tightReticle = (state.gore.weapon == DemoWeaponKind::TacticalCarbine ||
+                               state.gore.weapon == DemoWeaponKind::SpasSlug);
+    const float gap = tightReticle ? 5.0f : 10.0f;
+    const float arm = tightReticle ? 9.0f : 12.0f;
+    if (!tightReticle) {
+        drawList->AddCircle(center, 22.0f, IM_COL32(255, 210, 90, state.gameplayActive ? 130 : 60), 24, 1.4f);
+    } else {
+        drawList->AddCircleFilled(center, 2.0f, reticleCol, 12);
+    }
+    drawList->AddLine({center.x - gap - arm, center.y}, {center.x - gap, center.y}, reticleCol, 1.8f);
+    drawList->AddLine({center.x + gap, center.y}, {center.x + gap + arm, center.y}, reticleCol, 1.8f);
+    drawList->AddLine({center.x, center.y - gap - arm}, {center.x, center.y - gap}, reticleCol, 1.8f);
+    drawList->AddLine({center.x, center.y + gap}, {center.x, center.y + gap + arm}, reticleCol, 1.8f);
 
-    // Top-left compact telemetry HUD (always visible, non-blocking).
+    // Top-left compact telemetry HUD.
     ImGui::SetNextWindowPos({14.0f, 14.0f}, ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.72f);
-    if (ImGui::Begin("SPAS-12 Telemetry", nullptr,
+    ImGui::SetNextWindowBgAlpha(0.74f);
+    if (ImGui::Begin("Anatomy Telemetry", nullptr,
                      ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoTitleBar)) {
-        ImGui::Text("AIVERSE Anatomy FPS | %s%s",
-                    state.useFleshMode ? "FLESH (Multi-Layer)" : "Soldier of Fortune (Single-Layer)",
+        ImGui::Text("AIVERSE Anatomy | %s%s",
+                    presetLabel(state.gore.preset),
                     state.slowMo ? " [SLOW-MO 0.25x]" : "");
+        ImGui::Text("Weapon: %s | Physics: %s",
+                    weaponLabel(state.gore.weapon),
+                    reactionLabel(state.gore.reactionMode));
         if (state.infiniteAmmo) {
-            ImGui::Text("SPAS-12: INF shells | Enemies: %zu | Pieces on ground: %zu | Pools: %zu",
+            ImGui::Text("Ammo: INF | Enemies: %zu | Pieces: %zu | Pools: %zu",
                         state.enemyCount, state.pieceCount, state.poolCount);
         } else {
-            ImGui::Text("SPAS-12: %d / %d %s | Enemies: %zu | Pieces on ground: %zu",
+            ImGui::Text("Mag: %d/%d %s | Enemies: %zu | Pieces: %zu",
                         state.shells, SpasWeaponView::kMagazineCapacity,
                         state.reloading ? "[RELOADING]" : "",
                         state.enemyCount, state.pieceCount);
@@ -95,12 +134,10 @@ inline SpasHudOutput drawSpasDemoHud(render::ImGuiLayer& ui,
         if (state.lastHitSummary) {
             ImGui::TextColored({1.0f, 0.86f, 0.45f, 1.0f}, "%s", state.lastHitSummary->c_str());
         }
-        ImGui::TextDisabled("LMB Buckshot | RMB Slug | G Grenade | R Reload | F5 +Enemy | Tab SoF/FLESH | Esc Menu");
+        ImGui::TextDisabled("1-4 Weapons | LMB Fire | RMB Slug | G Grenade | R Reload | Tab Preset | Esc Menu");
     }
     ImGui::End();
 
-    // Hide the right-side Demo Control Menu while actively aiming in FPS mode so the
-    // right quarter of the viewport stays unobstructed; press Esc to open the full menu.
     out.menuRectValid = false;
     out.anyPopupOpen = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
     if (state.gameplayActive) {
@@ -117,11 +154,11 @@ inline SpasHudOutput drawSpasDemoHud(render::ImGuiLayer& ui,
         return out;
     }
 
-    // Compact right-side Demo Control Menu (shown only when cursor is free / paused).
-    ImGui::SetNextWindowPos({w - 322.0f, 14.0f}, ImGuiCond_Always);
-    ImGui::SetNextWindowSize({308.0f, 0.0f}, ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.88f);
-    const bool menuOpen = ImGui::Begin("Demo Control Menu (Esc)", nullptr,
+    // Right-side Demo Control Menu (shown only when cursor is free / paused).
+    ImGui::SetNextWindowPos({w - 336.0f, 14.0f}, ImGuiCond_Always);
+    ImGui::SetNextWindowSize({322.0f, 0.0f}, ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.90f);
+    const bool menuOpen = ImGui::Begin("Anatomy & Physics Menu (Esc)", nullptr,
                                        ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
     {
         const ImVec2 winPos = ImGui::GetWindowPos();
@@ -133,31 +170,67 @@ inline SpasHudOutput drawSpasDemoHud(render::ImGuiLayer& ui,
     if (menuOpen) {
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.16f, 0.52f, 0.24f, 1.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.22f, 0.65f, 0.32f, 1.0f));
-        if (ImGui::Button("PLAY / LOCK MOUSE (or Click 3D View)", {-1.0f, 34.0f})) {
+        if (ImGui::Button("PLAY / LOCK MOUSE (or Click 3D View)", {-1.0f, 32.0f})) {
             out.enterGameplay = true;
         }
         ImGui::PopStyleColor(2);
-        ImGui::TextColored({1.0f, 0.86f, 0.42f, 1.0f}, "Cursor FREE - Click any menu control");
         ImGui::Separator();
 
-        if (ImGui::RadioButton("Soldier of Fortune (1L)", !state.useFleshMode)) {
-            if (state.useFleshMode) out.toggleProfile = true;
+        // 1) Damage Realism Preset selector
+        static const char* kPresets[] = {
+            "Realistic Tactical (TLOU2/RE2)",
+            "Deep Wounds / FLESH (L4D2/DI2)",
+            "Arcade Brutal (SoF)"
+        };
+        int presetIdx = static_cast<int>(state.gore.preset);
+        if (ImGui::Combo("Damage Preset", &presetIdx, kPresets, 3)) {
+            state.gore.preset = static_cast<DamageRealismPreset>(presetIdx);
+            out.presetChanged = true;
         }
+
+        // 2) Reaction / Ragdoll Physics Mode selector (all 4 engine strategies!)
+        static const char* kReactions[] = {
+            "Hybrid: IK -> Box3D Ragdoll",
+            "Biomechanical IK + Limp",
+            "Full Box3D Ragdoll",
+            "Clips / Stagger Only"
+        };
+        int reactIdx = static_cast<int>(state.gore.reactionMode);
+        if (ImGui::Combo("Reaction Mode", &reactIdx, kReactions, 4)) {
+            state.gore.reactionMode = static_cast<EnemyReactionMode>(reactIdx);
+        }
+
+        // 3) Weapon selector (keys 1-4)
+        static const char* kWeapons[] = {
+            "1: 5.56 Carbine (Neat Holes)",
+            "2: SPAS-12 Buckshot",
+            "3: SPAS-12 Heavy Slug",
+            "4: Frag Grenade (LMB throws)"
+        };
+        int weapIdx = static_cast<int>(state.gore.weapon);
+        if (ImGui::Combo("Weapon (1-4)", &weapIdx, kWeapons, 4)) {
+            state.gore.weapon = static_cast<DemoWeaponKind>(weapIdx);
+        }
+
+        // 4) Granular Anatomy & Gore Tuning
+        if (ImGui::SliderFloat("Chunks / Gore", &state.gore.goreChunkIntensity, 0.0f, 1.0f, "%.2f")) {
+            out.goreConfigChanged = true;
+        }
+        if (ImGui::Checkbox("Mesh Cutout Holes", &state.gore.meshCutoutHoles)) out.goreConfigChanged = true;
         ImGui::SameLine();
-        if (ImGui::RadioButton("FLESH (Multi)", state.useFleshMode)) {
-            if (!state.useFleshMode) out.toggleProfile = true;
-        }
-        if (state.useFleshMode) {
-            ImGui::TextWrapped("FLESH: 4 layers (Chest Vest -> Skin -> Flesh -> Open-Fracture Bone -> Exposed Ribs -> Sever)");
-        } else {
-            ImGui::TextWrapped("SoF: 1-layer instant arcade dismemberment & point-blank gibs (no armor vest)");
-        }
+        if (ImGui::Checkbox("Exit Wounds", &state.gore.exitWounds)) out.goreConfigChanged = true;
+        if (ImGui::Checkbox("Dismemberment", &state.gore.allowDismemberment)) out.goreConfigChanged = true;
+        ImGui::SameLine();
+        if (ImGui::Checkbox("Overkill Gibs", &state.gore.allowGibbing)) out.goreConfigChanged = true;
+        if (ImGui::Checkbox("Chest Armor Vest", &state.gore.chestArmorVest)) out.armorToggleChanged = true;
+        ImGui::SameLine();
+        ImGui::Checkbox("Point-Blank Blast", &state.gore.pointBlankBlast);
 
         ImGui::Separator();
-        ImGui::Text("VIVID: %s | Anim: %s",
-                    state.realActorsActive ? "VividActors" : "Procedural",
-                    state.realMocapActive ? "CMU BVH" : "Procedural");
-        ImGui::TextDisabled("Weapon: %s", state.realWeaponModel ? "SPAS-12 PBR GLB" : "SPAS-12 Procedural");
+        ImGui::TextDisabled("VIVID: %s | Anim: %s | Gun: %s",
+                            state.realActorsActive ? "Skinned" : "Proc",
+                            state.realMocapActive ? "CMU BVH" : "Proc",
+                            state.realWeaponModel ? "GLB" : "Proc");
 
         static const char* kArchetypeLabels[] = {
             "Random VIVID Actor", "Luca (Operative)", "Omar (Mercenary)",
@@ -167,9 +240,9 @@ inline SpasHudOutput drawSpasDemoHud(render::ImGuiLayer& ui,
         if (ImGui::Combo("Character", &comboIdx, kArchetypeLabels, 7)) {
             state.selectedArchetype = comboIdx - 1;
         }
-        if (ImGui::Button("+ Spawn 1 Enemy (F5)", {142.0f, 0.0f})) out.spawnEnemy = true;
+        if (ImGui::Button("+ Spawn (F5)", {148.0f, 0.0f})) out.spawnEnemy = true;
         ImGui::SameLine();
-        if (ImGui::Button("Reset to 1 (F6)", {134.0f, 0.0f})) out.resetScene = true;
+        if (ImGui::Button("Reset 1 (F6)", {148.0f, 0.0f})) out.resetScene = true;
         if (ImGui::Button("Clear Pieces & Blood (F7)", {-1.0f, 0.0f})) out.clearGore = true;
 
         static const char* kBehaviors[] = {"Stand Still (Test)", "Patrol Yard", "Advance on Player"};
@@ -178,17 +251,14 @@ inline SpasHudOutput drawSpasDemoHud(render::ImGuiLayer& ui,
             state.enemyBehavior = static_cast<EnemyBehaviorMode>(behIdx);
         }
 
-        ImGui::Separator();
-        ImGui::Text("Weapon, Test & Atmosphere");
         ImGui::Checkbox("Infinite Ammo", &state.infiniteAmmo);
         ImGui::SameLine();
         ImGui::Checkbox("Hitboxes (H)", &state.showHitboxes);
         ImGui::Checkbox("Slow-Mo 0.25x (T)", &state.slowMo);
         ImGui::SameLine();
         if (ImGui::Button("Throw Grenade (G)")) out.throwGrenade = true;
-        ImGui::Checkbox("Point-Blank Shock Blast (<3.5m)", &state.pointBlankBlast);
 
-        static const char* kAtmospheres[] = {"Daylight Yard (SoF)", "Golden Dusk", "Night Floodlights"};
+        static const char* kAtmospheres[] = {"Daylight Yard", "Golden Dusk", "Night Floodlights"};
         int atmIdx = static_cast<int>(state.atmosphere);
         if (ImGui::Combo("Sky & Light", &atmIdx, kAtmospheres, 3)) {
             state.atmosphere = static_cast<YardAtmosphere>(atmIdx);
@@ -199,21 +269,19 @@ inline SpasHudOutput drawSpasDemoHud(render::ImGuiLayer& ui,
             if (ImGui::SliderFloat("Sound Vol", &vol, 0.0f, 1.0f, "%.2f")) {
                 state.audio->setMasterVolume(vol);
             }
-            bool muted = state.audio->muted();
-            if (ImGui::Checkbox("Mute Audio", &muted)) {
-                state.audio->setMuted(muted);
-            }
         }
 
         if (state.nearestEnemy && state.activeProfile) {
             const VividEnemyActor* target = state.nearestEnemy;
             ImGui::Separator();
-            ImGui::Text("Target: %s [%s%s]",
-                        target->archetypeName(),
-                        target->isObliterated() ? "OBLITERATED"
-                            : (target->isDead() ? "DEAD" : (target->isCrawling() ? "CRAWL" : "ALIVE")),
-                        (!target->isObliterated() && target->isDisarmed()) ? " DISARMED" : "");
-            ImGui::Text("Move:%d%% | GripL:%d%% | GripR:%d%%",
+            const char* stateTag = target->isObliterated() ? "OBLITERATED"
+                : (target->isDead() ? (target->isRagdollActive() ? "DEAD/RAGDOLL" : "DEAD")
+                    : (target->isRagdollActive() ? "RAGDOLL"
+                        : (target->isFallen() ? "DOWNED"
+                            : (target->isCrawling() ? "CRAWL" : "ALIVE"))));
+            ImGui::Text("Target: %s [%s]", target->archetypeName(), stateTag);
+            ImGui::Text("Wounds: %zu | Move:%d%% | Grip:%d%%/%d%%",
+                        target->woundPatchCount(),
                         target->locomotionMilli() / 10,
                         target->gripLMilli() / 10,
                         target->gripRMilli() / 10);
@@ -229,24 +297,9 @@ inline SpasHudOutput drawSpasDemoHud(render::ImGuiLayer& ui,
                     else if (zs.detached) { status = "SEVERED"; col = {0.95f, 0.42f, 0.22f, 1.0f}; }
                     else if (zs.fractured) { status = "FRACTURED"; col = {1.0f, 0.78f, 0.25f, 1.0f}; }
                     else if (zs.exposedLayerIndex > 0) { status = "EXPOSED"; col = {1.0f, 0.88f, 0.45f, 1.0f}; }
-                    const char* layerTag = "";
-                    if (state.useFleshMode && zs.isAlive() && zs.exposedLayerIndex < zdef.layers.size()) {
-                        switch (zdef.layers[zs.exposedLayerIndex].kind) {
-                            case AnatomyLayerKind::Armor: layerTag = "ARMOR"; break;
-                            case AnatomyLayerKind::Skin: layerTag = "SKIN"; break;
-                            case AnatomyLayerKind::Flesh: layerTag = "FLESH"; break;
-                            case AnatomyLayerKind::Bone: layerTag = "BONE"; break;
-                            case AnatomyLayerKind::Internal: layerTag = "ORGAN"; break;
-                            default: layerTag = "LAYER"; break;
-                        }
-                    }
                     int32_t curHp = 0;
                     for (int32_t v : zs.layerIntegrity) curHp += v;
-                    if (layerTag[0] != '\0') {
-                        ImGui::TextColored(col, "%-11s:%-8s [%-5s] (%d)", zdef.name.c_str(), status, layerTag, curHp);
-                    } else {
-                        ImGui::TextColored(col, "%-11s : %-9s (%d)", zdef.name.c_str(), status, curHp);
-                    }
+                    ImGui::TextColored(col, "%-11s : %-9s (%d)", zdef.name.c_str(), status, curHp);
                 }
             }
         }

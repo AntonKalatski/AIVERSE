@@ -26,6 +26,7 @@ struct SpasInputFrame {
     bool toggleHitboxes = false;
     bool togglePause = false;
     bool engageViewport = false;
+    int selectWeapon = -1; // 0=Carbine, 1=Buckshot, 2=Slug, 3=Grenade
 };
 
 class SpasInputController final {
@@ -123,6 +124,10 @@ public:
         frame.clearGore = triggered("clear_gore");
         frame.toggleSlowMo = triggered("toggle_slowmo");
         frame.toggleHitboxes = triggered("toggle_hitboxes");
+        if (triggered("weapon_1")) frame.selectWeapon = 0;
+        else if (triggered("weapon_2")) frame.selectWeapon = 1;
+        else if (triggered("weapon_3")) frame.selectWeapon = 2;
+        else if (triggered("weapon_4")) frame.selectWeapon = 3;
 
         if (!gameplayActive_) {
             if (swallowNextEngageFrame_) {
@@ -182,6 +187,10 @@ private:
         flow_.defineAction({"toggle_hitboxes", ValueType::Boolean, {}, {Trigger::pressed()}});
         flow_.defineAction({"toggle_pause", ValueType::Boolean, {}, {Trigger::pressed()}});
         flow_.defineAction({"engage_viewport", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"weapon_1", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"weapon_2", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"weapon_3", ValueType::Boolean, {}, {Trigger::pressed()}});
+        flow_.defineAction({"weapon_4", ValueType::Boolean, {}, {Trigger::pressed()}});
 
         MappingContext sysCtx;
         sysCtx.name = "fps.spas.system";
@@ -192,6 +201,10 @@ private:
         sysCtx.bind("clear_gore", {Device::Keyboard, int(Key::F7)});
         sysCtx.bind("toggle_slowmo", {Device::Keyboard, int(Key::T)});
         sysCtx.bind("toggle_hitboxes", {Device::Keyboard, int(Key::H)});
+        sysCtx.bind("weapon_1", {Device::Keyboard, int(Key::Num1)});
+        sysCtx.bind("weapon_2", {Device::Keyboard, int(Key::Num2)});
+        sysCtx.bind("weapon_3", {Device::Keyboard, int(Key::Num3)});
+        sysCtx.bind("weapon_4", {Device::Keyboard, int(Key::Num4)});
         flow_.registerContext(sysCtx);
         flow_.activateContext("fps.spas.system", 20);
 

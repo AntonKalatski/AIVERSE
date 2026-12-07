@@ -46,17 +46,18 @@ struct VividGoreSpawner final {
         for (int i = 0; i < count; ++i) {
             BloodParticle p;
             p.pos = origin;
-            p.vel = dir * (1.8f + float(rng.below(2600)) * 0.001f) + render::float3{
-                (float(rng.below(2001)) - 1000.0f) * 0.0022f,
-                0.7f + float(rng.below(2400)) * 0.0011f,
-                (float(rng.below(2001)) - 1000.0f) * 0.0022f
+            p.vel = dir * (1.6f + float(rng.below(2400)) * 0.001f) + render::float3{
+                (float(rng.below(2001)) - 1000.0f) * 0.0015f,
+                0.35f + float(rng.below(1500)) * 0.0009f,
+                (float(rng.below(2001)) - 1000.0f) * 0.0015f
             };
-            p.size = 0.014f + float(rng.below(18)) * 0.001f;
-            p.maxAge = 0.36f + float(rng.below(350)) * 0.001f;
+            // Fine realistic arterial spray droplets (4-10mm) instead of oversized confetti spheres.
+            p.size = 0.0045f + float(rng.below(60)) * 0.0001f;
+            p.maxAge = 0.22f + float(rng.below(240)) * 0.001f;
             particles.push_back(p);
         }
-        if (particles.size() > 640) {
-            particles.erase(particles.begin(), particles.begin() + static_cast<std::ptrdiff_t>(particles.size() - 640));
+        if (particles.size() > 480) {
+            particles.erase(particles.begin(), particles.begin() + static_cast<std::ptrdiff_t>(particles.size() - 480));
         }
     }
 
@@ -65,28 +66,28 @@ struct VividGoreSpawner final {
                                  Random& rng,
                                  std::size_t maxPiecesBudget = 280) {
         using namespace render;
-        const float3 chestW = bodyWorld.transformPoint({0.0f, 1.36f, 0.14f});
-        for (int k = 0; k < 5; ++k) {
+        const float3 chestW = bodyWorld.transformPoint({0.0f, 1.32f, 0.14f});
+        for (int k = 0; k < 4; ++k) {
             SeveredLimbPiece shard;
             shard.pieceKind = 2;
             shard.pos = chestW + float3{
-                (float(rng.below(201)) - 100.0f) * 0.0014f,
-                (float(rng.below(201)) - 100.0f) * 0.0014f,
-                0.05f
+                (float(rng.below(201)) - 100.0f) * 0.0012f,
+                (float(rng.below(181)) - 120.0f) * 0.0012f,
+                0.04f
             };
             shard.vel = bodyWorld.transformDir({
-                (float(rng.below(2001)) - 1000.0f) * 0.0032f,
-                1.2f + float(rng.below(1500)) * 0.0014f,
-                2.2f + float(rng.below(1800)) * 0.0014f
+                (float(rng.below(2001)) - 1000.0f) * 0.0028f,
+                0.25f + float(rng.below(750)) * 0.0010f,
+                1.6f + float(rng.below(1200)) * 0.0012f
             });
             shard.angVel = {
-                (float(rng.below(2001)) - 1000.0f) * 0.012f,
-                (float(rng.below(2001)) - 1000.0f) * 0.012f,
-                (float(rng.below(2001)) - 1000.0f) * 0.012f
+                (float(rng.below(2001)) - 1000.0f) * 0.011f,
+                (float(rng.below(2001)) - 1000.0f) * 0.011f,
+                (float(rng.below(2001)) - 1000.0f) * 0.011f
             };
-            shard.gibScale = {0.10f, 0.025f, 0.09f};
-            shard.restRadius = 0.028f;
-            shard.hitRadius = 0.10f;
+            shard.gibScale = {0.052f, 0.016f, 0.048f};
+            shard.restRadius = 0.018f;
+            shard.hitRadius = 0.07f;
             shard.gibVariant = k % 3;
             pushPiece(pieces, std::move(shard), maxPiecesBudget);
         }

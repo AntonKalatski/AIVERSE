@@ -8,4 +8,5 @@
 #include "AnatomyPersistence.h"
 #include "AnatomyPipeline.h"
 #include "AnatomyTypes.h"
+#include "AnatomyWoundAndSupport.h"
 #include "AnatomyWoundsBridge.h"

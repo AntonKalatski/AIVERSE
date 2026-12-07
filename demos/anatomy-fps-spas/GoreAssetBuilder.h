@@ -24,12 +24,18 @@ struct GoreAssetSet {
     std::unique_ptr<render::Model> stumpBoneModel;
     std::unique_ptr<render::Model> exposedRibsModel;
     std::unique_ptr<render::Model> bloodPoolModel;
+    std::unique_ptr<render::Model> bulletHoleModel;
+    std::unique_ptr<render::Model> exitWoundModel;
+    std::unique_ptr<render::Model> cavityPlugModel;
 
     void init(gfx::Device& device) {
         buildStumpFleshModel(device);
         buildStumpBoneModel(device);
         buildExposedRibsModel(device);
         buildBloodPoolModel(device);
+        buildBulletHoleModel(device, false);
+        buildBulletHoleModel(device, true);
+        buildCavityPlugModel(device);
         for (int v = 0; v < 3; ++v) {
             buildGibModel(device, v);
         }
@@ -49,6 +55,9 @@ struct GoreAssetSet {
         rel(stumpBoneModel);
         rel(exposedRibsModel);
         rel(bloodPoolModel);
+        rel(bulletHoleModel);
+        rel(exitWoundModel);
+        rel(cavityPlugModel);
     }
 
 private:
@@ -775,6 +784,216 @@ private:
         m->meshes[0].primitives.push_back(prim);
 
         bloodPoolModel = finalizeSingleNodeModel(device, std::move(m));
+    }
+
+    // Builds an anatomically crisp entry or exit bullet-wound decal patch in the XY plane (+Z normal),
+    // with recessed concave center shading, torn darkened rim, subtle soaked blood halo, and AlphaMode::Mask.
+    void buildBulletHoleModel(gfx::Device& device, bool isExit) {
+        using namespace render;
+        constexpr int kSize = 256;
+        auto m = std::make_unique<Model>();
+        m->path = isExit ? "gore/exit_wound" : "gore/bullet_hole";
+        m->batching.autoLod = false;
+        m->meshes.push_back({isExit ? "exit_wound" : "bullet_hole"});
+
+        Image albedo;
+        albedo.name = isExit ? "gore.exit.albedo" : "gore.hole.albedo";
+        albedo.width = kSize;
+        albedo.height = kSize;
+        albedo.repeat = false;
+        albedo.rgba.resize(static_cast<std::size_t>(kSize) * static_cast<std::size_t>(kSize) * 4u);
+
+        Image mr;
+        mr.name = isExit ? "gore.exit.mr" : "gore.hole.mr";
+        mr.width = kSize;
+        mr.height = kSize;
+        mr.repeat = false;
+        mr.rgba.resize(static_cast<std::size_t>(kSize) * static_cast<std::size_t>(kSize) * 4u);
+
+        std::vector<float> hMap(static_cast<std::size_t>(kSize) * static_cast<std::size_t>(kSize), 0.5f);
+        const uint32_t seed = isExit ? 911u : 613u;
+
+        for (int y = 0; y < kSize; ++y) {
+            const float ny = (float(y) / float(kSize - 1)) * 2.0f - 1.0f;
+            for (int x = 0; x < kSize; ++x) {
+                const float nx = (float(x) / float(kSize - 1)) * 2.0f - 1.0f;
+                const float dist = std::hypot(nx, ny);
+                const float ang = std::atan2(ny, nx);
+                const float n1 = fbmTile(nx * 0.5f + 0.5f, ny * 0.5f + 0.5f, 8, seed);
+                const float n2 = fbmTile(nx * 0.5f + 0.5f, ny * 0.5f + 0.5f, 16, seed + 41u);
+
+                // Neat round bullet hole for entry; slightly ragged stellate tear for exit.
+                const float jag = isExit
+                    ? (0.14f * std::sin(ang * 5.0f + 0.7f) + 0.10f * std::cos(ang * 7.0f - 1.1f) + (n1 - 0.5f) * 0.24f)
+                    : (0.04f * std::sin(ang * 4.0f + 0.3f) + (n1 - 0.5f) * 0.10f);
+                const float outerR = (isExit ? 0.78f : 0.72f) + jag;
+                const float coreR = (isExit ? 0.36f : 0.30f) + jag * 0.45f;
+                const float rimR = (isExit ? 0.56f : 0.46f) + jag * 0.65f;
+
+                const float coverage = std::clamp((outerR - dist) * 10.0f + 0.5f, 0.0f, 1.0f);
+                const float insideCore = std::clamp((coreR - dist) * 14.0f + 0.5f, 0.0f, 1.0f);
+                const float insideRim = std::clamp((rimR - dist) * 10.0f + 0.5f, 0.0f, 1.0f) * (1.0f - insideCore);
+                const float halo = std::clamp((outerR - dist) / std::max(0.08f, outerR - rimR), 0.0f, 1.0f);
+
+                // Deep almost-black arterial tunnel in the center, bruised crimson rim, damp blood stain edge.
+                float r = 0.26f * halo + 0.22f * insideRim - 0.18f * insideCore + (n2 - 0.5f) * 0.05f;
+                float g = 0.016f * halo + 0.014f * insideRim - 0.012f * insideCore;
+                float b = 0.018f * halo + 0.014f * insideRim - 0.012f * insideCore;
+                if (insideCore > 0.5f) {
+                    r = 0.025f + (1.0f - insideCore) * 0.06f;
+                    g = 0.004f;
+                    b = 0.005f;
+                }
+
+                // Concave crater heightmap so lighting highlights the torn lip and darkens the cavity.
+                const float craterH = 0.55f - 0.48f * insideCore + 0.16f * insideRim + (n2 - 0.5f) * 0.08f;
+                const std::size_t pIdx = static_cast<std::size_t>(y) * static_cast<std::size_t>(kSize) + static_cast<std::size_t>(x);
+                hMap[pIdx] = craterH;
+
+                const std::size_t idx = pIdx * 4u;
+                albedo.rgba[idx + 0] = static_cast<uint8_t>(std::clamp(r * 255.0f, 4.0f, 175.0f));
+                albedo.rgba[idx + 1] = static_cast<uint8_t>(std::clamp(g * 255.0f, 1.0f, 38.0f));
+                albedo.rgba[idx + 2] = static_cast<uint8_t>(std::clamp(b * 255.0f, 1.0f, 38.0f));
+                albedo.rgba[idx + 3] = static_cast<uint8_t>(std::clamp(coverage * 255.0f, 0.0f, 255.0f));
+
+                const float rough = std::clamp(0.18f + (1.0f - insideRim) * 0.16f + insideCore * 0.30f, 0.14f, 0.65f);
+                mr.rgba[idx + 0] = 255u;
+                mr.rgba[idx + 1] = static_cast<uint8_t>(rough * 255.0f);
+                mr.rgba[idx + 2] = 0u;
+                mr.rgba[idx + 3] = 255u;
+            }
+        }
+        Image norm = buildNormalFromHeight(isExit ? "gore.exit.normal" : "gore.hole.normal", hMap, kSize, 4.2f);
+        norm.repeat = false;
+
+        m->images.push_back(std::move(albedo));
+        m->images.push_back(std::move(norm));
+        m->images.push_back(std::move(mr));
+
+        Material mat;
+        mat.name = isExit ? "gore.exit_wound" : "gore.bullet_hole";
+        mat.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
+        mat.baseTex = 0;
+        mat.normalTex = 1;
+        mat.normalScale = 1.25f;
+        mat.mrTex = 2;
+        mat.roughness = 1.0f;
+        mat.metallic = 0.0f;
+        mat.alpha = AlphaMode::Mask;
+        mat.alphaCutoff = 0.45f;
+        mat.doubleSided = true;
+        mat.castShadow = false;
+        mat.receiveShadow = true;
+        m->materials.push_back(mat);
+
+        // Slightly cupped 3x3 grid patch in XY (+Z outward) so the center recedes naturally into the body.
+        constexpr int kN = 4;
+        for (int iy = 0; iy <= kN; ++iy) {
+            const float v = float(iy) / float(kN);
+            const float py = v * 2.0f - 1.0f;
+            for (int ix = 0; ix <= kN; ++ix) {
+                const float u = float(ix) / float(kN);
+                const float px = u * 2.0f - 1.0f;
+                const float r2 = std::min(1.0f, px * px + py * py);
+                const float pz = -0.22f * (1.0f - r2);
+                ModelVertex mv;
+                mv.pos = {px, py, pz};
+                mv.nrm = {0.0f, 0.0f, 1.0f};
+                mv.uv = {u, v};
+                mv.tangent = {1.0f, 0.0f, 0.0f, 1.0f};
+                mv.color = 0xffffffffu;
+                m->vertices.push_back(mv);
+            }
+        }
+        const int stride = kN + 1;
+        for (int iy = 0; iy < kN; ++iy) {
+            for (int ix = 0; ix < kN; ++ix) {
+                const uint32_t a = static_cast<uint32_t>(iy * stride + ix);
+                const uint32_t b = a + 1u;
+                const uint32_t c = a + static_cast<uint32_t>(stride);
+                const uint32_t d = c + 1u;
+                m->indices.push_back(a); m->indices.push_back(b); m->indices.push_back(d);
+                m->indices.push_back(a); m->indices.push_back(d); m->indices.push_back(c);
+            }
+        }
+        recomputeSmoothNormalsAndTangents(*m, 0, static_cast<uint32_t>(m->vertices.size()),
+                                          0, static_cast<uint32_t>(m->indices.size()));
+        Primitive prim;
+        prim.material = 0;
+        prim.firstVertex = 0;
+        prim.vertexCount = static_cast<uint32_t>(m->vertices.size());
+        prim.firstIndex = 0;
+        prim.indexCount = static_cast<uint32_t>(m->indices.size());
+        m->meshes[0].primitives.push_back(prim);
+
+        if (isExit) exitWoundModel = finalizeSingleNodeModel(device, std::move(m));
+        else bulletHoleModel = finalizeSingleNodeModel(device, std::move(m));
+    }
+
+    // Concave internal torn-tissue pocket seated INSIDE a cutout wound hole (+Z faces outward).
+    void buildCavityPlugModel(gfx::Device& device) {
+        using namespace render;
+        auto m = std::make_unique<Model>();
+        m->path = "gore/cavity_plug";
+        m->batching.autoLod = false;
+        m->meshes.push_back({"cavity_plug"});
+        int fleshMat = 0, boneMat = 0, marrowMat = 0;
+        addFleshAndBoneMaterials(*m, fleshMat, boneMat, marrowMat);
+
+        // Concave open bowl in XY extending into -Z (inside the body) so looking through a cutout
+        // reveals glistening torn muscle walls and dark recessed interior rather than a hollow shell.
+        constexpr int kRings = 6;
+        constexpr int kSegs = 16;
+        constexpr float kTwoPi = 6.283185307f;
+        const uint32_t firstV = static_cast<uint32_t>(m->vertices.size());
+        const uint32_t firstI = static_cast<uint32_t>(m->indices.size());
+        for (int r = 0; r <= kRings; ++r) {
+            const float t = float(r) / float(kRings); // 0 = rim (z=0), 1 = deep center (z=-1)
+            const float rad = std::cos(t * 1.5707963f);
+            const float z = -std::sin(t * 1.5707963f) * 1.15f;
+            for (int s = 0; s <= kSegs; ++s) {
+                const float uf = float(s) / float(kSegs);
+                const float ang = uf * kTwoPi;
+                const float bump = 1.0f + 0.14f * std::sin(ang * 3.0f + t * 5.0f) + 0.08f * std::cos(ang * 5.0f);
+                const float px = std::cos(ang) * rad * bump;
+                const float py = std::sin(ang) * rad * bump;
+                ModelVertex mv;
+                mv.pos = {px, py, z};
+                mv.nrm = normalize({-px, -py, 0.85f});
+                mv.uv = {uf * 2.0f, t * 2.0f};
+                mv.color = rgba(
+                    static_cast<uint8_t>(std::clamp(235.0f - t * 140.0f, 55.0f, 235.0f)),
+                    static_cast<uint8_t>(std::clamp(210.0f - t * 145.0f, 35.0f, 210.0f)),
+                    static_cast<uint8_t>(std::clamp(210.0f - t * 145.0f, 35.0f, 210.0f)),
+                    255u);
+                m->vertices.push_back(mv);
+            }
+        }
+        const int stride = kSegs + 1;
+        for (int r = 0; r < kRings; ++r) {
+            for (int s = 0; s < kSegs; ++s) {
+                const uint32_t a = firstV + static_cast<uint32_t>(r * stride + s);
+                const uint32_t b = a + static_cast<uint32_t>(stride);
+                const uint32_t c = b + 1u;
+                const uint32_t d = a + 1u;
+                // Winding faces inward/outward along +Z so viewer looking into the hole sees the cavity wall.
+                m->indices.push_back(a); m->indices.push_back(d); m->indices.push_back(b);
+                m->indices.push_back(d); m->indices.push_back(c); m->indices.push_back(b);
+            }
+        }
+        const uint32_t vCount = static_cast<uint32_t>(m->vertices.size()) - firstV;
+        const uint32_t iCount = static_cast<uint32_t>(m->indices.size()) - firstI;
+        recomputeSmoothNormalsAndTangents(*m, firstV, vCount, firstI, iCount);
+        m->materials[static_cast<std::size_t>(fleshMat)].doubleSided = true;
+        Primitive prim;
+        prim.material = fleshMat;
+        prim.firstVertex = firstV;
+        prim.vertexCount = vCount;
+        prim.firstIndex = firstI;
+        prim.indexCount = iCount;
+        m->meshes[0].primitives.push_back(prim);
+
+        cavityPlugModel = finalizeSingleNodeModel(device, std::move(m));
     }
 };
 

@@ -76,7 +76,7 @@ inline void io(Archive& a, AnatomyBodyComponent& c) {
 
 inline void io(Archive& a, AnatomyHitInput& h) {
     a(h.zoneId, h.damageType, h.amount, h.localPoint, h.direction,
-      h.cutNormal, h.impulseScaleMilli, h.traumaAmountMilli);
+      h.cutNormal, h.impulseScaleMilli, h.traumaAmountMilli, h.caliberRadiusMilli);
 }
 
 inline void io(Archive& a, AnatomyRepairCommand& r) {

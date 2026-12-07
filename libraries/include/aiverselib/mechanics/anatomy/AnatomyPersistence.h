@@ -12,6 +12,7 @@
 namespace aiverse::lib::mechanics {
 
 inline constexpr uint32_t kAnatomySaveVersion = 1;
+inline constexpr uint32_t kAnatomySaveVersionV2 = 2;
 inline constexpr std::size_t kAnatomyMaxSaveBytes = 512 * 1024;
 
 inline void io(Archive& a, AnatomyZoneState& z) {
@@ -23,9 +24,25 @@ inline void io(Archive& a, AnatomyActiveFragment& f) {
     a(f.fragmentId, f.rootZoneId, f.spawnTick, f.isGib);
 }
 
-inline void io(Archive& a, AnatomyBodyState& s) {
+inline void io(Archive& a, AnatomyWoundRecord& w) {
+    a(w.woundId, w.zoneId, w.spawnTick, w.kind, w.damageType, w.exposedKind,
+      w.localPoint, w.localNormal, w.exitLocalPoint, w.hasExit,
+      w.radiusMilli, w.depthMilli, w.severityMilli);
+}
+
+inline void ioV1(Archive& a, AnatomyBodyState& s) {
     a(s.profileId, s.profileVersion, s.lastTick, s.initialized, s.dead,
       s.nextFragmentId, s.rngState, s.rngInc, s.zones, s.activeFragments);
+    if (!a.writing()) {
+        s.nextWoundId = 1;
+        s.wounds.clear();
+    }
+}
+
+inline void io(Archive& a, AnatomyBodyState& s) {
+    a(s.profileId, s.profileVersion, s.lastTick, s.initialized, s.dead,
+      s.nextFragmentId, s.rngState, s.rngInc, s.zones, s.activeFragments,
+      s.nextWoundId, s.wounds);
 }
 
 inline uint16_t stateKind(const AnatomyBodyState&) noexcept {
@@ -34,13 +51,15 @@ inline uint16_t stateKind(const AnatomyBodyState&) noexcept {
 
 // Structural validity check (without profile); full semantic checks use AnatomyProfileValidator.
 inline bool valid(const AnatomyBodyState& s) noexcept {
-    if (s.profileId <= 0 || s.profileVersion == 0 || s.nextFragmentId == 0) {
+    if (s.profileId <= 0 || s.profileVersion == 0 ||
+        s.nextFragmentId == 0 || s.nextWoundId == 0) {
         return false;
     }
     if (s.zones.empty() || s.zones.size() > kAnatomyMaxZones) {
         return false;
     }
-    if (s.activeFragments.size() > kAnatomyMaxActiveFragments) {
+    if (s.activeFragments.size() > kAnatomyMaxActiveFragments ||
+        s.wounds.size() > kAnatomyMaxPersistentWounds) {
         return false;
     }
     for (const auto& [zoneId, zs] : s.zones) {
@@ -76,9 +95,16 @@ public:
         }
         std::string bytes;
         Archive archive(&bytes);
-        uint32_t version = kAnatomySaveVersion;
+        const bool needsV2 = profile.maxPersistentWounds > 0 ||
+                             !state.wounds.empty() || state.nextWoundId > 1;
+        uint32_t version = needsV2 ? kAnatomySaveVersionV2 : kAnatomySaveVersion;
         uint16_t kind = kAnatomyRecordKindBody;
-        archive(version, kind, state);
+        archive(version, kind);
+        if (needsV2) {
+            io(archive, state);
+        } else {
+            ioV1(archive, state);
+        }
         if (!archive.ok() || bytes.size() > kAnatomyMaxSaveBytes) {
             return {};
         }
@@ -95,11 +121,17 @@ public:
         uint32_t version = 0;
         uint16_t kind = 0;
         archive(version, kind);
-        if (!archive.ok() || version != kAnatomySaveVersion || kind != kAnatomyRecordKindBody) {
+        if (!archive.ok() ||
+            (version != kAnatomySaveVersion && version != kAnatomySaveVersionV2) ||
+            kind != kAnatomyRecordKindBody) {
             return false;
         }
         AnatomyBodyState copy;
-        archive(copy);
+        if (version == kAnatomySaveVersion) {
+            ioV1(archive, copy);
+        } else {
+            io(archive, copy);
+        }
         if (!archive.ok() || archive.remaining() != 0) {
             return false;
         }

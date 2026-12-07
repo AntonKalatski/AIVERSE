@@ -509,6 +509,49 @@ inline std::shared_ptr<VividModelBundle> loadRealVividActorBundle(
         bundle->modelFloorOffsetY = -model->boundsMin.y * bundle->modelScale;
         bundle->headNodeIndex = model->findNode("head");
 
+        // Enable per-vertex alpha cutout + blood tinting on Skin and Outfit materials
+        // (clean vertices have COLOR_0 = 0xFFFFFFFF -> fully opaque; wound vertices lower RGB/alpha).
+        for (auto& mat : model->materials) {
+            if (mat.name == "Skin" || mat.name == "Outfit" || mat.name == "Shoes") {
+                mat.alpha = AlphaMode::Mask;
+                mat.alphaCutoff = 0.5f;
+                mat.vertexColors = true;
+                mat.vertexOcclusion = false;
+                mat.doubleSided = true;
+            }
+        }
+
+        // Snapshot CPU vertices and mark Skin/Outfit vertices eligible for localized wound deformation/cutouts
+        // BEFORE uploadModel (which may release CPU vertex storage).
+        bundle->baseVertices = model->vertices;
+        for (auto& v : bundle->baseVertices) {
+            v.color = 0xffffffffu;
+        }
+        bundle->woundableVertexMask.assign(bundle->baseVertices.size(), 0u);
+        for (const auto& mesh : model->meshes) {
+            for (const auto& prim : mesh.primitives) {
+                if (prim.material < 0 || static_cast<std::size_t>(prim.material) >= model->materials.size()) {
+                    continue;
+                }
+                const std::string& mName = model->materials[static_cast<std::size_t>(prim.material)].name;
+                if (mName != "Skin" && mName != "Outfit" && mName != "Shoes") {
+                    continue;
+                }
+                if (prim.firstIndex + prim.indexCount <= model->indices.size()) {
+                    for (uint32_t i = 0; i < prim.indexCount; ++i) {
+                        const uint32_t vi = model->indices[prim.firstIndex + i];
+                        if (vi < bundle->woundableVertexMask.size()) {
+                            bundle->woundableVertexMask[vi] = 1u;
+                        }
+                    }
+                }
+            }
+        }
+        // Keep base vertex colors strictly white so clean actors look identical to authored VividActors.
+        for (auto& v : model->vertices) {
+            v.color = 0xffffffffu;
+        }
+
         if (!uploadModel(device, *model)) {
             return nullptr;
         }

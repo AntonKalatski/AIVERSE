@@ -21,6 +21,7 @@ inline constexpr std::size_t kAnatomyMaxLayersPerZone = 8;
 inline constexpr std::size_t kAnatomyMaxCapabilitySlots = 32;
 inline constexpr std::size_t kAnatomyMaxActiveFragments = 64;
 inline constexpr std::size_t kAnatomyMaxGibsPerSever = 8;
+inline constexpr std::size_t kAnatomyMaxPersistentWounds = 64;
 inline constexpr std::size_t kAnatomyDamageTypeCount = 11;
 inline constexpr int32_t kAnatomyMilliScale = 1000;
 inline constexpr int32_t kAnatomyMaxMultiplierMilli = 10000;
@@ -62,6 +63,48 @@ enum class AnatomyRepairKind : uint8_t {
     RepairArmor = 1,
     ReattachZone = 2
 };
+
+enum class AnatomyWoundKind : uint8_t {
+    BulletHole = 0,
+    ExitHole = 1,
+    Laceration = 2,
+    Cavity = 3,
+    FractureOpening = 4,
+    ArmorBreach = 5,
+    Burn = 6,
+    Acid = 7
+};
+
+enum class AnatomySupportRole : uint8_t {
+    None = 0,
+    Leg = 1,
+    Wheel = 2,
+    Wing = 3,
+    Thruster = 4,
+    Arm = 5
+};
+
+enum class AnatomyCollapseReason : uint8_t {
+    None = 0,
+    SupportLost = 1,
+    KnockdownImpulse = 2,
+    VitalFailure = 3
+};
+
+inline constexpr bool isValidWoundKind(AnatomyWoundKind kind) noexcept {
+    return static_cast<uint8_t>(kind) <= static_cast<uint8_t>(AnatomyWoundKind::Acid);
+}
+
+inline constexpr bool isValidSupportRole(AnatomySupportRole role) noexcept {
+    return static_cast<uint8_t>(role) <= static_cast<uint8_t>(AnatomySupportRole::Arm);
+}
+
+inline constexpr bool isLocomotionSupportRole(AnatomySupportRole role) noexcept {
+    return role == AnatomySupportRole::Leg ||
+           role == AnatomySupportRole::Wheel ||
+           role == AnatomySupportRole::Wing ||
+           role == AnatomySupportRole::Thruster;
+}
 
 inline constexpr std::size_t anatomyDamageTypeIndex(AnatomyDamageType type) noexcept {
     return static_cast<std::size_t>(type);
@@ -145,6 +188,9 @@ struct AnatomyZoneDef {
     int64_t cutWoundType = 0;
     int64_t fractureWoundType = 0;
     int64_t severWoundType = 0;
+
+    // Optional morphology-agnostic support role (Leg, Wheel, Wing, Thruster, Arm).
+    AnatomySupportRole supportRole = AnatomySupportRole::None;
 };
 
 struct AnatomyCapabilityRules {
@@ -157,6 +203,19 @@ struct AnatomyCapabilityRules {
     int32_t staggerTraumaThresholdMilli = 400;
 };
 
+struct AnatomyDamageConfig {
+    bool allowDismemberment = true;
+    bool allowGibbing = true;
+    bool allowExitWounds = true;
+    bool allowCavityWounds = true;
+    int32_t severThresholdScaleMilli = kAnatomyMilliScale; // >1000 requires overkill beyond 0 HP to sever
+    int32_t gibThresholdScaleMilli = kAnatomyMilliScale;   // >1000 makes overkill gibbing harder/rarer
+    int32_t woundRadiusScaleMilli = kAnatomyMilliScale;    // scales emitted wound hole/cavity radii
+    uint32_t maxGibChunksPerZone = 0;                      // 0 = use profile.maxGibsPerSever
+
+    bool operator==(const AnatomyDamageConfig&) const = default;
+};
+
 struct AnatomyProfileDef {
     int64_t id = 1;
     uint32_t version = 1;
@@ -164,6 +223,8 @@ struct AnatomyProfileDef {
     AnatomyCapabilityRules rules;
     uint32_t maxActiveFragments = 32;
     uint32_t maxGibsPerSever = 4;
+    uint32_t maxPersistentWounds = 0; // 0 = transient result wounds only (keeps v1 save format)
+    AnatomyDamageConfig damageConfig{};
 };
 
 struct AnatomyZoneState {
@@ -190,6 +251,24 @@ struct AnatomyActiveFragment {
     bool operator==(const AnatomyActiveFragment&) const = default;
 };
 
+struct AnatomyWoundRecord {
+    uint64_t woundId = 0;
+    int64_t zoneId = 0;
+    uint32_t spawnTick = 0;
+    AnatomyWoundKind kind = AnatomyWoundKind::BulletHole;
+    AnatomyDamageType damageType = AnatomyDamageType::Ballistic;
+    AnatomyLayerKind exposedKind = AnatomyLayerKind::Flesh;
+    Vec3 localPoint{};
+    Vec3 localNormal{Fixed{}, Fixed{}, 1_fx};
+    Vec3 exitLocalPoint{};
+    bool hasExit = false;
+    int32_t radiusMilli = 18;
+    int32_t depthMilli = 20;
+    int32_t severityMilli = 300;
+
+    bool operator==(const AnatomyWoundRecord&) const = default;
+};
+
 struct AnatomyBodyState {
     int64_t profileId = 0;
     uint32_t profileVersion = 0;
@@ -201,6 +280,8 @@ struct AnatomyBodyState {
     uint64_t rngInc = 0xda3e39cb94b95bdbull;
     std::map<int64_t, AnatomyZoneState> zones;
     std::vector<AnatomyActiveFragment> activeFragments;
+    uint64_t nextWoundId = 1;
+    std::vector<AnatomyWoundRecord> wounds;
 
     bool operator==(const AnatomyBodyState&) const = default;
 };
@@ -214,6 +295,7 @@ struct AnatomyHitInput {
     Vec3 cutNormal{Fixed{}, 1_fx, Fixed{}}; // Cutting-plane normal: must align across localBoneAxis for Slash cross-cut bonus.
     int32_t impulseScaleMilli = 1000;
     int32_t traumaAmountMilli = 0;
+    int32_t caliberRadiusMilli = 0; // Optional wound hole radius hint in mm (0 = infer from damageType & amount).
 };
 
 struct AnatomyRepairCommand {
@@ -263,6 +345,21 @@ struct AnatomyFragmentRetiredEvent {
     int64_t rootZoneId = 0;
 };
 
+struct AnatomySupportReport {
+    uint32_t totalSupportZones = 0;
+    uint32_t intactSupportZones = 0;
+    uint32_t fracturedSupportZones = 0;
+    uint32_t severedSupportZones = 0;
+    Vec3 balanceShiftMilli{};
+    int32_t limpFactorMilli = 0;
+    AnatomyCollapseReason collapseReason = AnatomyCollapseReason::None;
+    int64_t lastImpactZoneId = 0;
+    Vec3 lastImpactLocalPoint{};
+    Vec3 lastImpactDirection{};
+    int32_t lastImpactImpulseMilli = 0;
+    std::vector<int64_t> disabledSupportZoneIds;
+};
+
 struct AnatomyCapabilityReport {
     std::map<int32_t, int32_t> slotsMilli;
     bool crawling = false;
@@ -270,6 +367,7 @@ struct AnatomyCapabilityReport {
     bool staggered = false;
     bool fatal = false;
     std::vector<int32_t> disarmedSlots;
+    AnatomySupportReport support;
 };
 
 struct AnatomyStepResult {
@@ -284,6 +382,8 @@ struct AnatomyStepResult {
     std::vector<AnatomyFragmentRetiredEvent> retiredFragments;
     std::vector<int64_t> repairedZones;
     std::vector<int64_t> rejectedRepairs;
+    std::vector<AnatomyWoundRecord> wounds;
+    std::vector<uint64_t> retiredWoundIds;
 };
 
 } // namespace aiverse::lib::mechanics

@@ -1,13 +1,17 @@
 #pragma once
 // Native 3D enemy actor wrapping AIVERSE's canonical VIVID digital human pipeline:
-//   - Types/bundles/archetypes in VividEnemyTypes.h
+//   - Types/settings/archetypes in VividEnemyTypes.h
 //   - Skinned VividActors loader, 14-zone + 3x sub-chunk slicer & mocap in VividActorLoader.h
-//   - 20-bone combat/trauma pose evaluation in VividEnemyPose.h
-//   - Persistent severed limbs, character-matched chunks & blood in VividGoreSpawner.h
+//   - Localized vertex-cutout wound deformer & bone-anchored PBR patches in VividWoundDeformer.h
+//   - Biomechanical limp, directional flinch & pelvis-drop IK collapse in VividEnemyPose.h
+//   - Articulated Box3D physics ragdoll + blendPhysicalPose readback in VividRagdoll.h
+//   - Persistent severed limbs, character-matched chunks & fine arterial spray in VividGoreSpawner.h
 
 #include "VividActorLoader.h"
 #include "VividEnemyPose.h"
 #include "VividGoreSpawner.h"
+#include "VividRagdoll.h"
+#include "VividWoundDeformer.h"
 #include "engine/character/vivid/Face.h"
 #include "engine/character/vivid/HumanIdleFace.h"
 #include "engine/character/vivid/HumanPreviewAnimation.h"
@@ -18,6 +22,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -45,7 +50,6 @@ public:
         deathHeadRollSign_ = ((seed & 1u) == 0u) ? 1.0f : -1.0f;
         std::shared_ptr<VividModelBundle> bundle;
 
-        // 1) Try loading real skinned VividActors (CC0 MakeHuman pack) or custom --vivid-actor glTF/GLB.
         std::string actorPath;
         bool isVividActorsLib = false;
         if (!customActorFile.empty()) {
@@ -67,7 +71,6 @@ public:
             }
         }
 
-        // 2) Fallback: native procedural VIVID figure when no external VividActors pack is installed.
         if (!bundle) {
             const std::string procKey = "procedural#" + std::to_string(archetypeIndex_);
             if (auto it = bundleCache.find(procKey); it != bundleCache.end()) {
@@ -113,27 +116,40 @@ public:
         homePos_ = startPos;
         worldPos_ = startPos;
         yawRad_ = startYawRad;
-        resetAnatomy(profile, seed);
+        resetAnatomy(profile, seed, &device);
         evaluateLivePose(0.0f);
         return true;
     }
 
-    void resetAnatomy(const lib::mechanics::AnatomyProfileDef& profile, uint64_t seed) {
+    void shutdownGpu(gfx::Device& device) {
+        ragdoll_.deactivate();
+        woundDeformer_.shutdown(device);
+    }
+
+    void resetAnatomy(const lib::mechanics::AnatomyProfileDef& profile,
+                      uint64_t seed,
+                      gfx::Device* device = nullptr) {
         auto st = lib::mechanics::makeAnatomyBodyState(profile, seed);
         if (st) {
             anatomy_ = *st;
         }
         buildNodeZoneMapping(profile);
+        ragdoll_.deactivate();
+        woundDeformer_.reset(device, bundle_);
         stumps_.clear();
         crawling_ = false;
         dead_ = false;
         disarmed_ = false;
         fallState_ = EnemyFallState::Standing;
-        hopTimer_ = 0.0f;
-        hopSideSign_ = 1.0f;
-        fallProgress_ = 0.0f;
+        ragdollHandoverPending_ = false;
+        collapseProgress_ = 0.0f;
+        balanceShiftX_ = 1.0f;
+        limpFactor_ = 0.0f;
+        limpSideSign_ = 1.0f;
+        impactZoneId_ = 0;
+        impactLocalDir_ = {0.0f, 0.0f, -1.0f};
+        pendingImpactWorldImpulse_ = {};
         staggerTimer_ = 0.0f;
-        staggerSide_ = 0.0f;
         painTimer_ = 0.0f;
         bleedDripTimer_ = 0.0f;
         animTime_ = float(seed % 97) * 0.04f;
@@ -166,45 +182,24 @@ public:
         return false;
     }
 
-    float easedFallProgress() const noexcept {
-        const float t = std::clamp(fallProgress_, 0.0f, 1.0f);
-        if (t < 0.78f) {
-            const float u = t / 0.78f;
-            return u * u * (2.2f - 1.2f * u);
-        }
-        const float u = (t - 0.78f) / 0.22f;
-        return 1.0f - 0.025f * std::sin(u * 3.14159265f);
-    }
-
+    // Body anchor stays upright on the asphalt plane; all collapse, pelvis drop, IK knee-buckle,
+    // and Box3D ragdoll motion lives strictly inside the articulated skeleton bones!
     render::mat4 bodyFrameMatrix() const noexcept {
-        using namespace render;
-        float pitchAngle = 0.0f;
-        float rollAngle = 0.0f;
-        float offsetY = 0.0f;
-        computeBodyEulerAndOffset(pitchAngle, rollAngle, offsetY);
-        return mat4::translate({worldPos_.x, worldPos_.y + offsetY, worldPos_.z}) *
-               mat4::rotateY(yawRad_) *
-               mat4::rotateX(pitchAngle) *
-               mat4::rotateZ(rollAngle);
+        return render::mat4::translate(worldPos_) * render::mat4::rotateY(yawRad_);
     }
 
     render::mat4 inverseBodyFrameMatrix() const noexcept {
-        using namespace render;
-        float pitchAngle = 0.0f;
-        float rollAngle = 0.0f;
-        float offsetY = 0.0f;
-        computeBodyEulerAndOffset(pitchAngle, rollAngle, offsetY);
-        return mat4::rotateZ(-rollAngle) *
-               mat4::rotateX(-pitchAngle) *
-               mat4::rotateY(-yawRad_) *
-               mat4::translate({-worldPos_.x, -(worldPos_.y + offsetY), -worldPos_.z});
+        return render::mat4::rotateY(-yawRad_) *
+               render::mat4::translate({-worldPos_.x, -worldPos_.y, -worldPos_.z});
+    }
+
+    render::mat4 modelToBodyMatrix() const noexcept {
+        return render::mat4::translate({0.0f, bundle_->modelFloorOffsetY, 0.0f}) *
+               render::mat4::scale({bundle_->modelScale, bundle_->modelScale, bundle_->modelScale});
     }
 
     render::mat4 modelWorldMatrix() const noexcept {
-        using namespace render;
-        return bodyFrameMatrix() *
-               mat4::translate({0.0f, bundle_->modelFloorOffsetY, 0.0f}) *
-               mat4::scale({bundle_->modelScale, bundle_->modelScale, bundle_->modelScale});
+        return bodyFrameMatrix() * modelToBodyMatrix();
     }
 
     render::float3 worldPointFromBodyLocal(render::float3 localPt) const noexcept {
@@ -215,8 +210,7 @@ public:
         return inverseBodyFrameMatrix().transformPoint(worldPt);
     }
 
-    // Returns a copy of baseProfile whose zone CombatShapes follow the live animated bone pose
-    // (CMU BVH walk, stagger flinch, one-leg hop, and back collapse) in body-local space.
+    // Returns a copy of baseProfile whose zone CombatShapes follow live animated / IK / Ragdoll bones.
     lib::mechanics::AnatomyProfileDef buildAnimatedHitboxProfile(
         const lib::mechanics::AnatomyProfileDef& baseProfile) const {
         using namespace render;
@@ -225,9 +219,7 @@ public:
             return baseProfile;
         }
         const auto& model = *bundle_->asset.head;
-        const mat4 modelToBody =
-            mat4::translate({0.0f, bundle_->modelFloorOffsetY, 0.0f}) *
-            mat4::scale({bundle_->modelScale, bundle_->modelScale, bundle_->modelScale});
+        const mat4 modelToBody = modelToBodyMatrix();
         const mat4 bodyToModel = modelToBody.inverse();
 
         auto toFixedVec = [](float3 v) -> Vec3 {
@@ -240,13 +232,9 @@ public:
 
         AnatomyProfileDef posed = baseProfile;
         for (auto& [zoneId, zoneDef] : posed.zones) {
-            if (!zoneDef.hasLocalShape) {
-                continue;
-            }
+            if (!zoneDef.hasLocalShape) continue;
             const auto anchorIt = zoneToAnchorNode_.find(zoneId);
-            if (anchorIt == zoneToAnchorNode_.end()) {
-                continue;
-            }
+            if (anchorIt == zoneToAnchorNode_.end()) continue;
             const int anchor = anchorIt->second;
             if (anchor < 0 ||
                 static_cast<std::size_t>(anchor) >= nodeWorld_.size() ||
@@ -302,6 +290,8 @@ public:
 
     OutcomeSummary applyAnatomyOutcome(const lib::mechanics::AnatomyProfileDef& profile,
                                        const lib::mechanics::AnatomyStepResult& result,
+                                       const DemoGoreSettings& goreSettings,
+                                       VividRagdollWorld* ragWorld,
                                        std::vector<SeveredLimbPiece>& pieces,
                                        std::vector<BloodParticle>& particles,
                                        std::vector<BloodPool>& bloodPools,
@@ -316,6 +306,7 @@ public:
         evaluateLivePose(0.0f);
         const mat4 bodyWorld = bodyFrameMatrix();
         const mat4 modelWorld = modelWorldMatrix();
+        const mat4 bodyToModel = modelToBodyMatrix().inverse();
 
         const bool armorStillIntact = hasIntactChestArmor(profile);
         if (hadChestArmor_ && !armorStillIntact) {
@@ -330,11 +321,31 @@ public:
         if (result.capabilities.crawling) crawling_ = true;
         if (!result.capabilities.disarmedSlots.empty()) disarmed_ = true;
 
-        if (result.capabilities.staggered || result.capabilities.knockedDown || !result.surfaceCues.empty()) {
-            staggerTimer_ = std::max(staggerTimer_, result.capabilities.staggered ? 0.36f : 0.24f);
-            if (!result.surfaceCues.empty()) {
-                staggerSide_ = std::clamp(float(result.surfaceCues.front().localPoint.x.toDouble()) * 3.2f, -1.0f, 1.0f);
+        // Read morphology-agnostic support, limp, balance shift & directional impact telemetry.
+        const auto& sup = result.capabilities.support;
+        limpFactor_ = std::clamp(float(sup.limpFactorMilli) / 1000.0f, 0.0f, 1.0f);
+        if (std::abs(sup.balanceShiftMilli.x.toDouble()) > 10.0) {
+            balanceShiftX_ = sup.balanceShiftMilli.x.toDouble() >= 0.0 ? 1.0f : -1.0f;
+            limpSideSign_ = balanceShiftX_;
+        }
+        if (sup.lastImpactZoneId > 0) {
+            impactZoneId_ = sup.lastImpactZoneId;
+            impactLocalDir_ = normalize({
+                float(sup.lastImpactDirection.x.toDouble()),
+                float(sup.lastImpactDirection.y.toDouble()),
+                float(sup.lastImpactDirection.z.toDouble())
+            });
+            if (length(impactLocalDir_) < 1e-4f) {
+                impactLocalDir_ = {0.0f, 0.0f, -1.0f};
             }
+        }
+
+        const float3 worldImpactDir = normalize(bodyWorld.transformDir(impactLocalDir_));
+        const float impulseMag = std::clamp(float(sup.lastImpactImpulseMilli) * 0.018f, 6.0f, 38.0f);
+        const float3 worldImpulse = worldImpactDir * impulseMag + float3{0.0f, 2.0f, 0.0f};
+
+        if (result.capabilities.staggered || result.capabilities.knockedDown || !result.surfaceCues.empty()) {
+            staggerTimer_ = std::max(staggerTimer_, result.capabilities.staggered ? 0.34f : 0.22f);
         }
         if (!result.surfaceCues.empty() || !result.fractures.empty() || !result.severedFragments.empty()) {
             painTimer_ = 0.95f;
@@ -346,26 +357,65 @@ public:
         const bool lostRightLeg =
             (anatomy_.zones.contains(13) && !anatomy_.zones.at(13).isAlive()) ||
             (anatomy_.zones.contains(14) && !anatomy_.zones.at(14).isAlive());
+        const bool needsCollapse =
+            result.fatal || anatomy_.dead ||
+            sup.collapseReason != AnatomyCollapseReason::None ||
+            lostLeftLeg || lostRightLeg;
 
         if (result.fatal || anatomy_.dead) {
             if (!dead_) {
                 summary.becameFatal = true;
-                fallState_ = EnemyFallState::FallenOnBack;
-                stanceLock_.reset();
-                const float3 torsoSpot = bodyWorld.transformPoint({0.0f, 1.0f, -0.5f});
-                VividGoreSpawner::spawnBloodPool(bloodPools, {torsoSpot.x, 0.018f, torsoSpot.z}, 0.50f, visualRng);
+                const float3 hipSpot = bodyWorld.transformPoint({0.0f, 0.8f, 0.0f});
+                VividGoreSpawner::spawnBloodPool(bloodPools, {hipSpot.x, 0.018f, hipSpot.z}, 0.42f, visualRng);
             }
             dead_ = true;
-        } else if (lostLeftLeg && lostRightLeg) {
-            fallState_ = EnemyFallState::FallenOnBack;
+            ragdoll_.setAliveMuscleTone(false);
+        }
+
+        // Remove wound patches & physics joints for any detached zones.
+        for (int64_t hiddenId : result.hiddenZoneIds) {
+            woundDeformer_.removePatchesForZone(hiddenId);
+            ragdoll_.detachZone(hiddenId);
+        }
+
+        // Apply neat localized wounds/cutout holes/exit wounds for every surviving struck zone.
+        for (const auto& w : result.wounds) {
+            const auto stIt = anatomy_.zones.find(w.zoneId);
+            if (stIt == anatomy_.zones.end() || !stIt->second.isAlive()) {
+                continue;
+            }
+            int anchorNode = -1;
+            if (const auto aIt = zoneToAnchorNode_.find(w.zoneId); aIt != zoneToAnchorNode_.end()) {
+                anchorNode = aIt->second;
+            }
+            woundDeformer_.applyWound(
+                *bundle_, w, anchorNode, bodyToModel, nodeWorld_,
+                goreSettings.meshCutoutHoles, goreSettings.exitWounds);
+        }
+
+        // Transition into the selected reaction mode (Hybrid IK->Ragdoll / Pure IK / Full Ragdoll / Clips).
+        if (ragdoll_.active()) {
+            ragdoll_.applyImpactImpulse(impactZoneId_, worldImpulse);
+        } else if (needsCollapse && fallState_ == EnemyFallState::Standing) {
             stanceLock_.reset();
-            crawling_ = true;
-        } else if ((lostLeftLeg || lostRightLeg) && fallState_ == EnemyFallState::Standing) {
-            fallState_ = EnemyFallState::HoppingGrabStump;
-            stanceLock_.reset();
-            hopTimer_ = 0.0f;
-            hopSideSign_ = lostLeftLeg ? 1.0f : -1.0f;
-            crawling_ = true;
+            if (lostLeftLeg || lostRightLeg) {
+                crawling_ = true;
+            }
+            const bool immediateRagdoll =
+                (goreSettings.reactionMode == EnemyReactionMode::FullBox3DRagdoll) ||
+                (goreSettings.reactionMode == EnemyReactionMode::HybridIkRagdoll && dead_);
+            if (immediateRagdoll && ragWorld && bundle_ && bundle_->asset.head &&
+                ragdoll_.activate(*ragWorld, *bundle_->asset.head, rig_, anatomy_,
+                                  modelWorld, facePose_, !dead_,
+                                  worldImpactDir * 1.15f, impactZoneId_, worldImpulse)) {
+                fallState_ = EnemyFallState::RagdollActive;
+                ragdollHandoverPending_ = false;
+            } else {
+                fallState_ = EnemyFallState::CollapsingIK;
+                collapseProgress_ = 0.0f;
+                ragdollHandoverPending_ = (goreSettings.reactionMode == EnemyReactionMode::HybridIkRagdoll);
+                pendingImpactWorldImpulse_ = worldImpulse;
+            }
         }
 
         updateDamageMaterials(profile);
@@ -387,11 +437,12 @@ public:
             if (const auto zIt = zoneToAnchorNode_.find(stump.detachedZoneId); zIt != zoneToAnchorNode_.end()) {
                 anchorNode = zIt->second;
             }
-            float stumpRad = 0.064f;
+            float stumpRad = 0.048f;
             if (const auto nIt = zoneToName_.find(stump.detachedZoneId); nIt != zoneToName_.end()) {
-                if (nIt->second == "head") stumpRad = 0.072f;
-                else if (nIt->second.find("thigh") != std::string::npos) stumpRad = 0.088f;
-                else if (nIt->second.find("hand") != std::string::npos) stumpRad = 0.044f;
+                if (nIt->second == "head") stumpRad = 0.056f;
+                else if (nIt->second.find("thigh") != std::string::npos) stumpRad = 0.068f;
+                else if (nIt->second.find("calf") != std::string::npos) stumpRad = 0.046f;
+                else if (nIt->second.find("hand") != std::string::npos) stumpRad = 0.032f;
             }
             stumps_.push_back({
                 stump.parentZoneId,
@@ -400,9 +451,16 @@ public:
                 {float(stump.localPoint.x.toDouble()),
                  float(stump.localPoint.y.toDouble()),
                  float(stump.localPoint.z.toDouble())},
+                {float(stump.axis.x.toDouble()),
+                 float(stump.axis.y.toDouble()),
+                 float(stump.axis.z.toDouble())},
                 stumpRad
             });
         }
+
+        // Deduplicate per-zone gibs so AnatomyPipeline's N gib fragments NEVER multiply chunk counts by N!
+        std::set<int64_t> gibbedZonesHandled;
+        const float goreIntensity = std::clamp(goreSettings.goreChunkIntensity, 0.0f, 1.0f);
 
         for (const auto& frag : result.severedFragments) {
             const float3 hitWorld = toWorldPt(frag.localOrigin);
@@ -410,14 +468,11 @@ public:
 
             float3 rawVel = toWorldVec(frag.linearImpulse);
             const float rawSpeed = length(rawVel);
-            const float maxSpeed = frag.isGib ? 7.4f : 5.2f;
-            const float minSpeed = frag.isGib ? 2.2f : 1.5f;
-            if (rawSpeed > maxSpeed) {
-                rawVel = rawVel * (maxSpeed / rawSpeed);
-            } else if (rawSpeed > 1e-4f && rawSpeed < minSpeed) {
-                rawVel = rawVel * (minSpeed / rawSpeed);
-            }
-            rawVel.y = std::clamp(rawVel.y + (frag.isGib ? 1.8f : 1.1f), 0.7f, 4.4f);
+            const float maxSpeed = frag.isGib ? 5.8f : 4.2f;
+            const float minSpeed = frag.isGib ? 1.8f : 1.2f;
+            if (rawSpeed > maxSpeed) rawVel = rawVel * (maxSpeed / rawSpeed);
+            else if (rawSpeed > 1e-4f && rawSpeed < minSpeed) rawVel = rawVel * (minSpeed / rawSpeed);
+            rawVel.y = std::clamp(rawVel.y + (frag.isGib ? 1.3f : 0.8f), 0.45f, 3.2f);
 
             if (!frag.isGib) {
                 summary.anyCleanSever = true;
@@ -425,26 +480,40 @@ public:
                     bundle_, frag, zoneToNodes_, zoneToName_, zoneToAnchorNode_,
                     facePose_, nodeMaterials_, pose_, modelWorld, hitWorld, rawVel,
                     pieces, visualRng, maxPiecesBudget);
-                VividGoreSpawner::spawnExtraMeatChunks(hitWorld, rawVel, 3, pieces, visualRng, maxPiecesBudget);
-                VividGoreSpawner::spawnBloodBurst(hitWorld, normalize(rawVel), 26, particles, visualRng);
-                VividGoreSpawner::spawnBloodPool(bloodPools, {hitWorld.x, 0.018f, hitWorld.z}, 0.40f, visualRng);
+                // Realistic Tactical default (<=0.35): ZERO extra meat chunks on clean limb sever!
+                if (goreIntensity > 0.35f) {
+                    const int extraMeat = goreIntensity > 0.75f ? 2 : 1;
+                    VividGoreSpawner::spawnExtraMeatChunks(
+                        hitWorld, rawVel, extraMeat, pieces, visualRng, maxPiecesBudget);
+                }
+                VividGoreSpawner::spawnBloodBurst(
+                    hitWorld, normalize(rawVel), 14 + int(10.0f * goreIntensity), particles, visualRng);
+                VividGoreSpawner::spawnBloodPool(bloodPools, {hitWorld.x, 0.018f, hitWorld.z}, 0.34f, visualRng);
             } else {
                 summary.anyGib = true;
-                const bool isTorsoZone = frag.rootZoneId >= 1 && frag.rootZoneId <= 3;
+                if (!gibbedZonesHandled.insert(frag.rootZoneId).second) {
+                    continue;
+                }
+                const int texturedLimit = std::clamp(
+                    static_cast<int>(std::round(1.0f + 2.0f * goreIntensity)), 1, 3);
                 VividGoreSpawner::spawnTexturedGibSubChunks(
                     bundle_, frag, zoneToAnchorNode_, facePose_, pose_, modelWorld,
-                    hitWorld, rawVel, isTorsoZone ? 4 : 3, pieces, visualRng, maxPiecesBudget);
-                VividGoreSpawner::spawnExtraMeatChunks(
-                    hitWorld, rawVel, isTorsoZone ? 4 : 2, pieces, visualRng, maxPiecesBudget);
+                    hitWorld, rawVel, texturedLimit, pieces, visualRng, maxPiecesBudget);
+                if (goreIntensity > 0.45f) {
+                    const int meatChunks = std::clamp(
+                        static_cast<int>(std::round(2.5f * goreIntensity)), 1, 3);
+                    VividGoreSpawner::spawnExtraMeatChunks(
+                        hitWorld, rawVel, meatChunks, pieces, visualRng, maxPiecesBudget);
+                }
                 VividGoreSpawner::spawnBloodBurst(
-                    hitWorld, normalize(rawVel), isTorsoZone ? 28 : 18, particles, visualRng);
-                VividGoreSpawner::spawnBloodPool(
-                    bloodPools, {hitWorld.x, 0.018f, hitWorld.z}, isTorsoZone ? 0.56f : 0.44f, visualRng);
+                    hitWorld, normalize(rawVel), 16 + int(14.0f * goreIntensity), particles, visualRng);
+                VividGoreSpawner::spawnBloodPool(bloodPools, {hitWorld.x, 0.018f, hitWorld.z}, 0.46f, visualRng);
             }
         }
 
         bool sawAnyCue = false;
         bool allArmor = true;
+        int sprayBudget = 0;
         for (const auto& cue : result.surfaceCues) {
             sawAnyCue = true;
             const float3 hitWorld = toWorldPt(cue.localPoint);
@@ -452,7 +521,10 @@ public:
             summary.mainImpactWorld = hitWorld;
             if (cue.exposedKind != AnatomyLayerKind::Armor) {
                 allArmor = false;
-                VividGoreSpawner::spawnBloodBurst(hitWorld, hitNorm, 8, particles, visualRng);
+                if (sprayBudget < 16) {
+                    VividGoreSpawner::spawnBloodBurst(hitWorld, hitNorm, 5, particles, visualRng);
+                    sprayBudget += 5;
+                }
             }
         }
         summary.hitArmorOnly = sawAnyCue && allArmor && !summary.anyFracture &&
@@ -496,6 +568,8 @@ public:
     void update(float dt,
                 const render::float3& playerPos,
                 EnemyBehaviorMode behavior,
+                EnemyReactionMode reactionMode,
+                VividRagdollWorld* ragWorld,
                 SlideFn&& slideOnYard,
                 std::vector<BloodPool>& bloodPools,
                 Random& visualRng) {
@@ -503,23 +577,40 @@ public:
         staggerTimer_ = std::max(0.0f, staggerTimer_ - dt);
         painTimer_ = std::max(0.0f, painTimer_ - dt);
 
-        if (fallState_ == EnemyFallState::HoppingGrabStump) {
-            hopTimer_ += dt;
-            const render::float3 sideDir{std::cos(yawRad_), 0.0f, -std::sin(yawRad_)};
-            worldPos_ += sideDir * (hopSideSign_ * 0.42f * dt);
-            worldPos_ = slideOnYard(worldPos_, 0.45f);
-            if (hopTimer_ >= 0.70f) {
-                fallState_ = EnemyFallState::FallenOnBack;
-                VividGoreSpawner::spawnBloodPool(bloodPools, {worldPos_.x, 0.018f, worldPos_.z}, 0.44f, visualRng);
+        if (fallState_ == EnemyFallState::CollapsingIK) {
+            collapseProgress_ = std::min(1.0f, collapseProgress_ + dt * 1.72f);
+            // In Hybrid mode, hand over seamlessly from live biomechanical knee-buckle into Box3D Ragdoll!
+            if (reactionMode == EnemyReactionMode::HybridIkRagdoll &&
+                ragdollHandoverPending_ && collapseProgress_ >= 0.36f &&
+                ragWorld && bundle_ && bundle_->asset.head) {
+                ragdollHandoverPending_ = false;
+                const render::mat4 bodyW = bodyFrameMatrix();
+                const render::float3 sideW = bodyW.transformDir({balanceShiftX_ * 0.65f, -1.45f, impactLocalDir_.z * 0.55f});
+                if (ragdoll_.activate(*ragWorld, *bundle_->asset.head, rig_, anatomy_,
+                                      modelWorldMatrix(), facePose_, !dead_,
+                                      sideW, impactZoneId_, pendingImpactWorldImpulse_ * 0.45f)) {
+                    fallState_ = EnemyFallState::RagdollActive;
+                }
+            } else if (collapseProgress_ >= 1.0f) {
+                fallState_ = EnemyFallState::Downed;
+                const render::float3 hipSpot = bodyFrameMatrix().transformPoint({balanceShiftX_ * 0.16f, 0.02f, 0.0f});
+                VividGoreSpawner::spawnBloodPool(bloodPools, {hipSpot.x, 0.018f, hipSpot.z}, 0.36f, visualRng);
             }
-        } else if (fallState_ == EnemyFallState::FallenOnBack) {
-            fallProgress_ = std::min(1.0f, fallProgress_ + dt * 2.6f);
+        } else if (fallState_ == EnemyFallState::RagdollActive && ragdoll_.active()) {
+            // Keep audio/distance anchor loosely tracking ragdoll pelvis without perturbing modelWorld.
+            if (reactionMode == EnemyReactionMode::BiomechanicalIK ||
+                reactionMode == EnemyReactionMode::ClipsOnly) {
+                ragdoll_.deactivate();
+                fallState_ = EnemyFallState::Downed;
+                collapseProgress_ = 1.0f;
+            }
         }
 
         movingRatio_ = 0.0f;
         advancingMode_ = false;
         if (!dead_ && fallState_ == EnemyFallState::Standing) {
             const float speedFactor = static_cast<float>(lastLocomotionMilli_) / 1000.0f;
+            const float limpSlowdown = 1.0f - limpFactor_ * 0.42f;
             const float naturalWalkSpeed = (bundle_ && bundle_->hasMocapWalk && bundle_->mocapWalk.speed > 0.1f)
                 ? std::clamp(bundle_->mocapWalk.speed * bundle_->modelScale, 0.85f, 1.85f)
                 : 1.15f;
@@ -541,8 +632,8 @@ public:
                     steerYawToward(toPlayer.x, toPlayer.z, 6.5f);
                 }
             } else if (behavior == EnemyBehaviorMode::PatrolYard && staggerTimer_ <= 0.0f) {
-                const float moveSpeed = naturalWalkSpeed * std::max(0.35f, speedFactor);
-                patrolPhase_ += dt * 0.55f;
+                const float moveSpeed = naturalWalkSpeed * std::max(0.32f, speedFactor * limpSlowdown);
+                patrolPhase_ += dt * 0.55f * limpSlowdown;
                 const render::float3 target{
                     homePos_.x + std::sin(patrolPhase_) * 3.4f,
                     0.0f,
@@ -555,7 +646,7 @@ public:
                     worldPos_.x += (delta.x / d) * moveSpeed * dt;
                     worldPos_.z += (delta.z / d) * moveSpeed * dt;
                     worldPos_ = slideOnYard(worldPos_, 0.45f);
-                    walkTime_ += dt * std::max(0.45f, speedFactor);
+                    walkTime_ += dt * std::max(0.42f, speedFactor * limpSlowdown);
                     movingRatio_ = 1.0f;
                 }
             } else if (behavior == EnemyBehaviorMode::AdvanceToPlayer) {
@@ -566,11 +657,11 @@ public:
                     steerYawToward(toPlayer.x, toPlayer.z, 6.5f);
                 }
                 if (dist > 2.4f && staggerTimer_ <= 0.0f) {
-                    const float moveSpeed = naturalAdvanceSpeed * std::max(0.35f, speedFactor);
+                    const float moveSpeed = naturalAdvanceSpeed * std::max(0.32f, speedFactor * limpSlowdown);
                     worldPos_.x += (toPlayer.x / dist) * moveSpeed * dt;
                     worldPos_.z += (toPlayer.z / dist) * moveSpeed * dt;
                     worldPos_ = slideOnYard(worldPos_, 0.45f);
-                    walkTime_ += dt * std::max(0.50f, speedFactor);
+                    walkTime_ += dt * std::max(0.45f, speedFactor * limpSlowdown);
                     movingRatio_ = 1.0f;
                 }
             }
@@ -582,22 +673,26 @@ public:
             stanceLock_.reset();
         }
 
-        if (!dead_ && fallState_ == EnemyFallState::FallenOnBack) {
+        if (!dead_ && (fallState_ == EnemyFallState::Downed || fallState_ == EnemyFallState::RagdollActive)) {
             bleedDripTimer_ += dt;
-            if (bleedDripTimer_ >= 1.6f) {
+            if (bleedDripTimer_ >= 2.2f) {
                 bleedDripTimer_ = 0.0f;
-                const render::float3 hipW = worldPointFromBodyLocal({0.0f, 0.85f, 0.0f});
-                VividGoreSpawner::spawnBloodPool(bloodPools, {hipW.x, 0.018f, hipW.z}, 0.36f, visualRng);
+                const render::float3 pW = ragdoll_.active()
+                    ? ragdoll_.pelvisWorldPos(worldPos_)
+                    : worldPointFromBodyLocal({0.0f, 0.2f, 0.0f});
+                VividGoreSpawner::spawnBloodPool(bloodPools, {pW.x, 0.018f, pW.z}, 0.30f, visualRng);
             }
         }
 
         evaluateLivePose(dt);
     }
 
-    void draw(render::Renderer3D& renderer,
+    void draw(gfx::Device& device,
+              render::Renderer3D& renderer,
               const lib::mechanics::AnatomyProfileDef& profile,
               const EnemyOverlayMeshes& overlays) {
         using namespace render;
+        woundDeformer_.tickRetirement(device);
         if (!bundle_ || !bundle_->asset.head || isObliterated()) {
             return;
         }
@@ -629,6 +724,7 @@ public:
             bodyDraw.materials = &bundle_->materials;
             bodyDraw.nodeMaterial = &nodeMaterials_;
             bodyDraw.nodeMask = &liveNodeMask_;
+            woundDeformer_.attachToModelDraw(device, *bundle_->asset.head, bodyDraw);
             renderer.drawModel(bodyDraw);
         } else {
             drawNodeWorld_ = facePose_;
@@ -666,6 +762,7 @@ public:
             }
         }
 
+        woundDeformer_.drawWoundPatches(renderer, *bundle_, anatomy_, facePose_, worldTransform, overlays);
         drawWoundOverlays(renderer, profile, overlays, worldTransform);
     }
 
@@ -673,9 +770,7 @@ public:
                       const lib::mechanics::AnatomyProfileDef& profile) const {
         using namespace render;
         using namespace lib::mechanics;
-        if (isObliterated()) {
-            return;
-        }
+        if (isObliterated()) return;
         const mat4 bodyWorld = bodyFrameMatrix();
         auto drawCircle = [&](float3 center, float3 uAxis, float3 vAxis, float radius, uint32_t col) {
             constexpr int kSegs = 16;
@@ -734,6 +829,8 @@ public:
     lib::mechanics::AnatomyBodyState& anatomyState() noexcept { return anatomy_; }
     const lib::mechanics::AnatomyBodyState& anatomyState() const noexcept { return anatomy_; }
     bool isDead() const noexcept { return dead_; }
+    bool isRagdollActive() const noexcept { return ragdoll_.active(); }
+    std::size_t woundPatchCount() const noexcept { return woundDeformer_.patchCount(); }
     bool isObliterated() const noexcept {
         if (anatomy_.zones.empty()) return false;
         for (const auto& [zid, zs] : anatomy_.zones) {
@@ -748,7 +845,9 @@ public:
     int32_t locomotionMilli() const noexcept { return lastLocomotionMilli_; }
     int32_t gripLMilli() const noexcept { return lastGripLMilli_; }
     int32_t gripRMilli() const noexcept { return lastGripRMilli_; }
-    render::float3 worldPos() const noexcept { return worldPos_; }
+    render::float3 worldPos() const noexcept {
+        return ragdoll_.active() ? ragdoll_.pelvisWorldPos(worldPos_) : worldPos_;
+    }
     bool isSkinnedActor() const noexcept { return bundle_ && bundle_->isSkinnedActor; }
     bool hasMocapWalk() const noexcept { return bundle_ && bundle_->hasMocapWalk; }
     const VividModelBundle* modelBundle() const noexcept { return bundle_.get(); }
@@ -762,28 +861,14 @@ public:
     }
 
 private:
-    void computeBodyEulerAndOffset(float& pitchAngle, float& rollAngle, float& offsetY) const noexcept {
-        pitchAngle = 0.0f;
-        rollAngle = 0.0f;
-        offsetY = 0.0f;
-        if (fallState_ == EnemyFallState::HoppingGrabStump) {
-            const float u = std::clamp(hopTimer_ / 0.70f, 0.0f, 1.0f);
-            offsetY = std::abs(std::sin(u * 6.2831853f * 1.5f)) * 0.14f * (1.0f - u * 0.45f);
-            pitchAngle = -0.14f * u + 0.12f * std::sin(u * 9.0f);
-            rollAngle = hopSideSign_ * (0.26f * u + 0.10f * std::sin(u * 11.0f));
-        } else if (fallState_ == EnemyFallState::FallenOnBack) {
-            const float ef = easedFallProgress();
-            pitchAngle = -ef * 1.53f;
-            offsetY = ef * 0.14f;
-        }
-        if (staggerTimer_ > 0.0f && fallState_ == EnemyFallState::Standing) {
-            const float k = std::clamp(staggerTimer_ / 0.36f, 0.0f, 1.0f);
-            pitchAngle -= k * 0.18f;
-        }
-    }
-
     void updateDamageMaterials(const lib::mechanics::AnatomyProfileDef& profile) {
         using namespace lib::mechanics;
+        // For skinned VividActors, localized blood halos and cutout cavities live inside
+        // VividWoundDeformer so clothing and skin textures NEVER turn into a solid red plastic doll.
+        if (bundle_->isSkinnedActor) {
+            std::fill(nodeMaterials_.begin(), nodeMaterials_.end(), -1);
+            return;
+        }
         for (const auto& [zoneId, zs] : anatomy_.zones) {
             int matIdx = -1;
             const auto defIt = profile.zones.find(zoneId);
@@ -791,28 +876,13 @@ private:
                                        !defIt->second.layers.empty() &&
                                        defIt->second.layers[0].kind == AnatomyLayerKind::Armor;
             const uint8_t fleshStartIdx = hasArmorFirst ? 2u : 1u;
-            if (bundle_->isSkinnedActor) {
-                if (zs.fractured && zoneId != 4) {
-                    matIdx = bundle_->boneMaterialIndex;
-                }
-                if (const auto rIt = bundle_->zoneRenderNodes.find(zoneId);
-                    rIt != bundle_->zoneRenderNodes.end()) {
-                    for (int nodeIdx : rIt->second) {
-                        if (nodeIdx >= 0 && nodeIdx != bundle_->portraitNodeIndex &&
-                            static_cast<std::size_t>(nodeIdx) < nodeMaterials_.size()) {
-                            nodeMaterials_[static_cast<std::size_t>(nodeIdx)] = matIdx;
-                        }
-                    }
-                }
-            } else {
-                const auto nodesIt = zoneToNodes_.find(zoneId);
-                if (nodesIt == zoneToNodes_.end()) continue;
-                if (zs.fractured) matIdx = bundle_->boneMaterialIndex;
-                else if (zs.exposedLayerIndex >= fleshStartIdx) matIdx = bundle_->fleshMaterialIndex;
-                for (int nodeIdx : nodesIt->second) {
-                    if (nodeIdx >= 0 && static_cast<std::size_t>(nodeIdx) < nodeMaterials_.size()) {
-                        nodeMaterials_[static_cast<std::size_t>(nodeIdx)] = matIdx;
-                    }
+            const auto nodesIt = zoneToNodes_.find(zoneId);
+            if (nodesIt == zoneToNodes_.end()) continue;
+            if (zs.fractured) matIdx = bundle_->boneMaterialIndex;
+            else if (zs.exposedLayerIndex >= fleshStartIdx) matIdx = bundle_->fleshMaterialIndex;
+            for (int nodeIdx : nodesIt->second) {
+                if (nodeIdx >= 0 && static_cast<std::size_t>(nodeIdx) < nodeMaterials_.size()) {
+                    nodeMaterials_[static_cast<std::size_t>(nodeIdx)] = matIdx;
                 }
             }
         }
@@ -825,70 +895,47 @@ private:
         using namespace render;
         const mat4 bodyFrame = bodyFrameMatrix();
 
+        // Anchor the tactical chest vest to live spine_03 bone so it follows IK collapse & ragdoll!
         if (overlays.armorVest && hasIntactChestArmor(profile)) {
-            renderer.drawMesh(*overlays.armorVest, bodyFrame * mat4::translate({0.0f, 1.33f, 0.0f}),
-                              {1.0f, 1.0f, 1.0f, 1.0f}, 0, 0.48f, 0.0f);
-        }
-
-        if (overlays.exposedRibsModel) {
-            const auto stChest = anatomy_.zones.find(3);
-            if (stChest != anatomy_.zones.end() && stChest->second.isAlive()) {
-                const bool chestExposed = stChest->second.fractured ||
-                                          (!hasIntactChestArmor(profile) && stChest->second.exposedLayerIndex >= 2);
-                if (chestExposed) {
-                    ModelDraw md;
-                    md.model = overlays.exposedRibsModel;
-                    md.world = bodyFrame * mat4::translate({0.0f, 1.35f, 0.095f});
-                    renderer.drawModel(md);
-                }
+            mat4 vestWorld = bodyFrame * mat4::translate({0.0f, 1.33f, 0.0f});
+            if (bundle_ && bundle_->asset.head &&
+                rig_.spine03 >= 0 &&
+                static_cast<std::size_t>(rig_.spine03) < facePose_.size() &&
+                static_cast<std::size_t>(rig_.spine03) < bundle_->asset.head->bindWorld.size()) {
+                const mat4 modelToBody = modelToBodyMatrix();
+                const mat4 skinDelta =
+                    bodyFrame * modelToBody * facePose_[static_cast<std::size_t>(rig_.spine03)] *
+                    bundle_->asset.head->bindWorld[static_cast<std::size_t>(rig_.spine03)].inverse() *
+                    modelToBody.inverse();
+                vestWorld = skinDelta * mat4::translate({0.0f, 1.33f, 0.0f});
             }
+            renderer.drawMesh(*overlays.armorVest, vestWorld, {1.0f, 1.0f, 1.0f, 1.0f}, 0, 0.48f, 0.0f);
         }
 
+        // Draw compact, bone-oriented anatomical stump caps ONLY for actually severed limbs.
         if (overlays.stumpFleshModel && overlays.stumpBoneModel) {
-            for (const auto& [zoneId, zs] : anatomy_.zones) {
-                if (!zs.isAlive() || !zs.fractured || zoneId <= 3) continue;
-                const auto defIt = profile.zones.find(zoneId);
-                if (defIt == profile.zones.end() || !defIt->second.hasLocalShape) continue;
-                const auto& sh = defIt->second.localShape;
-                const float3 midLocal = (sh.kind == lib::mechanics::ShapeKind::Capsule)
-                    ? float3{float((sh.a.x + sh.b.x).toDouble()) * 0.5f,
-                             float((sh.a.y + sh.b.y).toDouble()) * 0.5f,
-                             float((sh.a.z + sh.b.z).toDouble()) * 0.5f}
-                    : float3{float(sh.a.x.toDouble()), float(sh.a.y.toDouble()), float(sh.a.z.toDouble())};
-                const float3 wPos = bodyFrame.transformPoint(midLocal + float3{0.0f, 0.0f, 0.06f});
-
-                ModelDraw woundDraw;
-                woundDraw.model = overlays.stumpFleshModel;
-                woundDraw.world = mat4::translate(wPos) * mat4::scale({0.052f, 0.052f, 0.052f});
-                renderer.drawModel(woundDraw);
-
-                ModelDraw shardDraw;
-                shardDraw.model = overlays.stumpBoneModel;
-                shardDraw.world = mat4::translate(wPos) * mat4::rotateY(yawRad_) *
-                                  mat4::rotateX(0.95f) * mat4::scale({0.026f, 0.115f, 0.026f});
-                renderer.drawModel(shardDraw);
-            }
-
             for (const auto& stump : stumps_) {
                 const auto parentIt = anatomy_.zones.find(stump.parentZoneId);
                 if (parentIt == anatomy_.zones.end() || !parentIt->second.isAlive()) continue;
-                const float3 stumpWorldPos = (stump.anchorNodeIdx >= 0 &&
-                                              static_cast<std::size_t>(stump.anchorNodeIdx) < facePose_.size())
-                    ? (worldTransform * facePose_[static_cast<std::size_t>(stump.anchorNodeIdx)]).transformPoint({0, 0, 0})
-                    : bodyFrame.transformPoint(stump.fallbackLocalOffset);
+
+                mat4 stumpBasis = mat4::translate(bodyFrame.transformPoint(stump.fallbackLocalOffset)) *
+                                  mat4::rotateY(yawRad_);
+                if (stump.anchorNodeIdx >= 0 &&
+                    static_cast<std::size_t>(stump.anchorNodeIdx) < facePose_.size()) {
+                    const mat4 boneW = worldTransform * facePose_[static_cast<std::size_t>(stump.anchorNodeIdx)];
+                    stumpBasis = vivid::humanRigidMatrix(boneW);
+                }
 
                 ModelDraw fleshDraw;
                 fleshDraw.model = overlays.stumpFleshModel;
-                fleshDraw.world = mat4::translate(stumpWorldPos) *
-                                  mat4::rotateY(yawRad_ + float(stump.detachedZoneId) * 0.7f) *
-                                  mat4::scale({stump.radius, stump.radius * 0.88f, stump.radius});
+                fleshDraw.world = stumpBasis *
+                                  mat4::scale({stump.radius, stump.radius * 0.72f, stump.radius});
                 renderer.drawModel(fleshDraw);
 
                 ModelDraw boneDraw;
                 boneDraw.model = overlays.stumpBoneModel;
-                boneDraw.world = mat4::translate(stumpWorldPos) * mat4::rotateY(yawRad_) *
-                                 mat4::rotateX(fallState_ == EnemyFallState::FallenOnBack ? -1.45f : 0.0f) *
-                                 mat4::scale({stump.radius * 0.36f, stump.radius * 1.45f, stump.radius * 0.36f});
+                boneDraw.world = stumpBasis *
+                                 mat4::scale({stump.radius * 0.30f, stump.radius * 1.05f, stump.radius * 0.30f});
                 renderer.drawModel(boneDraw);
             }
         }
@@ -929,24 +976,44 @@ private:
             }
         }
 
-        const VividPoseState poseSt{
-            fallState_, dead_, animTime_, hopTimer_, hopSideSign_,
-            easedFallProgress(), staggerTimer_, staggerSide_, deathHeadRollSign_
-        };
-        VividEnemyPose::applyCombatTraumaPose(model, rig_, poseSt, pose_);
+        const bool lostLeftLeg =
+            (anatomy_.zones.contains(11) && !anatomy_.zones.at(11).isAlive()) ||
+            (anatomy_.zones.contains(12) && !anatomy_.zones.at(12).isAlive());
+        const bool lostRightLeg =
+            (anatomy_.zones.contains(13) && !anatomy_.zones.at(13).isAlive()) ||
+            (anatomy_.zones.contains(14) && !anatomy_.zones.at(14).isAlive());
+        const bool lostLeftArm =
+            (anatomy_.zones.contains(5) && !anatomy_.zones.at(5).isAlive()) ||
+            (anatomy_.zones.contains(6) && !anatomy_.zones.at(6).isAlive());
+        const bool lostRightArm =
+            (anatomy_.zones.contains(8) && !anatomy_.zones.at(8).isAlive()) ||
+            (anatomy_.zones.contains(9) && !anatomy_.zones.at(9).isAlive());
+
+        if (ragdoll_.active()) {
+            ragdoll_.syncToPose(dt, model, modelWorldMatrix(), pose_);
+        } else {
+            const VividPoseState poseSt{
+                fallState_, dead_, animTime_, walkTime_, locoBlend_,
+                collapseProgress_, balanceShiftX_,
+                impactLocalDir_.x, impactLocalDir_.z, impactZoneId_,
+                staggerTimer_, limpFactor_, limpSideSign_,
+                lostLeftLeg, lostRightLeg, lostLeftArm, lostRightArm,
+                bundle_->modelScale, deathHeadRollSign_
+            };
+            VividEnemyPose::applyCombatTraumaPose(model, rig_, poseSt, pose_);
+        }
+
         worldMatrices(model, pose_, nodeWorld_);
 
         (void)vivid::humanIdleFace(face_, animTime_, idleFaceCfg_);
         if ((painTimer_ > 0.0f || fallState_ != EnemyFallState::Standing) && !dead_) {
-            const float k = fallState_ == EnemyFallState::HoppingGrabStump
-                ? 1.0f
-                : std::clamp(std::max(painTimer_ / 0.95f, 0.52f), 0.0f, 1.0f);
-            face_.setEmotion(vivid::Emotion::Surprise, 0.85f * k);
-            face_.set(vivid::Layer::Tracking, vivid::Channel::JawOpen, 0.72f * k);
+            const float k = std::clamp(std::max(painTimer_ / 0.95f, 0.45f), 0.0f, 1.0f);
+            face_.setEmotion(vivid::Emotion::Surprise, 0.72f * k);
+            face_.set(vivid::Layer::Tracking, vivid::Channel::JawOpen, 0.52f * k);
         } else if (dead_) {
             face_.set(vivid::Layer::Tracking, vivid::Channel::EyeBlinkLeft, 1.0f);
             face_.set(vivid::Layer::Tracking, vivid::Channel::EyeBlinkRight, 1.0f);
-            face_.set(vivid::Layer::Tracking, vivid::Channel::JawOpen, 0.16f);
+            face_.set(vivid::Layer::Tracking, vivid::Channel::JawOpen, 0.14f);
         }
         if (dt <= 0.0f || dt > 0.5f) face_.snap();
         else face_.advance(dt);
@@ -968,16 +1035,12 @@ private:
         zoneToNodes_.clear();
         zoneToName_.clear();
         zoneToAnchorNode_.clear();
-        if (!bundle_ || !bundle_->asset.head) {
-            return;
-        }
+        if (!bundle_ || !bundle_->asset.head) return;
         const auto& nodes = bundle_->asset.head->nodes;
         std::map<std::string, int64_t> nameToZone;
         for (const auto& [zoneId, def] : profile.zones) {
             zoneToName_[zoneId] = def.name;
-            if (!def.name.empty()) {
-                nameToZone[def.name] = zoneId;
-            }
+            if (!def.name.empty()) nameToZone[def.name] = zoneId;
         }
         auto findZone = [&](const char* semantic) -> int64_t {
             const auto it = nameToZone.find(semantic);
@@ -1038,6 +1101,8 @@ private:
     std::vector<int> nodeMaterials_;
     std::vector<uint8_t> liveNodeMask_;
     VividRigHandles rig_;
+    VividWoundDeformer woundDeformer_;
+    VividRagdollInstance ragdoll_;
 
     vivid::FaceController face_{0.05f};
     vivid::HumanIdleFaceSettings idleFaceCfg_{};
@@ -1059,11 +1124,15 @@ private:
     bool advancingMode_ = false;
     float patrolPhase_ = 0.0f;
     EnemyFallState fallState_ = EnemyFallState::Standing;
-    float hopTimer_ = 0.0f;
-    float hopSideSign_ = 1.0f;
-    float fallProgress_ = 0.0f;
+    bool ragdollHandoverPending_ = false;
+    float collapseProgress_ = 0.0f;
+    float balanceShiftX_ = 1.0f;
+    float limpFactor_ = 0.0f;
+    float limpSideSign_ = 1.0f;
+    int64_t impactZoneId_ = 0;
+    render::float3 impactLocalDir_{0.0f, 0.0f, -1.0f};
+    render::float3 pendingImpactWorldImpulse_{};
     float staggerTimer_ = 0.0f;
-    float staggerSide_ = 0.0f;
     float painTimer_ = 0.0f;
     float bleedDripTimer_ = 0.0f;
     float deathHeadRollSign_ = 1.0f;

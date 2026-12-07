@@ -1144,6 +1144,212 @@ void testPostMortemHitsAndVitalRepairRecovery() {
     }
 }
 
+void testPersistentWoundsExitHolesAndV2Persistence() {
+    auto profile = buildTestFleshProfile();
+    profile.maxPersistentWounds = 3;
+    profile.damageConfig.allowExitWounds = true;
+    profile.damageConfig.allowCavityWounds = true;
+    profile.damageConfig.allowDismemberment = false;
+    profile.damageConfig.allowGibbing = false;
+
+    auto state = *makeAnatomyBodyState(profile, 404);
+
+    // 1) Neat 5.56mm ballistic hit to upperarm_l -> BulletHole + exit wound.
+    AnatomyHitInput h1{3, AnatomyDamageType::Ballistic, 180,
+                       {policyMilli(240), policyMilli(1300), policyMilli(220)},
+                       {Fixed{}, Fixed{}, -1_fx}};
+    h1.caliberRadiusMilli = 11;
+    const auto r1 = stepAnatomy(profile, state, 1, std::span<const AnatomyHitInput>(&h1, 1));
+    AIVERSE_TEST_CHECK(r1.has_value());
+    AIVERSE_TEST_CHECK(r1->wounds.size() == 1);
+    AIVERSE_TEST_CHECK(r1->wounds[0].kind == AnatomyWoundKind::BulletHole);
+    AIVERSE_TEST_CHECK(r1->wounds[0].hasExit);
+    AIVERSE_TEST_CHECK(r1->wounds[0].exitLocalPoint.z < h1.localPoint.z);
+    AIVERSE_TEST_CHECK(state.wounds.size() == 1);
+
+    // 2) Heavy slug hit to torso -> Cavity wound after armor/flesh penetration.
+    AnatomyHitInput h2{1, AnatomyDamageType::Ballistic, 520,
+                       {Fixed{}, policyMilli(1300), policyMilli(120)},
+                       {Fixed{}, Fixed{}, -1_fx}};
+    h2.caliberRadiusMilli = 28;
+    const auto r2 = stepAnatomy(profile, state, 2, std::span<const AnatomyHitInput>(&h2, 1));
+    AIVERSE_TEST_CHECK(r2.has_value() && r2->wounds.size() == 1);
+    AIVERSE_TEST_CHECK(r2->wounds[0].kind == AnatomyWoundKind::Cavity);
+    AIVERSE_TEST_CHECK(r2->wounds[0].radiusMilli >= 28);
+
+    // 3) Fill beyond maxPersistentWounds=3 -> FIFO retirement of wound #1.
+    const auto r3 = stepAnatomy(profile, state, 3, std::span<const AnatomyHitInput>(&h1, 1));
+    const auto r4 = stepAnatomy(profile, state, 4, std::span<const AnatomyHitInput>(&h1, 1));
+    AIVERSE_TEST_CHECK(r3.has_value() && r4.has_value());
+    AIVERSE_TEST_CHECK(state.wounds.size() == 3);
+    AIVERSE_TEST_CHECK(r4->retiredWoundIds.size() == 1 && r4->retiredWoundIds[0] == 1);
+
+    // 4) V2 persistence round-trip preserves persistent wounds and rejects truncated payload.
+    const std::string bytesV2 = saveAnatomy(profile, state);
+    AIVERSE_TEST_CHECK(!bytesV2.empty());
+    AnatomyBodyState restored;
+    AIVERSE_TEST_CHECK(loadAnatomy(profile, bytesV2, restored));
+    AIVERSE_TEST_CHECK(restored == state);
+    AIVERSE_TEST_CHECK(restored.wounds.size() == 3);
+    AIVERSE_TEST_CHECK(!loadAnatomy(profile, bytesV2.substr(0, bytesV2.size() - 2), restored));
+}
+
+void testDamageConfigRealismOverridesAndJsonSchema() {
+    // Verify JSON schema parses maxPersistentWounds, damageConfig, and supportRole cleanly.
+    const std::string jsonText = R"({
+        "id": 7701,
+        "version": 1,
+        "maxActiveFragments": 16,
+        "maxGibsPerSever": 6,
+        "maxPersistentWounds": 24,
+        "damageConfig": {
+            "allowDismemberment": true,
+            "allowGibbing": false,
+            "allowExitWounds": true,
+            "allowCavityWounds": true,
+            "severThresholdScaleMilli": 1600,
+            "gibThresholdScaleMilli": 2000,
+            "woundRadiusScaleMilli": 900,
+            "maxGibChunksPerZone": 2
+        },
+        "zones": [
+            {
+                "id": 1, "parentId": 0, "name": "torso", "vital": true,
+                "severable": false, "gibable": true, "gibOverkillMultiplierMilli": 500,
+                "shape": {"kind": "box", "aMilli": [0, 1200, 0], "halfMilli": [180, 200, 120]},
+                "layers": [{"id": 1, "kind": "bone", "maxIntegrity": 500}]
+            },
+            {
+                "id": 2, "parentId": 1, "name": "leg_l", "severable": true, "gibable": true,
+                "supportRole": "leg",
+                "shape": {"kind": "capsule", "aMilli": [120, 900, 0], "bMilli": [120, 100, 0], "radiusMilli": 80},
+                "layers": [{"id": 1, "kind": "bone", "maxIntegrity": 400}]
+            }
+        ]
+    })";
+    const auto prof = AnatomyJsonReader::parseText(jsonText);
+    AIVERSE_TEST_CHECK(prof.maxPersistentWounds == 24);
+    AIVERSE_TEST_CHECK(!prof.damageConfig.allowGibbing);
+    AIVERSE_TEST_CHECK(prof.damageConfig.severThresholdScaleMilli == 1600);
+    AIVERSE_TEST_CHECK(prof.damageConfig.maxGibChunksPerZone == 2);
+    AIVERSE_TEST_CHECK(prof.zones.at(2).supportRole == AnatomySupportRole::Leg);
+
+    // 1) Reaching 0 HP with small overkill does NOT sever leg_l when severThresholdScaleMilli == 1600
+    //    (requires 60% of 400 = 240 overkill), leaving the zone fractured with a wound instead.
+    auto st = *makeAnatomyBodyState(prof, 7701);
+    const AnatomyHitInput moderate{2, AnatomyDamageType::Ballistic, 450,
+                                   {policyMilli(120), policyMilli(500), Fixed{}},
+                                   {Fixed{}, Fixed{}, -1_fx}};
+    const auto rMod = stepAnatomy(prof, st, 1, std::span<const AnatomyHitInput>(&moderate, 1));
+    AIVERSE_TEST_CHECK(rMod.has_value());
+    AIVERSE_TEST_CHECK(st.zones.at(2).isAlive());
+    AIVERSE_TEST_CHECK(st.zones.at(2).fractured);
+    AIVERSE_TEST_CHECK(rMod->severedFragments.empty());
+
+    // 2) Heavy point-blank shot (>= 240 overkill) cleanly severs leg_l and clears its wounds.
+    const AnatomyHitInput heavy{2, AnatomyDamageType::Ballistic, 700,
+                                {policyMilli(120), policyMilli(500), Fixed{}},
+                                {Fixed{}, Fixed{}, -1_fx}};
+    const auto rHeavy = stepAnatomy(prof, st, 2, std::span<const AnatomyHitInput>(&heavy, 1));
+    AIVERSE_TEST_CHECK(rHeavy.has_value());
+    AIVERSE_TEST_CHECK(!st.zones.at(2).isAlive());
+    AIVERSE_TEST_CHECK(rHeavy->severedFragments.size() == 1 && !rHeavy->severedFragments[0].isGib);
+    AIVERSE_TEST_CHECK(st.wounds.empty());
+
+    // 3) allowGibbing == false blocks torso gib even under massive explosive overkill.
+    const AnatomyHitInput nuke{1, AnatomyDamageType::Explosive, 5000, {}, {Fixed{}, Fixed{}, -1_fx}};
+    const auto rNuke = stepAnatomy(prof, st, 3, std::span<const AnatomyHitInput>(&nuke, 1));
+    AIVERSE_TEST_CHECK(rNuke.has_value() && rNuke->fatal && st.dead);
+    AIVERSE_TEST_CHECK(!st.zones.at(1).gibbed);
+
+    // 4) Enabling gibbing with maxGibChunksPerZone == 2 emits strictly 2 gib fragments (not 6).
+    auto gibProf = prof;
+    gibProf.damageConfig.allowGibbing = true;
+    gibProf.damageConfig.gibThresholdScaleMilli = 1000;
+    auto st2 = *makeAnatomyBodyState(gibProf, 7702);
+    const auto rGib = stepAnatomy(gibProf, st2, 1, std::span<const AnatomyHitInput>(&nuke, 1));
+    AIVERSE_TEST_CHECK(rGib.has_value() && st2.zones.at(1).gibbed);
+    std::size_t gibEvents = 0;
+    for (const auto& f : rGib->severedFragments) {
+        if (f.isGib) ++gibEvents;
+    }
+    AIVERSE_TEST_CHECK(gibEvents == 2);
+}
+
+void testMorphologyAgnosticSupportTelemetry(const std::string& presetsDir) {
+    // 1) 6-legged spider: losing 1 right leg shifts balance right & adds limp, does NOT collapse;
+    //    losing 4 legs triggers SupportLost collapse!
+    AnatomyCapabilityRules spiderRules;
+    spiderRules.crawlSlotId = 1;
+    spiderRules.crawlThresholdMilli = 400;
+    AnatomyProfileBuilder sb;
+    sb.withId(8801, 1).withCapabilityRules(spiderRules);
+    AnatomyZoneDef thorax;
+    thorax.id = 1;
+    thorax.parentId = 0;
+    thorax.name = "thorax";
+    thorax.vital = true;
+    thorax.severable = false;
+    thorax.layers = {AnatomyLayerFactory::makeSingleZone(1, 800)};
+    sb.addZone(thorax);
+
+    const int32_t legX[6] = { 450,  500,  450, -450, -500, -450};
+    const int32_t legZ[6] = { 350,    0, -350,  350,    0, -350};
+    for (int i = 0; i < 6; ++i) {
+        AnatomyZoneDef leg;
+        leg.id = 10 + i;
+        leg.parentId = 1;
+        leg.name = "spider_leg_" + std::to_string(i);
+        leg.supportRole = AnatomySupportRole::Leg;
+        leg.severable = true;
+        leg.hasLocalShape = true;
+        leg.localShape = {ShapeKind::Capsule,
+                          {policyMilli(legX[i]), policyMilli(300), policyMilli(legZ[i])},
+                          {policyMilli(legX[i]), Fixed{}, policyMilli(legZ[i])},
+                          {}, policyMilli(50), Fixed{}};
+        leg.layers = {AnatomyLayerFactory::makeSingleZone(1, 150)};
+        leg.capabilities = {{1, 166, 80, 0}};
+        sb.addZone(leg);
+    }
+    const auto spider = *sb.build();
+    auto spiderSt = *makeAnatomyBodyState(spider, 8801);
+
+    // Lose one right-side leg (id 14, x = -500).
+    const AnatomyHitInput cutRightLeg{14, AnatomyDamageType::Ballistic, 220, {}, {1_fx, Fixed{}, Fixed{}}};
+    const auto rs1 = stepAnatomy(spider, spiderSt, 1, std::span<const AnatomyHitInput>(&cutRightLeg, 1));
+    AIVERSE_TEST_CHECK(rs1.has_value());
+    AIVERSE_TEST_CHECK(rs1->capabilities.support.totalSupportZones == 6);
+    AIVERSE_TEST_CHECK(rs1->capabilities.support.intactSupportZones == 5);
+    AIVERSE_TEST_CHECK(rs1->capabilities.support.severedSupportZones == 1);
+    AIVERSE_TEST_CHECK(rs1->capabilities.support.balanceShiftMilli.x < Fixed{});
+    AIVERSE_TEST_CHECK(rs1->capabilities.support.limpFactorMilli > 0);
+    AIVERSE_TEST_CHECK(rs1->capabilities.support.collapseReason == AnatomyCollapseReason::None);
+    AIVERSE_TEST_CHECK(!rs1->capabilities.crawling);
+
+    // Lose 3 more legs (total 4 severed) -> support lost!
+    const AnatomyHitInput cutMore[3] = {
+        {13, AnatomyDamageType::Ballistic, 220, {}, {1_fx, Fixed{}, Fixed{}}},
+        {15, AnatomyDamageType::Ballistic, 220, {}, {1_fx, Fixed{}, Fixed{}}},
+        {10, AnatomyDamageType::Ballistic, 220, {}, {1_fx, Fixed{}, Fixed{}}}
+    };
+    const auto rs2 = stepAnatomy(spider, spiderSt, 2, cutMore);
+    AIVERSE_TEST_CHECK(rs2.has_value());
+    AIVERSE_TEST_CHECK(rs2->capabilities.support.severedSupportZones == 4);
+    AIVERSE_TEST_CHECK(rs2->capabilities.support.disabledSupportZoneIds.size() == 4);
+    AIVERSE_TEST_CHECK(rs2->capabilities.support.collapseReason == AnatomyCollapseReason::SupportLost);
+
+    // 2) Combat Mech JSON preset (2 mechanical struts): severing strut_leg_l reports +X balance shift & SupportLost.
+    const auto mech = AnatomyJsonReader::parseFile(presetsDir + "/combat_mech.json");
+    auto mechSt = *makeAnatomyBodyState(mech, 8802);
+    const AnatomyHitInput blowStrut{5, AnatomyDamageType::Explosive, 2200, {}, {Fixed{}, Fixed{}, -1_fx}};
+    const auto rm = stepAnatomy(mech, mechSt, 1, std::span<const AnatomyHitInput>(&blowStrut, 1));
+    AIVERSE_TEST_CHECK(rm.has_value());
+    AIVERSE_TEST_CHECK(rm->capabilities.support.totalSupportZones == 2);
+    AIVERSE_TEST_CHECK(rm->capabilities.support.severedSupportZones == 1);
+    AIVERSE_TEST_CHECK(rm->capabilities.support.balanceShiftMilli.x > Fixed{});
+    AIVERSE_TEST_CHECK(rm->capabilities.support.collapseReason == AnatomyCollapseReason::SupportLost);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1168,6 +1374,9 @@ int main(int argc, char** argv) {
         testCutNormalAlignmentAffectsSlashSever();
         testGeometryEdgeCasesRotatedBoxZeroRayDegenerateCapsule();
         testPostMortemHitsAndVitalRepairRecovery();
+        testPersistentWoundsExitHolesAndV2Persistence();
+        testDamageConfigRealismOverridesAndJsonSchema();
+        testMorphologyAgnosticSupportTelemetry(presetsDir);
 
         std::cout << "anatomy_tests: ALL PASSED\n";
         return 0;

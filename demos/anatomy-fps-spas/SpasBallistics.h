@@ -1,6 +1,6 @@
 #pragma once
-// Shotgun ballistics, radial grenade blast, floor gore shredding, and particle physics
-// for the SPAS-12 anatomy FPS demo.
+// Ballistics for 5.56 Carbine, SPAS-12 Buckshot/Slug, and Frag Grenade,
+// plus floor-gore physics and blood/spark particle updates.
 
 #include "SofArenaLevel.h"
 #include "SpasAudioSystem.h"
@@ -35,6 +35,8 @@ struct BlastFlash {
 
 struct SpasBallisticsWorld {
     const lib::mechanics::AnatomyProfileDef& activeProfile;
+    const DemoGoreSettings& goreSettings;
+    VividRagdollWorld* ragWorld;
     const SofArenaLevel& level;
     SpasAudioSystem& audio;
     std::vector<std::unique_ptr<VividEnemyActor>>& enemies;
@@ -102,24 +104,33 @@ struct SpasBallistics final {
         }
     }
 
-    static void fireShotgun(SpasBallisticsWorld& w,
-                            const render::float3& playerPos,
-                            const render::quat& camRot,
-                            bool isSlug,
-                            bool pointBlankBlast) {
+    static void fireWeapon(SpasBallisticsWorld& w,
+                           const render::float3& playerPos,
+                           const render::quat& camRot,
+                           DemoWeaponKind weapon) {
         using namespace lib::mechanics;
         ++w.simTick;
-        w.audio.play2D(isSlug ? "shot_slug" : "shot_buckshot", 1.0f);
+
+        const bool isCarbine = (weapon == DemoWeaponKind::TacticalCarbine);
+        const bool isSlug = (weapon == DemoWeaponKind::SpasSlug);
+        const bool isBuckshot = !isCarbine && !isSlug;
+        const bool isArcade = (w.goreSettings.preset == DamageRealismPreset::ArcadeSof);
+        const bool isDeepFlesh = (w.goreSettings.preset == DamageRealismPreset::DeepWoundsFlesh);
+
+        w.audio.play2D(isSlug ? "shot_slug" : "shot_buckshot", isCarbine ? 0.72f : 1.0f);
 
         const render::float3 eyePos{playerPos.x, playerPos.y + 1.62f, playerPos.z};
         const render::float3 forward = camRot.rotate({0, 0, -1});
         const render::float3 right = camRot.rotate({1, 0, 0});
         const render::float3 up = camRot.rotate({0, 1, 0});
 
-        const int pelletCount = isSlug ? 1 : 9;
-        const float spreadAngle = isSlug ? 0.0f : 0.056f;
-        const int32_t pelletPower = isSlug ? 980 : 220;
-        const uint32_t penetrations = 2u;
+        const int pelletCount = isBuckshot ? 9 : 1;
+        const float spreadAngle = isBuckshot ? 0.052f : 0.0f;
+        const int32_t basePower = isCarbine ? 210 : (isSlug ? (isArcade ? 980 : 760) : (isArcade ? 210 : 125));
+        const int32_t caliberMm = isCarbine ? 11 : (isSlug ? (isDeepFlesh ? 34 : 24) : (isDeepFlesh ? 16 : 11));
+        const int32_t impulseMilli = isCarbine ? 820 : (isSlug ? 1480 : 1020);
+        // Single-zone primary penetration prevents one slug from ripping off both forearms at once.
+        const uint32_t penetrations = 1u;
 
         struct PelletRay {
             render::float3 dir;
@@ -131,9 +142,9 @@ struct SpasBallistics final {
         for (int p = 0; p < pelletCount; ++p) {
             float sx = 0.0f;
             float sy = 0.0f;
-            if (!isSlug && p > 0) {
+            if (isBuckshot && p > 0) {
                 const float ringAngle = float(p - 1) * (6.2831853f / float(pelletCount - 1));
-                const float jitter = 0.65f + float(w.rng.below(350)) * 0.001f;
+                const float jitter = 0.58f + float(w.rng.below(420)) * 0.001f;
                 sx = std::cos(ringAngle) * spreadAngle * jitter;
                 sy = std::sin(ringAngle) * spreadAngle * jitter;
             }
@@ -143,6 +154,7 @@ struct SpasBallistics final {
         }
 
         int totalZonesHit = 0;
+        int totalWounds = 0;
         int totalFractures = 0;
         int totalSevered = 0;
         int totalGibs = 0;
@@ -167,6 +179,12 @@ struct SpasBallistics final {
         for (auto& enemy : w.enemies) {
             if (enemy->isObliterated()) continue;
             const AnatomyProfileDef posedProfile = enemy->buildAnimatedHitboxProfile(w.activeProfile);
+            const float targetDist = render::length(enemy->worldPos() - playerPos);
+            // Realistic shotgun range curve: point-blank buckshot (<3.2m) carries heavy concentrated kinetic force.
+            const int32_t distPower = (isBuckshot && !isArcade && targetDist < 3.2f)
+                ? static_cast<int32_t>(basePower + 55)
+                : basePower;
+
             std::vector<AnatomyHitInput> rawPelletHits;
             for (const auto& pr : pellets) {
                 const render::float3 localOrigin = enemy->bodyLocalPointFromWorld(eyePos);
@@ -175,45 +193,58 @@ struct SpasBallistics final {
                     posedProfile, enemy->anatomyState(), identityPose,
                     toFixedVec(localOrigin), toFixedVec(localEnd),
                     AnatomyDamageType::Ballistic,
-                    pelletPower, penetrations, 300, isSlug ? 1450 : 1050);
+                    distPower, penetrations, 300, impulseMilli);
                 if (resolved) {
-                    for (const auto& h : *resolved) {
+                    for (auto h : *resolved) {
+                        h.caliberRadiusMilli = caliberMm;
                         rawPelletHits.push_back(h);
                     }
                 }
             }
 
             std::vector<AnatomyHitInput> enemyHits;
-            for (const auto& h : rawPelletHits) {
-                auto it = std::find_if(enemyHits.begin(), enemyHits.end(),
-                    [&](const AnatomyHitInput& existing) {
-                        return existing.zoneId == h.zoneId && existing.damageType == h.damageType;
-                    });
-                if (it == enemyHits.end()) {
-                    enemyHits.push_back(h);
-                } else {
-                    it->amount = static_cast<int32_t>(std::min<int64_t>(
-                        int64_t(it->amount) + int64_t(h.amount), kAnatomyMaxLayerIntegrity));
-                    it->impulseScaleMilli = static_cast<int32_t>(std::min<int64_t>(
-                        int64_t(it->impulseScaleMilli) + int64_t(h.impulseScaleMilli) / 2, 4000));
-                    it->traumaAmountMilli = static_cast<int32_t>(std::min<int64_t>(
-                        int64_t(it->traumaAmountMilli) + int64_t(h.traumaAmountMilli) / 2, 1000));
+            if (isBuckshot && !isArcade && targetDist >= 3.2f) {
+                // Beyond point-blank range, keep individual pellet wounds distinct (capped per zone)
+                // so buckshot leaves a realistic cluster of neat pellet holes instead of insta-gibbing!
+                std::map<int64_t, int> perZoneCount;
+                for (const auto& h : rawPelletHits) {
+                    if (perZoneCount[h.zoneId] < 4) {
+                        enemyHits.push_back(h);
+                        ++perZoneCount[h.zoneId];
+                    }
+                }
+            } else {
+                // Point-blank buckshot or Arcade SoF aggregates same-zone pellets into a single concentrated impact.
+                for (const auto& h : rawPelletHits) {
+                    auto it = std::find_if(enemyHits.begin(), enemyHits.end(),
+                        [&](const AnatomyHitInput& existing) {
+                            return existing.zoneId == h.zoneId && existing.damageType == h.damageType;
+                        });
+                    if (it == enemyHits.end()) {
+                        enemyHits.push_back(h);
+                    } else {
+                        it->amount = static_cast<int32_t>(std::min<int64_t>(
+                            int64_t(it->amount) + int64_t(h.amount), kAnatomyMaxLayerIntegrity));
+                        it->caliberRadiusMilli = std::min<int32_t>(42, it->caliberRadiusMilli + 4);
+                        it->impulseScaleMilli = static_cast<int32_t>(std::min<int64_t>(
+                            int64_t(it->impulseScaleMilli) + int64_t(h.impulseScaleMilli) / 2, 3200));
+                        it->traumaAmountMilli = static_cast<int32_t>(std::min<int64_t>(
+                            int64_t(it->traumaAmountMilli) + int64_t(h.traumaAmountMilli) / 2, 1000));
+                    }
                 }
             }
 
-            if (pointBlankBlast && !isSlug && !enemyHits.empty()) {
-                const float dist = render::length(enemy->worldPos() - playerPos);
-                if (dist < 3.5f) {
-                    const render::float3 blastWorld = eyePos + forward * (dist * 0.92f);
-                    const render::float3 blastLocal = enemy->bodyLocalPointFromWorld(blastWorld);
-                    const auto blast = AnatomyHitResolver::resolveBlastHits(
-                        posedProfile, enemy->anatomyState(), identityPose,
-                        toFixedVec(blastLocal), policyMilli(450),
-                        AnatomyDamageType::Explosive, 980, 1550);
-                    if (blast) {
-                        for (const auto& bh : *blast) {
-                            enemyHits.push_back(bh);
-                        }
+            if (w.goreSettings.pointBlankBlast && isBuckshot && !enemyHits.empty() && targetDist < 3.5f) {
+                const render::float3 blastWorld = eyePos + forward * (targetDist * 0.92f);
+                const render::float3 blastLocal = enemy->bodyLocalPointFromWorld(blastWorld);
+                const auto blast = AnatomyHitResolver::resolveBlastHits(
+                    posedProfile, enemy->anatomyState(), identityPose,
+                    toFixedVec(blastLocal), policyMilli(450),
+                    AnatomyDamageType::Explosive, 920, 1500);
+                if (blast) {
+                    for (auto bh : *blast) {
+                        bh.caliberRadiusMilli = 44;
+                        enemyHits.push_back(bh);
                     }
                 }
             }
@@ -223,38 +254,46 @@ struct SpasBallistics final {
             if (!res) continue;
 
             const auto outcome = enemy->applyAnatomyOutcome(
-                w.activeProfile, *res, w.pieces, w.particles, w.bloodPools, w.rng);
+                w.activeProfile, *res, w.goreSettings, w.ragWorld,
+                w.pieces, w.particles, w.bloodPools, w.rng);
             w.smokePeakPieces = std::max<std::size_t>(w.smokePeakPieces, w.pieces.size());
 
             if (outcome.armorShattered) {
                 anyArmorShattered = true;
                 w.audio.play3D("armor_hit", outcome.mainImpactWorld, 1.0f);
-                spawnSparks(w.sparks, w.rng, outcome.mainImpactWorld, forward * -1.0f, 14);
+                spawnSparks(w.sparks, w.rng, outcome.mainImpactWorld, forward * -1.0f, 12);
             }
             if (outcome.anyGib) w.audio.play3D("gib_splat", outcome.mainImpactWorld, 1.0f);
             else if (outcome.anyCleanSever) w.audio.play3D("dismember", outcome.mainImpactWorld, 1.0f);
             else if (outcome.anyFracture) w.audio.play3D("bone_crack", outcome.mainImpactWorld, 0.95f);
             else if (outcome.hitArmorOnly) {
                 w.audio.play3D("armor_hit", outcome.mainImpactWorld, 0.90f);
-                spawnSparks(w.sparks, w.rng, outcome.mainImpactWorld, forward * -1.0f, 7);
+                spawnSparks(w.sparks, w.rng, outcome.mainImpactWorld, forward * -1.0f, 6);
             } else if (!outcome.armorShattered) {
                 w.audio.play3D("flesh_hit", outcome.mainImpactWorld, 0.85f);
             }
 
             totalZonesHit += static_cast<int>(rawPelletHits.size());
+            totalWounds += static_cast<int>(res->wounds.size());
             totalFractures += static_cast<int>(res->fractures.size());
             if (!res->surfaceCues.empty()) {
                 exposedLayerLabel = layerKindName(res->surfaceCues.back().exposedKind);
             }
+            std::set<int64_t> countedGibZones;
             for (const auto& f : res->severedFragments) {
-                if (f.isGib) ++totalGibs;
-                else ++totalSevered;
+                if (f.isGib) {
+                    if (countedGibZones.insert(f.rootZoneId).second) ++totalGibs;
+                } else {
+                    ++totalSevered;
+                }
             }
             for (const auto& h : enemyHits) {
                 if (const auto zIt = w.activeProfile.zones.find(h.zoneId);
-                    zIt != w.activeProfile.zones.end() && hitZoneNames.size() < 48) {
-                    if (!hitZoneNames.empty()) hitZoneNames += ", ";
-                    hitZoneNames += zIt->second.name;
+                    zIt != w.activeProfile.zones.end() && hitZoneNames.size() < 44) {
+                    if (hitZoneNames.find(zIt->second.name) == std::string::npos) {
+                        if (!hitZoneNames.empty()) hitZoneNames += ", ";
+                        hitZoneNames += zIt->second.name;
+                    }
                 }
             }
         }
@@ -262,6 +301,7 @@ struct SpasBallistics final {
         // Shoot severed limbs & chunks lying on the floor.
         int floorLimbsShredded = 0;
         int floorChunksKicked = 0;
+        const bool allowFloorShred = w.goreSettings.goreChunkIntensity >= 0.45f && !isCarbine;
         if (!w.pieces.empty()) {
             std::vector<bool> shredLimb(w.pieces.size(), false);
             std::vector<render::float3> shredDir(w.pieces.size(), forward);
@@ -278,21 +318,21 @@ struct SpasBallistics final {
                 }
                 if (bestIdx < 0) continue;
                 auto& pc = w.pieces[static_cast<std::size_t>(bestIdx)];
-                if (pc.pieceKind == 0) {
+                if (pc.pieceKind == 0 && allowFloorShred) {
                     shredLimb[static_cast<std::size_t>(bestIdx)] = true;
                     shredDir[static_cast<std::size_t>(bestIdx)] = pr.dir;
                     ++floorLimbsShredded;
                 } else {
-                    const float impulse = isSlug ? 6.4f : 3.6f;
+                    const float impulse = isSlug ? 5.2f : (isCarbine ? 2.4f : 3.2f);
                     pc.vel += pr.dir * impulse + render::float3{
-                        (float(w.rng.below(2001)) - 1000.0f) * 0.0016f,
-                        1.7f + float(w.rng.below(1400)) * 0.0012f,
-                        (float(w.rng.below(2001)) - 1000.0f) * 0.0016f
+                        (float(w.rng.below(2001)) - 1000.0f) * 0.0012f,
+                        1.1f + float(w.rng.below(1000)) * 0.0010f,
+                        (float(w.rng.below(2001)) - 1000.0f) * 0.0012f
                     };
                     pc.angVel = {
-                        (float(w.rng.below(2001)) - 1000.0f) * 0.015f,
-                        (float(w.rng.below(2001)) - 1000.0f) * 0.015f,
-                        (float(w.rng.below(2001)) - 1000.0f) * 0.015f
+                        (float(w.rng.below(2001)) - 1000.0f) * 0.010f,
+                        (float(w.rng.below(2001)) - 1000.0f) * 0.010f,
+                        (float(w.rng.below(2001)) - 1000.0f) * 0.010f
                     };
                     pc.settled = false;
                     ++floorChunksKicked;
@@ -301,8 +341,8 @@ struct SpasBallistics final {
                         w.audio.play3D("ricochet", pc.pos, 0.7f);
                     } else {
                         VividGoreSpawner::spawnBloodBurst(
-                            pc.pos, pr.dir * -0.5f + render::float3{0, 0.7f, 0}, 10, w.particles, w.rng);
-                        w.audio.play3D("flesh_hit", pc.pos, 0.75f);
+                            pc.pos, pr.dir * -0.4f + render::float3{0, 0.6f, 0}, 6, w.particles, w.rng);
+                        w.audio.play3D("flesh_hit", pc.pos, 0.72f);
                     }
                 }
             }
@@ -318,42 +358,43 @@ struct SpasBallistics final {
                 w.pieces = std::move(remaining);
                 for (const auto& job : jobs) {
                     VividGoreSpawner::shredWholeFloorLimb(job.limb, job.dir, w.pieces, w.rng);
-                    VividGoreSpawner::spawnBloodBurst(job.limb.pos, {0.0f, 1.0f, 0.0f}, 24, w.particles, w.rng);
-                    VividGoreSpawner::spawnBloodPool(w.bloodPools, {job.limb.pos.x, 0.018f, job.limb.pos.z}, 0.44f, w.rng);
-                    w.audio.play3D("gib_splat", job.limb.pos, 0.95f);
+                    VividGoreSpawner::spawnBloodBurst(job.limb.pos, {0.0f, 1.0f, 0.0f}, 16, w.particles, w.rng);
+                    VividGoreSpawner::spawnBloodPool(w.bloodPools, {job.limb.pos.x, 0.018f, job.limb.pos.z}, 0.36f, w.rng);
+                    w.audio.play3D("gib_splat", job.limb.pos, 0.90f);
                 }
             }
             w.smokeFloorPieceHits += floorLimbsShredded + floorChunksKicked;
             w.smokePeakPieces = std::max<std::size_t>(w.smokePeakPieces, w.pieces.size());
         }
 
+        const char* wName = isCarbine ? "5.56 Carbine" : (isSlug ? "SPAS Slug" : "SPAS Buckshot");
         if (totalZonesHit == 0 && floorLimbsShredded == 0 && floorChunksKicked == 0) {
             bool playedRicochet = false;
             for (const auto& pr : pellets) {
                 if (pr.solidHit.hit) {
-                    spawnSparks(w.sparks, w.rng, pr.solidHit.point, pr.solidHit.normal, isSlug ? 8 : 3);
+                    spawnSparks(w.sparks, w.rng, pr.solidHit.point, pr.solidHit.normal, isSlug ? 7 : 3);
                     if (!playedRicochet) {
                         w.audio.play3D("ricochet", pr.solidHit.point, pr.solidHit.metallic ? 0.85f : 0.45f);
                         playedRicochet = true;
                     }
                 }
             }
-            w.lastHitSummary = isSlug ? "SPAS-12 Slug: cover/miss" : "SPAS-12 Buckshot: cover/miss";
+            w.lastHitSummary = std::string(wName) + ": cover/miss";
         } else if (totalZonesHit == 0) {
-            w.lastHitSummary = std::string(isSlug ? "Slug" : "Buckshot") +
-                " | Floor gore: shredded " + std::to_string(floorLimbsShredded) +
-                " limb(s) into chunks, blasted " + std::to_string(floorChunksKicked) + " piece(s)";
+            w.lastHitSummary = std::string(wName) +
+                " | Floor piece impact (shred=" + std::to_string(floorLimbsShredded) +
+                ", kicked=" + std::to_string(floorChunksKicked) + ")";
         } else {
             w.smokeTotalHits += totalZonesHit;
             w.smokeTotalSevered += totalSevered + totalGibs;
-            w.lastHitSummary = std::string(isSlug ? "Slug" : "Buckshot") +
-                " | hits=" + std::to_string(totalZonesHit) +
-                " [" + hitZoneNames + "]" +
-                (exposedLayerLabel.empty() ? "" : (" | layer=" + exposedLayerLabel)) +
-                (anyArmorShattered ? " [ARMOR SHATTERED]" : "") +
-                " | frac=" + std::to_string(totalFractures) +
-                " | sev=" + std::to_string(totalSevered) +
-                " | gibs=" + std::to_string(totalGibs);
+            w.lastHitSummary = std::string(wName) +
+                " | [" + hitZoneNames + "]" +
+                " | wounds=" + std::to_string(totalWounds) +
+                (exposedLayerLabel.empty() ? "" : (" | " + exposedLayerLabel)) +
+                (anyArmorShattered ? " [ARMOR BROKEN]" : "") +
+                (totalFractures > 0 ? (" | frac=" + std::to_string(totalFractures)) : "") +
+                (totalSevered > 0 ? (" | sev=" + std::to_string(totalSevered)) : "") +
+                (totalGibs > 0 ? (" | gib=" + std::to_string(totalGibs)) : "");
         }
     }
 
@@ -362,7 +403,7 @@ struct SpasBallistics final {
         ++w.simTick;
         w.audio.play3D("blast_boom", center, 1.0f);
         w.blastFlashes.push_back({center, 0.0f, 0.34f});
-        spawnSparks(w.sparks, w.rng, center + render::float3{0, 0.2f, 0}, {0, 1, 0}, 24);
+        spawnSparks(w.sparks, w.rng, center + render::float3{0, 0.2f, 0}, {0, 1, 0}, 22);
 
         const CombatPose identityPose{{Fixed{}, Fixed{}, Fixed{}}, Fixed{}};
         int totalSev = 0;
@@ -376,42 +417,36 @@ struct SpasBallistics final {
                 toFixedVec(blastLocal), policyMilli(4200),
                 AnatomyDamageType::Explosive, 1650, 1800);
             if (!hits || hits->empty()) continue;
-            const auto res = stepAnatomy(w.activeProfile, enemy->anatomyState(), w.simTick, *hits);
+            auto blastHits = *hits;
+            for (auto& bh : blastHits) {
+                bh.caliberRadiusMilli = 48;
+            }
+            const auto res = stepAnatomy(w.activeProfile, enemy->anatomyState(), w.simTick, blastHits);
             if (!res) continue;
             const auto outcome = enemy->applyAnatomyOutcome(
-                w.activeProfile, *res, w.pieces, w.particles, w.bloodPools, w.rng);
+                w.activeProfile, *res, w.goreSettings, w.ragWorld,
+                w.pieces, w.particles, w.bloodPools, w.rng);
             if (outcome.anyGib) w.audio.play3D("gib_splat", outcome.mainImpactWorld, 1.0f);
             else if (outcome.anyCleanSever) w.audio.play3D("dismember", outcome.mainImpactWorld, 0.95f);
+            std::set<int64_t> gibZones;
             for (const auto& f : res->severedFragments) {
-                if (f.isGib) ++totalGib;
-                else ++totalSev;
+                if (f.isGib) {
+                    if (gibZones.insert(f.rootZoneId).second) ++totalGib;
+                } else {
+                    ++totalSev;
+                }
             }
         }
         if (!w.pieces.empty()) {
-            std::vector<SeveredLimbPiece> blastShredLimbs;
-            std::vector<SeveredLimbPiece> kept;
-            kept.reserve(w.pieces.size());
             for (auto& pc : w.pieces) {
                 const render::float3 delta = pc.pos - center;
                 const float d = render::length(delta);
                 if (d < 4.5f) {
-                    if (pc.pieceKind == 0) {
-                        blastShredLimbs.push_back(std::move(pc));
-                        continue;
-                    }
                     const render::float3 dir = d > 0.05f ? (delta * (1.0f / d)) : render::float3{0, 1, 0};
                     const float falloff = 1.0f - (d / 4.5f);
-                    pc.vel += dir * (6.5f * falloff) + render::float3{0.0f, 3.8f * falloff + 1.0f, 0.0f};
+                    pc.vel += dir * (5.5f * falloff) + render::float3{0.0f, 3.0f * falloff + 0.8f, 0.0f};
                     pc.settled = false;
                 }
-                kept.push_back(std::move(pc));
-            }
-            w.pieces = std::move(kept);
-            for (const auto& limb : blastShredLimbs) {
-                const render::float3 dir = render::normalize(limb.pos - center + render::float3{0.0f, 0.6f, 0.0f});
-                VividGoreSpawner::shredWholeFloorLimb(limb, dir * 1.4f, w.pieces, w.rng);
-                VividGoreSpawner::spawnBloodBurst(limb.pos, dir, 18, w.particles, w.rng);
-                ++totalGib;
             }
         }
         w.lastHitSummary = "Frag Grenade Blast | severed=" + std::to_string(totalSev) +
@@ -473,15 +508,15 @@ struct SpasBallistics final {
                         if (piece.pieceKind != 2) {
                             VividGoreSpawner::spawnBloodPool(
                                 w.bloodPools, {piece.pos.x, 0.018f, piece.pos.z},
-                                piece.pieceKind == 1 ? 0.28f : 0.42f, w.rng);
+                                piece.pieceKind == 1 ? 0.24f : 0.36f, w.rng);
                         }
                     }
-                    piece.vel.y = -piece.vel.y * 0.26f;
-                    piece.vel.x *= 0.58f;
-                    piece.vel.z *= 0.58f;
-                    piece.angVel = piece.angVel * 0.52f;
-                    if (std::abs(piece.vel.y) < 0.28f &&
-                        std::hypot(piece.vel.x, piece.vel.z) < 0.25f) {
+                    piece.vel.y = -piece.vel.y * 0.22f;
+                    piece.vel.x *= 0.56f;
+                    piece.vel.z *= 0.56f;
+                    piece.angVel = piece.angVel * 0.50f;
+                    if (std::abs(piece.vel.y) < 0.25f &&
+                        std::hypot(piece.vel.x, piece.vel.z) < 0.22f) {
                         piece.vel = {};
                         piece.angVel = {};
                         piece.settled = true;
@@ -492,12 +527,12 @@ struct SpasBallistics final {
 
         for (auto& pool : w.bloodPools) {
             if (pool.currentRadius < pool.targetRadius) {
-                pool.currentRadius = std::min(pool.targetRadius, pool.currentRadius + dt * 0.38f);
+                pool.currentRadius = std::min(pool.targetRadius, pool.currentRadius + dt * 0.34f);
             }
         }
         for (auto& p : w.particles) {
             p.age += dt;
-            p.vel.y -= 11.5f * dt;
+            p.vel.y -= 13.5f * dt;
             p.pos += p.vel * dt;
             if (p.pos.y < 0.015f) {
                 p.pos.y = 0.015f;
