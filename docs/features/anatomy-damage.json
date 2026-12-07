@@ -16,11 +16,20 @@
     "demos/anatomy-fps-spas/EmbeddedAnatomyPresets.h",
     "demos/anatomy-fps-spas/GoreAssetBuilder.h",
     "demos/anatomy-fps-spas/README.md",
+    "demos/anatomy-fps-spas/SofArenaBuilder.h",
     "demos/anatomy-fps-spas/SofArenaLevel.h",
+    "demos/anatomy-fps-spas/SofArenaTextures.h",
     "demos/anatomy-fps-spas/SpasAudioSystem.h",
+    "demos/anatomy-fps-spas/SpasBallistics.h",
+    "demos/anatomy-fps-spas/SpasDemoHud.h",
+    "demos/anatomy-fps-spas/SpasDemoPaths.h",
     "demos/anatomy-fps-spas/SpasInputController.h",
     "demos/anatomy-fps-spas/SpasWeaponView.h",
+    "demos/anatomy-fps-spas/VividActorLoader.h",
     "demos/anatomy-fps-spas/VividEnemyActor.h",
+    "demos/anatomy-fps-spas/VividEnemyPose.h",
+    "demos/anatomy-fps-spas/VividEnemyTypes.h",
+    "demos/anatomy-fps-spas/VividGoreSpawner.h",
     "demos/anatomy-fps-spas/main.cpp",
     "demos/anatomy-fps-spas/run_windows.cmd",
     "docs/agent-handoffs/anatomy-damage-initial.md",
@@ -34,6 +43,7 @@
     "docs/agent-handoffs/anatomy-damage-stage8-torso-gib.md",
     "docs/agent-handoffs/anatomy-damage-stage9-vivid-actors.md",
     "docs/agent-handoffs/anatomy-damage-stage10-spas-mocap-gore.md",
+    "docs/agent-handoffs/anatomy-damage-stage11-grok-fixes.md",
     "docs/agents/feature-policy.json",
     "docs/capability-status.json",
     "docs/devlog/systems.json",
@@ -56,6 +66,10 @@
     "docs/evidence/anatomy-damage-stage9-msvc-runtime.log.txt",
     "docs/evidence/anatomy-damage-stage10-msvc-runtime.json",
     "docs/evidence/anatomy-damage-stage10-msvc-runtime.log.txt",
+    "docs/evidence/anatomy-damage-stage11-msvc-runtime.json",
+    "docs/evidence/anatomy-damage-stage11-msvc-runtime.log.txt",
+    "docs/evidence/anatomy-damage-stage11-repo-audits.json",
+    "docs/evidence/anatomy-damage-stage11-repo-audits.log.txt",
     "docs/features/anatomy-damage.json",
     "docs/mechanics-packages.md",
     "examples/libraries/mechanics/anatomy/AnatomyExample.cpp",
@@ -88,18 +102,18 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Archon-style layered anatomy library, 14-zone SoF & FLESH presets with full torso gibbing, ECS adapter, and standalone SPAS-12 FPS demo with real rigged VividActors, CMU BVH mocap + BvhWalkStanceLock IK, external PBR SPAS-12 GLB viewmodel, character-matched textured sub-chunks, and sculpted PBR gore verified.",
+      "note": "Archon-style layered anatomy library (cutNormal Slash alignment, post-mortem hit contract + vital repair recovery), verbatim JSON embedded presets, pose-synchronized CombatShape hitboxes, unreferenced VRAM pruning, opt-in point-blank blast, pause-only control menu, modular demo headers, and real VividActors + CMU BVH mocap + PBR SPAS-12 GLB + sculpted PBR gore verified.",
       "evidence": [
-        "docs/evidence/anatomy-damage-stage10-msvc-runtime.json",
-        "docs/agent-handoffs/anatomy-damage-stage10-spas-mocap-gore.md"
+        "docs/evidence/anatomy-damage-stage11-msvc-runtime.json",
+        "docs/agent-handoffs/anatomy-damage-stage11-grok-fixes.md"
       ]
     },
     "architecture": {
       "status": "pass",
-      "note": "No genre split, single-owner boundaries respected, zero layer violations, zero save-record collisions in 136..143, public CombatActions geometry only, and strict InputFlow + VIVID usage in demo.",
+      "note": "No genre split, single-owner boundaries respected, zero layer violations, zero save-record collisions in 136..143, public CombatActions geometry only, modular demo headers, and strict InputFlow + VIVID usage in demo.",
       "evidence": [
-        "docs/evidence/anatomy-damage-stage7-repo-audits.json",
-        "docs/agent-handoffs/anatomy-damage-stage7-polish.md"
+        "docs/evidence/anatomy-damage-stage11-repo-audits.json",
+        "docs/agent-handoffs/anatomy-damage-stage11-grok-fixes.md"
       ]
     },
     "native_api": {
@@ -113,10 +127,10 @@
     },
     "skill": {
       "status": "pass",
-      "note": "English-only aiverse-anatomy-damage skill with EN+RU search aliases passed catalog.py check, catalog_test.py and strict audit with 0 errors/0 warnings.",
+      "note": "English-only aiverse-anatomy-damage skill updated for 14-zone SoF/FLESH parity, cutNormal alignment, dead-state contract, animated hitboxes and demo architecture; passed catalog.py check, catalog_test.py and strict audit with 0 errors/0 warnings.",
       "evidence": [
         "skills/gameplay/aiverse-anatomy-damage/SKILL.md",
-        "docs/evidence/anatomy-damage-repo-audits.json"
+        "docs/evidence/anatomy-damage-stage11-repo-audits.json"
       ]
     },
     "mcp": {
@@ -185,17 +199,17 @@
     },
     "tests": {
       "status": "pass",
-      "note": "library_anatomy_damage (including torso obliteration), library_anatomy_example (Release + Debug portable-mul), ecs_cross_genre_anatomy_test and standalone SPAS-12 demo smoke (realVivid=1, realWeapon=1, realMocap=1, texturedChunks=6 + isolated zero-asset fallback, skyEncoded=1, floorHits>0) PASSED on Windows MSVC; all 6 Python audits PASSED.",
+      "note": "library_anatomy_damage (including 9-hit same-zone dedup & 9x220 vs 1x1980 delta, embedded-vs-JSON parity, cutNormal alignment, rotated-box/zero-ray/degenerate-capsule geometry, and dead+reattach recovery), library_anatomy_example (Release + Debug portable-mul), ecs_cross_genre_anatomy_test and standalone SPAS-12 demo smoke (full + isolated fallback) PASSED on Windows MSVC; all 6 Python audits PASSED.",
       "evidence": [
-        "docs/evidence/anatomy-damage-stage10-msvc-runtime.json",
-        "docs/evidence/anatomy-damage-stage7-repo-audits.json"
+        "docs/evidence/anatomy-damage-stage11-msvc-runtime.json",
+        "docs/evidence/anatomy-damage-stage11-repo-audits.json"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "Complete stage handoff chain recorded (initial + Stages 1..10) with exact 40-char SHAs, real evidence and honest platform status.",
+      "note": "Complete stage handoff chain recorded (initial + Stages 1..11) with exact 40-char SHAs, real evidence and honest platform status.",
       "evidence": [
-        "docs/agent-handoffs/anatomy-damage-stage10-spas-mocap-gore.md"
+        "docs/agent-handoffs/anatomy-damage-stage11-grok-fixes.md"
       ]
     },
     "documentation": {
@@ -230,6 +244,8 @@
     "docs/evidence/anatomy-damage-stage7-repo-audits.json",
     "docs/evidence/anatomy-damage-stage8-msvc-runtime.json",
     "docs/evidence/anatomy-damage-stage9-msvc-runtime.json",
-    "docs/evidence/anatomy-damage-stage10-msvc-runtime.json"
+    "docs/evidence/anatomy-damage-stage10-msvc-runtime.json",
+    "docs/evidence/anatomy-damage-stage11-msvc-runtime.json",
+    "docs/evidence/anatomy-damage-stage11-repo-audits.json"
   ]
 }
