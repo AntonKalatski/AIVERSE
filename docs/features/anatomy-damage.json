@@ -14,6 +14,7 @@
     "README.ru.md",
     "README.zh-CN.md",
     "demos/anatomy-fps-spas/EmbeddedAnatomyPresets.h",
+    "demos/anatomy-fps-spas/GoreAssetBuilder.h",
     "demos/anatomy-fps-spas/README.md",
     "demos/anatomy-fps-spas/SofArenaLevel.h",
     "demos/anatomy-fps-spas/SpasAudioSystem.h",
@@ -32,6 +33,7 @@
     "docs/agent-handoffs/anatomy-damage-stage7-polish.md",
     "docs/agent-handoffs/anatomy-damage-stage8-torso-gib.md",
     "docs/agent-handoffs/anatomy-damage-stage9-vivid-actors.md",
+    "docs/agent-handoffs/anatomy-damage-stage10-spas-mocap-gore.md",
     "docs/agents/feature-policy.json",
     "docs/capability-status.json",
     "docs/devlog/systems.json",
@@ -52,6 +54,8 @@
     "docs/evidence/anatomy-damage-stage8-msvc-runtime.log.txt",
     "docs/evidence/anatomy-damage-stage9-msvc-runtime.json",
     "docs/evidence/anatomy-damage-stage9-msvc-runtime.log.txt",
+    "docs/evidence/anatomy-damage-stage10-msvc-runtime.json",
+    "docs/evidence/anatomy-damage-stage10-msvc-runtime.log.txt",
     "docs/features/anatomy-damage.json",
     "docs/mechanics-packages.md",
     "examples/libraries/mechanics/anatomy/AnatomyExample.cpp",
@@ -84,10 +88,10 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Archon-style layered anatomy library, 14-zone SoF & FLESH presets with full torso gibbing, ECS adapter, and standalone SPAS-12 FPS demo supporting real rigged VividActors (14-zone skinned dismemberment + MorphBinding) with procedural fallback verified.",
+      "note": "Archon-style layered anatomy library, 14-zone SoF & FLESH presets with full torso gibbing, ECS adapter, and standalone SPAS-12 FPS demo with real rigged VividActors, CMU BVH mocap + BvhWalkStanceLock IK, external PBR SPAS-12 GLB viewmodel, character-matched textured sub-chunks, and sculpted PBR gore verified.",
       "evidence": [
-        "docs/evidence/anatomy-damage-stage9-msvc-runtime.json",
-        "docs/agent-handoffs/anatomy-damage-stage9-vivid-actors.md"
+        "docs/evidence/anatomy-damage-stage10-msvc-runtime.json",
+        "docs/agent-handoffs/anatomy-damage-stage10-spas-mocap-gore.md"
       ]
     },
     "architecture": {
@@ -181,17 +185,17 @@
     },
     "tests": {
       "status": "pass",
-      "note": "library_anatomy_damage (including torso obliteration), library_anatomy_example (Release + Debug portable-mul), ecs_cross_genre_anatomy_test and standalone SPAS-12 demo smoke (realVivid=1 + isolated fallback realVivid=0, skyEncoded=1, floorHits>0) PASSED on Windows MSVC; all 6 Python audits PASSED.",
+      "note": "library_anatomy_damage (including torso obliteration), library_anatomy_example (Release + Debug portable-mul), ecs_cross_genre_anatomy_test and standalone SPAS-12 demo smoke (realVivid=1, realWeapon=1, realMocap=1, texturedChunks=6 + isolated zero-asset fallback, skyEncoded=1, floorHits>0) PASSED on Windows MSVC; all 6 Python audits PASSED.",
       "evidence": [
-        "docs/evidence/anatomy-damage-stage9-msvc-runtime.json",
+        "docs/evidence/anatomy-damage-stage10-msvc-runtime.json",
         "docs/evidence/anatomy-damage-stage7-repo-audits.json"
       ]
     },
     "handoff": {
       "status": "pass",
-      "note": "Complete stage handoff chain recorded (initial + Stages 1..9) with exact 40-char SHAs, real evidence and honest platform status.",
+      "note": "Complete stage handoff chain recorded (initial + Stages 1..10) with exact 40-char SHAs, real evidence and honest platform status.",
       "evidence": [
-        "docs/agent-handoffs/anatomy-damage-stage9-vivid-actors.md"
+        "docs/agent-handoffs/anatomy-damage-stage10-spas-mocap-gore.md"
       ]
     },
     "documentation": {
@@ -225,6 +229,7 @@
     "docs/evidence/anatomy-damage-stage7-msvc-runtime.json",
     "docs/evidence/anatomy-damage-stage7-repo-audits.json",
     "docs/evidence/anatomy-damage-stage8-msvc-runtime.json",
-    "docs/evidence/anatomy-damage-stage9-msvc-runtime.json"
+    "docs/evidence/anatomy-damage-stage9-msvc-runtime.json",
+    "docs/evidence/anatomy-damage-stage10-msvc-runtime.json"
   ]
 }
