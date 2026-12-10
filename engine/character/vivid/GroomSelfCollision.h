@@ -15,7 +15,6 @@ namespace aiverse::vivid {
 class GroomSelfCollision final {
     using Cell=GroomParticleWorkspace::Cell;
     using Particle=GroomParticleWorkspace::Particle;
-    using Entry=GroomParticleWorkspace::Entry;
     static bool valid(render::float3 p) noexcept {
         return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);
     }
@@ -57,13 +56,12 @@ public:
         }
         const float size=cfg.separation;
         const auto cellOf=[&](render::float3 p,Cell& cell) {
-            const float cx=std::floor(p.x/size),cy=std::floor(p.y/size),
-                        cz=std::floor(p.z/size);
             constexpr float limit=1000000.f;
-            if(!std::isfinite(cx)||!std::isfinite(cy)||!std::isfinite(cz)||
-               std::fabs(cx)>limit||std::fabs(cy)>limit||
-               std::fabs(cz)>limit)return false;
-            cell={int(cx),int(cy),int(cz)};
+            Cell next;
+            if(!spatial::floatCellCoord(p.x,size,limit,next.x)||
+               !spatial::floatCellCoord(p.y,size,limit,next.y)||
+               !spatial::floatCellCoord(p.z,size,limit,next.z))return false;
+            cell=next;
             return true;
         };
         // Flat, sorted cell memberships replace per-cell heap allocations.
@@ -75,9 +73,9 @@ public:
         entries.reserve(particles.size());
         for(std::size_t i=0;i<particles.size();++i) {
             if(!cellOf(particles[i].point,cells[i]))return false;
-            entries.push_back({cells[i],i});
+            entries.push({cells[i].x,cells[i].y,cells[i].z},i);
         }
-        std::sort(entries.begin(),entries.end());
+        entries.sort();
         auto& corrections=workspace.corrections;
         auto& counts=workspace.counts;
         corrections.assign(particles.size(),render::float3{});
@@ -89,24 +87,20 @@ public:
             for(int dx=-1;dx<=1&&!exhausted;++dx)
                 for(int dy=-1;dy<=1&&!exhausted;++dy)
                     for(int dz=-1;dz<=1&&!exhausted;++dz) {
-                        const Cell target{cell.x+dx,cell.y+dy,cell.z+dz};
-                        const auto first=std::lower_bound(entries.begin(),
-                            entries.end(),Entry{target,0});
-                        for(auto it=first;it!=entries.end() &&
-                            !(target<it->cell) && !(it->cell<target);++it) {
-                            const auto j=it->particle;
+                        entries.visitCell({cell.x+dx,cell.y+dy,cell.z+dz},
+                                          [&](std::size_t j) {
                             if(j<=i || particles[i].guide==particles[j].guide)
-                                continue; // only unique cross-guide pairs
+                                return true; // only unique cross-guide pairs
                             if(stats.pairChecks>=cfg.maxPairChecks) {
                                 exhausted=true;
                                 stats.budgetHit=true;
-                                break;
+                                return false;
                             }
                             ++stats.pairChecks;
                             const auto d=particles[j].point-particles[i].point;
                             const float squared=render::dot(d,d);
                             if(!(squared<distance2) || !std::isfinite(squared))
-                                continue;
+                                return true;
                             const float len=std::sqrt(std::max(0.f,squared));
                             // Deterministic fallback when two nodes coincide.
                             const render::float3 axis=((i+j)&1u)?
@@ -118,7 +112,8 @@ public:
                             if(counts[i]<65535)++counts[i];
                             if(counts[j]<65535)++counts[j];
                             ++stats.contacts;
-                        }
+                            return true;
+                        });
                     }
         }
         // Restrict corrections under extreme clumps. Scalp collision and

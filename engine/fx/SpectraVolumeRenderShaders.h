@@ -3,6 +3,15 @@
 #include <string>
 #include "SpectraFunctionalRenderShaders.h"
 namespace aiverse::spectra::volume::render_shaders {
+// WebGL has no compute backend; do not materialize GPU-only sources.
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kBody="";
+inline const std::string kMetalSource{},kGLSLSource{};
+inline std::string functionalVariant(std::string,bool,bool=false){return {};}
+inline const std::string kFunctionalMetalSource{},kFunctionalGLSLSource{};
+inline const std::string kBatchMetalSource{},kBatchGLSLSource{};
+inline const std::string kHybridMetalSource{},kHybridGLSLSource{};
+#else
 inline constexpr const char* kBody=R"VOL(
 struct MediumField {float4 optical;float scatter;};
 #if !defined(FUNCTIONAL_VOLUME)
@@ -335,6 +344,9 @@ KERNEL_BEGIN
     WRITE_COLOR(id,float4(clamp(background.rgb*trans+radiance,float3(0.0f),float3(65504.0f)),background.a));
 }
 )VOL";
+#if defined(__EMSCRIPTEN__)
+inline const std::string kMetalSource{};
+#else
 inline const std::string kMetalSource=std::string(R"MSL(#include <metal_stdlib>
 using namespace metal;
 struct Cell {float4 velocity;float4 fields;};
@@ -347,6 +359,7 @@ struct Uniforms {float4x4 invVP;uint4 meta;float4 domain,camera,smoke,fire,contr
 #define WRITE_COLOR(p,c) target.write(c,p)
 #define KERNEL_BEGIN kernel void cs_main(uint2 id [[thread_position_in_grid]],device const Cell* cells [[buffer(0)]],device const uint* solid [[buffer(1)]],constant Uniforms& u [[buffer(8)]],texture2d<float,access::write> target [[texture(0)]],texture2d<float,access::read> scene [[texture(1)]],depth2d<float,access::read> depthTex [[texture(2)]]) {
 )MSL")+kBody;
+#endif
 inline const std::string kGLSLSource=std::string(R"GLSL(layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 #define float2 vec2
 #define float3 vec3
@@ -395,12 +408,25 @@ inline std::string functionalVariant(std::string source,bool metal,bool hybrid=f
     if(pos!=std::string::npos)source.insert(pos,kFunctionalSampler);
     return std::string(hybrid?"#define HYBRID_VOLUME 1\n#define PART_DATA parts\n#define MASK_DATA masks\n#define TRANSPORT_BASE 7u\n#define PART_BASE 10u\n":"#define FUNCTIONAL_VOLUME 1\n#define PART_DATA cells\n#define MASK_DATA solid\n#define TRANSPORT_BASE 2u\n#define PART_BASE 5u\n")+source;
 }
+#if defined(__EMSCRIPTEN__)
+inline const std::string kFunctionalMetalSource{};
+#else
 inline const std::string kFunctionalMetalSource=functionalVariant(kMetalSource,true);
+#endif
 inline const std::string kFunctionalGLSLSource=functionalVariant(kGLSLSource,false);
+#if defined(__EMSCRIPTEN__)
+inline const std::string kBatchMetalSource{};
+#else
 inline const std::string kBatchMetalSource=std::string("#define BATCH_VOLUME 1\n")+kFunctionalMetalSource;
+#endif
 inline const std::string kBatchGLSLSource=std::string("#define BATCH_VOLUME 1\n")+kFunctionalGLSLSource;
+#if defined(__EMSCRIPTEN__)
+inline const std::string kHybridMetalSource{};
+#else
 inline const std::string kHybridMetalSource=functionalVariant(kMetalSource,true,true);
+#endif
 inline const std::string kHybridGLSLSource=functionalVariant(kGLSLSource,false,true);
+#endif
 inline const char* const kMetal=kMetalSource.c_str();
 inline const char* const kGLSL=kGLSLSource.c_str();
 }

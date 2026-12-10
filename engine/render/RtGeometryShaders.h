@@ -1,5 +1,8 @@
 #pragma once
 namespace aiverse::render::rtrefl {
+#if defined(__EMSCRIPTEN__)
+inline constexpr char kRtGeometryGlsl[] = "";
+#else
 inline constexpr char kRtGeometryGlsl[]=R"RT(layout(set = 0, binding = 12, std430) readonly buffer RtMaterials { RtMaterial rtMaterials[]; };
 layout(set = 0, binding = 13, std430) readonly buffer RtInstances { RtInstance rtInstances[]; };
 layout(buffer_reference, std430, buffer_reference_align = 4) readonly buffer RtU32 { uint v[]; };
@@ -80,6 +83,10 @@ bool rtrFrontFace(RtInstance inst, uint prim, vec3 d) {
     return dot(ng, d) <= 0.0;
 }
 )RT";
+#endif
+#if defined(__EMSCRIPTEN__)
+inline constexpr char kRtGeometryMsl[] = "";
+#else
 inline constexpr char kRtGeometryMsl[]=R"RT(struct RtInstanceRef {
     float4 normalRow[3];
     float4 tint;
@@ -160,4 +167,5 @@ static bool rtrFrontFace(const device RtInstanceRef& r, uint prim, float3 d) {
     float3 ng = float3(dot(r.normalRow[0].xyz, c), dot(r.normalRow[1].xyz, c), dot(r.normalRow[2].xyz, c));
     return dot(ng, d) <= 0.0f;
 })RT";
+#endif
 }

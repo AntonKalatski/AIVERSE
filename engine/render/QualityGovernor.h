@@ -10,10 +10,10 @@
 // Steps, cheapest loss first: lights High->Medium, shadows High->Medium, materials High->Medium,
 // shadows ->Low, materials ->Low, lights ->Low; none goes below Low. Materials take part only when reset()
 // gets a material tier (render::MaterialQuality 0 low .. 2 high; it also selects the terrain shader tier).
-// A step that brought no gain is not taken back (frame time is the only signal on web and it does not say
-// which pass was the cost); the next window that is still slow takes the next step. lastStepGainPct() reports
-// the gain for diagnostics. After a long fast period steps are given back in reverse order (each next one after
-// twice as long).
+// A single ineffective step never stops the ladder. Above the target FPS, an exhausted ladder with no
+// measurable overall gain for 70 seconds is restored one rung at a time; relative-only adaptation is then
+// held until the workload materially changes. Absolute overload always overrides the hold. After a long
+// fast period steps are given back in reverse order; a failed recovery requires additional headroom.
 // Frames of 250 ms or longer (the platform frame clock clamps dt there) are loading / pauses only while
 // they are isolated: from the third in a row they count as slow (a weak phone that never gets under
 // 250 ms must still step down).
@@ -74,7 +74,7 @@ public:
 
 private:
     bool stepDown(float windowMs = 0);
-    bool stepUp();
+    bool stepUp(bool measuredNoGain = false);
     bool tiersAtFloor() const;
 
     int shadows_ = 2, lights_ = 2, materials_ = -1, startShadows_ = 2, startLights_ = 2, startMaterials_ = -1;
@@ -84,6 +84,12 @@ private:
     float minFps_ = kDefaultMinFps, absoluteMs_ = 1000.0f / kDefaultMinFps * kFrameJitter, envMinFps_ = -1;
     float bestMs_ = 1e9f, fakeMs_ = 0, windowMeanMs_ = 0, beforeStepMs_ = 0, gainPct_ = 0;
     bool locked_ = false, disabled_ = false, gainPending_ = false, gainMeasured_ = false, lastDown_ = false;
+    float ladderBaselineMs_ = 0, relativeHoldMs_ = 0, recoveryBeforeMs_ = 0;
+    double noGainTime_ = 0;
+    bool restoringNoGain_ = false;
+    // At most six quality and two resolution rungs. Each failed recovery
+    // records the lower-tier cost at that depth; reset clears it per match.
+    float failedRecoveryMs_[9]{};
 };
 
 // Ray-traced reflections under load (PRISMA rayTracedReflections, rt/shading-complete). Pure logic like

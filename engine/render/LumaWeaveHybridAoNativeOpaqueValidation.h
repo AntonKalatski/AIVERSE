@@ -6,6 +6,9 @@ namespace aiverse::render::hybrid {
 // Dedicated opaque hardware query, no bindless materials/reflection TLAS.
 // A globally invalid staged scene emits only unknown candidates, including
 // rays nowhere near the malformed primitive. Validity is GPU authored.
+#if defined(__EMSCRIPTEN__)
+inline constexpr char hybridAoNativeOpaqueQueryGLSL[] = "";
+#else
 inline constexpr char hybridAoNativeOpaqueQueryGLSL[]=R"S(#version 460
 #extension GL_EXT_ray_query : require
 layout(local_size_x=64) in;
@@ -37,6 +40,10 @@ void main(){
  hits[i]=h;
 }
 )S";
+#endif
+#if defined(__EMSCRIPTEN__)
+inline constexpr char hybridAoNativeOpaqueQueryMetal[] = "";
+#else
 inline constexpr char hybridAoNativeOpaqueQueryMetal[]=R"S(#include <metal_stdlib>
 #include <metal_raytracing>
 using namespace metal;
@@ -65,7 +72,11 @@ kernel void cs_main(const device Ray* rays [[buffer(0)]],device Hit* hits [[buff
  hits[i]=h;
 }
 )S";
+#endif
 inline gfx::ComputeHandle createHybridAoNativeOpaqueQuery(gfx::Device& d){
+#if defined(__EMSCRIPTEN__)
+ (void)d;return {};
+#else
  const auto backend=d.info().backend;
  if(!d.gpuHealthy()||!d.supportsCompute()||!d.info().rayTracing||!d.info().rayTracingHardware||
     (backend!=gfx::Backend::Metal&&backend!=gfx::Backend::Vulkan))return {};
@@ -73,6 +84,7 @@ inline gfx::ComputeHandle createHybridAoNativeOpaqueQuery(gfx::Device& d){
  desc.label="Native opaque AO guarded hardware candidates";
  desc.vulkanLayout=gfx::VulkanComputeLayout::TextureResourcesRayQuery;
  desc.localSizeX=64;desc.localSizeY=1;return d.createCompute(desc);
+#endif
 }
 inline bool dispatchHybridAoNativeOpaqueQuery(gfx::Device& d,gfx::ComputeHandle pipeline,
  const HybridAoNativeOpaquePublication& scene,uint64_t world,uint64_t token,
@@ -111,6 +123,9 @@ struct alignas(16) HybridAoNativeOpaqueCompareParams {
  float settings[4]{}; // distance guard, maximum distance discrepancy, barycentric guard, reserved
 };
 static_assert(sizeof(HybridAoNativeOpaqueCompareParams)==32);
+#if defined(__EMSCRIPTEN__)
+inline constexpr char hybridAoNativeOpaqueCompareBody[] = "";
+#else
 inline constexpr char hybridAoNativeOpaqueCompareBody[]=R"S(
  if(i>=counts.x)return;
  Evidence outE;outE.distance=vec4(0.0);outE.validity=uvec4(0u);outputs[i]=outE;
@@ -139,7 +154,11 @@ inline constexpr char hybridAoNativeOpaqueCompareBody[]=R"S(
  else if(comparable)outE.validity.w=1u;
  outputs[i]=outE;
 )S";
+#endif
 inline std::string hybridAoNativeOpaqueCompareGLSL(){
+#if defined(__EMSCRIPTEN__)
+ return {};
+#else
  return std::string(R"S(#version 450
 layout(local_size_x=64) in;
 struct Ray{vec4 originMax,directionEpsilon;};
@@ -153,8 +172,12 @@ layout(std430,binding=4) writeonly buffer E{Evidence outputs[];};
 layout(std140,binding=8) uniform Params{uvec4 counts;vec4 settings;};
 void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoNativeOpaqueCompareBody+"}";
+#endif
 }
 inline std::string hybridAoNativeOpaqueCompareMetal(){
+#if defined(__EMSCRIPTEN__)
+ return {};
+#else
  return std::string(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
@@ -168,13 +191,18 @@ kernel void cs_main(const device Ray* rays [[buffer(0)]],const device Hit* hits 
  device Evidence* outputs [[buffer(4)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts;float4 settings=p.settings;
 )S")+hybridAoNativeOpaqueCompareBody+"}";
+#endif
 }
 inline gfx::ComputeHandle createHybridAoNativeOpaqueCompare(gfx::Device& d){
+#if defined(__EMSCRIPTEN__)
+ (void)d;return {};
+#else
  if(!hybridAoComputeBackend(d,5))return {};
  auto g=hybridAoNativeOpaqueCompareGLSL(),m=hybridAoNativeOpaqueCompareMetal();
  gfx::ComputeDesc desc{};desc.glsl=g.c_str();desc.msl=m.c_str();desc.label="Native AO software concordance";
  desc.vulkanLayout=gfx::VulkanComputeLayout::StorageUniforms;desc.storageUniformSlots=9;
  desc.localSizeX=64;desc.localSizeY=1;return createHybridAoPortableCompute(d,desc,31u);
+#endif
 }
 struct HybridAoNativeOpaqueValidationBuffers {
  HybridLightingBuffer rays{},hits{},reference{},accepted{};

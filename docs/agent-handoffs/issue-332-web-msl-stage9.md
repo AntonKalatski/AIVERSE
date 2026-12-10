@@ -1,0 +1,3 @@
+# Issue #332: Web shader payload trimming, stage 9
+
+Split Slab Transmission, sediment and receiver output transformations so Web GLSL need not construct Metal for those features alone. Retain the two-argument overloads for Appearance/Analytic/Relief/Composite, including typed function-pointer users; the three-argument overloads explicitly select paired or GLSL-only injection. Sediment transforms now publish atomically. Added slab GLSL equivalence test. Surface ray, tile replay, particle mix and other model source consumers remain coupled. No C++ build, tests or size measurement run; issue remains open.

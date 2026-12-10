@@ -1,0 +1,9 @@
+[ui info] Loading Lua plugin using the provided Lua state.
+[spectrafx-entities] 5 selector rules
+[streaming] initial=5 background=0 radius=39.4 focus=9.0,24.0
+[loading] map=maps/valley.json types=5/12
+[loading] map assets ready in 399.9 ms (5 types)
+[loading] first map frame in 11629.9 ms
+[gfx] Vulkan ray tracing: VK_KHR_ray_query on NVIDIA GeForce RTX 5080 (hardware), max instances 16777215, max triangles/BLAS 536870911
+[gfx] Vulkan experiments: gpuTiming=0 deps=wide depthStore=1
+[render] slow frame: 8828.8 ms CPU in render/resolve: scene.prepare 48.7 | shadow.sun 26.1 | lights.map 9.5 | vt.feedback 1.4 | reflection.water 5592.1 | main.opaqueMeshes 1585.4 | main.captureReplay 9.2 | main.transparentMeshes 829.6 | main.overlays 711.8 | post 14.3

@@ -1,11 +1,24 @@
 #pragma once
 #include <string>
+#include "engine/spatial/HomogeneousClipShader.h"
 // STRATA Stage 16.1 Vulkan diagnostic cluster selection. Complete GLSL450,
 // matched to GpuMetadataHeader/GpuPrimitive/GpuNode and GpuSelectedCluster.
 // This kernel only produces candidate ranges/counters; NO draw submission.
 // No CPU readback is used during rendering. Async readback is diagnostics only.
 namespace aiverse::render::strata {
-inline constexpr const char* kVulkanGpuCulling=R"GLSL(#version 450
+#if defined(__EMSCRIPTEN__)
+// WebGL cannot use the Vulkan selection or temporal/indirect kernels.
+inline const char* vulkanGpuCullingShader(){return "";}
+inline constexpr const char* kVulkanGpuCulling="";
+inline const char* vulkanSpatialCullingShader(){return "";}
+inline const char* vulkanSpatialVerifiedCullingShader(){return "";}
+inline const char* vulkanCompleteCasterCullingShader(){return "";}
+inline constexpr const char* kVulkanTemporalReset="";
+inline constexpr const char* kVulkanIndirectClear="";
+inline constexpr const char* kVulkanIndirectSafety="";
+#else
+inline const char* vulkanGpuCullingShader(){
+    static const std::string source=std::string(R"GLSL(#version 450
 layout(local_size_x=64, local_size_y=1, local_size_z=1) in;
 
 layout(std430,set=0,binding=0) readonly buffer Metadata {uint words[];} metadata;
@@ -40,6 +53,9 @@ layout(std430,set=0,binding=6) buffer NextRefinement {
 } temporalNext;
 #endif
 
+#if defined(STRATA_SPATIAL_MASK)
+layout(std430,set=0,binding=7) readonly buffer SpatialMask {uint words[];} spatialMask;
+#endif
 layout(push_constant) uniform Params {
     mat4 viewProjection;
     uint instanceCount, outputCapacity, width, height;
@@ -103,24 +119,9 @@ float projectedError(mat4 clip,Node node) {
     if(isnan(px)||isinf(px))return 1.0e30;
     return px;
 }
+)GLSL")+spatial::homogeneousClipShader(false)+R"GLSL(
 bool outside(mat4 clip,Node node) {
-    uint allOutside=63u;
-    for(uint c=0u;c<8u;++c){
-        vec3 p=vec3((c&1u)!=0u?node.high.x:node.low.x,
-                    (c&2u)!=0u?node.high.y:node.low.y,
-                    (c&4u)!=0u?node.high.z:node.low.z);
-        vec4 q=clip*vec4(p,1.0);
-        if(bad(q))return false;
-        uint flags=0u;
-        if(q.x<-q.w)flags|=1u;
-        if(q.x>q.w)flags|=2u;
-        if(q.y<-q.w)flags|=4u;
-        if(q.y>q.w)flags|=8u;
-        if(q.z<-q.w)flags|=16u; // exact geometryBoxVisible oracle
-        if(q.z>q.w)flags|=32u;
-        allOutside&=flags;
-    }
-    return allOutside!=0u;
+    return spatiumClipOutside(clip,node.low,node.high,false);
 }
 void main(){
     uint tid=gl_GlobalInvocationID.x;
@@ -149,6 +150,37 @@ void main(){
         invalid();return;
     }
     mat4 clip=params.viewProjection*instance.objectToWorld;
+#if defined(STRATA_SPATIAL_MASK)
+    // A nonzero status or malformed mask never authorizes a rejection.
+#if defined(STRATA_SPATIAL_VERIFY_NEGATIVE)
+    // Stateless verified variants use this field for the shared mask base.
+    const uint maskOrdinal=params.temporalHasPrevious+tid+1u;
+#else
+    const uint maskOrdinal=tid+1u;
+#endif
+    if(spatialMask.words[0]==0u&&spatialMask.words[maskOrdinal]==0u){
+#if defined(STRATA_SPATIAL_VERIFY_NEGATIVE)
+        // The legacy traversal decides refinement BEFORE frustum rejection.
+        // A root outside the clip volume is therefore insufficient if it
+        // could refine. Prove only terminal, resident roots rejected by the
+        // exact legacy clip test. All uncertainty falls through unchanged.
+        bool proven=params.frustumCull!=0u&&params.hysteresisFraction==0.0&&
+            primitiveRoots>0u&&primitiveRoots<=64u;
+        for(uint r=0u;proven&&r<primitiveRoots;++r){
+            uint root=wordAt(rootsOffset+4u*(rootBase+r));
+            if(root<nodeBase||root>=nodeBase+nodeLength){proven=false;break;}
+            Node n=getNode(nodesOffset,root);
+            if(n.resident==0u||bad(vec4(n.low,0.0))||bad(vec4(n.high,0.0))||
+               any(greaterThan(n.low,n.high))||
+               (n.children!=0u&&projectedError(clip,n)>params.thresholdPixels)||
+               !outside(clip,n)){proven=false;break;}
+        }
+        if(proven)return;
+#else
+        return;
+#endif
+    }
+#endif
     // The host enables this guard only for one instance. A failed bound
     // sets invalid so the existing safety pass emits the whole original
     // fallback (which is itself included in the certified cap).
@@ -236,11 +268,32 @@ void main(){
     }
 }
 )GLSL";
+    return source.c_str();
+}
+// Preserve the existing source pointer for native compile fixtures.
+inline const char* const kVulkanGpuCulling=vulkanGpuCullingShader();
 
+inline const char* vulkanSpatialCullingShader(){
+    static const std::string source=[](){
+        std::string s=vulkanGpuCullingShader();
+        s.insert(s.find('\n')+1,"#define STRATA_SPATIAL_MASK 1\n");
+        return s;
+    }();
+    return source.c_str();
+}
+// Separate guarded diagnostic variant; no production admission change.
+inline const char* vulkanSpatialVerifiedCullingShader(){
+    static const std::string source=[](){
+        std::string s=vulkanSpatialCullingShader();
+        s.insert(s.find('\n')+1,"#define STRATA_SPATIAL_VERIFY_NEGATIVE 1\n");
+        return s;
+    }();
+    return source.c_str();
+}
 inline const char* vulkanCompleteCasterCullingShader(){
     // Keep #version first for the buffer-push compiler.
     static const std::string source=[](){
-        std::string s=kVulkanGpuCulling;
+        std::string s=vulkanGpuCullingShader();
         s.insert(s.find('\n')+1,"#define STRATA_COMPLETE_CASTER 1\n");
         return s;
     }();
@@ -347,5 +400,7 @@ void main(){
     }
 }
 )GLSL";
+
+#endif // !__EMSCRIPTEN__
 
 } // namespace aiverse::render::strata

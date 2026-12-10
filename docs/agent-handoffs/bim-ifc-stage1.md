@@ -1,0 +1,9 @@
+# H15 stage 1 — offline IFC semantic extraction
+
+Base AIVERSE main 27dae8195f409c3747f4b013b44a7ebf23071472; plan 37967ac4571283595ce0d3e380ba9b5e90cf7c5e; implementation 5d2894b56452e8932c155e045addebd014376bc3; integration fixture and skill f302ff2f2f1cba34e760814082ada3121324e833. Branch feature/bim-ifc-h15; main unchanged.
+
+Changed tools/importers/bim/ifc_extract.py, test_ifc_extract.py, test_ifc_integration.py, docs/bim-ifc.md, existing aiverse-assets-import skill, roadmap, feature policy and manifest. Optional external IfcOpenShell 0.8.5, NumPy; not bundled, license and provenance approval pending. Single upright axis-aligned rectangular extrusion, explicit ancestry, SI units, filled opening geometry, stable IDs; unsupported representations diagnosed. No model or ECS mutation. Other IFC types (stairs/lifts/equipment/walls etc) outside extraction scope, not full BIM geometry. No new C++ library.
+
+Actual isolated verification Linux: reconstructed exact source and fixture, git hash-object verified against GitHub: ifc_extract.py 164349691b5025dd53920cb46e381a6ffdfbb649, test_ifc_extract.py 5625d97ba5db2bfb14bed2e040e47a06895faf82. python3 test_ifc_extract.py: 2 tests OK, rectangle geometry and rejection of skewed/tilted/degenerate/nonfinite corners. Import probe: IfcOpenShell absent, NumPy present. git ls-remote failed DNS. Actual IFC roundtrip fixture added NOT RUN, full parser API and dependency acceptance, catalog generation/check, full checkout, native/MCP/Studio and Mac gate NOT RUN. No production readiness, no main merge. Next: execute real IFC fixture in approved environment; support arbitrary space polygons and wall gaps from explicit boundary topology, then stairs/lifts and equipment, not inferred passability.
+
+SDK neutral converter is an independent consumer of schema 1; no new runtime engine lock required.

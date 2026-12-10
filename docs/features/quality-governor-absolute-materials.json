@@ -121,7 +121,7 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "lighting_quality_governor and lighting_quality_governor_absolute_materials (CPU only, synthetic frame times) passed on the owner's Mac on 12e875890 (stage 2 + main merge): 35 checks, 0 failed; aiverse_client built. The full aiverse_tests run then hit the known main abort (fixed in main 0978cac6f, merged afterwards); re-run on the merged tree queued. No evidence report file recorded yet, so status stays not_run.",
+      "note": "On the owner's Mac, tested HEAD 079d5e56f (branch merged with main): lighting_quality_governor and lighting_quality_governor_absolute_materials passed (35 checks, 0 failed), aiverse_client built, the full aiverse_tests ctest passed (1/1). No evidence report file (tools/agents/evidence.py) recorded, so the status stays not_run for the gate.",
       "evidence": []
     },
     "handoff": {

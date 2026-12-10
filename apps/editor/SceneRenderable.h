@@ -3,6 +3,7 @@
 #pragma once
 #include "../../engine/render/Renderer3D.h"
 #include "../../engine/view/View.h"
+#include "../../engine/spatial/SpatialPredicates.h"
 #include <cstdint>
 #include <limits>
 #include <cmath>
@@ -43,25 +44,13 @@ inline int pickSceneRenderable(const std::vector<SceneRenderable>& objects,
     for (size_t i = 0; i < objects.size(); ++i) {
         const auto& o = objects[i];
         if (!o.pickable) continue;
-        float nearT = 0.0f, farT = nearestT;
-        const float mins[3] = {o.boundsMin.x, o.boundsMin.y, o.boundsMin.z};
-        const float maxs[3] = {o.boundsMax.x, o.boundsMax.y, o.boundsMax.z};
-        const float starts[3] = {origin.x, origin.y, origin.z};
-        const float dirs[3] = {direction.x, direction.y, direction.z};
-        bool hit = true;
-        for (int axis = 0; axis < 3; ++axis) {
-            if (!std::isfinite(mins[axis]) || !std::isfinite(maxs[axis]) || mins[axis] > maxs[axis]) { hit = false; break; }
-            if (std::abs(dirs[axis]) < 1e-8f) {
-                if (starts[axis] < mins[axis] || starts[axis] > maxs[axis]) { hit = false; break; }
-            } else {
-                const float inv = 1.0f / dirs[axis];
-                const float a = (mins[axis] - starts[axis]) * inv;
-                const float b = (maxs[axis] - starts[axis]) * inv;
-                nearT = std::max(nearT, std::min(a, b));
-                farT = std::min(farT, std::max(a, b));
-                if (nearT > farT) { hit = false; break; }
-            }
-        }
+        float nearT=0,farT=0;
+        const bool hit=aiverse::spatial::rayAabbPickInterval<aiverse::spatial::RaySlabArithmetic::MultiplyInverse>(
+            std::array<float,3>{o.boundsMin.x,o.boundsMin.y,o.boundsMin.z},
+            std::array<float,3>{o.boundsMax.x,o.boundsMax.y,o.boundsMax.z},
+            std::array<float,3>{origin.x,origin.y,origin.z},
+            std::array<float,3>{direction.x,direction.y,direction.z},
+            0.f,nearestT,1e-8f,nearT,farT);
         if (hit && farT >= 0.0f && nearT < nearestT) { nearestT = nearT; nearest = int(i); }
     }
     return nearest;

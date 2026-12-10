@@ -1984,40 +1984,57 @@ void RoadView::init(gfx::Device& dev, const Json& roadTypes, FileReader reader) 
     try { types_ = loadRoadTypes(roadTypes); }
     catch (const std::exception& e) { warnings_.push_back(e.what()); types_ = loadRoadTypes(Json()); }
     cellMeters_ = float(roadCellMeters(roadTypes).toDouble());
-    // Own all partially uploaded GPU kit textures even if addImage,
-    // material creation, or a later decal/atlas operation throws.
-    buildingKit_=std::make_unique<Model>();
+    // The kit textures and paint atlases are made by ensureKit() before the
+    // first road or ghost is built: maps without roads never generate them.
     materials_.clear();
-    std::vector<int> tex(kMatCount,-1);
-    for(int m=0;m<kMatCount;++m) {
-        Image img=roadkit::texture(m);
-        if(!img.rgba.empty()) {
-            tex[size_t(m)]=addImage(dev,*buildingKit_,std::move(img));
-            if(tex[size_t(m)]<0)
-                throw std::runtime_error("road View: GPU kit texture allocation failed");
-        }
-        Material mt=roadkit::material(m);
-        mt.baseTex=tex[size_t(m)];
-        materials_.push_back(mt);
-    }
-    images_=std::move(buildingKit_->images);
-    buildingKit_.reset();
-    for (auto& img : images_) img.borrowedTexture = false;   // owned here, released in shutdown
-    // road paint: decals (lines, zebras, arrows, text) from one generated atlas
     if (!decalBatch_.init(dev)) warnings_.push_back("road paint: decal pipeline: " + dev.lastError());
     paintTex_.init(dev);
-    // the paint atlas: the game's roads/markings.png, else the engine's (tools/roads/make_markings.py), else drawn here
-    std::string probe;
-    for (const char* path : {"roads/markings.png", "engine/roads/markings.png"})
-        if (platform::readContentFile(path, probe)) { paint_ = paintTex_.resolve(path, false, "", true); if (paint_.valid()) break; }
-    if (!paint_.valid()) paint_ = paintTex_.addGenerated("builtin:road-paint", 1024, 1024, roadkit::markingAtlas(256), false);
-    verge_ = paintTex_.addGenerated("builtin:road-verges", 256 * roadkit::kVergeSlots, 256, roadkit::vergeAtlas(256), false);
-    if(!paint_.valid() || !verge_.valid())
-        throw std::runtime_error("road View: GPU paint atlas allocation failed");
     if (hasNet_ && netJson_.isObject()) {   // reparse serialized type IDs
         try { net_ = parseRoadNetwork(netJson_, types_); }
         catch (const std::exception& e) { warnings_.push_back(e.what()); net_ = RoadNetwork{}; }
     }
+}
+
+void RoadView::ensureKit(gfx::Device& dev) {
+    // Runs on the published owner before a candidate copies the kit. New
+    // kit handles are not drawn by anything published, so no revision bump.
+    if(materials_.empty()) {
+        // A kit left by an earlier failed attempt never reached a draw.
+        if(buildingKit_)retirement_.retireModel(dev,buildingKit_);
+        // Own all partially uploaded GPU kit textures even if addImage or
+        // material creation throws; shutdown() releases them idle-gated.
+        buildingKit_=std::make_unique<Model>();
+        std::vector<Material> materials;
+        materials.reserve(kMatCount);
+        std::vector<int> tex(kMatCount,-1);
+        for(int m=0;m<kMatCount;++m) {
+            Image img=roadkit::texture(m);
+            if(!img.rgba.empty()) {
+                tex[size_t(m)]=addImage(dev,*buildingKit_,std::move(img));
+                if(tex[size_t(m)]<0)
+                    throw std::runtime_error("road View: GPU kit texture allocation failed");
+            }
+            Material mt=roadkit::material(m);
+            mt.baseTex=tex[size_t(m)];
+            materials.push_back(mt);
+        }
+        images_=std::move(buildingKit_->images);
+        buildingKit_.reset();
+        for (auto& img : images_) img.borrowedTexture = false;   // owned here, released in shutdown
+        materials_=std::move(materials);
+    }
+    // road paint: decals (lines, zebras, arrows, text) from one generated atlas
+    if (!paint_.valid()) {
+        // the paint atlas: the game's roads/markings.png, else the engine's (tools/roads/make_markings.py), else drawn here
+        std::string probe;
+        for (const char* path : {"roads/markings.png", "engine/roads/markings.png"})
+            if (platform::readContentFile(path, probe)) { paint_ = paintTex_.resolve(path, false, "", true); if (paint_.valid()) break; }
+        if (!paint_.valid()) paint_ = paintTex_.addGenerated("builtin:road-paint", 1024, 1024, roadkit::markingAtlas(256), false);
+    }
+    if (!verge_.valid())
+        verge_ = paintTex_.addGenerated("builtin:road-verges", 256 * roadkit::kVergeSlots, 256, roadkit::vergeAtlas(256), false);
+    if(!paint_.valid() || !verge_.valid())
+        throw std::runtime_error("road View: GPU paint atlas allocation failed");
 }
 
 void RoadView::inheritRuntimeStateForReload(const RoadView& old) {
@@ -2505,6 +2522,9 @@ std::shared_ptr<RoadView::PreparedRebuild> RoadView::prepareRebuild(
     if(dev_!=&dev)
         throw std::logic_error("RoadView prepare: GPU owner mismatch");
     if(!needsVisualPreparation() && !forceGround)return {};
+    // The road kit is needed only to build a network or a ghost; it stays
+    // with this owner, and the candidate borrows it like any older kit.
+    if(!net_.empty() || (ghost_.on && !ghost_.net.empty()))ensureKit(dev);
     auto candidate=std::make_shared<PreparedRebuild>();
     candidate->device=&dev;
     candidate->priorImageCount=images_.size();
@@ -2784,7 +2804,10 @@ void RoadView::drawCandidate(const std::shared_ptr<PreparedRebuild>& c,Renderer3
 void RoadView::draw(Renderer3D& r, const std::function<float(float, float)>& heightAt) {
     if (!dev_) return;
     if (dirty_) rebuild(*dev_, heightAt);
-    if (ghostDirty_) buildGhost(*dev_, heightAt);
+    if (ghostDirty_) {
+        if (ghost_.on && !ghost_.net.empty()) ensureKit(*dev_);
+        buildGhost(*dev_, heightAt);
+    }
     buildWeather(*dev_);
     drawPrepared(r);
 }

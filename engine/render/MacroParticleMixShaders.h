@@ -50,6 +50,9 @@ float particleCoverage(MIX_F2 uv, MIX_F4 params, float vertexAlpha, float grainA
 // Reuse native grain intersection, including the composite height substrate. A second
 // namespace is needed only if the two native shader permutations have incompatible ABIs.
 inline std::string particleOwnerKernel(bool metal,bool composite){
+#if defined(__EMSCRIPTEN__)
+    if(metal)return {}; // No Metal source on Web.
+#endif
     std::string common=metal?kAppearanceMsl:kAppearanceGlsl;
     common=common.substr(common.find("bool macroFinite2"),common.find("float macroNoise")-common.find("bool macroFinite2"));
     const auto& analytic=metal?kAnalyticMsl:kAnalyticGlsl;
@@ -67,24 +70,32 @@ inline std::string particleOwnerKernel(bool metal,bool composite){
     if(composite)kernel="#define AIVERSE_PARTICLE_OWNER_COMPOSITE 1\n"+kernel;
     return kernel;
 }
-inline bool injectParticleMix(std::string& vs,std::string& fs,std::string& msl,
-                              unsigned side=0,unsigned nativeMode=0,unsigned ownerMode=0,
-                              unsigned nativeLayout=0,unsigned ownerLayout=0){
+inline bool injectParticleMix(std::string& vertex,std::string& fragmentGlsl,std::string& metalSource,
+                              unsigned side,unsigned nativeMode,unsigned ownerMode,
+                              unsigned nativeLayout,unsigned ownerLayout,bool buildMsl){
+#if defined(__EMSCRIPTEN__)
+    if(buildMsl)return false;
+#endif
+    std::string vs=vertex,fs=fragmentGlsl,msl;
+    if(buildMsl)msl=metalSource;
     const auto replace=[](std::string& s,const char* old,const std::string& value){
         const auto i=s.find(old);if(i==std::string::npos)return false;
         s.replace(i,std::char_traits<char>::length(old),value);return true;
     };
     const std::string gl="#define MIX_I2 ivec2\n#define MIX_F2 vec2\n#define MIX_F4 vec4\n#define MIX_DX dFdx\n#define MIX_DY dFdy\n#define MIX_BITS floatBitsToUint\n";
-    const std::string metal="#define MIX_I2 int2\n#define MIX_F2 float2\n#define MIX_F4 float4\n#define MIX_DX dfdx\n#define MIX_DY dfdy\n#define MIX_BITS as_type<uint>\n";
-    const auto fragment=msl.rfind("\nfragment ");if(fragment==std::string::npos)return false;
-    msl.insert(fragment,"\n"+metal+particleMixKernel);
+    if(buildMsl){
+        const std::string metal="#define MIX_I2 int2\n#define MIX_F2 float2\n#define MIX_F4 float4\n#define MIX_DX dfdx\n#define MIX_DY dfdy\n#define MIX_BITS as_type<uint>\n";
+        const auto fragment=msl.rfind("\nfragment ");if(fragment==std::string::npos)return false;
+        msl.insert(fragment,"\n"+metal+particleMixKernel);
+    }
     if(!replace(vs,"out vec4 v_col;","out vec4 v_col; out vec2 particleUv;")||
        !replace(vs,"v_col = a_col;","v_col = a_col; particleUv=a_uv;")||
        !replace(fs,"in vec4 v_col;","in vec4 v_col; in vec2 particleUv;")||
        !replace(fs,"void main() {",gl+particleMixKernel+"\nvoid main() {")||
-       !replace(msl,"float3 wpos; float3 opos; float3 nrm; float2 uv;","float3 wpos; float3 opos; float3 nrm; float2 uv; float2 particleUv;")||
-       !replace(msl,"o.col = in.col;","o.col = in.col; o.particleUv=in.uv;"))return false;
+       (buildMsl && !replace(msl,"float3 wpos; float3 opos; float3 nrm; float2 uv;","float3 wpos; float3 opos; float3 nrm; float2 uv; float2 particleUv;"))||
+       (buildMsl && !replace(msl,"o.col = in.col;","o.col = in.col; o.particleUv=in.uv;")))return false;
     for(const bool isMetal:{false,true}){
+        if(isMetal&&!buildMsl)continue;
         auto& source=isMetal?msl:fs;
         const std::string params=isMetal?"m.eyeOptics":"m_eyeOptics";
         const std::string uv=isMetal?"in.particleUv":"particleUv";
@@ -161,6 +172,17 @@ inline bool injectParticleMix(std::string& vs,std::string& fs,std::string& msl,
         const char* alpha=isMetal?"base.a * in.tint.a":"base.a * v_tint.a";
         if(!replace(source,alpha,"(MACRO_PARTICLE_SIDE==2 ? particleWeight : 1.0)"))return false;
     }
+    vertex.swap(vs);fragmentGlsl.swap(fs);if(buildMsl)metalSource.swap(msl);
     return true;
+}
+inline bool injectParticleMix(std::string& vs,std::string& fs,std::string& msl,
+                              unsigned side=0,unsigned nativeMode=0,unsigned ownerMode=0,
+                              unsigned nativeLayout=0,unsigned ownerLayout=0){
+    return injectParticleMix(vs,fs,msl,side,nativeMode,ownerMode,nativeLayout,ownerLayout,true);
+}
+inline bool injectParticleMixGlsl(std::string& vs,std::string& fs,
+                              unsigned side=0,unsigned nativeMode=0,unsigned ownerMode=0,
+                              unsigned nativeLayout=0,unsigned ownerLayout=0){
+    std::string unused;return injectParticleMix(vs,fs,unused,side,nativeMode,ownerMode,nativeLayout,ownerLayout,false);
 }
 } // namespace aiverse::render::macro

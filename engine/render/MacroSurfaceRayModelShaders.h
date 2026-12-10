@@ -43,12 +43,13 @@ private:
 // in the overlap band; the full-detail and zero-weight paths do not
 // evaluate the other ray. This is not a physical field intersection.
 inline bool injectSurfaceRayModelShaders(std::string& fs,std::string& msl,
-        const SurfaceRayShaderSource& source){
+        const SurfaceRayShaderSource& source,bool buildMsl){
     constexpr std::string_view traceDefinition="SurfaceRayShaderResult srTrace(";
-    if(fs.find(traceDefinition)!=std::string::npos||msl.find(traceDefinition)!=std::string::npos||
-       msl.find("#define AIVERSE_ICB_PBR")!=std::string::npos)return false;
-    std::string g=fs,m=msl;
-    if(!injectHeightReliefShaders(g,m))return false;
+    if(fs.find(traceDefinition)!=std::string::npos||(buildMsl&&(msl.find(traceDefinition)!=std::string::npos||
+       msl.find("#define AIVERSE_ICB_PBR")!=std::string::npos)))return false;
+    std::string g=fs,m;
+    if(buildMsl)m=msl;
+    if(!injectHeightReliefShaders(g,m,buildMsl))return false;
     const auto initialize=[](std::string& s){
         const std::string from="result.grainHit=false;result.traceComplete=true;";
         const std::string to=from+"result.surfaceGraphHit=false;result.surfaceGraphWeight=0.0f;";
@@ -59,10 +60,10 @@ inline bool injectSurfaceRayModelShaders(std::string& fs,std::string& msl,
         return count==2;
     };
     if(!replaceAppearanceAnchor(g,"bool grainHit,traceComplete;","bool grainHit,traceComplete,surfaceGraphHit; float surfaceGraphWeight;")||
-       !replaceAppearanceAnchor(m,"bool grainHit,traceComplete;","bool grainHit,traceComplete,surfaceGraphHit; float surfaceGraphWeight;")||
-       !initialize(g)||!initialize(m)||
+       (buildMsl && !replaceAppearanceAnchor(m,"bool grainHit,traceComplete;","bool grainHit,traceComplete,surfaceGraphHit; float surfaceGraphWeight;"))||
+       !initialize(g)||(buildMsl&&!initialize(m))||
        !replaceAppearanceAnchor(g,"float macroHeightTexel(",source.glsl+"\nfloat macroHeightTexel(")||
-       !replaceAppearanceAnchor(m,"float macroHeightTexel(",source.msl+"\nfloat macroHeightTexel("))return false;
+       (buildMsl && !replaceAppearanceAnchor(m,"float macroHeightTexel(",source.msl+"\nfloat macroHeightTexel(")))return false;
     constexpr const char* anchor="    // The full-resolution linear red channel represents signed metres:";
     // Reuse the original chart-frame preamble, not a second hand-written
     // normal/UV/view metric. The baked implementation remains unchanged.
@@ -163,9 +164,16 @@ inline bool injectSurfaceRayModelShaders(std::string& fs,std::string& msl,
             if(macroFinite3(mixedNormal)&&dot(mixedNormal,mixedNormal)>1e-8f)n=normalize(mixedNormal);
         }
     })MSL";
-    if(!install(g,false)||!install(m,true)||
+    if(!install(g,false)||(buildMsl&&!install(m,true))||
        !replaceAppearanceAnchor(g,normalG,std::string(normalG)+"\n"+texture_graph::gpu::materializedGlsl(shade))||
-       !replaceAppearanceAnchor(m,normalM,std::string(normalM)+"\n"+shade))return false;
-    fs.swap(g);msl.swap(m);return true;
+       (buildMsl && !replaceAppearanceAnchor(m,normalM,std::string(normalM)+"\n"+shade)))return false;
+    fs.swap(g);if(buildMsl)msl.swap(m);return true;
+}
+inline bool injectSurfaceRayModelShaders(std::string& fs,std::string& msl,
+        const SurfaceRayShaderSource& source){
+    return injectSurfaceRayModelShaders(fs,msl,source,true);
+}
+inline bool injectSurfaceRayModelGlsl(std::string& fs,const SurfaceRayShaderSource& source){
+    std::string unused;return injectSurfaceRayModelShaders(fs,unused,source,false);
 }
 } // namespace aiverse::render::macro

@@ -1,0 +1,18 @@
+MARKUP Stage 12I-B2 — paired-image archive isolated verification
+Implementation 3b988bf1ba2866a3d9c1c966c14a16a7d8a7a3c0
+Linux; g++ (Debian 14.2.0-19) 14.2.0; git 2.47.3.
+Reconstructed source blobs; git hash-object matched all five:
+f8272becb857d7744c32ba2fc5980ee9048d97c2 apps/studio-native/StudioMarkupHistory.h
+1935018b8ee368fe767c4f8d2976c64e8b13ab24 tests/markup/markup_history.cpp
+6f172b46bfe64b4e62c6dfd8b28e7493f2fc5f73 engine/pack/Sha256.h
+724f5faed4c10bb3d3ee37076c4206cb5dce9fa9 engine/pack/Sha256.cpp
+6d51cd8fcbf7b59c0dfa1901c306d405bca68f93 engine/platform/StagedWrite.h
+
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_history.cpp engine/pack/Sha256.cpp -o check-debug
+./check-debug
+MARKUP history: 38 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_history.cpp engine/pack/Sha256.cpp -o check-opt
+./check-opt
+MARKUP history: 38 checks passed
+
+Fixture verifies legacy and pair encoding, rejection of malformed headers/lengths and invalid final PNG headers, reopen/dedup/delete and existing record cap. Header-shaped PNG fixtures do not establish decoded image or GPU validity. Full native/HTML, TypeScript build, integrated owner/receipt and privacy masking, CTest, catalog, strict gate and Metal acceptance NOT RUN.

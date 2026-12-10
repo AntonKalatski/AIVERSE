@@ -1,9 +1,11 @@
 #pragma once
+#include "WebShaderSource.h"
 // Shared positive-ray union of the existing continuous height and grain kernels.
 #include "MacroReliefShaders.h"
 
 namespace aiverse::render::macro {
-inline constexpr const char* kCompositeGlsl=R"GLSL(
+AIVERSE_WEB_CONSTEXPR_SHADER_SOURCE(kCompositeGlsl,
+    R"GLSL(
 bool macroAnchorHeight(highp sampler2D heightTex,vec2 uv,ivec2 size,float bound,out float height) {
     float encoding=bound<0.0?0.0:1.0;bound=abs(bound);
     vec2 lattice=uv*vec2(size);
@@ -32,7 +34,11 @@ MacroRayHit macroTraceComposite(vec3 position,vec3 normal,vec2 uv,
     return macroTraceGrains(position,normal,uv,dx,dy,ux,uy,eye,front,baseDepth,
         viewProj,metric,keys,grain,shape,view,sunDirection,shadowStrength,supportTex,normalOptions,heightTex,substrate,heightRange);
 }
-)GLSL";
+)GLSL");
+// WebGL has no Metal backend; keep the source interface without its payload.
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kCompositeMsl="";
+#else
 inline constexpr const char* kCompositeMsl=R"MSL(
 bool macroAnchorHeight(texture2d<float> heightTex,float2 uv,int2 size,float bound,thread float& height) {
     float encoding=bound<0.0f?0.0f:1.0f;bound=abs(bound);
@@ -65,6 +71,7 @@ MacroRayHit macroTraceComposite(float3 position,float3 normal,float2 uv,
         viewProj,metric,keys,grain,shape,view,sunDirection,shadowStrength,supportTex,supportSampler,normalOptions,heightTex,substrate,heightRange);
 }
 )MSL";
+#endif
 
 // Reuse the calibrated pigment and tangent slopes below a chart texel.
 // Integer rotations keep both bands periodic across repeated charts. The
@@ -122,35 +129,47 @@ inline std::string sedimentFacetSource(bool metal) {
     return source;
 }
 
-inline bool injectCompositeReliefShaders(std::string& fs,std::string& msl) {
-    std::string g=fs,m=msl;
-    if(!injectAnalyticShaders(g,m))return false;
+inline bool injectCompositeReliefShaders(std::string& fs,std::string& msl,bool buildMsl) {
+#if defined(__EMSCRIPTEN__)
+    if(buildMsl)return false; // Unsupported backend; do not mutate sources.
+#endif
+    std::string g=fs,m;
+    if(buildMsl)m=msl;
+    if(!injectAnalyticShaders(g,m,buildMsl))return false;
     // The existing analytic kernel has one bounded anchored permutation.
     // The regular grain and height-only permutations are unchanged.
     if(!replaceAppearanceAnchor(g,"struct MacroRayHit {","#define AIVERSE_MACRO_COMPOSITE 1\nstruct MacroRayHit {")||
-       !replaceAppearanceAnchor(m,"struct MacroRayHit {","#define AIVERSE_MACRO_COMPOSITE 1\nstruct MacroRayHit {")||
+       (buildMsl && !replaceAppearanceAnchor(m,"struct MacroRayHit {","#define AIVERSE_MACRO_COMPOSITE 1\nstruct MacroRayHit {"))||
        !replaceAppearanceAnchor(g,"void main() {",std::string(kHeightReliefGlsl)+kCompositeGlsl+"\nvoid main() {")||
-       !replaceAppearanceAnchor(m,"struct MacroAnalyticOut {",std::string(kHeightReliefMsl)+kCompositeMsl+"\nstruct MacroAnalyticOut {")||
-       !replaceAppearanceAnchor(m,"constant MacroAppearanceU& macroAppearance [[buffer(7)]],",
-           "constant MacroAppearanceU& macroAppearance [[buffer(7)]],\n#if !defined(AIVERSE_ICB_PBR)\n                        texture2d<float> tex13 [[texture(13)]],\n#endif\n")||
+       (buildMsl && !replaceAppearanceAnchor(m,"struct MacroAnalyticOut {",std::string(kHeightReliefMsl)+kCompositeMsl+"\nstruct MacroAnalyticOut {"))||
+       (buildMsl && !replaceAppearanceAnchor(m,"constant MacroAppearanceU& macroAppearance [[buffer(7)]],",
+           "constant MacroAppearanceU& macroAppearance [[buffer(7)]],\n#if !defined(AIVERSE_ICB_PBR)\n                        texture2d<float> tex13 [[texture(13)]],\n#endif\n"))||
        !replaceAppearanceAnchor(g,"MacroRayHit macroHit = macroTraceGrains(","MacroRayHit macroHit = macroTraceComposite(")||
-       !replaceAppearanceAnchor(m,"MacroRayHit macroHit = macroTraceGrains(","MacroRayHit macroHit = macroTraceComposite(")||
+       (buildMsl && !replaceAppearanceAnchor(m,"MacroRayHit macroHit = macroTraceGrains(","MacroRayHit macroHit = macroTraceComposite("))||
        !replaceAppearanceAnchor(g,"macro_metric,macro_keys,macro_grain,macro_shape,macro_view,u_sunDir.xyz,macro_pigment.z,tex3,vec2(m_pbr.z,mod(m_misc.w,64.0)>=32.0?1.0:0.0));",
            "macro_metric,macro_keys,macro_grain,macro_shape,macro_view,u_sunDir.xyz,macro_pigment.z,tex3,vec2(m_pbr.z,mod(m_misc.w,64.0)>=32.0?1.0:0.0),macro_pigment.w,tex13);")||
-       !replaceAppearanceAnchor(m,"macroAppearance.metric,macroAppearance.keys,\n        macroAppearance.grain,macroAppearance.shape,macroAppearance.view,f.sunDir.xyz,macroAppearance.pigment.z,tex3,s3,float2(m.pbr.z,fmod(m.misc.w,64.0f)>=32.0f?1.0f:0.0f));",
-           "macroAppearance.metric,macroAppearance.keys,\n        macroAppearance.grain,macroAppearance.shape,macroAppearance.view,f.sunDir.xyz,macroAppearance.pigment.z,tex3,s3,float2(m.pbr.z,fmod(m.misc.w,64.0f)>=32.0f?1.0f:0.0f),macroAppearance.pigment.w,tex13);")||
+       (buildMsl && !replaceAppearanceAnchor(m,"macroAppearance.metric,macroAppearance.keys,\n        macroAppearance.grain,macroAppearance.shape,macroAppearance.view,f.sunDir.xyz,macroAppearance.pigment.z,tex3,s3,float2(m.pbr.z,fmod(m.misc.w,64.0f)>=32.0f?1.0f:0.0f));",
+           "macroAppearance.metric,macroAppearance.keys,\n        macroAppearance.grain,macroAppearance.shape,macroAppearance.view,f.sunDir.xyz,macroAppearance.pigment.z,tex3,s3,float2(m.pbr.z,fmod(m.misc.w,64.0f)>=32.0f?1.0f:0.0f),macroAppearance.pigment.w,tex13);"))||
        !replaceAppearanceAnchor(g,"if(macroHit.hit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,v_tan,macroHit.supportTangent),macroHit.normal);",
            "if(macroHit.grainHit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,v_tan,macroHit.supportTangent),macroHit.normal);")||
-       !replaceAppearanceAnchor(m,"if(macroHit.hit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,in.tan,macroHit.supportTangent),macroHit.normal);",
-           "if(macroHit.grainHit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,in.tan,macroHit.supportTangent),macroHit.normal);"))return false;
+       (buildMsl && !replaceAppearanceAnchor(m,"if(macroHit.hit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,in.tan,macroHit.supportTangent),macroHit.normal);",
+           "if(macroHit.grainHit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,in.tan,macroHit.supportTangent),macroHit.normal);")))return false;
     constexpr auto glMetallic="    float metallic = PALETTE_PBR.x, rough = PALETTE_PBR.y, ao = 1.0;";
     constexpr auto msMetallic="    float metallic = m.pbr.x, rough = m.pbr.y, ao = 1.0;";
     if(!replaceAppearanceAnchor(g,glMetallic,sedimentFacetSource(false)+glMetallic)||
-       !replaceAppearanceAnchor(m,msMetallic,sedimentFacetSource(true)+msMetallic))return false;
+       (buildMsl && !replaceAppearanceAnchor(m,msMetallic,sedimentFacetSource(true)+msMetallic)))return false;
     // CPU ICB uses the ordinary model PBR argument table at buffer 8.
     // The direct texture declaration is excluded in that permutation.
-    m.insert(0,"#define AIVERSE_MACRO_MDI_HEIGHT 1\n");
-    fs.swap(g);msl.swap(m);return true;
+    if(buildMsl)m.insert(0,"#define AIVERSE_MACRO_MDI_HEIGHT 1\n");
+    fs.swap(g);if(buildMsl)msl.swap(m);return true;
+}
+
+inline bool injectCompositeReliefShaders(std::string& fs,std::string& msl) {
+    return injectCompositeReliefShaders(fs,msl,true);
+}
+inline bool injectCompositeReliefGlsl(std::string& fs) {
+    std::string unused;
+    return injectCompositeReliefShaders(fs,unused,false);
 }
 
 } // namespace aiverse::render::macro

@@ -1,5 +1,5 @@
 /** Persistable nested docking geometry; no React, renderer or genre dependencies. */
-export const STUDIO_PANELS = ['hierarchy','assets','scene','game','materials','texture_graph','animation','facial_rig','inspector','console','lighting','shader_graph','project','runtime','nereid_flow','rules','human_appearance','build','human_creator','wind','history','terrain','water','roads','tiles','fog','generate','postfx','effects','lightbake','models','scripts','input','overlays','branding','asset_audit','agent','fields','physis','actor','raid','balance','haptics','fx_graph','fx_library','fx_functions','modeling','anim_assets','anim_graph','anim_rig','model_anim','project_import','stats','snapshot_diff','frame_capture','texture_resources','extensions','attachments','terraweave_generator','building_generator','catalog','feature_readiness','caverns','world_persistence','static_geometry','world_explorer','simulation_profiler','project_data','plugin_manager','ai_graph'] as const;
+export const STUDIO_PANELS = ['hierarchy','assets','scene','game','materials','texture_graph','animation','facial_rig','inspector','console','lighting','shader_graph','project','runtime','nereid_flow','rules','human_appearance','build','human_creator','wind','history','markup_history','terrain','water','roads','tiles','fog','generate','postfx','effects','lightbake','models','scripts','input','overlays','branding','asset_audit','agent','fields','physis','actor','raid','balance','haptics','fx_graph','fx_library','fx_functions','modeling','anim_assets','anim_graph','anim_rig','model_anim','project_import','stats','snapshot_diff','frame_capture','texture_resources','extensions','attachments','terraweave_generator','building_generator','catalog','feature_readiness','caverns','world_persistence','static_geometry','world_explorer','simulation_profiler','project_data','plugin_manager','ai_graph'] as const;
 export type StudioPanel = typeof STUDIO_PANELS[number];
 /** Single metadata source for the UI shell and AI-authored panel integrations. */
 export const STUDIO_PANEL_TITLES: Record<StudioPanel,string> = {
@@ -12,6 +12,7 @@ export const STUDIO_PANEL_TITLES: Record<StudioPanel,string> = {
   build: "Build",
   wind: "Wind",
   history: "History",
+  markup_history: "MARKUP History",
   terrain: "Terrain",
   water: "Water",
   roads: "Roads",
@@ -73,6 +74,7 @@ export const STUDIO_PANEL_HOME: Record<StudioPanel,string> = {
   build: "dock-center",
   wind: "dock-right",
   history: "dock-right",
+  markup_history: "dock-center",
   terrain: "dock-right",
   water: "dock-right",
   roads: "dock-right",
@@ -150,14 +152,15 @@ function stack(id: string, tabs: StudioPanel[], active: StudioPanel | null = tab
 function split(id: string, axis: DockAxis, ratio: number, first: DockNode, second: DockNode): DockSplit {
   return {kind:'split',id,axis,ratio,first,second};
 }
-/** Catalog, TerraWeave Generator and Texture Graph are on-demand tools.
- * Keep them registered and reopenable without adding more default tabs. */
+/** On-demand tools include Catalog, TerraWeave Generator, Texture Graph,
+ * Project Data, Plugin Manager and AI Graph. Keep them registered and reopenable
+ * without adding more default tabs. */
 export function defaultDockTree(): DockTree {
   return { version:3, root:split('root','vertical',.76,
     split('split-body-left','horizontal',.19,
       stack('dock-left',['hierarchy','project'],'hierarchy'),
       split('split-body-right','horizontal',.72,
-        stack('dock-center',['scene','game','materials','animation','facial_rig','shader_graph','anim_graph','anim_rig','human_creator','human_appearance','rules','build','scripts','snapshot_diff','feature_readiness','overlays'],'scene'),
+        stack('dock-center',['scene','game','materials','animation','facial_rig','shader_graph','anim_graph','anim_rig','human_creator','human_appearance','rules','build','scripts','snapshot_diff','feature_readiness','overlays','markup_history'],'scene'),
         stack('dock-right',['inspector','lighting','runtime','nereid_flow','wind','history','terrain','water','roads','tiles','fog','generate','postfx','effects','lightbake','models','input','branding','asset_audit','fields','physis','actor','raid','balance','haptics','fx_graph','fx_library','fx_functions','modeling','anim_assets','model_anim','project_import','stats','extensions','attachments','world_persistence','static_geometry','building_generator','caverns','world_explorer'],'inspector'))),
     stack('dock-bottom',['assets','console','agent','frame_capture','texture_resources','simulation_profiler'],'assets')) };
 }

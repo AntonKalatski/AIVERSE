@@ -198,7 +198,11 @@ public:
         sd.linearTarget=format==gfx::PixelFormat::RGBA16F;
         colourShader_=d.createShader(sd);
         if(!colourShader_.valid())return false;
+#if defined(__EMSCRIPTEN__)
+        depthSource_.clear(); // GLSL depth shader is independent of Metal.
+#else
         depthSource_=std::string("#define AIVERSE_CLIPMAP_DEPTH_ONLY 1\n")+shaders::kGeometryClipmapMSL;
+#endif
         sd.glslFragment=shaders::kGeometryClipmapDepthFS;
         sd.msl=depthSource_.c_str();sd.label="GeometryClipmap depth";
         sd.linearTarget=false;
@@ -1304,8 +1308,12 @@ private:
         sd.linearTarget=colourFormat_==gfx::PixelFormat::RGBA16F;
         transitionColourShader_=d.createShader(sd);
         if(!transitionColourShader_.valid())return false;
+#if defined(__EMSCRIPTEN__)
+        transitionDepthSource_.clear();
+#else
         transitionDepthSource_=std::string("#define AIVERSE_CLIPMAP_DEPTH_ONLY 1\n")+
             shaders::kGeometryClipmapTransitionMSL;
+#endif
         sd.glslFragment=shaders::kGeometryClipmapDepthFS;
         sd.msl=transitionDepthSource_.c_str();sd.label="GeometryClipmap transition depth";
         sd.linearTarget=false;

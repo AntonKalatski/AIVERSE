@@ -3,6 +3,7 @@
 // displacement/baked deformation require a dedicated rendered-ID path.
 #pragma once
 #include "Model.h"
+#include "../spatial/SpatialPredicates.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -12,11 +13,10 @@ inline bool rayModelBounds(float3 origin,float3 direction,float3 lo,float3 hi,co
     float3 low{INFINITY,INFINITY,INFINITY},high{-INFINITY,-INFINITY,-INFINITY};
     for(int i=0;i<8;++i){const auto p=transform.transformPoint({(i&1)?hi.x:lo.x,(i&2)?hi.y:lo.y,(i&4)?hi.z:lo.z});
         low={std::min(low.x,p.x),std::min(low.y,p.y),std::min(low.z,p.z)};high={std::max(high.x,p.x),std::max(high.y,p.y),std::max(high.z,p.z)};}
-    const float start[3]={origin.x,origin.y,origin.z},dir[3]={direction.x,direction.y,direction.z},minimum[3]={low.x,low.y,low.z},maximum[3]={high.x,high.y,high.z};
-    float near=0,far=limit;
-    for(int i=0;i<3;++i){if(std::abs(dir[i])<1e-8f){if(start[i]<minimum[i]||start[i]>maximum[i])return false;}
-        else{float a=(minimum[i]-start[i])/dir[i],b=(maximum[i]-start[i])/dir[i];if(a>b)std::swap(a,b);near=std::max(near,a);far=std::min(far,b);if(near>far)return false;}}
-    return true;
+    return aiverse::spatial::rayAabbDirect(
+        std::array<float,3>{low.x,low.y,low.z},std::array<float,3>{high.x,high.y,high.z},
+        std::array<float,3>{origin.x,origin.y,origin.z},std::array<float,3>{direction.x,direction.y,direction.z},
+        limit,1e-8f);
 }
 inline float modelPickAlpha(const Model& model,const Material& material,float2 uv) {
     if(material.baseTex<0)return 1;

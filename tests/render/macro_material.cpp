@@ -327,7 +327,10 @@ static void testParticleLayoutSpecialization(){
         std::string v=shaders::kModelVS,g=shaders::kModelFS,m=shaders::kModelMSL;
         AIVERSE_TEST_CHECK(injectCompositeReliefShaders(g,m));
         const unsigned native=side==1?10:3;
+        auto glVertex=v,glFragment=g;
         AIVERSE_TEST_CHECK(injectParticleMix(v,g,m,side,4,4,native,10));
+        AIVERSE_TEST_CHECK(injectParticleMixGlsl(glVertex,glFragment,side,4,4,native,10));
+        AIVERSE_TEST_CHECK(glVertex==v&&glFragment==g);
         AIVERSE_TEST_CHECK(g.find("uvec4(macro_keys.xyz,"+std::to_string(native)+"u)")!=std::string::npos);
         AIVERSE_TEST_CHECK(m.find("uint4(macroAppearance.keys.xyz,"+std::to_string(native)+"u)")!=std::string::npos);
         if(side==2){
@@ -985,6 +988,11 @@ static void testSurfaceRayProgram(){
            cache.acquire(*other)==sourceVariant&&cache.size()==1);
     std::string rasterG=shaders::kModelFS,rasterM=shaders::kModelMSL;
     AIVERSE_TEST_CHECK(injectSurfaceRayModelShaders(rasterG,rasterM,*sourceVariant));
+    {
+        std::string glOnly=shaders::kModelFS;
+        AIVERSE_TEST_CHECK(injectSurfaceRayModelGlsl(glOnly,*sourceVariant));
+        AIVERSE_TEST_CHECK(glOnly==rasterG);
+    }
     AIVERSE_TEST_CHECK(rasterG.find("gl_FragDepth = macroHit.depth;")!=std::string::npos&&
            rasterM.find("macroDepth = macroHit.depth;")!=std::string::npos&&
            rasterG.find("if(graphRay.hit.y==2.0f)")!=std::string::npos&&

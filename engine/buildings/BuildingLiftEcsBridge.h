@@ -99,6 +99,39 @@ public:
         return true;
     }
 
+    // Imported geometry admission is supplied by the authoritative motor
+    // owner after checking the actual actor volume against the authored
+    // cabin/landing geometry. No generated coordinate conversion here.
+    using AuthoredAdmission=std::function<bool(Entity,const Body&,uint32_t,uint32_t)>;
+    bool boardAuthored(World& ecs,BuildingCirculationHost& host,uint64_t sceneId,
+                       Entity entity,uint32_t feature,const AuthoredAdmission& admits){
+        if(!sceneId||!entity.valid()||!ecs.alive(entity)||!admits)return false;
+        auto* body=ecs.tryGet<Body>(entity);
+        auto* marker=ecs.tryGet<BuildingLiftPassenger>(entity);
+        const auto it=host.lifts().find(feature);
+        if(!body||(marker&&marker->attached)||it==host.lifts().end())return false;
+        const auto floor=it->second.snapshot().currentFloor;
+        if(!it->second.readyAt(floor)||!admits(entity,*body,feature,floor))return false;
+        if(!host.boardRider(entity.packed(),feature,floor))return false;
+        const BuildingLiftPassenger binding{sceneId,feature,it->second.snapshot().revision,true};
+        if(marker)*marker=binding;
+        else ecs.add<BuildingLiftPassenger>(entity,binding);
+        return true;
+    }
+    bool exitAuthored(World& ecs,BuildingCirculationHost& host,uint64_t sceneId,
+                      Entity entity,uint32_t feature,uint32_t floor,const AuthoredAdmission& admits){
+        if(!sceneId||!ecs.alive(entity)||!admits)return false;
+        auto* body=ecs.tryGet<Body>(entity);
+        auto* marker=ecs.tryGet<BuildingLiftPassenger>(entity);
+        const auto it=host.lifts().find(feature);
+        if(!body||!marker||!marker->attached||marker->sceneId!=sceneId||
+           marker->liftFeature!=feature||it==host.lifts().end()||
+           !it->second.readyAt(floor)||!admits(entity,*body,feature,floor))return false;
+        if(!host.exitRider(entity.packed(),feature,floor))return false;
+        marker->attached=false;
+        return true;
+    }
+
     // Published ONLY after successful cabin-collider publication by
     // BuildingCirculationScene. Does not move missing/destroyed entities.
     BuildingLiftActorUpdate applyPublished(
@@ -127,7 +160,9 @@ public:
             const uint64_t distance=move.toYmm>=move.fromYmm
                 ? uint64_t(move.toYmm)-uint64_t(move.fromYmm)
                 : uint64_t(move.fromYmm)-uint64_t(move.toYmm);
-            if(distance>1200){
+            // Authored and generated controllers share the 1400 mm/s
+            // speed contract and at most 1000 ms per owner tick.
+            if(distance>uint64_t(lib::systems::BuildingLiftController::kSpeedMmPerSecond)){
                 report.complete=false;
                 report.error="Lift motion exceeds max one-tick travel";break;
             }

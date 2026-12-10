@@ -2,6 +2,7 @@
 #include "LocalFogShaders.h"
 #include "Renderer3D.h"
 #include "Shaders.h"
+#include "engine/spatial/OrientedBox.h"
 namespace aiverse::render {
 namespace {
 bool finite(float3 v){return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z);}
@@ -75,8 +76,10 @@ float fogRegionWeight(const FogRegion& region,float3 point){
     FogRegion r=region;if(!validate(r)||!finite(point))return 0;
     const auto p=point-r.center;float sdf=length(p)-r.radius;
     if(r.shape==FogShape::Obb){const auto q=r.orientation;
-        const float3 d{std::abs(dot(p,q.rotate({1,0,0})))-r.halfExtents.x,std::abs(dot(p,q.rotate({0,1,0})))-r.halfExtents.y,std::abs(dot(p,q.rotate({0,0,1})))-r.halfExtents.z};
-        sdf=length(float3{std::max(d.x,0.f),std::max(d.y,0.f),std::max(d.z,0.f)})+std::min(std::max({d.x,d.y,d.z}),0.f);}
+        // Box SDF is SPATIUM's; same per-component (point-centre) and dot order.
+        const auto v=[](float3 a){return spatial::ObbVec<float>{a.x,a.y,a.z};};
+        const spatial::OrientedBox<float> box{v(r.center),{v(q.rotate({1,0,0})),v(q.rotate({0,1,0})),v(q.rotate({0,0,1}))},v(r.halfExtents)};
+        sdf=spatial::obbSignedDistance(box,v(point));}
     if(r.feather==0)return sdf<=0?1.f:0.f;
     const float t=std::clamp((sdf+r.feather)/r.feather,0.f,1.f);return 1-t*t*(3-2*t);
 }

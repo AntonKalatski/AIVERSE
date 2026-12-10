@@ -1,5 +1,8 @@
 #pragma once
 #include "LumaWeaveSdfGeneration.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
+#include <cstdint>
+#include <span>
 namespace aiverse::render::hybrid {
 class SdfBvh {
  struct Node { SdfBounds bounds; size_t begin{},end{},left{},right{}; };
@@ -7,21 +10,28 @@ class SdfBvh {
  std::vector<Node> nodes_;
  static double axis(SdfPosition p,int a){return a==0?p.x:a==1?p.y:p.z;}
  static double center(const SdfTriangle& t,int a){return axis(t.a,a)/3+axis(t.b,a)/3+axis(t.c,a)/3;}
- size_t buildNode(size_t begin,size_t end){
-  SdfBounds b{triangles_[begin].a,triangles_[begin].a};
-  for(size_t i=begin;i<end;++i)for(auto p:{triangles_[i].a,triangles_[i].b,triangles_[i].c}){
-   b.min={std::min(b.min.x,p.x),std::min(b.min.y,p.y),std::min(b.min.z,p.z)};
-   b.max={std::max(b.max.x,p.x),std::max(b.max.y,p.y),std::max(b.max.z,p.z)};
+ // SPATIUM median-split hierarchy: leaves of at most 8 triangles, split on the
+ // longest bounds axis at the centroid median (nth_element), preorder nodes.
+ struct BuildOps {
+  SdfBvh& bvh;
+  uint32_t open(uint32_t begin,uint32_t count,uint32_t){
+   const size_t end=size_t(begin)+count;
+   const auto& t=bvh.triangles_;
+   SdfBounds b{t[begin].a,t[begin].a};
+   for(size_t i=begin;i<end;++i)for(auto p:{t[i].a,t[i].b,t[i].c}){
+    b.min={std::min(b.min.x,p.x),std::min(b.min.y,p.y),std::min(b.min.z,p.z)};
+    b.max={std::max(b.max.x,p.x),std::max(b.max.y,p.y),std::max(b.max.z,p.z)};
+   }
+   size_t id=bvh.nodes_.size();bvh.nodes_.push_back({b,begin,end,0,0});return uint32_t(id);
   }
-  size_t id=nodes_.size();nodes_.push_back({b,begin,end,0,0});
-  if(end-begin<=8)return id;
-  auto e=sdfSub(b.max,b.min);int a=e.x>=e.y&&e.x>=e.z?0:e.y>=e.z?1:2;
-  size_t mid=begin+(end-begin)/2;
-  std::nth_element(triangles_.begin()+begin,triangles_.begin()+mid,triangles_.begin()+end,
-   [a](const auto& x,const auto& y){return center(x,a)<center(y,a);});
-  size_t left=buildNode(begin,mid),right=buildNode(mid,end);
-  nodes_[id].left=left;nodes_[id].right=right;return id;
- }
+  bool leaf(uint32_t,uint32_t,uint32_t count)const{return count<=8;}
+  auto less(uint32_t id,uint32_t,uint32_t)const{
+   const auto& b=bvh.nodes_[id].bounds;
+   auto e=sdfSub(b.max,b.min);int a=e.x>=e.y&&e.x>=e.z?0:e.y>=e.z?1:2;
+   return [a](const SdfTriangle& x,const SdfTriangle& y){return center(x,a)<center(y,a);};
+  }
+  void inner(uint32_t id,uint32_t left,uint32_t right){bvh.nodes_[id].left=left;bvh.nodes_[id].right=right;}
+ };
  static double bound(SdfPosition p,const SdfBounds& b){
   return std::hypot(std::max({b.min.x-p.x,0.0,p.x-b.max.x}),
    std::max({b.min.y-p.y,0.0,p.y-b.max.y}),std::max({b.min.z-p.z,0.0,p.z-b.max.z}));
@@ -39,11 +49,14 @@ class SdfBvh {
  }
 public:
  bool build(const std::vector<SdfTriangle>& triangles,size_t maxTriangles){
-  if(triangles.size()>maxTriangles)return false;
+  if(triangles.size()>maxTriangles||triangles.size()>UINT32_MAX)return false;
   for(const auto& t:triangles)for(auto p:{t.a,t.b,t.c})
    if(!std::isfinite(p.x)||!std::isfinite(p.y)||!std::isfinite(p.z))return false;
   SdfBvh next;next.triangles_=triangles;
-  if(!triangles.empty())next.buildNode(0,triangles.size());
+  if(!triangles.empty()){
+   BuildOps ops{next};
+   spatial::buildMedianSplitHierarchy(std::span<SdfTriangle>(next.triangles_),spatial::MedianPartition::NthElement,ops);
+  }
   *this=std::move(next);return true;
  }
  std::optional<double> nearest(SdfPosition p,double truncation)const{

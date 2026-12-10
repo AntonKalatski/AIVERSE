@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "inputflow-voice-studio",
+  "owner": "inputflow",
+  "changed_paths": [
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/StudioPanelInput.h",
+    "apps/studio-native/StudioPanelInputHost.h",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/ui/index.ts",
+    "apps/studio-web/src/ui/panelInput.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "docs/enhanced-input-agent-handoff.md",
+    "docs/enhanced-input.md"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage 67 implemented; not built or run yet (see docs/enhanced-input-agent-handoff.md Stage 67).",
+      "evidence": []
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Stage 67 implemented; not built or run yet (see docs/enhanced-input-agent-handoff.md Stage 67).",
+      "evidence": []
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Stage 67 implemented; not built or run yet (see docs/enhanced-input-agent-handoff.md Stage 67).",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "aiverse-input skill update pending with the CTest stage.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Stage 67 implemented; not built or run yet (see docs/enhanced-input-agent-handoff.md Stage 67).",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Stage 67 implemented; not built or run yet (see docs/enhanced-input-agent-handoff.md Stage 67).",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Panel voice has no inspector surface yet; the Studio input settings will list voice commands per panel.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Presentation input transport; no ECS, graph, saved data, headless or site capture in this stage.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Presentation input transport; no ECS, graph, saved data, headless or site capture in this stage.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Stage 67 implemented; not built or run yet (see docs/enhanced-input-agent-handoff.md Stage 67).",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Stage 67 implemented; not built or run yet (see docs/enhanced-input-agent-handoff.md Stage 67).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Stage 67 implemented; not built or run yet (see docs/enhanced-input-agent-handoff.md Stage 67).",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Presentation input transport; no ECS, graph, saved data, headless or site capture in this stage.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Stage 67 implemented; not built or run yet (see docs/enhanced-input-agent-handoff.md Stage 67).",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Stage 67 implemented; not built or run yet (see docs/enhanced-input-agent-handoff.md Stage 67).",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage 67 entry written.",
+      "evidence": [
+        "docs/enhanced-input-agent-handoff.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/enhanced-input.md voice section covers Studio panels.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Presentation input transport; no ECS, graph, saved data, headless or site capture in this stage.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": [
+      "studio.panelInput.voice"
+    ]
+  },
+  "test_reports": []
+}

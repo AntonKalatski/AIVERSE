@@ -22,8 +22,8 @@ struct Bot {
     std::string ip;
     uint16_t port = 0;
     net::ClientTicket ticket;
+    std::unique_ptr<Simulation> sim;            // declared first: must outlive the client's session
     std::unique_ptr<net::NetClient> net;
-    std::unique_ptr<Simulation> sim;
     BotThumbs thumbs;
     bool ended = false, suspended = false, corrupt = false, corrupted = false;
     net::RollbackSession* hooked = nullptr;   // the session the rollback hook is installed on

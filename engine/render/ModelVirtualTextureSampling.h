@@ -148,16 +148,16 @@ inline bool modelGraphVirtualTextureSlots(const gfx::Device& dev,
 // implement another page lookup with different mip/edge semantics.
 // Returns false if a shader source contract changes: never silently
 // generate a broken pipeline.
-inline bool injectModelVirtualTextureSampling(std::string& fragmentGLSL,
-                                              std::string& msl,
-                                              int atlasSlot = 13,
-                                              int tableSlot = 14,
-                                              bool extendedMetalSlots = false,
-                                              bool trilinear = false) {
-    // Only Metal can use the graph's tex16 followed by tex17/18
-    // for VT resources; other backends must not overflow 16 slots.
-    if (atlasSlot < 13 || tableSlot != atlasSlot+1 ||
-        tableSlot > (extendedMetalSlots ? 18 : 15)) return false;
+inline bool validModelVirtualTextureSlots(int atlasSlot,int tableSlot,bool extendedMetalSlots) {
+    // Only Metal can use the graph's tex16 followed by tex17/18.
+    return atlasSlot >= 13 && atlasSlot < (extendedMetalSlots ? 18 : 15) &&
+           tableSlot == atlasSlot+1;
+}
+
+inline bool injectModelVirtualTextureGlsl(std::string& fragmentGLSL,
+                                         int atlasSlot=13,int tableSlot=14,
+                                         bool extendedMetalSlots=false,bool trilinear=false) {
+    if(!validModelVirtualTextureSlots(atlasSlot,tableSlot,extendedMetalSlots)) return false;
     const std::string atlasName="tex"+std::to_string(atlasSlot);
     const std::string tableName="tex"+std::to_string(tableSlot);
     // The base colour fetch uses the (optionally parallax-shifted) opticalUv
@@ -166,6 +166,31 @@ inline bool injectModelVirtualTextureSampling(std::string& fragmentGLSL,
         "    vec4 tb = texture(tex1, opticalUv);";
     const auto glSample = fragmentGLSL.find(sourceFragment);
     if (glSample == std::string::npos) return false;
+    // Stage 1: replace base-color texture fetch for the lit surface.
+    // Preserve the existing tex1 fallback when a physical page is not
+    // resident yet (also preserves alpha-mask semantics). VT is enabled
+    // only in a dedicated shader permutation and after both resources
+    // are validated. Studio debug and shadow paths stay unchanged.
+    fragmentGLSL.replace(glSample,sourceFragment.size(),
+        "    vec4 tb = "+modelVirtualSampleExpression(false,trilinear,
+           atlasName,tableName,"opticalUv","texture(tex1,opticalUv)")+";");
+    fragmentGLSL.insert(0,
+        std::string(trilinear ?
+            "layout(std140) uniform U6 { vec4 uModelVt; vec4 uModelVtExtra; vec4 uModelVtQuality; };\n" :
+            "layout(std140) uniform U6 { vec4 uModelVt; };\n")
+        + "uniform highp sampler2DArray "+atlasName+";\n"
+        + "uniform highp sampler2DArray "+tableName+";\n"
+        + gfx::kVirtualTextureGLSL + "\n");
+
+    return true;
+}
+
+inline bool injectModelVirtualTextureMsl(std::string& msl,
+                                        int atlasSlot=13,int tableSlot=14,
+                                        bool extendedMetalSlots=false,bool trilinear=false) {
+    if(!validModelVirtualTextureSlots(atlasSlot,tableSlot,extendedMetalSlots)) return false;
+    const std::string atlasName="tex"+std::to_string(atlasSlot);
+    const std::string tableName="tex"+std::to_string(tableSlot);
     const std::string sourceMetal =
         "    float4 tb = tex1.sample(s1, opticalUv);";
     const auto metalSample = msl.find(sourceMetal);
@@ -185,25 +210,9 @@ inline bool injectModelVirtualTextureSampling(std::string& fragmentGLSL,
     if (signature==std::string::npos || body==std::string::npos ||
         metalNamespace==std::string::npos) return false;
 
-    // Stage 1: replace base-color texture fetch for the lit surface.
-    // Preserve the existing tex1 fallback when a physical page is not
-    // resident yet (also preserves alpha-mask semantics). VT is enabled
-    // only in a dedicated shader permutation and after both resources
-    // are validated. Studio debug and shadow paths stay unchanged.
-    fragmentGLSL.replace(glSample,sourceFragment.size(),
-        "    vec4 tb = "+modelVirtualSampleExpression(false,trilinear,
-           atlasName,tableName,"opticalUv","texture(tex1,opticalUv)")+";");
     msl.replace(metalSample,sourceMetal.size(),
         "    float4 tb = "+modelVirtualSampleExpression(true,trilinear,
            atlasName,tableName,"opticalUv","tex1.sample(s1,opticalUv)")+";");
-
-    fragmentGLSL.insert(0,
-        std::string(trilinear ?
-            "layout(std140) uniform U6 { vec4 uModelVt; vec4 uModelVtExtra; vec4 uModelVtQuality; };\n" :
-            "layout(std140) uniform U6 { vec4 uModelVt; };\n")
-        + "uniform highp sampler2DArray "+atlasName+";\n"
-        + "uniform highp sampler2DArray "+tableName+";\n"
-        + gfx::kVirtualTextureGLSL + "\n");
 
     // Metal fragment resource arguments are appended after GI_FARGS so
     // the original texture slots / vertex ABI do not change. Sampler s1
@@ -236,6 +245,19 @@ inline bool injectModelVirtualTextureSampling(std::string& fragmentGLSL,
         "\n"+std::string(trilinear ?
             "struct AiverseModelVtUniforms { float4 base; float4 extra; float4 quality; };\n" :
             "")+std::string(gfx::kVirtualTextureMSL));
+    return true;
+}
+
+// Compatibility path: commit neither candidate unless both source contracts
+// succeeded. Call the GLSL-only path when the platform has no Metal backend.
+inline bool injectModelVirtualTextureSampling(std::string& fragmentGLSL,
+                                              std::string& msl,
+                                              int atlasSlot=13,int tableSlot=14,
+                                              bool extendedMetalSlots=false,bool trilinear=false) {
+    std::string g=fragmentGLSL,m=msl;
+    if(!injectModelVirtualTextureGlsl(g,atlasSlot,tableSlot,extendedMetalSlots,trilinear) ||
+       !injectModelVirtualTextureMsl(m,atlasSlot,tableSlot,extendedMetalSlots,trilinear)) return false;
+    fragmentGLSL.swap(g);msl.swap(m);
     return true;
 }
 

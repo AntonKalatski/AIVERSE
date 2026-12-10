@@ -1,0 +1,19 @@
+{
+  "sha": "486f7ce7d8006bfa3e6bb9791970a75a759a0afb",
+  "argv": [
+    "c++",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-I.",
+    "tests/markup/markup_post_execution.cpp",
+    "-o",
+    "post_debug",
+    "&&",
+    "./post_debug"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup/stage11d-post-execution.log",
+  "sha256": "53e201d472d27dc605c77e77b27cadcb1f3ec1e515f76e20d9584c26430596c7"
+}

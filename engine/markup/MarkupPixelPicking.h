@@ -1,52 +1,13 @@
 #pragma once
 #include "MarkupSession.h"
+#include "engine/spatial/SpatialPredicates.h"
+#include "engine/spatial/IntegerCellRange.h"
+#include "MarkupPixelIdentity.h"
 #include <map>
 #include <span>
 
 namespace aiverse::markup {
 
-// A renderer-owned ID pass assigns dense tokens, not truncated ECS IDs.
-// 0 = proven non-ECS pixel, UINT32_MAX = unresolved coverage. The map is
-// top-down, unfiltered linear RGBA8, one texel per captured output pixel.
-enum class PixelCoverage { Partial, OpaqueOnly, Complete };
-struct PixelOwner {
-    std::uint64_t world{}, entity{};
-    friend bool operator==(const PixelOwner&,const PixelOwner&)=default;
-    friend bool operator<(const PixelOwner& a,const PixelOwner& b) {
-        return a.world<b.world || (a.world==b.world && a.entity<b.entity);
-    }
-};
-struct PixelOwnership {
-    FrameKey frame;
-    PixelCoverage coverage=PixelCoverage::Partial;
-    std::vector<PixelOwner> owners; // token N maps to owners[N-1]
-    std::vector<std::uint8_t> rgba;
-    std::vector<float> depth; // optional native [0,1] device depth, not metres
-    // Optional: replayed opaque draw commands per owner token (same frame);
-    // empty when the producer did not count them.
-    std::vector<std::uint32_t> draws;
-    static constexpr std::size_t MaxPixels=8388608,MaxOwners=65535;
-};
-inline std::uint32_t pixelToken(const std::uint8_t* p) noexcept {
-    return std::uint32_t(p[0])|(std::uint32_t(p[1])<<8)|
-           (std::uint32_t(p[2])<<16)|(std::uint32_t(p[3])<<24);
-}
-inline std::array<std::uint8_t,4> encodePixelToken(std::uint32_t id) noexcept {
-    return {std::uint8_t(id),std::uint8_t(id>>8),std::uint8_t(id>>16),std::uint8_t(id>>24)};
-}
-inline bool validPixelOwnership(const PixelOwnership& m,FrameKey frame) noexcept {
-    const auto n=std::size_t(frame.width)*frame.height;
-    if(!frame.valid() || m.frame!=frame || n>PixelOwnership::MaxPixels ||
-       m.rgba.size()!=n*4 || (!m.depth.empty() && m.depth.size()!=n) ||
-       m.owners.size()>PixelOwnership::MaxOwners) return false;
-    switch(m.coverage) {
-    case PixelCoverage::Partial:case PixelCoverage::OpaqueOnly:case PixelCoverage::Complete:break;
-    default:return false;
-    }
-    for(const auto& owner:m.owners)
-        if(!owner.world || std::uint32_t(owner.entity)==UINT32_MAX) return false;
-    return true;
-}
 struct PixelHit {
     PixelOwner owner;
     std::uint64_t pixels{}, depthPixels{};
@@ -65,8 +26,9 @@ struct RegionPixelReport {
 // The caller shares a work budget across regions. A failed budget never
 // returns partial hits that could be mistaken for a complete selection.
 inline std::optional<RegionPixelReport> inspectPixelRegion(
-        const PixelOwnership& map,FrameKey frame,const Stroke& stroke,std::uint64_t& budget) {
-    if(!validPixelOwnership(map,frame)||stroke.points.size()<2||
+        const PixelOwnership& map,FrameKey frame,const Stroke& stroke,std::uint64_t& budget,
+        PixelOwnerDomain expected=PixelOwnerDomain::RuntimeEcs) {
+    if(!validPixelOwnership(map,frame,expected)||stroke.points.size()<2||
        stroke.points.size()>Session::MaxPoints ||
        (stroke.tool!=Tool::Pen && stroke.points.size()!=2)) return {};
     auto b=bounds(stroke);
@@ -111,26 +73,22 @@ inline std::optional<RegionPixelReport> inspectPixelRegion(
             const double u=(x-(b->left+b->right)*.5)/rx,v=(y-(b->top+b->bottom)*.5)/ry;
             return u*u+v*v<=1.;
         }
-        if(result.shape==Shape::Polygon) {
-            bool inside=false;
-            for(std::size_t i=0,j=stroke.points.size()-1;i<stroke.points.size();j=i++) {
-                const auto a=stroke.points[i],p=stroke.points[j];
-                if((a.y>y)!=(p.y>y) && x<(p.x-a.x)*(y-a.y)/(p.y-a.y)+a.x)
-                    inside=!inside;
-            }
-            return inside;
-        }
+        if(result.shape==Shape::Polygon)
+            return aiverse::spatial::evenOddContains(stroke.points,x,y);
         return x>=b->left && x<=b->right && y>=b->top && y<=b->bottom;
     };
     std::map<PixelOwner,PixelHit> hits;
-    for(int y=y0;y<y1;++y)for(int x=x0;x<x1;++x) {
-        if(!contains((x+.5)/w,(y+.5)/h))continue;
+    if(x0<x1&&y0<y1)aiverse::spatial::visitCellRange(
+        std::array<int64_t,2>{x0,y0},std::array<int64_t,2>{x1-1,y1-1},
+        [&](const auto& cell){
+        const int64_t x=cell[0],y=cell[1];
+        if(!contains((double(x)+.5)/w,(double(y)+.5)/h))return;
         ++result.pixels;
         const auto i=std::size_t(y)*frame.width+std::size_t(x);
         const auto token=pixelToken(map.rgba.data()+i*4);
-        if(token==0){++result.nonEcs;continue;}
-        if(token==UINT32_MAX){++result.unresolved;continue;}
-        if(token>map.owners.size()){++result.unresolved;result.invalidToken=true;continue;}
+        if(token==0){++result.nonEcs;return;}
+        if(token==UINT32_MAX){++result.unresolved;return;}
+        if(token>map.owners.size()){++result.unresolved;result.invalidToken=true;return;}
         const auto owner=map.owners[token-1];
         auto& hit=hits[owner];hit.owner=owner;++hit.pixels;
         if(!map.depth.empty()) {
@@ -140,7 +98,7 @@ inline std::optional<RegionPixelReport> inspectPixelRegion(
                 hit.maxDepth=std::max(hit.maxDepth,d);
             }
         }
-    }
+    });
     if(result.invalidToken){result.hits.clear();return result;}
     for(const auto& item:hits)result.hits.push_back(item.second);
     std::sort(result.hits.begin(),result.hits.end(),[](const auto& a,const auto& b){

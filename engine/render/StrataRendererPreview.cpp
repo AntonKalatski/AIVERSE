@@ -1,4 +1,5 @@
 #include "StrataRendererPreview.h"
+#include "StrataGpuCulling.h"
 
 #include <cmath>
 
@@ -81,6 +82,28 @@ PreviewCounts previewModelDraw(const ModelDraw& draw,
 } // namespace aiverse::render::strata
 
 namespace aiverse::render {
+bool Renderer3D::strataSpatialDiagnosticPass(const gfx::Device& device,
+        GpuIndexedPass pass,float errorPixels,uint32_t capacity,
+        strata::GpuPassConfig& out) const {
+    if(dev_!=&device||!device.gpuHealthy()||!device.frameSerial()||
+       strataDiagnosticViewFrame_!=device.frameSerial()||
+       !device.gpuSubmissionFence()||!device.canUpdateSharedBuffers()||
+       !std::isfinite(errorPixels)||errorPixels<=0.f||errorPixels>10000.f||
+       !capacity||capacity>2048) return false;
+    strata::GpuPassConfig config{};
+    if(pass==GpuIndexedPass::MainOpaque){
+        config.viewProjection=viewProj_;config.width=sceneW_;config.height=sceneH_;
+    }else if(pass==GpuIndexedPass::SunShadow&&quality_!=ShadowQuality::Off){
+        config.viewProjection=lightViewProj_;config.width=shadowSize_;config.height=shadowSize_;
+    }else return false;
+    if(config.width<=0||config.height<=0||config.width>32768||config.height>32768)
+        return false;
+    for(float v:config.viewProjection.m)if(!std::isfinite(v))return false;
+    config.clipDepthZeroToOne=device.info().clipDepthZeroToOne;
+    config.errorThresholdPixels=errorPixels;config.maxOutputClusters=capacity;
+    out=config;return true;
+}
+
 void Renderer3D::previewStrataModel(
     const ModelDraw& draw, const strata::ModelAsset& staged,
     const strata::GpuMetadataScene& pooled, const std::string& sourceKey) {

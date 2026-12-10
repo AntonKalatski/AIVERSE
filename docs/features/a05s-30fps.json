@@ -5,8 +5,10 @@
   "changed_paths": [
     "CMakeLists.txt",
     "apps/client/GameClient.cpp",
+    "apps/client/GameClientMatch.cpp",
     "docs/agent-handoffs/a05s-30fps-initial.md",
     "docs/agent-handoffs/a05s-30fps-stage3.md",
+    "docs/agent-handoffs/a05s-30fps-stage4.md",
     "docs/agents/feature-policy.json",
     "docs/agents/lighting.md",
     "docs/features/a05s-30fps.json",
@@ -83,9 +85,9 @@
     },
     "performance": {
       "status": "not_run",
-      "note": "Baseline on the Galaxy A05s (main 43fb670dd, GLES 1200x540): NEREID wet ocean map 18.1 fps steady, dry map 59.8 fps (vsync). Target >= 30 fps sustained (fps30 rule in the handoff). Not yet passing.",
+      "note": "Galaxy A05s, 09-terrain-gles-a05s (04 on fix/webgl-terrain-shader-dec05, resolution step on): dry 59.9/59.9 GLES, 59.8 Vulkan; wet 38.7/38.0 GLES, 37.2 Vulkan at 800x360 (governor 2/3), fps30 PASS on every gated 04 row. Before stage 3 Vulkan: dry 22, wet 4.4. 03/05/08/10/11 pending.",
       "evidence": [
-        "docs/agent-handoffs/a05s-30fps-initial.md"
+        "docs/agent-handoffs/a05s-30fps-stage4.md"
       ]
     },
     "platforms": {

@@ -18,7 +18,27 @@
 #include <cstdlib>
 #include <regex>
 using namespace aiverse::spectra::functional;
+#if defined(AIVERSE_FUNCTIONAL_REPRO_TRACE_ASSERT)
+static const char* activeContract="main";
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((noinline,noclone))
+#endif
+[[noreturn]] static void failAt(int line,const char* expression){
+    std::fprintf(stderr,"functional volume assertion: group=%s line=%d expression=%s\n",
+                 activeContract,line,expression);
+    std::fflush(stderr);
+    std::abort();
+}
+// Header contract suites use the existing function-pointer callback.
+static void check(bool b){if(!b)failAt(0,"suite callback");}
+#define AIVERSE_FUNCTIONAL_CONTRACT(name) do { activeContract=#name; \
+    aiverse::spectra::functional::tests::name(check); } while(false)
+// In the main body every assertion retains its expression and unique failure
+// argument, including checks on the same line. Do not rely on a shared abort PC.
+#define check(...) do { if(!(__VA_ARGS__))failAt(__LINE__,#__VA_ARGS__); } while(false)
+#else
 static void check(bool b){if(!b)std::abort();}
+#endif
 // Metal rejects a kernel local that redeclares a kernel parameter (GLSL
 // silently shadows the global buffer instead). Regression for the Mac capture
 // where the functional + gas hybrid pipeline never compiled on Metal because
@@ -39,6 +59,21 @@ static bool kernelLocalsAvoidParameters(const std::string& source,const char* la
     return ok;
 }
 int main(){
+#if defined(AIVERSE_FUNCTIONAL_REPRO_TRACE_ASSERT)
+    AIVERSE_FUNCTIONAL_CONTRACT(rayPlanContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(rayBinContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(screenQualityContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(continuousQualityContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(timingQualityContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(filteredLodContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(spatialIndexContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(batchContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(batchTileContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(sceneSchedulerContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(functionalAssetContracts);
+    AIVERSE_FUNCTIONAL_CONTRACT(mixedPresentationContracts);
+    activeContract="main";
+#else
     aiverse::spectra::functional::tests::rayPlanContracts(check);
     aiverse::spectra::functional::tests::rayBinContracts(check);
     aiverse::spectra::functional::tests::screenQualityContracts(check);
@@ -51,11 +86,29 @@ int main(){
     aiverse::spectra::functional::tests::sceneSchedulerContracts(check);
     aiverse::spectra::functional::tests::functionalAssetContracts(check);
     aiverse::spectra::functional::tests::mixedPresentationContracts(check);
+#endif
     Definition d; Part p; p.center={0,0,0};p.radius={1,1,1};
     p.start=1;p.duration=2;p.period=3;p.density=2;p.temperature=3;p.emission={4,2,1};
     p.strength={0,1,0,.5f};d.parts[d.count++]=p;
     Field f; Sample s;
+#if defined(AIVERSE_FUNCTIONAL_REPRO_ORIGINAL_ASSERT)
+    // Keep the reported expression and layout available for native ARM64
+    // reproduction, since diagnostic output can mask the failure.
+#if defined(AIVERSE_FUNCTIONAL_REPRO_SPLIT_ASSERT)
+    // Keep the original conditions; distinct source lines make the optimized
+    // abort location distinguish compile failure from sampling/density.
+    check(f.compile(d));
+    check(f.sample({},0,0,s)&&s.density==0);
+#else
     check(f.compile(d));check(f.sample({},0,0,s)&&s.density==0);
+#endif
+#else
+    // Separate the reported ARM64 GCC Release failure (#340) into stages.
+    // No tolerance is appropriate for a temporally inactive part.
+    if(!f.compile(d)){std::fputs("functional volume: initial compile failed\n",stderr);std::abort();}
+    if(!f.sample({},0,0,s)){std::fputs("functional volume: pre-start sample failed\n",stderr);std::abort();}
+    if(s.density!=0){std::fprintf(stderr,"functional volume: pre-start density %.9g (expected zero)\n",double(s.density));std::abort();}
+#endif
     check(f.sample({},2,0,s)&&std::abs(s.density-2)<1e-5f);
     check(f.sample({},5,0,s)&&std::abs(s.density-2)<1e-5f);
     check(f.sample({},3.5f,0,s)&&s.density==0);
@@ -271,8 +324,16 @@ int main(){
                 const float value=plumeSupport(xx,yy,zz,2.1f,13,.78f,1,1,1.3f,tier,roll);
                 check(std::isfinite(value)&&value>=0&&value<=1.00001f);
                 if(value>0)check(std::abs(xx)<=2&&std::abs(zz)<=2);
-                if(tier==0||roll==0)
-                    check(value==plumeSupport(xx,yy,zz,2.1f,13,.78f,1,1,1.3f,tier));
+                if(tier==0||roll==0){
+                    const float neutral=plumeSupport(xx,yy,zz,2.1f,13,.78f,1,1,1.3f,tier);
+                    // The same analytic support can be inlined differently at
+                    // these two call sites (e.g. contracted vs separate FP ops).
+                    // Require identical occupancy and a tight numerical match,
+                    // not bit-identical rounding of nonzero optical coefficients.
+                    check(std::isfinite(neutral)&&neutral>=0&&neutral<=1.00001f);
+                    check((value==0)==(neutral==0));
+                    check(std::abs(value-neutral)<=1e-6f);
+                }
             }
         }
     }

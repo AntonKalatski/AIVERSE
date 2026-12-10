@@ -1,0 +1,2 @@
+# Studio HTML5 — MARKUP Stage 12I-C3B
+See [primary handoff](../../agent-handoffs/markup-stage12ic3b.md) for exact commits, API, files, evidence and limits. History arms or cancels one native capture intent, lists durable receipts pending review and distinguishes native-fresh versus manually selected archive verdicts. Shared Studio controls and typed native bridge only. Typecheck/build, native WebView and responsive screenshots NOT RUN.

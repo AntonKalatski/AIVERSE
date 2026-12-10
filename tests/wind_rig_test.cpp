@@ -293,7 +293,12 @@ void shaderText() {
     const auto& g = windRigGraph();
     CHECK(g->textures.size() == 2 && g->outputs.at("vertexOffset") == "wr_offset");
     CHECK(g->vertexGlsl.find("%VEC") == std::string::npos && g->vertexMsl.find("%MAT") == std::string::npos);
-    CHECK(g->vertexMsl.find("float3") != std::string::npos && g->vertexGlsl.find("vec3") != std::string::npos);
+    CHECK(g->vertexGlsl.find("vec3") != std::string::npos);
+#if defined(__EMSCRIPTEN__)
+    CHECK(g->vertexMsl.empty());
+#else
+    CHECK(g->vertexMsl.find("float3") != std::string::npos);
+#endif
     CHECK(g->vertexGlsl.find("SG_TEXEL0") != std::string::npos && g->vertexGlsl.find("SG_TEXEL1") != std::string::npos);
     CHECK(windRigMaxOffsetMetres({0.5f, 0, 0, 0}) > 0.5f);
 }

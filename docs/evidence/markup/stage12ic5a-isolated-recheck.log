@@ -1,0 +1,34 @@
+MARKUP Stage 12I-C5A — independent isolated checks, not integrated acceptance
+Tested source revision ef3966d7279de2fce1f72209790b065a743e2e41.
+Linux GCC 14.2.0, Node 22.16.0, TypeScript 5.8.3.
+Exact reconstructed source files matched Git blob IDs:
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+145e1225e771929024ae80111dcd4a358832cb93 apps/studio-native/StudioMarkupFreshRecheck.h
+21f7a3ec26aaca610cec73c6ec858856cb3bd29b tests/markup/markup_fresh_recheck.cpp
+847f2c47ebcda52f6a926622ae6d4e27ea6e8a37 apps/studio-web/src/panels/markupHistoryFilter.ts
+961aa01f3ee99538f2f463e55bc0eeedb5ad1b14 apps/studio-web/src/panels/gameMarkupGeometry.ts
+6ddfbfda0adf9c4db0b313b5dc59fba6ba66603f apps/studio-web/tests/markupHistoryFilter.test.mjs
+903d4966825dc251693383d178d0fa4d34c169db apps/studio-web/tests/gameMarkupGeometry.test.mjs
+
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_fresh_recheck.cpp -o check
+./check
+MARKUP fresh recheck: 55 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_fresh_recheck.cpp -o check
+./check
+MARKUP fresh recheck: 55 checks passed
+From apps/studio-web:
+node --experimental-strip-types --test tests/markupHistoryFilter.test.mjs tests/gameMarkupGeometry.test.mjs
+7 tests, 7 pass, 0 fail, 0 skipped
+tsc --strict --noEmit --target es2022 src/panels/markupHistoryFilter.ts src/panels/gameMarkupGeometry.ts
+PASS
+
+Focused runner candidate blob tested locally: d0555a85c8400650204c1be07ef28710eda010ce
+bash -n tools/markup-stage12-mac.sh : PASS
+bash tools/markup-stage12-mac.sh on Linux: expected refusal exit 2 PASS
+Static existing CMake registration inspection: 24 required test targets and names found.
+Actual script execution on macOS NOT RUN.
+
+git ls-remote https://github.com/chromealex/AIVERSE.git refs/heads/feature/markup-completion
+fatal: unable to access repository: Could not resolve host: github.com
+GitHub Actions CI 47814167616 for ef3966d7279de2fce1f72209790b065a743e2e41: observed 12 queued, Linux arm64 gcc in progress, no completed results. No CI pass claimed.
+Full checkout, native/HTML/TS, CMake/CTest, catalog and strict feature gate, live capture/agent/retention and real GPU acceptance NOT RUN.

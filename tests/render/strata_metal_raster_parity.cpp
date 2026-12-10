@@ -3,6 +3,10 @@
 // Captures are taken in separate frames (NEVER double-draw the same source).
 #include "engine/render/Renderer3D.h"
 #include "engine/render/StrataRenderRouting.h"
+#include "engine/render/StrataSpatialBatchMask.h"
+#include "engine/render/StrataMetalIcbProbe.h"
+#include "engine/render/StrataMetalFrameCost.h"
+#include <chrono>
 #include "engine/render/GlobalGeometryPool.h"
 #include "engine/platform/Platform.h"
 
@@ -38,13 +42,29 @@ struct Fixture {
     Model source, fine, coarse;
     strata::ModelAsset asset;
     strata::GpuMetadataScene residency;
+    strata::StrataSpatialBatchMask spatialBatch{strata::SpatialSnapshotGpuLimits{8,8u*1024u*1024u,UINT64_MAX,true}};
+    std::array<strata::StrataMetalIcbProbe,2> icbProbes;
+    bool requireIcb=false, multiIcb=false, batchedIcb=false, requireCost=false, mixedGeneric=false;
+    bool costVerified=false;
+    static constexpr int kCostWarmup=6,kCostPairs=12,kCostFrames=2*kCostPairs;
+    int costBegin=0;
+    gfx::GpuTimingRouter::Subscriber costSubscriber=0;
+    std::array<strata::MetalFrameCostSample,kCostFrames> costSamples{};
+    std::array<bool,kCostFrames> costReceived{};
+    strata::MetalFrameCostPolicy costPolicy;
+    uint32_t probeCount()const{return multiIcb?2u:1u;}
+    uint32_t originalCount()const{return batchedIcb?5u:multiIcb?3u:1u;}
+    uint32_t probeOrdinal(uint32_t i)const{return batchedIcb?2u+2u*i:i;}
     Mesh floor{};
     uint32_t firstIndex = 0;
     int frame = 0;
     bool failed = false;
+    bool verified = false;
     std::string failure;
     std::array<std::vector<uint8_t>,4> captures{};
     std::array<bool,4> received{};
+    std::array<uint32_t,4> statusReceived{};
+    std::array<uint32_t,4> opaqueInstances{};
     std::array<uint32_t,4> shadowDraws{};
     std::array<uint32_t,4> opaqueDraws{};
     std::array<uint32_t,4> modelSubmissions{};
@@ -113,6 +133,7 @@ struct Fixture {
             a.nodes[i].materialGroup = 0;
             a.bounds[i] = {{-.8f,-.8f,-.02f},{.8f,.8f,.02f}};
         }
+        if(requireIcb){asset.sourceSeamsCertified=true;a.seamCertified=true;}
         asset.primitives.push_back(std::move(primitive));
     }
 
@@ -162,12 +183,14 @@ struct Fixture {
         // and unintentionally capture the following Legacy/Strata mode.
         d.setScreenReadable(true);
         renderer.setProfiling(true); // require actual shadow/opaque draw counters
-        renderer.setShadowQuality(ShadowQuality::High);
+        renderer.setShadowQuality(requireIcb?ShadowQuality::Off:ShadowQuality::High);
+        if(requireIcb&&!d.supportsGpuEncodedIcb()){fail("native Metal ICB unsupported");return false;}
         renderer.setTraceEnabled(false);
         renderer.setModelReflectionsEnabled(false);
-        renderer.setModelMultiDrawEnabled(false);
-        renderer.setModelInstancingEnabled(false);
+        renderer.setModelMultiDrawEnabled(batchedIcb);
+        renderer.setModelInstancingEnabled(batchedIcb);
         renderer.setGpuAuthoredDrawEnabled(false);
+        if(mixedGeneric)renderer.setGpuTwoPassOcclusionEnabled(false);
         renderer.setStaticCrossModelBatchMode(
             Renderer3D::StaticCrossModelBatchMode::Forbid);
         renderer.lighting.fogDensity = 0.f;
@@ -267,6 +290,10 @@ struct Fixture {
         if (failed) return;
         for (bool got : received)
             if (!got) { fail("missing real GPU screenshot"); return; }
+        if(requireIcb&&(statusReceived[size_t(Mode::Fine)]!=probeCount()||
+                       statusReceived[size_t(Mode::Coarse)]!=probeCount())){
+            fail("missing actual GPU ICB selection/fallback status");return;
+        }
         const auto& empty = captures[size_t(Mode::Empty)];
         const auto& legacy = captures[size_t(Mode::Legacy)];
         const auto& a = captures[size_t(Mode::Fine)];
@@ -297,80 +324,257 @@ struct Fixture {
             return;
         }
         const uint32_t shadowBaseline=shadowDraws[size_t(Mode::Legacy)];
-        if (!shadowBaseline || !opaqueDraws[size_t(Mode::Legacy)] ||
-            !shadowDraws[size_t(Mode::Fine)] ||
-            !shadowDraws[size_t(Mode::Coarse)] ||
+        if ((!requireIcb&&(!shadowBaseline || !shadowDraws[size_t(Mode::Fine)] || !shadowDraws[size_t(Mode::Coarse)])) ||
+            !opaqueDraws[size_t(Mode::Legacy)] ||
             !opaqueDraws[size_t(Mode::Fine)] ||
             !opaqueDraws[size_t(Mode::Coarse)]) {
             fail("no verified real main/shadow model submissions");
             return;
         }
         for (size_t i=1; i<4; ++i)
-            if (modelSubmissions[i] != 1) {
+            if (modelSubmissions[i] != originalCount() ||
+                (multiIcb&&opaqueInstances[i]!=opaqueInstances[0]+originalCount())) {
                 fail("duplicate or missing ModelDraw submission");
                 return;
             }
         std::puts("[strata-raster] PASS: real Renderer3D legacy vs fine/coarse source-page pixel parity");
-        std::puts("[strata-raster] PASS: sun shadow and main passes submitted through same renderer");
-        std::puts("[strata-raster] PASS: exclusive one-ModelDraw-per-frame, no second GPU geometry pool");
+        if(requireIcb)std::puts("[strata-raster] PASS: Metal ICB PBR selection and GPU-confirmed original fallback through Renderer3D");
+        else std::puts("[strata-raster] PASS: sun shadow and main passes submitted through same renderer");
+        std::printf("[strata-raster] PASS: exclusive %u original ModelDraw(s), no second GPU geometry pool\n",originalCount());
+        verified=true;
+    }
+
+    // Whole Metal command-buffer duration, not a compute-only interval.
+    // The Device router owns timing collection; this mailbox is isolated.
+    void pollCost(gfx::Device& d){
+        auto& router=d.gpuTimingRouter();
+        router.poll(d);
+        for(const auto& timing:router.take(costSubscriber)){
+            bool found=false;
+            for(size_t i=0;i<costSamples.size();++i)if(costSamples[i].frame==timing.tag){
+                if(costReceived[i]||!timing.valid||!std::isfinite(timing.milliseconds)||timing.milliseconds<=0){
+                    fail("invalid or duplicate completed Metal frame timing");return;
+                }
+                costSamples[i].gpuMs=timing.milliseconds;costReceived[i]=true;found=true;break;
+            }
+            if(!found){fail("unmatched Metal frame timing");return;}
+        }
+    }
+
+    bool finishCost(gfx::Device& d){
+        for(bool got:costReceived)if(!got)return false;
+        for(size_t i=0;i<costSamples.size();i+=2){
+            const auto& a=costSamples[i];const auto& b=costSamples[i+1];
+            if(!costPolicy.record(a,b)){fail("Metal paired cost rejected");return true;}
+            std::printf("[spatium-cost] pair=%zu legacy_cpu_ms=%.6f legacy_gpu_ms=%.6f icb_cpu_ms=%.6f icb_gpu_ms=%.6f\n",
+                i/2,a.cpuMs,a.gpuMs,b.cpuMs,b.gpuMs);
+        }
+        // A slower route is a valid benchmark result, not a test failure.
+        // This preference is for this exact fixture ONLY, never admission.
+        std::printf("[spatium-cost] pairs=%u cpu_ratio=%.6f gpu_ratio=%.6f fixture_prefer=%d\n",
+            costPolicy.pairs(),costPolicy.cpuRatio(),costPolicy.gpuRatio(),
+            int(costPolicy.prefer(costSamples[0].key,d.frameSerial(),verified)));
+        costVerified=costPolicy.pairs()==kCostPairs;
+        return true;
     }
 
     void runFrame(gfx::Device& d) {
         ++frame;
         if (failed) { platform::requestQuit(); return; }
-        if (frame > 90) { fail("GPU screenshot capture timeout"); platform::requestQuit(); return; }
-        if (frame > 43) {
-            bool all = true;
-            for (bool got : received) all = all && got;
-            if (all) { verify(); platform::requestQuit(); }
+        if ((!verified&&frame>90)||frame>240) {
+            fail("GPU raster or cost completion timeout");platform::requestQuit();return;
+        }
+        if(frame>43&&!verified){
+            bool all=true;
+            for(bool got:received)all=all&&got;
+            if(requireIcb)all=all&&statusReceived[size_t(Mode::Fine)]==probeCount()&&statusReceived[size_t(Mode::Coarse)]==probeCount();
+            if(all){
+                verify();
+                if(failed||!requireCost){platform::requestQuit();return;}
+                costSubscriber=d.gpuTimingRouter().subscribe();
+                if(!costSubscriber){fail("Metal timing subscriber refused");return;}
+                costBegin=frame;
+            }
             return;
         }
-
-        Mode mode = frame <= 8 ? Mode::Empty :
-                    frame <= 19 ? Mode::Legacy :
-                    frame <= 30 ? Mode::Fine : Mode::Coarse;
+        const bool costPhase=verified&&requireCost;
+        const int costIndex=costPhase?frame-costBegin-kCostWarmup-1:-1;
+        if(costPhase){
+            pollCost(d);
+            if(failed){platform::requestQuit();return;}
+            if(costIndex>=kCostFrames){
+                if(finishCost(d))platform::requestQuit();
+                return;
+            }
+        }
+        const Mode mode=costPhase?((frame-costBegin)%2?Mode::Legacy:Mode::Fine):
+                    frame<=8?Mode::Empty:frame<=19?Mode::Legacy:frame<=30?Mode::Fine:Mode::Coarse;
+        strata::MetalFrameCostSample* cost=nullptr;
+        if(costPhase&&costIndex>=0){
+            cost=&costSamples[size_t(costIndex)];
+            cost->key={1,source.geometryRevision,source.materialRevision,kWidth,kHeight,originalCount(),probeCount()};
+            cost->key.device=&d;cost->key.scope=this;cost->key.source=&source;cost->key.renderer=&renderer;
+            cost->key.capacity=8;cost->key.errorPixels=.01f;
+            cost->route=mode==Mode::Legacy?strata::MetalFrameRoute::Legacy:strata::MetalFrameRoute::SpatialIcb;
+            cost->frame=d.frameSerial();
+            cost->physical=d.info().executionKind==gfx::GpuExecutionKind::Physical;
+            if(!cost->physical||!d.gpuTimingRouter().request(d,costSubscriber,cost->frame)){
+                fail("physical Metal whole-frame timing unavailable");return;
+            }
+        }
+        const auto costStart=std::chrono::steady_clock::now();
         Camera cam;
         cam.target={0,0,0};
         cam.distance=5.f;
         cam.pitch=.2f;
         cam.yaw=0.f;
+        if(mixedGeneric)renderer.setGpuAuthoredDrawEnabled(mode==Mode::Fine||mode==Mode::Coarse);
         renderer.beginScene(cam,kWidth,kHeight);
         renderer.drawMesh(floor, {}, {.6f,.6f,.6f,1.f});
 
-        const Model* drawn = mode==Mode::Legacy ? &source :
-                             mode==Mode::Fine ? &fine :
-                             mode==Mode::Coarse ? &coarse : nullptr;
+        const Model* drawn = mode==Mode::Empty?nullptr:
+                             requireIcb||mode==Mode::Legacy?&source:
+                             mode==Mode::Fine?&fine:&coarse;
         if (drawn) {
-            if (mode == Mode::Fine || mode == Mode::Coarse)
+            if (!requireIcb&&(mode == Mode::Fine || mode == Mode::Coarse))
                 if (!checkSelectedRanges(cam,mode==Mode::Fine)) {
                     platform::requestQuit(); return;
                 }
-            ModelDraw draw{};
-            draw.model = drawn;
-            renderer.drawModel(draw);
-            modelSubmissions[size_t(mode)] = 1;
+            std::vector<strata::GpuSceneInstance> instances;
+            for(uint32_t i=0;i<originalCount();++i){
+                ModelDraw draw{};
+                draw.model=drawn;
+                draw.world=mat4::identity();
+                // Three distinct non-overlapping source instances. The
+                // centre is intentionally not queued and must draw normally.
+                if(batchedIcb){
+                    // Originals 0,1 form a legal ordinary instance batch;
+                    // 2 and 4 are reserved. 3 remains ordinary.
+                    constexpr float x[]={-1.05f,0.f,1.05f,-.55f,.55f};
+                    constexpr float y[]={.55f,.55f,.55f,-.50f,-.50f};
+                    draw.world.m[0]=draw.world.m[5]=draw.world.m[10]=.5f;
+                    draw.world.m[12]=x[i];draw.world.m[13]=y[i];
+                }else if(multiIcb)draw.world.m[12]=i==0?-1.65f:i==1?1.65f:0.f;
+                // The two unreserved leading originals use generic GPU
+                // ICB; original 3 remains ordinary CPU. Reserved 2/4 may
+                // never enter a generic group, even if otherwise eligible.
+                if(mixedGeneric&&i!=3)draw.flags|=kDrawStatic;
+                renderer.drawModel(draw);
+                instances.push_back(strata::makeGpuSceneInstance(draw.world*source.bindWorld[0],0,12345+i));
+            }
+            if(cost){
+                cost->key.clipDepthZeroToOne=renderer.clipDepthZeroToOne();
+                cost->key.setProjection(renderer.viewProj().m);
+                for(uint32_t i=0;i<probeCount();++i){
+                    const auto& inst=instances[probeOrdinal(i)];
+                    if(!cost->key.setProbe(i,inst.instanceToken,inst.objectToWorld)){
+                        fail("invalid cost roster identity");return;
+                    }
+                }
+                if(!cost->key.valid()){fail("invalid frame cost identity");return;}
+            }
+            modelSubmissions[size_t(mode)]=originalCount();
+            if(requireIcb&&(mode==Mode::Fine||mode==Mode::Coarse)){
+                strata::GpuPassConfig view;
+                const auto capacity=mode==Mode::Fine?8u:1u;
+                if(!renderer.strataSpatialDiagnosticPass(d,GpuIndexedPass::MainOpaque,.01f,capacity,view)||
+                   !spatialBatch.prepare(d,residency,"raster",source,asset,instances,view,1,1,true)){
+                    fail("PBR ICB spatial batch refused");return;
+                }
+                for(uint32_t i=0;i<probeCount();++i){
+                    const auto ordinal=probeOrdinal(i);
+                    const auto& instance=instances[ordinal];
+                    auto& probe=icbProbes[i];
+                    strata::GpuSelectionSubmission selected;
+                    if(!spatialBatch.dispatchOrdinal(d,residency,"raster",source,asset,ordinal,instance,view,selected)){
+                        fail("PBR ICB spatial selection refused");return;
+                    }
+                    const auto* selector=spatialBatch.verifiedMetalSelector(d,selected,instance,view);
+                    // Test-only gates: no deployed-build certificate.
+                    if(!selector||renderer.queueStrataMetalIcbProbe(probe,*selector,residency,"raster",
+                        source,asset,instance,view,selected,true,true,false)||
+                       !renderer.queueStrataMetalIcbProbe(probe,*selector,residency,"raster",
+                        source,asset,instance,view,selected,true,true,true)||
+                       renderer.queueStrataMetalIcbProbe(probe,*selector,residency,"raster",
+                        source,asset,instance,view,selected,true,true,true)){
+                        fail("PBR ICB request gate or duplicate admission");return;
+                    }
+                }
+            }
         }
         gfx::PassDesc pass{};
         renderer.render(pass);
+        if(requireIcb&&(mode==Mode::Fine||mode==Mode::Coarse)){
+            const auto& icb=renderer.modelStats();
+            if(icb.strataMetalIcbPrepared!=probeCount()||icb.strataMetalIcbSubmitted!=probeCount()||icb.strataMetalIcbFallbacks){
+                fail("PBR ICB did not exclusively submit");return;
+            }
+        }
+        const bool genericFrame=mixedGeneric&&(mode==Mode::Fine||mode==Mode::Coarse);
+        if(genericFrame){
+            const auto generic=renderer.gpuModelDrawStats();
+            if(generic.eligible!=2||generic.gpuEncodedCommands!=2||generic.gpuEncodedSubmissions!=1||
+               generic.gpuIcbExecuteFailed||generic.gpuIcbRejected){
+                fail("mixed generic/SPATIUM ICB did not exclusively submit two generic originals");return;
+            }
+        }else if(batchedIcb&&drawn&&!renderer.modelStats().instancedDraws){
+            fail("mixed ICB fixture lost ordinary CPU instancing");return;
+        }
         auto stats = renderer.profile();
         shadowDraws[size_t(mode)] = stats.draws[0];
         opaqueDraws[size_t(mode)] = stats.draws[1];
+        opaqueInstances[size_t(mode)] = stats.instances[1];
         // Capture in the MIDDLE of each steady mode, not on its final
         // frame. Even if the backend delays its capture by 1-2 frames,
         // the captured drawable still belongs to the requested mode.
-        if (frame == 4) capture(d,Mode::Empty);
-        if (frame == 15) capture(d,Mode::Legacy);
-        if (frame == 26) capture(d,Mode::Fine);
-        if (frame == 37) capture(d,Mode::Coarse);
+        if (!costPhase&&frame == 4) capture(d,Mode::Empty);
+        if (!costPhase&&frame == 15) capture(d,Mode::Legacy);
+        if (!costPhase&&frame == 26) capture(d,Mode::Fine);
+        if (!costPhase&&frame == 37) capture(d,Mode::Coarse);
         if (!renderer.modelError().empty()) fail(renderer.modelError());
         d.endPass();
+        if(cost){
+            cost->cpuMs=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-costStart).count();
+            const auto& icb=renderer.modelStats();
+            cost->submitted=uint32_t(icb.strataMetalIcbSubmitted);
+            cost->hostFallbacks=uint32_t(icb.strataMetalIcbFallbacks);
+            cost->complete=!failed&&d.gpuHealthy()&&d.frameSerial()==cost->frame&&
+                stats.instances[1]==opaqueInstances[0]+originalCount()&&
+                modelSubmissions[size_t(mode)]==originalCount()&&
+                icb.strataMetalIcbPrepared==(mode==Mode::Fine?probeCount():0u);
+        }
+        // Metal blits are forbidden inside the graphics pass. Sample the
+        // same frames used for the image A/B, and wait for both callbacks.
+        if(requireIcb&&(frame==26||frame==37)){
+            using Status=strata::StrataMetalIcbProbe::ExecutionStatus;
+            const auto idx=size_t(mode);
+            const auto expected=mode==Mode::Fine?Status::Selected:Status::OriginalFallback;
+            for(uint32_t i=0;i<probeCount();++i){
+                auto& probe=icbProbes[i];
+                if(!probe.requestExecutionStatus(d,[this,idx,expected,i](Status actual){
+                    if(actual!=expected){fail("PBR ICB GPU status disagrees with expected selection/overflow");return;}
+                    ++statusReceived[idx];
+                    std::printf("[strata-raster] GPU ICB item=%u status=%s\n",i,
+                        actual==Status::Selected?"selected":"original-fallback");
+                })||probe.requestExecutionStatus(d,[](Status){})){
+                    fail("PBR ICB status readback admission/duplicate guard");return;
+                }
+            }
+        }
     }
 
     void shutdown() {
         if (!device) return;
+        if(costSubscriber){device->gpuTimingRouter().unsubscribe(costSubscriber);costSubscriber=0;}
         device->destroyBuffer(floor.vb);
         device->destroyBuffer(floor.ib);
         renderer.shutdown();
+        for(auto& probe:icbProbes)if(!probe.shutdown(*device)){
+            fail("PBR ICB fence incomplete");return;
+        }
+        if(!spatialBatch.shutdown(*device)){
+            fail("PBR ICB batch fence incomplete");return;
+        }
         device->setScreenReadable(false);
         residency.shutdown(*device); // releases sidecar BEFORE source page
         releaseModelGeometryPool(*device,source);
@@ -385,6 +589,18 @@ int aiverseMain(int,char**) {
     // Existing CPU MDI admission switch only: GPU-authored draws remain OFF.
     if (setenv("AIVERSE_METAL_CPU_MDI","1",1) != 0) return 2;
     Fixture fixture;
+    if(const char* flag=std::getenv("AIVERSE_SPATIUM_METAL_PBR_PROBE"))
+        fixture.requireIcb=std::string(flag)=="1";
+    if(const char* flag=std::getenv("AIVERSE_SPATIUM_METAL_PBR_MULTI"))
+        fixture.multiIcb=fixture.requireIcb&&std::string(flag)=="1";
+    if(const char* flag=std::getenv("AIVERSE_SPATIUM_METAL_PBR_BATCHED")){
+        fixture.batchedIcb=fixture.requireIcb&&std::string(flag)=="1";
+        fixture.multiIcb=fixture.multiIcb||fixture.batchedIcb;
+    }
+    if(const char* flag=std::getenv("AIVERSE_SPATIUM_METAL_MIXED_GENERIC"))
+        fixture.mixedGeneric=fixture.requireIcb&&fixture.batchedIcb&&std::string(flag)=="1";
+    if(const char* flag=std::getenv("AIVERSE_SPATIUM_METAL_PBR_COST"))
+        fixture.requireCost=fixture.requireIcb&&fixture.batchedIcb&&!fixture.mixedGeneric&&std::string(flag)=="1";
     platform::AppConfig cfg;
     cfg.title="Strata real Metal Renderer3D raster A/B";
     cfg.width=kWidth; cfg.height=kHeight; cfg.highDpi=false;
@@ -395,7 +611,7 @@ int aiverseMain(int,char**) {
     cb.frame=[&](gfx::Device& d,double) { fixture.runFrame(d); };
     cb.shutdown=[&] { fixture.shutdown(); };
     platform::run(cfg,cb);
-    if (fixture.failed) return 1;
+    if (fixture.failed || !fixture.verified || (fixture.requireCost&&!fixture.costVerified)) return 1;
     for (bool got : fixture.received) if (!got) return 1;
     return 0;
 }

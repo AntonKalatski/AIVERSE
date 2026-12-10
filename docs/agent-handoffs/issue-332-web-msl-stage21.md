@@ -1,0 +1,7 @@
+# Issue #332 — stage 21: model GLSL fragment source contracts
+
+Base: bab5763882f01eb24557ae54404f4f1e9e66f4d4. Extend the explicit anchor-aware compile-time compactor to accept a fixed array of exact line comments, while retaining the single-anchor and no-anchor API. Adopt for kModelFS and kModelShadowFS. The main fragment preserves SG_COLOR, SG_SURFACE, the full Actor aperture comment, and the inline lit material comment. These are consumed by Shader Graph, Subsurface, MACRO appearance/particle/slab injection and GBuffer indirect diffuse. Neither raw shader body nor MSL has been edited.
+
+Tests: add a compile-time multi-anchor assertion and a CPU-only model source contract test for the actual vertex and fragment strings, Subsurface, MACRO appearance/slab and GBuffer injection. A dedicated PR workflow exercises native, simulated Web storage (__EMSCRIPTEN__ defined with host Clang), and opt-out; independently compares expanded source text and raw source byte savings. Static edit validation confirmed literal text was not changed and four fragment anchors are unique in the literal. The workflow is not an Emscripten build or WebGL/Metal GPU acceptance.
+
+Limitations: no compiler/test run or actual WASM measurement in this session. MACRO-generated relief/particle source compaction remains deferred, including the relief extraction comment anchor and translated MSL sources. Full MACRO particle, WebGL/native GPU and real WASM size validation pending. Keep PR draft until verified.

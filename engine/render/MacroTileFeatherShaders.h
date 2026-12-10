@@ -3,6 +3,11 @@
 // storage-image write. Copy to a separate local result buffer; the raw
 // resolve is immutable. No read/write alias and no previous-frame colour.
 namespace aiverse::render::macro {
+// WebGL has neither native compute backend. Keep non-null source interfaces.
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kTileFeatherMetal="";
+inline constexpr const char* kTileFeatherVulkan="";
+#else
 inline constexpr const char* kTileFeatherMetal=R"MSL(#include <metal_stdlib>
 using namespace metal;
 struct Pixel { float4 color,depthRange; uint4 masks; };
@@ -70,4 +75,5 @@ void main(){
     q.color=mix(nativeColor,q.color,a);feathered.data[id]=q;
 }
 )GLSL";
+#endif
 } // namespace aiverse::render::macro

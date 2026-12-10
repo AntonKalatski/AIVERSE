@@ -47,14 +47,17 @@ int main(){
     assert(!ws.call("geometry_strata_set",force,"editor").has("error"));
     assert(!fs::exists(root/"never") && !Json::parseFile(path.string())["strata"].getBool("enabled"));
     std::ofstream(path)<<R"({"version":1,"strata":{"cooked":"redirect"},"instances":[{"id":"one","model":"model.gltf"}]})";
-    fs::create_directory_symlink(root.parent_path(),root/"redirect");
-    assert(ws.call("geometry_strata_set",force,"editor").has("error"));
+    // Windows without Developer Mode or administrator rights cannot create
+    // symlinks; the symlink cases are skipped there, as in lens_ops_test.
+    std::error_code ec;
+    fs::create_directory_symlink(root.parent_path(),root/"redirect",ec);
+    if(!ec)assert(ws.call("geometry_strata_set",force,"editor").has("error"));
     gltf.set("materials",Json::parse(R"([{"alphaMode":"BLEND"}])"));save();
     r=ws.call("strata_model_analyze",p,"editor");
     assert(!r.has("error")&&r.getInt("eligiblePrimitives",-1)==0&&r["skipped"].size()==1);
     for(const auto& path:{"../outside.gltf","/tmp/outside.gltf","", "missing.gltf"}){p.set("model",Json::string(path));assert(ws.call("strata_model_analyze",p,"editor").has("error"));}
-    fs::create_directory_symlink(root.parent_path(),root/"escape");
-    p.set("model",Json::string("escape/outside.gltf"));assert(ws.call("strata_model_analyze",p,"editor").has("error"));
+    fs::create_directory_symlink(root.parent_path(),root/"escape",ec);
+    if(!ec){p.set("model",Json::string("escape/outside.gltf"));assert(ws.call("strata_model_analyze",p,"editor").has("error"));}
     p.set("model",Json::string("model.gltf"));
     gltf.set("buffers",Json::parse(R"([{"uri":"../outside.bin","byteLength":48}])"));save();
     assert(ws.call("strata_model_analyze",p,"editor").has("error"));

@@ -1,0 +1,7 @@
+
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26200.
+-- AIVERSE platform: windows
+-- No build type selected, default to Debug
+-- Configuring done (2.6s)
+-- Generating done (19.3s)
+-- Build files have been written to: $BUILD_ROOT/win-main-f71628def/build

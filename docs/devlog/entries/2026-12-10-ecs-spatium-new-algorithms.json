@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-10-ecs-spatium-new-algorithms",
+  "date": "2026-12-10",
+  "system": "ecs",
+  "title": "SPATIUM: четырнадцать новых пространственных алгоритмов",
+  "summary": "В библиотеке SPATIUM появились построение BVH прямо на видеокарте, сжатый 8-арный BVH, кластерное освещение, Jump Flooding, разреженные воксели, тетраэдризация пробников, PVS, kd-дерево и ещё шесть алгоритмов. Планеты, MACRO, физика и туман уже пользуются частью из них.",
+  "body": [
+    "Видеокарта теперь сама строит BVH методом PLOC и обновляет его границы для анимированных объектов. Результат совпадает с эталоном на CPU бит в бит, и по нему сразу работают GPU-лучи и запросы. Новый сжатый BVH хранит восемь потомков с 8-битными границами и тоже трассируется на GPU.",
+    "Для освещения добавлены кластерное разбиение источников по пирамиде камеры (сферы и прожекторы, тысячи источников за кадр) и тетраэдризация Делоне для плавного смешивания пробников. Jump Flooding строит поля расстояний и диаграммы Вороного на видеокарте.",
+    "Новые структуры: разреженный воксельный объём из блоков 8×8×8 с быстрым пропуском пустоты, kd-дерево для поиска по точкам, минимальная ограничивающая сфера, BVH с учётом движения за кадр, пучки когерентных лучей и инкрементальная широкая фаза, которая почти ничего не стоит, когда объекты двигаются мало. Для статичных уровней появились заранее рассчитанные списки видимости между ячейками.",
+    "Выбор LOD через дерево квадрантов и повёрнутые боксы тоже переехали в SPATIUM: на них перешли планеты, MACRO, статические боксы физики и локальный туман, их результаты не изменились."
+  ],
+  "status": "done",
+  "verified": "На Linux каждый алгоритм сверен с перебором или эталоном на случайных сценах (GCC и Clang, плюс проверки памяти); GPU-построение PLOC, сжатый BVH, кластерный свет и Jump Flooding совпадают с CPU-эталоном на Vulkan и OpenGL ES; весь набор тестов движка проходит.",
+  "limits": "На Metal и на Android новые GPU-пути ещё не проверены. Качество GPU-PLOC пока на 17% хуже CPU-построения из-за более грубого ключа Мортона.",
+  "branch": "spatium-stage44",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "SPATIUM",
+      "href": "docs/spatium-migration.md"
+    }
+  ],
+  "author": "spatium",
+  "titleEn": "SPATIUM: fourteen new spatial algorithms",
+  "summaryEn": "SPATIUM gained BVH building directly on the GPU, a compressed 8-wide BVH, clustered lighting, Jump Flooding, sparse voxels, probe tetrahedralization, PVS, a kd-tree and six more algorithms. Planets, MACRO, physics and fog already use some of them.",
+  "bodyEn": [
+    "The GPU now builds a BVH itself with PLOC and refits its bounds for animated objects. The result matches the CPU reference bit for bit, and GPU rays and queries run on it directly. The new compressed BVH stores eight children with 8-bit bounds and is also traced on the GPU.",
+    "Lighting gained clustered binning of lights over the camera frustum (spheres and spots, thousands of lights per frame) and Delaunay tetrahedralization for smooth probe blending. Jump Flooding builds distance fields and Voronoi diagrams on the GPU.",
+    "New structures: a sparse voxel volume of 8×8×8 bricks with fast empty-space skipping, a kd-tree for point search, a minimal bounding sphere, a motion BVH over the frame, coherent ray packets and an incremental broad phase that costs almost nothing when objects move little. Static levels get precomputed visibility between cells.",
+    "Quadtree LOD selection and oriented boxes also moved into SPATIUM: planets, MACRO, physics static boxes and local fog now use them with unchanged results."
+  ],
+  "verifiedEn": "On Linux every algorithm was checked against brute force or a reference on random scenes (GCC and Clang, plus memory checks); GPU PLOC, the compressed BVH, clustered lights and Jump Flooding match the CPU reference on Vulkan and OpenGL ES; the whole engine test suite passes.",
+  "limitsEn": "The new GPU paths are not yet checked on Metal or Android. GPU PLOC quality is still 17% below the CPU build because of a coarser Morton key."
+}

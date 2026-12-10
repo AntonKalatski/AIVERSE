@@ -139,7 +139,7 @@ int main(){
     // Same arithmetic and wiring in every shader consumer.
     const std::string glsl=AIVERSE_STOCHASTIC_TILE_GLSL,msl=AIVERSE_STOCHASTIC_TILE_MSL;
     for(const char* token:{"1.75*uv.x-uv.y","2.0*uv.y","smoothstep(0.03125,0.125,footprint)","w*=w;","/1.75,0.5*float(site.y)",
-                           "0x9e3779b9u","/32768.0","7*patch.x-4*patch.y"})
+                           "0x9e3779b9u","/32768.0","7*patchCell.x-4*patchCell.y"})
         check(glsl.find(token)!=std::string::npos&&msl.find(token)!=std::string::npos,token);
     check(render::kStochasticTileGainFadeStart==1.0/32.0&&render::kStochasticTileGainFadeEnd==1.0/8.0,"C++ gain fade matches shaders");
     using namespace render::shaders;

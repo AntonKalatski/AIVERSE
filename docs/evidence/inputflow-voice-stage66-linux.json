@@ -1,0 +1,11 @@
+{
+  "sha": "4e6892423c5757ad100f84da3899d32c4827e3f1",
+  "argv": [
+    "bash",
+    "-c",
+    "mkdir -p build && c++ -std=c++20 -Wall -Wextra -Werror -pedantic -I . -I libraries/include tests/libraries/inputflow_voice_tests.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o build/inputflow_voice_tests && build/inputflow_voice_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/inputflow-voice-stage66-linux.log.txt",
+  "sha256": "b5cb4137a5d9d37366c9d39f2fcbc7829d91a5724621ecf7e5cc49a14867fa31"
+}

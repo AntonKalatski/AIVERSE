@@ -1,0 +1,9 @@
+# SPATIUM Stage 38D — integrated Mac Metal acceptance
+
+Owner-provided native acceptance output explicitly identifies tested integration SHA `5910b2fa9866722edbbefd3c8aee5cacc83106c0`, report `5910b2fa9866-20261207T133200Z-35621`, Apple M3 Ultra. Final `PASS focused SPATIUM metal scope` proves the runner completed its mandatory inventory/catalog/configuration/CPU/Metal/benchmark gates and clean-source check; full CPU output and machine-readable report were not supplied in this excerpt. Expected CPU scope 45 CTests, Metal 8/8 (14.90 s), CPU benchmark 1/1 (0.71 s).
+
+Native GPU AABB/frustum, hierarchical grid, BVH4/8, quantized BVH4/8, Morton build/refit, dirty refit/compression and temporal visibility all PASS. STRATA PBR probe/multi/batched/mixed generic/cost passed; legacy/fine and legacy/coarse captures have zero changed channels, real GPU selected/fallback statuses, exclusive five original draws without second geometry pool. Cost fixture 12 pairs, CPU ratio 6.952011 and GPU ratio 2.527964, fixture_prefer=0 (correctly rejects the expensive ICB route for this fixture). This does not establish a global ICB speedup.
+
+CPU presentation benchmark (flat/compact batch microseconds): 1024 layout 1 102.666/16.041, layout 2 104.875/10.834; 16384 layout 1 1707.79/128.833, layout 2 1665.21/28; 65536 layout 1 7087.46/498.459, layout 2 7284.62/65.75. Parity PASS; cold construction is separately measured, logical buffer bytes are not peak resident memory. No runtime source, API, or skills changes in this receipt.
+
+GitHub comparison at receipt: main `466bbd7bf0fe588d9d35eb63d0cc07d2167d19e2`, integration 570 ahead, 0 behind. CI run 47831484517 was queued. Remaining: explicit Vulkan/GLES acceptance on Linux, CI completion and merged-tree `run-tests.sh --quick` per integration contract. Do not treat focused Metal acceptance as final merge approval. Evidence is owner-provided, not independently executed by connector.

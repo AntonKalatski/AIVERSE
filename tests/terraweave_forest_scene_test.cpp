@@ -134,6 +134,39 @@ int main() {
     scene.streamAt({600, 600});
     AIVERSE_TEST_CHECK(scene.stats().instances > 0);
 
+    // Local recruited lookup outside the resident patch, full identity-order
+    // fallback, half-open boundaries and removal/replacement lifecycle.
+    std::vector<FoliageInstance> recruits;
+    for(uint64_t i=0;i<64;++i){
+        FoliageInstance plant;
+        plant.key=100+i;plant.speciesId=77;
+        plant.xCm=100000+int64_t(i)*4800;plant.zCm=-100000;
+        recruits.push_back(plant);
+    }
+    recruits[1].xCm=recruits[0].xCm+20;
+    scene.setRecruitedPlants(recruits);
+    const RectCm local{99999,-100001,100021,-99999};
+    const auto picked=scene.treesInRect(local);
+    AIVERSE_TEST_CHECK(picked.size()==2&&picked[0].key==100&&picked[1].key==101);
+    const auto nearest=scene.nearestTreeAt(100010,-100000,100);
+    AIVERSE_TEST_CHECK(nearest&&nearest->key==100);
+    const auto all=scene.treesInRect({90000,-110000,500000,-90000});
+    AIVERSE_TEST_CHECK(all.size()==recruits.size());
+    AIVERSE_TEST_CHECK(scene.treesInRect({100000,-100000,100020,-99999}).size()==1);
+    bool overflow=false;
+    try{(void)scene.treesInRect(local,1);}catch(const std::length_error&){overflow=true;}
+    AIVERSE_TEST_CHECK(overflow);
+    scene.removeTree({100,77});
+    const auto next=scene.nearestTreeAt(100010,-100000,100);
+    AIVERSE_TEST_CHECK(next&&next->key==101);
+    scene.restoreTree({100,77});
+    recruits[0].xCm=800000;
+    scene.setRecruitedPlants(recruits);
+    AIVERSE_TEST_CHECK(scene.treesInRect(local).size()==1);
+    const auto moved=scene.nearestTreeAt(800000,-100000,1);
+    AIVERSE_TEST_CHECK(moved&&moved->key==100);
+    scene.setRecruitedPlants({});
+
     scene.setHeightSource([](int64_t, int64_t) -> int32_t {
         return INT32_MAX;
     });

@@ -1,5 +1,6 @@
 // Pure grid queries for scripted navigation. No world mutation or persistent cache.
 #include "ScriptInternal.h"
+#include "engine/spatial/BestFirstSearch.h"
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
@@ -40,20 +41,15 @@ int gridPath(lua_State* L, Vm& vm) {
     auto remaining = [&](int c) { return std::abs(c % w - int(goal) % w) + std::abs(c / w - int(goal) / w); };
     std::vector<int> costs(size_t(count), std::numeric_limits<int>::max());
     std::vector<int> previous(size_t(count), -1);
-    std::priority_queue<Node, std::vector<Node>, Later> open;
+    spatial::SearchFrontier<Node, Later> open;   // SPATIUM best-first search (BestFirstSearch.h)
     costs[size_t(start)] = 0;
     open.push({int(start), 0, remaining(int(start))});
-    while (!open.empty()) {
-        const Node n = open.top(); open.pop();
-        if (n.cost != costs[size_t(n.cell)]) continue;
-        if (n.cell == goal) {
-            std::vector<int> path;
-            for (int c = int(goal); c != start; c = previous[size_t(c)]) path.push_back(c);
-            lua_createtable(L, int(path.size()), 0);
-            int i = 1;
-            for (auto it = path.rbegin(); it != path.rend(); ++it) { lua_pushinteger(L, *it); lua_rawseti(L, -2, i++); }
-            return 1;
-        }
+    bool reached = false;
+    spatial::runBestFirstSearch(open, [&](const Node& n) {
+        if (n.cost != costs[size_t(n.cell)]) return spatial::SearchStep::Skip;
+        if (n.cell == goal) { reached = true; return spatial::SearchStep::Stop; }
+        return spatial::SearchStep::Expand;
+    }, [&](const Node& n, auto&) {
         const int x = n.cell % w;
         const int neighbors[] = {x > 0 ? n.cell - 1 : -1, x + 1 < w ? n.cell + 1 : -1,
                                  n.cell >= w ? n.cell - w : -1, n.cell + w < count ? n.cell + w : -1};
@@ -62,6 +58,14 @@ int gridPath(lua_State* L, Vm& vm) {
             costs[size_t(c)] = n.cost + 1; previous[size_t(c)] = n.cell;
             open.push({c, n.cost + 1, remaining(c)});
         }
+    });
+    if (reached) {
+            std::vector<int> path;
+            for (int c = int(goal); c != start; c = previous[size_t(c)]) path.push_back(c);
+            lua_createtable(L, int(path.size()), 0);
+            int i = 1;
+            for (auto it = path.rbegin(); it != path.rend(); ++it) { lua_pushinteger(L, *it); lua_rawseti(L, -2, i++); }
+            return 1;
     }
     lua_pushnil(L); return 1;
 }

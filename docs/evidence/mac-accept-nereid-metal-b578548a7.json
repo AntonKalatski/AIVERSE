@@ -1,0 +1,11 @@
+{
+  "sha": "b578548a716fc5aa5102fe27af474a940c77280f",
+  "argv": [
+    "bash",
+    "-c",
+    "{\nset -u\necho \"== source $(git rev-parse HEAD)\"\necho \"=== NEREID native Metal dual-reflection strict acceptance (all transitions must use dual targets)\"\nctest --test-dir \"$BD\" --no-tests=error --output-on-failure -R '^nereid_governor_metal_dual$'\nrc=$?\necho \"NEREID-RESULT rc=$rc\"\nexit $rc\n} 2>&1 | sed -e \"s#$BUILD_VOLUME#\\$BUILD_VOLUME#g\" -e \"s#$HOME#\\$HOME#g\"\nexit ${PIPESTATUS[0]}"
+  ],
+  "exit_code": 8,
+  "log": "docs/evidence/mac-accept-nereid-metal-b578548a7.log.txt",
+  "sha256": "e9722f7bfb8cd00bbc536b144c944affb20ce38fed780b4972c6bc339203bdaa"
+}

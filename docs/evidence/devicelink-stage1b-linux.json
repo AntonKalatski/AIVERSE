@@ -1,0 +1,11 @@
+{
+  "sha": "1ddd7980ea69407bff0fec988218e6e3a3f20b95",
+  "argv": [
+    "bash",
+    "-c",
+    "mkdir -p build && c++ -std=c++20 -Wall -Wextra -Werror -pedantic -I libraries/include -I . tests/libraries/devicelink_tests.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o build/devicelink_tests && build/devicelink_tests libraries/devices/profiles"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/devicelink-stage1b-linux.log.txt",
+  "sha256": "8bb6f0b3029add6f4ba4eeff6e4b40dc3c8cdaf0beceed9f272537dc3b0f617a"
+}

@@ -38,6 +38,13 @@ class ComputerPlayer {
 public:
     ComputerPlayer(uint8_t player, uint64_t seed, AIConfig cfg = {}) : player_(player), rng_(seed, player), cfg_(cfg) {}
     void update(Simulation& sim);
+    static constexpr bool builtinAvailable() {
+#if defined(AIVERSE_GAME_NO_BUILTIN_COMPUTER_PLAYER)
+        return false;
+#else
+        return true;
+#endif
+    }
     uint8_t player() const { return player_; }
     // Bot state for save states (next to Simulation::serialize): a bot restored from it plays on exactly like
     // the one that was saved; the terrain analysis is rebuilt from the map on the first think.
@@ -45,6 +52,7 @@ public:
     bool loadState(const std::string& bytes);
 
 private:
+    void updateBuiltin(Simulation& sim, GameCore& module);
     void economy(Simulation& sim, GameCore& m);
     void military(Simulation& sim, GameCore& m);
     void garrisonPlay(Simulation& sim, GameCore& m);

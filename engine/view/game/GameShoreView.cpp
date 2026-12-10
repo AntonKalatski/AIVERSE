@@ -642,11 +642,25 @@ void GameShoreView::init(gfx::Device& dev, const Json& shoreTypes, FileReader re
     dirty_ = true;
     try { types_ = loadShoreTypes(shoreTypes); }
     catch (const std::exception& e) { warnings_.push_back(e.what()); types_ = loadShoreTypes(Json()); }
+    // ensureKit() makes the kit for these types before the first shore is built
+    materials_.clear();
+    if (netJson_.isObject()) {   // new types: parse the network again
+        try { net_ = parseNetwork(netJson_, types_); }
+        catch (const std::exception& e) { warnings_.push_back(e.what()); net_ = Network{}; }
+    }
+}
+
+void GameShoreView::ensureKit(gfx::Device& dev) {
+    // Runs on the published owner before a candidate copies the kit. New
+    // kit handles are not drawn by anything published, so no revision bump.
+    if (!materials_.empty()) return;
+    // A kit left by an earlier failed attempt never reached a draw.
+    if (buildingKit_) retirement_.retireModel(dev, buildingKit_);
     // materials: the road kit's, then the shore kit's; the game's textures replace a surface's
     std::map<int, std::string> custom;
     for (auto& t : types_.list) for (auto& [surface, path] : t.textures) if (!custom.count(surfaceMat(surface))) custom[surfaceMat(surface)] = path;
     buildingKit_=std::make_unique<Model>();
-    materials_.assign(size_t(kShoreMatEnd), Material{});
+    std::vector<Material> materials(size_t(kShoreMatEnd), Material{});
     for (int m = 0; m < kShoreMatEnd; ++m) {
         if (m >= RV::kMatCount && m < kStone) continue;
         Image img;
@@ -664,15 +678,12 @@ void GameShoreView::init(gfx::Device& dev, const Json& shoreTypes, FileReader re
         if (m != kFoam) { mt.alpha = AlphaMode::Opaque; mt.transparent = false; }   // the road kit's verge grass is blended; shores are solid
         if (custom.count(m)) mt.baseColor = {1, 1, 1, mt.baseColor.w};
         mt.baseTex = tex;
-        materials_[size_t(m)] = mt;
+        materials[size_t(m)] = mt;
     }
     images_=std::move(buildingKit_->images);
     buildingKit_.reset();
     for(auto& img:images_)img.borrowedTexture=false;
-    if (netJson_.isObject()) {   // new types: parse the network again
-        try { net_ = parseNetwork(netJson_, types_); }
-        catch (const std::exception& e) { warnings_.push_back(e.what()); net_ = Network{}; }
-    }
+    materials_=std::move(materials);
 }
 
 void GameShoreView::inheritRuntimeStateForReload(const GameShoreView& old) {
@@ -830,6 +841,8 @@ std::shared_ptr<GameShoreView::PreparedRebuild> GameShoreView::prepareRebuild(
     if(dev_!=&dev)
         throw std::logic_error("GameShoreView prepare: GPU owner mismatch");
     if(!needsVisualPreparation(waterY,w,h) && !forceGround)return {};
+    // Only a water network draws with the kit; it stays with this owner.
+    if(!net_.empty())ensureKit(dev);
     auto candidate=std::make_shared<PreparedRebuild>();
     candidate->device=&dev;
     candidate->staged=std::make_unique<GameShoreView>();

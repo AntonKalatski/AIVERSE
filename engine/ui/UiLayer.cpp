@@ -140,6 +140,9 @@ struct UiLayer::Impl {
     UiFontEngine fonts;
     UiKeyboard keyboard;
     UiLinearComposite linear;
+#if !defined(NDEBUG)
+    markup::UiCoverage* markupCoverage=nullptr; // synchronous render call only
+#endif
     gfx::TextureHandle targetColor, targetDepth;
     Rml::Context* context = nullptr;
     gfx::Device* dev = nullptr;
@@ -398,6 +401,23 @@ void UiLayer::setTarget(gfx::TextureHandle color, gfx::TextureHandle depth) {
     if (impl_) { impl_->targetColor = color; impl_->targetDepth = depth; }
 }
 
+#if !defined(NDEBUG)
+std::optional<markup::UiCoverage> UiLayer::renderMarkupCoverage(markup::FrameKey frame) {
+    if(!context()||!frame.valid()) {render();return {};}
+    Impl& m=*impl_;
+    markup::UiCoverage result;result.frame=frame;
+    struct Reset {
+        Impl& m;
+        ~Reset(){m.renderer.setMarkupCoverage(nullptr);m.markupCoverage=nullptr;}
+    } reset{m};
+    m.markupCoverage=&result;
+    m.renderer.setMarkupCoverage(&result);
+    render();
+    if(!result.recorded)return {};
+    return result;
+}
+#endif
+
 void UiLayer::render() {
     if (!context()) return;
     Impl& m = *impl_;
@@ -411,7 +431,12 @@ void UiLayer::render() {
             m.dev->setScissor({});
             m.dev->endPass();
         }
-        m.linear.composite(m.targetColor, m.targetDepth, dims.x, dims.y, layer && m.renderer.draws() > 0);
+        const bool drew=layer && m.renderer.draws() > 0;
+#if !defined(NDEBUG)
+        if(drew&&m.markupCoverage&&m.markupCoverage->recorded)
+            m.markupCoverage->alphaEvidence=m.linear.captureMarkupAlpha(m.markupCoverage->frame);
+#endif
+        m.linear.composite(m.targetColor, m.targetDepth, dims.x, dims.y, drew);
         m.dev->setScissor({});
         return;
     }

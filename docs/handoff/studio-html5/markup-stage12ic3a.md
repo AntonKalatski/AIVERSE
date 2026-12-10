@@ -1,0 +1,2 @@
+# Studio HTML5 — MARKUP Stage 12I-C3A
+See [primary handoff](../../agent-handoffs/markup-stage12ic3a.md) for exact implementation SHA, API, files, evidence and limits. Existing History panel shows independent archive comparison and explicit user verdict through typed native operations, using shared UI controls. Manual archive selection is not automatic capture chronology proof. Typecheck/build, native WebView and responsive screenshots NOT RUN.

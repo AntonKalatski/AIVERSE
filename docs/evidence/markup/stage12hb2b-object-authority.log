@@ -1,0 +1,21 @@
+MARKUP Stage 12H-B2-B — actual portable owner capability fixture
+Initial source 2f8ed696f48a7c5d4c9e62ac069ef5104033a3dd: 23 checks passed in each configuration.
+Final fixture source 1bef5ae177aa06e26ab224494f0f1c83aacd0d46; unchanged at 3e90f8abea15787b096d5175f62adee6b0c0f8c3.
+Linux x86_64; g++ (Debian 14.2.0-19) 14.2.0.
+Final exact source blobs reconstructed and compared with git hash-object:
+4df964a7da4eea0d7dc6ec5f9e72f1256d425f6f engine/livepatch/StudioObjectAuthority.h
+f58d344bb0296d86ac3a782d420423d17b968fe5 tests/markup/markup_object_authority.cpp
+
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_object_authority.cpp -o check-debug
+./check-debug
+Studio Object authority: 23 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_object_authority.cpp -o check-opt
+./check-opt
+Studio Object authority: 23 checks passed
+
+Compile-time non-copyable and non-movable owner capability assertions also compiled.
+This verifies the portable lease only, not the GameClient or HostedClient integration.
+git ls-remote https://github.com/chromealex/AIVERSE.git refs/heads/feature/markup-completion
+fatal: unable to access repository: Could not resolve host: github.com
+GitHub connector read/write worked; no full checkout available.
+The actual Simulation/ObjectPatchAdapter rollback and replay fixture was authored in tests/livepatch/object_patch.cpp but NOT RUN. Native/HTML integration, GPU/UI, CTest, catalog, strict feature/evidence runner, Mac merged-tree gate NOT RUN. No runtime patch publication attempted.

@@ -46,7 +46,9 @@ public:
     }
     const std::vector<RedactRect>& rects()const noexcept{return rects_;}
     const std::vector<std::string>& terms()const noexcept{return terms_;}
-    void clear(){rects_.clear();terms_.clear();}
+    // Pixel masks are frame-local; text scrub terms remain in the session.
+    void clearRects(){rects_.clear();}
+    void clear(){clearRects();terms_.clear();}
 private:
     std::vector<RedactRect> rects_;
     std::vector<std::string> terms_;

@@ -1,0 +1,13 @@
+Match: $BUILD_ROOT\win-main-f71628def\templates\skirmish/maps/valley.json  seed=3
+  t=  60s | Blue  u= 10 s= 3 gold=75 wood=180 | Red   u= 10 s= 3 gold=110 wood=180
+  t= 120s | Blue  u= 17 s= 5 gold=205 wood=140 | Red   u= 15 s= 4 gold=80 wood=160
+  t= 180s | Blue  u= 21 s= 8 gold=10 wood=90 | Red   u= 19 s= 5 gold=95 wood=190
+  t= 240s | Blue  u= 22 s= 9 gold=85 wood=100 | Red   u= 17 s= 6 gold=20 wood=190
+  t= 300s | Blue  u= 27 s=10 gold=130 wood=140 | Red   u= 13 s= 5 gold=20 wood=170
+  t= 360s | Blue  u= 31 s=12 gold=80 wood=140 | Red   u=  9 s= 2 gold=70 wood=170
+  t= 405s | Blue  u= 35 s=13 gold=70 wood=160 | Red   u=  9 s= 0 gold=50 wood=170 (out)
+Result: winner=Blue  405 game-s  commands=204  sim=2155 ms (188x realtime)
+Player: slot=1 name=Blue team=1 alive=1 commands=137
+Player: slot=2 name=Red team=2 alive=0 commands=67
+Events: spawned=71 died=28 attacks=1295 trained=56 built=14 gathered=730 captured=0
+Checksum: fe7dfb5e710a20ae

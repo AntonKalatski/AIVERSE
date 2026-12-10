@@ -6,6 +6,7 @@
 #pragma once
 #include "engine/world/TerraWeaveRootEvents.h"
 #include "engine/core/Archive.h"
+#include "engine/spatial/SortedCellGrid.h"
 #include <algorithm>
 #include <cstddef>
 #include <compare>
@@ -135,6 +136,8 @@ public:
         if(plants.size()>262144u)
             throw std::length_error("TerraWeave canopy index population limit");
         entries_.reserve(plants.size());
+        std::vector<lib::algorithms::BvhEntry<2,uint32_t>> rows;
+        rows.reserve(plants.size());
         for(const auto& p:plants) {
             if(p.fallen)continue;
             const AnchoredPlantId id{p.anchor.speciesId,p.anchor.plantKey};
@@ -160,39 +163,32 @@ public:
             entries_.push_back({id,p.anchor.xCm,p.anchor.zCm,
                                 radius,canopyTop,
                                 p.anchor.roots.habit});
-            const int64_t x0=detail::floorDiv(p.anchor.xCm-radius,3200);
-            const int64_t x1=detail::floorDiv(p.anchor.xCm+radius,3200);
-            const int64_t z0=detail::floorDiv(p.anchor.zCm-radius,3200);
-            const int64_t z1=detail::floorDiv(p.anchor.zCm+radius,3200);
-            for(int64_t z=z0;z<=z1;++z)
-                for(int64_t x=x0;x<=x1;++x) {
-                    auto& bucket=buckets_[{x,z}];
-                    // Never throw inside the authoritative tick: a bucket
-                    // that is already full is marked saturated and further
-                    // crowns are skipped in stable (species,key) order.
-                    if(bucket.size()>=kMaxCrownsPerBucket) {
-                        saturated_.insert({x,z});
-                        continue;
-                    }
-                    bucket.push_back(index);
-                }
+            rows.push_back({uint32_t(index),
+                {{p.anchor.xCm-radius,p.anchor.zCm-radius},
+                 {p.anchor.xCm+radius,p.anchor.zCm+radius}}});
         }
+        // SPATIUM sorted-cell snapshot over the crown boxes (ids are entry
+        // indices, so cell members come in insertion order). A crown radius
+        // <= 20m touches at most 3x3 cells of 32m.
+        grid_.build(rows,kCellCm,16);
+        // Never throw inside the authoritative tick: a bucket that holds more
+        // than kMaxCrownsPerBucket crowns is marked saturated and only its
+        // first crowns in stable (species,key) order are read.
+        grid_.visitOccupiedCells([&](const auto& cell,size_t count){
+            if(count>kMaxCrownsPerBucket)saturated_.insert({cell[0],cell[1]});
+        });
     }
     uint32_t lightAt(const AnchoredPlant& subject,
                      uint32_t baseSunPermille)const{
         if(baseSunPermille>1000)
             throw std::invalid_argument("TerraWeave canopy sun range");
-        const auto bin=std::pair{
-            detail::floorDiv(subject.anchor.xCm,3200),
-            detail::floorDiv(subject.anchor.zCm,3200)};
-        const auto it=buckets_.find(bin);
-        if(it==buckets_.end())return baseSunPermille;
         uint32_t blocked=0;
         const AnchoredPlantId subjectId{
             subject.anchor.speciesId,subject.anchor.plantKey};
-        for(const size_t index:it->second) {
-            const Entry& crown=entries_[index];
-            if(crown.id==subjectId)continue;
+        visitBucket(detail::floorDiv(subject.anchor.xCm,kCellCm),
+                    detail::floorDiv(subject.anchor.zCm,kCellCm),
+                    [&](const Entry& crown){
+            if(crown.id==subjectId)return;
             // Canopies of older/larger neighbours suppress understory light.
             // For an equally tall tree the overlap is weaker than for a
             // tall neighbour above a seedling. No float/trig or frame clocks.
@@ -200,7 +196,7 @@ public:
             const int64_t dz=crown.z-subject.anchor.zCm;
             const uint64_t r2=uint64_t(crown.radius)*crown.radius;
             const uint64_t dist2=uint64_t(dx*dx+dz*dz);
-            if(dist2>=r2)continue;
+            if(dist2>=r2)return;
             const uint32_t closeness=uint32_t(
                 (r2-dist2)*1000u/r2);
             const uint32_t canopyStrength=
@@ -214,31 +210,28 @@ public:
             const uint32_t attenuation=uint32_t(
                 uint64_t(closeness)*canopyStrength*tall/1000000ull);
             blocked=std::min<uint32_t>(900,blocked+attenuation);
-        }
+        });
         return uint32_t(uint64_t(baseSunPermille)*(1000-blocked)/1000);
     }
     static constexpr size_t kMaxCrownsPerBucket=2048u;
     bool saturated(int64_t x,int64_t z)const {
         return saturated_.contains(std::pair{
-            detail::floorDiv(x,3200),detail::floorDiv(z,3200)});
+            detail::floorDiv(x,kCellCm),detail::floorDiv(z,kCellCm)});
     }
     bool occupied(int64_t x,int64_t z,uint32_t spacingCm=120)const {
         const auto bin=std::pair{
-            detail::floorDiv(x,3200),detail::floorDiv(z,3200)};
+            detail::floorDiv(x,kCellCm),detail::floorDiv(z,kCellCm)};
         // An overcrowded bucket is treated as fully occupied (no recruits).
         if(saturated_.contains(bin))return true;
-        for(int64_t bz=bin.second-1;bz<=bin.second+1;++bz)
-            for(int64_t bx=bin.first-1;bx<=bin.first+1;++bx) {
-                const auto it=buckets_.find({bx,bz});
-                if(it==buckets_.end())continue;
-                for(const size_t idx:it->second){
-                    const auto& crown=entries_[idx];
+        const int64_t minimum=int64_t(spacingCm);
+        bool hit=false;
+        for(int64_t bz=bin.second-1;bz<=bin.second+1&&!hit;++bz)
+            for(int64_t bx=bin.first-1;bx<=bin.first+1&&!hit;++bx)
+                visitBucket(bx,bz,[&](const Entry& crown){
                     const int64_t dx=crown.x-x,dz=crown.z-z;
-                    const int64_t minimum=int64_t(spacingCm);
-                    if(dx*dx+dz*dz<minimum*minimum)return true;
-                }
-            }
-        return false;
+                    if(dx*dx+dz*dz<minimum*minimum)hit=true;
+                });
+        return hit;
     }
 private:
     struct Entry {
@@ -247,8 +240,19 @@ private:
         int64_t canopyTopCm=0;
         PlantHabit habit=PlantHabit::Tree;
     };
+    static constexpr int64_t kCellCm=3200;
+    // Reads the first kMaxCrownsPerBucket members of one bucket in entry order.
+    template<class Fn>
+    void visitBucket(int64_t bx,int64_t bz,Fn&& fn)const{
+        size_t seen=0;
+        grid_.visitCellMembers({bx,bz},[&](uint32_t index){
+            if(seen++>=kMaxCrownsPerBucket)return false;
+            fn(entries_[index]);
+            return true;
+        });
+    }
     std::vector<Entry> entries_;
-    std::map<std::pair<int64_t,int64_t>,std::vector<size_t>> buckets_;
+    lib::algorithms::SortedCellGrid<2,uint32_t> grid_;
     std::set<std::pair<int64_t,int64_t>> saturated_;
 };
 

@@ -1,0 +1,78 @@
+name: Web exception mode contract
+on:
+  pull_request:
+    paths:
+      - 'platform/cmake/WebExceptions.cmake'
+      - 'platform/cmake/AiverseLua.cmake'
+      - 'third_party/lua/**'
+      - 'engine/data/Json.cpp'
+      - 'engine/data/Json.h'
+      - 'tools/aiversebuild/WebExceptions.h'
+      - 'tools/aiversebuild/main.cpp'
+      - 'CMakeLists.txt'
+      - 'apps/client/GameClientMatch.cpp'
+      - 'tests/build/web-exceptions/**'
+      - '.github/workflows/web-exceptions-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate real project JSON setting
+        run: |
+          c++ -std=c++20 -Wall -Wextra -Werror -I. tests/build/web-exceptions/settings.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/settings"
+          "$RUNNER_TEMP/settings"
+          c++ -std=c++20 -Wall -Wextra -Werror -I. tests/build/web-exceptions/prepare_fixture.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/exception-fixture-tool"
+          python3 tests/build/web-exceptions/fixture_test.py "$RUNNER_TEMP/exception-fixture-tool"
+      - uses: mymindstorm/setup-emsdk@v14
+        with: { version: 3.1.74 }
+      - name: Validate exception, JSON parser and engine Lua recovery ABI in actual WASM
+        run: |
+          set -eu
+          for mode in off wasm off; do
+            emcmake cmake -S tests/build/web-exceptions -B "$RUNNER_TEMP/exception-build" -DCMAKE_BUILD_TYPE=Release -DAIVERSE_WEB_EXCEPTIONS="$mode"
+            cmake --build "$RUNNER_TEMP/exception-build"
+            node "$RUNNER_TEMP/exception-build/web_exception_contract.js"
+          done
+          if emcmake cmake -S tests/build/web-exceptions -B "$RUNNER_TEMP/invalid-build" -DAIVERSE_WEB_EXCEPTIONS=js; then
+            echo "Invalid exception mode was accepted"
+            exit 1
+          fi
+  browser-client:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with: { version: 3.1.74 }
+      - name: Prepare identical content and browser
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build
+          python3 tools/pkg/fetch_templates.py --out "$RUNNER_TEMP/templates" --only skirmish
+          c++ -std=c++20 -Wall -Wextra -Werror -I. tests/build/web-exceptions/prepare_fixture.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/exception-fixture-tool"
+          "$RUNNER_TEMP/exception-fixture-tool" "$RUNNER_TEMP/templates/skirmish" "$RUNNER_TEMP/exception-fixture" > "$RUNNER_TEMP/broken-index"
+          npm install --no-save playwright@1.48.2
+          npx playwright install --with-deps chromium
+      - name: Full client with exceptions off
+        run: |
+          emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_TEMPLATES_DIR=$RUNNER_TEMP/templates" "-DAIVERSE_CONTENT_DIR=$RUNNER_TEMP/exception-fixture" -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF -DAIVERSE_BUILD_SERVER=OFF -DAIVERSE_WEB_EXCEPTIONS=off -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          cmake --build build/web --target aiverse_client
+          wc -c build/web/index.wasm
+          node tests/build/web-exceptions/browser.mjs build/web browser-exceptions-off off "$(cat "$RUNNER_TEMP/broken-index")"
+      - name: Full client with Wasm exceptions
+        run: |
+          cmake -S . -B build/web -DAIVERSE_WEB_EXCEPTIONS=wasm
+          cmake --build build/web --target aiverse_client
+          wc -c build/web/index.wasm
+          node tests/build/web-exceptions/browser.mjs build/web browser-exceptions-wasm wasm "$(cat "$RUNNER_TEMP/broken-index")"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-exception-browser-evidence
+          path: |
+            browser-exceptions-off/
+            browser-exceptions-wasm/
+          if-no-files-found: warn

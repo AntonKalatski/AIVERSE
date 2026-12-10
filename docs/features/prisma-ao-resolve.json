@@ -73,8 +73,10 @@
     },
     "performance": {
       "status": "not_run",
-      "note": "Not covered by the focused Metal and shader checks. Integration review pending.",
-      "evidence": []
+      "note": "Metal M3 Ultra, built-in scene at 1600x900, GPU ms median of 60 frames: AO adds 0.331 ms (top-down camera) and 0.137 ms (grazing camera) on 7f6090721 (round 1: 0.212 / 0.166). No phone cost, no other GPUs.",
+      "evidence": [
+        "docs/evidence/mac-accept-gpu-metal-7f6090721.json"
+      ]
     },
     "platforms": {
       "status": "not_run",
@@ -138,6 +140,7 @@
     ]
   },
   "test_reports": [
-    "docs/evidence/prisma-ao-resolve.json"
+    "docs/evidence/prisma-ao-resolve.json",
+    "docs/evidence/mac-accept-gpu-metal-7f6090721.json"
   ]
 }

@@ -1493,6 +1493,11 @@ inline const char* kLitFS = kLitFSStorage.c_str();
 // Assemble independent literal fragments once; MSVC limits the size of
 // a single string literal (and adjacent literal concatenation). The immutable
 // storage owns the bytes for all existing const char* consumers.
+#if defined(__EMSCRIPTEN__)
+// No Metal runtime in WebGL. Do not initialize the shared MSL source storage.
+inline const std::string kLitMSLStorage{};
+inline const char* kLitMSL = kLitMSLStorage.c_str();
+#else
 inline const std::string kLitMSLStorage = [] {
     std::string source;
     source.reserve(65536);
@@ -1841,6 +1846,7 @@ fragment float4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]], cons
     return source;
 }();
 inline const char* kLitMSL = kLitMSLStorage.c_str();
+#endif
 
 // ---------------- scene blit (trace tier) ----------------
 // Copies the opaque scene (colour + depth) from the offscreen target into the main pass, restoring
@@ -1870,6 +1876,9 @@ void main() {
     }
 }
 )";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kBlitMSL = "";
+#else
 inline const char* kBlitMSL = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -1885,6 +1894,7 @@ fragment FOut fs_main(VOut in [[stage_in]], texture2d<float> tex0 [[texture(0)]]
     FOut o; o.color = tex0.sample(s0, in.uv); o.depth = tex1.sample(s1, in.uv); return o;
 }
 )";
+#endif
 
 // Depth-only shadow caster
 inline const char* kShadowVS =
@@ -1896,6 +1906,9 @@ void main() { gl_Position = u_lightViewProj * (u_model * vec4(a_pos, 1.0)); }
 inline const char* kShadowFS = R"(
 void main() {}
 )";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kShadowMSL = "";
+#else
 inline const char* kShadowMSL =
     "#include <metal_stdlib>\nusing namespace metal;\n" AIVERSE_MSL_BLOCKS
     R"(
@@ -1905,6 +1918,7 @@ vertex VOut vs_main(VIn in [[stage_in]], constant U0& u [[buffer(1)]], constant 
     VOut o; o.pos = f.lightViewProj * (u.model * float4(in.pos, 1.0)); return o;
 }
 )";
+#endif
 
 // ---------------- colored lines / flat triangles (overlays, no lighting) ----------------
 // Only the frame block: a std140 block is active even when unused, and WebGL refuses a draw whose
@@ -1922,6 +1936,9 @@ in vec4 v_col;
 out vec4 o_color;
 void main() { o_color = rtsDisplay(v_col); }
 )";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kColorMSL = "";
+#else
 inline const char* kColorMSL =
     "#include <metal_stdlib>\nusing namespace metal;\n" AIVERSE_MSL_BLOCKS
     R"(
@@ -1932,6 +1949,7 @@ vertex VOut vs_main(VIn in [[stage_in]], constant U1& f [[buffer(2)]]) {
 }
 fragment float4 fs_main(VOut in [[stage_in]]) { return rtsDisplay(in.col); }
 )";
+#endif
 
 // ---------------- Dear ImGui ----------------
 // U0: mat4 proj; vec4 params (x: 1 = texture is single-channel alpha)
@@ -1956,6 +1974,9 @@ void main() {
     o_color = rtsDisplay(v_col * t);
 }
 )";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kImGuiMSL = "";
+#else
 inline const char* kImGuiMSL = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -1972,5 +1993,6 @@ fragment float4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]],
     return rtsDisplay(in.col * t);
 }
 )";
+#endif
 
 } // namespace aiverse::render::shaders

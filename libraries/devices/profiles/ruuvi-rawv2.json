@@ -1,0 +1,15 @@
+{
+  "id": "ruuvi-rawv2",
+  "kind": "frame",
+  "vendor": "Ruuvi",
+  "model": "RuuviTag data format 5 (RAWv2)",
+  "notes": "Manufacturer 0x0499, format byte 0x05. Temperature 0.005 C, humidity 0.0025 %, battery 11-bit mV above 1600, movement counter, MAC identity.",
+  "match": {"manufacturer": 1177, "prefix": "05"},
+  "identity": {"offset": 18, "size": 6},
+  "fields": [
+    {"kind": "temperatureCenti", "offset": 1, "size": 2, "endian": "be", "signed": true, "scale": 1, "divisor": 2},
+    {"kind": "humidityCenti", "offset": 3, "size": 2, "endian": "be", "divisor": 4},
+    {"kind": "batteryMillivolts", "offset": 13, "size": 2, "endian": "be", "shift": 5, "mask": 2047, "bias": 1600},
+    {"kind": "counter", "offset": 15, "size": 1}
+  ]
+}

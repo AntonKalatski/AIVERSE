@@ -1,0 +1,11 @@
+MARKUP Stage 12I-C9F — operator-reported Workspace MCP acceptance
+macOS arm64, existing Debug build.
+Terminal checkout transition: c6606d1c -> fff2f226.
+Previous successful Release runner output followed by checkout transition; consistent with source c6606d1c. The printed Tested source SHA line and full runner log are not supplied.
+Workspace checks executed with checkout fff2f226 against existing Debug binaries:
+studio_standalone_bundle PASS 3.38 s
+studio_mcp_registry PASS 1.28 s
+100% tests passed, 0 tests failed out of 2
+Total Test time (real) = 4.69 s
+Git comparison c6606d1c..fff2f226 confirms only audit script, acceptance runner and documentation changes; no C++ or web application source changed.
+No rebuild was shown for Workspace checks. Agent Bridge Python audit not reported. No formal full-log hash or merged-tree acceptance claimed.

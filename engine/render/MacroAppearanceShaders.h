@@ -1,4 +1,5 @@
 #pragma once
+#include "WebShaderSource.h"
 // Material detail on already rasterized LOD/STRATA surfaces. No extra mesh
 // or point cloud; this first fused appearance path does not displace depth.
 #include "MacroAppearanceShared.h"
@@ -7,7 +8,8 @@
 #include <string_view>
 
 namespace aiverse::render::macro {
-inline constexpr const char* kAppearanceGlsl=R"GLSL(
+AIVERSE_WEB_CONSTEXPR_SHADER_SOURCE(kAppearanceGlsl,
+    R"GLSL(
 layout(std140) uniform U6 { vec4 macro_metric; vec4 macro_detail; uvec4 macro_keys; };
 bool macroFinite2(vec2 v){return !any(isnan(v))&&!any(isinf(v));}
 bool macroFinite3(vec3 v){return !any(isnan(v))&&!any(isinf(v));}
@@ -266,7 +268,11 @@ float macroMicrofacetDirect(float legacyD,float legacyVis,float rough,float stre
     float result=D*mix(legacyVis,vis,strength);
     return (!isnan(result)&&!isinf(result))&&result>=0.0?result:legacy;
 }
-)GLSL";
+)GLSL");
+// WebGL has no Metal backend; keep the source interface without its payload.
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kAppearanceMsl="";
+#else
 inline constexpr const char* kAppearanceMsl=R"MSL(
 struct MacroAppearanceU { float4 metric,detail; uint4 keys; };
 bool macroFinite2(float2 v){return all(isfinite(v));}
@@ -527,6 +533,7 @@ float macroMicrofacetDirect(float legacyD,float legacyVis,float rough,float stre
     return isfinite(result)&&result>=0.0f?result:legacy;
 }
 )MSL";
+#endif
 
 inline bool replaceAppearanceAnchor(std::string& text,std::string_view anchor,
                                     const std::string& replacement) {
@@ -538,19 +545,23 @@ inline bool replaceAppearanceAnchor(std::string& text,std::string_view anchor,
 // All-or-nothing injection. Called only on the ordinary, opaque model
 // fragment permutation without another U6 consumer. The base shader
 // source remains byte-for-byte unchanged on failure or opt-out.
-inline bool injectAppearanceShaders(std::string& fs,std::string& msl) {
+inline bool injectAppearanceShaders(std::string& fs,std::string& msl,bool buildMsl) {
+#if defined(__EMSCRIPTEN__)
+    if(buildMsl)return false; // Unsupported backend; do not mutate sources.
+#endif
     if(fs.find("macroRefineAlbedo")!=std::string::npos||
-       msl.find("macroRefineAlbedo")!=std::string::npos)return false;
-    std::string g=fs,m=msl;
+       (buildMsl && msl.find("macroRefineAlbedo")!=std::string::npos))return false;
+    std::string g=fs,m;
+    if(buildMsl)m=msl;
     if(!replaceAppearanceAnchor(g,"void main() {",std::string(kAppearanceGlsl)+"\nvoid main() {")||
        !replaceAppearanceAnchor(g,"    // SG_COLOR\n",
            "    // SG_COLOR\n    base.rgb = macroRefineAlbedo(base.rgb,v_uv,dFdx(v_uv),dFdy(v_uv),macro_metric,macro_detail,macro_keys);\n")||
-       !replaceAppearanceAnchor(m,"fragment float4 fs_main(",
-           std::string(kAppearanceMsl)+"\nfragment float4 fs_main(")||
-       !replaceAppearanceAnchor(m,"constant LightU& lu [[buffer(6)]],",
-           "constant LightU& lu [[buffer(6)]],\n                        constant MacroAppearanceU& macroAppearance [[buffer(7)]],")||
-       !replaceAppearanceAnchor(m,"    // SG_COLOR\n",
-           "    // SG_COLOR\n    base.rgb = macroRefineAlbedo(base.rgb,in.uv,dfdx(in.uv),dfdy(in.uv),macroAppearance.metric,macroAppearance.detail,macroAppearance.keys);\n"))
+       (buildMsl && !replaceAppearanceAnchor(m,"fragment float4 fs_main(",
+           std::string(kAppearanceMsl)+"\nfragment float4 fs_main("))||
+       (buildMsl && !replaceAppearanceAnchor(m,"constant LightU& lu [[buffer(6)]],",
+           "constant LightU& lu [[buffer(6)]],\n                        constant MacroAppearanceU& macroAppearance [[buffer(7)]],"))||
+       (buildMsl && !replaceAppearanceAnchor(m,"    // SG_COLOR\n",
+           "    // SG_COLOR\n    base.rgb = macroRefineAlbedo(base.rgb,in.uv,dfdx(in.uv),dfdy(in.uv),macroAppearance.metric,macroAppearance.detail,macroAppearance.keys);\n")))
         return false;
     // Source derivatives precede analytic ray substitution. Optical fields
     // are injected atomically alongside the existing appearance shader.
@@ -560,33 +571,42 @@ inline bool injectAppearanceShaders(std::string& fs,std::string& msl) {
            "    rough = clamp(rough, 0.045, 1.0);\n    vec2 macroFacet=macroMicrofacetField(v_uv,macroFacetUvDx,macroFacetUvDy,macro_metric,macro_keys);\n    rough=macroRefineRoughness(rough,macroFacet.x);\n    vec3 macroOptics=macroOpticsField(v_uv,macroFacetUvDx,macroFacetUvDy,macro_metric,macro_keys);\n    float macroCoating=macroCoatingWeight(macroCoatingUv,macroFacetUvDx,macroFacetUvDy,macro_metric,macro_keys);\n    if(macroCoating>0.0){\n        vec3 layerBase=base.rgb;\n        macroApplyCoating(layerBase,rough,metallic,macro_keys.z>>24u,macroCoating);\n        base.rgb=layerBase;macroFacet.y*=1.0-macroCoating;macroOptics.yz*=1.0-macroCoating;\n    }")||
        !replaceAppearanceAnchor(g,"    vec3 spec = D * vis * F * ndl * 3.14159265;",
            "    vec3 spec = D * vis * F * ndl * 3.14159265;\n    if(macroFacet.y>0.0)\n        spec=macroMicrofacetDirect(D,vis,rough,macroFacet.y,n,H,L,V,\n            macroFacetPosDx,macroFacetPosDy,macroFacetUvDx,macroFacetUvDy,macro_keys)*F*ndl*3.14159265;")||
-       !replaceAppearanceAnchor(m,"    float2 opticalUv = in.uv;",
-           "    float2 macroFacetUvDx=dfdx(in.uv),macroFacetUvDy=dfdy(in.uv);\n    float3 macroFacetPosDx=dfdx(in.wpos),macroFacetPosDy=dfdy(in.wpos);\n    float2 macroCoatingUv=in.uv;\n    float2 opticalUv = in.uv;")||
-       !replaceAppearanceAnchor(m,"    rough = clamp(rough, 0.045, 1.0);",
-           "    rough = clamp(rough, 0.045, 1.0);\n    float2 macroFacet=macroMicrofacetField(in.uv,macroFacetUvDx,macroFacetUvDy,macroAppearance.metric,macroAppearance.keys);\n    rough=macroRefineRoughness(rough,macroFacet.x);\n    float3 macroOptics=macroOpticsField(in.uv,macroFacetUvDx,macroFacetUvDy,macroAppearance.metric,macroAppearance.keys);\n    float macroCoating=macroCoatingWeight(macroCoatingUv,macroFacetUvDx,macroFacetUvDy,macroAppearance.metric,macroAppearance.keys);\n    if(macroCoating>0.0f){\n        float3 layerBase=base.rgb;\n        macroApplyCoating(layerBase,rough,metallic,macroAppearance.keys.z>>24u,macroCoating);\n        base.rgb=layerBase;macroFacet.y*=1.0f-macroCoating;macroOptics.yz*=1.0f-macroCoating;\n    }")||
-       !replaceAppearanceAnchor(m,"    float3 spec = D * vis * F * ndl * 3.14159265;",
-           "    float3 spec = D * vis * F * ndl * 3.14159265;\n    if(macroFacet.y>0.0f)\n        spec=macroMicrofacetDirect(D,vis,rough,macroFacet.y,n,H,L,V,\n            macroFacetPosDx,macroFacetPosDy,macroFacetUvDx,macroFacetUvDy,macroAppearance.keys)*F*ndl*3.14159265f;"))return false;
+       (buildMsl && !replaceAppearanceAnchor(m,"    float2 opticalUv = in.uv;",
+           "    float2 macroFacetUvDx=dfdx(in.uv),macroFacetUvDy=dfdy(in.uv);\n    float3 macroFacetPosDx=dfdx(in.wpos),macroFacetPosDy=dfdy(in.wpos);\n    float2 macroCoatingUv=in.uv;\n    float2 opticalUv = in.uv;"))||
+       (buildMsl && !replaceAppearanceAnchor(m,"    rough = clamp(rough, 0.045, 1.0);",
+           "    rough = clamp(rough, 0.045, 1.0);\n    float2 macroFacet=macroMicrofacetField(in.uv,macroFacetUvDx,macroFacetUvDy,macroAppearance.metric,macroAppearance.keys);\n    rough=macroRefineRoughness(rough,macroFacet.x);\n    float3 macroOptics=macroOpticsField(in.uv,macroFacetUvDx,macroFacetUvDy,macroAppearance.metric,macroAppearance.keys);\n    float macroCoating=macroCoatingWeight(macroCoatingUv,macroFacetUvDx,macroFacetUvDy,macroAppearance.metric,macroAppearance.keys);\n    if(macroCoating>0.0f){\n        float3 layerBase=base.rgb;\n        macroApplyCoating(layerBase,rough,metallic,macroAppearance.keys.z>>24u,macroCoating);\n        base.rgb=layerBase;macroFacet.y*=1.0f-macroCoating;macroOptics.yz*=1.0f-macroCoating;\n    }"))||
+       (buildMsl && !replaceAppearanceAnchor(m,"    float3 spec = D * vis * F * ndl * 3.14159265;",
+           "    float3 spec = D * vis * F * ndl * 3.14159265;\n    if(macroFacet.y>0.0f)\n        spec=macroMicrofacetDirect(D,vis,rough,macroFacet.y,n,H,L,V,\n            macroFacetPosDx,macroFacetPosDy,macroFacetUvDx,macroFacetUvDy,macroAppearance.keys)*F*ndl*3.14159265f;")))return false;
     // The existing metal workflow, shadowing and direct diffuse remain
     // authoritative. No independent scattering lobe or scene-color read.
     if(!replaceAppearanceAnchor(g,"    vec3 F0 = mix(vec3(0.04), base.rgb, metallic);",
            "    vec3 F0 = mix(vec3(macroOpticsF0(macroOptics)), base.rgb, metallic);")||
-       !replaceAppearanceAnchor(m,"    float3 F0 = mix(float3(0.04), base.rgb, metallic);",
-           "    float3 F0 = mix(float3(macroOpticsF0(macroOptics)), base.rgb, metallic);")||
+       (buildMsl && !replaceAppearanceAnchor(m,"    float3 F0 = mix(float3(0.04), base.rgb, metallic);",
+           "    float3 F0 = mix(float3(macroOpticsF0(macroOptics)), base.rgb, metallic);"))||
        !replaceAppearanceAnchor(g,"    vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(L, H), 0.0), 5.0);",
            "    vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(L, H), 0.0), 5.0);\n    F=macroOpticsFresnel(F,macroOptics,max(dot(L,H),0.0),metallic);")||
-       !replaceAppearanceAnchor(m,"    float3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(L, H), 0.0), 5.0);",
-           "    float3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(L, H), 0.0), 5.0);\n    F=macroOpticsFresnel(F,macroOptics,max(dot(L,H),0.0f),metallic);")||
+       (buildMsl && !replaceAppearanceAnchor(m,"    float3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(L, H), 0.0), 5.0);",
+           "    float3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(L, H), 0.0), 5.0);\n    F=macroOpticsFresnel(F,macroOptics,max(dot(L,H),0.0f),metallic);"))||
        !replaceAppearanceAnchor(g,"    vec3 direct = sun * ndl * sh;",
            "    vec3 direct = sun * ndl * sh;\n    if(thin==0.0&&m_uv1.z<=0.0&&macroOptics.z>0.0)direct*=macroOpticsDiffuse(macroOptics,ndl,ndv);")||
-       !replaceAppearanceAnchor(m,"    float3 direct = sun * ndl * sh;",
-           "    float3 direct = sun * ndl * sh;\n    if(thin==0.0f&&m.uv1.z<=0.0f&&macroOptics.z>0.0f)direct*=macroOpticsDiffuse(macroOptics,ndl,ndv);"))return false;
+       (buildMsl && !replaceAppearanceAnchor(m,"    float3 direct = sun * ndl * sh;",
+           "    float3 direct = sun * ndl * sh;\n    if(thin==0.0f&&m.uv1.z<=0.0f&&macroOptics.z>0.0f)direct*=macroOpticsDiffuse(macroOptics,ndl,ndv);")))return false;
     if(!replaceAppearanceAnchor(g,"void main() {",sedimentReliefSource(false)+"\nvoid main() {")||
-       !replaceAppearanceAnchor(m,"fragment float4 fs_main(",sedimentReliefSource(true)+"\nfragment float4 fs_main(")||
+       (buildMsl && !replaceAppearanceAnchor(m,"fragment float4 fs_main(",sedimentReliefSource(true)+"\nfragment float4 fs_main("))||
        !replaceAppearanceAnchor(g,"    vec2 macroFacet=macroMicrofacetField(",
            "    n=macroSedimentNormal(n,macroCoatingUv,macroFacetUvDx,macroFacetUvDy,macroFacetPosDx,macroFacetPosDy,macro_metric,macro_detail,macro_keys);\n    vec2 macroFacet=macroMicrofacetField(")||
-       !replaceAppearanceAnchor(m,"    float2 macroFacet=macroMicrofacetField(",
-           "    n=macroSedimentNormal(n,macroCoatingUv,macroFacetUvDx,macroFacetUvDy,macroFacetPosDx,macroFacetPosDy,macroAppearance.metric,macroAppearance.detail,macroAppearance.keys);\n    float2 macroFacet=macroMicrofacetField("))return false;
-    fs.swap(g);msl.swap(m);return true;
+       (buildMsl && !replaceAppearanceAnchor(m,"    float2 macroFacet=macroMicrofacetField(",
+           "    n=macroSedimentNormal(n,macroCoatingUv,macroFacetUvDx,macroFacetUvDy,macroFacetPosDx,macroFacetPosDy,macroAppearance.metric,macroAppearance.detail,macroAppearance.keys);\n    float2 macroFacet=macroMicrofacetField(")))return false;
+    fs.swap(g);if(buildMsl)msl.swap(m);return true;
+}
+
+// GLSL-only path does not require or generate a Metal source.
+inline bool injectAppearanceShaders(std::string& fs,std::string& msl) {
+    return injectAppearanceShaders(fs,msl,true);
+}
+inline bool injectAppearanceGlsl(std::string& fs) {
+    std::string unused;
+    return injectAppearanceShaders(fs,unused,false);
 }
 
 } // namespace aiverse::render::macro

@@ -1,0 +1,5 @@
+# SPATIUM Stage 33D — shared GPU Morton key/merge source
+
+Task #341. Base a08bcbef. Extract portable bit interleave, key/ordinal comparator and independent merge-rank shader macro from SPATIUM BVH8 and Hybrid AO. Both pass explicit input/output element bases; AO retains regional offsets, SPATIUM uses zero. Preserve invalid sentinel, unique ordinal tie-break, partial runs, owner centroids/validity, scatter, BVH topology, packed buffers, RHI bindings and lifetime. Count cap unchanged.
+
+Updated source, policy, manifest, skills and migration ledger. Existing CPU Morton fixture adds guard-padded offset/subspan reference cases; Hybrid AO fixture checks shared fragment and regional offsets in emitted GLSL and MSL. Source inspection/JSON validation only. C++ compilation, CTest, GLSL/MSL compiler, GPU execution and catalog generation/check/list not run. No performance claim, main merge or production route change. Next inventory AI/navigation spatial queries, classify graph/narrow-phase exclusions, and obtain native acceptance.

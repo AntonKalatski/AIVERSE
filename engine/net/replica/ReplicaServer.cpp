@@ -17,6 +17,7 @@
 #include <map>
 #include <unordered_map>
 #include "engine/net/replica/ReplicaWire.h"
+#include "engine/spatial/SparseCellBuckets.h"
 
 namespace aiverse::net::replica {
 using namespace wire;
@@ -103,7 +104,6 @@ struct Server::Impl {
     struct Pick { ObjectId id; uint64_t mask, dmask, widths; bool create; };
     struct Eval { Cand c; Pick pick; uint32_t bits; };
     struct GridEnt { ObjectId id; float x, y, z, r; bool vis; };
-    struct Cell { std::vector<GridEnt> ents; };
 
     Schema schema;
     ServerOptions opt;
@@ -126,10 +126,7 @@ struct Server::Impl {
     std::vector<ObjectId> relDirty;
     bool inPoll = false;
     float maxRadius = 0, cell = 32;
-    std::unordered_map<uint64_t, uint32_t> cellIndex;   // cell key -> index into cells
-    std::vector<Cell> cells;
-    std::vector<std::array<int32_t, 3>> cellPos;
-    size_t usedCells = 0;                        // cells with objects this broadcast
+    aiverse::spatial::SparseCellBuckets<3, GridEnt> cells;   // SPATIUM persistent cell buckets
     int32_t minCy = 0, maxCy = 0;                // occupied cell layers (a flat world probes one)
     std::vector<ObjectId> always, forced;
     std::array<std::vector<ObjectId>, 256> owned;
@@ -326,10 +323,6 @@ struct Server::Impl {
 
     // ---------------------------------------------------------------- interest
     static constexpr int32_t kCellLimit = (1 << 20) - 1;   // 21 bits per axis in the cell key
-    static uint64_t cellKey(int32_t x, int32_t y, int32_t z) {
-        auto u = [](int32_t v) { return uint64_t(uint32_t(v + kCellLimit + 1)) & 0x1FFFFF; };
-        return (u(x) << 42) | (u(y) << 21) | u(z);
-    }
     int32_t cellOf(float v) const {
         double c = std::floor(double(v) / cell);
         return int32_t(std::clamp(c, -double(kCellLimit), double(kCellLimit)));
@@ -342,9 +335,7 @@ struct Server::Impl {
 
     void buildGrid() {
         // cells and their index persist (no per-broadcast allocation); a world that moved far away resets them
-        if (cells.size() > 4 * objs.size() + 64) { cellIndex.clear(); cells.clear(); cells.shrink_to_fit(); cellPos.clear(); }
-        for (auto& c : cells) c.ents.clear();
-        usedCells = 0;
+        cells.beginFrame(objs.size());
         always.clear(); forced.clear();
         for (auto& o : owned) o.clear();
         minCy = INT32_MAX; maxCy = INT32_MIN;
@@ -356,11 +347,7 @@ struct Server::Impl {
             else {
                 const int32_t cx = cellOf(o.pos[0]), cy = cellOfY(o.pos[1]), cz = cellOf(o.pos[2]);
                 minCy = std::min(minCy, cy); maxCy = std::max(maxCy, cy);
-                auto [it, fresh] = cellIndex.try_emplace(cellKey(cx, cy, cz), uint32_t(cells.size()));
-                if (fresh) { cells.emplace_back(); cellPos.push_back({cx, cy, cz}); }
-                auto& ents = cells[it->second].ents;
-                if (ents.empty()) ++usedCells;
-                ents.push_back({id, o.pos[0], o.pos[1], o.pos[2], radiusOf(o.cls), !o.vis.empty()});
+                cells.insert({cx, cy, cz}, {id, o.pos[0], o.pos[1], o.pos[2], radiusOf(o.cls), !o.vis.empty()});
             }
             if (o.owner) owned[o.owner].push_back(id);
             if (!o.vis.empty()) forced.push_back(id);
@@ -373,9 +360,9 @@ struct Server::Impl {
         else t.dist = std::min(t.dist, d);
     }
 
-    void scanCell(Peer& p, const Cell& c, const std::array<float, 3>& v) {
-        stats.interestChecks += c.ents.size();
-        for (const GridEnt& e : c.ents) {
+    void scanCell(Peer& p, const std::vector<GridEnt>& ents, const std::array<float, 3>& v) {
+        stats.interestChecks += ents.size();
+        for (const GridEnt& e : ents) {
             float r = e.r;
             const Track& t = p.tracks[e.id];
             if (t.on && t.rel) r *= kHysteresis;
@@ -396,23 +383,10 @@ struct Server::Impl {
         for (auto& v : p.viewers) {
             const int32_t x0 = cellOf(v[0] - reach), x1 = cellOf(v[0] + reach), z0 = cellOf(v[2] - reach), z1 = cellOf(v[2] + reach);
             const int32_t y0 = std::max(cellOfY(v[1] - reach), minCy), y1 = std::min(cellOfY(v[1] + reach), maxCy);
-            if (y0 > y1 || usedCells == 0) continue;
-            const uint64_t box = uint64_t(x1 - x0 + 1) * uint64_t(y1 - y0 + 1) * uint64_t(z1 - z0 + 1);
-            if (box > 2 * usedCells) {
-                // a reach of many cells over a sparse world: walk the occupied cells instead of the box
-                for (size_t i = 0; i < cells.size(); ++i) {
-                    if (cells[i].ents.empty()) continue;
-                    const auto& c = cellPos[i];
-                    if (c[0] >= x0 && c[0] <= x1 && c[1] >= y0 && c[1] <= y1 && c[2] >= z0 && c[2] <= z1) scanCell(p, cells[i], v);
-                }
-                continue;
-            }
-            for (int32_t x = x0; x <= x1; ++x)
-                for (int32_t y = y0; y <= y1; ++y)
-                    for (int32_t z = z0; z <= z1; ++z) {
-                        auto it = cellIndex.find(cellKey(x, y, z));
-                        if (it != cellIndex.end()) scanCell(p, cells[it->second], v);
-                    }
+            if (y0 > y1 || cells.usedCells() == 0) continue;
+            // Box walk in z-fastest order, or occupied cells in creation
+            // order when the reach covers far more cells than are occupied.
+            cells.visitBox({x0, y0, z0}, {x1, y1, z1}, [&](const std::vector<GridEnt>& ents) { scanCell(p, ents, v); });
         }
     }
 

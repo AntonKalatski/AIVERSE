@@ -101,7 +101,8 @@ inline bool compile(const Json& graph, const Json& inputs, Material& output,
     std::array<uint32_t,4> mapping{};
     if(!decodeSources(inputs,mapping,reason,allowBirthRandom))return false;
     try {
-        render::graph::Program compiled=render::graph::compile(graph,"particle");
+        // This cross-backend contract bounds both generated source sizes.
+        render::graph::Program compiled=render::graph::compile(graph,"particle",render::graph::SourceTarget::Both);
         if(!compiled.textures.empty() || !compiled.vertexMsl.empty() ||
            !compiled.vertexGlsl.empty() || compiled.samples>1 ||
            compiled.msl.size()>16384 || compiled.glsl.size()>16384 ||

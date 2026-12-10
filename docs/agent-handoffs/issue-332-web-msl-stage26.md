@@ -1,0 +1,7 @@
+# Issue #332 — stage 26: Geometry Clipmap native payload and WASM measurement
+
+Base 3e0bdeb4c7f100d8031c1c4809c09b4f87feef4f. Stage 25 model source workflow 47786317992 passed; terrain workflow was still in progress at start. Exclude 13 audited clipmap-only MSL literals on Emscripten, covering ordinary and transition/depth shader bodies, PBR, VT/feedback, far controls, grain/relief/composite/residual kernels. Keep non-null empty pointer interfaces. Skip depth MSL prefix construction on Web and make direct residual MSL helper return empty instead of trying to rewrite an absent kernel. Native literal bytes and GLSL remain unchanged. Literal text omitted by preprocessor: 46554 bytes (not measured binary savings).
+
+Extend 270-variant source test with compile-time native storage presence/Web absence, independent of comment opt-out, plus direct residual helper coverage. Existing workflow continues native source byte parity against stage 23.
+
+Add a dedicated actual Emscripten 3.1.74 release comparison workflow using identical CI build settings for stage-19 baseline 466bbd7b and PR candidate; report raw, deterministic gzip -9 and Brotli -11 actual index.wasm sizes. It runs on PR changes to measurement infrastructure or manual dispatch. This measures the linked artifacts, not runtime heap or GPU memory. Full build and size result not yet available. Remaining generic compute/MSL source audit and real GPU acceptance are separate work. PR stays draft.

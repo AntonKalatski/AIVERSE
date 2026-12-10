@@ -143,7 +143,9 @@ void registerBuildingModuleOps(Workspace& ws) {
         "building_module_list",
         "Read live functional module states (door/gate/window/roof position, motion, speed, traversability) and the "
         "current tick's transition events of a running building scene, from the play session's 'building.modules' "
-        "channel. Returns available=false when no runtime is attached. Read-only.",
+        "channel. Imported scenes include authoredLift: committed phase, floor, queue, occupancy and node poses. "
+        "No authored poses are returned during recovery or pending graph ACK. Returns available=false when no "
+        "runtime is attached. Read-only.",
         Json::parse(R"({"type":"object","properties":{"sceneId":{"type":"string","pattern":"^[1-9][0-9]{0,18}$"}},"required":["sceneId"],"additionalProperties":false})"),
         [w](const Json& p) {
             const uint64_t id = parseSceneId(p.getStr("sceneId"));

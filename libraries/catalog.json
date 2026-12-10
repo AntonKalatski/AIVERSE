@@ -72,21 +72,30 @@
     },
     {
       "id": "spatial",
-      "version": "0.2.0",
+      "version": "0.15.0",
       "layer": "simulation",
       "status": "cpp-foundation",
-      "source": "libraries/include/aiverselib/algorithms/Spatial.h",
+      "source": "engine/spatial/Spatial.h",
       "skill": "skills/world/aiverse-spatial-queries/SKILL.md",
       "summary": "Generic spatial grids, hashes, BVH and trees",
-      "notes": "Use common algorithms for new code; existing GameCore queries remain compatibility adapters pending migration. Integer AABB; floating distance queries not lockstep guaranteed.",
+      "notes": "Engine-owned canonical integer queries; GameCore ordered bucket candidates use the shared dense backend; SpatialWorld uses the ordered sparse cell backend; PHYSIS uses budgeted ordinal point buckets; NEREID uses the shared allocation-free BVH visitor; Caverns uses shared budgeted grid/BVH point queries; TerraWeave building exclusion, scatter and residency use shared bounded point/cell traversal; TerraWeave road/polygon masks and sparse forest selection reuse shared point and ordered map traversal; Geometry and STRATA use shared exact homogeneous clip predicates; other query migration pending. Include engine/spatial headers; package target and namespace unchanged. Integer AABB; floating distance queries not lockstep guaranteed.",
       "verifiedPlatforms": [],
       "runtime": "header",
       "cmakeTarget": "AIVERSE::lib_spatial",
       "linkDependencies": [],
       "packageDependencies": [],
       "dependencies": [
-        "libraries/include/aiverselib/algorithms/Bvh.h",
-        "libraries/include/aiverselib/algorithms/SpatialTree.h",
+        "engine/spatial/Bvh.h",
+        "engine/spatial/AdaptiveSpatial.h",
+        "engine/spatial/HierarchicalSpatial.h",
+        "engine/spatial/SpatialTree.h",
+        "engine/spatial/DenseBuckets.h",
+        "engine/spatial/IntegerCellRange.h",
+        "engine/spatial/BudgetedPointBuckets.h",
+        "engine/spatial/BudgetedPointBvh.h",
+        "engine/spatial/OrderedCellMap.h",
+        "engine/spatial/HomogeneousClip.h",
+        "engine/spatial/HomogeneousClipShader.h",
         "skills/core/aiverse-spatial/SKILL.md"
       ]
     },
@@ -3397,6 +3406,40 @@
       "notes": "Fixed-point scalar kernels and allocation-free AoS/SoA batch sampling; NoiseSimd.h adds SSE2/AVX2/NEON interpolation for Value batch values, scalar fallback. Other kernels remain scalar. Legacy GenNoise unchanged.",
       "verifiedPlatforms": [],
       "cmakeTarget": "AIVERSE::lib_noise",
+      "runtime": "header",
+      "linkDependencies": [],
+      "packageDependencies": [
+        "random"
+      ]
+    },
+    {
+      "id": "devicelink",
+      "version": "0.1.0",
+      "layer": "simulation",
+      "status": "cpp-foundation",
+      "source": "libraries/include/aiverselib/devices/DeviceLink.h",
+      "skill": "skills/core/aiverse-devicelink/SKILL.md",
+      "summary": "Vendor-neutral wireless device ingestion: BLE advertising decoders, data-driven vendor and gateway profiles, deterministic room-level zones",
+      "notes": "Stage 1: iBeacon, Eddystone UID/TLM, BTHome v2, GATT heart rate, JSON frame and envelope profiles (generic bridge, Ruuvi documented formats, Minew draft unverified), ZoneTracker. Pure, no I/O. Linux GCC/Clang unit tests only; Mac and native project integration pending.",
+      "verifiedPlatforms": [],
+      "cmakeTarget": "AIVERSE::lib_devicelink",
+      "runtime": "header",
+      "linkDependencies": [
+        "aiverse_engine"
+      ],
+      "packageDependencies": []
+    },
+    {
+      "id": "process-simulation",
+      "version": "0.6.0",
+      "layer": "simulation",
+      "status": "cpp-foundation",
+      "source": "libraries/include/aiverselib/process/ProcessSimulation.h",
+      "skill": "skills/core/aiverse-process-simulation/SKILL.md",
+      "summary": "Deterministic discrete-event what-if scenarios with FIFO resource contention, multistep jobs and paired seeded comparisons",
+      "notes": "H13c independent synthetic holdout and fixed-volume peak compression; full platform integration pending.",
+      "verifiedPlatforms": [],
+      "cmakeTarget": "AIVERSE::lib_process_simulation",
       "runtime": "header",
       "linkDependencies": [],
       "packageDependencies": [

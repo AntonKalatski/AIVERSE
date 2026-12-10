@@ -1,0 +1,7 @@
+# MARKUP Stage 12I-C10E — carry-over regression acceptance
+
+Tested Python source: c443035769fe436631342cf07045c63784d9db16; branch feature/markup-completion; draft PR #342.
+
+Operator terminal explicitly shows checkout c4430357 followed by full Python Agent Bridge discovery: 40 tests, OK, 13.355 seconds. Generated native module carried over successfully and Git EOL warnings are nonfatal. The earlier failed carry-over cases are resolved in this run. Prior runner at 02ad81fb reported Bridge-enabled Debug compilation, Workspace MCP 2/2 and scoped Agent Bridge stdio audit PASS before the Python failure. Git comparison confirms only Python carry-over source/tests and feature records changed since that runner revision. Earlier reported CTest 33/33 remains separate from the Python suite.
+
+Evidence: docs/evidence/markup/stage12ic10e-carry-over-mac.log. No raw local paths or ephemeral identifiers published. This is operator-reported acceptance, not independent full-log provenance; strict manifest status unchanged. CI run 47870154767 for c4430357 had layer dependency check success; remaining jobs queued or in progress at inspection. PR was mergeable but draft. Still required: actual interactive Game/Scene/LivePatch and history, packaged Release exclusion, measurements, device/platform coverage, formal readiness and merged-tree QA. Main unchanged. No production source changed in this evidence commit.

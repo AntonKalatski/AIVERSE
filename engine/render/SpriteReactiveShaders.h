@@ -1,10 +1,12 @@
 #pragma once
+#include "WebShaderSource.h"
 // PRISMA Stage 32: reactive coverage for SpriteBatch::drawWater.
 // Replays the same SpriteVertex GPU mesh, base alpha texture and tint alpha.
 // Rendered only within Renderer3D's already-open RGBA8 reactive target.
 // Never writes/samples a simultaneously attached scene depth texture.
 namespace aiverse::render::sprite_reactive_shaders {
-inline constexpr const char* kVS = R"(
+AIVERSE_WEB_CONSTEXPR_SHADER_SOURCE(kVS,
+    R"(
 layout(location=0) in vec3 a_pos;
 layout(location=1) in vec2 a_uv;
 layout(location=2) in vec4 a_color;
@@ -16,8 +18,9 @@ void main() {
     v_uv = a_uv;
     v_alpha = a_color.a;
 }
-)";
-inline constexpr const char* kFS = R"(
+)");
+AIVERSE_WEB_CONSTEXPR_SHADER_SOURCE(kFS,
+    R"(
 layout(std140) uniform U0 { mat4 viewProj; vec4 params; };
 uniform sampler2D tex0; // original water sheet texture
 uniform sampler2D tex1; // sampled scene depth
@@ -31,7 +34,10 @@ void main() {
     if (alpha < 0.002) discard;
     o_color = vec4(alpha,0.0,0.0,1.0);
 }
-)";
+)");
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kMSL = "";
+#else
 inline constexpr const char* kMSL = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -63,4 +69,5 @@ fragment float4 fs_main(VOut in [[stage_in]],constant U0& u [[buffer(1)]],
     return float4(alpha,0.0,0.0,1.0);
 }
 )";
+#endif
 } // namespace aiverse::render::sprite_reactive_shaders

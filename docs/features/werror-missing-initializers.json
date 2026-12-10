@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "id": "werror-missing-initializers",
+  "owner": "build",
+  "changed_paths": [
+    "engine/game/Native.h",
+    "engine/livepatch/LogicPatch.h",
+    "engine/livepatch/ObjectPatch.h",
+    "libraries/include/aiverselib/BehaviorGroupEcs.h",
+    "libraries/include/aiverselib/mechanics/NarrativeScenes.h"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Main builds again with -Werror on gcc, clang and Emscripten: optional members of four aggregates (NativeModules::Entry, ObjectPatchHost, LogicPatchHost, SceneChoice) get a {} default initializer (-Wmissing-field-initializers), and updateAiGroupPlan passes the incumbent std::optional without a local (gcc -Wmaybe-uninitialized). The shared test rules strings in tests/UnitTests.h and UnitTestsRaid.h are const pointers, so gcc does not report them unused after the test split.",
+      "evidence": [
+        "docs/agent-handoffs/werror-missing-initializers-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Header-only changes; values and behavior are unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/werror-missing-initializers-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change; the aggregates keep their members and order.",
+      "evidence": [
+        "docs/agent-handoffs/werror-missing-initializers-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured; no runtime change.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Fork CI with WERROR ON: see the handoff. Not run: macOS, Windows MSVC, Android.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/werror-missing-initializers-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No new test: the build itself is the check. Fork CI runs the existing tests.",
+      "evidence": [
+        "docs/agent-handoffs/werror-missing-initializers-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/werror-missing-initializers-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment at updateAiGroupPlan states why the optional has no local.",
+      "evidence": [
+        "docs/agent-handoffs/werror-missing-initializers-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

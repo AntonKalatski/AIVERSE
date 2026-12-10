@@ -1,10 +1,12 @@
 #pragma once
+#include "WebShaderSource.h"
 // Continuous authored/normal-derived height on the existing analytic PBR permutation.
 #include "MacroAnalyticShaders.h"
 #include "MacroReliefGpu.h"
 
 namespace aiverse::render::macro {
-inline constexpr const char* kHeightReliefGlsl=R"GLSL(
+AIVERSE_WEB_CONSTEXPR_ANCHORED_SHADER_SOURCE(kHeightReliefGlsl, "// The full-resolution linear red channel represents signed metres:",
+    R"GLSL(
 uniform highp sampler2D tex13;
 float macroHeightTexel(highp sampler2D heightTex,ivec2 cell,ivec2 size,float bound,float encoding) {
     // Traversal starts in [-1,size) and advances at most 64 cells;
@@ -193,7 +195,11 @@ MacroRayHit macroTraceHeight(vec3 position,vec3 normal,vec2 uv,
     result.visibility=fade;
     return result;
 }
-)GLSL";
+)GLSL");
+// WebGL has no Metal backend; keep the source interface without its payload.
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kHeightReliefMsl="";
+#else
 inline constexpr const char* kHeightReliefMsl=R"MSL(
 float macroHeightTexel(texture2d<float> heightTex,int2 cell,int2 size,float bound,float encoding) {
     // Traversal starts in [-1,size) and advances at most 64 cells;
@@ -383,34 +389,47 @@ MacroRayHit macroTraceHeight(float3 position,float3 normal,float2 uv,
     return result;
 }
 )MSL";
+#endif
 
-inline bool injectHeightReliefShaders(std::string& fs,std::string& msl) {
-    std::string g=fs,m=msl;
-    if(!injectAnalyticShaders(g,m))return false;
+inline bool injectHeightReliefShaders(std::string& fs,std::string& msl,bool buildMsl) {
+#if defined(__EMSCRIPTEN__)
+    if(buildMsl)return false; // Unsupported backend; do not mutate sources.
+#endif
+    std::string g=fs,m;
+    if(buildMsl)m=msl;
+    if(!injectAnalyticShaders(g,m,buildMsl))return false;
     // Same depth output and source-gradient PBR sampling as the grain path.
     // Only the ray kernel and colour/normal interpretation differ.
     if(!replaceAppearanceAnchor(g,"void main() {",std::string(kHeightReliefGlsl)+"\nvoid main() {")||
-       !replaceAppearanceAnchor(m,"struct MacroAnalyticOut {",std::string(kHeightReliefMsl)+"\nstruct MacroAnalyticOut {")||
-       !replaceAppearanceAnchor(m,"constant MacroAppearanceU& macroAppearance [[buffer(7)]],",
-           "constant MacroAppearanceU& macroAppearance [[buffer(7)]],\n#if !defined(AIVERSE_ICB_PBR)\n                        texture2d<float> tex13 [[texture(13)]],\n#endif\n")||
+       (buildMsl && !replaceAppearanceAnchor(m,"struct MacroAnalyticOut {",std::string(kHeightReliefMsl)+"\nstruct MacroAnalyticOut {"))||
+       (buildMsl && !replaceAppearanceAnchor(m,"constant MacroAppearanceU& macroAppearance [[buffer(7)]],",
+           "constant MacroAppearanceU& macroAppearance [[buffer(7)]],\n#if !defined(AIVERSE_ICB_PBR)\n                        texture2d<float> tex13 [[texture(13)]],\n#endif\n"))||
        !replaceAppearanceAnchor(g,"MacroRayHit macroHit = macroTraceGrains(","MacroRayHit macroHit = macroTraceHeight(")||
-       !replaceAppearanceAnchor(m,"MacroRayHit macroHit = macroTraceGrains(","MacroRayHit macroHit = macroTraceHeight(")||
+       (buildMsl && !replaceAppearanceAnchor(m,"MacroRayHit macroHit = macroTraceGrains(","MacroRayHit macroHit = macroTraceHeight("))||
        !replaceAppearanceAnchor(g,"macro_metric,macro_keys,macro_grain,macro_shape,macro_view,u_sunDir.xyz,macro_pigment.z,tex3,vec2(m_pbr.z,mod(m_misc.w,64.0)>=32.0?1.0:0.0));",
            "macro_metric,macro_grain,macro_shape,macro_view,macro_shape.w,macro_shape.w>0.0,macro_keys.x,tex13);")||
-       !replaceAppearanceAnchor(m,"macroAppearance.metric,macroAppearance.keys,\n        macroAppearance.grain,macroAppearance.shape,macroAppearance.view,f.sunDir.xyz,macroAppearance.pigment.z,tex3,s3,float2(m.pbr.z,fmod(m.misc.w,64.0f)>=32.0f?1.0f:0.0f));",
-           "macroAppearance.metric,\n        macroAppearance.grain,macroAppearance.shape,macroAppearance.view,macroAppearance.shape.w,macroAppearance.shape.w>0.0f,macroAppearance.keys.x,tex13);")||
+       (buildMsl && !replaceAppearanceAnchor(m,"macroAppearance.metric,macroAppearance.keys,\n        macroAppearance.grain,macroAppearance.shape,macroAppearance.view,f.sunDir.xyz,macroAppearance.pigment.z,tex3,s3,float2(m.pbr.z,fmod(m.misc.w,64.0f)>=32.0f?1.0f:0.0f));",
+           "macroAppearance.metric,\n        macroAppearance.grain,macroAppearance.shape,macroAppearance.view,macroAppearance.shape.w,macroAppearance.shape.w>0.0f,macroAppearance.keys.x,tex13);"))||
        !replaceAppearanceAnchor(g,"macroGrainAlbedo(base.rgb,macroHit,macroMapDx,macroMapDy,macro_metric,macro_detail,macro_keys,macro_pigment)",
            "macroRefineAlbedo(base.rgb,macroHit.uv,macroMapDx,macroMapDy,macro_metric,macro_detail,macro_keys)")||
-       !replaceAppearanceAnchor(m,"macroGrainAlbedo(base.rgb,macroHit,macroMapDx,macroMapDy,macroAppearance.metric,macroAppearance.detail,macroAppearance.keys,macroAppearance.pigment)",
-           "macroRefineAlbedo(base.rgb,macroHit.uv,macroMapDx,macroMapDy,macroAppearance.metric,macroAppearance.detail,macroAppearance.keys)")||
+       (buildMsl && !replaceAppearanceAnchor(m,"macroGrainAlbedo(base.rgb,macroHit,macroMapDx,macroMapDy,macroAppearance.metric,macroAppearance.detail,macroAppearance.keys,macroAppearance.pigment)",
+           "macroRefineAlbedo(base.rgb,macroHit.uv,macroMapDx,macroMapDy,macroAppearance.metric,macroAppearance.detail,macroAppearance.keys)"))||
        !replaceAppearanceAnchor(g,"if(macroHit.hit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,v_tan,macroHit.supportTangent),macroHit.normal);",
            "if(macro_grain.y>=1.0 && macroHit.hit) n=normalize(mix(n,macroHit.normal,macroHit.visibility));")||
-       !replaceAppearanceAnchor(m,"if(macroHit.hit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,in.tan,macroHit.supportTangent),macroHit.normal);",
-           "if(macroAppearance.grain.y>=1.0f && macroHit.hit) n=normalize(mix(n,macroHit.normal,macroHit.visibility));"))return false;
+       (buildMsl && !replaceAppearanceAnchor(m,"if(macroHit.hit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,in.tan,macroHit.supportTangent),macroHit.normal);",
+           "if(macroAppearance.grain.y>=1.0f && macroHit.hit) n=normalize(mix(n,macroHit.normal,macroHit.visibility));")))return false;
     // CPU ICB uses the ordinary model PBR argument table at buffer 8.
     // The direct texture declaration is excluded in that permutation.
-    m.insert(0,"#define AIVERSE_MACRO_MDI_HEIGHT 1\n");
-    fs.swap(g);msl.swap(m);return true;
+    if(buildMsl)m.insert(0,"#define AIVERSE_MACRO_MDI_HEIGHT 1\n");
+    fs.swap(g);if(buildMsl)msl.swap(m);return true;
+}
+
+inline bool injectHeightReliefShaders(std::string& fs,std::string& msl) {
+    return injectHeightReliefShaders(fs,msl,true);
+}
+inline bool injectHeightReliefGlsl(std::string& fs) {
+    std::string unused;
+    return injectHeightReliefShaders(fs,unused,false);
 }
 
 } // namespace aiverse::render::macro

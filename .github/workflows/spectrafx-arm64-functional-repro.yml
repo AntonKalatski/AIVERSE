@@ -1,0 +1,142 @@
+name: SpectraFX ARM64 Release reproduction
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/spectrafx-arm64-functional-repro.yml'
+      - 'tests/spectrafx_functional_volume_test.cpp'
+      - 'tests/spectrafx_functional_initial_probe.cpp'
+      - 'tools/spectrafx_arm64_abort_trace.py'
+      - 'engine/fx/SpectraFunctional*.h'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: original-O3
+            flags: '-O3 -DNDEBUG -DAIVERSE_FUNCTIONAL_REPRO_ORIGINAL_ASSERT'
+          - variant: trace-O3
+            flags: '-O3 -DNDEBUG -DAIVERSE_FUNCTIONAL_REPRO_ORIGINAL_ASSERT -DAIVERSE_FUNCTIONAL_REPRO_TRACE_ASSERT'
+          - variant: no-contract-O3
+            flags: '-O3 -DNDEBUG -DAIVERSE_FUNCTIONAL_REPRO_ORIGINAL_ASSERT -ffp-contract=off'
+          - variant: original-O2
+            flags: '-O2 -DNDEBUG -DAIVERSE_FUNCTIONAL_REPRO_ORIGINAL_ASSERT'
+          - variant: debug-original-O3
+            flags: '-O3 -g -fno-crossjumping -DNDEBUG -DAIVERSE_FUNCTIONAL_REPRO_ORIGINAL_ASSERT'
+          - variant: split-debug-O3
+            flags: '-O3 -g -fno-crossjumping -DNDEBUG -DAIVERSE_FUNCTIONAL_REPRO_ORIGINAL_ASSERT -DAIVERSE_FUNCTIONAL_REPRO_SPLIT_ASSERT'
+          - variant: sanitized-O3
+            flags: '-O3 -g -DNDEBUG -DAIVERSE_FUNCTIONAL_REPRO_ORIGINAL_ASSERT -fsanitize=address,undefined -fno-omit-frame-pointer -Wno-error=maybe-uninitialized'
+          - variant: sanitized-trace-O3
+            flags: '-O3 -g -DNDEBUG -DAIVERSE_FUNCTIONAL_REPRO_ORIGINAL_ASSERT -DAIVERSE_FUNCTIONAL_REPRO_TRACE_ASSERT -fsanitize=address,undefined -fno-omit-frame-pointer -Wno-error=maybe-uninitialized'
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          uname -m
+          g++ --version
+          test "$(uname -m)" = aarch64
+          python3 tools/pkg/fetch_templates.py
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build libx11-dev libegl-dev libgles-dev
+      - name: Install debugger for diagnostic variant
+        if: matrix.variant == 'debug-original-O3' || matrix.variant == 'split-debug-O3' || matrix.variant == 'sanitized-O3' || matrix.variant == 'sanitized-trace-O3'
+        run: sudo apt-get install -y -q gdb
+      - name: Configure and build exact functional volume target
+        env:
+          FLAGS: ${{ matrix.flags }}
+        run: |
+          cmake --preset linux-release -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DCMAKE_COMPILE_WARNING_AS_ERROR=ON "-DCMAKE_CXX_FLAGS_RELEASE=$FLAGS" "-DCMAKE_EXE_LINKER_FLAGS=$FLAGS"
+          cmake --build build/linux-release --parallel 3 --target aiverse_spectrafx_functional_volume_test
+      - name: Repeat Release test without altering instrumentation
+        id: repeat_test
+        env:
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          repeat=10
+          if [[ "$VARIANT" == sanitized-* ]]; then repeat=1; fi
+          ctest --test-dir build/linux-release -R '^spectrafx_functional_volume$' --repeat until-fail:$repeat --output-on-failure
+      - name: Capture sanitizer abort backtrace from the same binary
+        if: failure() && steps.repeat_test.outcome == 'failure' && (matrix.variant == 'sanitized-O3' || matrix.variant == 'sanitized-trace-O3')
+        env:
+          ASAN_OPTIONS: detect_leaks=0:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          build = Path("build/linux-release").resolve()
+          tests = json.loads(subprocess.check_output([
+              "ctest", "--test-dir", str(build), "-R",
+              "^spectrafx_functional_volume$", "--show-only=json-v1"
+          ], text=True))["tests"]
+          assert len(tests) == 1
+          test = tests[0]
+          cwd = next((p["value"] for p in test["properties"]
+                      if p["name"] == "WORKING_DIRECTORY"), str(build))
+          subprocess.run([
+              "gdb", "--batch", "-ex", "set pagination off",
+              "-ex", "set disable-randomization off",
+              "-ex", "run", "-ex", "bt full",
+              "-ex", "frame 5", "-ex", "info line *($pc-4)",
+              "-ex", "x/24i $pc-64",
+              "--args", *test["command"]
+          ], cwd=cwd, check=True)
+          PY
+      - name: Capture optimized abort backtrace
+        if: failure() && steps.repeat_test.outcome == 'failure' && (matrix.variant == 'debug-original-O3' || matrix.variant == 'split-debug-O3')
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          build = Path("build/linux-release").resolve()
+          tests = json.loads(subprocess.check_output([
+              "ctest", "--test-dir", str(build), "-R",
+              "^spectrafx_functional_volume$", "--show-only=json-v1"
+          ], text=True))["tests"]
+          assert len(tests) == 1
+          test = tests[0]
+          cwd = next((p["value"] for p in test["properties"]
+                      if p["name"] == "WORKING_DIRECTORY"), str(build))
+          subprocess.run([
+              "gdb", "--batch", "-ex", "set pagination off",
+              "-ex", "set disable-randomization off",
+              "-ex", "run", "-ex", "bt 30",
+              "-ex", "frame 5",
+              "-ex", "info line *($pc-4)", "-ex", "x/24i $pc-64",
+              "-ex", "disassemble /r $pc-96,$pc+96",
+              "--args", *test["command"]
+          ], cwd=cwd, check=True)
+          # Re-run the exact same optimized executable with debugger-only
+          # branch probes; do not recompile or alter assertion expressions.
+          script = Path("tools/spectrafx_arm64_abort_trace.py").resolve()
+          subprocess.run([
+              "gdb", "--batch", "-ex", "set pagination off",
+              "-ex", "set disable-randomization off",
+              "-ex", "start", "-ex", "source " + str(script),
+              "--args", *test["command"]
+          ], cwd=cwd, check=True)
+          PY
+  initial-field-probe:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare exact small field at O3, O2 and O3 without contraction
+        run: |
+          test "$(uname -m)" = aarch64
+          g++ --version
+          failed=0
+          for variant in O3 O2 no-contract; do
+            flags=(-O3)
+            if [ "$variant" = O2 ]; then flags=(-O2); fi
+            if [ "$variant" = no-contract ]; then flags=(-O3 -ffp-contract=off); fi
+            echo "=== $variant ==="
+            g++ -std=c++20 -DNDEBUG -fno-fast-math "${flags[@]}" -I. tests/spectrafx_functional_initial_probe.cpp -o "$RUNNER_TEMP/initial-$variant"
+            if ! "$RUNNER_TEMP/initial-$variant"; then failed=1; fi
+          done
+          exit "$failed"

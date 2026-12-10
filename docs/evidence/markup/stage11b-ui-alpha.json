@@ -1,0 +1,19 @@
+{
+  "sha": "1d74e236322bc872d4ce087ff42f610ffa45b153",
+  "argv": [
+    "c++",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-I.",
+    "tests/markup/markup_alpha_stats.cpp",
+    "-o",
+    "markup_alpha_stats",
+    "&&",
+    "./markup_alpha_stats"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup/stage11b-ui-alpha.log",
+  "sha256": "5208d0c654c5f4c1aa90780d397c05ee7d6311baed2ad348c45743ac945ca9c5"
+}

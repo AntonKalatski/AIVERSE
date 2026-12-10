@@ -1,0 +1,1949 @@
+
+Internal ctest changing into directory: $BUILD_ROOT/win-main-f71628def/build
+Test project $BUILD_ROOT/win-main-f71628def/build
+        Start   1: physical_units
+        Start   2: coordinate_frames
+        Start   3: time_series
+  1/685 Test   #1: physical_units ..................................   Passed    0.08 sec
+        Start   4: ecs_experiments_test
+  2/685 Test   #2: coordinate_frames ...............................   Passed    0.07 sec
+        Start   5: ecs_wave_executor_test
+  3/685 Test   #3: time_series .....................................   Passed    0.07 sec
+        Start   6: ecs_guarded_world_test
+  4/685 Test   #5: ecs_wave_executor_test ..........................   Passed    0.04 sec
+        Start   7: ecs_snapshot_delta_test
+  5/685 Test   #4: ecs_experiments_test ............................   Passed    0.14 sec
+        Start   8: ecs_scene_hierarchy_test
+  6/685 Test   #6: ecs_guarded_world_test ..........................   Passed    0.12 sec
+        Start   9: ecs_scene_hierarchy_simulation_test
+  7/685 Test   #7: ecs_snapshot_delta_test .........................   Passed    0.13 sec
+        Start  10: ecs_scene_runtime_test
+  8/685 Test   #9: ecs_scene_hierarchy_simulation_test .............   Passed    0.04 sec
+        Start  11: ecs_multiworld_test
+  9/685 Test  #10: ecs_scene_runtime_test ..........................   Passed    0.04 sec
+        Start  12: ecs_scene_load_coordinator_test
+ 10/685 Test  #11: ecs_multiworld_test .............................   Passed    0.04 sec
+        Start  13: ecs_scene_resource_pipeline_test
+ 11/685 Test  #12: ecs_scene_load_coordinator_test .................   Passed    0.04 sec
+        Start  14: ecs_scene_streaming_cells_test
+ 12/685 Test  #13: ecs_scene_resource_pipeline_test ................   Passed    0.03 sec
+        Start  15: ecs_shared_static_components_test
+ 13/685 Test  #14: ecs_scene_streaming_cells_test ..................   Passed    0.03 sec
+        Start  16: ecs_prefab_static_catalog_test
+ 14/685 Test  #15: ecs_shared_static_components_test ...............   Passed    0.04 sec
+        Start  17: ecs_static_scene_integration_test
+ 15/685 Test  #16: ecs_prefab_static_catalog_test ..................   Passed    0.04 sec
+        Start  18: ecs_static_scene_multidomain_test
+ 16/685 Test  #17: ecs_static_scene_integration_test ...............   Passed    0.04 sec
+        Start  19: ecs_static_scene_editor_contract_test
+ 17/685 Test  #18: ecs_static_scene_multidomain_test ...............   Passed    0.03 sec
+        Start  20: ecs_cow_snapshot_test
+ 18/685 Test  #19: ecs_static_scene_editor_contract_test ...........   Passed    0.03 sec
+        Start  21: ecs_cow_exception_test
+ 19/685 Test  #20: ecs_cow_snapshot_test ...........................   Passed    0.03 sec
+        Start  22: ecs_cow_parallel_test
+ 20/685 Test  #21: ecs_cow_exception_test ..........................   Passed    0.03 sec
+        Start  23: ecs_guarded_parallel_test
+ 21/685 Test   #8: ecs_scene_hierarchy_test ........................   Passed    0.30 sec
+        Start  24: ecs_guarded_failure_test
+ 22/685 Test  #22: ecs_cow_parallel_test ...........................   Passed    0.06 sec
+        Start  25: ecs_wave_replay_test
+ 23/685 Test  #24: ecs_guarded_failure_test ........................   Passed    0.04 sec
+        Start  26: ecs_simulation_bridge_test
+ 24/685 Test  #25: ecs_wave_replay_test ............................   Passed    0.04 sec
+        Start  27: ecs_cross_genre_mechanics_test
+ 25/685 Test  #26: ecs_simulation_bridge_test ......................   Passed    0.04 sec
+        Start  28: ecs_ai_planning_test
+ 26/685 Test  #27: ecs_cross_genre_mechanics_test ..................   Passed    0.04 sec
+        Start  29: ecs_ai_context_test
+ 27/685 Test  #28: ecs_ai_planning_test ............................   Passed    0.04 sec
+        Start  30: ecs_ai_adaptive_test
+ 28/685 Test  #29: ecs_ai_context_test .............................   Passed    0.04 sec
+        Start  31: ecs_ai_treaty_delivery_test
+ 29/685 Test  #30: ecs_ai_adaptive_test ............................   Passed    0.04 sec
+        Start  32: ecs_ai_runtime_test
+ 30/685 Test  #31: ecs_ai_treaty_delivery_test .....................   Passed    0.04 sec
+        Start  33: library_behavior_data
+ 31/685 Test  #32: ecs_ai_runtime_test .............................   Passed    0.04 sec
+        Start  34: library_behavior_cli
+ 32/685 Test  #33: library_behavior_data ...........................   Passed    0.04 sec
+        Start  35: ecs_ai_shared_channels_test
+ 33/685 Test  #35: ecs_ai_shared_channels_test .....................   Passed    0.03 sec
+        Start  36: strategic_ai_diplomacy
+ 34/685 Test  #36: strategic_ai_diplomacy ..........................   Passed    0.02 sec
+        Start  37: ecs_cow_rollback_session_test
+ 35/685 Test  #34: library_behavior_cli ............................   Passed    0.10 sec
+        Start  38: aiverse_replica_tests
+ 36/685 Test  #37: ecs_cow_rollback_session_test ...................   Passed    0.04 sec
+        Start  39: macro_reference
+ 37/685 Test  #39: macro_reference .................................   Passed    0.02 sec
+        Start  40: gltf_shadow_diffusion
+ 38/685 Test  #40: gltf_shadow_diffusion ...........................   Passed    0.02 sec
+        Start  41: macro_material
+ 39/685 Test  #23: ecs_guarded_parallel_test .......................   Passed    0.45 sec
+        Start  42: macro_review_ground
+ 40/685 Test  #42: macro_review_ground .............................   Passed    0.02 sec
+        Start  43: macro_frustum_estimate
+ 41/685 Test  #43: macro_frustum_estimate ..........................   Passed    0.02 sec
+        Start  44: macro_scene
+ 42/685 Test  #44: macro_scene .....................................   Passed    0.02 sec
+        Start  45: macro_virtual_points
+ 43/685 Test  #45: macro_virtual_points ............................   Passed    0.02 sec
+        Start  46: macro_screen
+ 44/685 Test  #46: macro_screen ....................................   Passed    0.03 sec
+        Start  47: macro_appearance
+ 45/685 Test  #41: macro_material ..................................   Passed    0.23 sec
+        Start  48: macro_appearance_shaders
+ 46/685 Test  #47: macro_appearance ................................   Passed    0.07 sec
+        Start  49: macro_analytic
+ 47/685 Test  #38: aiverse_replica_tests ...........................   Passed    0.58 sec
+        Start  50: macro_gpu_screen
+ 48/685 Test  #50: macro_gpu_screen ................................   Passed    0.03 sec
+        Start  51: aiverse_deferred_loading_tests
+ 49/685 Test  #51: aiverse_deferred_loading_tests ..................   Passed    5.07 sec
+        Start  52: unity_anim_controller
+ 50/685 Test  #52: unity_anim_controller ...........................   Passed    0.03 sec
+        Start  53: adaptive_shadow_resolution
+ 51/685 Test  #53: adaptive_shadow_resolution ......................   Passed    0.02 sec
+        Start  54: quake3_bsp
+ 52/685 Test  #54: quake3_bsp ......................................   Passed    0.02 sec
+        Start  55: model_batching_policy
+ 53/685 Test  #55: model_batching_policy ...........................   Passed    0.03 sec
+        Start  56: static_impostor_lod
+ 54/685 Test  #56: static_impostor_lod .............................   Passed    0.03 sec
+        Start  57: strata_auto_select
+ 55/685 Test  #57: strata_auto_select ..............................   Passed    0.02 sec
+        Start  58: animation_graphs
+ 56/685 Test  #58: animation_graphs ................................   Passed    0.08 sec
+        Start  59: vivid_human_appearance
+ 57/685 Test  #59: vivid_human_appearance ..........................   Passed    0.32 sec
+        Start  60: animation_ecs_presentation
+ 58/685 Test  #60: animation_ecs_presentation ......................   Passed    0.03 sec
+        Start  61: animation_playback
+ 59/685 Test  #61: animation_playback ..............................   Passed    0.02 sec
+        Start  62: animation_generic_retarget
+ 60/685 Test  #62: animation_generic_retarget ......................   Passed    0.02 sec
+        Start  63: animation_montage
+ 61/685 Test  #63: animation_montage ...............................   Passed    0.02 sec
+        Start  64: animation_motion_warp
+ 62/685 Test  #64: animation_motion_warp ...........................   Passed    0.02 sec
+        Start  65: animation_inertialization
+ 63/685 Test  #65: animation_inertialization .......................   Passed    0.02 sec
+        Start  66: animation_physical_pose
+ 64/685 Test  #66: animation_physical_pose .........................   Passed    0.02 sec
+        Start  67: animation_budget_policy
+ 65/685 Test  #67: animation_budget_policy .........................   Passed    0.02 sec
+        Start  68: animation_root_motor
+ 66/685 Test  #68: animation_root_motor ............................   Passed    0.03 sec
+        Start  69: animation_facial_control_rig
+ 67/685 Test  #69: animation_facial_control_rig ....................   Passed    0.02 sec
+        Start  70: animation_humanoid_retarget
+ 68/685 Test  #70: animation_humanoid_retarget .....................   Passed    0.02 sec
+        Start  71: animation_ragdoll_asset
+ 69/685 Test  #71: animation_ragdoll_asset .........................   Passed    0.02 sec
+        Start  72: animation_root_motion_bake
+ 70/685 Test  #72: animation_root_motion_bake ......................   Passed    0.02 sec
+        Start  73: animation_recovery
+ 71/685 Test  #73: animation_recovery ..............................   Passed    0.02 sec
+        Start  74: animation_humanoid_profile
+ 72/685 Test  #74: animation_humanoid_profile ......................   Passed    0.03 sec
+        Start  75: animation_jobs
+ 73/685 Test  #75: animation_jobs ..................................   Passed    0.03 sec
+        Start  76: animation_graph_notifies
+ 74/685 Test  #76: animation_graph_notifies ........................   Passed    0.03 sec
+        Start  77: animation_hot_reload
+ 75/685 Test  #77: animation_hot_reload ............................   Passed    0.03 sec
+        Start  78: animation_model_dependencies
+ 76/685 Test  #78: animation_model_dependencies ....................   Passed    0.04 sec
+        Start  79: animation_editor_visual_asset_watcher
+ 77/685 Test  #79: animation_editor_visual_asset_watcher ...........   Passed    0.03 sec
+        Start  80: resource_retirement_queue
+ 78/685 Test  #80: resource_retirement_queue .......................   Passed    0.02 sec
+        Start  81: async_resource_retirement_queue
+ 79/685 Test  #81: async_resource_retirement_queue .................   Passed    0.02 sec
+        Start  82: model_resource_owner_contract
+ 80/685 Test  #82: model_resource_owner_contract ...................   Passed    0.03 sec
+        Start  83: model_asset_provider_api
+ 81/685 Test  #83: model_asset_provider_api ........................   Passed    0.03 sec
+        Start  84: animation_scene_game_host_api
+ 82/685 Test  #84: animation_scene_game_host_api ...................   Passed    0.03 sec
+        Start  85: animation_scene_preview_assets
+ 83/685 Test  #85: animation_scene_preview_assets ..................   Passed    0.06 sec
+        Start  86: render_retirement_pressure
+ 84/685 Test  #86: render_retirement_pressure ......................   Passed    0.03 sec
+        Start  87: render_async_model_cpu_queue
+ 85/685 Test  #87: render_async_model_cpu_queue ....................   Passed    0.07 sec
+        Start  88: render_model_estimate
+ 86/685 Test  #88: render_model_estimate ...........................   Passed    0.04 sec
+        Start  89: render_model_priority
+ 87/685 Test  #89: render_model_priority ...........................   Passed    0.06 sec
+        Start  90: render_model_owner_estimates
+ 88/685 Test  #90: render_model_owner_estimates ....................   Passed    0.02 sec
+        Start  91: render_model_parallel_jobs
+ 89/685 Test  #91: render_model_parallel_jobs ......................   Passed    0.09 sec
+        Start  92: render_geometry_page_owners
+ 90/685 Test  #92: render_geometry_page_owners .....................   Passed    0.03 sec
+        Start  93: render_resource_owner_lifetime
+ 91/685 Test  #93: render_resource_owner_lifetime ..................   Passed    0.03 sec
+        Start  94: render_retirement_failed_token
+ 92/685 Test  #94: render_retirement_failed_token ..................   Passed    0.02 sec
+        Start  95: render_resource_owner_group
+ 93/685 Test  #95: render_resource_owner_group .....................   Passed    0.02 sec
+        Start  96: view_portrait_appearance_api
+ 94/685 Test  #96: view_portrait_appearance_api ....................   Passed    0.02 sec
+        Start  97: render_persistent_model_pool
+ 95/685 Test  #97: render_persistent_model_pool ....................   Passed    0.10 sec
+        Start  98: render_retirement_status_replay
+ 96/685 Test  #98: render_retirement_status_replay .................   Passed    0.04 sec
+        Start  99: view_appearance_packet
+ 97/685 Test  #99: view_appearance_packet ..........................   Passed    0.02 sec
+        Start 100: render_scoped_resource_owner
+ 98/685 Test #100: render_scoped_resource_owner ....................   Passed    0.02 sec
+        Start 101: render_retirement_diagnostic_ring
+ 99/685 Test #101: render_retirement_diagnostic_ring ...............   Passed    0.02 sec
+        Start 102: view_appearance_authoring
+100/685 Test #102: view_appearance_authoring .......................   Passed    0.03 sec
+        Start 103: view_appearance_registry
+101/685 Test #103: view_appearance_registry ........................   Passed    0.02 sec
+        Start 104: view_appearance_choice
+102/685 Test #104: view_appearance_choice ..........................   Passed    0.02 sec
+        Start 105: view_appearance_prepared
+103/685 Test #105: view_appearance_prepared ........................   Passed    0.02 sec
+        Start 106: render_model_image_transaction
+104/685 Test #106: render_model_image_transaction ..................   Passed    0.03 sec
+        Start 107: render_gpu_program_retirement
+105/685 Test #107: render_gpu_program_retirement ...................   Passed    0.02 sec
+        Start 108: render_device_epoch
+106/685 Test #108: render_device_epoch .............................   Passed    0.02 sec
+        Start 109: animation_crowd_policy
+107/685 Test #109: animation_crowd_policy ..........................   Passed    0.02 sec
+        Start 110: animation_cues
+108/685 Test #110: animation_cues ..................................   Passed    0.02 sec
+        Start 111: animation_montage_asset_loader
+109/685 Test #111: animation_montage_asset_loader ..................   Passed    0.03 sec
+        Start 112: motionweave_api
+110/685 Test #112: motionweave_api .................................   Passed    0.02 sec
+        Start 113: motionweave_walk_generator
+111/685 Test #113: motionweave_walk_generator ......................   Passed    0.02 sec
+        Start 114: motionweave_bvh_walk_cycle
+112/685 Test #114: motionweave_bvh_walk_cycle ......................   Passed    0.06 sec
+        Start 115: motionweave_core
+113/685 Test #115: motionweave_core ................................   Passed    0.05 sec
+        Start 116: motionweave_locomotion_presentation
+114/685 Test #116: motionweave_locomotion_presentation .............   Passed    0.05 sec
+        Start 117: museum_range_assets
+115/685 Test #117: museum_range_assets .............................***Skipped   0.02 sec
+        Start 118: impact_marks
+116/685 Test #118: impact_marks ....................................   Passed    0.02 sec
+        Start 119: museum_range_content
+117/685 Test #119: museum_range_content ............................   Passed    0.07 sec
+        Start 120: motionweave_workers
+118/685 Test #120: motionweave_workers .............................   Passed    0.03 sec
+        Start 121: motionweave_hybrid
+119/685 Test #121: motionweave_hybrid ..............................   Passed    0.03 sec
+        Start 122: motionweave_cost_balancing
+120/685 Test #122: motionweave_cost_balancing ......................   Passed    0.03 sec
+        Start 123: motionweave_backend_selection
+121/685 Test #123: motionweave_backend_selection ...................   Passed    0.02 sec
+        Start 124: motionweave_graph_cost_cache
+122/685 Test #124: motionweave_graph_cost_cache ....................   Passed    0.03 sec
+        Start 125: motionweave_worker_reuse
+123/685 Test #125: motionweave_worker_reuse ........................   Passed    0.03 sec
+        Start 126: motionweave_parallel_rig
+124/685 Test #126: motionweave_parallel_rig ........................   Passed    0.03 sec
+        Start 127: motionweave_phase_seed
+125/685 Test #127: motionweave_phase_seed ..........................   Passed    0.02 sec
+        Start 128: motionweave_backend_phase_transfer
+126/685 Test #128: motionweave_backend_phase_transfer ..............   Passed    0.03 sec
+        Start 129: motionweave_source_bridge
+127/685 Test #129: motionweave_source_bridge .......................   Passed    0.03 sec
+        Start 130: motionweave_action_edges
+128/685 Test #130: motionweave_action_edges ........................   Passed    0.02 sec
+        Start 131: motionweave_genre_boundary
+129/685 Test #131: motionweave_genre_boundary ......................   Passed    0.33 sec
+        Start 132: view_genre_independent
+130/685 Test #132: view_genre_independent ..........................   Passed    0.03 sec
+        Start 133: view_camera_lod
+131/685 Test #133: view_camera_lod .................................   Passed    0.02 sec
+        Start 134: view_genre_boundary
+132/685 Test #134: view_genre_boundary .............................   Passed    0.27 sec
+        Start 135: view_layer_order
+133/685 Test #135: view_layer_order ................................   Passed    0.03 sec
+        Start 136: view_scene_packets
+134/685 Test #136: view_scene_packets ..............................   Passed    0.02 sec
+        Start 137: view_surface_composition
+135/685 Test #137: view_surface_composition ........................   Passed    0.02 sec
+        Start 138: view_layer_providers
+136/685 Test #138: view_layer_providers ............................   Passed    0.02 sec
+        Start 139: view_visibility_alias
+137/685 Test #139: view_visibility_alias ...........................   Passed    0.02 sec
+        Start 140: view_frustum_culling
+138/685 Test #140: view_frustum_culling ............................   Passed    0.02 sec
+        Start 141: view_spherical_horizon
+139/685 Test #141: view_spherical_horizon ..........................   Passed    0.03 sec
+        Start 142: view_grid_geometry
+140/685 Test #142: view_grid_geometry ..............................   Passed    0.02 sec
+        Start 143: view_triangle_facing
+141/685 Test #143: view_triangle_facing ............................   Passed    0.03 sec
+        Start 144: view_geometry_bounds
+142/685 Test #144: view_geometry_bounds ............................   Passed    0.02 sec
+        Start 145: view_rts_selection_presentation
+143/685 Test #145: view_rts_selection_presentation .................   Passed    0.03 sec
+        Start 146: view_rts_preview_presentation
+144/685 Test #146: view_rts_preview_presentation ...................   Passed    0.02 sec
+        Start 147: vulkan_two_pass_hiz
+145/685 Test  #48: macro_appearance_shaders ........................Exit code 0xc0000409
+***Exception:   9.89 sec
+ERROR: 0:1724: 'V' : undeclared identifier 
+ERROR: 0:1724: ':' :  wrong operand types: no operation ':' exists that takes a left-hand operand of type ' global highp 3-component vector of float' and a right operand of type ' temp float' (or there is no acceptable conversion)
+ERROR: 0:1724: '=' :  cannot convert from ' temp float' to ' temp highp 3-component vector of float'
+ERROR: 0:1724: '' : missing #endif 
+ERROR: 0:1724: '' : compilation terminated 
+ERROR: 5 compilation errors.  No code generated.
+
+
+
+        Start 148: vulkan_lod_fade
+146/685 Test #147: vulkan_two_pass_hiz .............................   Passed    1.15 sec
+        Start 149: vulkan_backend
+147/685 Test #149: vulkan_backend ..................................   Passed    0.52 sec
+        Start 150: rt_vulkan_accel
+148/685 Test #150: rt_vulkan_accel .................................   Passed    0.59 sec
+        Start 151: rt_shader_compile
+149/685 Test #148: vulkan_lod_fade .................................   Passed    1.63 sec
+        Start 152: vulkan_texture_table
+150/685 Test #151: rt_shader_compile ...............................   Passed    0.20 sec
+        Start 153: rt_material_tables
+151/685 Test #153: rt_material_tables ..............................   Passed    0.04 sec
+        Start 154: rt_gbuffer_shader_compile
+152/685 Test #152: vulkan_texture_table ............................   Passed    0.54 sec
+        Start 155: rt_gbuffer_vulkan
+153/685 Test #155: rt_gbuffer_vulkan ...............................   Passed    7.12 sec
+        Start 156: rt_reflections_params
+154/685 Test #156: rt_reflections_params ...........................   Passed    0.21 sec
+        Start 157: rt_reflections_vulkan
+155/685 Test  #49: macro_analytic ..................................   Passed   42.53 sec
+        Start 158: rt_denoise_vulkan
+156/685 Test #154: rt_gbuffer_shader_compile .......................   Passed   34.46 sec
+        Start 159: rt_reflection_chain_vulkan
+157/685 Test #157: rt_reflections_vulkan ...........................   Passed   36.83 sec
+        Start 160: rt_hit_lighting_vulkan
+158/685 Test #158: rt_denoise_vulkan ...............................   Passed   22.50 sec
+        Start 161: rt_quality_governor
+159/685 Test #161: rt_quality_governor .............................   Passed    0.03 sec
+        Start 162: rt_shading_complete_vulkan
+160/685 Test #159: rt_reflection_chain_vulkan ......................   Passed   29.47 sec
+        Start 163: rt_dynamic_geometry_vulkan
+161/685 Test #160: rt_hit_lighting_vulkan ..........................   Passed   24.17 sec
+        Start 164: rt_terrain_vulkan
+162/685 Test #162: rt_shading_complete_vulkan ......................   Passed   28.61 sec
+        Start 165: lighting_vulkan_compute_shader
+163/685 Test #165: lighting_vulkan_compute_shader ..................   Passed    0.11 sec
+        Start 166: ssr_shader_compile
+164/685 Test #163: rt_dynamic_geometry_vulkan ......................   Passed   30.75 sec
+        Start 167: vivid_vulkan_sculpt_id
+165/685 Test #164: rt_terrain_vulkan ...............................   Passed   25.92 sec
+        Start 168: bake_tests
+166/685 Test #168: bake_tests ......................................   Passed    0.05 sec
+        Start 169: render_direct3d11_warp
+167/685 Test #169: render_direct3d11_warp ..........................   Passed    0.05 sec
+        Start 170: render_direct3d9_hal
+168/685 Test #167: vivid_vulkan_sculpt_id ..........................   Passed    0.42 sec
+        Start 171: render_direct3d11_rhi
+169/685 Test #171: render_direct3d11_rhi ...........................   Passed    0.04 sec
+        Start 172: render_direct3d9_rhi
+170/685 Test #170: render_direct3d9_hal ............................   Passed    0.18 sec
+        Start 173: render_direct3d11_window
+171/685 Test #172: render_direct3d9_rhi ............................   Passed    0.15 sec
+        Start 174: render_direct3d9_window
+172/685 Test #173: render_direct3d11_window ........................   Passed    0.06 sec
+        Start 175: rt_scene_contract
+173/685 Test #175: rt_scene_contract ...............................   Passed    0.03 sec
+        Start 176: render_cpu_device
+174/685 Test #176: render_cpu_device ...............................   Passed    0.02 sec
+        Start 177: render_cpu_textured_model
+175/685 Test #174: render_direct3d9_window .........................   Passed    0.18 sec
+        Start 178: aiverse_net_tests
+176/685 Test #177: render_cpu_textured_model .......................   Passed    0.15 sec
+        Start 179: aiverse_battle_tests
+177/685 Test #179: aiverse_battle_tests ............................   Passed    0.23 sec
+        Start 180: aiverse_remote_tests
+178/685 Test #166: ssr_shader_compile ..............................   Passed   15.30 sec
+        Start 181: aiverse_tests
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_tests.exe
+179/685 Test #181: aiverse_tests ...................................***Not Run   0.00 sec
+        Start 182: ecs_camera
+180/685 Test #182: ecs_camera ......................................   Passed    0.03 sec
+        Start 183: camera_scheduler
+181/685 Test #183: camera_scheduler ................................   Passed    0.03 sec
+        Start 184: camera_rt_pool
+182/685 Test #184: camera_rt_pool ..................................   Passed    0.02 sec
+        Start 185: camera_rig
+183/685 Test #185: camera_rig ......................................   Passed    0.02 sec
+        Start 186: camera_behavior
+184/685 Test #186: camera_behavior .................................   Passed    0.02 sec
+        Start 187: camera_rail_path
+185/685 Test #187: camera_rail_path ................................   Passed    0.02 sec
+        Start 188: camera_exr
+186/685 Test #188: camera_exr ......................................   Passed    0.02 sec
+        Start 189: camera_temporal
+187/685 Test #189: camera_temporal .................................   Passed    0.02 sec
+        Start 190: camera_layout
+188/685 Test #190: camera_layout ...................................   Passed    0.02 sec
+        Start 191: camera_capture_views
+189/685 Test #191: camera_capture_views ............................   Passed    0.02 sec
+        Start 192: camera_scene_asset
+190/685 Test #192: camera_scene_asset ..............................   Passed    0.02 sec
+        Start 193: camera_lens_physics
+191/685 Test #193: camera_lens_physics .............................   Passed    0.02 sec
+        Start 194: camera_capture_graph
+192/685 Test #194: camera_capture_graph ............................   Passed    0.03 sec
+        Start 195: camera_oblique
+193/685 Test #195: camera_oblique ..................................   Passed    0.02 sec
+        Start 196: camera_png
+194/685 Test #196: camera_png ......................................   Passed    0.02 sec
+        Start 197: camera_frustum
+195/685 Test #197: camera_frustum ..................................   Passed    0.03 sec
+        Start 198: camera_hdr_resolve
+196/685 Test #198: camera_hdr_resolve ..............................   Passed    0.02 sec
+        Start 199: camera_client_adapter
+197/685 Test #199: camera_client_adapter ...........................   Passed    0.03 sec
+        Start 200: camera_model_snapshot
+198/685 Test #200: camera_model_snapshot ...........................   Passed    0.02 sec
+        Start 201: camera_terrain_prepared_api
+199/685 Test #201: camera_terrain_prepared_api .....................   Passed    0.02 sec
+        Start 202: camera_sprite_vfx_prepared_api
+200/685 Test #202: camera_sprite_vfx_prepared_api ..................   Passed    0.02 sec
+        Start 203: editor_scene_adapter
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_adapter_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_adapter_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_adapter_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_scene_adapter_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_scene_adapter_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_adapter_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_adapter_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_adapter_tests.exe
+201/685 Test #203: editor_scene_adapter ............................***Not Run   0.00 sec
+        Start 204: editor_scene_picking
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_picking_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_picking_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_picking_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_scene_picking_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_scene_picking_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_picking_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_picking_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_picking_tests.exe
+202/685 Test #204: editor_scene_picking ............................***Not Run   0.00 sec
+        Start 205: editor_scene_gizmo
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_gizmo_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_gizmo_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_gizmo_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_scene_gizmo_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_scene_gizmo_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_gizmo_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_gizmo_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_gizmo_tests.exe
+203/685 Test #205: editor_scene_gizmo ..............................***Not Run   0.00 sec
+        Start 206: editor_oriented_collider
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_oriented_collider_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_oriented_collider_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_oriented_collider_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_oriented_collider_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_oriented_collider_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_oriented_collider_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_oriented_collider_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_oriented_collider_tests.exe
+204/685 Test #206: editor_oriented_collider ........................***Not Run   0.00 sec
+        Start 207: editor_scene_rotation
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_rotation_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_rotation_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_rotation_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_scene_rotation_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_scene_rotation_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_rotation_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_rotation_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_scene_rotation_tests.exe
+205/685 Test #207: editor_scene_rotation ...........................***Not Run   0.00 sec
+        Start 208: editor_shell_command
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_shell_command_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_shell_command_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_shell_command_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_shell_command_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_shell_command_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_shell_command_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_shell_command_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_shell_command_tests.exe
+206/685 Test #208: editor_shell_command ............................***Not Run   0.00 sec
+        Start 209: editor_agent_link
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_agent_link_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_agent_link_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_agent_link_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_agent_link_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_agent_link_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_agent_link_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_agent_link_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_agent_link_tests.exe
+207/685 Test #209: editor_agent_link ...............................***Not Run   0.00 sec
+        Start 210: editor_lua_inspector_sandbox
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_lua_inspector_sandbox_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_lua_inspector_sandbox_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_lua_inspector_sandbox_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_lua_inspector_sandbox_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_editor_lua_inspector_sandbox_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_lua_inspector_sandbox_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_lua_inspector_sandbox_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_editor_lua_inspector_sandbox_tests.exe
+208/685 Test #210: editor_lua_inspector_sandbox ....................***Not Run   0.00 sec
+        Start 211: editor_build_tool
+209/685 Test #211: editor_build_tool ...............................   Passed    0.03 sec
+        Start 212: unity_vfx_importer
+210/685 Test #212: unity_vfx_importer ..............................   Passed    1.25 sec
+        Start 213: unity_anim_importer
+211/685 Test #213: unity_anim_importer .............................   Passed    0.28 sec
+        Start 214: splash_choice
+212/685 Test #214: splash_choice ...................................   Passed    0.04 sec
+        Start 215: splash_boot_steps
+213/685 Test #215: splash_boot_steps ...............................   Passed    0.06 sec
+        Start 216: ecs_ai_director_encounters_test
+214/685 Test #216: ecs_ai_director_encounters_test .................   Passed    0.03 sec
+        Start 217: aiverse_ui_viewport_tests
+215/685 Test #217: aiverse_ui_viewport_tests .......................   Passed    0.04 sec
+        Start 218: native_project_build
+216/685 Test #218: native_project_build ............................   Passed    3.87 sec
+        Start 219: scenario_timeline_mcp
+217/685 Test #219: scenario_timeline_mcp ...........................***Failed    0.06 sec
+Traceback (most recent call last):
+  File "<WT>\tests\scenario_timeline_mcp.py", line 34, in <module>
+    first, = call(project, [params])
+             ^^^^^^^^^^^^^^^^^^^^^^^
+  File "<WT>\tests\scenario_timeline_mcp.py", line 24, in call
+    run = subprocess.run([exe, "--engine", root, "--no-editor", "--port", "0", "--game", str(project)],
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 220: time_series_mcp
+218/685 Test #220: time_series_mcp .................................***Failed    0.04 sec
+Traceback (most recent call last):
+  File "<WT>\tests\time_series_mcp.py", line 16, in <module>
+    run = subprocess.run([sys.argv[1], "--engine", sys.argv[2], "--no-editor", "--port", "0"],
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 221: selection_targeting_mcp
+219/685 Test #221: selection_targeting_mcp .........................***Failed    0.06 sec
+Traceback (most recent call last):
+  File "<WT>\tests\editor\selection_targeting_mcp.py", line 69, in <module>
+    verify(executable, root, fixture)
+  File "<WT>\tests\editor\selection_targeting_mcp.py", line 41, in verify
+    response = subprocess.run([binary, "--engine", engine, "--no-editor", "--port", "0"],
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 222: terraweave_meadow_mcp
+220/685 Test #222: terraweave_meadow_mcp ...........................***Failed    0.05 sec
+Traceback (most recent call last):
+  File "<WT>\tests\terraweave_meadow_mcp.py", line 53, in <module>
+    verify(sys.argv[1], sys.argv[2], project)
+  File "<WT>\tests\terraweave_meadow_mcp.py", line 29, in verify
+    result = subprocess.run([binary, "--engine", engine, "--no-editor", "--port", "0"],
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 223: release_tools
+221/685 Test #223: release_tools ...................................   Passed    0.12 sec
+        Start 224: project_importer
+222/685 Test #224: project_importer ................................   Passed    1.63 sec
+        Start 225: unity_ui_importer
+223/685 Test #180: aiverse_remote_tests ............................   Passed   10.25 sec
+        Start 226: world_importer
+224/685 Test #225: unity_ui_importer ...............................   Passed    0.60 sec
+        Start 227: aiverse_pkg
+225/685 Test #226: world_importer ..................................   Passed    0.41 sec
+        Start 228: branding_loader
+226/685 Test #227: aiverse_pkg .....................................   Passed    0.45 sec
+        Start 229: ta_importer
+227/685 Test #228: branding_loader .................................   Passed    0.21 sec
+        Start 230: unity_materials
+228/685 Test #230: unity_materials .................................   Passed    0.40 sec
+        Start 231: aiverse_library_tests
+229/685 Test #231: aiverse_library_tests ...........................   Passed    0.03 sec
+        Start 232: library_noise
+230/685 Test #232: library_noise ...................................   Passed    0.17 sec
+        Start 233: aiverse_meta_tests
+231/685 Test #233: aiverse_meta_tests ..............................   Passed    0.18 sec
+        Start 234: meta_native_link
+232/685 Test #229: ta_importer .....................................   Passed    1.82 sec
+        Start 235: aiverse_gameplay_tests
+233/685 Test #235: aiverse_gameplay_tests ..........................   Passed    0.02 sec
+        Start 236: aiverse_gameplay_generated
+234/685 Test #236: aiverse_gameplay_generated ......................   Passed    0.07 sec
+        Start 237: aiverse_gameplay_tools
+235/685 Test #237: aiverse_gameplay_tools ..........................   Passed    0.39 sec
+        Start 238: aiverse_app_tests
+236/685 Test #238: aiverse_app_tests ...............................   Passed    0.06 sec
+        Start 239: aiverse_app_meta_tests
+237/685 Test #239: aiverse_app_meta_tests ..........................   Passed    0.03 sec
+        Start 240: meta_service
+238/685 Test #240: meta_service ....................................   Passed    0.04 sec
+        Start 241: region_ecs_bridge_test
+239/685 Test #241: region_ecs_bridge_test ..........................   Passed    0.03 sec
+        Start 242: ecs_scene_collision_namespaces_test
+240/685 Test #242: ecs_scene_collision_namespaces_test .............   Passed    0.03 sec
+        Start 243: ecs_scene_collision_bridge_test
+241/685 Test #243: ecs_scene_collision_bridge_test .................   Passed    0.03 sec
+        Start 244: ecs_real_genre_replay_test
+242/685 Test #244: ecs_real_genre_replay_test ......................   Passed    0.09 sec
+        Start 245: ecs_projectile_composition_test
+243/685 Test #245: ecs_projectile_composition_test .................   Passed    0.03 sec
+        Start 246: ecs_cross_genre_projectile_test
+244/685 Test #246: ecs_cross_genre_projectile_test .................   Passed    0.02 sec
+        Start 247: ecs_cross_genre_weapon_pipeline_test
+245/685 Test #247: ecs_cross_genre_weapon_pipeline_test ............   Passed    0.02 sec
+        Start 248: ecs_kinematic_projectile_test
+246/685 Test #248: ecs_kinematic_projectile_test ...................   Passed    0.02 sec
+        Start 249: ecs_cross_genre_impact_queue_test
+247/685 Test #249: ecs_cross_genre_impact_queue_test ...............   Passed    0.02 sec
+        Start 250: ecs_integer_health_commit_test
+248/685 Test #250: ecs_integer_health_commit_test ..................   Passed    0.02 sec
+        Start 251: ecs_hitscan_selection_test
+249/685 Test #251: ecs_hitscan_selection_test ......................   Passed    0.02 sec
+        Start 252: ecs_hitscan_resolution_test
+250/685 Test #252: ecs_hitscan_resolution_test .....................   Passed    0.03 sec
+        Start 253: ecs_reactive_targets_test
+251/685 Test #253: ecs_reactive_targets_test .......................   Passed    0.02 sec
+        Start 254: ecs_nereid_water_test
+252/685 Test #254: ecs_nereid_water_test ...........................   Passed    0.02 sec
+        Start 255: ecs_nereid_buoyancy_test
+253/685 Test #255: ecs_nereid_buoyancy_test ........................   Passed    0.03 sec
+        Start 256: ecs_nereid_sphere_water_test
+254/685 Test #256: ecs_nereid_sphere_water_test ....................   Passed    0.02 sec
+        Start 257: ecs_nereid_geometry_test
+255/685 Test #257: ecs_nereid_geometry_test ........................   Passed    0.02 sec
+        Start 258: ecs_nereid_river_grade_test
+256/685 Test #258: ecs_nereid_river_grade_test .....................   Passed    0.03 sec
+        Start 259: ecs_nereid_query_index_test
+257/685 Test #259: ecs_nereid_query_index_test .....................   Passed    0.03 sec
+        Start 260: ecs_nereid_legacy_raster_test
+258/685 Test #260: ecs_nereid_legacy_raster_test ...................   Passed    0.03 sec
+        Start 261: ecs_nereid_native_pipeline_test
+259/685 Test #261: ecs_nereid_native_pipeline_test .................   Passed    0.02 sec
+        Start 262: ecs_nereid_surface_mesh_test
+260/685 Test #262: ecs_nereid_surface_mesh_test ....................   Passed    0.03 sec
+        Start 263: scene_capture_cache_policy
+261/685 Test #263: scene_capture_cache_policy ......................   Passed    0.02 sec
+        Start 264: nereid_ripple_index
+262/685 Test #264: nereid_ripple_index .............................   Passed    0.02 sec
+        Start 265: nereid_ripple_atlas
+263/685 Test #265: nereid_ripple_atlas .............................   Passed    0.03 sec
+        Start 266: nereid_ripple_scheduler
+264/685 Test #266: nereid_ripple_scheduler .........................   Passed    0.02 sec
+        Start 267: nereid_ripple_feedback
+265/685 Test #267: nereid_ripple_feedback ..........................   Passed    0.02 sec
+        Start 268: nereid_water_governor
+266/685 Test #268: nereid_water_governor ...........................   Passed    0.02 sec
+        Start 269: shader_source_storage
+267/685 Test #269: shader_source_storage ...........................   Passed    0.03 sec
+        Start 270: ecs_nereid_renderer_contract_test
+268/685 Test #270: ecs_nereid_renderer_contract_test ...............   Passed    0.03 sec
+        Start 271: game_water_nereid_test
+269/685 Test #271: game_water_nereid_test ..........................   Passed    0.02 sec
+        Start 272: ecs_nereid_ocean_lod_test
+270/685 Test #272: ecs_nereid_ocean_lod_test .......................   Passed    0.18 sec
+        Start 273: ecs_nereid_confluence_contract_test
+271/685 Test #273: ecs_nereid_confluence_contract_test .............   Passed    0.04 sec
+        Start 274: ecs_nereid_review_fixes_test
+272/685 Test #274: ecs_nereid_review_fixes_test ....................   Passed    0.04 sec
+        Start 275: terraweave_review_fixes
+273/685 Test #275: terraweave_review_fixes .........................   Passed    0.04 sec
+        Start 276: geometry_clipmap
+274/685 Test #276: geometry_clipmap ................................   Passed    0.49 sec
+        Start 277: geometry_clipmap_height
+275/685 Test #277: geometry_clipmap_height .........................   Passed    0.06 sec
+        Start 278: geometry_clipmap_gpu_contract
+276/685 Test #278: geometry_clipmap_gpu_contract ...................   Passed    1.19 sec
+        Start 279: geometry_clipmap_coverage
+277/685 Test #279: geometry_clipmap_coverage .......................   Passed    0.17 sec
+        Start 280: geometry_clipmap_masked
+278/685 Test #280: geometry_clipmap_masked .........................   Passed    0.25 sec
+        Start 281: terrain_control_map
+279/685 Test #281: terrain_control_map .............................   Passed    0.10 sec
+        Start 282: ecs_native_rts_integration_test
+280/685 Test #282: ecs_native_rts_integration_test .................   Passed    0.03 sec
+        Start 283: ecs_ai_waypoints_gamecore_test
+281/685 Test #283: ecs_ai_waypoints_gamecore_test ..................   Passed    0.09 sec
+        Start 284: ecs_ai_gather_gamecore_test
+282/685 Test #284: ecs_ai_gather_gamecore_test .....................   Passed    0.14 sec
+        Start 285: lua_port_parity
+283/685 Test #285: lua_port_parity .................................   Passed    1.50 sec
+        Start 286: rts_authored_pose_test
+284/685 Test #286: rts_authored_pose_test ..........................   Passed    0.04 sec
+        Start 287: vehicle_body_presentation
+285/685 Test #287: vehicle_body_presentation .......................   Passed    0.03 sec
+        Start 288: volume_blocks
+286/685 Test #288: volume_blocks ...................................   Passed    0.06 sec
+        Start 289: scenario_timeline
+287/685 Test #289: scenario_timeline ...............................   Passed    0.03 sec
+        Start 290: ecs_native_persistence_test
+288/685 Test #290: ecs_native_persistence_test .....................   Passed    0.02 sec
+        Start 291: ecs_echo_acoustics_test
+289/685 Test #291: ecs_echo_acoustics_test .........................   Passed    0.02 sec
+        Start 292: ecs_fracture_structure_test
+290/685 Test #292: ecs_fracture_structure_test .....................   Passed    0.03 sec
+        Start 293: ecs_aether_gas_test
+291/685 Test #293: ecs_aether_gas_test .............................   Passed    0.03 sec
+        Start 294: world_processes_inspector_test
+292/685 Test #294: world_processes_inspector_test ..................   Passed    0.03 sec
+        Start 295: world_processes_authoring_test
+293/685 Test #295: world_processes_authoring_test ..................   Passed    0.02 sec
+        Start 296: world_processes_map_hydration_test
+294/685 Test #296: world_processes_map_hydration_test ..............   Passed    0.03 sec
+        Start 297: world_processes_linked_test
+295/685 Test #297: world_processes_linked_test .....................   Passed    0.04 sec
+        Start 298: world_processes_gamecore_native_test
+296/685 Test #298: world_processes_gamecore_native_test ............   Passed    0.11 sec
+        Start 299: terraweave_caverns_planet_authority
+297/685 Test #299: terraweave_caverns_planet_authority .............   Passed    0.34 sec
+        Start 300: ecs_cross_genre_timed_mechanics_test
+298/685 Test #300: ecs_cross_genre_timed_mechanics_test ............   Passed    0.03 sec
+        Start 301: ecs_cross_genre_locomotion_test
+299/685 Test #301: ecs_cross_genre_locomotion_test .................   Passed    0.02 sec
+        Start 302: ecs_cross_genre_inventory_test
+300/685 Test #302: ecs_cross_genre_inventory_test ..................   Passed    0.03 sec
+        Start 303: ecs_fixed_regeneration_policy_test
+301/685 Test #303: ecs_fixed_regeneration_policy_test ..............   Passed    0.02 sec
+        Start 304: aiverse_runtime_library_tests
+302/685 Test #304: aiverse_runtime_library_tests ...................   Passed    0.03 sec
+        Start 305: aiverse_systems_tests
+303/685 Test #305: aiverse_systems_tests ...........................   Passed    0.02 sec
+        Start 306: aiverse_systems_engine_tests
+304/685 Test #306: aiverse_systems_engine_tests ....................   Passed    0.04 sec
+        Start 307: meta_liveops
+305/685 Test #307: meta_liveops ....................................   Passed    0.06 sec
+        Start 308: meta_liveops_schema
+306/685 Test #308: meta_liveops_schema .............................   Passed    0.07 sec
+        Start 309: library_aiverse_bots
+307/685 Test #309: library_aiverse_bots ............................   Passed    0.19 sec
+        Start 310: library_fps_bots
+308/685 Test #310: library_fps_bots ................................   Passed    0.05 sec
+        Start 311: library_navmesh
+309/685 Test #311: library_navmesh .................................   Passed    0.04 sec
+        Start 312: library_genre
+310/685 Test #312: library_genre ...................................   Passed    0.61 sec
+        Start 313: library_policy_mechanics
+311/685 Test #313: library_policy_mechanics ........................   Passed    0.08 sec
+        Start 314: library_encounters
+312/685 Test #314: library_encounters ..............................   Passed    0.05 sec
+        Start 315: library_building_gen
+313/685 Test #315: library_building_gen ............................   Passed    0.17 sec
+        Start 316: library_building_features
+314/685 Test #316: library_building_features .......................   Passed    0.10 sec
+        Start 317: library_building_surface_patterns
+315/685 Test #317: library_building_surface_patterns ...............   Passed    0.42 sec
+        Start 318: library_building_structure_graph
+316/685 Test #318: library_building_structure_graph ................   Passed    0.03 sec
+        Start 319: building_native_world_replica
+317/685 Test #319: building_native_world_replica ...................   Passed    0.21 sec
+        Start 320: building_native_world_lockstep
+318/685 Test #320: building_native_world_lockstep ..................   Passed    0.41 sec
+        Start 321: library_building_style
+319/685 Test #178: aiverse_net_tests ...............................   Passed   23.02 sec
+        Start 322: library_bridge_generator
+320/685 Test #322: library_bridge_generator ........................   Passed    0.10 sec
+        Start 323: bridge_world_integration
+321/685 Test #323: bridge_world_integration ........................   Passed    0.05 sec
+        Start 324: library_building_runtime
+322/685 Test #324: library_building_runtime ........................   Passed    0.05 sec
+        Start 325: library_gear
+323/685 Test #325: library_gear ....................................   Passed    0.04 sec
+        Start 326: library_snapshot_delta
+324/685 Test #326: library_snapshot_delta ..........................   Passed    0.20 sec
+        Start 327: library_royale
+325/685 Test #327: library_royale ..................................   Passed    0.03 sec
+        Start 328: strategy_libraries
+326/685 Test #328: strategy_libraries ..............................   Passed    0.05 sec
+        Start 329: prestige_layers
+327/685 Test #329: prestige_layers .................................   Passed    0.03 sec
+        Start 330: library_genre_puzzles
+328/685 Test #321: library_building_style ..........................   Passed    1.37 sec
+        Start 331: library_genre_puzzles_example
+329/685 Test #330: library_genre_puzzles ...........................   Passed    0.08 sec
+        Start 332: library_cards_turns
+330/685 Test #331: library_genre_puzzles_example ...................   Passed    0.08 sec
+        Start 333: library_cards_turns_example
+331/685 Test #333: library_cards_turns_example .....................   Passed    0.04 sec
+        Start 334: library_vehicles_sports
+332/685 Test #332: library_cards_turns .............................   Passed    0.18 sec
+        Start 335: library_vehicles_sports_example
+333/685 Test #334: library_vehicles_sports .........................   Passed    0.39 sec
+        Start 336: library_genre_production_survival
+334/685 Test #336: library_genre_production_survival ...............   Passed    0.05 sec
+        Start 337: library_production_survival_example
+335/685 Test #335: library_vehicles_sports_example .................   Passed    0.59 sec
+        Start 338: genre_registry
+336/685 Test #338: genre_registry ..................................   Passed    0.07 sec
+        Start 339: library_voxel
+337/685 Test #339: library_voxel ...................................   Passed    0.79 sec
+        Start 340: voxel_headless
+338/685 Test #337: library_production_survival_example .............   Passed    1.19 sec
+        Start 341: library_progression
+339/685 Test #341: library_progression .............................   Passed    0.04 sec
+        Start 342: progression_headless
+340/685 Test #342: progression_headless ............................   Passed    0.04 sec
+        Start 343: prisma_graph
+341/685 Test #343: prisma_graph ....................................   Passed    0.05 sec
+        Start 344: prisma_lens_water
+342/685 Test #344: prisma_lens_water ...............................   Passed    0.02 sec
+        Start 345: prisma_volume
+343/685 Test #345: prisma_volume ...................................   Passed    0.03 sec
+        Start 346: prisma_compositor
+344/685 Test #346: prisma_compositor ...............................   Passed    0.03 sec
+        Start 347: prisma_new_effects
+345/685 Test #347: prisma_new_effects ..............................   Passed    0.03 sec
+        Start 348: prisma_style_presets_fresh
+346/685 Test #348: prisma_style_presets_fresh ......................   Passed    0.04 sec
+        Start 349: alpha_coverage_mips
+347/685 Test #349: alpha_coverage_mips .............................   Passed    0.03 sec
+        Start 350: shader_graph
+348/685 Test #350: shader_graph ....................................   Passed    0.03 sec
+        Start 351: cables_geometry
+349/685 Test #351: cables_geometry .................................   Passed    0.02 sec
+        Start 352: model_inspector
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_inspector_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_inspector_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_inspector_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_inspector_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_inspector_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_inspector_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_inspector_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_inspector_tests.exe
+350/685 Test #352: model_inspector .................................***Not Run   0.00 sec
+        Start 353: studio_plugin_manager
+351/685 Test #340: voxel_headless ..................................   Passed    0.58 sec
+        Start 354: model_inspector_mcp
+352/685 Test #354: model_inspector_mcp .............................***Failed    0.06 sec
+Traceback (most recent call last):
+  File "<WT>\tests\modeling\inspector_mcp.py", line 23, in <module>
+    run = subprocess.run([binary,'--engine',root,'--no-editor','--port','0'],text=True,capture_output=True,
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 355: modeling_authoring
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_modeling_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_modeling_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_modeling_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_modeling_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_modeling_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_modeling_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_modeling_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_modeling_tests.exe
+353/685 Test #355: modeling_authoring ..............................***Not Run   0.00 sec
+        Start 356: modeling_volume_csg
+354/685 Test #356: modeling_volume_csg .............................***Failed    0.06 sec
+Traceback (most recent call last):
+  File "<WT>\tests\modeling\volume_csg.py", line 80, in <module>
+    main()
+  File "<WT>\tests\modeling\volume_csg.py", line 53, in main
+    imported = checked(project, "modeling_volume_texture_import", {"path": "test.spvt", "frame": 1})
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<WT>\tests\modeling\volume_csg.py", line 25, in checked
+    result = run(project, op, args)
+             ^^^^^^^^^^^^^^^^^^^^^^
+  File "<WT>\tests\modeling\volume_csg.py", line 17, in run
+    result = subprocess.run([CLI, project, ROOT], input=request, text=True,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 357: surface_proxy
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_surface_proxy_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_surface_proxy_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_surface_proxy_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_surface_proxy_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_surface_proxy_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_surface_proxy_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_surface_proxy_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_surface_proxy_tests.exe
+355/685 Test #357: surface_proxy ...................................***Not Run   0.00 sec
+        Start 358: strata_builder
+356/685 Test #358: strata_builder ..................................   Passed    0.04 sec
+        Start 359: strata_seams
+357/685 Test #359: strata_seams ....................................   Passed    0.03 sec
+        Start 360: strata_model_adapter
+358/685 Test #360: strata_model_adapter ............................   Passed    0.03 sec
+        Start 361: strata_cooked
+359/685 Test #361: strata_cooked ...................................   Passed    0.13 sec
+        Start 362: strata_source_seams
+360/685 Test #362: strata_source_seams .............................   Passed    0.03 sec
+        Start 363: strata_view
+361/685 Test #363: strata_view .....................................   Passed    0.02 sec
+        Start 364: strata_lod_benchmark
+362/685 Test #364: strata_lod_benchmark ............................   Passed    0.02 sec
+        Start 365: strata_gpu_scene
+363/685 Test #353: studio_plugin_manager ...........................   Passed    0.61 sec
+        Start 366: strata_gpu_culling
+364/685 Test #365: strata_gpu_scene ................................   Passed    0.04 sec
+        Start 367: strata_vulkan_compile
+365/685 Test #366: strata_gpu_culling ..............................   Passed    0.04 sec
+        Start 368: strata_vulkan_kernel
+366/685 Test #367: strata_vulkan_compile ...........................   Passed    0.10 sec
+        Start 369: strata_render_routing
+367/685 Test #369: strata_render_routing ...........................   Passed    0.03 sec
+        Start 370: strata_portable
+368/685 Test #370: strata_portable .................................   Passed    0.02 sec
+        Start 371: strata_debug_view
+369/685 Test #371: strata_debug_view ...............................   Passed    0.02 sec
+        Start 372: strata_index_residency
+370/685 Test #372: strata_index_residency ..........................   Passed    0.03 sec
+        Start 373: strata_index_pages
+371/685 Test #373: strata_index_pages ..............................   Passed    0.02 sec
+        Start 374: strata_disk_pages
+372/685 Test #234: meta_native_link ................................   Passed   14.78 sec
+        Start 375: strata_streaming_coordinator
+373/685 Test #375: strata_streaming_coordinator ....................   Passed    0.04 sec
+        Start 376: auto_lod_runtime
+374/685 Test #374: strata_disk_pages ...............................   Passed    0.20 sec
+        Start 377: skill_catalog
+375/685 Test #376: auto_lod_runtime ................................   Passed    0.07 sec
+        Start 378: skill_routing
+376/685 Test #368: strata_vulkan_kernel ............................   Passed    0.92 sec
+        Start 379: skill_audit
+377/685 Test #377: skill_catalog ...................................   Passed    1.59 sec
+        Start 380: skill_audit_parser
+378/685 Test #380: skill_audit_parser ..............................   Passed    0.08 sec
+        Start 381: genre_free_engine
+379/685 Test #378: skill_routing ...................................   Passed    3.32 sec
+        Start 382: msvc_string_limits
+380/685 Test #379: skill_audit .....................................   Passed    3.96 sec
+        Start 383: tool_bot_sweep
+381/685 Test #383: tool_bot_sweep ..................................   Passed    0.09 sec
+        Start 384: tool_determinism_diff
+382/685 Test #384: tool_determinism_diff ...........................   Passed    0.09 sec
+        Start 385: tool_screenshot_compare
+383/685 Test #385: tool_screenshot_compare .........................   Passed    0.09 sec
+        Start 386: tool_economy_model
+384/685 Test #386: tool_economy_model ..............................   Passed    1.03 sec
+        Start 387: tool_store_composite
+385/685 Test #387: tool_store_composite ............................   Passed    0.07 sec
+        Start 388: tool_aiverse_progress
+386/685 Test #388: tool_aiverse_progress ...........................   Passed    0.19 sec
+        Start 389: uiwindows_audio_importer
+387/685 Test #389: uiwindows_audio_importer ........................   Passed    0.13 sec
+        Start 390: native_registry_link
+388/685 Test #390: native_registry_link ............................   Passed    0.02 sec
+        Start 391: reflection_probes_unit
+389/685 Test #391: reflection_probes_unit ..........................   Passed    0.06 sec
+        Start 392: planar_mirror_unit
+390/685 Test #392: planar_mirror_unit ..............................   Passed    0.10 sec
+        Start 393: material_batches_unit
+391/685 Test #393: material_batches_unit ...........................   Passed    0.09 sec
+        Start 394: rules_files
+392/685 Test #394: rules_files .....................................   Passed    0.21 sec
+        Start 395: virtual_texture_pack
+393/685 Test #395: virtual_texture_pack ............................   Passed    0.12 sec
+        Start 396: texture_contract
+394/685 Test #396: texture_contract ................................   Passed    0.02 sec
+        Start 397: render_target_set
+395/685 Test #397: render_target_set ...............................   Passed    0.03 sec
+        Start 398: ktx2_layers
+396/685 Test #398: ktx2_layers .....................................   Passed    0.02 sec
+        Start 399: ktx2_transcode
+397/685 Test #399: ktx2_transcode ..................................   Passed    0.02 sec
+        Start 400: texture_asset
+398/685 Test #400: texture_asset ...................................   Passed    0.02 sec
+        Start 401: hdr_texture
+399/685 Test #401: hdr_texture .....................................   Passed    1.67 sec
+        Start 402: exr_texture
+400/685 Test #402: exr_texture .....................................   Passed    0.03 sec
+        Start 403: dds_layers
+401/685 Test #403: dds_layers ......................................   Passed    0.03 sec
+        Start 404: texture_streaming
+402/685 Test #404: texture_streaming ...............................   Passed    0.03 sec
+        Start 405: texture_mip_residency
+403/685 Test #405: texture_mip_residency ...........................   Passed    0.02 sec
+        Start 406: texture_resident_streamer
+404/685 Test #406: texture_resident_streamer .......................   Passed    0.02 sec
+        Start 407: virtual_texture_pages
+405/685 Test #407: virtual_texture_pages ...........................   Passed    0.02 sec
+        Start 408: virtual_texture_page_table
+406/685 Test #408: virtual_texture_page_table ......................   Passed    0.03 sec
+        Start 409: virtual_texture_streamer
+407/685 Test #409: virtual_texture_streamer ........................   Passed    0.03 sec
+        Start 410: virtual_texture_mip_pipeline
+408/685 Test #410: virtual_texture_mip_pipeline ....................   Passed    0.03 sec
+        Start 411: virtual_texture_disk_queue
+409/685 Test #411: virtual_texture_disk_queue ......................   Passed    0.11 sec
+        Start 412: virtual_texture_file_streamer
+410/685 Test #412: virtual_texture_file_streamer ...................   Passed    0.17 sec
+        Start 413: virtual_texture_prefetch
+411/685 Test #413: virtual_texture_prefetch ........................   Passed    0.03 sec
+        Start 414: virtual_texture_feedback
+412/685 Test #414: virtual_texture_feedback ........................   Passed    0.02 sec
+        Start 415: virtual_texture_feedback_pass
+413/685 Test #415: virtual_texture_feedback_pass ...................   Passed    0.02 sec
+        Start 416: gpu_icb_material_contract
+414/685 Test #416: gpu_icb_material_contract .......................   Passed    0.06 sec
+        Start 417: spectrafx_architecture
+415/685 Test #417: spectrafx_architecture ..........................   Passed    0.06 sec
+        Start 418: vfx_graph_compiler
+416/685 Test #418: vfx_graph_compiler ..............................   Passed    0.08 sec
+        Start 419: vfx_ecs_presentation
+417/685 Test #419: vfx_ecs_presentation ............................   Passed    0.03 sec
+        Start 420: spectrafx_contract
+418/685 Test #420: spectrafx_contract ..............................   Passed    0.03 sec
+        Start 421: spectrafx_functional_volume
+419/685 Test #421: spectrafx_functional_volume .....................   Passed    1.24 sec
+        Start 422: spectrafx_metal_evidence_parser
+420/685 Test #422: spectrafx_metal_evidence_parser .................   Passed    0.07 sec
+        Start 423: spectrafx_visual_review_parser
+421/685 Test #423: spectrafx_visual_review_parser ..................   Passed    0.11 sec
+        Start 424: spectrafx_preview_policy
+422/685 Test #424: spectrafx_preview_policy ........................   Passed    0.03 sec
+        Start 425: spectrafx_retirement
+423/685 Test #425: spectrafx_retirement ............................   Passed    0.04 sec
+        Start 426: spectrafx_entity_effects
+424/685 Test #426: spectrafx_entity_effects ........................   Passed    0.03 sec
+        Start 427: subsurface
+425/685 Test #381: genre_free_engine ...............................   Passed   11.70 sec
+        Start 428: android_gpu_exit
+426/685 Test #428: android_gpu_exit ................................   Passed    0.02 sec
+        Start 429: vfx_graph_assets
+427/685 Test #429: vfx_graph_assets ................................   Passed    0.07 sec
+        Start 430: lens_sprite_gpu_faults
+428/685 Test #430: lens_sprite_gpu_faults ..........................   Passed    0.04 sec
+        Start 431: vfx_graph_ops
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_vfx_ops_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_vfx_ops_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_vfx_ops_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_vfx_ops_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_vfx_ops_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_vfx_ops_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_vfx_ops_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_vfx_ops_tests.exe
+429/685 Test #431: vfx_graph_ops ...................................***Not Run   0.00 sec
+        Start 432: vfx_spfx_diagnostics
+430/685 Test #432: vfx_spfx_diagnostics ............................   Passed    0.03 sec
+        Start 433: vfx_gpu_backend
+431/685 Test #433: vfx_gpu_backend .................................   Passed    0.08 sec
+        Start 434: spectrafx_vulkan_allocator
+432/685 Test #434: spectrafx_vulkan_allocator ......................   Passed    2.06 sec
+        Start 435: physis_core
+433/685 Test #435: physis_core .....................................   Passed    0.03 sec
+        Start 436: physis_climate
+434/685 Test #436: physis_climate ..................................   Passed    0.02 sec
+        Start 437: physis_environment
+435/685 Test #437: physis_environment ..............................   Passed    0.02 sec
+        Start 438: physis_snowpack
+436/685 Test #438: physis_snowpack .................................   Passed    0.03 sec
+        Start 439: physis_snowpack_model
+437/685 Test #439: physis_snowpack_model ...........................   Passed    0.16 sec
+        Start 440: physis_area_snowpack
+438/685 Test #440: physis_area_snowpack ............................   Passed    0.15 sec
+        Start 441: physis_planet_snowpack
+439/685 Test #441: physis_planet_snowpack ..........................   Passed    0.03 sec
+        Start 442: terraweave_snow_lattice
+440/685 Test #442: terraweave_snow_lattice .........................   Passed    0.07 sec
+        Start 443: physis_snow_contact_model
+441/685 Test #382: msvc_string_limits ..............................   Passed   12.87 sec
+        Start 444: physis_snow_contacts
+442/685 Test #444: physis_snow_contacts ............................   Passed    0.03 sec
+        Start 445: physis_snow_native_policy
+443/685 Test #443: physis_snow_contact_model .......................   Passed    0.16 sec
+        Start 446: terraweave_snow_refinement
+444/685 Test #445: physis_snow_native_policy .......................   Passed    0.40 sec
+        Start 447: terraweave_planet_snow_tracks
+445/685 Test #447: terraweave_planet_snow_tracks ...................   Passed    0.20 sec
+        Start 448: terraweave_planet_snow_mesh
+446/685 Test #446: terraweave_snow_refinement ......................   Passed    0.83 sec
+        Start 449: terraweave_planet_snow_region
+447/685 Test #449: terraweave_planet_snow_region ...................   Passed    0.76 sec
+        Start 450: planet_snow_optical_weight
+448/685 Test #450: planet_snow_optical_weight ......................   Passed    0.06 sec
+        Start 451: planet_snow_gi_publication
+449/685 Test #451: planet_snow_gi_publication ......................   Passed    0.02 sec
+        Start 452: planet_snow_leaf_publication
+450/685 Test #452: planet_snow_leaf_publication ....................   Passed    0.02 sec
+        Start 453: physis_disasters
+451/685 Test #453: physis_disasters ................................   Passed    0.03 sec
+        Start 454: physis_integration
+452/685 Test #454: physis_integration ..............................   Passed    0.03 sec
+        Start 455: physis_nereid_contacts
+453/685 Test #455: physis_nereid_contacts ..........................   Passed    0.02 sec
+        Start 456: physis_nature_stress
+454/685 Test #456: physis_nature_stress ............................   Passed    0.03 sec
+        Start 457: physis_fracture_outbox
+455/685 Test #457: physis_fracture_outbox ..........................   Passed    0.02 sec
+        Start 458: physis_nature_fall_host
+456/685 Test #458: physis_nature_fall_host .........................   Passed    0.03 sec
+        Start 459: physis_wind
+457/685 Test #459: physis_wind .....................................   Passed    0.03 sec
+        Start 460: physis_gravity
+458/685 Test #460: physis_gravity ..................................   Passed    0.02 sec
+        Start 461: physis_storm
+459/685 Test #461: physis_storm ....................................   Passed    0.02 sec
+        Start 462: physis_forces
+460/685 Test #462: physis_forces ...................................   Passed    0.03 sec
+        Start 463: physis_presentation
+461/685 Test #463: physis_presentation .............................   Passed    0.03 sec
+        Start 464: physis_nature_presentation
+462/685 Test #464: physis_nature_presentation ......................   Passed    0.04 sec
+        Start 465: physis_parallel
+463/685 Test #448: terraweave_planet_snow_mesh .....................   Passed    1.64 sec
+        Start 466: physis_streaming
+464/685 Test #466: physis_streaming ................................   Passed    0.34 sec
+        Start 467: physis_nature_runtime
+465/685 Test #467: physis_nature_runtime ...........................   Passed    0.03 sec
+        Start 468: physis_tornado
+466/685 Test #468: physis_tornado ..................................   Passed    0.17 sec
+        Start 469: physis_firestorm
+467/685 Test #469: physis_firestorm ................................   Passed    0.49 sec
+        Start 470: physis_nature_cues
+468/685 Test #470: physis_nature_cues ..............................   Passed    0.04 sec
+        Start 471: physis_tornado_cues
+469/685 Test #465: physis_parallel .................................   Passed    1.24 sec
+        Start 472: physis_diagnostics
+470/685 Test #471: physis_tornado_cues .............................   Passed    0.04 sec
+        Start 473: physis_spatial_index
+471/685 Test #472: physis_diagnostics ..............................   Passed    0.04 sec
+        Start 474: physis_editor_view
+472/685 Test #473: physis_spatial_index ............................   Passed    0.04 sec
+        Start 475: physis_scene_geometry
+473/685 Test #474: physis_editor_view ..............................   Passed    0.04 sec
+        Start 476: physis_project_config
+474/685 Test #475: physis_scene_geometry ...........................   Passed    0.05 sec
+        Start 477: physis_authoring
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_authoring_test.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_authoring_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_authoring_test.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_physis_authoring_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_physis_authoring_test.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_authoring_test.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_authoring_test.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_authoring_test.exe
+475/685 Test #477: physis_authoring ................................***Not Run   0.00 sec
+        Start 478: physis_nature_preview
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_nature_preview_test.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_nature_preview_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_nature_preview_test.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_physis_nature_preview_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_physis_nature_preview_test.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_nature_preview_test.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_nature_preview_test.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_nature_preview_test.exe
+476/685 Test #478: physis_nature_preview ...........................***Not Run   0.00 sec
+        Start 479: physis_mcp
+477/685 Test #476: physis_project_config ...........................   Passed    0.03 sec
+        Start 480: physis_admin_journal
+478/685 Test #479: physis_mcp ......................................***Failed    0.05 sec
+Traceback (most recent call last):
+  File "<WT>\tests\physis_mcp_smoke.py", line 88, in <module>
+    main()
+  File "<WT>\tests\physis_mcp_smoke.py", line 10, in main
+    proc = subprocess.Popen([sys.argv[1], "--engine", sys.argv[2], "--no-editor", "--port", "0"],
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 481: physis_remote_edit
+479/685 Test #481: physis_remote_edit ..............................   Passed    0.03 sec
+        Start 482: physis_live_edit
+480/685 Test #482: physis_live_edit ................................   Passed    0.03 sec
+        Start 483: physis_field_runtime
+481/685 Test #480: physis_admin_journal ............................   Passed    0.12 sec
+        Start 484: physis_field_assets
+482/685 Test #483: physis_field_runtime ............................   Passed    0.04 sec
+        Start 485: physis_field_authoring
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_field_authoring_test.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_field_authoring_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_field_authoring_test.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_physis_field_authoring_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_physis_field_authoring_test.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_field_authoring_test.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_field_authoring_test.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_physis_field_authoring_test.exe
+483/685 Test #485: physis_field_authoring ..........................***Not Run   0.00 sec
+        Start 486: gfx_header_include_guard
+484/685 Test #484: physis_field_assets .............................   Passed    0.04 sec
+        Start 487: gpu_timing_router
+485/685 Test #486: gfx_header_include_guard ........................   Passed    0.04 sec
+        Start 488: terraweave_sparse_editor
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_sparse_editor_test.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_sparse_editor_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_sparse_editor_test.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_terraweave_sparse_editor_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_terraweave_sparse_editor_test.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_sparse_editor_test.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_sparse_editor_test.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_sparse_editor_test.exe
+486/685 Test #488: terraweave_sparse_editor ........................***Not Run   0.00 sec
+        Start 489: terraweave_sparse_authoring_lod
+487/685 Test #487: gpu_timing_router ...............................   Passed    0.04 sec
+        Start 490: terraweave
+488/685 Test #489: terraweave_sparse_authoring_lod .................   Passed    0.10 sec
+        Start 491: terraweave_micro_nutrient
+489/685 Test #490: terraweave ......................................   Passed    0.10 sec
+        Start 492: terraweave_stage70_sustained
+490/685 Test #491: terraweave_micro_nutrient .......................   Passed    0.05 sec
+        Start 493: terraweave_native_micro_compile
+491/685 Test #493: terraweave_native_micro_compile .................   Passed    0.02 sec
+        Start 494: terraweave_arbor
+492/685 Test #492: terraweave_stage70_sustained ....................   Passed    0.10 sec
+        Start 495: terraweave_flora
+493/685 Test #495: terraweave_flora ................................   Passed    0.02 sec
+        Start 496: wind_rig
+494/685 Test #494: terraweave_arbor ................................   Passed    0.19 sec
+        Start 497: wind_rig_glsl
+495/685 Test #497: wind_rig_glsl ...................................   Passed    0.13 sec
+        Start 498: light_shaders_glsl
+496/685 Test #498: light_shaders_glsl ..............................   Passed    0.13 sec
+        Start 499: sun_shadow_slope_glsl
+497/685 Test #496: wind_rig ........................................   Passed    0.80 sec
+        Start 500: terraweave_model
+498/685 Test #499: sun_shadow_slope_glsl ...........................   Passed    0.51 sec
+        Start 501: terraweave_grass_meadow
+499/685 Test #501: terraweave_grass_meadow .........................   Passed    0.13 sec
+        Start 502: terraweave_heightmap
+500/685 Test #502: terraweave_heightmap ............................   Passed    0.03 sec
+        Start 503: terraweave_ops
+501/685 Test #503: terraweave_ops ..................................   Passed    0.02 sec
+        Start 504: terraweave_preview
+502/685 Test #504: terraweave_preview ..............................   Passed    0.02 sec
+        Start 505: terraweave_erosion_zones
+503/685 Test #505: terraweave_erosion_zones ........................   Passed    0.03 sec
+        Start 506: terraweave_forest_scene
+504/685 Test #506: terraweave_forest_scene .........................   Passed    0.84 sec
+        Start 507: terraweave_streaming
+505/685 Test #507: terraweave_streaming ............................   Passed    0.17 sec
+        Start 508: terraweave_tree_lifecycle
+506/685 Test #508: terraweave_tree_lifecycle .......................   Passed    0.06 sec
+        Start 509: terraweave_tree_life
+507/685 Test #500: terraweave_model ................................   Passed    2.28 sec
+        Start 510: terraweave_horizon
+508/685 Test #510: terraweave_horizon ..............................   Passed    0.04 sec
+        Start 511: terraweave_editor
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_editor_test.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_editor_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_editor_test.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_terraweave_editor_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_terraweave_editor_test.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_editor_test.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_editor_test.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_editor_test.exe
+509/685 Test #511: terraweave_editor ...............................***Not Run   0.00 sec
+        Start 512: vfx_graph_runtime
+510/685 Test #512: vfx_graph_runtime ...............................   Passed    0.28 sec
+        Start 513: physical_sky
+511/685 Test #513: physical_sky ....................................   Passed    0.04 sec
+        Start 514: physis_sky
+512/685 Test #514: physis_sky ......................................   Passed    0.03 sec
+        Start 515: local_fog
+513/685 Test #515: local_fog .......................................   Passed    0.05 sec
+        Start 516: nereid_flow_map
+514/685 Test #516: nereid_flow_map .................................   Passed    0.02 sec
+        Start 517: terraweave_rocks
+515/685 Test #517: terraweave_rocks ................................   Passed    0.07 sec
+        Start 518: terraweave_landscape
+516/685 Test #518: terraweave_landscape ............................   Passed    0.06 sec
+        Start 519: lens_ops
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_lens_ops_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_lens_ops_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_lens_ops_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_lens_ops_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_lens_ops_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_lens_ops_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_lens_ops_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_lens_ops_tests.exe
+517/685 Test #519: lens_ops ........................................***Not Run   0.00 sec
+        Start 520: locomotion_map_mcp
+518/685 Test #520: locomotion_map_mcp ..............................***Failed    0.06 sec
+Traceback (most recent call last):
+  File "<WT>\tests\fps\locomotion_mcp.py", line 51, in <module>
+    check(sys.argv[1], Path(tmp).resolve())
+  File "<WT>\tests\fps\locomotion_mcp.py", line 36, in check
+    proc = subprocess.run([binary, "--no-editor", "--port", "0", "--engine", str(Path(__file__).resolve().parents[2])],
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 521: studio_animation_preview
+519/685 Test #521: studio_animation_preview ........................***Failed    0.06 sec
+Traceback (most recent call last):
+  File "<WT>\tests\animation\preview_session.py", line 76, in <module>
+    with subprocess.Popen([server, "--no-editor", "--port", "0", "--engine", engine, "--game", directory],
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 522: lens_mcp_stdio
+520/685 Test #522: lens_mcp_stdio ..................................***Failed    0.06 sec
+Traceback (most recent call last):
+  File "<WT>\tests\lens_mcp_test.py", line 34, in <module>
+    replies = run(requests)
+              ^^^^^^^^^^^^^
+  File "<WT>\tests\lens_mcp_test.py", line 26, in run
+    result = subprocess.run([server, '--no-editor', '--engine', engine], input=data,
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 523: ai_graph_mcp_stdio
+521/685 Test #523: ai_graph_mcp_stdio ..............................***Failed    0.06 sec
+Traceback (most recent call last):
+  File "<WT>\tests\ai_graph_mcp_test.py", line 19, in <module>
+    with subprocess.Popen([server, "--no-editor", "--engine", engine, "--port", "0"],
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 524: native_simulation_checks_mcp
+522/685 Test #524: native_simulation_checks_mcp ....................***Failed    0.06 sec
+Traceback (most recent call last):
+  File "<WT>\tests\native_simulation_checks_mcp.py", line 41, in <module>
+    replies = run([("initialize", {}), ("tools/list", {}), opening, call("match_run", seconds=1)] +
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<WT>\tests\native_simulation_checks_mcp.py", line 19, in run
+    proc = subprocess.run([server, "--no-editor", "--engine", engine, "--port", "0"],
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 525: idle_numbers_mcp
+523/685 Test #525: idle_numbers_mcp ................................***Failed    0.05 sec
+Traceback (most recent call last):
+  File "<WT>\tests\idle_numbers_mcp.py", line 34, in <module>
+    replies = run([("initialize", {}), ("tools/list", {}),
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<WT>\tests\idle_numbers_mcp.py", line 22, in run
+    proc = subprocess.run([server, "--no-editor", "--engine", engine, "--port", "0"],
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 526: order_upgrade_mcp
+524/685 Test #526: order_upgrade_mcp ...............................***Failed    0.09 sec
+Traceback (most recent call last):
+  File "<WT>\tests\order_upgrade_mcp.py", line 70, in <module>
+    verify(binary, engine, project)
+  File "<WT>\tests\order_upgrade_mcp.py", line 38, in verify
+    result = subprocess.run([binary, "--no-editor", "--engine", engine, "--port", "0"],
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 527: simulation_budget_mcp
+525/685 Test #527: simulation_budget_mcp ...........................***Failed    0.05 sec
+Traceback (most recent call last):
+  File "<WT>\tests\simulation_budget_mcp_test.py", line 22, in <module>
+    result = subprocess.run([server, "--no-editor", "--engine", engine, "--port", "0"],
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 528: world_persistence_mcp_stdio
+526/685 Test #528: world_persistence_mcp_stdio .....................***Failed    0.06 sec
+Traceback (most recent call last):
+  File "<WT>\tests\world\world_persistence_mcp_test.py", line 16, in <module>
+    proc = subprocess.Popen([server,"--no-editor","--port","0","--engine",engine],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<PYTHON>\Lib\subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "<PYTHON>\Lib\subprocess.py", line 1538, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [WinError 2] я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜я┐╜ я┐╜я┐╜я┐╜я┐╜
+
+        Start 529: strata_editor
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_strata_editor_test.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_strata_editor_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_strata_editor_test.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_strata_editor_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_strata_editor_test.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_strata_editor_test.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_strata_editor_test.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_strata_editor_test.exe
+527/685 Test #529: strata_editor ...................................***Not Run   0.00 sec
+        Start 530: vfx_shared_batch_world
+528/685 Test #530: vfx_shared_batch_world ..........................   Passed    0.07 sec
+        Start 531: vfx_cue_scheduler
+529/685 Test #531: vfx_cue_scheduler ...............................   Passed    0.05 sec
+        Start 532: lighting_lumaweave_clusters
+530/685 Test #532: lighting_lumaweave_clusters .....................   Passed    0.03 sec
+        Start 533: lighting_lumaweave_gpu_packet
+531/685 Test #533: lighting_lumaweave_gpu_packet ...................   Passed    0.03 sec
+        Start 534: lighting_gi_lighting_composition
+532/685 Test #534: lighting_gi_lighting_composition ................   Passed    0.03 sec
+        Start 535: lighting_lighting_gles_admission
+533/685 Test #535: lighting_lighting_gles_admission ................   Passed    0.02 sec
+        Start 536: lighting_gi_chunked_geometry
+534/685 Test #536: lighting_gi_chunked_geometry ....................   Passed    0.03 sec
+        Start 537: lighting_gi_gpu_bvh_validator
+535/685 Test #537: lighting_gi_gpu_bvh_validator ...................   Passed    0.02 sec
+        Start 538: lighting_gi_gpu_bvh_validation
+536/685 Test #538: lighting_gi_gpu_bvh_validation ..................   Passed    0.02 sec
+        Start 539: lighting_gi_gpu_bvh_sparse_upload
+537/685 Test #539: lighting_gi_gpu_bvh_sparse_upload ...............   Passed    0.04 sec
+        Start 540: lighting_gi_gpu_chunk_bvh_cache
+538/685 Test #509: terraweave_tree_life ............................   Passed    2.38 sec
+        Start 541: lighting_gi_gpu_chunk_bvh_lifetime
+539/685 Test #540: lighting_gi_gpu_chunk_bvh_cache .................   Passed    0.05 sec
+        Start 542: lighting_gi_gpu_paged_bvh
+540/685 Test #541: lighting_gi_gpu_chunk_bvh_lifetime ..............   Passed    0.14 sec
+        Start 543: lighting_gi_gpu_residency_planner
+541/685 Test #542: lighting_gi_gpu_paged_bvh .......................   Passed    0.13 sec
+        Start 544: lighting_gi_world_dirty_accumulator
+542/685 Test #543: lighting_gi_gpu_residency_planner ...............   Passed    0.04 sec
+        Start 545: lighting_model_vt_shader_injection
+543/685 Test #544: lighting_gi_world_dirty_accumulator .............   Passed    0.08 sec
+        Start 546: lighting_gi_geometry_scene
+544/685 Test #545: lighting_model_vt_shader_injection ..............   Passed    0.08 sec
+        Start 547: lighting_gi_world_geometry_bridge
+545/685 Test #546: lighting_gi_geometry_scene ......................   Passed    0.05 sec
+        Start 548: lighting_gi_terraweave_resident_bridge
+546/685 Test #547: lighting_gi_world_geometry_bridge ...............   Passed    0.04 sec
+        Start 549: lighting_lumaweave_direct_reference
+547/685 Test #548: lighting_gi_terraweave_resident_bridge ..........   Passed    0.04 sec
+        Start 550: lighting_gi_dynamic_probe_reference
+548/685 Test #549: lighting_lumaweave_direct_reference .............   Passed    0.04 sec
+        Start 551: lighting_gi_cpu_trace_budget
+549/685 Test #550: lighting_gi_dynamic_probe_reference .............   Passed    0.04 sec
+        Start 552: lighting_lighting_gi_cpu_sampling
+550/685 Test #551: lighting_gi_cpu_trace_budget ....................   Passed    0.05 sec
+        Start 553: lighting_gi_dynamic_probe_texture
+551/685 Test #552: lighting_lighting_gi_cpu_sampling ...............   Passed    0.05 sec
+        Start 554: lighting_lighting_cpu_gi_bridge
+552/685 Test #553: lighting_gi_dynamic_probe_texture ...............   Passed    0.05 sec
+        Start 555: lighting_lighting_gpu_bridge
+553/685 Test #554: lighting_lighting_cpu_gi_bridge .................   Passed    0.04 sec
+        Start 556: lighting_lighting_gi_cascades
+554/685 Test #555: lighting_lighting_gpu_bridge ....................   Passed    0.04 sec
+        Start 557: lighting_lighting_gi_scrolling
+555/685 Test #556: lighting_lighting_gi_cascades ...................   Passed    0.05 sec
+        Start 558: lighting_gi_attention_claim
+556/685 Test #557: lighting_lighting_gi_scrolling ..................   Passed    0.05 sec
+        Start 559: lighting_lighting_luma_mobile_fallback
+557/685 Test #558: lighting_gi_attention_claim .....................   Passed    0.05 sec
+        Start 560: lighting_lighting_model_gi_shader_contract
+558/685 Test #559: lighting_lighting_luma_mobile_fallback ..........   Passed    0.08 sec
+        Start 561: lighting_lighting_terrain_gi_shader_contract
+559/685 Test #560: lighting_lighting_model_gi_shader_contract ......   Passed    0.12 sec
+        Start 562: lighting_lumaweave_exact
+560/685 Test #561: lighting_lighting_terrain_gi_shader_contract ....   Passed    0.09 sec
+        Start 563: lumaweave_hybrid_ao_geometry_cooker
+561/685 Test #562: lighting_lumaweave_exact ........................   Passed    0.05 sec
+        Start 564: lumaweave_hybrid_ao_gpu_layout
+562/685 Test #563: lumaweave_hybrid_ao_geometry_cooker .............   Passed    0.11 sec
+        Start 565: lumaweave_hybrid_ao_alpha_registry
+563/685 Test #564: lumaweave_hybrid_ao_gpu_layout ..................   Passed    0.19 sec
+        Start 566: lumaweave_hybrid_ao_transmission_math
+564/685 Test #565: lumaweave_hybrid_ao_alpha_registry ..............   Passed    0.27 sec
+        Start 567: lumaweave_hybrid_ao_spatial_mips
+565/685 Test #566: lumaweave_hybrid_ao_transmission_math ...........   Passed    0.19 sec
+        Start 568: hybrid_ao_scene_policy
+566/685 Test #568: hybrid_ao_scene_policy ..........................   Passed    0.13 sec
+        Start 569: gles_compute_source
+567/685 Test #567: lumaweave_hybrid_ao_spatial_mips ................   Passed    0.18 sec
+        Start 570: rt_deform_visibility_caster
+568/685 Test #569: gles_compute_source .............................   Passed    0.07 sec
+        Start 571: rt_deform_visibility_vulkan_compile
+569/685 Test #570: rt_deform_visibility_caster .....................   Passed    0.07 sec
+        Start 572: rt_deform_visibility_vulkan
+570/685 Test #571: rt_deform_visibility_vulkan_compile .............   Passed    0.15 sec
+        Start 573: vivid_vulkan_vertex_override_compile
+571/685 Test #573: vivid_vulkan_vertex_override_compile ............   Passed    0.11 sec
+        Start 574: vivid_vulkan_vertex_override
+572/685 Test #572: rt_deform_visibility_vulkan .....................Exit code 0xc0000409
+***Exception:   0.81 sec
+[gfx] Vulkan ray tracing: VK_KHR_ray_query on NVIDIA GeForce RTX 5080 (hardware), max instances 16777215, max triangles/BLAS 536870911
+[gfx] Vulkan experiments: gpuTiming=0 deps=wide depthStore=1
+
+        Start 575: terraweave_mixed_luma_scene_vulkan
+573/685 Test #574: vivid_vulkan_vertex_override ....................   Passed    2.01 sec
+        Start 576: lighting_model_geometry
+574/685 Test #576: lighting_model_geometry .........................   Passed    0.03 sec
+        Start 577: studio_vulkan_panel
+575/685 Test #577: studio_vulkan_panel .............................   Passed    3.55 sec
+        Start 578: vivid_human_wardrobe
+576/685 Test #578: vivid_human_wardrobe ............................   Passed    0.07 sec
+        Start 579: vivid_face_shape
+577/685 Test #579: vivid_face_shape ................................   Passed    0.03 sec
+        Start 580: region_entity_ledger_test
+578/685 Test #580: region_entity_ledger_test .......................   Passed    0.17 sec
+        Start 581: simulation_profile_test
+579/685 Test #581: simulation_profile_test .........................   Passed    0.02 sec
+        Start 582: region_cold_store_test
+580/685 Test #582: region_cold_store_test ..........................   Passed    0.03 sec
+        Start 583: runtime_vitals_test
+581/685 Test #583: runtime_vitals_test .............................   Passed    0.03 sec
+        Start 584: region_gamecore_integration_test
+582/685 Test #584: region_gamecore_integration_test ................   Passed    0.05 sec
+        Start 585: actor_navigation_stream_gate_test
+583/685 Test #585: actor_navigation_stream_gate_test ...............   Passed    0.91 sec
+        Start 586: vehicle_region_group_test
+584/685 Test #586: vehicle_region_group_test .......................   Passed    0.03 sec
+        Start 587: actor_vehicle_region_group_test
+585/685 Test #587: actor_vehicle_region_group_test .................   Passed    0.03 sec
+        Start 588: actor_region_position_test
+586/685 Test #588: actor_region_position_test ......................   Passed    0.03 sec
+        Start 589: actor_region_lifecycle_test
+587/685 Test #589: actor_region_lifecycle_test .....................   Passed    0.03 sec
+        Start 590: actor_region_residency_test
+588/685 Test #427: subsurface ......................................   Passed   45.39 sec
+        Start 591: actor_region_admission_test
+589/685 Test #591: actor_region_admission_test .....................   Passed    0.66 sec
+        Start 592: race_region_respawn_gate_test
+590/685 Test #592: race_region_respawn_gate_test ...................   Passed    0.04 sec
+        Start 593: region_dirty_queue_test
+591/685 Test #593: region_dirty_queue_test .........................   Passed    0.03 sec
+        Start 594: warcraft3_importer_python
+592/685 Test #594: warcraft3_importer_python .......................   Passed    1.99 sec
+        Start 595: texture_graph_pipeline_cache
+593/685 Test #595: texture_graph_pipeline_cache ....................   Passed    0.04 sec
+        Start 596: texture_graph_shared_scratch
+594/685 Test #596: texture_graph_shared_scratch ....................   Passed    0.03 sec
+        Start 597: texture_graph_liveness
+595/685 Test #597: texture_graph_liveness ..........................   Passed    0.03 sec
+        Start 598: texture_graph_pass_schedule
+596/685 Test #598: texture_graph_pass_schedule .....................   Passed    0.02 sec
+        Start 599: texture_graph_dag_lowering
+597/685 Test #599: texture_graph_dag_lowering ......................   Passed    0.03 sec
+        Start 600: texture_graph_output_reuse
+598/685 Test #600: texture_graph_output_reuse ......................   Passed    0.06 sec
+        Start 601: texture_graph_image_pins
+599/685 Test #601: texture_graph_image_pins ........................   Passed    0.03 sec
+        Start 602: texture_graph_group_profile
+600/685 Test #602: texture_graph_group_profile .....................   Passed    0.03 sec
+        Start 603: vulkan_scope_timing
+601/685 Test #603: vulkan_scope_timing .............................   Passed    0.02 sec
+        Start 604: texture_graph_request_queue
+602/685 Test #604: texture_graph_request_queue .....................   Passed    0.02 sec
+        Start 605: texture_graph_kernel_source
+603/685 Test #605: texture_graph_kernel_source .....................   Passed    0.03 sec
+        Start 606: texture_graph_materialized_dispatch
+604/685 Test #606: texture_graph_materialized_dispatch .............   Passed    0.02 sec
+        Start 607: texture_graph_gpu_resource_cache
+605/685 Test #607: texture_graph_gpu_resource_cache ................   Passed    0.03 sec
+        Start 608: texture_graph_fusion
+606/685 Test #608: texture_graph_fusion ............................   Passed    0.03 sec
+        Start 609: texture_graph_gpu_texture_transfer
+607/685 Test #609: texture_graph_gpu_texture_transfer ..............   Passed    0.02 sec
+        Start 610: texture_graph_gpu_texture_budget
+608/685 Test #610: texture_graph_gpu_texture_budget ................   Passed    0.02 sec
+        Start 611: view_live_appearance_material_target
+609/685 Test #611: view_live_appearance_material_target ............   Passed    0.02 sec
+        Start 612: terraweave_caverns_edit_runtime_test
+610/685 Test #612: terraweave_caverns_edit_runtime_test ............   Passed    0.05 sec
+        Start 613: terraweave_caverns_editor_visual_preview_test
+611/685 Test #613: terraweave_caverns_editor_visual_preview_test ...   Passed    0.08 sec
+        Start 614: terraweave_caverns_multinav_test
+612/685 Test #614: terraweave_caverns_multinav_test ................   Passed    0.03 sec
+        Start 615: terraweave_caverns_surface_cut_test
+613/685 Test #615: terraweave_caverns_surface_cut_test .............   Passed    0.03 sec
+        Start 616: terraweave_caverns_batch_geometry_test
+614/685 Test #616: terraweave_caverns_batch_geometry_test ..........   Passed    0.02 sec
+        Start 617: terraweave_caverns_edit_presentation_test
+615/685 Test #617: terraweave_caverns_edit_presentation_test .......   Passed    0.03 sec
+        Start 618: terraweave_caverns_geometry_scene_test
+616/685 Test #618: terraweave_caverns_geometry_scene_test ..........   Passed    0.03 sec
+        Start 619: terraweave_caverns_mixed_shard_test
+617/685 Test #619: terraweave_caverns_mixed_shard_test .............   Passed    0.02 sec
+        Start 620: terraweave_caverns_presentation_test
+618/685 Test #620: terraweave_caverns_presentation_test ............   Passed    0.02 sec
+        Start 621: terraweave_caverns_resident_test
+619/685 Test #621: terraweave_caverns_resident_test ................   Passed    0.03 sec
+        Start 622: terraweave_caverns_shard_gpu_host_test
+620/685 Test #622: terraweave_caverns_shard_gpu_host_test ..........   Passed    0.03 sec
+        Start 623: terraweave_caverns_stage6_test
+621/685 Test #623: terraweave_caverns_stage6_test ..................   Passed    0.03 sec
+        Start 624: terraweave_caverns_editor_test
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_caverns_editor_test.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_caverns_editor_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_caverns_editor_test.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_terraweave_caverns_editor_test.exe
+$BUILD_ROOT/win-main-f71628def/build/Release/Release/aiverse_terraweave_caverns_editor_test.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_caverns_editor_test.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_caverns_editor_test.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/Release/aiverse_terraweave_caverns_editor_test.exe
+622/685 Test #624: terraweave_caverns_editor_test ..................***Not Run   0.00 sec
+        Start 625: markup_session
+623/685 Test #625: markup_session ..................................   Passed    0.02 sec
+        Start 626: markup_edits
+624/685 Test #626: markup_edits ....................................   Passed    0.02 sec
+        Start 627: markup_redact
+625/685 Test #627: markup_redact ...................................   Passed    0.02 sec
+        Start 628: markup_clip
+626/685 Test #628: markup_clip .....................................   Passed    0.02 sec
+        Start 629: markup_repro
+627/685 Test #629: markup_repro ....................................   Passed    0.03 sec
+        Start 630: markup_opaque_vulkan
+628/685 Test #630: markup_opaque_vulkan ............................***Skipped   0.03 sec
+        Start 631: livepatch_session
+629/685 Test #631: livepatch_session ...............................   Passed    0.02 sec
+        Start 632: livepatch_material
+630/685 Test #632: livepatch_material ..............................   Passed    0.06 sec
+        Start 633: livepatch_object
+631/685 Test #633: livepatch_object ................................   Passed    0.03 sec
+        Start 634: livepatch_asset
+632/685 Test #634: livepatch_asset .................................   Passed    0.03 sec
+        Start 635: livepatch_effect
+633/685 Test #635: livepatch_effect ................................   Passed    0.06 sec
+        Start 636: terraweave_caverns_mesh_test
+634/685 Test #636: terraweave_caverns_mesh_test ....................   Passed    0.29 sec
+        Start 637: terraweave_caverns_swap_policy_test
+635/685 Test #637: terraweave_caverns_swap_policy_test .............   Passed    0.03 sec
+        Start 638: terraweave_caverns_owner_barrier_test
+636/685 Test #638: terraweave_caverns_owner_barrier_test ...........   Passed    0.03 sec
+        Start 639: terraweave_caverns_preview_pacer_test
+637/685 Test #639: terraweave_caverns_preview_pacer_test ...........   Passed    0.03 sec
+        Start 640: terraweave_caverns_streaming_test
+638/685 Test #640: terraweave_caverns_streaming_test ...............   Passed    0.06 sec
+        Start 641: terraweave_caverns_test
+639/685 Test #641: terraweave_caverns_test .........................   Passed    0.09 sec
+        Start 642: terraweave_caverns_async_rebuild_test
+640/685 Test #642: terraweave_caverns_async_rebuild_test ...........   Passed    0.06 sec
+        Start 643: terraweave_caverns_dirty_queue_test
+641/685 Test #643: terraweave_caverns_dirty_queue_test .............   Passed    0.03 sec
+        Start 644: terraweave_caverns_entrances_test
+642/685 Test #644: terraweave_caverns_entrances_test ...............   Passed    0.11 sec
+        Start 645: terraweave_caverns_lod_policy_test
+643/685 Test #645: terraweave_caverns_lod_policy_test ..............   Passed    0.03 sec
+        Start 646: terraweave_caverns_lod_transition_test
+644/685 Test #646: terraweave_caverns_lod_transition_test ..........   Passed    0.03 sec
+        Start 647: terraweave_caverns_lod_weld_test
+645/685 Test #647: terraweave_caverns_lod_weld_test ................   Passed    0.03 sec
+        Start 648: terraweave_caverns_publication_test
+646/685 Test #648: terraweave_caverns_publication_test .............   Passed    0.03 sec
+        Start 649: terraweave_caverns_raycast_test
+647/685 Test #649: terraweave_caverns_raycast_test .................   Passed    0.03 sec
+        Start 650: terraweave_caverns_seam_gate_test
+648/685 Test #650: terraweave_caverns_seam_gate_test ...............   Passed    0.02 sec
+        Start 651: terraweave_caverns_shard_seam_test
+649/685 Test #651: terraweave_caverns_shard_seam_test ..............   Passed    0.03 sec
+        Start 652: terraweave_caverns_snapshot_workers_test
+650/685 Test #652: terraweave_caverns_snapshot_workers_test ........   Passed    0.07 sec
+        Start 653: aiverse_grpc_tests
+651/685 Test #653: aiverse_grpc_tests ..............................   Passed    1.98 sec
+        Start 654: aiverse_protoc
+652/685 Test #654: aiverse_protoc ..................................   Passed    0.56 sec
+        Start 655: vivid_human_rig
+653/685 Test #655: vivid_human_rig .................................   Passed    0.02 sec
+        Start 656: vivid_metahuman_adapter
+654/685 Test #656: vivid_metahuman_adapter .........................   Passed    0.05 sec
+        Start 657: vivid_metahuman_gpu_limits
+655/685 Test #590: actor_region_residency_test .....................   Passed   30.73 sec
+        Start 658: vivid_human_lod
+656/685 Test #658: vivid_human_lod .................................   Passed    0.03 sec
+        Start 659: vivid_human_hair_fringe
+657/685 Test #659: vivid_human_hair_fringe .........................   Passed    0.07 sec
+        Start 660: vivid_human_import
+658/685 Test #660: vivid_human_import ..............................   Passed    0.02 sec
+        Start 661: vivid_human_figure
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_figure_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_figure_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_figure_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/Release/aiverse_vivid_human_figure_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/Release/aiverse_vivid_human_figure_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_figure_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_figure_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_figure_tests.exe
+659/685 Test #661: vivid_human_figure ..............................***Not Run   0.00 sec
+        Start 662: vivid_human_creator
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_creator_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_creator_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_creator_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/Release/aiverse_vivid_human_creator_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/Release/aiverse_vivid_human_creator_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_creator_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_creator_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/engine/character/vivid/Release/aiverse_vivid_human_creator_tests.exe
+660/685 Test #662: vivid_human_creator .............................***Not Run   0.00 sec
+        Start 663: vivid_human_dna
+661/685 Test #663: vivid_human_dna .................................   Passed    0.03 sec
+        Start 664: vivid_face
+662/685 Test #664: vivid_face ......................................   Passed    0.03 sec
+        Start 665: vivid_sparse_morph
+663/685 Test #665: vivid_sparse_morph ..............................   Passed    0.02 sec
+        Start 666: vivid_shape_binding
+664/685 Test #666: vivid_shape_binding .............................   Passed    0.03 sec
+        Start 667: vivid_gpu_contract
+665/685 Test #667: vivid_gpu_contract ..............................   Passed    0.03 sec
+        Start 668: vivid_motionweave_bridge
+666/685 Test #668: vivid_motionweave_bridge ........................   Passed    0.03 sec
+        Start 669: vivid_human_retirement
+667/685 Test #669: vivid_human_retirement ..........................   Passed    0.03 sec
+        Start 670: vivid_cpu_actor
+668/685 Test #670: vivid_cpu_actor .................................   Passed    0.03 sec
+        Start 671: vivid_actor_retirement
+669/685 Test #671: vivid_actor_retirement ..........................   Passed    0.02 sec
+        Start 672: vivid_vertex_override
+670/685 Test #672: vivid_vertex_override ...........................   Passed    0.02 sec
+        Start 673: vivid_morph_binding
+671/685 Test #673: vivid_morph_binding .............................   Passed    0.03 sec
+        Start 674: fps_animation_actions
+672/685 Test #674: fps_animation_actions ...........................   Passed    0.02 sec
+        Start 675: fps
+673/685 Test #657: vivid_metahuman_gpu_limits ......................   Passed    1.20 sec
+        Start 676: authority_world_persistence
+674/685 Test #676: authority_world_persistence .....................   Passed    0.26 sec
+        Start 677: fps_transport
+675/685 Test #677: fps_transport ...................................   Passed    0.08 sec
+        Start 678: world_operator_jobs
+Could not find executable $BUILD_ROOT/win-main-f71628def/build/engine/actor/Release/aiverse_world_operator_jobs_tests.exe
+Looked in the following places:
+$BUILD_ROOT/win-main-f71628def/build/engine/actor/Release/aiverse_world_operator_jobs_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/engine/actor/Release/aiverse_world_operator_jobs_tests.exe.exe
+$BUILD_ROOT/win-main-f71628def/build/engine/actor/Release/Release/aiverse_world_operator_jobs_tests.exe
+$BUILD_ROOT/win-main-f71628def/build/engine/actor/Release/Release/aiverse_world_operator_jobs_tests.exe.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/engine/actor/Release/aiverse_world_operator_jobs_tests.exe
+Release/$BUILD_ROOT/win-main-f71628def/build/engine/actor/Release/aiverse_world_operator_jobs_tests.exe.exe
+Unable to find executable: $BUILD_ROOT/win-main-f71628def/build/engine/actor/Release/aiverse_world_operator_jobs_tests.exe
+676/685 Test #678: world_operator_jobs .............................***Not Run   0.00 sec
+        Start 679: world_streaming
+677/685 Test #679: world_streaming .................................   Passed    0.07 sec
+        Start 680: world_async
+678/685 Test #675: fps .............................................   Passed    2.41 sec
+        Start 681: voxel_game
+679/685 Test #680: world_async .....................................   Passed    1.80 sec
+        Start 682: voxel_bot_match
+680/685 Test #682: voxel_bot_match .................................   Passed    0.63 sec
+        Start 683: voxel_bot_match_dump
+681/685 Test #683: voxel_bot_match_dump ............................   Passed    0.56 sec
+        Start 684: voxel_bench_refused
+682/685 Test #684: voxel_bench_refused .............................   Passed    0.52 sec
+        Start 685: voxel_server
+683/685 Test #681: voxel_game ......................................   Passed    5.35 sec
+684/685 Test #685: voxel_server ....................................   Passed    5.57 sec
+685/685 Test #575: terraweave_mixed_luma_scene_vulkan ..............   Passed   64.98 sec
+
+94% tests passed, 42 tests failed out of 685
+
+Label Time Summary:
+AGENT_BRIDGE     =   0.06 sec*proc (1 test)
+AI               =   0.23 sec*proc (2 tests)
+AUDIO            =   0.08 sec*proc (2 tests)
+Architecture     =   0.22 sec*proc (5 tests)
+CPU              =  56.95 sec*proc (49 tests)
+Caverns          =   1.71 sec*proc (31 tests)
+ECS              = 100.73 sec*proc (29 tests)
+EDITOR           =   3.97 sec*proc (16 tests)
+GLES             =   0.07 sec*proc (1 test)
+GPU              =  71.94 sec*proc (9 tests)
+Gameplay         =   1.50 sec*proc (1 test)
+HybridTracing    =   1.14 sec*proc (7 tests)
+IMPORT           =   1.99 sec*proc (1 test)
+LENS             =   0.04 sec*proc (1 test)
+LIGHTS           =   0.65 sec*proc (2 tests)
+LIVEPATCH        =   0.19 sec*proc (5 tests)
+Lighting         =  21.19 sec*proc (45 tests)
+LumaWeave        =  66.14 sec*proc (9 tests)
+MACRO            =  57.43 sec*proc (25 tests)
+MARKUP           =   0.15 sec*proc (6 tests)
+MCP              =   0.40 sec*proc (8 tests)
+Material         =  45.39 sec*proc (1 test)
+NEREID           =   0.07 sec*proc (3 tests)
+NETWORK          =   2.60 sec*proc (7 tests)
+PERSISTENCE      =   2.08 sec*proc (14 tests)
+PHYSIS           =   7.64 sec*proc (47 tests)
+Prisma           = 224.71 sec*proc (14 tests)
+RENDER           =   1.58 sec*proc (4 tests)
+RHI              =   3.65 sec*proc (13 tests)
+RT               = 240.63 sec*proc (13 tests)
+Render           = 289.63 sec*proc (20 tests)
+Renderer3D       =  55.76 sec*proc (31 tests)
+RtDeform         =   0.88 sec*proc (2 tests)
+SHADERS          =  98.59 sec*proc (6 tests)
+STRATA           =  64.98 sec*proc (1 test)
+SpectraFX        =   4.41 sec*proc (19 tests)
+TERRAWEAVE       =   1.07 sec*proc (6 tests)
+TEXTURE_GRAPH    =   0.19 sec*proc (5 tests)
+TOOLS            =   2.29 sec*proc (3 tests)
+TerraWeave       =  73.20 sec*proc (51 tests)
+VFX              =   0.08 sec*proc (3 tests)
+VIVID            =   2.01 sec*proc (1 test)
+Vehicles         =  30.89 sec*proc (6 tests)
+Vulkan           =  71.37 sec*proc (5 tests)
+VulkanGPU        =   2.06 sec*proc (1 test)
+WIND             =   0.93 sec*proc (2 tests)
+World            =  33.13 sec*proc (16 tests)
+
+Total Test time (real) = 226.98 sec
+
+The following tests did not run:
+	117 - museum_range_assets (Skipped)
+	630 - markup_opaque_vulkan (Skipped)
+
+The following tests FAILED:
+	 48 - macro_appearance_shaders (Exit code 0xc0000409
+)  CPU MACRO Renderer3D SHADERS
+	181 - aiverse_tests (Not Run)
+	203 - editor_scene_adapter (Not Run)
+	204 - editor_scene_picking (Not Run)
+	205 - editor_scene_gizmo (Not Run)
+	206 - editor_oriented_collider (Not Run)
+	207 - editor_scene_rotation (Not Run)
+	208 - editor_shell_command (Not Run)
+	209 - editor_agent_link (Not Run)
+	210 - editor_lua_inspector_sandbox (Not Run)
+	219 - scenario_timeline_mcp (Failed)
+	220 - time_series_mcp (Failed)
+	221 - selection_targeting_mcp (Failed)
+	222 - terraweave_meadow_mcp (Failed)
+	352 - model_inspector (Not Run)
+	354 - model_inspector_mcp (Failed)
+	355 - modeling_authoring (Not Run)
+	356 - modeling_volume_csg (Failed)
+	357 - surface_proxy (Not Run)
+	431 - vfx_graph_ops (Not Run)                           SpectraFX
+	477 - physis_authoring (Not Run)                        EDITOR PHYSIS
+	478 - physis_nature_preview (Not Run)                   EDITOR PHYSIS VFX
+	479 - physis_mcp (Failed)                               EDITOR MCP PHYSIS
+	485 - physis_field_authoring (Not Run)                  EDITOR PHYSIS
+	488 - terraweave_sparse_editor (Not Run)                EDITOR TERRAWEAVE
+	511 - terraweave_editor (Not Run)
+	519 - lens_ops (Not Run)
+	520 - locomotion_map_mcp (Failed)                       EDITOR
+	521 - studio_animation_preview (Failed)                 EDITOR
+	522 - lens_mcp_stdio (Failed)
+	523 - ai_graph_mcp_stdio (Failed)                       EDITOR MCP
+	524 - native_simulation_checks_mcp (Failed)             MCP
+	525 - idle_numbers_mcp (Failed)                         MCP
+	526 - order_upgrade_mcp (Failed)                        MCP
+	527 - simulation_budget_mcp (Failed)                    MCP World
+	528 - world_persistence_mcp_stdio (Failed)              MCP PERSISTENCE World
+	529 - strata_editor (Not Run)
+	572 - rt_deform_visibility_vulkan (Exit code 0xc0000409
+) GPU Lighting RtDeform Vulkan
+	624 - terraweave_caverns_editor_test (Not Run)          Caverns EDITOR MCP TerraWeave
+	661 - vivid_human_figure (Not Run)
+	662 - vivid_human_creator (Not Run)
+	678 - world_operator_jobs (Not Run)                     EDITOR PERSISTENCE
+Errors while running CTest

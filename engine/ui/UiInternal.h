@@ -2,6 +2,9 @@
 #pragma once
 #include <RmlUi/Core/FontEngineInterface.h>
 #include <RmlUi/Core/RenderInterface.h>
+#if !defined(NDEBUG)
+#include "engine/markup/MarkupUiCoverage.h"
+#endif
 
 #include <functional>
 #include <map>
@@ -27,6 +30,9 @@ public:
     bool setLinear(bool on);
     bool linear() const { return linear_; }
     uint32_t draws() const { return draws_; }   // geometry drawn since beginFrame
+#if !defined(NDEBUG)
+    void setMarkupCoverage(markup::UiCoverage* coverage) noexcept { markupCoverage_=coverage; }
+#endif
     using ImageSource = std::function<bool(const std::string& path, int& w, int& h, std::vector<unsigned char>& rgba)>;
     void setImageSource(ImageSource s) { imageSource_ = std::move(s); }
 
@@ -64,6 +70,9 @@ private:
     gfx::ShaderHandle linShader_;
     gfx::PipelineHandle linPipeline_;
     bool linear_ = false;
+#if !defined(NDEBUG)
+    markup::UiCoverage* markupCoverage_=nullptr; // synchronous render only
+#endif
     uint32_t draws_ = 0;
     std::vector<Geometry> geos_;
     std::vector<uintptr_t> freeGeos_;

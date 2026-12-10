@@ -1,172 +1,169 @@
 {
- "schema": 1,
- "id": "museum-vivid-shading",
- "owner": "motionweave",
- "changed_paths": [
-  "apps/renderbench/VividHumans.h",
-  "docs/features/museum-vivid-shading.json",
-  "docs/handoffs/museum-vivid-shading-2026-11-30.md",
-  "docs/vivid.md",
-  "engine/character/vivid/CMakeLists.txt",
-  "engine/character/vivid/HumanAppearance.h",
-  "engine/character/vivid/HumanHairFringe.h",
-  "engine/character/vivid/HumanIdleFace.h",
-  "engine/character/vivid/HumanMaterials.cpp",
-  "engine/character/vivid/HumanMouth.h",
-  "engine/render/GpuMaterialState.h",
-  "engine/render/LightShaders.h",
-  "engine/render/Model.h",
-  "engine/render/ModelShaders.h",
-  "engine/render/Renderer3DModels.cpp",
-  "skills/editor/aiverse-human-creator/SKILL.md",
-  "tests/vivid/human_appearance.cpp",
-  "tests/vivid/human_hair_fringe.cpp",
-  "tools/renderbench/museum_rooms/range__vivid.py",
-  "tools/vivid-dna-import/bake_materials.cjs"
- ],
- "traits": {
-  "editable": false,
-  "simulation": false,
-  "visible": true,
-  "runtime": true
- },
- "checks": {
-  "implementation": {
-   "status": "not_run",
-   "note": "Hair Marschner R/TRT/TT + Kajiya-Kay diffuse on a key light, card fringes, procedural lashes, eye caustic/veins/dome refraction, skin via the universal subsurface block, mouth occlusion, alive idle face. Built and rendered on Linux (GL llvmpipe, Vulkan lavapipe); Metal NOT run.",
-   "evidence": [
+  "schema": 1,
+  "id": "museum-vivid-shading",
+  "owner": "motionweave",
+  "changed_paths": [
+    "apps/renderbench/VividHumans.h",
+    "docs/features/museum-vivid-shading.json",
     "docs/handoffs/museum-vivid-shading-2026-11-30.md",
-    "docs/evidence/museum-review-20261203/review.json"
-   ]
-  },
-  "architecture": {
-   "status": "pass",
-   "note": "Genre-free: shared model shader (GLSL+MSL), Material::coverageFringe, LightShaders keyLight, VIVID header-only helpers (HumanHairFringe.h, HumanMouth.h, HumanIdleFace.h); skin scattering reuses render::Subsurface (no parallel SSS).",
-   "evidence": [
+    "docs/vivid.md",
+    "engine/character/vivid/CMakeLists.txt",
+    "engine/character/vivid/HumanAppearance.h",
     "engine/character/vivid/HumanHairFringe.h",
-    "engine/character/vivid/HumanMouth.h",
-    "engine/render/ModelShaders.h"
-   ]
-  },
-  "native_api": {
-   "status": "pass",
-   "note": "addHumanHairFringes / syncHumanHairFringes / inspectHumanCardTexture, occludeHumanMouth, HumanIdleFaceSettings microMotion/lidRest/subtle, humanIdleNaturalBlink, appearance keys skin.scatter*, hair.attributeAtlas, lashes.procedural.",
-   "evidence": [
-    "engine/character/vivid/HumanHairFringe.h",
-    "engine/character/vivid/HumanMouth.h",
     "engine/character/vivid/HumanIdleFace.h",
-    "engine/character/vivid/HumanAppearance.h"
-   ]
-  },
-  "skill": {
-   "status": "pass",
-   "note": "aiverse-human-creator documents the new look keys, fringes, mouth occlusion and alive idle.",
-   "evidence": [
-    "skills/editor/aiverse-human-creator/SKILL.md"
-   ]
-  },
-  "mcp": {
-   "status": "pass",
-   "note": "No new tool: the new look keys travel through the existing human_look_schema / human_look_save (appearanceFields).",
-   "evidence": [
-    "engine/character/vivid/HumanAppearance.h"
-   ]
-  },
-  "studio": {
-   "status": "not_applicable",
-   "note": "Look keys appear in the existing Character Creator schema; no new panel.",
-   "evidence": []
-  },
-  "inspector": {
-   "status": "not_applicable",
-   "note": "No entity data.",
-   "evidence": []
-  },
-  "persistence": {
-   "status": "not_applicable",
-   "note": "Look JSON keys only (existing format).",
-   "evidence": []
-  },
-  "graphs": {
-   "status": "not_applicable",
-   "note": "No graph workflow.",
-   "evidence": []
-  },
-  "performance": {
-   "status": "not_run",
-   "note": "Extra per-pixel key-light loop for hair/eye pixels and blended fringe draws; not timed on device.",
-   "evidence": [
-    "docs/handoffs/museum-vivid-shading-2026-11-30.md"
-   ]
-  },
-  "platforms": {
-   "status": "not_run",
-   "note": "Linux GL llvmpipe and Vulkan lavapipe rendered; MSL edited in step but not compiled (no Metal here).",
-   "evidence": [
-    "docs/handoffs/museum-vivid-shading-2026-11-30.md"
-   ]
-  },
-  "dependencies": {
-   "status": "pass",
-   "note": "No new third-party code.",
-   "evidence": [
-    "engine/character/vivid/CMakeLists.txt"
-   ]
-  },
-  "headless": {
-   "status": "not_applicable",
-   "note": "Presentation only.",
-   "evidence": []
-  },
-  "examples": {
-   "status": "pass",
-   "note": "Museum hall 6 recipe (range__vivid.py): mild expressions, alive idle.",
-   "evidence": [
-    "tools/renderbench/museum_rooms/range__vivid.py"
-   ]
-  },
-  "tests": {
-   "status": "not_run",
-   "note": "On macOS arm64, Release: vivid_human_appearance passed in Mac job 52 (5fae97c92); subsurface passed in Mac job 53 (5fae97c92, AIVERSE_VULKAN=ON tree for glslang); vivid_human_hair_fringe passed in Mac job 54 (34131978c, Metal tree). No evidence.py report; Metal rendering of the hair and eyes still not run.",
-   "evidence": [
+    "engine/character/vivid/HumanMaterials.cpp",
+    "engine/character/vivid/HumanMouth.h",
+    "engine/render/GpuMaterialState.h",
+    "engine/render/LightShaders.h",
+    "engine/render/Model.h",
+    "engine/render/ModelShaders.h",
+    "engine/render/Renderer3DModels.cpp",
+    "skills/editor/aiverse-human-creator/SKILL.md",
+    "tests/vivid/human_appearance.cpp",
     "tests/vivid/human_hair_fringe.cpp",
-    "docs/handoffs/museum-vivid-shading-2026-11-30.md",
-    "docs/evidence/roadmap-small-dec05-mac.log.txt"
-   ]
-  },
-  "handoff": {
-   "status": "pass",
-   "note": "Handoff with SHAs, tests run, images, flicker numbers, gaps.",
-   "evidence": [
-    "docs/handoffs/museum-vivid-shading-2026-11-30.md"
-   ]
-  },
-  "documentation": {
-   "status": "pass",
-   "note": "docs/vivid.md stage note, skill.",
-   "evidence": [
-    "docs/vivid.md"
-   ]
-  },
-  "publishing": {
-   "status": "not_run",
-   "note": "Museum web demo / captures are published by the museum integrator after the Mac gate; this branch only has local Linux captures.",
-   "evidence": [
-    "docs/handoffs/museum-vivid-shading-2026-11-30.md"
-   ]
-  }
- },
- "integrations": {
-  "skills": [
-   "aiverse-human-creator"
+    "tools/renderbench/museum_rooms/range__vivid.py",
+    "tools/vivid-dna-import/bake_materials.cjs"
   ],
-  "mcp_tools": [
-   "human_look_schema"
-  ],
-  "studio_panels": [],
-  "studio_methods": []
- },
- "test_reports": [
-  "docs/evidence/museum-review-20261203/materials-test.json"
- ]
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Metal now run (recorded on 7f6090721, Apple M3 Ultra): VIVID Metal CTest 7/7 (vivid_metal_gpu, vivid_metal_rhi, vivid_metal_sculpt_id, vivid_human_hair_fringe, vivid_human_appearance, vivid_metahuman_adapter, vivid_metahuman_gpu_limits) and renderbench stills of procedural busts and a figure (hair cards, fringes, eyes, SUBSURFACE skin) with no Metal pipeline errors. Linux GL/Vulkan renders in the handoff.",
+      "evidence": [
+        "docs/evidence/mac-accept-vivid-metal-7f6090721.json",
+        "docs/handoffs/museum-vivid-shading-2026-11-30.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Genre-free: shared model shader (GLSL+MSL), Material::coverageFringe, LightShaders keyLight, VIVID header-only helpers (HumanHairFringe.h, HumanMouth.h, HumanIdleFace.h); skin scattering reuses render::Subsurface (no parallel SSS).",
+      "evidence": [
+        "engine/character/vivid/HumanHairFringe.h",
+        "engine/character/vivid/HumanMouth.h",
+        "engine/render/ModelShaders.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "addHumanHairFringes / syncHumanHairFringes / inspectHumanCardTexture, occludeHumanMouth, HumanIdleFaceSettings microMotion/lidRest/subtle, humanIdleNaturalBlink, appearance keys skin.scatter*, hair.attributeAtlas, lashes.procedural.",
+      "evidence": [
+        "engine/character/vivid/HumanHairFringe.h",
+        "engine/character/vivid/HumanMouth.h",
+        "engine/character/vivid/HumanIdleFace.h",
+        "engine/character/vivid/HumanAppearance.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-human-creator documents the new look keys, fringes, mouth occlusion and alive idle.",
+      "evidence": [
+        "skills/editor/aiverse-human-creator/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "No new tool: the new look keys travel through the existing human_look_schema / human_look_save (appearanceFields).",
+      "evidence": [
+        "engine/character/vivid/HumanAppearance.h"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "Look keys appear in the existing Character Creator schema; no new panel.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No entity data.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Look JSON keys only (existing format).",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph workflow.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Only whole-frame GPU medians of the test scene on M3 Ultra at 1600x900 (group 2.28 ms, face 1.30, eyes 1.63, hair 1.47 ms); no per-feature hair/eye cost and no mobile numbers.",
+      "evidence": [
+        "docs/evidence/mac-accept-vivid-metal-b578548a7.json"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Linux GL llvmpipe and Vulkan lavapipe (handoff); macOS Metal M3 Ultra (MSL of hair / eye / fringe / skin compiled, 4 stills). Not run: Android, web, Windows.",
+      "evidence": [
+        "docs/evidence/mac-accept-vivid-metal-7f6090721.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party code.",
+      "evidence": [
+        "engine/character/vivid/CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Presentation only.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Museum hall 6 recipe (range__vivid.py): mild expressions, alive idle.",
+      "evidence": [
+        "tools/renderbench/museum_rooms/range__vivid.py"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Recorded Mac report: VIVID Metal CTest 7/7 and four renderbench stills complete, no pipeline errors.",
+      "evidence": [
+        "docs/evidence/mac-accept-vivid-metal-7f6090721.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Handoff with SHAs, tests run, images, flicker numbers, gaps.",
+      "evidence": [
+        "docs/handoffs/museum-vivid-shading-2026-11-30.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/vivid.md stage note, skill.",
+      "evidence": [
+        "docs/vivid.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Metal stills of a test scene exist (procedural humans, no MetaHuman packages on the build volume); the museum hall 6 stills with MetaHumans are still pending.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-human-creator"
+    ],
+    "mcp_tools": [
+      "human_look_schema"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/museum-review-20261203/materials-test.json",
+    "docs/evidence/mac-accept-vivid-metal-7f6090721.json"
+  ]
 }

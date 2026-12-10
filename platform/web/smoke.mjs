@@ -3,7 +3,8 @@
 // page/console errors, a missing WebGL2 context, or a blank frame.
 //
 //   npm install --no-save playwright && npx playwright install chromium
-//   node platform/web/smoke.mjs <build dir with index.html> [out dir] [seconds]
+//   node platform/web/smoke.mjs <build dir with index.html> [out dir] [seconds] [query]
+// AIVERSE_SMOKE_REQUIRE_MATCH=1 requires the engine's first-map-frame log.
 import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -12,6 +13,8 @@ import path from 'node:path';
 const root = path.resolve(process.argv[2] ?? 'build/web');
 const outDir = path.resolve(process.argv[3] ?? 'web-smoke');
 const seconds = Number(process.argv[4] ?? 20);
+const query = process.argv[5] ?? 'map=0&spectate';
+const requireMatch = process.env.AIVERSE_SMOKE_REQUIRE_MATCH === '1';
 fs.mkdirSync(outDir, { recursive: true });
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.data': 'application/octet-stream' };
@@ -22,7 +25,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/index.html?map=0&spectate`;
+const url = `http://127.0.0.1:${server.address().port}/index.html?${query}`;
 
 const errors = [];
 const log = [];
@@ -32,6 +35,22 @@ const browser = await chromium.launch({
 let failed = false;
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 760 } });
+  if (process.env.AIVERSE_SMOKE_NO_PARALLEL_SHADER_COMPILE === '1') {
+    // Exercise the non-KHR route even when SwiftShader supports it.
+    await page.addInitScript(() => {
+      const proto = WebGL2RenderingContext.prototype;
+      const supported = proto.getSupportedExtensions;
+      const extension = proto.getExtension;
+      const isParallel = (name) => String(name).toLowerCase().includes('parallel_shader_compile');
+      proto.getSupportedExtensions = function () {
+        const list = supported.call(this);
+        return list && list.filter((name) => !isParallel(name));
+      };
+      proto.getExtension = function (name) {
+        return isParallel(name) ? null : extension.call(this, name);
+      };
+    });
+  }
   page.on('console', (m) => { log.push(`[${m.type()}] ${m.text()}`); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
@@ -39,6 +58,30 @@ try {
   await page.goto(url);
   // Loading is done when the shell hides its status line (content preloaded, runtime started).
   await page.waitForFunction(() => getComputedStyle(document.getElementById('status')).display === 'none', null, { timeout: 60000 });
+  // This route deliberately finishes warmup before starting gameplay.
+  // A splash screenshot alone must not count as a successful smoke.
+  if (process.env.AIVERSE_SMOKE_NO_PARALLEL_SHADER_COMPILE === '1') {
+    await page.waitForFunction(() => {
+      // The C++ shell publishes this through the browser console; see
+      // the Node-side log check below after each browser event-loop turn.
+      return !!document.querySelector('canvas');
+    }, null, { timeout: 60000 });
+    const limit = Date.now() + 180000;
+    while (!log.some((line) => line.includes('[loading] map assets ready')) && Date.now() < limit)
+      await page.waitForTimeout(250);
+    if (!log.some((line) => line.includes('[loading] map assets ready')))
+      throw new Error('non-KHR map loading did not finish');
+  }
+  if (requireMatch) {
+    // A nonblank menu or an error screen does not prove that the match started.
+    const marker = /\[loading\].*first map frame/i;
+    const deadline = Date.now() + 180000;
+    while (!log.some(line => marker.test(line))) {
+      if (errors.length) throw new Error('client reported errors before first map frame');
+      if (Date.now() >= deadline) throw new Error('no first map frame log');
+      await page.waitForTimeout(250);
+    }
+  }
   await page.waitForTimeout(seconds * 1000);
 
   const shot = path.join(outDir, 'web.png');

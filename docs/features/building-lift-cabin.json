@@ -46,7 +46,7 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "Preserves the platform-only builder and adds a cabin mesh builder.",
+      "note": "Preserves the platform-only builder and adds a cabin mesh builder. Existing liftDoorVisualOpen now delegates to the shared identical phase-fraction helper; current BIM branch native regression pending.",
       "evidence": [
         "engine/buildings/BuildingLiftPlatformModel.h"
       ]

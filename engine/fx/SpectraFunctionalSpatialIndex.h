@@ -1,6 +1,7 @@
 // Conservative packed-part broad phase, evaluated AFTER shared transport.
 #pragma once
 #include "SpectraFunctionalGpuData.h"
+#include "../spatial/FloatCellRange.h"
 #include <limits>
 namespace aiverse::spectra::functional {
 inline constexpr unsigned kSpatialAxis=4,kSpatialCells=64,kSpatialRows=66,kSpatialMinParts=24;
@@ -34,14 +35,12 @@ inline bool buildSpatialIndex(const GpuProgram& p,SpatialIndex& out){
     }
     grid.span=hi-grid.lo;
     if(!volume::bounded(grid.span,4e7f)||grid.span.x<=0||grid.span.y<=0||grid.span.z<=0){out=grid;return false;}
-    const float l[]={grid.lo.x,grid.lo.y,grid.lo.z},s[]={grid.span.x,grid.span.y,grid.span.z};
+    const std::array<double,3> l{grid.lo.x,grid.lo.y,grid.lo.z},s{grid.span.x,grid.span.y,grid.span.z};
     for(unsigned i=0;i<p.count;++i){
-        const float a[]={lower[i].x,lower[i].y,lower[i].z},b[]={upper[i].x,upper[i].y,upper[i].z};
-        unsigned first[3],last[3];
-        for(unsigned k=0;k<3;++k){
-            const double x=(double(a[k])-l[k])/s[k]*4.0,y=(double(b[k])-l[k])/s[k]*4.0;
-            first[k]=unsigned(std::clamp(std::floor(x-.0001),0.,3.));
-            last[k]=unsigned(std::clamp(std::floor(y+.0001),0.,3.));
+        const std::array<double,3> a{lower[i].x,lower[i].y,lower[i].z},b{upper[i].x,upper[i].y,upper[i].z};
+        std::array<unsigned,3> first{},last{};
+        if(!aiverse::spatial::clampedNormalizedFloatCellRange(a,b,l,s,kSpatialAxis,.0001,first,last)){
+            out=SpatialIndex{};return false;
         }
         for(unsigned z=first[2];z<=last[2];++z)for(unsigned y=first[1];y<=last[1];++y)for(unsigned x=first[0];x<=last[0];++x)
             grid.cells[spatialCell(x,y,z)]|=uint64_t(1)<<i;

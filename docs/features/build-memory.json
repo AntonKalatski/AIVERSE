@@ -15,11 +15,15 @@
     "apps/client/ClientUi.cpp",
     "apps/client/GameClient.cpp",
     "apps/client/GameClient.h",
+    "apps/client/GameClientInput.cpp",
+    "apps/client/GameClientLivePatch.cpp",
+    "apps/client/GameClientMatch.cpp",
     "apps/client/GameClientMembers.h",
     "apps/client/Lobby.cpp",
     "apps/client/Minimap.cpp",
     "apps/client/MinimapPlanet.cpp",
     "apps/editor/Editor.h",
+    "docs/agent-handoffs/build-memory-2.md",
     "engine/core/Indirect.h",
     "engine/render/graph/TextureGraphGpuOwner.h",
     "engine/render/graph/TextureGraphResidentOptions.h",
@@ -34,8 +38,28 @@
     "engine/view/game/GameViewParts.h",
     "engine/view/game/GameViewTypes.h",
     "run-tests.sh",
+    "tests/UnitTests.h",
+    "tests/UnitTestsAtlas.h",
+    "tests/UnitTestsAudio.h",
+    "tests/UnitTestsFiles.h",
+    "tests/UnitTestsFx.h",
+    "tests/UnitTestsMech.h",
+    "tests/UnitTestsModels.h",
+    "tests/UnitTestsRaid.h",
+    "tests/UnitTestsRender.h",
+    "tests/UnitTestsRules.h",
     "tests/render/client_hybrid_ao_frame.cpp",
     "tests/tests.cpp",
+    "tests/tests_content.cpp",
+    "tests/tests_editor.cpp",
+    "tests/tests_gameplay_kits.cpp",
+    "tests/tests_mech.inc",
+    "tests/tests_model_formats.cpp",
+    "tests/tests_modes.inc",
+    "tests/tests_raid.inc",
+    "tests/tests_script_commands.cpp",
+    "tests/tests_view.cpp",
+    "tests/tests_world.cpp",
     "tools/buildmem/header_cost.py",
     "tools/buildmem/tu_memory.py"
   ],
@@ -48,9 +72,10 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Indirect<T> members + forward declarations in GameClient.h / GameView.h, tools/buildmem, AIVERSE_DEBUG_INFO; clang -fsyntax-only of all affected units (Linux, Debug/NDEBUG/NO_FX).",
+      "note": "Indirect<T> members + forward declarations in GameClient.h / GameView.h, tools/buildmem, AIVERSE_DEBUG_INFO; clang -fsyntax-only of all affected units (Linux, Debug/NDEBUG/NO_FX). Stage 2: GameClient.cpp in 4 units, aiverse_tests in 8 ordered parts; syntax-only checks of every new unit.",
       "evidence": [
-        "docs/agent-handoffs/build-memory-initial.md"
+        "docs/agent-handoffs/build-memory-initial.md",
+        "docs/agent-handoffs/build-memory-2.md"
       ]
     },
     "architecture": {
@@ -128,7 +153,7 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "Mac ./run-tests.sh --quick on the branch (job 55) pending at squash time; merged-tree Mac quick gate required.",
+      "note": "Stage 2: Mac job 95 (per-unit before/after, aiverse_tests order/results, run-tests --quick) queued; merged-tree Mac quick gate by the integrator.",
       "evidence": []
     },
     "handoff": {

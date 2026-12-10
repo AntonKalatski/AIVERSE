@@ -63,6 +63,11 @@ public:
     GiGpuSmallScene& operator=(const GiGpuSmallScene&) = delete;
 
     bool initialize(gfx::Device& device, size_t probeCount) {
+#if defined(__EMSCRIPTEN__)
+        shutdown();
+        (void)device;(void)probeCount;
+        return false; // Preserve the existing CPU GI fallback.
+#else
         shutdown();
         // GLES3/WebGL2 have no compute guarantee; they use GiDynamicRuntime's
         // bounded CPU tracer and standard RGBA32F texture update path.
@@ -95,6 +100,7 @@ public:
         }
         triCapacity_=nodeCapacity_=1; // one dummy element for empty scene
         return true;
+#endif
     }
 
     void shutdown() {

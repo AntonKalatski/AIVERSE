@@ -89,6 +89,20 @@ else()
     endif()
 endif()
 if(TARGET aiverse_studio)
+    option(AIVERSE_STUDIO_MARKUP_LOCAL_OBJECT "Native-confirmed local MARKUP Object transaction (Debug only)" ON)
+    if(AIVERSE_STUDIO_MARKUP_LOCAL_OBJECT)
+        target_compile_definitions(aiverse_studio PRIVATE AIVERSE_STUDIO_MARKUP_LOCAL_OBJECT=1)
+    endif()
+    find_package(Git QUIET)
+    set(markup_identity_header "${CMAKE_CURRENT_BINARY_DIR}/StudioMarkupBuildIdentity.generated.h")
+    add_custom_target(aiverse_studio_markup_identity
+        COMMAND "${CMAKE_COMMAND}" "-DGIT_EXECUTABLE=${GIT_EXECUTABLE}"
+            "-DSOURCE_ROOT=${PROJECT_SOURCE_DIR}" "-DOUTPUT_HEADER=${markup_identity_header}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/StudioMarkupBuildIdentity.cmake"
+        BYPRODUCTS "${markup_identity_header}"
+        VERBATIM)
+    add_dependencies(aiverse_studio aiverse_studio_markup_identity)
+    target_include_directories(aiverse_studio PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
     if(TARGET aiversebuild)
         add_custom_target(aiverse_studio_build_tool
             COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:aiverse_studio>"
@@ -430,6 +444,21 @@ if(AIVERSE_BUILD_TESTS AND APPLE)
     target_include_directories(aiverse_studio_preview_input_tests PRIVATE "${PROJECT_SOURCE_DIR}")
     add_test(NAME studio_preview_input COMMAND aiverse_studio_preview_input_tests)
     set_tests_properties(studio_preview_input PROPERTIES LABELS "EDITOR;INPUT")
+    add_executable(aiverse_studio_panel_input_tests tests/StudioPanelInputTests.cpp
+        "${PROJECT_SOURCE_DIR}/engine/data/Json.cpp" "${PROJECT_SOURCE_DIR}/engine/core/Fixed.cpp")
+    target_include_directories(aiverse_studio_panel_input_tests PRIVATE "${PROJECT_SOURCE_DIR}")
+    # StudioPanelInputOwners::closeSender/cancelAll call the speech backend.
+    # Link the same implementation as Studio; this fixture does not start
+    # microphone recognition or require a permission prompt.
+    if(APPLE)
+        target_sources(aiverse_studio_panel_input_tests PRIVATE ../editor/EditorSpeech_mac.mm)
+        target_link_libraries(aiverse_studio_panel_input_tests PRIVATE
+            "-framework Foundation" "-framework AVFoundation" "-framework Speech")
+    else()
+        target_sources(aiverse_studio_panel_input_tests PRIVATE ../editor/EditorSpeech.cpp)
+    endif()
+    add_test(NAME studio_panel_input COMMAND aiverse_studio_panel_input_tests)
+    set_tests_properties(studio_panel_input PROPERTIES LABELS "EDITOR;INPUT")
     add_executable(aiverse_studio_preview_sessions_tests tests/StudioPreviewSessionsTests.cpp)
     target_include_directories(aiverse_studio_preview_sessions_tests PRIVATE "${PROJECT_SOURCE_DIR}")
     add_test(NAME studio_preview_sessions COMMAND aiverse_studio_preview_sessions_tests)

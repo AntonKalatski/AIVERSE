@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "id": "mingw-find-root-path",
+  "owner": "build",
+  "changed_paths": [
+    "platform/cmake/mingw-w64.cmake"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The MinGW toolchain file sets CMAKE_FIND_ROOT_PATH to the MinGW sysroot next to the compiler, so the ONLY find modes no longer fall back to the host /usr/include and /usr/lib. Before, find_package(SQLite3) for aiversemcp found the host Linux SQLite and its -isystem /usr/include broke the MinGW compile.",
+      "evidence": [
+        "docs/agent-handoffs/mingw-find-root-path-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Toolchain file only; a CMAKE_FIND_ROOT_PATH given by the caller is kept.",
+      "evidence": [
+        "docs/agent-handoffs/mingw-find-root-path-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API change.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured: build configuration only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "MinGW fork CI (Ubuntu mingw-w64): builds, aiverse_tests passes under Wine. Homebrew mingw-w64 on macOS: not run. Other platforms do not use this file.",
+      "evidence": [
+        "docs/agent-handoffs/mingw-find-root-path-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/mingw-find-root-path-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No new test: the MinGW build is the check. Results in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/mingw-find-root-path-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/mingw-find-root-path-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment in the toolchain file states why the root path is set.",
+      "evidence": [
+        "docs/agent-handoffs/mingw-find-root-path-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

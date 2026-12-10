@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "id": "macro-slab-shader-scope",
+  "owner": "render",
+  "changed_paths": [
+    "engine/render/MacroSlabTransmissionShaders.h"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "injectSlabTransmissionShaders declares macroSlab* values before the lit/unlit split of the model fragment shader, copies V, L, H, ndl, D, vis, sun, sh, env, AB, giOcc and ds into them at the end of the lit block, and the slab block after the tone step reads the copies. It runs only when macroSlabLit is set, so unlit sub-materials get no slab effect. GLSL and MSL get the same change.",
+      "evidence": [
+        "docs/agent-handoffs/macro-slab-shader-scope-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The change stays inside the slab injection. The base model shader and the other MACRO injections are not changed.",
+      "evidence": [
+        "docs/agent-handoffs/macro-slab-shader-scope-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change; injectSlabTransmissionShaders keeps its signature.",
+      "evidence": [
+        "docs/agent-handoffs/macro-slab-shader-scope-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured. The slab shader does the same work as before; it adds twelve copies per lit fragment of a slab material.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Built and tested with Windows MSVC (GLSL through glslang). Both tests also pass in fork CI on Linux x64 gcc. The MSL source was not compiled: macOS/Metal and a runtime render of a slab material were not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/macro-slab-shader-scope-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "tests/render/macro_appearance_shaders.cpp compiles the injected slab GLSL with glslang. aiverse_macro_appearance_shaders_tests and aiverse_macro_analytic_tests passed (exit 0) with Windows MSVC Release and in fork CI on Linux x64 gcc; see the handoff. macOS was not run. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/macro-slab-shader-scope-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/macro-slab-shader-scope-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment in MacroSlabTransmissionShaders.h states why the lit values are copied.",
+      "evidence": [
+        "docs/agent-handoffs/macro-slab-shader-scope-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

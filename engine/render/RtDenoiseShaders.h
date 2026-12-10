@@ -40,6 +40,13 @@ struct Uniforms {
 };
 static_assert(sizeof(Uniforms) == 304, "denoiser uniforms are std140 304 bytes");
 
+#if defined(__EMSCRIPTEN__)
+inline const char* kDnBlock = "";
+inline const char* kDnHelpers = "";
+inline const char* kDnTemporal = "";
+inline const char* kDnAtrous = "";
+inline const char* kDnUpsample = "";
+#else
 inline const char* kDnBlock = R"(
 struct DnU {
     mat4 invViewProj; mat4 prevViewProj; mat4 prevInvViewProj;
@@ -351,8 +358,14 @@ inline const char* kDnUpsample = R"(
     STORE(0, p, o);
 )";
 
+#endif
+
 struct KernelIo { int inputs = 0, outputs = 0, depthInput = -1; };
 
+#if defined(__EMSCRIPTEN__)
+inline std::string dnGlsl(const char*, KernelIo) { return {}; }
+inline std::string dnMsl(const char*, KernelIo) { return {}; }
+#else
 inline std::string dnGlsl(const char* body, KernelIo io) {
     std::string s = "layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;\n";
     for (int k = 0; k < io.outputs; ++k)
@@ -391,6 +404,8 @@ inline std::string dnMsl(const char* body, KernelIo io) {
     s += "}\n";
     return s;
 }
+
+#endif
 
 constexpr KernelIo kTemporalIo{6, 4, -1}, kAtrousIo{4, 2, -1}, kUpsampleIo{4, 1, 2};
 

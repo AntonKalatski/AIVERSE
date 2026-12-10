@@ -567,8 +567,10 @@ bool GameView::init(gfx::Device& dev, const Rules& rules, FileReader reader) {
         // overlays: built-ins + rules "overlays" + game.json "overlays" (by id)
         overlays_->initPrepared(rules,std::move(incomingOverlaySet),contentBase_);
         overlays_->initGpu(dev);
-        // Prepare BOTH GPU kits before replacing the live map views. The
-        // old road and shore instances remain drawable if either kit fails.
+        // Initialise BOTH views before replacing the live map views. The
+        // old road and shore instances remain drawable if either init fails.
+        // Their kit textures are made later, on the first build of a road,
+        // ghost or shore (RoadView / GameShoreView ensureKit).
         auto nextRoad=std::make_unique<roads::RoadView>();
         auto nextShore=std::make_unique<GameShoreView>();
         nextRoad->inheritRuntimeStateForReload(*roads_);

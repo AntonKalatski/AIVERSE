@@ -1,0 +1,19 @@
+{
+  "sha": "398bef0c67f2bdd6fe2b20da04a9d228aa79c25c",
+  "argv": [
+    "c++",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-I.",
+    "tests/markup/markup_studio_capture.cpp",
+    "-o",
+    "capture_debug",
+    "&&",
+    "./capture_debug"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup/stage12a-studio-capture.log",
+  "sha256": "d965a74988693e841dbd4370e1d4fa6ed24fcbe384664528dcd596f58712bab3"
+}

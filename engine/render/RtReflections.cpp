@@ -96,6 +96,9 @@ bool RtReflectionPass::init(gfx::Device& dev, uint32_t textureCapacity) {
     dev_ = &dev;
     capacity_ = textureCapacity;
     const auto fail = [&](std::string why) { error_ = std::move(why); failed_ = true; return false; };
+#if defined(__EMSCRIPTEN__)
+    return fail("hardware ray queries unavailable in WebGL2");
+#else
     if (!dev.info().rayTracing) return fail("device has no ray tracing");
     if (!dev.supportsCompute()) return fail("device has no compute");
     const gfx::TextureTableCaps caps = dev.textureTableCaps();
@@ -130,6 +133,7 @@ bool RtReflectionPass::init(gfx::Device& dev, uint32_t textureCapacity) {
     }
     error_.clear();
     return true;
+#endif
 }
 
 void RtReflectionPass::shutdown() {

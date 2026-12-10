@@ -1,0 +1,12 @@
+MARKUP Stage 12I-C10E — operator-reported carry-over regression acceptance
+Source: operator-provided terminal output.
+Checkout: c443035769fe436631342cf07045c63784d9db16.
+Command: python3 -B -m unittest discover -s tests/agent_bridge -p 'test_*.py'
+Observed: generated native module carry-over returned status carried_over, build build-7, build_exit 0.
+Git LF/CRLF warnings were nonfatal. Negative Lua policy fixture messages were expected.
+Ran 40 tests in 13.355s
+OK
+No raw local paths or temporary project identifiers retained.
+Prior runner at 02ad81fb: operator reported Bridge-enabled standalone Debug compile, Workspace MCP 2/2 (1.75 s), Agent Bridge scoped stdio PASS. It reached these steps before the then-failing Python suite.
+Git comparison 02ad81fb..c4430357 confirms changes limited to carry_over.py, test_native_module.py and feature records.
+No new full C++ build or interactive/device acceptance on c4430357 inferred.

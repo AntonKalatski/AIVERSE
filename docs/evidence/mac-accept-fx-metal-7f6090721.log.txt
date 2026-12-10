@@ -1,0 +1,95 @@
+== source 7f609072135e4efeff57e67635b7199a920bbc61
+=== CTest: SpectraFX Metal / CPU-GPU parity / functional volumes, PHYSIS presentation and cues
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/mac-acceptance/build
+Test project $BUILD_VOLUME/AIVERSE-builds/mac-acceptance/build
+      Start 409: spectrafx_contract
+ 1/14 Test #409: spectrafx_contract .................   Passed    0.17 sec
+      Start 410: spectrafx_functional_volume
+ 2/14 Test #410: spectrafx_functional_volume ........   Passed    1.01 sec
+      Start 411: spectrafx_metal_gpu
+ 3/14 Test #411: spectrafx_metal_gpu ................   Passed    0.28 sec
+      Start 412: spectrafx_metal_billboard
+ 4/14 Test #412: spectrafx_metal_billboard ..........   Passed    0.14 sec
+      Start 415: spectrafx_metal_rhi
+ 5/14 Test #415: spectrafx_metal_rhi ................   Passed    1.32 sec
+      Start 418: spectrafx_metal_scene
+ 6/14 Test #418: spectrafx_metal_scene ..............   Passed    0.49 sec
+      Start 419: spectrafx_metal_allocator
+ 7/14 Test #419: spectrafx_metal_allocator ..........   Passed    3.16 sec
+      Start 420: spectrafx_metal_volumetric_scene
+ 8/14 Test #420: spectrafx_metal_volumetric_scene ...   Passed    0.28 sec
+      Start 423: spectrafx_entity_effects
+ 9/14 Test #423: spectrafx_entity_effects ...........   Passed    0.21 sec
+      Start 424: spectrafx_cpu_gpu_parity
+10/14 Test #424: spectrafx_cpu_gpu_parity ...........   Passed   20.59 sec
+      Start 461: physis_nature_stress
+11/14 Test #461: physis_nature_stress ...............   Passed    0.18 sec
+      Start 469: physis_nature_presentation
+12/14 Test #469: physis_nature_presentation .........   Passed    0.19 sec
+      Start 472: physis_nature_runtime
+13/14 Test #472: physis_nature_runtime ..............   Passed    0.16 sec
+      Start 475: physis_nature_cues
+14/14 Test #475: physis_nature_cues .................   Passed    0.17 sec
+
+100% tests passed, 0 tests failed out of 14
+
+Label Time Summary:
+AUDIO          =   0.17 sec*proc (1 test)
+ECS            =   0.18 sec*proc (1 test)
+MetalGPU       =  26.25 sec*proc (7 tests)
+NEREID         =   0.16 sec*proc (1 test)
+PHYSIS         =   0.70 sec*proc (4 tests)
+RHI            =  25.56 sec*proc (4 tests)
+Renderer3D     =   0.49 sec*proc (1 test)
+SpectraFX      =  27.65 sec*proc (10 tests)
+TERRAWEAVE     =   0.33 sec*proc (2 tests)
+VFX            =   0.17 sec*proc (1 test)
+Volumetrics    =   0.28 sec*proc (1 test)
+
+Total Test time (real) =  28.38 sec
+=== PHYSIS wildfire frames in the game client (Metal): map with enableDisasters + ignitions
+fire map written
+-- fire far exit 0; 3 debug lines; last: [physis] tick 299 flames 0 smoke 0 voices 0 wind 0.0,-0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[physis] nature presentation on
+FAIL fire far (exit 0, flames 0)
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[physis] nature presentation on
+[render] slow frame: 1744.0 ms CPU in render/resolve: shadow.sun 80.3 | main.opaqueMeshes 516.2 | main.gbufferModels 1119.8 | main.overlays 27.1
+[physis] tick 259 flames 0 smoke 0 voices 0 wind -0.0,0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[physis] tick 279 flames 0 smoke 0 voices 0 wind -0.0,0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[physis] tick 299 flames 0 smoke 0 voices 0 wind 0.0,-0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[metal-assets] libraries=0 sourceMisses=31 pipelines=69 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+[ui info] Loading Lua plugin using the provided Lua state.
+[streaming] initial=1 background=0 radius=47.7 focus=14.0,13.0
+[loading] map=maps/fire.json types=1/1
+[loading] map assets ready in 347.6 ms (1 types)
+[loading] first map frame in 2989.4 ms
+-- fire near exit 0; 3 debug lines; last: [physis] tick 299 flames 0 smoke 0 voices 0 wind 0.0,-0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[physis] nature presentation on
+FAIL fire near (exit 0, flames 0)
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[physis] nature presentation on
+[physis] tick 259 flames 0 smoke 0 voices 0 wind -0.0,0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[physis] tick 279 flames 0 smoke 0 voices 0 wind -0.0,0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[physis] tick 299 flames 0 smoke 0 voices 0 wind 0.0,-0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[metal-assets] libraries=0 sourceMisses=31 pipelines=69 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+[ui info] Loading Lua plugin using the provided Lua state.
+[streaming] initial=1 background=0 radius=355.4 focus=12.0,12.0
+[loading] map=maps/fire.json types=1/1
+[loading] map assets ready in 253.7 ms (1 types)
+[loading] first map frame in 622.9 ms
+-- fire late exit 0; 3 debug lines; last: [physis] tick 859 flames 0 smoke 0 voices 0 wind -0.0,-0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[physis] nature presentation on
+FAIL fire late (exit 0, flames 0)
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+[physis] nature presentation on
+[physis] tick 819 flames 0 smoke 0 voices 0 wind -0.0,-0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[physis] tick 839 flames 0 smoke 0 voices 0 wind -0.0,-0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[physis] tick 859 flames 0 smoke 0 voices 0 wind -0.0,-0.0 tornadoes 0 debris 0 fire 0 (0.00) spray 0 (0.00) embers 0 scars 0
+[metal-assets] libraries=0 sourceMisses=31 pipelines=69 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+[ui info] Loading Lua plugin using the provided Lua state.
+[streaming] initial=1 background=0 radius=47.7 focus=14.0,13.0
+[loading] map=maps/fire.json types=1/1
+[loading] map assets ready in 253.1 ms (1 types)
+[loading] first map frame in 635.8 ms
+FX-RESULT rc=1

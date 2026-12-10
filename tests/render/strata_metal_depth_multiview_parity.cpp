@@ -3,6 +3,7 @@
 // Never enables a production Strata draw route or a second geometry pool.
 #include "engine/render/Renderer3D.h"
 #include "engine/render/StrataRenderRouting.h"
+#include "engine/render/StrataGpuCulling.h"
 #include "engine/render/GlobalGeometryPool.h"
 #include "engine/platform/Platform.h"
 
@@ -372,7 +373,30 @@ struct Fixture {
         cam.distance=view==0?5.f:6.f;
         cam.pitch=view==0?.2f:.55f;
         cam.yaw=view==0?0.f:.7f;
+        strata::GpuPassConfig diagnostic{};
+        if(renderer.strataSpatialDiagnosticPass(d,GpuIndexedPass::MainOpaque,1.f,64,diagnostic)){
+            fail("stale diagnostic view accepted before beginScene");return;
+        }
         renderer.beginScene(cam,kWidth,kHeight);
+        strata::GpuPassConfig sunDiagnostic{};
+        if(!renderer.strataSpatialDiagnosticPass(d,GpuIndexedPass::MainOpaque,1.f,64,diagnostic)||
+           !renderer.strataSpatialDiagnosticPass(d,GpuIndexedPass::SunShadow,2.f,64,sunDiagnostic)||
+           diagnostic.width!=kWidth||diagnostic.height!=kHeight||
+           diagnostic.maxOutputClusters!=64||diagnostic.errorThresholdPixels!=1.f||
+           sunDiagnostic.errorThresholdPixels!=2.f||
+           diagnostic.clipDepthZeroToOne!=d.info().clipDepthZeroToOne||
+           std::memcmp(diagnostic.viewProjection.m,renderer.viewProj().m,sizeof(diagnostic.viewProjection.m))||
+           std::memcmp(sunDiagnostic.viewProjection.m,renderer.lightViewProj().m,sizeof(sunDiagnostic.viewProjection.m))){
+            fail("diagnostic main/sun view contract mismatch");return;
+        }
+        const auto unchanged=diagnostic;
+        if(renderer.strataSpatialDiagnosticPass(d,GpuIndexedPass::SpotShadow,1.f,64,diagnostic)||
+           renderer.strataSpatialDiagnosticPass(d,GpuIndexedPass::PlanarReflection,1.f,64,diagnostic)||
+           renderer.strataSpatialDiagnosticPass(d,GpuIndexedPass::MainOpaque,1.f,2049,diagnostic)||
+           diagnostic.maxOutputClusters!=unchanged.maxOutputClusters||
+           std::memcmp(diagnostic.viewProjection.m,unchanged.viewProjection.m,sizeof(diagnostic.viewProjection.m))){
+            fail("invalid diagnostic view did not refuse/preserve output");return;
+        }
         renderer.drawMesh(floor,{}, {.6f,.6f,.6f,1.f});
         const Model* drawn=mode==Mode::Legacy?&source:
                            mode==Mode::Fine?&fine:

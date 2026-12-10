@@ -1,0 +1,13 @@
+# H15c.2g — optional static box registration lease
+
+Base c83a4d7f83dbf761f3d7e3129d162c281b634fc3; plan fe1b2cd5e0962f625de8d4764577802970bc44ed; implementation 65eaaf6f8b64509528341bd188688c3195965304. Adds engine/physics/StaticBoxBatch.h and StaticBoxScene.h, optional host adapter to the existing Scene and Box3D, one static body per box. No new world or solver. Y-up metres, identity rotation only, nonzero host owner token, 4096-box budget, disjoint source interiors, preflight capacity and <=1mm float face-conversion tolerance. Deterministic sorted descriptions, rollback of previously returned handles on refusal, reverse-order detach, no copy/move. Lease is a transient resource; the Scene must outlive it and host owns structural barriers and ECS-token resolution. No ECS system, persistence integration, native compound shape, planetary transform, IFC inventory completeness or Hospital runtime/export change. O(n^2) cold overlap check; no performance measurement. Native contact seam behaviour and teardown still unverified. Rollback assumes backend destroy succeeds normally; no allocation-failure guarantee for Scene internals.
+
+Actual isolated Linux: compiled exact standalone helper and fake backend test with GCC C++20 -Wall -Wextra -Werror -pedantic -DNDEBUG, and Clang C++20 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer. Both executables ran and printed PASS for 3 groups: preflight/precision/budget, rollback on normal refusal and injected exception, scoped lifetime and stable order. Local git hash-object matched published StaticBoxBatch.h 4c2d07f96d0bf62f0f808679afdf80c8a20c4d46 and static_box_batch.cpp 51d85637bd7927fc908eb8942c96147cdb9a3e3d. StaticBoxScene.h ec4786b4b530399f6821bdd224b9f80809b57a5c and native fixture 99b7913262c0257f74ef84f0c71a17d445bbc7da are authored, NOT COMPILED or RUN. git ls-remote failed DNS. No full checkout, no clean-commit evidence harness, catalog check, IFC, Studio, native/ECS, Box3D, Metal or Mac merged-tree acceptance. Manifest remains not_run; main unchanged.
+
+Next verification on a complete checkout with AIVERSE_ENABLE_PHYSICS and AIVERSE_BUILD_TESTS enabled:
+```sh
+cmake --build "$BUILD_ROOT" --target aiverse_static_box_batch_test aiverse_static_box_scene_test
+ctest --test-dir "$BUILD_ROOT" -R '^static_box_(batch|scene)$' --output-on-failure
+python3 tools/skills/catalog.py check
+```
+Then add host-owned ECS lifecycle/resource binding (resolve token to entity, remove on entity/world unload, reconstruct from validated asset, never serialize body handles), actual contacts/seam and capacity checks, complete IFC slab inventory, and only then compatible SDK revision and native integration. No release claim.

@@ -8,6 +8,8 @@
 // No new profiler, no stall; unsupported data is reported as unavailable.
 #include <algorithm>
 #include <cstdint>
+#include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <map>
 #include <optional>
@@ -15,6 +17,27 @@
 #include <vector>
 
 namespace aiverse::markup {
+
+// Local clip diagnostics: payload and host wall times only; not GPU timings,
+// process RSS, or a release-performance comparison. No allocations or new readbacks.
+struct ClipPerfCounters {
+    std::uint64_t requested=0,accepted=0,rejected=0,timedOut=0;
+    std::size_t peakReadbackBytes=0,peakRingBytes=0;
+    double lastReadbackMs=0,lastDownscaleMs=0,peakDownscaleMs=0;
+    void request() noexcept {++requested;}
+    void timeout() noexcept {++timedOut;}
+    void reject() noexcept {++rejected;}
+    void complete(std::size_t readbackBytes,double readbackMs,double downscaleMs,
+                  std::size_t ringBytes,bool stored) noexcept {
+        if(stored)++accepted;else ++rejected;
+        peakReadbackBytes=std::max(peakReadbackBytes,readbackBytes);
+        peakRingBytes=std::max(peakRingBytes,ringBytes);
+        if(std::isfinite(readbackMs)&&readbackMs>=0)lastReadbackMs=readbackMs;
+        if(std::isfinite(downscaleMs)&&downscaleMs>=0){
+            lastDownscaleMs=downscaleMs;peakDownscaleMs=std::max(peakDownscaleMs,downscaleMs);
+        }
+    }
+};
 
 struct PerfEntry { std::string label; double ms=0; };
 struct PerfFrame {

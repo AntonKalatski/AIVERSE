@@ -1,6 +1,7 @@
 // MapGrid on cube-sphere surfaces (planet maps): pathing, clearance, slopes and the spatial hash over the
 // stacked face rows (Surface.h). Flat maps never reach this file.
 #include "MapGrid.h"
+#include "engine/spatial/BestFirstSearch.h"
 #include "engine/core/FixedMath.h"
 #include <algorithm>
 #include <cstdlib>
@@ -106,7 +107,7 @@ bool MapGrid::astarSphere(int start, int goal, uint8_t layer, int maxNodes, std:
         if (a.hh != b.hh) return a.hh > b.hh;
         return a.idx > b.idx;
     };
-    std::priority_queue<Node, std::vector<Node>, decltype(cmp)> open(cmp);
+    spatial::SearchFrontier<Node, decltype(cmp)> open(cmp);   // SPATIUM best-first search (BestFirstSearch.h)
     // heuristic: chord to the goal in cells, x9 (cells near face corners are ~0.8 of the mean: keeps it
     // close to admissible), integer
     const int body = surf->bodyOfCell(start);
@@ -117,14 +118,13 @@ bool MapGrid::astarSphere(int start, int goal, uint8_t layer, int maxNodes, std:
     stamp_[size_t(start)] = search_; gCost_[size_t(start)] = 0; parent_[size_t(start)] = -1;
     open.push({heur(start), heur(start), start});
     int best = start; uint32_t bestH = heur(start);
-    int expanded = 0;
-    while (!open.empty() && expanded < maxNodes) {
-        Node cur = open.top(); open.pop();
-        const uint32_t g = gCost_[size_t(cur.idx)];
-        if (cur.f != g + cur.hh) continue;
-        ++expanded;
-        if (cur.idx == goal) { best = cur.idx; found = true; break; }
+    spatial::runBestFirstSearch(open, size_t(std::max(maxNodes, 0)), [&](const Node& cur) {
+        if (cur.f != gCost_[size_t(cur.idx)] + cur.hh) return spatial::SearchStep::Skip;
+        if (cur.idx == goal) { best = cur.idx; found = true; return spatial::SearchStep::Stop; }
         if (cur.hh < bestH) { bestH = cur.hh; best = cur.idx; }
+        return spatial::SearchStep::Expand;
+    }, [&](const Node& cur, auto&) {
+        const uint32_t g = gCost_[size_t(cur.idx)];
         for (int k = 0; k < 8; ++k) {
             const int ni = surf->neighbor(cur.idx, k);
             if (ni < 0 || !canMoveDir(cur.idx, k, layer)) continue;
@@ -136,7 +136,7 @@ bool MapGrid::astarSphere(int start, int goal, uint8_t layer, int maxNodes, std:
             const uint32_t hh = heur(ni);
             open.push({ng + hh, hh, ni});
         }
-    }
+    });
     for (int c = best; c != -1; c = parent_[size_t(c)]) cells.push_back(c);
     std::reverse(cells.begin(), cells.end());
     return found;

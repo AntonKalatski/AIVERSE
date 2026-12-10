@@ -1,0 +1,7 @@
+# MARKUP Stage 12I-C10B — historical clip isolation before merge
+
+Base 3a88e1ad883f938afe69322ae1232fe99de1264b; branch feature/markup-completion; draft PR #342.
+
+Found frame-local redactions and preview image were retained when moving between captured live and historical images. Historical clip could also reach live Bridge correction context. Clear masks, comment, preview texture/identity and repro opt-in on actual frame switch; preserve user text scrub terms. Block switching with an outstanding feedback or patch session; clip is local-only, cannot submit live proposals or expose current material/performance context. Do not route clip through live bridge frame processing. Shutdown also retires the saved live texture and clears retained clip/pixel memory. Existing session and native authority unchanged.
+
+Files: apps/client/MarkupDebugHost.h, engine/markup/MarkupRedact.h, tests/markup/markup_redact.cpp, docs/features/aiverse-markup.json, docs/markup-interactive-acceptance.md. Added portable clearRects regression to markup_redact; operator guide extended for clip/live transitions. Static review only, no C++ build or test run here. In particular compile the bridge-enabled client (ordinary Debug alone cannot exercise conditional Bridge code) and verify actual clip UI. Previous 33/33 and synthetic MCP PASS are historical, not new source acceptance. CI on prior HEAD queued; PR mergeable but draft. Remaining actual platform, interactive, performance and strict gates remain open. No main merge.

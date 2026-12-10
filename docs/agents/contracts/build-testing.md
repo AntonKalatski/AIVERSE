@@ -63,6 +63,15 @@ parallelism to work around a heavy header (owner decision 2026-12-05: builds kee
   (`GameViewTypes.h`, `TextureGraphResidentOptions.h`, `FieldSceneLayer.h`). `GameClient.h` and `GameView.h`
   follow this; `GameClientMembers.h` / `GameViewParts.h` bundle the parts for the implementation units.
   Do not add a heavy include back to them: include it in the .cpp that needs it.
+- **Big units.** Split a unit that keeps growing past a few thousand lines by responsibility, each part
+  including only what it uses. `GameClient` is `GameClient.cpp` (members, init, frame, render services) plus
+  `GameClientInput.cpp`, `GameClientMatch.cpp` and `GameClientLivePatch.cpp`. `aiverse_tests` is
+  `tests/tests.cpp` (runner, core tests) plus ordered parts `tests/tests_*.cpp`; `tests/UnitTests.h` is the
+  harness (`TEST`, `CHECK`, registry) and shared sim helpers, `tests/UnitTests<Topic>.h` hold helpers used by
+  several parts. Each part defines `AIVERSE_TEST_PART` (its index) before the harness; cases run part by
+  part in source order, so the run order does not depend on link order. Add a new case to the part of its
+  domain (or a `.inc` included there) with the includes it needs; a new part takes the next index in
+  `kTestParts` and in the `aiverse_tests` sources.
 - **Debug info.** CMake `AIVERSE_DEBUG_INFO` (empty = compiler default `-g`, `full`, `limited`, `lines`,
   `none`) sets the Debug / RelWithDebInfo debug-info level; code generation does not change. `./run-tests.sh`
   builds with `lines` (file:line backtraces); `--debug-info full` for a debugger session. Changing it rebuilds

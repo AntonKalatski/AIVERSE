@@ -1,0 +1,38 @@
+MARKUP Stage 12F — actual standalone verification
+Source commit 1f9aedcc7727adf78f0b0c6ca4b491c226d01d40
+Linux x86_64; GCC 14.2.0
+Six exact Git source blobs reconstructed locally and compared with GitHub:
+6672e37896a842ec1a1a3a32f2e50fb9eeb52826 apps/studio-native/StudioSceneMarkupCapture.h
+675c994442aa2731274ecae977b37d95f5d093c8 tests/markup/markup_scene_capture.cpp
+0d7234559d7b4be234521f14014d492db62f8795 apps/studio-native/StudioMarkupCapture.h
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+407bae56e5f464a3eae70945557b8dff5ace1a83 apps/studio-native/StudioSceneDocument.h
+13540d07678eb9633545a61408bf53c9ba1bce12 engine/markup/MarkupPixelIdentity.h
+
+g++ -std=c++20 -Wall -Wextra -Werror -pthread -I. tests/markup/markup_scene_capture.cpp -o check
+./check
+Scene MARKUP capture: 42 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -pthread -DNDEBUG -O2 -I. tests/markup/markup_scene_capture.cpp -o check
+./check
+Scene MARKUP capture: 42 checks passed
+
+Independent re-verification of Stage 12D and 12E exact fixture sources performed during Stage 12F (not a new full-checkout test report).
+Stage 12E source 84ec4945d40ae7c4bc978b46d65f6257d3510a99:
+878371d08cb6e998bfa2ddb3f95ba6b850787376 tests/markup/markup_studio_capture.cpp
+0d7234559d7b4be234521f14014d492db62f8795 apps/studio-native/StudioMarkupCapture.h
+f29250d25b108b413639e870fe9be1d9d7d1fffe apps/studio-native/StudioSceneMarkupCapture.h
+2f36fd8f68974f1ae78493414c5a20677a3565b6 tests/markup/markup_scene_capture.cpp
+Common unchanged FrameKey and SceneDocument blobs as above.
+Same compiler flags ordinary and optimized:
+Studio MARKUP capture: 33 checks passed
+Studio MARKUP capture: 33 checks passed
+Scene MARKUP capture: 24 checks passed
+Scene MARKUP capture: 24 checks passed
+Stage 12D source e8b57a207a3469f1bad197a933506bdcf5ad12be:
+Same Scene fixture and common headers; StudioMarkupCapture.h restored and hash verified:
+30b770c7f9055875b8f410255f8f7f812a74bdd5 apps/studio-native/StudioMarkupCapture.h
+Same compiler flags ordinary and optimized:
+Scene MARKUP capture: 24 checks passed
+Scene MARKUP capture: 24 checks passed
+
+Full checkout unavailable (direct Git transport DNS failure). Full markup_session region assertions authored but NOT RUN; integrated renderer/native/HTML build, real GPU, CTest, catalog, strict evidence/feature gate and Mac merged-tree gate NOT RUN. No strict evidence report claimed.

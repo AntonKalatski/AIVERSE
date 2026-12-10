@@ -1,6 +1,7 @@
 #include "StrataBuilder.h"
 #include "StrataSeamTopology.h"
 #include "meshoptimizer.h"
+#include "engine/spatial/SpaceFillingCurve.h"
 
 #include <algorithm>
 #include <array>
@@ -174,27 +175,19 @@ bool build(const BuildInput& input, const BuildOptions& options,
             const auto p = position(input, input.indices[i]);
             for (unsigned k = 0; k < 3; ++k) { lo[k] = std::min(lo[k], p[k]); hi[k] = std::max(hi[k], p[k]); }
         }
-        auto spread = [](uint32_t v) {
-            uint64_t x = v & 0x1fffff;
-            x = (x | x << 32) & 0x1f00000000ffffull;
-            x = (x | x << 16) & 0x1f0000ff0000ffull;
-            x = (x | x << 8) & 0x100f00f00f00f00full;
-            x = (x | x << 4) & 0x10c30c30c30c30c3ull;
-            x = (x | x << 2) & 0x1249249249249249ull;
-            return x;
-        };
         std::vector<std::pair<uint64_t, uint32_t>> keyed(triangleOrder.size());
         for (size_t t = 0; t < keyed.size(); ++t) {
-            uint64_t key = 0;
+            uint32_t q[3]{};
             for (unsigned k = 0; k < 3; ++k) {
                 float c = 0;
                 for (unsigned v = 0; v < 3; ++v) c += position(input, input.indices[t * 3 + v])[k];
                 c /= 3.f;
                 const float extent = hi[k] - lo[k];
                 const float n = extent > 0 ? std::clamp((c - lo[k]) / extent, 0.f, 1.f) : 0.f;
-                key |= spread(uint32_t(n * 2097151.f)) << k;
+                q[k] = uint32_t(n * 2097151.f);
             }
-            keyed[t] = {key, uint32_t(t)};
+            // SPATIUM Morton key; axis 0 in the lowest bit of each triplet.
+            keyed[t] = {spatial::mortonKey3(q[2], q[1], q[0]), uint32_t(t)};
         }
         std::sort(keyed.begin(), keyed.end());
         for (size_t t = 0; t < keyed.size(); ++t) triangleOrder[t] = keyed[t].second;
@@ -256,11 +249,8 @@ bool build(const BuildInput& input, const BuildOptions& options,
                     ? std::clamp((center - low[k]) / extent, 0.0, 1.0) : 0.0;
                 q[k] = uint32_t(normalized * 1023.0 + 0.5);
             }
-            uint32_t morton = 0;
-            for (uint32_t bit = 0; bit < 10; ++bit)
-                for (uint32_t axis = 0; axis < 3; ++axis)
-                    morton |= ((q[axis] >> bit) & 1u) << (bit * 3 + axis);
-            keys[id] = morton;
+            // SPATIUM Morton key (10 bits per axis); axis 0 lowest in each triplet.
+            keys[id] = uint32_t(spatial::mortonKey3(q[2], q[1], q[0]));
         }
         std::stable_sort(frontier.begin(), frontier.end(),
                          [&](uint32_t a, uint32_t b) {

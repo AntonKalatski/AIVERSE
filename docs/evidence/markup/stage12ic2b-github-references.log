@@ -1,0 +1,19 @@
+MARKUP Stage 12I-C2B — isolated agent journal verification
+Implementation a55281d2707a23859e74b9a3d6449633e107a80c
+Linux, GCC 14.2.0 (Debian 14.2.0-19).
+Reconstructed exact source files; git hash-object verified these identities:
+b97db97b63eb40f871be8481f4f4e0bcee47ecc2 apps/studio-native/StudioMarkupAgentJournal.h
+8d60934ed10cac3cd5eaf209b1196984c77e5083 tests/markup/markup_agent_journal.cpp
+d575708ef6eaf51cbe6286750152fd548af9248c apps/studio-native/StudioMarkupAgentRequest.h
+6d51cd8fcbf7b59c0dfa1901c306d405bca68f93 engine/platform/StagedWrite.h
+
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_agent_journal.cpp -o check-debug
+./check-debug
+MARKUP agent journal: 62 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_agent_journal.cpp -o check-opt
+./check-opt
+MARKUP agent journal: 62 checks passed
+
+git ls-remote https://github.com/chromealex/AIVERSE.git refs/heads/feature/markup-completion
+fatal: Could not resolve host: github.com
+Full checkout unavailable; integrated native/HTML/TS builds, CTest, native modal lifecycle and actual process correlation, catalog, strict feature gate, Mac quick gate and visual/GPU acceptance NOT RUN.

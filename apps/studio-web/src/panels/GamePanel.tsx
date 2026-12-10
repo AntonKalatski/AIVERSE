@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { dockDragActive, watchDockDrag, watchOverlays, viewportRectChanged, forgetViewportRect, visibleViewport } from '../nativeOverlay';
 import { ExternalLink, Menu, RotateCcw } from 'lucide-react';
 import { invoke, onNativeEvent } from '../bridge';
-import type { StudioGameState, StudioGameDevice, StudioGameDeviceOption, StudioPlayReview } from '../types';
+import type { StudioGameState, StudioGameDevice, StudioGameDeviceOption, StudioPlayReview, StudioMarkupScope } from '../types';
+import GameMarkup from './GameMarkup';
 import type { StudioPanelContext } from './StudioPanelRenderer';
 import { StudioPanel, StudioButton, StudioAlert, StudioEmptyState, StudioBadge, StudioCheckbox } from '../ui';
 import GameSpeedSlider from './GameSpeedSlider';
@@ -22,6 +23,43 @@ export default function GamePanel({snapshot,connected,busy,setBusy,showPanel}:St
   const [actorSpawn,setActorSpawn]=useState(false);
   const hasReviewSelection=actorSession?actorSpawn:(positions||amounts||removeDead);
   const projectPath=snapshot?.project.path??'';
+  const [markupScope,setMarkupScope]=useState<StudioMarkupScope|null>(null);
+  const [markupReady,setMarkupReady]=useState(false);
+  const markupRef=useRef<StudioMarkupScope|null>(null), markupGeneration=useRef(0);
+  useEffect(()=>{
+    setMarkupScope(null);setMarkupReady(false);
+    return ()=>{
+      ++markupGeneration.current;
+      const current=markupRef.current;markupRef.current=null;
+      if(current)void invoke('studio.gameMarkup',{...current,action:'close'}).catch(()=>{});
+    };
+  },[projectPath,state?.epoch,connected]);
+  const forgetMarkup=(scope:StudioMarkupScope)=>{
+    if(markupRef.current!==scope)return;
+    markupRef.current=null;setMarkupScope(null);setMarkupReady(false);
+  };
+  const startMarkup=async()=>{
+    if(busy||markupRef.current||!state?.epoch||!state.inMatch||!state.canControl||!projectPath)return;
+    const generation=markupGeneration.current;
+    const scope={expectedProject:projectPath,expectedEpoch:state.epoch};
+    setBusy(true);setError('');setReviewOpen(false);setReview(null);
+    try{
+      const result=await invoke('studio.gameMarkup',{...scope,action:'start'});
+      if(!result.active||!result.lease)throw Error(result.error||'MARKUP start refused');
+      const owned={...scope,lease:result.lease};
+      if(generation!==markupGeneration.current){void invoke('studio.gameMarkup',{...owned,action:'close'}).catch(()=>{});return;}
+      markupRef.current=owned;setMarkupScope(owned);
+    }catch(e){if(generation===markupGeneration.current)setError(String(e));}
+    finally{setBusy(false);}
+  };
+  const closeMarkup=async()=>{
+    const owned=markupRef.current;if(!owned||busy)return;
+    setBusy(true);setError('');
+    try{const result=await invoke('studio.gameMarkup',{...owned,action:'close'});
+      if(result.active)throw Error(result.error||'MARKUP remains active');
+      forgetMarkup(owned);
+    }catch(e){setError(String(e));}finally{setBusy(false);}
+  };
   useEffect(()=>{setReview(null);setReviewOpen(false);setActorSpawn(false);setKept('');},[projectPath,state?.epoch]);
   const [devices,setDevices]=useState<StudioGameDeviceOption[]>([]);
   const [areaSize,setAreaSize]=useState({width:0,height:0});
@@ -80,7 +118,7 @@ export default function GamePanel({snapshot,connected,busy,setBusy,showPanel}:St
         const b=host.getBoundingClientRect();
         const fit=visibleViewport(b);
         const rect={x:fit.x,y:fit.y,width:fit.width,height:fit.height,
-          dpr:window.devicePixelRatio||1,visible:!!state?.active && document.visibilityState==='visible' && !dockDragActive() && fit.visible};
+          dpr:window.devicePixelRatio||1,visible:!!state?.active && !markupReady && document.visibilityState==='visible' && !dockDragActive() && fit.visible};
         if(!viewportRectChanged('game',rect))return;
         void invoke('studio.viewportRect',{id:'game',...rect}).catch(e=>{forgetViewportRect('game');setError(String(e));});
       });
@@ -97,7 +135,7 @@ export default function GamePanel({snapshot,connected,busy,setBusy,showPanel}:St
       forgetViewportRect('game');
       void invoke('studio.viewportRect',{id:'game',x:0,y:0,width:0,height:0,dpr:1,visible:false}).catch(()=>{});
     };
-  },[connected,state?.active]);
+  },[connected,state?.active,markupReady]);
   const act=async(entry:'map'|'menu'|'stop')=>{
     if(busy)return;setBusy(true);setError('');
     try {setState(entry==='stop'?await invoke('studio.gameStop',{}):await invoke('studio.gameStart',{entry}));}
@@ -139,32 +177,34 @@ export default function GamePanel({snapshot,connected,busy,setBusy,showPanel}:St
       {actorSession && <StudioButton onClick={()=>showPanel('actor')}>Actors &amp; Cameras</StudioButton>}
       {!actorSession && <StudioButton disabled={!loaded||busy||!!state?.active} onClick={()=>void act('menu')} title="Start from the project's own menus"><Menu size={14}/>Project menu</StudioButton>}
       <StudioButton disabled={!loaded||busy} onClick={()=>void launchStandalone()} title="Open the saved project in AiverseGame"><ExternalLink size={14}/>Standalone player</StudioButton>
-      <StudioButton disabled={!state?.active||busy} onClick={()=>void control('restart')}><RotateCcw size={14}/>Restart</StudioButton>
-      <StudioButton disabled={!state?.active||busy} onClick={()=>{setReviewOpen(v=>!v);setReview(null);setActorSpawn(false)}}>Review changes</StudioButton>
+      {markupScope?<StudioButton variant="primary" disabled={busy} onClick={()=>void closeMarkup()}>Close MARKUP</StudioButton>:
+        <StudioButton disabled={!connected||busy||!state?.inMatch||!state.canControl||actorSession||!!state.markupActive} onClick={()=>void startMarkup()}>MARKUP</StudioButton>}
+      <StudioButton disabled={!state?.active||busy||!!markupScope} onClick={()=>void control('restart')}><RotateCcw size={14}/>Restart</StudioButton>
+      <StudioButton disabled={!state?.active||busy||!!markupScope} onClick={()=>{setReviewOpen(v=>!v);setReview(null);setActorSpawn(false)}}>Review changes</StudioButton>
     </>}
     footer={<>{state?.roleLabel && <StudioBadge>{state.roleLabel}</StudioBadge>}<StudioBadge>{state?.active?(state.loading?`Loading ${Math.round(state.progress*100)}%`:state.inMatch?`${state.paused?'Paused':'Running'} · tick ${state.tick}`:'Project menu'):'Stopped'}</StudioBadge><span>Native game client · click the viewport to focus input</span></>}>
     {(error||state?.error) && <StudioAlert tone="danger">{error||state?.error}</StudioAlert>}
     <div className="studio-game__devices">
-      <GameDevicePicker devices={devices} selected={device?.id ?? 'none'} disabled={!connected || busy}
+      <GameDevicePicker devices={devices} selected={device?.id ?? 'none'} disabled={!connected || busy || !!markupScope}
         onSelect={id => void configure({id})}/>
       <div className="studio-game__orientation" role="group" aria-label="Device orientation">
         {(['Portrait','Landscape'] as const).map(label => {
           const landscape = label === 'Landscape';
           const active = framed && device?.landscape === landscape;
-          return <StudioButton key={label} aria-pressed={active} disabled={!framed || busy}
+          return <StudioButton key={label} aria-pressed={active} disabled={!framed || busy || !!markupScope}
             variant={active ? 'primary' : 'secondary'} onClick={() => { if (!active) void configure({landscape}); }}>
             {label}
           </StudioButton>;
         })}
       </div>
-      <StudioCheckbox label="Safe area" checked={device?.safeArea??true} disabled={!device?.width||busy} onChange={e=>void configure({safeArea:e.target.checked})}/>
+      <StudioCheckbox label="Safe area" checked={device?.safeArea??true} disabled={!device?.width||busy||!!markupScope} onChange={e=>void configure({safeArea:e.target.checked})}/>
       {!!device?.width && <StudioBadge>{device.width} × {device.height} · {device.touch?'Touch':'Mouse'}</StudioBadge>}
       {insets && Object.values(insets).some(value=>value>0) ?
         <dl className="studio-game__insets" data-enabled={device?.safeArea} aria-label="Device safe area in logical points">
           {(['top','right','bottom','left'] as const).map(edge=><div key={edge}><dt>{edge}</dt><dd>{insets[edge]} pt</dd></div>)}
         </dl> : null}
     </div>
-    {state?.simulationSpeed !== undefined && <GameSpeedSlider value={state.simulationSpeed} disabled={busy}
+    {state?.simulationSpeed !== undefined && <GameSpeedSlider value={state.simulationSpeed} disabled={busy||!!markupScope}
       onCommit={speed => void control({action:"setSpeed",speed})}/>}
     {state?.runtimeDebugEdited&&<StudioAlert tone="warning">Local debug edits are outside command replay; Stop/Restart discards this runtime session.</StudioAlert>}
     {reviewOpen&&<div className="studio-game__review au-stack">
@@ -186,7 +226,9 @@ export default function GamePanel({snapshot,connected,busy,setBusy,showPanel}:St
       </>}
     </div>}
     {kept&&<StudioAlert>{kept}</StudioAlert>}
-    <div ref={area} className="studio-game__area">
+    {markupScope&&!markupReady&&<StudioAlert>MARKUP: waiting for the paused native frame.</StudioAlert>}
+    {!markupScope&&state?.markupActive&&<StudioAlert tone="warning">Another MARKUP lease is active. Close its panel or allow its 15-second lease to expire.</StudioAlert>}
+    <div ref={area} className="studio-game__area studio-game__markup-host">
     <div style={surfaceStyle} ref={surface} className={'studio-game__surface'+(framed?' studio-game__surface--device':'')}
       data-orientation={device?.landscape?'landscape':'portrait'} aria-label="Native Game viewport">
       {!state?.active && loaded && !actorSession && snapshot?.graphDocument
@@ -204,6 +246,8 @@ export default function GamePanel({snapshot,connected,busy,setBusy,showPanel}:St
         : !state?.active && <StudioEmptyState title={loaded?'Ready to play':'Open a project'}
         description={loaded?'Run the saved map or open the project’s own menus. Stop returns to authoring without copying runtime changes into the map.':'Play uses the native game client and renderer.'}/>}
     </div>
+    {markupScope&&<GameMarkup key={markupScope.lease} scope={markupScope} onReady={setMarkupReady}
+      onClosed={()=>forgetMarkup(markupScope)} onError={setError} onClose={()=>void closeMarkup()}/>}
     </div>
   </StudioPanel>;
 }

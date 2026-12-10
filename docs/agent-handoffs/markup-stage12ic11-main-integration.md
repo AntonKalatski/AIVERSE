@@ -1,0 +1,9 @@
+# MARKUP Stage 12I-C11 — integration with actual main and Windows GL portability
+
+Previous feature 88e7af51fc7bf6b915c88b8367c482ebbe0f0e5d. Actual main 466bbd7bf0fe588d9d35eb63d0cc07d2167d19e2. GitHub synthetic merge d0372496dd270743aafaaced81eb5d457b6cc7fe, parents verified in that order. PR metadata initially exposed stale base 27dae819; the actual current main ref and synthetic merge parents were checked directly. Preserve the exact merged tree and both parents by fast-forwarding the feature through this merge candidate; never move main in this step.
+
+PR CI 47870557040: 8 successful jobs, Windows MSVC/MinGW compilation failures, Linux arm64 GCC test failures, Linux x64 clang runner shutdown, macOS+iOS canceled after 688 macOS tests passed, determinism skipped. Main baseline CI 47782280357 already has identical Windows missing GL_MAX_TEXTURE_IMAGE_UNITS and Linux arm64 spectrafx_functional_volume abort. PR additionally reports aiverse_tests roadTypes 'alley'.props[0].spacing type exceptions; not reproduced on baseline in its reported failures, so keep this unresolved rather than declaring it preexisting. No MARKUP-specific failing test identified in these excerpts.
+
+Fix: Windows GL/gl.h lacks the GL 2.0 fragment sampler query enum; define GL_MAX_TEXTURE_IMAGE_UNITS as 0x8872 under a guard in existing Windows compatibility header. Keep hardware query unchanged. No test disabled, no fake sampler capacity. The actual merged GfxGL.cpp uses this enum; the older feature branch did not have that call, so do not edit stale code.
+
+Changed GLApi.h and feature records only beyond the verified merge tree. Source review only: Windows compiler not run here. Need fresh CI and investigation of ARM road failure, baseline SpectraFX abort, runner cancellation, then interactive/device/performance and strict readiness gates. Main unchanged. Prior user-reported 73/73 CTest and Python runs are historical.

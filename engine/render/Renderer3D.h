@@ -49,6 +49,7 @@
 #include "MacroSelectedCommands.h"
 #if !defined(NDEBUG)
 #include "engine/markup/MarkupOpaqueCapture.h"
+#include "engine/markup/MarkupReactiveCoverage.h"
 #endif
 #include "MacroSurfaceRayRasterBudget.h"
 #include "MacroTemporalReceivers.h"
@@ -85,6 +86,11 @@ namespace strata {
     struct ModelAsset;
     class GpuMetadataScene;
     class GpuClusterCulling;
+    class StrataMetalIcbProbe;
+    struct StrataMetalRendererRequest;
+    struct GpuSceneInstance;
+    struct GpuSelectionSubmission;
+    struct GpuPassConfig;
 }
 
 class GiMainGpuBridge;
@@ -384,6 +390,7 @@ struct GpuIndexedSelectionPacket {
     uint64_t temporalRevision=0;
     bool allowSpotShadow=false, allowReflection=false;
     bool exclusive=false;
+    bool spatialBatch=false; // appended: requires exact selector-owned current-fence receipt
     bool valid() const {
         return exclusive && commands.valid() && vertex.valid() &&
                index.valid() && frameSerial && commandCapacity &&
@@ -496,6 +503,7 @@ struct ModelDraw {
 #if !defined(NDEBUG)
     // Explicit ECS identity for debug ownership; never infer from cache/attachment IDs.
     std::optional<std::uint64_t> markupEntity{};
+    std::optional<std::uint32_t> markupAuthoredToken{};
 #endif
 };
 
@@ -537,6 +545,7 @@ struct ModelRenderStats {
     // Stage 16.3: main opaque, one-primitive Vulkan STRATA route only.
     uint64_t strataGpuCandidates=0, strataGpuSubmitted=0;
     uint64_t strataGpuRejected=0, strataGpuFallbackDraws=0;
+    uint64_t strataMetalIcbPrepared=0,strataMetalIcbSubmitted=0,strataMetalIcbFallbacks=0;
     uint64_t strataGpuSunShadowSubmitted=0;
     uint64_t strataGpuSpotShadowSubmitted=0;
     uint64_t strataGpuReflectionSubmitted=0;
@@ -997,6 +1006,23 @@ public:
                            const strata::GpuMetadataScene& pooled,
                            const std::string& sourceKey);
     StrataPreviewStats strataPreviewStats() const { return strataPreviewStats_; }
+    // Explicit diagnostic view capture after beginScene, outside encoders.
+    // Main and current near sun view only; auxiliary callers must supply
+    // their own exact camera/dimensions rather than reuse the main view.
+    size_t strataMetalIcbOriginalCount()const{return modelItems_.size();}
+    bool strataSpatialDiagnosticPass(const gfx::Device& device,
+        GpuIndexedPass pass,float errorPixels,uint32_t capacity,
+        strata::GpuPassConfig& out) const;
+    // Experimental bounded per-item native Metal PBR route. The caller retains
+    // the staged source, selector and probe through the last GPU fence.
+    // Queue after drawModel and before render; the renderer packs its own
+    // exact instance/material state. Acceptance gates are independent.
+    bool queueStrataMetalIcbProbe(strata::StrataMetalIcbProbe& probe,
+        const strata::GpuClusterCulling& selector,const strata::GpuMetadataScene& owner,
+        const std::string& sourceKey,const Model& source,const strata::ModelAsset& asset,
+        const strata::GpuSceneInstance& instance,const strata::GpuPassConfig& pass,
+        const strata::GpuSelectionSubmission& selection,bool selectionVerified,
+        bool rasterVerified,bool costVerified);
     // Optional VT sampling for built-in model material shaders. Resolver
     // returns the physical atlas/page-table domain for a given model and
     // material; it must only query existing GPU allocations (render thread).
@@ -1832,6 +1858,9 @@ public:
     // Host-provided per-view presentation budget, including transition values.
     void setNereidWaterBudget(const NereidWaterBudget& budget){waterGovernorBudget_=budget;}
     const NereidWaterBudget& nereidWaterGovernorBudget()const{return waterGovernorBudget_;}
+    // True once the dual fresh-reflection pipeline is compiled for the current target format
+    // (prepared after the first reflected NEREID water surface, before any transition needs it).
+    bool nereidDualReflectionWarm()const{return nereidDualReflectionWarm_;}
     // Soft resident-cache budget, applied on the next successful capture.
     // Zero retains only the current full-size pair; retired GPU memory is separate.
     void setSceneCaptureCacheBudget(uint64_t bytes) { sceneCaptureCacheBudget_=bytes; }
@@ -2066,10 +2095,20 @@ public:
     // One primary-view request, after beginScene and before render. World
     // identity is supplied by the host; local session epoch qualifies it.
     void requestMarkupOpaqueCapture(std::uint64_t epoch,std::uint64_t world,int w,int h) {
-        markupOpaqueRequest_={epoch,world,w,h};markupOpaqueResult_.reset();
+        markupOpaqueRequest_={epoch,world,w,h,markup::PixelOwnerDomain::RuntimeEcs};markupOpaqueResult_.reset();
+    }
+    void requestMarkupAuthoredCapture(std::uint64_t epoch,int w,int h) {
+        markupOpaqueRequest_={epoch,epoch,w,h,markup::PixelOwnerDomain::AuthoredScene};markupOpaqueResult_.reset();
     }
     markup::OpaqueMetadataReadback::Ptr takeMarkupOpaqueCapture() {
         return std::exchange(markupOpaqueResult_,{});
+    }
+    // Optional read-only capture of an already encoded primary reactive mask.
+    void requestMarkupReactiveCapture(markup::FrameKey frame) {
+        markupReactiveRequest_=frame;markupReactiveResult_.reset();
+    }
+    std::shared_ptr<markup::ReactiveCoverage> takeMarkupReactiveCapture() {
+        return std::exchange(markupReactiveResult_,{});
     }
 #endif
     int sceneWidth() const { return sceneW_; }
@@ -2488,6 +2527,7 @@ private:
         uint64_t drawInvocation=0;
 #if !defined(NDEBUG)
         std::optional<std::uint64_t> markupEntity{};
+        std::optional<std::uint32_t> markupAuthoredToken{};
 #endif
         uint32_t vertexOverrideCount=0;
         bool displacedVertexSource=false;
@@ -2629,12 +2669,17 @@ private:
                         uint8_t* appliedScreenDetail=nullptr,
                         std::shared_ptr<const macro::SurfaceRayShaderSource> forcedSurfaceRay={},
                         uint32_t selectedRayIndexBound=0,macro::SelectedOpaqueCommand* boundGraph=nullptr,
-                        macro::SurfaceRayBatchReceipt* batchGraph=nullptr,bool checkedMacro=false);
+                        macro::SurfaceRayBatchReceipt* batchGraph=nullptr,bool checkedMacro=false,
+                        bool checkedStrataIcb=false);
     void packModelInstance(const ModelItem& item, int phase,
                            const float4& callColour, float* destination,
                            uint32_t instanceMaterial = 0) const;
     bool drawModelIndirectBatch(const uint32_t* items, uint32_t count, int phase,
                                 bool instancePalette = false);
+    bool prepareStrataMetalIcbProbe();
+    bool submitStrataMetalIcbProbe(uint32_t item,int phase);
+    bool strataMetalIcbItemEligible(uint32_t item,const strata::StrataMetalRendererRequest& request)const;
+    strata::StrataMetalRendererRequest* findStrataMetalIcbRequest(uint32_t item)const;
     void prepareGpuModelDraws();
     void renderModels(int phase);   // 0 shadow, 1 opaque, 2 blended, 3 outlines, 4 depth of transparent objects
     // Stage16.4c: compute for auxiliary cameras ONLY outside the active
@@ -2706,6 +2751,10 @@ private:
     gfx::ShaderHandle nereidDualReflectionShader_;
     gfx::PipelineHandle nereidDualReflectionPipe_;
     bool nereidDualReflectionAttempted_=false,nereidDualReflectionPipelineReady_=false;
+    // A tagged NEREID water surface was reflected: the dual pipeline (and its asynchronous HDR
+    // variant on Metal) is prepared ahead of the first governor transition, so the transition's
+    // first frames do not fall back to the single target while it compiles.
+    bool nereidTaggedReflectionSeen_=false,nereidDualReflectionWarm_=false;
     bool prepareNereidDualReflectionPipeline(gfx::PixelFormat format);
     gfx::ShaderHandle rippleAtlasShader_;
     gfx::PipelineHandle rippleAtlasPipe_;
@@ -2877,6 +2926,7 @@ private:
     uint32_t debugMainDrawId_ = 0;
     static float4 drawCallDebugColor(uint32_t drawId);
     int sceneW_ = 0, sceneH_ = 0;
+    uint64_t strataDiagnosticViewFrame_=0; // captured only by beginScene
     PostProcess* post_ = nullptr;      // set by render() when the hook is active, cleared by resolvePrisma()
     gfx::PassDesc postOut_;
     gfx::TextureHandle resolvedDepthSource_;
@@ -3059,6 +3109,7 @@ private:
     std::string materialScheme_ = "default";
     MaterialQuality matQuality_ = MaterialQuality::High;
     std::vector<ModelItem> modelItems_;
+    std::vector<std::shared_ptr<strata::StrataMetalRendererRequest>> strataMetalIcbRequests_;
     StrataPreviewStats strataPreviewStats_{};
     // Immutable rigid packet templates; views / shadows / depth are replayed
     // for the current camera. Stored items own no GPU or Model resources.
@@ -3261,8 +3312,11 @@ private:
     struct MarkupOpaqueRequest {
         std::uint64_t epoch=0,world=0;
         int width=0,height=0;
+        markup::PixelOwnerDomain domain=markup::PixelOwnerDomain::RuntimeEcs;
     } markupOpaqueRequest_;
     markup::OpaqueMetadataReadback::Ptr markupOpaqueResult_;
+    markup::FrameKey markupReactiveRequest_{};
+    std::shared_ptr<markup::ReactiveCoverage> markupReactiveResult_;
     void captureMarkupOpaque(const gfx::PassDesc& mainPass,int w,int h);
     bool bindMarkupOpaqueModel(const macro::SelectedOpaqueCommand& command,std::uint32_t token);
 #endif

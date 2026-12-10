@@ -5,7 +5,7 @@
 #include "MacroCompositeShaders.h"
 
 namespace aiverse::render::macro {
-inline bool deferMacroModelReceiverOutputs(std::string& glsl,std::string& msl){
+inline bool deferMacroModelReceiverOutputs(std::string& glsl,std::string& msl,bool buildMsl){
     const auto move=[](std::string& src)->bool{
         constexpr std::string_view surface="#if defined(LUMAWEAVE_SURFACE)";
         constexpr std::string_view material="#if defined(LUMAWEAVE_MATERIAL)";
@@ -25,17 +25,25 @@ inline bool deferMacroModelReceiverOutputs(std::string& glsl,std::string& msl){
         src.insert(after-count+finish.size(),outputs);
         return true;
     };
-    auto g=glsl,m=msl;
-    if(!move(g)||!move(m))return false;
-    glsl.swap(g);msl.swap(m);return true;
+    auto g=glsl;std::string m;
+    if(buildMsl)m=msl;
+    if(!move(g)||(buildMsl&&!move(m)))return false;
+    glsl.swap(g);if(buildMsl)msl.swap(m);return true;
+}
+inline bool deferMacroModelReceiverOutputs(std::string& glsl,std::string& msl){
+    return deferMacroModelReceiverOutputs(glsl,msl,true);
+}
+inline bool injectCheckedMacroModelReceiverShaders(std::string& glsl,std::string& msl,uint8_t mode,bool buildMsl){
+    auto g=glsl;std::string m;
+    if(buildMsl)m=msl;
+    if(!deferMacroModelReceiverOutputs(g,m,buildMsl))return false;
+    const bool ok=mode==2?injectAnalyticShaders(g,m,buildMsl):
+                  mode==3?injectHeightReliefShaders(g,m,buildMsl):
+                  mode==4?injectCompositeReliefShaders(g,m,buildMsl):false;
+    if(!ok)return false;
+    glsl.swap(g);if(buildMsl)msl.swap(m);return true;
 }
 inline bool injectCheckedMacroModelReceiverShaders(std::string& glsl,std::string& msl,uint8_t mode){
-    auto g=glsl,m=msl;
-    if(!deferMacroModelReceiverOutputs(g,m))return false;
-    const bool ok=mode==2?injectAnalyticShaders(g,m):
-                  mode==3?injectHeightReliefShaders(g,m):
-                  mode==4?injectCompositeReliefShaders(g,m):false;
-    if(!ok)return false;
-    glsl.swap(g);msl.swap(m);return true;
+    return injectCheckedMacroModelReceiverShaders(glsl,msl,mode,true);
 }
 } // namespace aiverse::render::macro

@@ -1,0 +1,19 @@
+MARKUP Stage 12H-A — actual isolated portable fixture
+Source commit b9288dbb4bccf863cb7fca44312a4134a6e945f1
+Linux x86_64; g++ (Debian 14.2.0-19) 14.2.0
+Reconstructed source blobs; each checked using git hash-object against GitHub:
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+94f67049b915bba49d3cc606ff4bbf0bccb011ba apps/studio-native/StudioMarkupObjectDraft.h
+821dfb72a12668e0c9a39ae05780b26983aa2cbf apps/studio-native/StudioMarkupInspectorGate.h
+0d7234559d7b4be234521f14014d492db62f8795 apps/studio-native/StudioMarkupCapture.h
+71135591bb1a8a5aba600a1e961d4838144c500d tests/markup/markup_studio_capture.cpp
+
+g++ -std=c++20 -Wall -Wextra -Werror -pthread -I. tests/markup/markup_studio_capture.cpp -o check-debug
+./check-debug
+Studio MARKUP capture: 70 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -pthread -DNDEBUG -O2 -I. tests/markup/markup_studio_capture.cpp -o check-release
+./check-release
+Studio MARKUP capture: 70 checks passed
+
+Isolated capture/inspector/draft lexical and current-value checks only (22 new checks).
+No integrated native compile, actual Object parser execution against Simulation, owner writer, TypeScript/Vite, GPU, CTest, catalog, strict evidence/feature gate or Mac merged-tree gate. Hosted publication not attempted.

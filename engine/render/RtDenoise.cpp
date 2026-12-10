@@ -21,6 +21,9 @@ bool RtDenoisePass::init(gfx::Device& dev) {
     shutdown();
     dev_ = &dev;
     const auto fail = [&](std::string why) { error_ = std::move(why); failed_ = true; return false; };
+#if defined(__EMSCRIPTEN__)
+    return fail("RT compute denoiser unavailable in WebGL2");
+#else
     if (!dev.supportsCompute()) return fail("device has no compute");
     const auto make = [&](const std::string& glsl, const std::string& msl, const char* label, gfx::ComputeHandle& out) {
         gfx::ComputeDesc cd;
@@ -41,6 +44,7 @@ bool RtDenoisePass::init(gfx::Device& dev) {
     }
     error_.clear();
     return true;
+#endif
 }
 
 void RtDenoisePass::shutdown() {

@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "id": "studio-panel-input",
+  "owner": "inputflow",
+  "changed_paths": [
+    "apps/studio-native/CMakeLists.txt",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/StudioHost.h",
+    "apps/studio-native/StudioPanelInput.h",
+    "apps/studio-native/StudioPanelInputHost.h",
+    "apps/studio-native/tests/StudioPanelInputTests.cpp",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/ui/index.ts",
+    "apps/studio-web/src/ui/panelInput.ts",
+    "docs/agent-handoffs/studio-panel-input-initial.md",
+    "docs/agent-handoffs/studio-panel-input-stage1.md",
+    "docs/agent-handoffs/studio-panel-input-stage2.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/enhanced-input-agent-handoff.md",
+    "docs/enhanced-input.md",
+    "docs/features/studio-panel-input.json",
+    "skills/ui/aiverse-input/SKILL.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Source complete: StudioPanelInput (InputFlow owner), StudioPanelInputOwners (host protocol, owners, profile), studio.panelInput host route, Studio UI createPanelInput transport. Mac build and test pending.",
+      "evidence": [
+        "apps/studio-native/StudioPanelInput.h",
+        "apps/studio-native/StudioPanelInputHost.h",
+        "apps/studio-web/src/ui/panelInput.ts"
+      ]
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Reuses canonical InputFlow, InputFlowAdapter focus cancellation and enhanced_config profiles like StudioPreviewInput; DOM only normalises samples. One owner per (WebView, panel, viewport).",
+      "evidence": [
+        "apps/studio-native/StudioPanelInput.h"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "aiverse::studio::StudioPanelInput and StudioPanelInputOwners, header-only.",
+      "evidence": [
+        "apps/studio-native/StudioPanelInput.h",
+        "apps/studio-native/StudioPanelInputHost.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "aiverse-input skill lists the 2D panel mechanism.",
+      "evidence": [
+        "skills/ui/aiverse-input/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "Not applicable: physical panel input is a Studio WebView concern; agents edit documents through existing ops.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "Not applicable: no inspector component.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "User profile studio-panel-input.json via studio.panelInput.get/set (keyboard mapping IDs 101-104).",
+      "evidence": [
+        "apps/studio-native/StudioHost.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Not applicable.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Not applicable: Studio-only presentation input.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_studio_panel_input_tests (CTest studio_panel_input) covers select, drag, cancel, pan, zoom, hover, keys, focus, rebinding and host owners. NOT RUN yet.",
+      "evidence": [
+        "apps/studio-native/tests/StudioPanelInputTests.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Stage 1 handoff.",
+      "evidence": [
+        "docs/agent-handoffs/studio-panel-input-stage1.md",
+        "docs/agent-handoffs/studio-panel-input-stage2.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "docs/enhanced-input.md section 2D Studio Web panels.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not applicable: no site page.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": [
+      "studio.panelInput",
+      "studio.panelInput.get",
+      "studio.panelInput.set"
+    ]
+  },
+  "test_reports": []
+}

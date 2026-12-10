@@ -1,0 +1,13 @@
+MARKUP Stage 11D portable post execution fixture
+Source snapshot: 486f7ce7d8006bfa3e6bb9791970a75a759a0afb
+Linux x86_64; GCC 14.2.0
+Exact Git blobs:
+e6528dae6a281daca3d6abb1867d28b14d81439a
+70584525247bbe32420f78f2ea522bc43d0985e9
+8960a376eb03f345ab0705148a98b942dd8cc1d1
+Command: c++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_post_execution.cpp -o post_debug && ./post_debug
+MARKUP post execution: 20 checks passed
+Command: c++ -std=c++20 -DNDEBUG -O2 -Wall -Wextra -Werror -I. tests/markup/markup_post_execution.cpp -o post_release && ./post_release
+MARKUP post execution: 20 checks passed
+RESULT: 0
+Standalone model only. Integrated Prisma/client build, full CTest, real GPU capture, Mac merged-tree gate and devices NOT RUN.

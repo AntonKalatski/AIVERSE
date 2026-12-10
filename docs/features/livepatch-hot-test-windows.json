@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "id": "livepatch-hot-test-windows",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The LivePatch Stage 35 hot-reload test module (aiverse_livepatch_pulse_v2, pulse.dll) and aiverse_livepatch_hot_tests are not built on Windows: the module leaves engine symbols to the host at load time, which a DLL cannot do, so pulse.dll stopped the Windows MSVC and MinGW builds.",
+      "evidence": [
+        "docs/agent-handoffs/livepatch-hot-test-windows-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Build condition only; Windows hot reload stays an open owner question (see the handoff).",
+      "evidence": [
+        "docs/agent-handoffs/livepatch-hot-test-windows-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API change.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured: build configuration only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC: all targets build, CTest run; MinGW fork CI: pulse.dll no longer built. Linux and macOS unchanged. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/livepatch-hot-test-windows-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/livepatch-hot-test-windows-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "livepatch_hot is not registered on Windows any more; Linux and macOS keep it. Windows MSVC CTest results in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/livepatch-hot-test-windows-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/livepatch-hot-test-windows-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A CMake comment states why the test module is not built on Windows.",
+      "evidence": [
+        "docs/agent-handoffs/livepatch-hot-test-windows-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

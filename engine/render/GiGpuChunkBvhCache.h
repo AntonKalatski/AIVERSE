@@ -5,6 +5,7 @@
 // a later stage and MUST be fenced before relocation or reuse.
 #pragma once
 #include "GiGpuBvh.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -12,6 +13,7 @@
 #include <map>
 #include <memory>
 #include <numeric>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -108,40 +110,45 @@ public:
 
         // First reserve a deterministic TLAS tree; remember leaf to chunk mappings.
         std::vector<std::pair<uint32_t,uint64_t>> leaves;
-        const auto coord=[](float3 v,int i) {
-            return i==0?v.x:i==1?v.y:v.z;
-        };
-        const auto buildTlas=[&](auto&& self,size_t first,size_t count)->uint32_t {
-            GiBounds bounds=refs[first].bounds;
-            for(size_t i=1;i<count;++i) {
-                bounds.min=min3(bounds.min,refs[first+i].bounds.min);
-                bounds.max=max3(bounds.max,refs[first+i].bounds.max);
+        // SPATIUM median-split hierarchy over chunk bounds: stable sort by
+        // bounds centre on the longest axis (ties by chunk id), one chunk per leaf.
+        struct TlasOps {
+            GiGpuBvh& result;
+            std::vector<ChunkRef>& refs;
+            std::vector<std::pair<uint32_t,uint64_t>>& leaves;
+            static float coord(float3 v,int i) {return i==0?v.x:i==1?v.y:v.z;}
+            uint32_t open(uint32_t first,uint32_t count,uint32_t) {
+                GiBounds bounds=refs[first].bounds;
+                for(size_t i=1;i<count;++i) {
+                    bounds.min=min3(bounds.min,refs[first+i].bounds.min);
+                    bounds.max=max3(bounds.max,refs[first+i].bounds.max);
+                }
+                const uint32_t id=uint32_t(result.nodes.size());
+                result.nodes.push_back({{bounds.min.x,bounds.min.y,bounds.min.z,0},
+                                        {bounds.max.x,bounds.max.y,bounds.max.z,0},{}});
+                return id;
             }
-            const uint32_t id=uint32_t(result.nodes.size());
-            result.nodes.push_back({{bounds.min.x,bounds.min.y,bounds.min.z,0},
-                                    {bounds.max.x,bounds.max.y,bounds.max.z,0},{}});
-            if(count==1) {
+            bool leaf(uint32_t id,uint32_t first,uint32_t count) {
+                if(count!=1)return false;
                 // Fix up root reference once BLAS offsets are known.
                 result.nodes[id].meta={0,UINT32_MAX,0,0};
                 leaves.emplace_back(id,refs[first].id);
-                return id;
+                return true;
             }
-            const float3 extent=bounds.max-bounds.min;
-            int axis=extent.x>=extent.y?0:1;
-            if(extent.z>coord(extent,axis))axis=2;
-            std::stable_sort(refs.begin()+first,refs.begin()+first+count,
-                [&](const auto& a,const auto& b) {
+            auto less(uint32_t id,uint32_t,uint32_t) {
+                const auto& n=result.nodes[id];
+                const float3 extent=float3{n.hi.x,n.hi.y,n.hi.z}-float3{n.lo.x,n.lo.y,n.lo.z};
+                int axis=extent.x>=extent.y?0:1;
+                if(extent.z>coord(extent,axis))axis=2;
+                return [axis](const ChunkRef& a,const ChunkRef& b) {
                     float ca=coord(a.bounds.min,axis)+coord(a.bounds.max,axis);
                     float cb=coord(b.bounds.min,axis)+coord(b.bounds.max,axis);
                     return ca==cb?a.id<b.id:ca<cb;
-                });
-            const size_t half=count/2;
-            const auto left=self(self,first,half);
-            const auto right=self(self,first+half,count-half);
-            result.nodes[id].meta={left,right,0,0};
-            return id;
-        };
-        buildTlas(buildTlas,0,refs.size());
+                };
+            }
+            void inner(uint32_t id,uint32_t left,uint32_t right) {result.nodes[id].meta={left,right,0,0};}
+        } tlas{result,refs,leaves};
+        spatial::buildMedianSplitHierarchy(std::span<ChunkRef>(refs),spatial::MedianPartition::StableSort,tlas);
 
         for(const auto& [id,entry]:entries_) {
             const auto& blas=entry->blas;

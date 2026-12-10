@@ -3,6 +3,7 @@
 // or a GPU draw path: source VB/IB and all draw commands remain Renderer3D's.
 #include "StrataModelAdapter.h"
 #include "GlobalGeometryPool.h"
+#include "engine/spatial/AffineWorldBounds.h"
 #include "../gfx/Gfx.h"
 #include <cstddef>
 #include <cstdint>
@@ -99,6 +100,18 @@ public:
                            const Model& uploadedModel) const;
     gfx::BufferHandle findCasterMetadata(const std::string& key,const Model& model,
                                         const ModelAsset& asset)const;
+    // Union of every staged cluster bound, including nonresident descendants.
+    // Requires the exact immutable asset and live pooled metadata revision.
+    // This is a local-space bound only, not a spatial culling certificate.
+    bool localClusterBounds(const std::string& key, const Model& model,
+                            const ModelAsset& asset, uint32_t primitive,
+                            ClusterBounds& out) const;
+    // Checked world envelope for the exact staged source. Not a dispatch
+    // certificate: the pass and GPU lease still need independent validation.
+    bool worldClusterBounds(const std::string& key, const Model& model,
+                            const ModelAsset& asset, uint32_t primitive,
+                            const float (&objectToWorld)[16],
+                            spatial::GpuBounds& out) const;
     // Read-only pooled buffer/index range, safe only while the source Model
     // and GpuMetadataScene stay live. No draw commands are submitted here.
     struct IndexBinding {
@@ -121,6 +134,7 @@ private:
         gfx::BufferHandle sourceVb, sourceIb;
         uint64_t sourceRevision = 0;
         size_t bytes = 0;
+        std::vector<ClusterBounds> localBounds;
     };
     Limits limits_{};
     GpuMetadataStats stats_{};

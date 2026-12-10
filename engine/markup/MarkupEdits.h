@@ -7,9 +7,9 @@
 // mutates the simulation itself: the existing LivePatch session, verifier
 // and owner adapters apply and roll back edits at the paused barrier.
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <optional>
 #include <span>
 #include <string>
@@ -29,9 +29,23 @@ inline bool editName(std::string_view s) noexcept {
 
 enum class FieldKind : std::uint8_t { Integer, Number, Vec3 };
 inline std::size_t fieldArity(FieldKind k) noexcept {return k==FieldKind::Vec3?3:1;}
+// The owner may omit a current value (write-only or absent field). Never
+// fabricate a read result from an empty vector, and don't initialize a
+// writable form from a value it cannot represent.
+inline std::optional<std::array<double,3>> checkedFieldValue(FieldKind kind,std::span<const double> values) noexcept {
+    if(values.size()!=fieldArity(kind))return {};
+    std::array<double,3> out{};
+    for(std::size_t i=0;i<values.size();++i) {
+        const double v=values[i];
+        if(!std::isfinite(v)||std::fabs(v)>1.0e9||(kind==FieldKind::Integer&&v!=std::floor(v)))return {};
+        out[i]=v;
+    }
+    return out;
+}
 struct EditableField {
     std::string component, field, title;
     FieldKind kind=FieldKind::Number;
+    std::optional<std::array<double,3>> current{};
 };
 // Host-supplied read model (livepatch::objectPatchSchema of the CURRENT
 // simulation). Unknown fields are refused here and again by the owner.
@@ -56,15 +70,18 @@ inline std::optional<std::string> entityTarget(std::uint64_t packed) {
 inline std::optional<std::string> editDecimal(double v,bool integer) {
     if(!std::isfinite(v)||std::fabs(v)>1.0e9)return {};
     if(integer&&v!=std::floor(v))return {};
+    if(integer)return std::to_string(std::int64_t(v));
+    // snprintf, not std::to_chars for double: that is unavailable before
+    // macOS 13.3 / iOS 16.3, below the presets' deployment targets. The
+    // locale's decimal point is dropped and '.' written instead.
     std::array<char,48> buf{};
-    const auto r=integer?std::to_chars(buf.data(),buf.data()+buf.size(),std::int64_t(v)):
-        std::to_chars(buf.data(),buf.data()+buf.size(),v,std::chars_format::fixed,4);
-    if(r.ec!=std::errc{})return {};
-    std::string s(buf.data(),r.ptr);
-    if(!integer) {
-        while(!s.empty()&&s.back()=='0')s.pop_back();
-        if(!s.empty()&&s.back()=='.')s.pop_back();
-    }
+    const int n=std::snprintf(buf.data(),buf.size(),"%.4f",v);
+    if(n<6||n>=int(buf.size()))return {};
+    std::string s(buf.data(),buf.data()+n-4);
+    while(!s.empty()&&(s.back()<'0'||s.back()>'9'))s.pop_back();
+    std::string frac(buf.data()+n-4,buf.data()+n);
+    while(!frac.empty()&&frac.back()=='0')frac.pop_back();
+    if(!frac.empty())s+="."+frac;
     if(s=="-0")s="0";
     return s;
 }
@@ -130,7 +147,7 @@ private:
 // ---- History thread per markup -------------------------------------------
 enum class EditAuthor : std::uint8_t { Developer, Agent };
 enum class EditDomain : std::uint8_t { Appearance, Object, Asset, Logic, UiScript };
-enum class EditOutcome : std::uint8_t { Proposed, Previewing, Accepted, Rejected, RolledBack, Failed };
+enum class EditOutcome : std::uint8_t { Proposed, Previewing, Accepted, Rejected, RolledBack, Failed, RelaunchRequested };
 // Carry-over of an ACCEPTED edit into the next build; only advances.
 enum class CarryOver : std::uint8_t { LiveOnly, ProjectPatch, CppBuiltTested, InBuild };
 // Logic edits: how the running build took the change.
@@ -164,7 +181,8 @@ inline const char* outcomeName(EditOutcome o) noexcept {
     switch(o){
     case EditOutcome::Proposed:return "proposed";case EditOutcome::Previewing:return "previewing (paused)";
     case EditOutcome::Accepted:return "accepted";case EditOutcome::Rejected:return "rejected";
-    case EditOutcome::RolledBack:return "rolled back";default:return "failed";
+    case EditOutcome::RolledBack:return "rolled back";
+    case EditOutcome::RelaunchRequested:return "relaunch requested";default:return "failed";
     }
 }
 inline const char* carryName(CarryOver c) noexcept {
@@ -196,10 +214,10 @@ inline std::string historyLine(const HistoryEntry& e) {
             s+="; ";s+=logicName(e.logic);
             if(e.logic==LogicApply::AppliedLive&&e.moduleVersion)s+=" (module v"+std::to_string(e.moduleVersion)+")";
         }
-        if(e.chosen)s+=*e.chosen==LogicOption::LuaPreviewNow?"; checked in Lua now":"; rebuilt and checked from the same tick";
+        if(e.chosen)s+=*e.chosen==LogicOption::LuaPreviewNow?"; selected check now":"; selected rebuild from the same tick";
         if(e.parity==Parity::Match)s+="; Lua/C++ parity: match";
         else if(e.parity==Parity::Differs)s+="; Lua/C++ parity: "+std::to_string(e.differences.size())+" difference(s)";
-        s+=". C++ takes effect in the next build";
+        if(e.chosen)s+=". C++ takes effect in the next build";
     }
     return s;
 }
@@ -216,7 +234,9 @@ public:
         if(entries_.size()>=MaxEntries||e.id.empty()||e.id.size()>64||find(e.id)||
            e.target.size()>MaxText||e.summary.size()>MaxText||e.outcome!=EditOutcome::Proposed||
            e.carry!=CarryOver::LiveOnly||e.logic!=LogicApply::None||e.chosen||e.parity!=Parity::Unknown)return false;
-        if(e.domain==EditDomain::Logic&&!e.options)return false; // agent must offer at least one form
+        // A direct desktop Logic patch has no mobile relaunch choices.
+        if(e.options&~std::uint8_t(3))return false;
+        if(e.domain!=EditDomain::Logic&&e.options)return false;
         e.persist=mayPersist(e.domain,e.language);
         entries_.push_back(std::move(e));return true;
     }
@@ -225,7 +245,9 @@ public:
         auto* e=find(id);
         if(!e)return false;
         const auto cur=e->outcome;
-        const bool ok=(cur==EditOutcome::Proposed&&(next==EditOutcome::Previewing||next==EditOutcome::Rejected||next==EditOutcome::Failed))||
+        const bool relaunch=next==EditOutcome::RelaunchRequested&&e->domain==EditDomain::Logic&&
+            e->chosen==LogicOption::RebuildSameTick;
+        const bool ok=(cur==EditOutcome::Proposed&&(next==EditOutcome::Previewing||next==EditOutcome::Rejected||next==EditOutcome::Failed||relaunch))||
             (cur==EditOutcome::Previewing&&(next==EditOutcome::Accepted||next==EditOutcome::RolledBack||next==EditOutcome::Failed));
         if(ok)e->outcome=next;
         return ok;

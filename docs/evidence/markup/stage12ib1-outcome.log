@@ -1,0 +1,16 @@
+MARKUP Stage 12I-B1 — isolated native outcome validation
+Implementation b8eec77d8e7c5652c283cc68e51f50d95602e58b
+Linux x86_64, g++ (Debian 14.2.0-19) 14.2.0.
+Exact reconstructed source Git blob hashes verified by git hash-object:
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+64e938d20623bd60234ceff290e49da843bee0c1 apps/studio-native/StudioMarkupObjectOutcome.h
+6f6bd2f494551c3f6e1ef399972ffd512b41aa87 tests/markup/markup_object_outcome.cpp
+
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_object_outcome.cpp -o check-debug
+./check-debug
+MARKUP Object outcome: 15 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_object_outcome.cpp -o check-opt
+./check-opt
+MARKUP Object outcome: 15 checks passed
+
+This verifies the fixed-size evidence format and validity checks only. The expanded coordinator regression, real simulation transaction, archive integration, full native/HTML build, CTest, catalog, strict gate and Metal tests were not run in this stage.

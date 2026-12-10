@@ -1,5 +1,8 @@
 #pragma once
 #include "LumaWeaveHybridSdfCsgCull.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
+#include <cstdint>
+#include <span>
 namespace aiverse::render::hybrid {
 class SdfCsgIndex {
  struct Node {SdfVec3 lo,hi;size_t begin,end,left{},right{};};
@@ -9,24 +12,29 @@ class SdfCsgIndex {
  std::vector<Node> nodes_;
  std::vector<size_t> always_;
  bool ready_{};
- size_t buildNode(size_t begin,size_t end){
-  Node n{entries_[begin].lo,entries_[begin].hi,begin,end};
-  for(size_t i=begin+1;i<end;++i){
-   auto e=entries_[i];
-   n.lo={std::min(n.lo.x,e.lo.x),std::min(n.lo.y,e.lo.y),std::min(n.lo.z,e.lo.z)};
-   n.hi={std::max(n.hi.x,e.hi.x),std::max(n.hi.y,e.hi.y),std::max(n.hi.z,e.hi.z)};
-  }
-  size_t id=nodes_.size();nodes_.push_back(n);
-  if(end-begin>8){
-   auto d=n.hi-n.lo;unsigned axis=d.x>=d.y&&d.x>=d.z?0:d.y>=d.z?1:2;
-   auto key=[axis](const Entry& e){return axis==0?e.lo.x:axis==1?e.lo.y:e.lo.z;};
-   size_t mid=begin+(end-begin)/2;
-   std::nth_element(entries_.begin()+begin,entries_.begin()+mid,entries_.begin()+end,
-    [&](const Entry& a,const Entry& b){return key(a)<key(b);});
-   size_t l=buildNode(begin,mid),r=buildNode(mid,end);
-   nodes_[id].left=l;nodes_[id].right=r;
-  }
-  return id;
+ // SPATIUM median-split hierarchy: <=8 entries per leaf, longest-axis split
+ // on the entry bounds minimum (nth_element).
+ void buildHierarchy(){
+  spatial::buildMedianSplitHierarchy(std::span<Entry>(entries_),spatial::MedianPartition::NthElement,
+   [&](uint32_t first,uint32_t count,uint32_t){
+    const size_t begin=first,end=size_t(first)+count;
+    Node n{entries_[begin].lo,entries_[begin].hi,begin,end};
+    for(size_t i=begin+1;i<end;++i){
+     auto e=entries_[i];
+     n.lo={std::min(n.lo.x,e.lo.x),std::min(n.lo.y,e.lo.y),std::min(n.lo.z,e.lo.z)};
+     n.hi={std::max(n.hi.x,e.hi.x),std::max(n.hi.y,e.hi.y),std::max(n.hi.z,e.hi.z)};
+    }
+    size_t id=nodes_.size();nodes_.push_back(n);return uint32_t(id);
+   },
+   [](uint32_t,uint32_t,uint32_t count){return count<=8;},
+   [&](uint32_t id,uint32_t,uint32_t){
+    const auto& n=nodes_[id];auto d=n.hi-n.lo;unsigned axis=d.x>=d.y&&d.x>=d.z?0:d.y>=d.z?1:2;
+    return [axis](const Entry& a,const Entry& b){
+     auto key=[axis](const Entry& e){return axis==0?e.lo.x:axis==1?e.lo.y:e.lo.z;};
+     return key(a)<key(b);
+    };
+   },
+   [&](uint32_t id,uint32_t l,uint32_t r){nodes_[id].left=l;nodes_[id].right=r;});
  }
 public:
  // Normalized surface-area proxy; lower is better for comparable topology.
@@ -39,7 +47,7 @@ public:
   return sum;
  }
  bool build(const SdfVolumeSnapshot& s,size_t budget){
-  if(!s.complete||s.ordered.size()>budget||s.ordered.size()>SIZE_MAX/2)return false;
+  if(!s.complete||s.ordered.size()>budget||s.ordered.size()>SIZE_MAX/2||s.ordered.size()>UINT32_MAX)return false;
   SdfCsgIndex next;next.source_=s;
   for(size_t i=0;i<s.ordered.size();++i){
    const auto& e=s.ordered[i];
@@ -48,7 +56,7 @@ public:
    auto b=sdfExcavationBounds(s.world,s.region,e);
    if(b)next.entries_.push_back({b->lo,b->hi,i});else next.always_.push_back(i);
   }
-  if(!next.entries_.empty())next.buildNode(0,next.entries_.size());
+  if(!next.entries_.empty())next.buildHierarchy();
   next.ready_=true;*this=std::move(next);return true;
  }
  // Refit only when ordered identities and bounded/unbounded membership match.

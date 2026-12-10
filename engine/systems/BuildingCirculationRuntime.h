@@ -136,12 +136,29 @@ public:
                   solid.x1,solid.z1,solid.y1-solid.y0,1};
         }
         if(!platform)return fail("Lift platform is missing");
-        floorsMm_=std::move(heights);
-        pendingMotion_.reset();
-        travelRemainder_=0;
-        state_={featureIndex,BuildingLiftPhase::Open,0,0,
-                floorsMm_[0],0,1};
-        pose_=pose;
+        installInitialState(std::move(heights),pose);
+        if(error)error->clear();
+        return true;
+    }
+
+    // Explicit, reviewed authored geometry. The same controller owns all
+    // phases and checkpoints; no generated graph or invented landing.
+    // Heights are platform BOTTOM millimetres, not finished-floor elevations.
+    // Initial registration only; live replacement requires host teardown.
+    bool initializeAuthored(const std::vector<int64_t>& heights,
+                            BuildingLiftPlatformPose pose,std::string* error=nullptr){
+        auto fail=[&](const char* why){if(error)*error=why;return false;};
+        if(!floorsMm_.empty()||heights.size()<2||heights.size()>8)
+            return fail("Authored lift requires fresh controller and 2..8 stops");
+        for(size_t i=0;i<heights.size();++i)
+            if(heights[i]<-100000000||heights[i]>100000000||
+               (i&&heights[i]<=heights[i-1]))return fail("Invalid authored platform elevations");
+        for(float x:{pose.x0,pose.z0,pose.x1,pose.z1,pose.thickness})
+            if(!std::isfinite(x)||std::abs(x)>100000.f)return fail("Invalid authored platform extent");
+        if(!(pose.x1>pose.x0&&pose.z1>pose.z0&&pose.thickness>0.f&&pose.thickness<=10000.f))
+            return fail("Invalid authored platform size");
+        pose.yMm=heights.front();pose.revision=1;
+        installInitialState(heights,pose);
         if(error)error->clear();
         return true;
     }
@@ -251,6 +268,17 @@ public:
         travelRemainder_=0;
         touch();return true;
     }
+    // Authored physical doors reverse from their current opening fraction.
+    // Keep legacy interruptClosing() semantics for existing generated callers.
+    bool reverseClosing(){
+        if(!online()||state_.phase!=BuildingLiftPhase::Closing)return false;
+        const auto opened=kDoorTimeMs-state_.phaseElapsedMs;
+        state_.phase=opened==kDoorTimeMs?BuildingLiftPhase::Open:BuildingLiftPhase::Opening;
+        state_.phaseElapsedMs=state_.phase==BuildingLiftPhase::Open?0:opened;
+        state_.targetFloor=state_.currentFloor;
+        travelRemainder_=0;
+        touch();return true;
+    }
     bool call(uint32_t floor){
         // A building actor may summon the empty lift to a pickup floor,
         // but cannot redirect a cabin currently occupied by other actors.
@@ -335,6 +363,13 @@ public:
         return changed;
     }
 private:
+    void installInitialState(std::vector<int64_t> heights,BuildingLiftPlatformPose pose){
+        floorsMm_=std::move(heights);
+        pendingMotion_.reset();
+        travelRemainder_=0;
+        state_={pose.featureIndex,BuildingLiftPhase::Open,0,0,floorsMm_[0],0,1};
+        pose_=pose;
+    }
     bool beginTrip(uint32_t floor){
         if(!online()||floor>=floorsMm_.size()||
            (state_.phase!=BuildingLiftPhase::Open&&
@@ -367,6 +402,19 @@ private:
     int64_t travelRemainder_=0;
     std::optional<BuildingLiftPlatformMotion> pendingMotion_;
 };
+
+// Presentation-only fraction shared by generated and authored models.
+inline float buildingLiftOpenFraction(const BuildingLiftSnapshot& state){
+    const float t=std::clamp(float(state.phaseElapsedMs)/float(BuildingLiftController::kDoorTimeMs),0.f,1.f);
+    switch(state.phase){
+      case BuildingLiftPhase::Open:return 1.f;
+      case BuildingLiftPhase::Closing:return 1.f-t;
+      case BuildingLiftPhase::Opening:return t;
+      case BuildingLiftPhase::Traveling:
+      case BuildingLiftPhase::Offline:return 0.f;
+    }
+    return 0.f;
+}
 
 struct BuildingRoutePolicy {
     bool allowStairs=true,allowElevators=true;

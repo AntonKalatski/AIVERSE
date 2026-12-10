@@ -2,6 +2,8 @@
 #include "Math3D.h"
 #include "StaticPointShadows.h"
 #include "StaticDiffuseField.h"
+#include "engine/spatial/SphereCellBins.h"
+#include <array>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -101,15 +103,10 @@ struct StaticLightGrid {
         if(diffuse){nx=diffuse->nx;ny=diffuse->ny;nz=diffuse->nz;}
         const int cells=nx*ny*nz;if(cells>262144)throw std::runtime_error("static light grid has too many cells");
         std::vector<std::vector<size_t>> bins(size_t(cells),std::vector<size_t>{});
-        for(size_t i=0;i<lights.size();++i){const auto& l=lights[i];auto a=(l.pos-float3{l.radius,l.radius,l.radius}-lo)*(1.0f/cellSize);auto b=(l.pos+float3{l.radius,l.radius,l.radius}-lo)*(1.0f/cellSize);
-            for(int z=std::max(0,int(a.z));z<=std::min(nz-1,int(b.z));++z)
-            for(int y=std::max(0,int(a.y));y<=std::min(ny-1,int(b.y));++y)
-            for(int x=std::max(0,int(a.x));x<=std::min(nx-1,int(b.x));++x){
-                float3 mn=lo+float3{float(x),float(y),float(z)}*cellSize,mx=mn+float3{cellSize,cellSize,cellSize};
-                float3 q{std::clamp(l.pos.x,mn.x,mx.x),std::clamp(l.pos.y,mn.y,mx.y),std::clamp(l.pos.z,mn.z,mx.z)};
-                if(dot(q-l.pos,q-l.pos)<=l.radius*l.radius)bins[size_t(x+nx*(y+ny*z))].push_back(i);
-            }
-        }
+        // SPATIUM dense sphere binning (exact sphere-box test per candidate cell).
+        spatial::binSpheresInDenseGrid(lights.size(),[&](size_t i,std::array<float,3>& p,float& r){
+            const auto& l=lights[i];p={l.pos.x,l.pos.y,l.pos.z};r=l.radius;
+        },{lo.x,lo.y,lo.z},cellSize,{nx,ny,nz},bins);
         std::vector<size_t> shadowOffsets(lights.size());
         size_t end=size_t(cells);for(const auto& bin:bins)end+=2*bin.size();
         if(shadows){

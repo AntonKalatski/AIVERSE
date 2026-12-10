@@ -7,6 +7,7 @@
 #include <cstdint>
 #include "engine/render/GiGpuBvhValidator.h"
 #include "tests/AlwaysCheck.h"
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -35,9 +36,70 @@ float up(float v, int steps) {
     return v;
 }
 
+// Frozen predicates from the two original owners. Deliberately test the
+// distinct contracts independently rather than demanding they agree.
+using V=std::array<float,3>;
+bool legacyGiSlab(const V& lower,const V& upper,const V& origin,const V& direction,float maxDist){
+    float lo=0,hi=maxDist;
+    for(int k=0;k<3;++k){
+        const auto i=static_cast<std::size_t>(k);
+        const float p=origin[i],d=direction[i],mn=lower[i],mx=upper[i];
+        if(std::abs(d)<1e-10f){if(p<mn||p>mx)return false;continue;}
+        float t0=(mn-p)/d,t1=(mx-p)/d;
+        if(t0>t1)std::swap(t0,t1);
+        lo=std::max(lo,t0);hi=std::min(hi,t1);
+        if(lo>hi)return false;
+    }
+    return true;
+}
+bool legacyBakeSlab(const V& lower,const V& upper,const V& origin,const V& direction,float best,float& tn){
+    const V inv{1.f/(std::fabs(direction[0])>1e-12f?direction[0]:1e-12f),
+                1.f/(std::fabs(direction[1])>1e-12f?direction[1]:1e-12f),
+                1.f/(std::fabs(direction[2])>1e-12f?direction[2]:1e-12f)};
+    float t0=0,t1=best;
+    for(std::size_t a=0;a<3;++a){
+        float ta=(lower[a]-origin[a])*inv[a],tb=(upper[a]-origin[a])*inv[a];
+        if(ta>tb)std::swap(ta,tb);
+        t0=std::max(t0,ta);t1=std::min(t1,tb*1.0000004f);
+    }
+    tn=t0;return t0<=t1;
+}
+void slabParity33C(){
+    using namespace aiverse::spatial;
+    unsigned giHits=0,bakeHits=0,total=0;
+    auto verify=[&](const V& lo,const V& hi,const V& origin,const V& dir,float limit){
+        const bool gi=legacyGiSlab(lo,hi,origin,dir,limit);
+        AIVERSE_TEST_CHECK(rayAabbDirect(lo,hi,origin,dir,limit,1e-10f)==gi);
+        float nearOld=0,nearNew=0;
+        const bool bake=legacyBakeSlab(lo,hi,origin,dir,limit,nearOld);
+        AIVERSE_TEST_CHECK(rayAabbReciprocal(lo,hi,origin,rayAabbFlooredInverse(dir,1e-12f),
+            limit,1.0000004f,nearNew)==bake);
+        AIVERSE_TEST_CHECK(nearOld==nearNew&&std::signbit(nearOld)==std::signbit(nearNew));
+        giHits+=gi?1u:0u;bakeHits+=bake?1u:0u;++total;
+    };
+    for(float d:{0.f,-0.f,1e-13f,-1e-13f,1e-12f,-1e-12f,1e-10f,-1e-10f,1.f,-1.f})
+        for(float x:{-2.f,-1.f,0.f,1.f,2.f})
+            for(float limit:{0.f,.5f,2.f,1e20f})
+                verify({-1,-1,-1},{1,1,1},{x,0,0},{d,0,0},limit);
+    uint32_t seed=0x13d5a39u;
+    auto next=[&](){seed^=seed<<13u;seed^=seed>>17u;seed^=seed<<5u;return seed;};
+    for(unsigned n=0;n<8192;++n){
+        V lo{},hi{},origin{},dir{};
+        for(std::size_t k=0;k<3;++k){
+            lo[k]=float(int(next()%257)-128)*.125f;
+            hi[k]=lo[k]+float(next()%65)*.125f;
+            origin[k]=float(int(next()%257)-128)*.125f;
+            dir[k]=float(int(next()%65)-32)*.125f;
+        }
+        verify(lo,hi,origin,dir,float(next()%129)*.25f);
+    }
+    AIVERSE_TEST_CHECK(giHits>0&&giHits<total&&bakeHits>0&&bakeHits<total);
+}
+
 } // namespace
 
 int main() {
+    slabParity33C();
     // Empty packet is valid; half-empty packets are not.
     GiGpuBvh empty;
     AIVERSE_TEST_CHECK(giValidateGpuBvh(empty).valid);

@@ -1,0 +1,182 @@
+name: GameCore packaged optional modules
+on:
+  pull_request:
+    paths:
+      - 'CMakeLists.txt'
+      - 'engine/game/disabled/Progression.cpp'
+      - 'engine/game/disabled/TopDown.cpp'
+      - 'engine/game/TopDown*.cpp'
+      - 'engine/game/TopDown.h'
+      - 'engine/game/ScriptEngine.cpp'
+      - 'engine/game/Script.h'
+      - 'engine/game/UserScriptEvidence.h'
+      - 'engine/game/Raid*.cpp'
+      - 'engine/game/Raid*.h'
+      - 'engine/game/disabled/Raid.cpp'
+      - 'engine/game/Driving*.cpp'
+      - 'engine/game/Driving.h'
+      - 'engine/game/disabled/Driving.cpp'
+      - 'engine/vehicles/*.cpp'
+      - 'engine/vehicles/*.h'
+      - 'engine/roads/*.cpp'
+      - 'engine/roads/*.h'
+      - 'engine/game/disabled/ComputerPlayer.cpp'
+      - 'engine/game/ComputerPlayer*.cpp'
+      - 'engine/game/ComputerPlayer.h'
+      - 'apps/client/GameClientMatch.cpp'
+      - 'engine/game/LocalComputerAdmission.h'
+      - 'apps/client/main.cpp'
+      - 'engine/game/HostSystems.cpp'
+      - 'engine/actor/CMakeLists.txt'
+      - 'engine/voxel/CMakeLists.txt'
+      - 'tests/build/optional_host_factory.cpp'
+      - 'tools/aiversebuild/SimModuleEvidence.h'
+      - 'tools/aiversebuild/main.cpp'
+      - 'tests/build/progression_module_evidence.cpp'
+      - 'tools/gamecore_wasm_size.py'
+      - 'tools/gamecore_human_fixture.cpp'
+      - 'tests/build/gamecore_human_fixture_test.py'
+      - 'tests/build/gamecore_module_parity.cpp'
+      - 'platform/web/smoke.mjs'
+      - '.github/workflows/gamecore-progression-module.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          c++ -std=c++20 -Wall -Wextra -Werror -I. tests/build/progression_module_evidence.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/evidence"
+          "$RUNNER_TEMP/evidence"
+          c++ -std=c++20 -Wall -Wextra -Werror -I. tools/gamecore_human_fixture.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/gamecore-fixture-tool"
+          python3 tests/build/gamecore_human_fixture_test.py "$RUNNER_TEMP/gamecore-fixture-tool"
+          c++ -std=c++20 -Wall -Wextra -Werror -I. -Ithird_party/lua -c engine/game/disabled/Progression.cpp -o "$RUNNER_TEMP/stub.o"
+      - name: Native host factory rejection (both optional hosts omitted)
+        run: |
+          c++ -std=c++20 -Wall -Wextra -Werror -Wno-misleading-indentation -I. -Ithird_party/lua -Ilibraries/include -DAIVERSE_GAME_NO_ACTOR_SYSTEMS=1 -DAIVERSE_GAME_NO_VOXEL_SYSTEMS=1 tests/build/optional_host_factory.cpp engine/game/HostSystems.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/hosts"
+          "$RUNNER_TEMP/hosts"
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch template and prepare human-only acceptance map
+        run: |
+          python3 tools/pkg/fetch_templates.py --out "$RUNNER_TEMP/templates" --only skirmish
+          c++ -std=c++20 -Wall -Wextra -Werror -I. tools/gamecore_human_fixture.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/gamecore-fixture-tool"
+          "$RUNNER_TEMP/gamecore-fixture-tool" "$RUNNER_TEMP/templates/skirmish" "$RUNNER_TEMP/gamecore-fixture" > "$RUNNER_TEMP/human-map-index"
+      - uses: mymindstorm/setup-emsdk@v14
+        with: { version: 3.1.74 }
+      - name: Link full game client (same-commit baseline)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build brotli
+          emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_TEMPLATES_DIR=$RUNNER_TEMP/templates" "-DAIVERSE_CONTENT_DIR=$RUNNER_TEMP/gamecore-fixture" -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF -DAIVERSE_BUILD_SERVER=OFF -DAIVERSE_GAME_WITH_PROGRESSION=ON -DAIVERSE_GAME_WITH_ACTOR_SYSTEMS=ON -DAIVERSE_GAME_WITH_VOXEL_SYSTEMS=ON -DAIVERSE_GAME_WITH_DIRECT_CONTROL=ON -DAIVERSE_GAME_WITH_RAID=ON -DAIVERSE_GAME_WITH_DRIVING=ON -DAIVERSE_GAME_WITH_USER_SCRIPTS=ON -DAIVERSE_GAME_WITH_COMPUTER_PLAYER=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record full build/web/index.wasm wasm-sizes
+      - name: Link with progression disabled
+        run: |
+          cmake -S . -B build/web -DAIVERSE_GAME_WITH_PROGRESSION=OFF
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record progression-off build/web/index.wasm wasm-sizes
+      - name: Browser smoke
+        run: |
+          npm install --no-save playwright@1.48.2
+          npx playwright install --with-deps chromium
+          node platform/web/smoke.mjs build/web progression-off-smoke
+          AIVERSE_SMOKE_REQUIRE_MATCH=1 node platform/web/smoke.mjs build/web progression-off-human-smoke 10 "map=$(cat "$RUNNER_TEMP/human-map-index")"
+      - name: Link with actor host disabled (grid gameplay and world libraries retained)
+        run: |
+          cmake -S . -B build/web -DAIVERSE_GAME_WITH_ACTOR_SYSTEMS=OFF
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record actor-off build/web/index.wasm wasm-sizes
+          node platform/web/smoke.mjs build/web actor-off-smoke
+      - name: Link and smoke with voxel host also disabled
+        run: |
+          cmake -S . -B build/web -DAIVERSE_GAME_WITH_VOXEL_SYSTEMS=OFF
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record voxel-off build/web/index.wasm wasm-sizes
+          node platform/web/smoke.mjs build/web voxel-off-smoke
+      - name: Link and smoke with direct character control also disabled
+        run: |
+          cmake -S . -B build/web -DAIVERSE_GAME_WITH_DIRECT_CONTROL=OFF
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record direct-control-off build/web/index.wasm wasm-sizes
+          node platform/web/smoke.mjs build/web direct-control-off-smoke
+      - name: Link and smoke with raid lifecycle also disabled
+        run: |
+          cmake -S . -B build/web -DAIVERSE_GAME_WITH_RAID=OFF
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record raid-off build/web/index.wasm wasm-sizes
+          node platform/web/smoke.mjs build/web raid-off-smoke
+      - name: Link and smoke with grid-map driving host also disabled
+        run: |
+          cmake -S . -B build/web -DAIVERSE_GAME_WITH_DRIVING=OFF
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record driving-off build/web/index.wasm wasm-sizes
+          node platform/web/smoke.mjs build/web driving-off-smoke
+      - name: Link with user script dispatch also disabled (stock Lua retained)
+        run: |
+          cmake -S . -B build/web -DAIVERSE_GAME_WITH_USER_SCRIPTS=OFF
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record user-scripts-off build/web/index.wasm wasm-sizes
+          AIVERSE_SMOKE_REQUIRE_MATCH=1 node platform/web/smoke.mjs build/web user-scripts-off-human-smoke 10 "map=$(cat "$RUNNER_TEMP/human-map-index")"
+      - name: Link with built-in computer policy also disabled
+        run: |
+          cmake -S . -B build/web -DAIVERSE_GAME_WITH_COMPUTER_PLAYER=OFF
+          cmake --build build/web --target aiverse_client
+          test -s build/web/index.wasm
+          python3 tools/gamecore_wasm_size.py record computer-player-off build/web/index.wasm wasm-sizes
+          AIVERSE_SMOKE_REQUIRE_MATCH=1 node platform/web/smoke.mjs build/web all-eight-off-human-smoke 10 "map=$(cat "$RUNNER_TEMP/human-map-index")"
+      - name: Report measured size (including partial results)
+        if: always()
+        run: python3 tools/gamecore_wasm_size.py report wasm-sizes | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gamecore-wasm-sizes
+          path: wasm-sizes/*.json
+          if-no-files-found: warn
+  parity:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare native acceptance fixture
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build libx11-dev libegl-dev libgles-dev
+          python3 tools/pkg/fetch_templates.py --out "$RUNNER_TEMP/templates" --only skirmish
+          c++ -std=c++20 -Wall -Wextra -Werror -I. tools/gamecore_human_fixture.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/gamecore-fixture-tool"
+          "$RUNNER_TEMP/gamecore-fixture-tool" "$RUNNER_TEMP/templates/skirmish" "$RUNNER_TEMP/gamecore-fixture" > "$RUNNER_TEMP/human-map-index"
+      - name: Full archive replay and save
+        run: |
+          cmake -S . -B build/parity -G Ninja -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_TEMPLATES_DIR=$RUNNER_TEMP/templates" -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF -DAIVERSE_BUILD_SERVER=OFF -DAIVERSE_BUILD_GAMECORE_MODULE_PARITY=ON -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          cmake --build build/parity --parallel 3 --target aiverse_gamecore_module_parity
+          cp build/parity/aiverse_gamecore_module_parity "$RUNNER_TEMP/full-parity"
+          "$RUNNER_TEMP/full-parity" "$RUNNER_TEMP/gamecore-fixture" "$(cat "$RUNNER_TEMP/human-map-index")" parity-full full
+      - name: Minimal archive replay and cross-build restore
+        run: |
+          cmake -S . -B build/parity -DAIVERSE_GAME_WITH_PROGRESSION=OFF -DAIVERSE_GAME_WITH_ACTOR_SYSTEMS=OFF -DAIVERSE_GAME_WITH_VOXEL_SYSTEMS=OFF -DAIVERSE_GAME_WITH_DIRECT_CONTROL=OFF -DAIVERSE_GAME_WITH_RAID=OFF -DAIVERSE_GAME_WITH_DRIVING=OFF -DAIVERSE_GAME_WITH_USER_SCRIPTS=OFF -DAIVERSE_GAME_WITH_COMPUTER_PLAYER=OFF
+          cmake --build build/parity --parallel 3 --target aiverse_gamecore_module_parity
+          build/parity/aiverse_gamecore_module_parity "$RUNNER_TEMP/gamecore-fixture" "$(cat "$RUNNER_TEMP/human-map-index")" parity-minimal minimal parity-full
+          "$RUNNER_TEMP/full-parity" "$RUNNER_TEMP/gamecore-fixture" "$(cat "$RUNNER_TEMP/human-map-index")" parity-full full parity-minimal
+          cmp parity-full/checkpoint.bin parity-minimal/checkpoint.bin
+          cmp parity-full/final.bin parity-minimal/final.bin
+          cmp parity-full/match.rpl parity-minimal/match.rpl
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gamecore-native-parity
+          path: |
+            parity-full/
+            parity-minimal/
+          if-no-files-found: warn

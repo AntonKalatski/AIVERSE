@@ -1,0 +1,16 @@
+.studio-game__markup-host { position:relative; }
+.game-markup { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; min-height:0; min-width:0; overflow:auto; background:var(--au-panel); color:var(--au-text); gap:var(--au-space-2); padding:var(--au-space-2); box-sizing:border-box; }
+.game-markup__toolbar { flex-wrap:wrap; align-items:center; gap:var(--au-space-1); }
+.game-markup__image { flex:1 0 160px; min-height:160px; min-width:0; background:var(--au-canvas); overflow:hidden; }
+.game-markup__image svg { width:100%; height:100%; display:block; touch-action:none; user-select:none; cursor:crosshair; }
+.game-markup__marks { stroke:var(--au-danger); fill:none; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; pointer-events:none; }
+.game-markup__arrow { fill:var(--au-danger); stroke:none; }
+.game-markup__redaction { fill:var(--au-canvas); stroke:var(--au-text-muted); stroke-width:1; }
+.game-markup__details { flex:none; min-width:0; }
+.game-markup__details .au-row { flex-wrap:wrap; }
+.game-markup__preview { display:block; max-width:100%; max-height:320px; object-fit:contain; align-self:center; }
+
+.game-markup__comparison { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:var(--au-space-2); }
+.game-markup__comparison figure { margin:0; min-width:0; display:flex; flex-direction:column; gap:var(--au-space-1); }
+.game-markup__comparison img { width:100%; max-height:420px; object-fit:contain; background:var(--au-canvas); }
+.game-markup__comparison figcaption { color:var(--au-text-muted); }

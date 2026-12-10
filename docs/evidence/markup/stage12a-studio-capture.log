@@ -1,0 +1,13 @@
+MARKUP Stage 12A portable Studio capture fixture
+Source snapshot: 398bef0c67f2bdd6fe2b20da04a9d228aa79c25c
+Linux x86_64
+c++ (Debian 14.2.0-19) 14.2.0
+e6528dae6a281daca3d6abb1867d28b14d81439a
+30b770c7f9055875b8f410255f8f7f812a74bdd5
+bd379f04543bae5d593cb36c574a9cb2e18383ab
+Command: c++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_studio_capture.cpp -o capture_debug && ./capture_debug
+Studio MARKUP capture: 23 checks passed
+Command: c++ -std=c++20 -DNDEBUG -O2 -Wall -Wextra -Werror -I. tests/markup/markup_studio_capture.cpp -o capture_release && ./capture_release
+Studio MARKUP capture: 23 checks passed
+RESULT: 0
+Standalone slot/readback fixture only. StudioGameSurface and StudioHost native compilation, actual pause/capture UI, CMake/CTest, device and merged-tree Mac quick gate NOT RUN.

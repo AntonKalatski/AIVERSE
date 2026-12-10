@@ -1,0 +1,5 @@
+# H15c.2b — explicit straight stair solid evidence
+
+Base 4baff5bd1a65d7595cb0c98a380af83facd4aeed. Optional schema 1 stairGeometry is extracted from a single flight Body extrusion of an explicit stepped polyline; strict axis alignment, flat underside, equal counts, 1mm profile/landing tolerance. Actual profile/vector retained; derived terminal edges must fit explicitly associated spaces. Diagnostics for unsupported bodies, semantic graph unchanged. No slab openings, structure, collision, guardrails, lifts or export enabled. No runtime or dependency changes.
+
+Actual isolated Linux Python 3.13: python -m unittest -v, 5/5 PASS on exact new helper/test blobs f99c266a205a4c5f51d2a59ef3c77fcbb9f4d92c and f71636173338d5280d5a489358d051a44f1ef906; includes synthetic NumPy placement/unit adapter. Full repository clone failed DNS; actual IfcOpenShell and bpy unavailable. Full extractor integration, prior suites, catalog and Mac acceptance NOT RUN. Engine main unchanged. Next: explicit slab void evidence and independent consumer validation before any mesh/export gate is relaxed.

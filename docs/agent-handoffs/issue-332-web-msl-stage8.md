@@ -1,0 +1,3 @@
+# Issue #332: Web shader payload trimming, stage 8 — MACRO analytic, relief and composite
+
+Analytic, height relief and composite injection accept an explicit Metal-stage switch, default true. GLSL-only helpers preserve the input MSL and retain transactional GLSL publication. The Web model path no longer needs MSL for these three appearance modes alone. Native paired validation (including subsurface parity) remains intact; Web GLSL subsurface rewrites remain enabled. Other paired features continue to request MSL. Added exact GLSL equivalence and duplicate injection tests. Static review only, no C++ build or CTest/GPU/Web acceptance or WASM measurement. Static model MSL storage and other paired consumers are outstanding. #332 remains open.

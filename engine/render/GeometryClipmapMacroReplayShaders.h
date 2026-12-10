@@ -18,6 +18,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroReplayShaderSource(
     terrainVirtualReplace(s.vertex,"gl_Position=u_vp*vec4(v_position,1.0);",
         "gl_Position=u_vp*vec4(v_position,1.0);\n"
         "    gl_Position.xy=gl_Position.xy*macroTileCrop.xy+gl_Position.w*macroTileCrop.zw;");
+#if !defined(__EMSCRIPTEN__)
     terrainVirtualReplace(s.metal,"struct VOut {",
         "struct MacroTileU { float4 crop,screen,owner; };\nstruct VOut {");
     terrainVirtualReplace(s.metal,"vertex VOut vs_main(VIn in [[stage_in]],",
@@ -25,19 +26,23 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroReplayShaderSource(
     terrainVirtualReplace(s.metal,"o.position=u.vp*float4(o.world,1.0);",
         "o.position=u.vp*float4(o.world,1.0);\n"
         "    o.position.xy=o.position.xy*macroTile.crop.xy+o.position.w*macroTile.crop.zw;");
+#endif
     // Shadow PCF must use original physical pixel coordinates, not the
     // local scratch target pixel. Derivatives intentionally use the actual
     // raster density. Preserve original clip z/w and all PBR inputs.
     macro::replaceTileModelAll(s.fragment,"gl_FragCoord.xy",
         "(macroTileScreen.xy+gl_FragCoord.xy*macroTileScreen.z)");
+#if !defined(__EMSCRIPTEN__)
     macro::replaceTileModelAll(s.metal,"in.position.xy",
         "(macroTile.screen.xy+in.position.xy*macroTile.screen.z)");
+#endif
     terrainVirtualReplace(s.fragment,"layout(location=0) out vec4 o_colour;",
         nativeCentre?"vec4 o_colour;\nlayout(location=0) out vec4 macroTileMetadata;":
         "layout(location=0) out vec4 o_colour;\nlayout(location=1) out vec4 macroTileMetadata;");
     const std::string colour="o_colour=vec4(rtsEncodeScene(rtsToneScene(col,u_skyColor.w>0.5)),1.0);";
     terrainVirtualReplace(s.fragment,colour,colour+
         "\n    macroTileMetadata=vec4(gl_FragCoord.z,macroTileOwner.xy,macroTileOwner.w);");
+#if !defined(__EMSCRIPTEN__)
     const std::string entry="fragment float4 fs_main(VOut in [[stage_in]],";
     if(nativeCentre) {
         terrainVirtualReplace(s.metal,entry,entry+"constant MacroTileU& macroTile [[buffer(8)]],");
@@ -52,6 +57,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroReplayShaderSource(
             "    o.color=float4(rtsEncodeScene(rtsToneScene(col,f.skyColor.w>0.5)),1.0);\n"
             "    o.metadata=float4(in.position.z,macroTile.owner.xy,macroTile.owner.w);return o;");
     }
+#endif
     // owner.z stays 0: ordinary source, never terrain analytic eligibility.
     // owner.w is 1 for native/base, 0 for candidate (occluder depth only).
     return s;

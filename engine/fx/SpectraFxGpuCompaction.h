@@ -14,6 +14,9 @@
 
 namespace aiverse::fx {
 
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kSpectraFxCompactMetal = "";
+#else
 inline constexpr const char* kSpectraFxCompactMetal = R"MSL(
 #include <metal_stdlib>
 using namespace metal;
@@ -62,6 +65,7 @@ kernel void cs_main(uint tid [[thread_position_in_grid]],
     }
 }
 )MSL";
+#endif
 
 class SpectraFxGpuCompaction {
 public:

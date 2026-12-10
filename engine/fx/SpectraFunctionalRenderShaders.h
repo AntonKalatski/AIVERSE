@@ -3,6 +3,9 @@
 // second vector: detail, tight world extent.xyz. Part stride 8 float4, mask stride 3 float4.
 #pragma once
 namespace aiverse::spectra::volume::render_shaders {
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kFunctionalSampler = "";
+#else
 inline constexpr const char* kFunctionalSampler=R"VOL(
 float smooth01(float x){x=clamp(x,0.0f,1.0f);return x*x*(3.0f-2.0f*x);}
 float detailFade(float detail,float octave){return clamp(detail-octave,0.0f,1.0f);}
@@ -329,4 +332,5 @@ MediumField functionalAt(float3 p,float3 maskPos FIELD_ARG){
 #endif
 }
 )VOL";
+#endif
 }

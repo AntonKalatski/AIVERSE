@@ -3,6 +3,7 @@
 // This header depends on the generic NEREID ECS policy, not on any game genre.
 #pragma once
 #include "NereidWaterSystems.h"
+#include "engine/spatial/Bvh.h"
 #include <algorithm>
 #include <cstdint>
 #include <limits>
@@ -73,11 +74,13 @@ inline WaterBoundsXZ boundsOf(const WaterBodyComponent& body,
 // Immutable *during its read phase*, not a second ECS water source of truth.
 // A balanced AABB hierarchy rejects far-away rivers/lakes before the costly
 // exact polygon or polyline test. Infinite oceans are evaluated separately.
-// Building O(B log^2 B) (stable total-order partitions), querying typically
-// O(log B + nearby B), worst case O(B) for overlapping huge waters.
+// Use the common deterministic integer BVH2 (four entries per leaf).
+// Tree visitation order may differ; water candidate selection is a total
+// priority/surface/full-entity-ID reduction, independent of visit order.
 class WaterQueryIndex {
 public:
     explicit WaterQueryIndex(const World& world):world_(world) {
+        std::vector<Index::Entry> finite;
         world_.eachExistingConst<WaterBodyComponent>(
             [&](Entity entity,const WaterBodyComponent& body) {
                 if(!world_.alive(entity) || !body.enabled ||
@@ -91,69 +94,33 @@ public:
                     infinite_.push_back(entity);
                     return;
                 }
-                finite_.push_back({entity,water_index_detail::boundsOf(body,geometry)});
+                const auto bounds=water_index_detail::boundsOf(body,geometry);
+                finite.push_back({entity.packed(),{{bounds.minX.raw,bounds.minZ.raw},
+                                                   {bounds.maxX.raw,bounds.maxZ.raw}}});
             });
-        nodes_.reserve(finite_.size()*2);
-        if(!finite_.empty())build(0,int(finite_.size()),0);
+        index_.build(finite,4);
     }
 
     WaterSample sample(Vec3 position) const {
         WaterSample out;
         for(Entity entity:infinite_)consider(entity,position,out);
-        if(!nodes_.empty())visit(0,position,out);
+        index_.visitPoint({position.x.raw,position.z.raw},[&](uint64_t packed){
+            consider(Entity::fromPacked(packed),position,out);
+        });
         applyWaterConfluenceFlow(world_,position,out);
         applyWaterCascadeFlow(world_,position,out);
         applyNereidFlowObstructions(world_,position,out);
         return applyNereidFloodSample(
             world_,world_.resourceConst<WaterFloodResource>(),position,out);
     }
-    size_t finiteBodyCount() const {return finite_.size();}
+    size_t finiteBodyCount() const {return index_.size();}
     size_t infiniteBodyCount() const {return infinite_.size();}
 
 private:
-    struct BodyRef { Entity entity;WaterBoundsXZ bounds; };
-    struct Node {
-        WaterBoundsXZ bounds{};
-        int left=-1,right=-1;
-        int first=0,count=0;
-    };
+    using Index=algorithms::Bvh2D<uint64_t>;
     const World& world_;
-    std::vector<BodyRef> finite_;
+    Index index_;
     std::vector<Entity> infinite_;
-    std::vector<Node> nodes_;
-
-    int build(int begin,int end,int depth) {
-        const int node=int(nodes_.size());
-        nodes_.emplace_back();
-        if(end-begin<=4) {
-            auto bounds=finite_[size_t(begin)].bounds;
-            for(int i=begin+1;i<end;++i)
-                bounds=water_index_detail::combine(bounds,finite_[size_t(i)].bounds);
-            nodes_[size_t(node)].bounds=bounds;
-            nodes_[size_t(node)].first=begin;
-            nodes_[size_t(node)].count=end-begin;
-            return node;
-        }
-        const bool xAxis=(depth%2)==0;
-        const int mid=begin+(end-begin)/2;
-        // Tie break by the full generation-safe Entity ID: construction
-        // is independent of source pool storage order and platform.
-        auto less=[xAxis](const BodyRef& lhs,const BodyRef& rhs) {
-            const Fixed a=xAxis?lhs.bounds.minX:lhs.bounds.minZ;
-            const Fixed b=xAxis?rhs.bounds.minX:rhs.bounds.minZ;
-            if(a!=b)return a<b;
-            return lhs.entity.packed()<rhs.entity.packed();
-        };
-        std::nth_element(finite_.begin()+begin,finite_.begin()+mid,
-                         finite_.begin()+end,less);
-        const int left=build(begin,mid,depth+1);
-        const int right=build(mid,end,depth+1);
-        nodes_[size_t(node)].left=left;
-        nodes_[size_t(node)].right=right;
-        nodes_[size_t(node)].bounds=water_index_detail::combine(
-            nodes_[size_t(left)].bounds,nodes_[size_t(right)].bounds);
-        return node;
-    }
 
     void consider(Entity entity,Vec3 position,WaterSample& out) const {
         if(!world_.alive(entity))return;
@@ -165,20 +132,7 @@ private:
         const auto* vortices=world_.tryGetConst<WaterVortexFieldComponent>(entity);
         considerWaterCandidate(out,entity,*body,position,geometry,field,vortices,world_.tryGetConst<WaterRiverGradeComponent>(entity));
     }
-    void visit(int index,Vec3 position,WaterSample& out) const {
-        const auto& node=nodes_[size_t(index)];
-        if(!node.bounds.contains(position))return;
-        if(node.count>0) {
-            for(int i=node.first;i<node.first+node.count;++i) {
-                const auto& body=finite_[size_t(i)];
-                if(body.bounds.contains(position))
-                    consider(body.entity,position,out);
-            }
-        }else {
-            visit(node.left,position,out);
-            visit(node.right,position,out);
-        }
-    }
+
 };
 
 // Alternative to addWaterSamplingSystem; register exactly one sampling stage.

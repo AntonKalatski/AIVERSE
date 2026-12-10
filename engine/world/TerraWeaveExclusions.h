@@ -4,10 +4,10 @@
 #pragma once
 
 #include "engine/world/TerraWeave.h"
+#include "engine/spatial/BudgetedPointBuckets.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <map>
 #include <utility>
 #include <stdexcept>
 #include <vector>
@@ -33,53 +33,38 @@ class FoliageExclusionMask {
 public:
     void addBuilding(RectCm rect) {
         validateRect(rect);
-        const size_t index = buildings_.size();
+        // RectCm is half-open; the shared integer cell index is inclusive.
+        // Retain the old 256-reference per-building limit. Aggregate
+        // postings use a bounded fallback rather than silently dropping masks.
         buildings_.push_back(rect);
-        // Most collision boxes cover a handful of 64m buckets. Index
-        // those locally instead of scanning every building in a streamed
-        // city for each candidate tree. Very large shapes stay in one
-        // overflow list to bound indexing allocations.
-        const int64_t firstX = detail::floorDiv(rect.minX, kBucketCm);
-        const int64_t lastX = detail::floorDiv(rect.maxX - 1, kBucketCm);
-        const int64_t firstZ = detail::floorDiv(rect.minZ, kBucketCm);
-        const int64_t lastZ = detail::floorDiv(rect.maxZ - 1, kBucketCm);
-        const int64_t cells = (lastX - firstX + 1) * (lastZ - firstZ + 1);
-        if (cells > 256) {
-            broadBuildings_.push_back(index);
-            return;
-        }
-        for (int64_t z = firstZ; z <= lastZ; ++z)
-            for (int64_t x = firstX; x <= lastX; ++x)
-                buildingBuckets_[{x, z}].push_back(index);
+        buildingIndex_.append({rect.minX,rect.minZ},{rect.maxX-1,rect.maxZ-1});
     }
     void addRoad(BufferedRoadCm road) {
         validate(road.a); validate(road.b);
         if (road.halfWidthCm < 0 || road.halfWidthCm > 100000)
             throw std::invalid_argument("TerraWeave road clearance");
         roads_.push_back(road);
+        // Integer coordinates with the supported extent keep projection
+        // rounding below one centimetre even on double-only long double.
+        const int64_t r=int64_t(road.halfWidthCm)+1;
+        roadIndex_.append({std::min(road.a.x,road.b.x)-r,std::min(road.a.z,road.b.z)-r},
+                          {std::max(road.a.x,road.b.x)+r,std::max(road.a.z,road.b.z)+r});
     }
     void addWater(ExclusionPolygonCm water) {
-        addPolygon(std::move(water), water_);
+        addPolygon(std::move(water), water_,waterIndex_);
     }
     void addFootprint(ExclusionPolygonCm building) {
-        addPolygon(std::move(building), footprints_);
+        addPolygon(std::move(building), footprints_,footprintIndex_);
     }
 
     bool excludes(int64_t x, int64_t z) const {
         validate({x, z});
-        for (size_t i : broadBuildings_)
-            if (buildings_[i].contains(x, z)) return true;
-        const auto bucket = buildingBuckets_.find({
-            detail::floorDiv(x, kBucketCm),
-            detail::floorDiv(z, kBucketCm)
-        });
-        if (bucket != buildingBuckets_.end())
-            for (size_t i : bucket->second)
-                if (buildings_[i].contains(x, z)) return true;
-        for (const auto& p : water_) if (insidePolygon(p.vertices, x, z)) return true;
-        for (const auto& p : footprints_) if (insidePolygon(p.vertices, x, z)) return true;
-        for (const BufferedRoadCm& r : roads_)
-            if (insideRoad(r, x, z)) return true;
+        if(buildingIndex_.anyCandidate({x,z},[&](size_t i){
+            return buildings_[i].contains(x,z);
+        }))return true;
+        if(waterIndex_.anyCandidate({x,z},[&](size_t i){return insidePolygon(water_[i].vertices,x,z);}))return true;
+        if(footprintIndex_.anyCandidate({x,z},[&](size_t i){return insidePolygon(footprints_[i].vertices,x,z);}))return true;
+        if(roadIndex_.anyCandidate({x,z},[&](size_t i){return insideRoad(roads_[i],x,z);}))return true;
         return false;
     }
     size_t shapeCount() const {
@@ -99,11 +84,24 @@ private:
         if (rect.maxX <= rect.minX || rect.maxZ <= rect.minZ)
             throw std::invalid_argument("TerraWeave empty building exclusion");
     }
-    static void addPolygon(ExclusionPolygonCm p, std::vector<ExclusionPolygonCm>& out) {
+    static void addPolygon(ExclusionPolygonCm p, std::vector<ExclusionPolygonCm>& out,
+                           spatial::BudgetedPointBuckets<2>& index) {
         if (p.vertices.size() < 3 || p.vertices.size() > 128)
             throw std::invalid_argument("TerraWeave polygon vertex count");
         for (const auto& v : p.vertices) validate(v);
+        auto lo=p.vertices.front(),hi=lo;
+        bool degenerate=false;
+        for(size_t i=0,j=p.vertices.size()-1;i<p.vertices.size();j=i++){
+            const auto& a=p.vertices[j];const auto& b=p.vertices[i];
+            degenerate|=a.x==b.x&&a.z==b.z;
+            lo.x=std::min(lo.x,b.x);lo.z=std::min(lo.z,b.z);
+            hi.x=std::max(hi.x,b.x);hi.z=std::max(hi.z,b.z);
+        }
         out.push_back(std::move(p));
+        // A zero-length edge makes the legacy boundary test return true
+        // everywhere. Preserve that existing behavior via global fallback.
+        if(degenerate)index.appendGlobal();
+        else index.append({lo.x-1,lo.z-1},{hi.x+1,hi.z+1});
     }
     static bool insideRoad(const BufferedRoadCm& road,int64_t x,int64_t z) {
         // Long-double squared distance is presentation-only: authoritative
@@ -143,10 +141,11 @@ private:
         return inside;
     }
     std::vector<RectCm> buildings_;
-    std::map<std::pair<int64_t, int64_t>, std::vector<size_t>> buildingBuckets_;
-    std::vector<size_t> broadBuildings_;
+    spatial::BudgetedPointBuckets<2> buildingIndex_{{kBucketCm,256,4000000}};
     std::vector<BufferedRoadCm> roads_;
     std::vector<ExclusionPolygonCm> water_, footprints_;
+    spatial::BudgetedPointBuckets<2> roadIndex_{{kBucketCm,256,4000000}},
+        waterIndex_{{kBucketCm,256,4000000}},footprintIndex_{{kBucketCm,256,4000000}};
 };
 
 } // namespace aiverse::terraweave

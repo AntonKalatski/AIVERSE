@@ -16,6 +16,7 @@
 #pragma once
 #include "engine/world/SpatialWorld.h"
 #include "engine/world/TerraWeave.h"
+#include "engine/spatial/IntegerCellRange.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -91,7 +92,7 @@ public:
     }
     RectCm tileRect(world::Cell c)const{
         const int64_t s=settings_.tileSizeCm;
-        return {int64_t(c.x)*s,int64_t(c.z)*s,int64_t(c.x+1)*s,int64_t(c.z+1)*s};
+        return {int64_t(c.x)*s,int64_t(c.z)*s,(int64_t(c.x)+1)*s,(int64_t(c.z)+1)*s};
     }
 
     // Forget residency history (after a teleport/load the host wants a
@@ -115,24 +116,25 @@ public:
         for(const auto& o:observers){
             const int64_t radius=o.radiusCm?o.radiusCm:settings_.collisionRadiusCm;
             const int64_t outer=radius+settings_.hysteresisCm;
-            const world::Cell lo=tileAt(o.xCm-outer,o.zCm-outer);
-            const world::Cell hi=tileAt(o.xCm+outer,o.zCm+outer);
-            if(uint64_t(int64_t(hi.x)-lo.x+1)*uint64_t(int64_t(hi.z)-lo.z+1)>65536u)
+            std::array<int64_t,2> lo{},hi{};
+            if(!spatial::boundedCellRange(
+                std::array<int64_t,2>{o.xCm-outer,o.zCm-outer},
+                std::array<int64_t,2>{o.xCm+outer,o.zCm+outer},
+                settings_.tileSizeCm,65536,lo,hi))
                 throw std::invalid_argument("TerraWeave streaming radius covers too many tiles");
-            for(int32_t z=lo.z;z<=hi.z;++z)
-                for(int32_t x=lo.x;x<=hi.x;++x){
-                    const world::Cell c{x,0,z};
+            spatial::visitCellRange(lo,hi,[&](const auto& key){
+                    const world::Cell c{int32_t(key[0]),0,int32_t(key[1])};
                     const uint64_t d2=distance2ToTile(o.xCm,o.zCm,c);
                     const bool inside=d2<=uint64_t(radius*radius);
                     const bool band=d2<=uint64_t(outer*outer);
-                    if(!inside && !(band && wasPinned(c)))continue;
+                    if(!inside && !(band && wasPinned(c)))return;
                     auto& s=candidates[c];
                     s.wanted=s.wanted||inside;
                     if(o.priority<s.priority ||
                        (o.priority==s.priority && d2<s.dist2)){
                         s.priority=o.priority;s.dist2=d2;
                     }
-                }
+            });
         }
         std::vector<std::pair<Score,world::Cell>> ranked;
         ranked.reserve(candidates.size());
@@ -190,7 +192,7 @@ public:
 
 private:
     static int64_t floorDiv(int64_t a,int64_t b){
-        int64_t q=a/b; if((a%b!=0)&&((a<0)!=(b<0)))--q; return q;
+        return spatial::integerCellFloor(a,b); // positive validated span
     }
     uint64_t distance2ToTile(int64_t x,int64_t z,world::Cell c)const{
         const RectCm r=tileRect(c);

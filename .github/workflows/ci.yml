@@ -274,9 +274,13 @@ jobs:
           npm install --no-save playwright@1.48.2
           npx playwright install --with-deps chromium
           node platform/web/smoke.mjs build/web web-smoke
+      - name: Smoke without KHR_parallel_shader_compile
+        env:
+          AIVERSE_SMOKE_NO_PARALLEL_SHADER_COMPILE: '1'
+        run: node platform/web/smoke.mjs build/web web-smoke-no-khr
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: game-web, path: "build/web/index.*\nweb-smoke/" }
+        with: { name: game-web, path: "build/web/index.*\nweb-smoke/\nweb-smoke-no-khr/" }
 
   # ---------------------------------------------------------------- Native plugins (docs/plugins.md)
   # Compiles every plugin against the real SDKs: Gradle (Play Billing, RuStore Pay, AdMob, Yandex Ads,

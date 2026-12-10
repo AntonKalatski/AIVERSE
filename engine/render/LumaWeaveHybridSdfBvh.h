@@ -2,6 +2,8 @@
 #include "LumaWeaveHybridSdfTriangle.h"
 #include "LumaWeaveHybridSdfGpuGenerate.h"
 #include <vector>
+#include <span>
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <numeric>
 #include <cstdint>
 #include <optional>
@@ -22,18 +24,6 @@ class SdfBvh {
  std::vector<Node> nodes_;
  std::vector<SdfTriangle> triangles_;
  std::vector<uint32_t> order_;
- uint32_t buildNode(uint32_t first,uint32_t count){
-  Node n{};n.first=first;n.count=count;
-  for(uint32_t i=first;i<first+count;++i){const auto& t=triangles_[order_[i]];n.bounds.add(t.a);n.bounds.add(t.b);n.bounds.add(t.c);}
-  uint32_t id=uint32_t(nodes_.size());nodes_.push_back(n);
-  if(count<=8)return id;
-  auto e=n.bounds.hi-n.bounds.lo;unsigned axis=e.x>=e.y&&e.x>=e.z?0:e.y>=e.z?1:2;
-  auto center=[&](uint32_t i){const auto& t=triangles_[i];auto c=t.a*(1.0/3)+t.b*(1.0/3)+t.c*(1.0/3);return axis==0?c.x:axis==1?c.y:c.z;};
-  uint32_t mid=first+count/2;
-  std::nth_element(order_.begin()+first,order_.begin()+mid,order_.begin()+first+count,[&](uint32_t a,uint32_t b){double x=center(a),y=center(b);return x==y?a<b:x<y;});
-  auto left=buildNode(first,mid-first),right=buildNode(mid,first+count-mid);
-  nodes_[id].left=left;nodes_[id].right=right;nodes_[id].count=0;return id;
- }
 public:
  bool build(const std::vector<SdfTriangle>& triangles,uint64_t budget){
   uint64_t n=triangles.size();
@@ -41,7 +31,24 @@ public:
   auto valid=[](SdfVec3 p){return p.finite()&&std::max({std::abs(p.x),std::abs(p.y),std::abs(p.z)})<=1e9;};
   for(const auto& t:triangles)if(!valid(t.a)||!valid(t.b)||!valid(t.c))return false;
   SdfBvh next;next.triangles_=triangles;next.order_.resize(n);next.nodes_.reserve(2*n);
-  std::iota(next.order_.begin(),next.order_.end(),0u);next.buildNode(0,uint32_t(n));
+  std::iota(next.order_.begin(),next.order_.end(),0u);
+  // SPATIUM median-split hierarchy: <=8 triangles per leaf, longest-axis
+  // centroid split (nth_element, ties by triangle index).
+  spatial::buildMedianSplitHierarchy(std::span<uint32_t>(next.order_),spatial::MedianPartition::NthElement,
+   [&](uint32_t first,uint32_t count,uint32_t){
+    Node nd{};nd.first=first;nd.count=count;
+    for(uint32_t i=first;i<first+count;++i){const auto& t=next.triangles_[next.order_[i]];nd.bounds.add(t.a);nd.bounds.add(t.b);nd.bounds.add(t.c);}
+    uint32_t id=uint32_t(next.nodes_.size());next.nodes_.push_back(nd);return id;
+   },
+   [](uint32_t,uint32_t,uint32_t count){return count<=8;},
+   [&](uint32_t id,uint32_t,uint32_t){
+    const auto& b=next.nodes_[id].bounds;auto e=b.hi-b.lo;unsigned axis=e.x>=e.y&&e.x>=e.z?0:e.y>=e.z?1:2;
+    return [&tris=next.triangles_,axis](uint32_t a,uint32_t b){
+     auto center=[&](uint32_t i){const auto& t=tris[i];auto c=t.a*(1.0/3)+t.b*(1.0/3)+t.c*(1.0/3);return axis==0?c.x:axis==1?c.y:c.z;};
+     double x=center(a),y=center(b);return x==y?a<b:x<y;
+    };
+   },
+   [&](uint32_t id,uint32_t left,uint32_t right){next.nodes_[id].left=left;next.nodes_[id].right=right;next.nodes_[id].count=0;});
   nodes_.swap(next.nodes_);triangles_.swap(next.triangles_);order_.swap(next.order_);return true;
  }
  // Refit preserves original triangle indices and tree topology.

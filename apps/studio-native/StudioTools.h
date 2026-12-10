@@ -134,7 +134,8 @@ inline Json studioInputNames() {
     out.set("keys", keys); out.set("padButtons", pad); out.set("padAxes", axes);
     Json devices = Json::array();
     for (const auto d : {ec::ei::Device::Keyboard, ec::ei::Device::MouseButton, ec::ei::Device::MouseAxis, ec::ei::Device::MouseWheel,
-                         ec::ei::Device::GamepadButton, ec::ei::Device::GamepadAxis, ec::ei::Device::Touch})
+                         ec::ei::Device::GamepadButton, ec::ei::Device::GamepadAxis, ec::ei::Device::Touch,
+                         ec::ei::Device::Voice})
         devices.push(Json::string(ec::detail::deviceName(d)));
     out.set("devices", devices);
     return out;

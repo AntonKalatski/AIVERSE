@@ -1,0 +1,36 @@
+<WT>\engine\view\game\GameTerrainShaders.h(725,1): error C2026: string too big, trailing characters truncated [$BUILD_ROOT\win-main-f71628def\build\aiverse_lighting_lighting_terrain_gi_shader_contract_test.vcxproj]
+<WT>\engine\view\game\GameTerrainShaders.h(725,1): error C2026: string too big, trailing characters truncated [$BUILD_ROOT\win-main-f71628def\build\aiverse_stochastic_tile_glsl_test.vcxproj]
+<WT>\engine\view\game\GameTerrainShaders.h(725,1): error C2026: string too big, trailing characters truncated [$BUILD_ROOT\win-main-f71628def\build\aiverse_stochastic_tile_tests.vcxproj]
+<WT>\engine\view\game\GameTerrainShaders.h(725,1): error C2026: string too big, trailing characters truncated [$BUILD_ROOT\win-main-f71628def\build\aiverse_sun_shadow_slope_glsl_test.vcxproj]
+<WT>\engine\view\game\GameTerrainShaders.h(725,1): error C2026: string too big, trailing characters truncated [$BUILD_ROOT\win-main-f71628def\build\aiverse_game_view.vcxproj]
+--- last 30 lines ---
+<ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(255,61): warning C4244:         ] [$BUILD_ROOT\win-main-f71628def\build\aiverse_editor_lua_inspector_sandbox_tests.vcxproj]
+  (compiling source file '../src/tests/editor/lua_inspector_sandbox_tests.cpp')
+  
+<ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(242,69): warning C4244: 'initializing': conversion from '_Ty' to '_Ty', possible loss of data [$BUILD_ROOT\win-main-f71628def\build\aiverse_editor_lua_inspector_sandbox_tests.vcxproj]
+<ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(242,69): warning C4244:         with [$BUILD_ROOT\win-main-f71628def\build\aiverse_editor_lua_inspector_sandbox_tests.vcxproj]
+<ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(242,69): warning C4244:         [ [$BUILD_ROOT\win-main-f71628def\build\aiverse_editor_lua_inspector_sandbox_tests.vcxproj]
+<ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(242,69): warning C4244:             _Ty=int32_t [$BUILD_ROOT\win-main-f71628def\build\aiverse_editor_lua_inspector_sandbox_tests.vcxproj]
+<ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(242,69): warning C4244:         ] [$BUILD_ROOT\win-main-f71628def\build\aiverse_editor_lua_inspector_sandbox_tests.vcxproj]
+<ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(242,69): warning C4244:         and [$BUILD_ROOT\win-main-f71628def\build\aiverse_editor_lua_inspector_sandbox_tests.vcxproj]
+<ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(242,69): warning C4244:         [ [$BUILD_ROOT\win-main-f71628def\build\aiverse_editor_lua_inspector_sandbox_tests.vcxproj]
+<ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(242,69): warning C4244:             _Ty=unsigned char [$BUILD_ROOT\win-main-f71628def\build\aiverse_editor_lua_inspector_sandbox_tests.vcxproj]
+<ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(242,69): warning C4244:         ] [$BUILD_ROOT\win-main-f71628def\build\aiverse_editor_lua_inspector_sandbox_tests.vcxproj]
+  (compiling source file '../src/tests/editor/lua_inspector_sandbox_tests.cpp')
+      <ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(242,69):
+      the template instantiation context (the oldest one first) is
+          <ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\memory(2094,18):
+          see reference to function template instantiation 'void std::_Construct_in_place<_Ty,int>(_Ty &,int &&) noexcept' being compiled
+          with
+          [
+              _Ty=unsigned char
+          ]
+          <ProgramFiles> Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130\include\xutility(251,14):
+          see reference to function template instantiation '_Ty *std::construct_at<_Ty,int,0x0>(_Ty *const ,int &&) noexcept' being compiled
+          with
+          [
+              _Ty=unsigned char
+          ]
+  
+  aiverse_editor_lua_inspector_sandbox_tests.vcxproj -> $BUILD_ROOT\win-main-f71628def\build\Release\aiverse_editor_lua_inspector_sandbox_tests.exe
+  aiverse_vfx_ops_tests.vcxproj -> $BUILD_ROOT\win-main-f71628def\build\Release\aiverse_vfx_ops_tests.exe

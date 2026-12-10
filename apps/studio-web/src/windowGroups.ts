@@ -31,7 +31,7 @@ export const PANEL_WINDOW_GROUP: Record<StudioPanel, WindowGroup> = {
   rules: 'gameplay', scripts: 'gameplay', input: 'gameplay', overlays: 'gameplay',
   physis: 'gameplay', actor: 'gameplay', raid: 'gameplay', balance: 'gameplay', haptics: 'gameplay', ai_graph: 'gameplay',
   game: 'runtime', runtime: 'runtime', console: 'runtime', stats: 'runtime',
-  frame_capture: 'runtime', simulation_profiler: 'runtime', snapshot_diff: 'runtime', agent: 'runtime',
+  frame_capture: 'runtime', simulation_profiler: 'runtime', snapshot_diff: 'runtime', agent: 'runtime', markup_history: 'runtime',
   plugin_manager: 'project', project_data: 'project', project: 'project', build: 'project', branding: 'project', project_import: 'project', extensions: 'project',
 };
 

@@ -81,6 +81,8 @@
 #include "tools/aiversebuild/Plugins.h"
 #include "tools/aiversebuild/Toolchains.h"
 #include "tools/aiversebuild/ToolchainUtil.h"
+#include "tools/aiversebuild/SimModuleEvidence.h"
+#include "tools/aiversebuild/WebExceptions.h"
 #include "tools/models/ModelConvert.h"
 
 #ifndef AIVERSE_SOURCE_DIR
@@ -216,6 +218,7 @@ void info(const std::string& s) { std::cout << "    " << s << std::endl; }
 [[noreturn]] void die(const std::string& s) { std::cout << "ОШИБКА: " << s << std::endl; std::exit(1); }
 
 using aiverse::build::quote;
+using aiverse::build::removeTree;
 
 int run(const std::string& cmd) {
     std::cout << "    $ " << cmd << std::endl;
@@ -812,6 +815,14 @@ const SimModule kSimModules[] = {
     {"commerce", "AIVERSE_GAME_WITH_COMMERCE", [](const Json& r) { return r["commerce"].isObject(); }, nullptr},
     {"careers", "AIVERSE_GAME_WITH_CAREERS", [](const Json& r) { return r["careers"].isObject(); }, nullptr},
     {"arsenal", "AIVERSE_GAME_WITH_ARSENAL", [](const Json& r) { return r["arsenal"].isObject(); }, nullptr},
+    {"progression", "AIVERSE_GAME_WITH_PROGRESSION", aiverse::build::progressionModuleUsed, nullptr},
+    {"direct-control", "AIVERSE_GAME_WITH_DIRECT_CONTROL", aiverse::build::directControlModuleUsed, nullptr},
+    {"raid", "AIVERSE_GAME_WITH_RAID", aiverse::build::raidModuleUsed, aiverse::build::raidMapModuleUsed},
+    {"driving", "AIVERSE_GAME_WITH_DRIVING", aiverse::build::drivingModuleUsed, aiverse::build::drivingMapModuleUsed},
+    {"user-scripts", "AIVERSE_GAME_WITH_USER_SCRIPTS", aiverse::game::userScriptsModuleUsed, aiverse::game::userScriptsModuleUsed},
+    {"computer-player", "AIVERSE_GAME_WITH_COMPUTER_PLAYER", nullptr, aiverse::build::builtinComputerModuleUsed},
+    {"actor-systems", "AIVERSE_GAME_WITH_ACTOR_SYSTEMS", nullptr, aiverse::build::actorSystemsModuleUsed},
+    {"voxel-systems", "AIVERSE_GAME_WITH_VOXEL_SYSTEMS", aiverse::build::voxelSystemsModuleUsed, nullptr},
     {"mapgen", "AIVERSE_GAME_WITH_MAPGEN", nullptr, [](const Json& m) {
         if (m["generate"].isObject()) return true;
         for (const auto& b : m["world"]["bodies"].items()) if (b["generate"].isObject()) return true;
@@ -825,23 +836,41 @@ constexpr size_t kSimModuleCount = sizeof(kSimModules) / sizeof(kSimModules[0]);
 // are skipped: they fail later with their own error.
 std::array<bool, kSimModuleCount> simModulesUsed(const Options& o) {
     std::array<bool, kSimModuleCount> used{};
+    auto keep = [&](const char* name) {
+        for(size_t i=0;i<kSimModuleCount;++i)
+            if(std::string(kSimModules[i].name)==name)used[i]=true;
+    };
+    // Incomplete data and native code cannot prove newly gated hosts or
+    // policies unused. Never prune those modules on missing evidence.
+    auto keepUnknown = [&] {
+        keep("computer-player");keep("actor-systems");
+        keep("voxel-systems");keep("progression");keep("direct-control");keep("user-scripts");keep("raid");keep("driving");
+    };
     auto checkRules = [&](const Json& r) {
+        if(!r.isObject()){keepUnknown();return;}
         for (size_t i = 0; i < kSimModuleCount; ++i) if (kSimModules[i].inRules && kSimModules[i].inRules(r)) used[i] = true;
     };
     try {
         checkRules(aiverse::readComposedJson((o.project / o.gameJson.getStr("rules", "rules.json")).string(), aiverse::fileReader()));
-    } catch (const std::exception&) {}
+    } catch (const std::exception&) {keepUnknown();}
     std::vector<fs::path> maps;
     for (const auto& m : o.gameJson["maps"].items()) if (!m.getStr("file").empty()) maps.push_back(o.project / m.getStr("file"));
     std::error_code ec;
     for (auto it = fs::recursive_directory_iterator(o.project / "maps", ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
         if (it->is_regular_file(ec) && it->path().extension() == ".json") maps.push_back(it->path());
+    if(maps.empty()|| (ec&&fs::exists(o.project / "maps")))keepUnknown();
+    if(o.gameJson.getStr("module")=="actor")keep("actor-systems");
+    if(o.gameJson.getStr("module")=="voxel")keep("voxel-systems");
+    if(fs::exists(o.project / "native" / "CMakeLists.txt"))keepUnknown();
+    if(aiverse::game::userScriptsModuleUsed(o.gameJson)||fs::exists(o.project / "scripts"))keep("user-scripts");
     for (const auto& path : maps) {
         try {
             const Json m = Json::parseFile(path.string());
+            if(!m.isObject())keepUnknown();
             if (m["rules"].isObject()) checkRules(m["rules"]);
+            else if (!m["rules"].isNull()) keepUnknown();
             for (size_t i = 0; i < kSimModuleCount; ++i) if (kSimModules[i].inMap && kSimModules[i].inMap(m)) used[i] = true;
-        } catch (const std::exception&) {}
+        } catch (const std::exception&) {keepUnknown();}
     }
     return used;
 }
@@ -861,7 +890,12 @@ std::string engineModuleVars(const Options& o) {
     const Json& perTarget = packaging["targets"][o.profile];
     const Json& modules = perTarget.has("engineModules") ? perTarget["engineModules"] : packaging["engineModules"];
     // A build folder reused after "module" changed must not keep the scene client.
-    if (modules.isNull()) return " -DAIVERSE_SCENE_CLIENT=OFF";
+    if (modules.isNull()) {
+        // A reused CMake cache must not retain an explicit previous module selection.
+        std::string flags = " -DAIVERSE_SCENE_CLIENT=OFF";
+        for (const auto& m : kSimModules) flags += std::string(" -D") + m.var + "=ON";
+        return flags;
+    }
     if (!modules.isArray()) die("packaging.engineModules: ожидается массив имён модулей");
     bool strata = false, autolod = false, vulkan = false, spine = false, gamepad = false, fx = false, fbx = false, legacyModels = false, obj = false, blp = false, city = false;
     std::array<bool, kSimModuleCount> sim{};
@@ -901,6 +935,10 @@ std::string engineModuleVars(const Options& o) {
     const std::array<bool, kSimModuleCount> simUsed = simModulesUsed(o);
     for (size_t i = 0; i < kSimModuleCount; ++i) {
         if (automatic) sim[i] = sim[i] || simUsed[i];
+        // Preserve older explicit module lists: maps that may require
+        // newly selectable host/AI policies keep those policies.
+        const std::string name=kSimModules[i].name;
+        if((name=="computer-player"||name=="actor-systems"||name=="progression"||name=="voxel-systems"||name=="direct-control"||name=="user-scripts"||name=="raid"||name=="driving")&&simUsed[i])sim[i]=true;
         if (!sim[i] && simUsed[i])
             die(std::string("packaging.engineModules: данные игры используют ") + kSimModules[i].name + "; добавьте модуль " + kSimModules[i].name);
     }
@@ -1124,7 +1162,7 @@ void buildAndroid(const Game& g, Options& o) {
     // intermediate (hidden), and Builds/android gets only the APK
     fs::path out = o.out / "android", proj = o.generateOnly ? out / g.exe : tempDir(o) / "build" / "android" / g.exe;
     step("Android: генерация Gradle-проекта");
-    fs::remove_all(proj);
+    removeTree(proj);
     fs::path tpl = o.engine / "platform" / "android" / "template";
     fs::path sdk = androidSdk();
     std::string ndkLine, cmakeLine;
@@ -1213,10 +1251,10 @@ void buildAndroid(const Game& g, Options& o) {
     // no APK possible here: the Gradle project is then the result, so it moves into Builds/android
     auto keepProject = [&] {
         std::error_code ec;
-        fs::remove_all(out / g.exe, ec);
+        removeTree(out / g.exe, ec);
         fs::create_directories(out, ec);
         fs::rename(proj, out / g.exe, ec);
-        if (ec) { copyDir(proj, out / g.exe); fs::remove_all(proj, ec); }
+        if (ec) { copyDir(proj, out / g.exe); removeTree(proj, ec); }
         info("Проект: " + (out / g.exe).string() + "  (можно открыть в Android Studio)");
     };
     if (sdk.empty()) { info("APK не собран: нет Android SDK"); keepProject(); return; }
@@ -1257,6 +1295,11 @@ fs::path findEmcmake() {
 }
 
 void buildWeb(const Game& g, Options& o) {
+    // Resolve before touching generated output; always reset the cached mode.
+    std::string exceptionVars;
+    try { exceptionVars=aiverse::build::webExceptionCmakeVars(o.gameJson); }
+    catch (const std::exception& e) { die(e.what()); }
+    info("Web C++ exceptions: "+exceptionVars.substr(exceptionVars.find('=')+1));
     fs::path emcmake = findEmcmake();
     fs::path out = o.out / "web", bdir = tempDir(o) / "build" / "web";
     step("Web: иконки, PWA manifest, заставка");
@@ -1266,7 +1309,7 @@ void buildWeb(const Game& g, Options& o) {
     std::string gen_ = findTool("ninja").empty() ? "" : " -G Ninja";
     aiverse::build::PluginSet plugins = pluginsFor(o, "web");
     std::string pvar = " -DAIVERSE_PLUGINS_FILE=" + quote(aiverse::build::writePluginsCMake(plugins, bdir / "gen"));
-    mustRun(quote(emcmake) + " cmake -S " + quote(o.engine) + " -B " + quote(bdir) + gen_ + cmakeVars(g, o, gameContent(o), {}) + packVar(o) + pvar);
+    mustRun(quote(emcmake) + " cmake -S " + quote(o.engine) + " -B " + quote(bdir) + gen_ + cmakeVars(g, o, gameContent(o), {}) + exceptionVars + packVar(o) + pvar);
     step("Web: сборка");
     mustRun("cmake --build " + quote(bdir) + " --target aiverse_client -j " + std::to_string(o.jobs));
     fs::create_directories(out);
@@ -1518,7 +1561,7 @@ int main(int argc, char** argv) {
     {   // intermediates moved to <out>/.temp: drop the old visible ones (caches written by earlier aiversebuild)
         std::error_code ec;
         for (const char* old : {"_build", "_pack", "_audio", "_estimate"})
-            if (fs::is_directory(o.out / old, ec)) { fs::remove_all(o.out / old, ec); std::cout << "  убран старый промежуточный каталог " << (o.out / old).string() << std::endl; }
+            if (fs::is_directory(o.out / old, ec)) { removeTree(o.out / old, ec); std::cout << "  убран старый промежуточный каталог " << (o.out / old).string() << std::endl; }
         fs::create_directories(tempDir(o), ec);
 #if defined(_WIN32)
         SetFileAttributesW(tempDir(o).wstring().c_str(), GetFileAttributesW(tempDir(o).wstring().c_str()) | FILE_ATTRIBUTE_HIDDEN);   // dot folders aren't hidden by Explorer

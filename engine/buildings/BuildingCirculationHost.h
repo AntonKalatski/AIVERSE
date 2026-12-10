@@ -4,6 +4,7 @@
 // owner consumes lift movement commands and publishes transformed dynamic
 // colliders and render instance poses in its normal update phase.
 #include "engine/buildings/BuildingNavMeshBridge.h"
+#include "engine/buildings/BuildingLiftAuthoredPose.h"
 #include "engine/core/ECS.h"
 #include <engine/systems/BuildingRouteExecutor.h>
 #include <engine/systems/RuntimeBuildingGenerator.h>
@@ -64,6 +65,21 @@ public:
         navLinks_={};
         riders_.clear();
         ++graphRevision_;
+        if(error)error->clear();
+        return true;
+    }
+
+    // Single imported lift in the existing circulation authority. No fake
+    // room graph or navigation links; the ECS scene keeps boarding disabled
+    // until imported landing/passenger geometry is wired.
+    bool initializeAuthored(const BuildingLiftAuthoredLayout& layout,uint32_t feature,
+                            std::string* error=nullptr){
+        if(!lifts_.empty()||!riders_.empty()||!graph_.rooms.empty()||!graph_.sockets.empty()){
+            if(error)*error="Authored lift requires a fresh circulation host";return false;
+        }
+        BuildingLiftController lift;
+        if(!layout.initialize(lift,error)||lift.snapshot().featureIndex!=feature)return false;
+        lifts_.emplace(feature,std::move(lift));navLinks_={};++graphRevision_;
         if(error)error->clear();
         return true;
     }
@@ -258,6 +274,10 @@ public:
     bool interruptLiftDoorClosing(uint32_t feature){
         auto it=lifts_.find(feature);
         return it!=lifts_.end()&&it->second.interruptClosing();
+    }
+    bool reverseLiftDoorClosing(uint32_t feature){
+        auto it=lifts_.find(feature);
+        return it!=lifts_.end()&&it->second.reverseClosing();
     }
     bool takeLiftOffline(uint32_t feature,bool offline){
         auto it=lifts_.find(feature);

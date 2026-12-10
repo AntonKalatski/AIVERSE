@@ -6,7 +6,10 @@ import type { StudioScriptMessage } from '../types';
 // AI-friendly rendering surface: keep App.tsx as the application shell.
 // For a new editor panel, register a typed panel ID in nestedDock.ts,
 // then insert one render case below. All data mutations still use Studio Bridge.
-import { useState, type ReactNode, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type MouseEvent } from 'react';
+import { StudioButton } from '../ui';
+import GameMarkup from './GameMarkup';
+import type { StudioMarkupScope } from '../types';
 import {
   Activity,
   Focus, RotateCcw, MoreHorizontal
@@ -54,6 +57,7 @@ import AttachmentsPanel from './AttachmentsPanel';
 import { FrameCapturePanel, SnapshotDiffPanel, StatsPanel, TextureResourcesPanel } from './InsightPanels';
 import { AuditPanel, FogPanel, InputPanel, ScriptsPanel } from './ProjectToolPanels';
 import HistoryPanel from './HistoryPanel';
+import MarkupHistoryPanel from './MarkupHistoryPanel';
 import { LiveHierarchy, LiveInspector, PreviewInspector, LiveSwitch } from './LivePanels';
 import { useLivePlay } from './livePlay';
 
@@ -134,6 +138,44 @@ function ScenePanel({ctx}: {ctx: StudioPanelContext}) {
   const {snapshot,connected,openProject,selected}=ctx;
   const sceneMode=studioSceneMode(connected,snapshot?.project.path);
   const [status,setStatus]=useState('');
+  const [markupScope,setMarkupScope]=useState<StudioMarkupScope|null>(null);
+  const [markupReady,setMarkupReady]=useState(false),[markupBusy,setMarkupBusy]=useState(false);
+  const ownedMarkup=useRef<StudioMarkupScope|null>(null),generation=useRef(0);
+  const document=snapshot?.graphDocument;
+  const documentKey=JSON.stringify(document??null);
+  useEffect(()=>{
+    setMarkupScope(null);setMarkupReady(false);setMarkupBusy(false);
+    return ()=>{
+      ++generation.current;
+      const owned=ownedMarkup.current;ownedMarkup.current=null;
+      if(owned)void invoke('studio.sceneMarkup',{...owned,action:'close'}).catch(()=>{});
+    };
+  },[documentKey,connected]);
+  const forgetMarkup=(owned:StudioMarkupScope)=>{
+    if(ownedMarkup.current!==owned)return;
+    ownedMarkup.current=null;setMarkupScope(null);setMarkupReady(false);
+  };
+  const startMarkup=async()=>{
+    if(!connected||!document||markupBusy||ownedMarkup.current)return;
+    const g=generation.current;
+    const base={expectedProject:document.projectPath,expectedEpoch:document.epoch,document};
+    setMarkupBusy(true);setStatus('');
+    try{
+      const result=await invoke('studio.sceneMarkup',{...base,action:'start'});
+      if(!result.active||!result.lease)throw Error(result.error||'Scene MARKUP unavailable');
+      const owned={...base,lease:result.lease};
+      if(g!==generation.current){void invoke('studio.sceneMarkup',{...owned,action:'close'}).catch(()=>{});return;}
+      ownedMarkup.current=owned;setMarkupScope(owned);
+    }catch(e){if(g===generation.current)setStatus(String(e));}
+    finally{if(g===generation.current)setMarkupBusy(false);}
+  };
+  const closeMarkup=async()=>{
+    const owned=ownedMarkup.current;if(!owned||markupBusy)return;
+    setMarkupBusy(true);
+    try{const result=await invoke('studio.sceneMarkup',{...owned,action:'close'});
+      if(result.active)throw Error('Scene MARKUP remains active');forgetMarkup(owned);
+    }catch(e){setStatus(String(e));}finally{setMarkupBusy(false);}
+  };
   const lua=useLuaMenu(ctx.commitSnapshot,ctx.showPanel,setStatus,ctx.reportError);
   const openActions=(event:MouseEvent)=>void lua.open(event,'scene','',[
     {id:'focus',label:'Focus selected object',disabled:!selected,onSelect:()=>void invoke('studio.viewportInput',{kind:'focus'}).catch(e=>ctx.reportError(String(e)))},
@@ -142,20 +184,21 @@ function ScenePanel({ctx}: {ctx: StudioPanelContext}) {
   return <>
           <div className="viewport-toolbar">
             <div className="viewport-tools">
-              <SceneToolbar documentScope={snapshot?.graphDocument} enabled={connected && sceneMode !== 'welcome'} projectPath={snapshot?.project.path ?? ''}/>
-              {connected && sceneMode !== 'welcome' && snapshot?.scene.mapRegions && snapshot.graphDocument &&
+              <SceneToolbar documentScope={snapshot?.graphDocument} enabled={connected && sceneMode !== 'welcome' && !markupScope && !markupBusy} projectPath={snapshot?.project.path ?? ''}/>
+              {connected && !markupScope && !markupBusy && sceneMode !== 'welcome' && snapshot?.scene.mapRegions && snapshot.graphDocument &&
                 <MovementRoadTool key={snapshot.graphDocument.epoch+snapshot.graphDocument.mapPath} scope={snapshot.graphDocument}/>}
               <span className="toolbar-divider"/>
               <button type="button" className="viewport-control" title="Focus selected object (F)"
-                aria-label="Focus selected Scene object" disabled={!connected || !selected}
+                aria-label="Focus selected Scene object" disabled={!connected || !selected || !!markupScope || markupBusy}
                 onClick={()=>void invoke('studio.viewportInput',{kind:'focus'}).catch(console.warn)}>
                 <Focus size={15}/></button>
               <button type="button" className="viewport-control" title="Reset Scene camera (Home)"
-                aria-label="Reset Scene camera" disabled={!connected}
+                aria-label="Reset Scene camera" disabled={!connected || !!markupScope || markupBusy}
                 onClick={()=>void invoke('studio.viewportInput',{kind:'reset'}).catch(console.warn)}>
                 <RotateCcw size={15}/></button>
-              {connected && sceneMode !== 'welcome' && <button type="button" className="viewport-control" aria-label="Scene actions" title="Scene actions (Shift + right click)" onClick={openActions}><MoreHorizontal size={15}/></button>}
+              {connected && !markupScope && !markupBusy && sceneMode !== 'welcome' && <button type="button" className="viewport-control" aria-label="Scene actions" title="Scene actions (Shift + right click)" onClick={openActions}><MoreHorizontal size={15}/></button>}
             </div>
+            {sceneMode!=='welcome'&&<StudioButton size="sm" disabled={!connected||!document||markupBusy} variant={markupScope?'primary':'secondary'} onClick={()=>void (markupScope?closeMarkup():startMarkup())}>{markupScope?'Close MARKUP':markupBusy?'Capturing…':'MARKUP'}</StudioButton>}
             <span className="render-badge"><Activity size={13}/>
               {sceneMode === 'welcome' ? 'Open project to render' : 'Native Renderer3D (experimental)'}
             </span>
@@ -164,7 +207,7 @@ function ScenePanel({ctx}: {ctx: StudioPanelContext}) {
           {status && <div role="status">{status}</div>}
           {sceneMode === 'welcome' ?
             <ProjectHub onOpened={(next, openAgent, warning) => { ctx.commitSnapshot(next); if (openAgent) ctx.showPanel('agent'); if (warning) ctx.reportError(warning); }} openOther={() => void openProject()}/> :
-            <ViewportPlaceholder title="Scene viewport" active onSceneMenu={openActions}/>}
+            <ViewportPlaceholder title="Scene viewport" active onSceneMenu={openActions} markupActive={!!markupScope||markupBusy} markupReady={markupReady} markup={markupScope&&<GameMarkup key={markupScope.lease} surface="scene" scope={markupScope} onReady={setMarkupReady} onClosed={()=>forgetMarkup(markupScope)} onError={setStatus} onClose={()=>void closeMarkup()}/>}/>}
         </>;
 }
 
@@ -213,6 +256,8 @@ export function renderStudioPanel(panel: StudioPanel, ctx: StudioPanelContext): 
       case 'asset_audit': return <AuditPanel snapshot={snapshot} commitSnapshot={ctx.commitSnapshot}/>;
       case 'history':
         return <HistoryPanel snapshot={snapshot} commitSnapshot={ctx.commitSnapshot}/>;
+      case 'markup_history':
+        return <MarkupHistoryPanel key={snapshot?.project.path??''} project={snapshot?.project.path??''} connected={connected} showAgent={()=>ctx.showPanel('agent')}/>;
       case 'build':
         return <BuildPanel snapshot={snapshot} commitSnapshot={ctx.commitSnapshot}/>;
       case 'rules':

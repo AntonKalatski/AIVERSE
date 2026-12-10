@@ -23,7 +23,8 @@ namespace aiverse::render {
 
 struct WalkLoopQualityOptions {
     float contactHeight = -1;        // model units above a contact's ground level that count as touching (<0: 0.5 % of the leg)
-    float floorY = 1e30f;            // bind height of the virtual heel / toe points (1e30: the lowest bind ankle)
+    float floorY = 1e30f;            // bind height of the virtual heel / toe points (1e30: the model's lowest bound
+                                     // when it lies below the ankles, else the lowest bind ankle)
     float plantedWeight = 0.5f;      // stance weight at or above which the leg counts as planted
     // Toe contact per leg (point `toeLocal` in node `toeNode`'s space, e.g. BvhWalkCycle::toeNode/toeLocal);
     // -1: the leg's ball joint, else a virtual toe a quarter leg length ahead of the ankle on the floor.
@@ -39,6 +40,7 @@ struct WalkLegQuality {
     float skateDistance = 0;         // horizontal travel of contact points while on the ground, per loop (units)
     float skateHeel = 0, skateToe = 0;   // the same split by contact point
     float penetration = 0;           // deepest contact point below its ground level (units): a foot sinking into the floor
+    float penetrationHeel = 0, penetrationToe = 0;
     float swingClearance = 0;        // lowest contact point height above ground while the leg is not planted (units)
     float skateSpeedMax = 0;         // fastest grounded contact point (units / s)
 };
@@ -165,6 +167,9 @@ inline WalkLoopQuality measureWalkLoop(const Model& model, const AnimClip& clip,
         floorY = 1e30f;
         for (const auto& leg : legs) if (valid(leg.ankle)) floorY = std::min(floorY, bindWorld[size_t(leg.ankle)].transformPoint({}).y);
         if (floorY > 1e29f) floorY = 0;
+        // The sole is below the ankle: a virtual heel at ankle height would dip under its foot-flat level at
+        // every heel strike (the foot is toe-up) and read as penetration / skating.
+        if (model.boundsMax.y > model.boundsMin.y && model.boundsMin.y < floorY) floorY = model.boundsMin.y;
     }
     const float contactHeight = options.contactHeight >= 0 ? options.contactHeight : 0.005f * std::max(legLength, 1e-3f);
     for (int side = 0; side < 2; ++side) {
@@ -226,6 +231,8 @@ inline WalkLoopQuality measureWalkLoop(const Model& model, const AnimClip& clip,
                     const float3 c0 = W[size_t(k)][size_t(c.node)].transformPoint(c.local) + shift;
                     const float3 c1 = W[size_t(k + 1)][size_t(c.node)].transformPoint(c.local) + shift;
                     lq.penetration = std::max(lq.penetration, c.bindY - c0.y);
+                    float& pen = ci == 0 ? lq.penetrationHeel : lq.penetrationToe;
+                    pen = std::max(pen, c.bindY - c0.y);
                     if (haveStance && w[size_t(k)] < options.plantedWeight) lq.swingClearance = std::min(lq.swingClearance, c0.y - c.bindY);
                     if (std::max(c0.y, c1.y) - c.bindY > contactHeight) continue;
                     const float d = length(horizontal(c1 - c0));

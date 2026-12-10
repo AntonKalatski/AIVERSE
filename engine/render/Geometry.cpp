@@ -1,4 +1,5 @@
 #include "Geometry.h"
+#include "engine/spatial/HomogeneousClip.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -118,11 +119,9 @@ void prepareGeometry(Model& m, uint32_t size) {
     m.geometry=std::move(data);
 }
 bool geometryBoxVisible(const mat4& clip,float3 mn,float3 mx) {
-    int out[6]={};
-    for(int c=0;c<8;++c){auto p=clip*float4{c&1?mx.x:mn.x,c&2?mx.y:mn.y,c&4?mx.z:mn.z,1};if(!finite(p))return true;
-        out[0]+=p.x < -p.w;out[1]+=p.x>p.w;out[2]+=p.y < -p.w;out[3]+=p.y>p.w;out[4]+=p.z < -p.w;out[5]+=p.z>p.w;}
-    for(int n:out)if(n==8)return false;
-    return true;
+    return !spatial::homogeneousBoxOutside([&](unsigned c){
+        return clip*float4{c&1?mx.x:mn.x,c&2?mx.y:mn.y,c&4?mx.z:mn.z,1};
+    },spatial::ClipDepth::MinusOneToOne);
 }
 float geometryErrorPixels(const mat4& clip,float3 mn,float3 mx,float error,int width,int height,bool zeroToOne) {
     float w=1e30f,x=0,y=0;

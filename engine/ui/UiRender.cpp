@@ -213,6 +213,12 @@ void UiRenderer::beginFrame(int fbW, int fbH) {
     hasTransform_ = false;
     ++frame_;
     draws_ = 0;
+#if !defined(NDEBUG)
+    if(markupCoverage_) {
+        markupCoverage_->recorded=fbW>0&&fbH>0&&markupCoverage_->frame.width==std::uint32_t(fbW)&&
+            markupCoverage_->frame.height==std::uint32_t(fbH)&&markupCoverage_->frame.serial==dev_->frameSerial();
+    }
+#endif
     scissorOn_ = false;
     maskOn_ = false;
     dev_->setViewport({0, 0, fbW, fbH});
@@ -285,6 +291,13 @@ void UiRenderer::RenderGeometry(Rml::CompiledGeometryHandle handle, Rml::Vector2
     u.tr[2] = linear_ && decode ? 1.0f : 0.0f;
     u.tr[3] = texture && texture <= texs_.size() && texs_[texture-1].flipY ? 1.f : 0.f;
     ++draws_;
+#if !defined(NDEBUG)
+    if(markupCoverage_&&markupCoverage_->recorded) {
+        // Match shader's float addition before expanding raster bounds.
+        markupCoverage_->add(g.lo[0]+translation.x,g.lo[1]+translation.y,
+                             g.hi[0]+translation.x,g.hi[1]+translation.y,hasTransform_);
+    }
+#endif
     dev_->setPipeline(linear_ ? linPipeline_ : pipeline_);
     dev_->setVertexBuffer(g.vb);
     dev_->setIndexBuffer(g.ib);

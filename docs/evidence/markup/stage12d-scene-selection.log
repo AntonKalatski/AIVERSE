@@ -1,0 +1,16 @@
+MARKUP Stage 12D: isolated portable test
+Source commit e8b57a207a3469f1bad197a933506bdcf5ad12be
+Linux x86_64; GCC 14.2.0
+Five fetched blobs reconstructed and verified by git hash-object:
+apps/studio-native/StudioMarkupCapture.h 30b770c7f9055875b8f410255f8f7f812a74bdd5
+apps/studio-native/StudioSceneDocument.h 407bae56e5f464a3eae70945557b8dff5ace1a83
+apps/studio-native/StudioSceneMarkupCapture.h f29250d25b108b413639e870fe9be1d9d7d1fffe
+engine/markup/MarkupFrameKey.h e6528dae6a281daca3d6abb1867d28b14d81439a
+tests/markup/markup_scene_capture.cpp 2f36fd8f68974f1ae78493414c5a20677a3565b6
+g++ -std=c++20 -Wall -Wextra -Werror -pthread -I. tests/markup/markup_scene_capture.cpp -o check-debug
+./check-debug
+Scene MARKUP capture: 24 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -pthread -DNDEBUG -O2 -I. tests/markup/markup_scene_capture.cpp -o check-release
+./check-release
+Scene MARKUP capture: 24 checks passed
+No full checkout, no integrated native build, CTest, catalog, feature gate, UI or GPU acceptance. No strict evidence report claimed.

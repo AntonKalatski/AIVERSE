@@ -1,0 +1,29 @@
+MARKUP Stage 12I-C4 — isolated dependency-aware retention verification
+Implementation da8b3c3705d6ed51fda805955f595d9991ec8bc3.
+Linux, GCC 14.2.0 (Debian 14.2.0-19).
+Reconstructed exact source files from C3B and applied C4 changes.
+git hash-object matched GitHub file blob IDs:
+3a37f9753e7e1427a93423232f3531c6a793b8ca apps/studio-native/StudioMarkupAgentJournal.h
+03e7909a9ce1c0c60cc7851ca6d67a41b4def891 tests/markup/markup_agent_journal.cpp
+145e1225e771929024ae80111dcd4a358832cb93 apps/studio-native/StudioMarkupFreshRecheck.h
+21f7a3ec26aaca610cec73c6ec858856cb3bd29b tests/markup/markup_fresh_recheck.cpp
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+d575708ef6eaf51cbe6286750152fd548af9248c apps/studio-native/StudioMarkupAgentRequest.h
+6d51cd8fcbf7b59c0dfa1901c306d405bca68f93 engine/platform/StagedWrite.h
+
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_agent_journal.cpp -o markup_agent_journal-debug
+./markup_agent_journal-debug
+MARKUP agent journal: 164 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_fresh_recheck.cpp -o markup_fresh_recheck-debug
+./markup_fresh_recheck-debug
+MARKUP fresh recheck: 55 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_agent_journal.cpp -o markup_agent_journal-opt
+./markup_agent_journal-opt
+MARKUP agent journal: 164 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_fresh_recheck.cpp -o markup_fresh_recheck-opt
+./markup_fresh_recheck-opt
+MARKUP fresh recheck: 55 checks passed
+
+git ls-remote https://github.com/chromealex/AIVERSE.git refs/heads/feature/markup-completion
+fatal: Could not resolve host: github.com
+Full checkout unavailable; integrated native Studio/HTML/TS builds, CMake/CTest, actual native confirm/cancel/view/project switch, orphan recovery and capture-to-delete lifecycle, catalog, strict feature gate, Mac quick gate and visual/GPU acceptance NOT RUN.

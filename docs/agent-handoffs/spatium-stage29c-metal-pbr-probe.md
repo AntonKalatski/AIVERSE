@@ -1,0 +1,16 @@
+# SPATIUM Stage 29C — Renderer3D Metal PBR ICB probe
+
+Task #341. Branch feature/aiv341_spatium. Previous handoff dea1393f.
+
+## Delivered
+- `Renderer3D.h/.cpp` (5c6fe5de, d226660c, 02b23d39): explicit `queueStrataMetalIcbProbe` API accepting a caller-owned probe, exact verified selection, staged source and independent selection/raster/cost gates. Borrowed request expires at beginScene/discard/shutdown; renderer retains no GPU ownership of scene resources. Added prepared/submitted/fallback counters.
+- `Renderer3DModels.cpp` (93358b77, b0ff0a45, fe1b3848): first narrow main-view PBR tier requires exactly one original ModelItem, rigid opaque seam-certified single primitive, physical Metal GPU ICB, exact source/view/transform and no auxiliary or special material/MACRO/AO/VT/GI passes. Pack actual renderer instance row, prepare ICB before graphics passes, bind existing PBR GPU-instance permutation via checked pipeline bind, execute private token, skip original draw only on successful encode. Recoverable refusal resets renderer pipeline/material cache and restores previous model error before ordinary fallback; unhealthy GPU stops fallback. Generic GPU grouping bypassed only for successfully prepared single-item candidate.
+- `StrataSpatialBatchMask.h` (7448ac25): borrow exact current-frame/fence verified Metal selector receipt without exposing mutable batch scratch.
+- `tests/render/strata_metal_raster_parity.cpp` (f92caea2): optional separate Renderer3D PBR mode uses the original source for ordinary, spatial ICB fine and overflow-fallback frames. Requires actual ICB preparation/submission counters, no host fallback in strict ICB cases, and image equality; rejects missing cost gate. Test-only acceptance booleans are not production proof. CMake (e210e146) registers `strata_metal_spatium_pbr_probe`, opt-in `AIVERSE_SPATIUM_METAL_PBR_PROBE_TESTS=ON` inside existing native Metal suite, with existing experimental Metal ICB flags.
+- Feature manifest and STRATA docs/skill updated (c5aa58ba, a360bb8b, 40301d6d).
+
+## Actual verification
+GitHub contents operations succeeded. Inspected actual `packModelInstance`, `GPU_INSTANCE_BUFFER` shader ABI, `drawModelBatch`, pre-render compute preparation and native Metal execute contract. Ran `uname -s` (Linux), `command -v xcrun` (unavailable), `git ls-remote --heads https://github.com/chromealex/AIVERSE.git refs/heads/feature/aiv341_spatium` (exit 128: Could not resolve host github.com). No full checkout, native compile, CTest, GPU execution, actual PBR raster parity or measured timing in this increment. Prior isolated CPU tests do not certify new renderer code. Catalog generate/check/list not run.
+
+## Limits and next
+This is explicit experimental Renderer3D admission, not automatic GeometryScene production routing. One ModelItem only; multi-object grouping and multiple views/materials still ordinary. Caller retains probe/selector/source through fence and must provide actual independent acceptance, not set booleans from successful encode. No Metal cost calibration or measured benefit. Run native build and strict PBR fixture first, fix failures, then widen to scene-owned multi-item packets and measured Metal routing with exclusive fallback. Default production unchanged. No merge to main.

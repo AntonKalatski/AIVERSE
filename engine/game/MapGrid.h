@@ -2,6 +2,7 @@
 // (A* on 8-connected cells with level/ramp rules), road graph, spatial hash. Integer/fixed only.
 #pragma once
 #include <algorithm>
+#include "engine/spatial/BestFirstSearch.h"
 #include <chrono>
 #include <limits>
 #include <cstdint>
@@ -13,6 +14,7 @@
 #include "../../engine/core/Fixed.h"
 #include "../../engine/nav/NavMesh.h"
 #include "Surface.h"
+#include "engine/spatial/DenseBuckets.h"
 #include <memory>
 
 namespace aiverse::game {
@@ -110,7 +112,7 @@ struct FlowField {
     std::vector<int32_t> base;
     std::vector<uint32_t> D;
     std::vector<uint8_t> settled;
-    std::vector<std::pair<uint32_t, int32_t>> heap;   // min-heap (std::greater) of (D, id)
+    spatial::SearchFrontier<std::pair<uint32_t, int32_t>> heap;   // SPATIUM search frontier, min (D, id), resumable
     std::vector<int32_t> blockOf;                     // per cluster: block index, -1 none
     std::vector<int32_t> blockCluster;
     std::vector<std::vector<uint32_t>> blockVal;
@@ -399,38 +401,22 @@ struct RoadGraph {
     std::vector<uint16_t> path(World& w, int from, int to) const;
 };
 
-struct SpatialHash {
-    int cell = 4, w = 0, h = 0;
-    std::vector<std::vector<Entity>> buckets;
-    std::vector<int32_t> used;      // non-empty buckets (reset clears only these: big maps have ~65k buckets)
-    std::shared_ptr<const Surface> surf;   // planets: buckets are coarse cube-sphere cells per body
+// GameCore adapter: Surface owns spherical topology; SPATIUM owns storage
+// and ordered bucket traversal. Keep inherited save fields unchanged.
+struct SpatialHash : spatial::DenseBuckets<Entity> {
+    std::shared_ptr<const Surface> surf;
     void reset(int worldW, int worldH, int cellSize = 4);
     void insert(Entity e, Vec3 p);
     template <class Fn> void query(Vec3 p, Fixed radius, Fn&& fn) const {
         if (surf) {
             thread_local std::vector<int32_t> nearBuckets;
             surf->bucketsAround(p, radius, nearBuckets);
-            for (int32_t b : nearBuckets) for (Entity e : buckets[size_t(b)]) fn(e);
+            queryBuckets(nearBuckets, fn);
             return;
         }
-        int r = int((radius.raw >> Fixed::kFracBits) / cell) + 1;
-        int cx = int(p.x.floorInt()) / cell, cy = int(p.z.floorInt()) / cell;
-        const int x0 = std::max(0, cx - r), x1 = std::min(w - 1, cx + r), y0 = std::max(0, cy - r), y1 = std::min(h - 1, cy + r);
-        if (x0 > x1 || y0 > y1) return;
-        // a wide query over a sparse map (hunt ranges of hundreds of cells): visit only the non-empty buckets, in
-        // bucket index order = the row-major order of the loop below, so callers see the same entities in the same order
-        if (size_t(x1 - x0 + 1) * size_t(y1 - y0 + 1) > used.size() * 4 + 16) {
-            std::vector<int32_t> hit;
-            hit.reserve(used.size());
-            for (int32_t i : used) { const int x = i % w, y = i / w; if (x >= x0 && x <= x1 && y >= y0 && y <= y1) hit.push_back(i); }
-            std::sort(hit.begin(), hit.end());
-            for (int32_t i : hit) for (Entity e : buckets[size_t(i)]) fn(e);
-            return;
-        }
-        for (int y = y0; y <= y1; ++y)
-            for (int x = x0; x <= x1; ++x)
-                for (Entity e : buckets[size_t(y * w + x)]) fn(e);
+        queryPlanar(p.x.floorInt(), p.z.floorInt(), radius.floorInt(), fn);
     }
+
 };
 
 } // namespace aiverse::game

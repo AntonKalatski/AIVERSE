@@ -2,6 +2,7 @@
 // rebuilt from the current cells whenever something marked them dirty), so lockstep peers agree on every
 // route no matter which queries each of them ran before. Integer costs (10 straight / 14 diagonal).
 #include "MapGrid.h"
+#include "engine/spatial/BestFirstSearch.h"
 #include <algorithm>
 #include <climits>
 #include <cstdlib>
@@ -91,15 +92,15 @@ void MapGrid::clusterCostsMasked(int c, int src, const std::vector<uint8_t>& mas
     const int x1 = std::min(w, x0 + k), y1 = std::min(h, y0 + k), cwid = x1 - x0;
     d.assign(size_t(cwid * (y1 - y0)), kInf);
     using QE = std::pair<uint32_t, int>;
-    std::priority_queue<QE, std::vector<QE>, std::greater<QE>> q;
+    spatial::SearchFrontier<QE> q;   // SPATIUM best-first search (BestFirstSearch.h)
     const int s = ((src / w) - y0) * cwid + (src % w - x0);
     d[size_t(s)] = 0;
     q.push({0, s});
     static const int dxs[8] = {1, -1, 0, 0, 1, 1, -1, -1};
     static const int dys[8] = {0, 0, 1, -1, 1, -1, 1, -1};
-    while (!q.empty()) {
-        auto [dc, li] = q.top(); q.pop();
-        if (dc != d[size_t(li)]) continue;
+    spatial::runBestFirstSearch(q, [&](const QE& e) { return e.first != d[size_t(e.second)] ? spatial::SearchStep::Skip : spatial::SearchStep::Expand; },
+                                [&](const QE& e, auto&) {
+        const auto [dc, li] = e;
         const uint8_t m = mask[size_t(li)];
         for (int n = 0; n < 8; ++n) {
             if (!(m & (1 << n))) continue;
@@ -107,7 +108,7 @@ void MapGrid::clusterCostsMasked(int c, int src, const std::vector<uint8_t>& mas
             int ni = li + dys[n] * cwid + dxs[n];
             if (nd < d[size_t(ni)]) { d[size_t(ni)] = nd; q.push({nd, ni}); }
         }
-    }
+    });
 }
 
 void MapGrid::hpaCluster(HpaGraph& G, int c) {
@@ -232,7 +233,7 @@ bool MapGrid::hpaRoute(int sx, int sy, int gx, int gy, uint8_t layer, std::vecto
         if (a.hh != b.hh) return a.hh > b.hh;
         return a.id > b.id;
     };
-    std::priority_queue<QN, std::vector<QN>, decltype(cmp)> open(cmp);
+    spatial::SearchFrontier<QN, decltype(cmp)> open(cmp);   // SPATIUM best-first search (BestFirstSearch.h)
     auto heur = [&](int32_t id) { int c = cellOf(id); return octile(c % w, c / w, gx, gy); };
     auto relax = [&](int32_t from, int32_t to, uint32_t cost) {
         if (cost == kInf) return;
@@ -245,13 +246,14 @@ bool MapGrid::hpaRoute(int sx, int sy, int gx, int gy, uint8_t layer, std::vecto
     gc[size_t(S)] = 0;
     open.push({heur(S), heur(S), S});
     bool found = false;
-    while (!open.empty()) {
-        QN cur = open.top(); open.pop();
-        if (cur.f != gc[size_t(cur.id)] + cur.hh) continue;
-        if (cur.id == T) { found = true; break; }
+    spatial::runBestFirstSearch(open, [&](const QN& cur) {
+        if (cur.f != gc[size_t(cur.id)] + cur.hh) return spatial::SearchStep::Skip;
+        if (cur.id == T) { found = true; return spatial::SearchStep::Stop; }
+        return spatial::SearchStep::Expand;
+    }, [&](const QN& cur, auto&) {
         if (cur.id == S) {
             for (size_t i = 0; i < fromS.size(); ++i) relax(S, base[size_t(cs)] + int32_t(i), fromS[i]);
-            continue;
+            return;
         }
         const int cell = cellOf(cur.id), c = clusterOf(cell);
         const size_t li = size_t(cur.id - base[size_t(c)]), kk = G.nodes[size_t(c)].size();
@@ -261,7 +263,7 @@ bool MapGrid::hpaRoute(int sx, int sy, int gx, int gy, uint8_t layer, std::vecto
             if (o >= 0) relax(cur.id, o, (across % w != cell % w && across / w != cell / w) ? 14u : 10u);
         }
         if (c == cg) relax(cur.id, T, toT[li]);
-    }
+    });
     if (!found) return false;
     way.clear();
     for (int32_t id = T; id != -1; id = par[size_t(id)]) way.push_back(cellOf(id));

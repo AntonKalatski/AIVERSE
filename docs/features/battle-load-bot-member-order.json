@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "battle-load-bot-member-order",
+  "owner": "network",
+  "changed_paths": [
+    "apps/battle/BattleLoad.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "In runBattleLoad (apps/battle/BattleLoad.cpp) a Bot owned its NetClient before its Simulation, so the Simulation was destroyed first. ~NetClient then destroyed the RollbackSession, whose destructor calls setCommandSink(nullptr) on that freed Simulation: a heap use after free at every battle load run's end (ASan; glibc aborts with 'corrupted size vs. prev_size'). The Simulation is now declared first, as in GameClient, netbot and net_tests.",
+      "evidence": [
+        "docs/agent-handoffs/battle-load-bot-member-order-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Member order only; the same rule as GameClient.h (net_ after sim_) and apps/netbot. No engine change.",
+      "evidence": [
+        "docs/agent-handoffs/battle-load-bot-member-order-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/battle-load-bot-member-order-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured: destruction order only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux gcc and clang with AddressSanitizer in fork CI; see the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/battle-load-bot-member-order-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/battle-load-bot-member-order-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction is in the battle load runner, not the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_battle_tests (hosted_battles_on_a_bad_mobile_link runs runBattleLoad); results in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/battle-load-bot-member-order-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/battle-load-bot-member-order-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment on the member states why the Simulation is declared first.",
+      "evidence": [
+        "docs/agent-handoffs/battle-load-bot-member-order-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

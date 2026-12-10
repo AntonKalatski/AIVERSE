@@ -2,7 +2,9 @@
 // LivePatch Stage 31 — object edits (Kind::Object). Owner decision (2026-12-05, option A): at the paused
 // barrier take an authoritative snapshot, apply the edit immediately as a player-0 system command recorded at
 // the current tick (engine/sim/LiveEdit.h), so saves and replays stay valid; the paused-refresh check compares
-// against the expected post-edit state; rollback restores the snapshot exactly; network/hosted sessions refuse.
+// against the expected post-edit state; rollback restores the snapshot exactly. Network and ambient hosted
+// sessions refuse. A native Studio host may supply the explicit local-owner lease documented in Stage 31's
+// 12H-B2-B extension; the same editable barrier and command-sink refusal still apply.
 //
 // Targets: entity:INDEX:GENERATION (set/remove ops on that entity) and world (spawn ops).
 // Payload: UTF-8 JSON, at most 16 KiB:
@@ -126,10 +128,10 @@ inline std::optional<std::vector<LiveEdit>> parseObjectPatch(const Simulation& s
 // also checked by the simulation), not a replay playback, the same simulation that was prepared against.
 struct ObjectPatchHost {
     Simulation* sim = nullptr;
-    std::function<bool()> editable;   // local, not playback, not hosted; paused at the owner barrier
+    std::function<bool()> editable;   // local, not playback; standalone or explicit Studio owner lease; paused barrier
     // Optional: authoritative checksum the paused-refresh check must now see at this tick (post-edit after
     // publication, pre-edit after rollback); also the cue to re-extract the presented scene.
-    std::function<void(uint64_t tick, uint64_t checksum)> changed;
+    std::function<void(uint64_t tick, uint64_t checksum)> changed{};
 };
 
 class PreparedObjectPatch final : public PreparedPatch {

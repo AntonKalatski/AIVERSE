@@ -1,0 +1,11 @@
+# MARKUP Stage 11D — primary-camera PRISMA execution evidence
+
+Branch feature/markup-completion, PR #342. Source snapshot 486f7ce7d8006bfa3e6bb9791970a75a759a0afb; manifest 4a4d8fd65220b34a5c41d5fcf6379e860a7d7a53.
+
+The existing PRISMA ViewEffectReport now includes device frameSerial, output dimensions and its existing compositeEncoded state, reset at resolve entry. The paused Debug GameClient captures the primary-view report immediately after resolve, before secondary views, and accepts only a changed nonzero sequence, matching view, device serial, output dimensions and capture identity. Dynamic source resolution is recorded separately. MARKUP exports frame-wide authored/requested/prepared/encoded/degraded effect states, HDR, tone mapping, manual EV, compositor count, graph fallback and accepted motion inputs. Uses bounded catalog IDs only; no free-form diagnostic strings or resource paths. FrameKey is unchanged but extracted into a small shared header. Missing or stale reports remain unavailable. No GPU work added; no per-pixel/per-region source attribution or GPU completion claim.
+
+Changed: engine/markup/MarkupFrameKey.h, MarkupSession.h, MarkupPostExecution.h; engine/render/Prisma.h/.cpp; apps/client/GameClient.h/.cpp, main.cpp, MarkupDebugHost.h; CMakeLists.txt, tests/markup/markup_post_execution.cpp, docs/markup.md, docs/prisma.md, docs/devlog/systems.json, docs/features/aiverse-markup.json.
+
+Verification: Linux x86_64 GCC 14.2.0 standalone model compiled with C++20 and -Wall -Wextra -Werror, default and -DNDEBUG -O2, both 20/20 PASS. All three source blobs exactly match repository snapshot (verified Git hashes); evidence docs/evidence/markup/stage11d-post-execution.log. No full checkout: GitHub DNS unavailable in local container. Integrated client/Prisma compilation, full CTest, native Metal/Vulkan/device capture, real UI, strict feature gate and Mac merged-tree quick suite NOT RUN. Main unchanged.
+
+Next: Studio Game/Scene adapters, capture arbitration, persistent feedback history and export. Exact transparent/VFX/water source attribution and post-effect colour contribution still require separately verified owner-specific GPU evidence. Native acceptance must cover earlier mask/alpha stages as well. Squash only after required gates.

@@ -1,0 +1,40 @@
+{
+  "id": "2026-12-10-ecs-spatium-gpu-twins",
+  "date": "2026-12-10",
+  "system": "ecs",
+  "title": "SPATIUM: ещё шестнадцать алгоритмов, у каждого есть двойник на видеокарте",
+  "summary": "В SPATIUM появились kNN, заметание формой, GJK/EPA, растеризатор окклюдеров, порталы, каскадные тени, HPA*, SDF из меша, SVO, выпуклая оболочка и декомпозиция, Делоне и Вороной. Каждый алгоритм работает и на CPU, и на GPU.",
+  "body": [
+    "Запросы: k ближайших точек по kd-дереву, заметание сферой, боксом и скруглённым боксом по BVH, расстояние и глубина проникновения между выпуклыми телами (GJK/EPA). На видеокарте kNN и заметание дают тот же результат бит в бит.",
+    "Видимость: растеризатор окклюдеров, обход порталов и отсечение теней по каскадам теперь считаются и на GPU. GPU-версия никогда не теряет видимый объект: она возвращает тот же набор или чуть больший.",
+    "Навигация: поля стоимости, поля потоков, A* и иерархический HPA* на сетке. Поля и таблицы HPA* на видеокарте совпадают с CPU точно, а поле потоков MapGrid перешло на общий алгоритм SPATIUM.",
+    "Поля и структуры: знаковое поле расстояний из замкнутого меша, BVH над SDF-примитивами, разреженное воксельное октодерево с пропуском пустоты, GPU-запросы к свободному октодереву и оптимизация BVH поворотами после обновления границ.",
+    "Геометрия: точная выпуклая оболочка, вокселизация меша и разбиение на выпуклые части для коллизий, точная триангуляция Делоне и ячейки Вороного. Оболочки, воксели и треугольники на GPU совпадают с CPU точно.",
+    "Поиск пути теперь целиком в SPATIUM: A*, Дейкстра и HPA* из MapGrid, маршруты AI, дороги, генератор карт, Lua, трафик, тактика, объёмная и воксельная навигация, графовый поиск и navmesh работают на одном общем движке поиска. Пути совпадают со старыми бит в бит, поэтому реплеи не меняются. Для графов появился GPU-двойник полей расстояний и потоков."
+  ],
+  "status": "done",
+  "verified": "На Linux каждый алгоритм сверен с перебором или эталоном на случайных сценах (GCC и Clang, плюс проверки памяти). Все шестнадцать GPU-двойников совпадают с CPU-эталоном на Vulkan (lavapipe) и OpenGL ES (llvmpipe); перенесённый поиск пути даёт те же пути, что и старый код (эталонные хэши сняты со старого кода); весь набор тестов движка проходит.",
+  "limits": "На Metal и на Android новые GPU-пути ещё не проверены. GPU-триангуляция Делоне рассчитана на наборы до ~16 тысяч точек, большие наборы строятся на CPU.",
+  "branch": "claude/project-thread-uf8vau",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "SPATIUM",
+      "href": "docs/spatium-migration.md"
+    }
+  ],
+  "author": "spatium",
+  "titleEn": "SPATIUM: sixteen more algorithms, each with a GPU twin",
+  "summaryEn": "SPATIUM gained kNN, shape casts, GJK/EPA, an occluder rasterizer, portals, cascaded shadows, HPA*, mesh SDFs, an SVO, convex hulls and decomposition, Delaunay and Voronoi. Every algorithm runs on both the CPU and the GPU.",
+  "bodyEn": [
+    "Queries: k nearest points over the kd-tree, sphere, box and rounded-box sweeps over the BVH, and distance and penetration depth between convex shapes (GJK/EPA). On the GPU, kNN and shape casts give the same result bit for bit.",
+    "Visibility: the occluder rasterizer, portal traversal and cascaded shadow culling now also run on the GPU. The GPU version never loses a visible object: it returns the same set or a slightly larger one.",
+    "Navigation: cost fields, flow fields, A* and hierarchical HPA* on grids. GPU fields and HPA* tables match the CPU exactly, and the MapGrid flow field now uses the shared SPATIUM algorithm.",
+    "Fields and structures: signed distance fields from closed meshes, a BVH over SDF primitives, a sparse voxel octree with empty-space skipping, GPU queries on the loose octree and BVH optimisation by tree rotations after refits.",
+    "Geometry: exact convex hulls, mesh voxelization and decomposition into convex parts for collision, exact Delaunay triangulation and Voronoi cells. Hulls, voxels and triangles on the GPU match the CPU exactly.",
+    "Path search now lives entirely in SPATIUM: MapGrid A*, Dijkstra and HPA*, AI routes, roads, the map generator, Lua, traffic, tactics, volume and voxel navigation, graph search and the navmesh all run on one shared search engine. Paths match the old ones bit for bit, so replays do not change. Graphs gained a GPU twin for distance and flow fields."
+  ],
+  "verifiedEn": "On Linux every algorithm was checked against brute force or a reference on random scenes (GCC and Clang, plus memory checks). All sixteen GPU twins match the CPU reference on Vulkan (lavapipe) and OpenGL ES (llvmpipe); the migrated path searches give the same paths as the old code (golden hashes taken from the old code); the whole engine test suite passes.",
+  "limitsEn": "The new GPU paths are not yet checked on Metal or Android. GPU Delaunay triangulation targets sets up to about 16 thousand points; larger sets are built on the CPU."
+}

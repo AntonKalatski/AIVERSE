@@ -1,5 +1,6 @@
 #pragma once
 #include "LumaWeaveHybridAoGpuBuild.h"
+#include "../spatial/MortonKeyMergeShader.h"
 
 namespace aiverse::render::hybrid {
 // Spatially ordered balanced BVH, using 10 Morton bits per axis. This is
@@ -34,18 +35,7 @@ struct alignas(16) HybridAoGpuMortonParams {
 };
 static_assert(sizeof(HybridAoGpuMortonParams)==32);
 
-inline constexpr char hybridAoGpuMortonMath[]=R"S(
-uint spreadMorton(uint x){
- x&=1023u;
- x=(x|(x<<16u))&0x030000ffu;
- x=(x|(x<<8u))&0x0300f00fu;
- x=(x|(x<<4u))&0x030c30c3u;
- return (x|(x<<2u))&0x09249249u;
-}
-bool lessMorton(uvec2 a,uvec2 b){
- return a.x<b.x||(a.x==b.x&&a.y<b.y);
-}
-)S";
+inline constexpr auto& hybridAoGpuMortonMath=aiverse::spatial::kMortonKeyMergeShader;
 inline constexpr char hybridAoGpuMortonKeyBody[]=R"S(
  if(i>=counts.x)return;
  Triangle t=rawTriangles[offsets.x+i];Node root=nodes[offsets.y];
@@ -66,19 +56,7 @@ inline constexpr char hybridAoGpuMortonMergeBody[]=R"S(
  if(i>=counts.x)return;
  uint width=counts.y;
  if(width==0u)return;
- uint base=(i/(2u*width))*(2u*width);
- uint mid=min(base+width,counts.x),end=min(base+2u*width,counts.x);
- bool left=i<mid;
- uint lo=left?mid:base,hi=left?end:mid,other=lo;
- uvec2 key=inputKeys[offsets.x+i];
- // Unique (Morton, ordinal) keys give collision-free ranks across both runs.
- // A missing second run naturally copies through.
- while(lo<hi){
-  uint m=lo+(hi-lo)/2u;
-  if(lessMorton(inputKeys[offsets.x+m],key))lo=m+1u;else hi=m;
- }
- uint rank=(i-(left?base:mid))+(lo-other);
- outputKeys[offsets.y+base+rank]=key;
+ SPATIUM_MORTON_MERGE(i,counts.x,width,inputKeys,outputKeys,offsets.x,offsets.y)
 )S";
 inline constexpr char hybridAoGpuMortonScatterBody[]=R"S(
  if(i>=counts.x)return;

@@ -2350,6 +2350,24 @@
       "contentPackages": []
     },
     {
+      "id": "aiverse-devicelink",
+      "package": "devicelink",
+      "path": "skills/core/aiverse-devicelink/SKILL.md",
+      "domain": "gameplay",
+      "summary": "Vendor-neutral wireless device ingestion: BLE advertising decoders, data-driven vendor and gateway profiles, deterministic room-level zones",
+      "side": "simulation",
+      "runtime": "header",
+      "target": "AIVERSE::lib_devicelink",
+      "dependencies": [],
+      "backendDependencies": [
+        "aiverse_engine"
+      ],
+      "requiresOwner": null,
+      "source": "libraries/include/aiverselib/devices/DeviceLink.h",
+      "keywords": [],
+      "contentPackages": []
+    },
+    {
       "id": "aiverse-devlog",
       "package": null,
       "path": "skills/workflow/aiverse-devlog/SKILL.md",
@@ -5450,6 +5468,24 @@
       "contentPackages": []
     },
     {
+      "id": "aiverse-process-simulation",
+      "package": "process-simulation",
+      "path": "skills/core/aiverse-process-simulation/SKILL.md",
+      "domain": "gameplay",
+      "summary": "Deterministic discrete-event what-if scenarios with FIFO resource contention, multistep jobs and paired seeded comparisons",
+      "side": "simulation",
+      "runtime": "header",
+      "target": "AIVERSE::lib_process_simulation",
+      "dependencies": [
+        "aiverse-random"
+      ],
+      "backendDependencies": [],
+      "requiresOwner": null,
+      "source": "libraries/include/aiverselib/process/ProcessSimulation.h",
+      "keywords": [],
+      "contentPackages": []
+    },
+    {
       "id": "aiverse-production-networks",
       "package": "production-networks",
       "path": "skills/gameplay/aiverse-production-networks/SKILL.md",
@@ -6530,7 +6566,7 @@
       "dependencies": [],
       "backendDependencies": [],
       "requiresOwner": null,
-      "source": "libraries/include/aiverselib/algorithms/Spatial.h",
+      "source": "engine/spatial/Spatial.h",
       "keywords": [
         "spatial",
         "grid",
@@ -6559,7 +6595,7 @@
       "dependencies": [],
       "backendDependencies": [],
       "requiresOwner": null,
-      "source": "libraries/include/aiverselib/algorithms/Spatial.h",
+      "source": "engine/spatial/Spatial.h",
       "keywords": [],
       "contentPackages": []
     },

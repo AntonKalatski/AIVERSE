@@ -4663,3 +4663,12 @@ Head 450be52793feedfae5c7a6060aec265f38d5747f
 - tests/tools/test_warcraft3_native_world.py
 
 Python unittest discovery test_warcraft3*.py passed 30/30 including strict binding, plan, install and reopening a registered 4 by 5 map. New native terrain publication case awaits rebuild of aiverse_tests after the current Mac quick. Tests and manifest only, no compatibility change. Next run terrain_map_water_authored_level_is_atomic_and_clears_on_switch.
+
+## SPATIUM migration: ripple interval index (2026-12-10)
+
+`engine/world/NereidRippleIndex.h` is now an adapter: `NereidRippleIndex` is
+`spatial::KeyedIntervalIndex<NereidRippleIndexEntry,NereidRippleBodyKey>` from
+`engine/spatial/KeyedIntervalIndex.h` (same sort, prefix-max sweep, inclusive bounds and invalid-index
+fallback). API and entry type unchanged. `tests/render/nereid_ripple_index.cpp` gives the same
+5538 queries / 32812 inspected entries as the pre-migration header (standalone g++ run, both
+versions). Full CTest result: see the SPATIUM stage 42 handoff.

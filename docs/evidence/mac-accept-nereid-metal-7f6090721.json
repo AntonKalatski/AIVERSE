@@ -1,0 +1,11 @@
+{
+  "sha": "7f609072135e4efeff57e67635b7199a920bbc61",
+  "argv": [
+    "bash",
+    "-c",
+    "{\nset -u\necho \"== source $(git rev-parse HEAD)\"\necho \"=== NEREID native Metal dual-reflection strict acceptance (all transitions must use dual targets)\"\nctest --test-dir \"$BD\" --no-tests=error --output-on-failure -R '^nereid_governor_metal_dual$'\nrc=$?\npython3 - \"$BD/nereid-governor-metal/report.json\" <<'PY' || true\nimport json, sys\ntry:\n    rows = json.load(open(sys.argv[1]))[\"frames\"]\nexcept Exception as e:\n    print(\"no report:\", e); sys.exit(0)\nprint(\"warm-up hold frames for the dual pipeline:\", rows[0].get(\"nereidDualWarmHoldFrames\"))\nreq = [r[\"sample\"] for r in rows if r.get(\"nereidReflectionDualRequested\")]\nenc = [r[\"sample\"] for r in rows if r.get(\"nereidReflectionDualEncoded\")]\nprint(f\"dual requested {len(req)} frames, encoded {len(enc)}; fell back at {[s for s in req if s not in enc]}\")\nPY\necho \"NEREID-RESULT rc=$rc\"\nexit $rc\n} 2>&1 | sed -e \"s#$BUILD_VOLUME#\\$BUILD_VOLUME#g\" -e \"s#$HOME#\\$HOME#g\"\nexit ${PIPESTATUS[0]}"
+  ],
+  "exit_code": 8,
+  "log": "docs/evidence/mac-accept-nereid-metal-7f6090721.log.txt",
+  "sha256": "4bd698e903e0a0362aca28566f95a049b19a4fd769121b372a1b0d40bc050c50"
+}

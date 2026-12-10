@@ -16,6 +16,7 @@ test('every workspace has Inspector and a center view; panels appear once', () =
     assert.ok(panelStack(tree, 'inspector'), id + ' inspector');
     assert.ok(tabs.every(t => STUDIO_PANELS.includes(t)));
   }
+  assert.equal(panelStack(workspaceDockTree('scene'), 'markup_history'), 'dock-center');
   assert.ok(panelStack(workspaceDockTree('look'), 'materials'));
   assert.ok(panelStack(workspaceDockTree('world'), 'nereid_flow'));
 });

@@ -1,0 +1,12 @@
+MARKUP Stage 11B portable alpha statistics fixture
+Source snapshot: 1d74e236322bc872d4ce087ff42f610ffa45b153
+Linux x86_64; c++ (Debian 14.2.0-19) 14.2.0
+Exact committed Git blobs checked:
+engine/markup/MarkupAlphaStats.h ffcbbee8173d938beda44a43f88329484e9b50ed
+ tests/markup/markup_alpha_stats.cpp 210b3642f5b5e4ccbcc3fca1ffcd0e5c9aa55f70
+Command: c++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_alpha_stats.cpp -o markup_alpha_stats && ./markup_alpha_stats
+MARKUP UI alpha: 18 checks passed
+Command: c++ -std=c++20 -DNDEBUG -O2 -Wall -Wextra -Werror -I. tests/markup/markup_alpha_stats.cpp -o markup_alpha_stats_release && ./markup_alpha_stats_release
+MARKUP UI alpha: 18 checks passed
+RESULT: 0
+Standalone portable decoder/statistics fixture only. Updated markup_ui_coverage frame tests, CMake/CTest, RHI/UI host build and GPU parity, Mac quick gate and devices NOT RUN.

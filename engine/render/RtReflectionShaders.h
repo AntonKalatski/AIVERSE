@@ -100,6 +100,13 @@ inline std::string rtBetween(const std::string& s, const std::string& from, cons
 // LumaWeave lights at hits: the LumaWeave Vulkan shader text itself (struct LumaLight, lumaLightPoint,
 // lumaSourceRadius, directUnshadowed and the PBR-reflected lumaPbrReflected), without its buffers / main.
 // Empty when an anchor moved: the kernel then compiles without RT_LUMA and PRISMA reports it.
+// WebGL2 cannot execute hardware ray-query compute. Keep source APIs empty.
+#if defined(__EMSCRIPTEN__)
+inline std::string rtLumaGlsl() { return {}; }
+inline std::string rtHitLightingGlsl() { return {}; }
+inline std::string glslKernelCommon(uint32_t) { return {}; }
+inline std::string glslKernel(uint32_t) { return {}; }
+#else
 inline std::string rtLumaGlsl() {
     const std::string lights = AIVERSE_GLSL_LUMA_VK_LIGHTS, body = AIVERSE_GLSL_LUMA_VK_DIRECT_BODY;
     const std::string light = rtBetween(lights, "struct LumaLight {", "struct Tri");
@@ -706,5 +713,7 @@ void main() {
 }
 )";
 }
+
+#endif
 
 } // namespace aiverse::render::rtrefl

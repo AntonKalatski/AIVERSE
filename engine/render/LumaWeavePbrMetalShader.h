@@ -9,6 +9,17 @@
 #include "LumaWeaveMetalCommon.h"
 #include "LumaWeaveMetalScreenCommon.h"
 
+#if defined(__EMSCRIPTEN__)
+#define AIVERSE_MSL_LUMAWEAVE_PBR_REFLECTED ""
+#define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR ""
+#define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR_STATUS ""
+#define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR_ALPHA ""
+#define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR_ALPHA_STATUS ""
+#define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR_RELIEF ""
+#define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR_RELIEF_STATUS ""
+#define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR_TERRAIN_RELIEF ""
+#define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR_TERRAIN_RELIEF_STATUS ""
+#else
 #define AIVERSE_MSL_LUMAWEAVE_PBR_REFLECTED \
     "static float3 lumaPbrReflected(LumaLight l,float3 p,float3 n,float3 v,\n" \
     "                               float3 base,float metallic,float rough) {\n" \
@@ -331,3 +342,4 @@
 #define AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR_TERRAIN_RELIEF_STATUS \
     "\n#define LUMAWEAVE_GPU_CASTER_STATUS 1\n" \
     AIVERSE_MSL_LUMAWEAVE_SCREEN_PBR_TERRAIN_RELIEF
+#endif

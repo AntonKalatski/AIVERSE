@@ -1,0 +1,35 @@
+name: Web terrain shader source isolation
+on:
+  pull_request:
+    paths:
+      - 'engine/render/**'
+      - 'tests/render/geometry_clipmap_web_shader_storage.cpp'
+      - '.github/workflows/web-terrain-shader-storage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-factories:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Native and Web factory permutations
+        run: |
+          set -eu
+          c++ -std=c++20 -I. tests/render/geometry_clipmap_web_shader_storage.cpp -o "$RUNNER_TEMP/terrain-native"
+          "$RUNNER_TEMP/terrain-native" "$RUNNER_TEMP/native.bin"
+          AIVERSE_TERRAIN_GLSL_ONLY=1 "$RUNNER_TEMP/terrain-native" "$RUNNER_TEMP/native-glsl.bin"
+          clang++ -std=c++20 -I. -D__EMSCRIPTEN__ -DAIVERSE_WEB_KEEP_SHADER_COMMENTS tests/render/geometry_clipmap_web_shader_storage.cpp -o "$RUNNER_TEMP/terrain-web-optout"
+          "$RUNNER_TEMP/terrain-web-optout" "$RUNNER_TEMP/web-optout.bin"
+          cmp "$RUNNER_TEMP/native-glsl.bin" "$RUNNER_TEMP/web-optout.bin"
+          clang++ -std=c++20 -I. -D__EMSCRIPTEN__ tests/render/geometry_clipmap_web_shader_storage.cpp -o "$RUNNER_TEMP/terrain-web"
+          "$RUNNER_TEMP/terrain-web" "$RUNNER_TEMP/web.bin"
+      - name: Native byte parity against stage 23
+        run: |
+          set -eu
+          git worktree add --detach "$RUNNER_TEMP/terrain-base" cf2cf013cebf956f38d09968c67e7cf4828d2a2a
+          c++ -std=c++20 -I"$RUNNER_TEMP/terrain-base" "$PWD/tests/render/geometry_clipmap_web_shader_storage.cpp" -o "$RUNNER_TEMP/terrain-baseline"
+          "$RUNNER_TEMP/terrain-baseline" "$RUNNER_TEMP/baseline.bin"
+          cmp "$RUNNER_TEMP/baseline.bin" "$RUNNER_TEMP/native.bin"

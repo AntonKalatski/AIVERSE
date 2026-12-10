@@ -5,9 +5,11 @@
 #include "engine/gfx/Gfx.h"
 #include "GpuOwnedMemory.h"
 #include "Math3D.h"
+#include "engine/spatial/HomogeneousClipShader.h"
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 namespace aiverse::render {
 class GpuSceneCulling {
@@ -22,7 +24,7 @@ public:
         if (device.info().backend != gfx::Backend::Metal || !device.supportsCompute() ||
             !scene.valid() || !objectSlots || !frameIndex) return false;
         if (!pipeline_.valid()) {
-            pipeline_ = device.createCompute({kMetalShader, nullptr, "persistent scene frustum culling"});
+            pipeline_ = device.createCompute({metalShader().c_str(), nullptr, "persistent scene frustum culling"});
             if (!pipeline_.valid()) return false;
         }
         Slot& slot = slots_[frameIndex % slots_.size()];
@@ -73,7 +75,9 @@ private:
     struct Slot { gfx::BufferHandle visible{}; size_t bytes = 0; };
     std::array<Slot, 3> slots_{};
     gfx::ComputeHandle pipeline_{};
-    static constexpr const char* kMetalShader = R"MSL(
+    // SPATIUM homogeneous clip test (engine/spatial/HomogeneousClipShader.h), Metal 0..1 depth.
+    static const std::string& metalShader() {
+        static const std::string source = std::string(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct SceneRecord {
@@ -86,6 +90,7 @@ struct Uniforms {
     uint count;
     uint pad0, pad1, pad2;
 };
+)MSL") + spatial::homogeneousClipShader(true) + R"MSL(
 kernel void cs_main(device const SceneRecord* objects [[buffer(0)]],
                     device uint* visible [[buffer(1)]],
                     constant Uniforms& uniforms [[buffer(8)]],
@@ -98,24 +103,10 @@ kernel void cs_main(device const SceneRecord* objects [[buffer(0)]],
     }
     const float4x4 world(object.c0, object.c1, object.c2, object.c3);
     const float4x4 clipMatrix = uniforms.viewProj * world;
-    uint allOutside = 63;
-    for (uint corner = 0; corner < 8; ++corner) {
-        const float3 p = float3(
-            (corner & 1) ? object.hi.x : object.lo.x,
-            (corner & 2) ? object.hi.y : object.lo.y,
-            (corner & 4) ? object.hi.z : object.lo.z);
-        const float4 clip = clipMatrix * float4(p, 1.0);
-        uint outside = 0;
-        if (clip.x < -clip.w) outside |= 1;
-        if (clip.x > clip.w) outside |= 2;
-        if (clip.y < -clip.w) outside |= 4;
-        if (clip.y > clip.w) outside |= 8;
-        if (clip.z < 0.0) outside |= 16;
-        if (clip.z > clip.w) outside |= 32;
-        allOutside &= outside;
-    }
-    visible[index] = allOutside == 0 ? 1 : 0;
+    visible[index] = spatiumClipOutside(clipMatrix, object.lo.xyz, object.hi.xyz, true) ? 0 : 1;
 }
 )MSL";
+        return source;
+    }
 };
 } // namespace aiverse::render

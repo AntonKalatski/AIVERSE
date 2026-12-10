@@ -1,0 +1,3 @@
+# H15 IFC semantic import
+
+Base 27dae8195f409c3747f4b013b44a7ebf23071472. Existing ModelConvert.cpp excludes IFC; new offline semantic tool, not second mesh importer or runtime ECS authority. Optional externally installed IfcOpenShell, pending dependency approval/actual IFC tests. First supported geometry: single upright rectangular extrusion with global axis-aligned footprint; explicit building/storey association; opening solid for a filled door. SI meters, stable GlobalIDs; unsupported elements diagnosed, no geometry guessing. Hospital maps neutral data to draft preview separately. Tests and Mac gate pending.

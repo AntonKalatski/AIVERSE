@@ -1,0 +1,7 @@
+# Issue #330 — stage 5: optional direct character control
+
+Base 6d335b569575047af2431425f57fc8336473b59e. Add packaged-client option AIVERSE_GAME_WITH_DIRECT_CONTROL (default ON), selected as direct-control in packaging.engineModules. Separate existing topDown simulation from shared wire-format input math; keep quantization, direction and angle conversion in TopDownInput.cpp with identical implementation. OFF adapter preserves inactive query, command consumption, hash and archive behavior; rejects active rules.topDown objects with an explicit module error. Disabled squad preview returns its center (there is no active squad). Do not remove generic ECS, combat, movement, ability, or input systems. No new genre dependency.
+
+Packager retains the module on non-null topDown evidence, map overrides, unreadable/unknown data, or native project code; older explicit lists retain evidence-required modules. Also retain newly selectable modules if map rules exist but are malformed. Extend data evidence and cumulative real Web OFF link/spectated grid smoke (before the built-in computer policy is disabled).
+
+Lua is not a single optional feature: ScriptEngine::load initializes built-in std.victory/waves/triggers/auto_build/sell, and game scripts may override std modules. Do not stub the entire VM or remove Lua from the engine. A separate user-script dispatch and source-evidence split remains pending. No size or actual compile claims; run exact-head CI and native/disabled contract parity before merging. Issue remains open.

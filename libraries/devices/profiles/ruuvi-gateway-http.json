@@ -1,0 +1,8 @@
+{
+  "id": "ruuvi-gateway-http",
+  "kind": "envelope",
+  "vendor": "Ruuvi",
+  "model": "Ruuvi Gateway (HTTP/MQTT time-stamped)",
+  "notes": "Per Ruuvi Gateway firmware data formats: data.gw_mac, data.tags keyed by MAC with rssi, timestamp (seconds, quoted) and hex data.",
+  "envelope": {"items": "data.tags", "itemsKeyedByAddress": true, "rssi": "rssi", "advertisement": "data", "time": "timestamp", "timeUnit": "s", "batchReceiver": "data.gw_mac"}
+}

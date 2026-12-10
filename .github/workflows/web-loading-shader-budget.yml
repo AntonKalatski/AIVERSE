@@ -1,0 +1,20 @@
+name: Web loading shader budget
+on:
+  pull_request:
+    paths:
+      - 'engine/gfx/PendingProgramBind.h'
+      - 'engine/gfx/gl/GfxGL.cpp'
+      - 'apps/client/ClientLoading.cpp'
+      - 'tests/render/web_loading_shader_budget.cpp'
+      - '.github/workflows/web-loading-shader-budget.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          c++ -std=c++20 -Wall -Wextra -Werror -I. tests/render/web_loading_shader_budget.cpp -o "$RUNNER_TEMP/budget"
+          "$RUNNER_TEMP/budget"

@@ -3,6 +3,9 @@
 // linear light. Private to UiLayer.
 #pragma once
 #include "engine/gfx/Gfx.h"
+#if !defined(NDEBUG)
+#include "engine/markup/MarkupUiCoverage.h"
+#endif
 
 namespace aiverse::ui {
 
@@ -15,6 +18,10 @@ public:
 
     // Begins the layer pass (cleared to transparent), sized w x h.
     bool beginLayer(int w, int h);
+#if !defined(NDEBUG)
+    // Only between the completed layer pass and the existing composite.
+    std::shared_ptr<markup::UiAlphaEvidence> captureMarkupAlpha(markup::FrameKey frame);
+#endif
     // After the layer pass ended: composites it into `color` / `depth` (invalid = the screen) and leaves that
     // pass open for the caller. `drew` = false skips the composite (only reopens the pass).
     void composite(gfx::TextureHandle color, gfx::TextureHandle depth, int w, int h, bool drew);

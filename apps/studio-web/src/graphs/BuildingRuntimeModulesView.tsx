@@ -52,6 +52,7 @@ export function BuildingRuntimeModulesView({style,recipe,disabled}:{style:string
   const next=[...script,{tick,socket,action,speed:s}];setScript(next);void run(next);
  };
  useEffect(()=>{
+  setLive(null);
   if(!liveOn)return;
   let alive=true,timer:ReturnType<typeof setTimeout>|undefined;
   const poll=async()=>{
@@ -61,11 +62,13 @@ export function BuildingRuntimeModulesView({style,recipe,disabled}:{style:string
     const r=reply.result;
     if(object(r)&&r.available===true&&object(r.snapshot)){setLive(r.snapshot);}
     else{setLive(null);setError(object(r)?String(r.reason??'No live runtime'):'No live runtime');}
-   }catch(e){if(alive)setError(String(e));}
+   }catch(e){if(alive){setLive(null);setError(String(e));}}
    finally{if(alive)timer=setTimeout(()=>void poll(),500);}
   };
   void poll();return()=>{alive=false;if(timer!==undefined)clearTimeout(timer);};
  },[liveOn,scene]);
+ const lift=live&&object(live.authoredLift)?live.authoredLift:null;
+ const floorLabel=(v:unknown)=>typeof v==='number'&&Number.isInteger(v)?String(v+1):'—';
  const frame=sim?.timeline[Math.min(cursor,(sim?.timeline.length??1)-1)];
  const shown=frame?.modules??sim?.modules??[];
  return <StudioSection title="Runtime modules">
@@ -109,5 +112,21 @@ export function BuildingRuntimeModulesView({style,recipe,disabled}:{style:string
   </StudioField>
   <StudioButton size="sm" variant="secondary" onClick={()=>setLiveOn(v=>!v)}>{liveOn?'Stop live view':'Watch live play session'}</StudioButton>
   {liveOn&&live&&<div className="au-stack" aria-label="Live modules">{rows(live.modules).map(m=><small key={m.socketId}>{m.socketId} · {m.kind} · {state(m)} · {(m.permille/10).toFixed(1)}%{m.traversable?' · traversable':''}</small>)}</div>}
+  {liveOn&&lift&&<div className="au-stack" aria-label="Imported lift live state">
+   <strong>Imported lift · {String(lift.feature??'')}</strong>
+   {lift.available!==true?<StudioAlert tone="warning">Committed lift state unavailable (graph update, recovery or scene inactive).</StudioAlert>:<>
+    <div className="au-row"><StudioBadge>{String(lift.phase??'unknown')}</StudioBadge>
+     <small>Floor {floorLabel(lift.currentFloor)} → {floorLabel(lift.targetFloor)} / {String(lift.floorCount??'—')}</small>
+    </div>
+    <div className="au-row"><small>Passengers: {String(lift.passengerCount??'—')}</small>
+     <small>Queued trips: {String(lift.queuedTrips??'—')}</small></div>
+    <small>Cabin elevation: {typeof lift.platformYmm==='number'?(lift.platformYmm/1000).toFixed(3)+' m':'—'} · revision {String(lift.revision??'—')}</small>
+    <details><summary>Committed authored nodes</summary>
+     <div className="au-stack">{Array.isArray(lift.nodes)&&lift.nodes.filter(object).slice(0,82).map(n=>
+      <small key={String(n.id)}>{String(n.id)} · {Array.isArray(n.translationM)?n.translationM.map(v=>typeof v==='number'?v.toFixed(3):'—').join(', '):'—'} m
+       {typeof n.openFraction==='number'&&n.openFraction>0?' · '+Math.round(n.openFraction*100)+'% open':''}</small>)}</div>
+    </details>
+   </>}
+  </div>}
  </StudioSection>;
 }

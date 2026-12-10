@@ -48,6 +48,18 @@ Works: `run_bridge.py start --wake claude` (runs `claude -p` with `mcp.json` on 
 - "Certificate refused by the device": app built without `--markup`/`--bridge-ca`, Release, or the bridge home was recreated -> rebuild Debug; desktop -> trust `ca.pem`.
 - "Bridge refused the request": session expired (12 h) or bridge restarted -> Disconnect, pair again.
 
+## 7. Local Studio MARKUP (not the device Agent Bridge)
+
+Use the local Studio Game/Scene MARKUP tool and MARKUP History when the feedback is created in the editor. This workflow does not require the separate Python MCP server or device pairing. Follow `docs/markup.md` stages 12A–12I; use the existing typed native Studio methods, not a second capture or simulation owner.
+
+1. Reproduce in a disposable local project, start Game or Scene MARKUP, annotate the native frame, write the comment and review redactions before saving. Keep the content-addressed archive ID; no raw image is implicitly exported.
+2. Open MARKUP History, select the exact record and choose Prepare agent request. The user reviews the archived text and confirms the existing local agent launch (Codex or Claude Code); cancel leaves it unsent. Images need an explicit reviewed bundle export. Check the persisted run state/exit, not the agent's claim of success.
+3. Associate an exact GitHub issue, PR or full commit URL with the intended run only after user confirmation. This is a local association, not remote verification or remote issue creation.
+4. After the process exits, use Arm fresh native capture and confirm. Reproduce the same scenario, start a new capture on the same surface, review and save within the allowed time. In History refresh and compare the exact original/candidate images. A receipt is not a verdict; the user explicitly confirms Pass, Fail or Unresolved. Manual archive selection is a separate provenance.
+5. For retention remove local links/verdicts/receipts/run metadata only after the native confirmation. Remove dependent verdicts before receipts, and unlink all dependent runs/evidence before deleting an archive. Never delete or close remote GitHub objects as a side effect. Never remove an active tracked run or pending intent to work around protection.
+
+Standalone Debug client shortcuts default to F9/F10/Escape. Stage 12I-C6A maps these to canonical InputFlow actions with stable context/mapping IDs; optionally load a separate local `markup-input-profile.json` using the existing InputFlow profile format (see `docs/markup.md`). Do not modify gameplay input profiles or hardcode raw physical events. Native annotation drawing and HTML5 gesture migration/acceptance remain pending; do not claim new input tests passed until run. Local Studio and the device Agent Bridge are distinct integration surfaces; verify each against its actual owner.
+
 Report honestly: what was sent, proposed, previewed and accepted on which device; never claim a device result you did not see.
 
 Runtime library: none. Workflow over the Agent Bridge tools, MCP server and the MARKUP/LivePatch owners.

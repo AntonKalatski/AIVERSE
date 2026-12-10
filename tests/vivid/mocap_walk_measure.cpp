@@ -84,10 +84,11 @@ bool report(const char* clipName, const char* config, const render::Model& model
         const auto& l = q.legs[size_t(s)];
         std::printf("%s{\"leg\":\"%s\",\"plants\":%d,\"planted\":%.2f,\"plantedSpeedMean_mps\":%.4f,\"plantedSpeedMax_mps\":%.4f,"
                     "\"plantedDrift_m\":%.4f,\"skatePerLoop_m\":%.4f,\"skateHeel_m\":%.4f,\"skateToe_m\":%.4f,\"skateSpeedMax_mps\":%.3f,"
-                    "\"penetration_m\":%.4f,\"swingClearance_m\":%.4f}",
+                    "\"penetration_m\":%.4f,\"penetrationHeel_m\":%.4f,\"penetrationToe_m\":%.4f,\"swingClearance_m\":%.4f}",
                     s ? "," : "", s ? "right" : "left", l.plants, double(l.plantedFraction), double(l.plantedSpeedMean * m),
                     double(l.plantedSpeedMax * m), double(l.plantedDrift * m), double(l.skateDistance * m), double(l.skateHeel * m), double(l.skateToe * m),
-                    double(l.skateSpeedMax * m), double(l.penetration * m), double(l.swingClearance * m));
+                    double(l.skateSpeedMax * m), double(l.penetration * m), double(l.penetrationHeel * m),
+                    double(l.penetrationToe * m), double(l.swingClearance * m));
         ok = ok && l.plantedSpeedMean * m <= limits.plantedSpeed && l.plantedDrift * m <= limits.plantedDrift &&
              l.skateDistance * m <= limits.skatePerLoop && l.penetration * m <= limits.penetration;
     }
@@ -129,11 +130,15 @@ int main(int argc, char** argv) {
             const ToePoints toe{shipped.toeNode, shipped.toeLocal};
             ok = report(name.c_str(), "shipped", model, shipped, toe, unitsPerMeter, limits, true) && ok;
             {
+                render::BvhWalkCycleOptions o = options; o.groundHeels = false;
+                (void)report(name.c_str(), "no-heel-ground", model, vivid::humanMocapWalk(model, motion, o), toe, unitsPerMeter, limits, false);
+            }
+            {
                 render::BvhWalkCycleOptions o = options; o.loopBlendSeconds = 0;
                 (void)report(name.c_str(), "no-seam-blend", model, vivid::humanMocapWalk(model, motion, o), toe, unitsPerMeter, limits, false);
             }
             // The 2026-11-30 behaviour: ankle lock only, lock strength = stance weight, linear loop closure.
-            options.lockToes = false; options.lockFullAt = 1.f; options.loopBlendSeconds = 0;
+            options.lockToes = false; options.lockFullAt = 1.f; options.loopBlendSeconds = 0; options.groundHeels = false;
             (void)report(name.c_str(), "previous", model, vivid::humanMocapWalk(model, motion, options), toe, unitsPerMeter, limits, false);
             options.lockStanceFeet = false;
             (void)report(name.c_str(), "no-stance-lock", model, vivid::humanMocapWalk(model, motion, options), toe, unitsPerMeter, limits, false);

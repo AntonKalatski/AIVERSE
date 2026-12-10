@@ -1,0 +1,3 @@
+# SPATIUM Stage 37C — focused native acceptance harness
+
+Task #341. Restored root CTest registration for historical CPU fixtures, including grid, Morton and shared consumer regressions; registered base and world collision fixture where world target exists. Added tools/spatial/native_acceptance.py with exact SHA/clean-tree, external Mac volume, inventory, legacy include and catalog checks, CPU/native target selection, exact CTest registration and JUnit skip refusal. Studio requires a built web bundle unless explicitly excluded. No build, test, catalog generation or native GPU acceptance executed. Focused runner does not replace merged-tree quick gate.

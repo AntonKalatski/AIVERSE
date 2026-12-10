@@ -58,6 +58,9 @@ inline std::string terrainMacroCompositeGlsl() {
     return anchor+s;
 }
 inline std::string terrainMacroArrayAnchorMsl() {
+#if defined(__EMSCRIPTEN__)
+    return {};
+#endif
     std::string anchor=macro::kCompositeMsl;
     const auto end=anchor.find("MacroRayHit macroTraceComposite(");
     if(end==std::string::npos)throw std::logic_error("MACRO canonical anchor");
@@ -72,6 +75,9 @@ inline std::string terrainMacroArrayAnchorMsl() {
     return anchor;
 }
 inline std::string terrainMacroCompositeMsl() {
+#if defined(__EMSCRIPTEN__)
+    return {};
+#endif
     auto anchor=terrainMacroArrayAnchorMsl();
     auto s=terrainMacroCanonicalCompositeBody(terrainMacroAnalyticBody(true));
     terrainVirtualReplace(s,",texture2d<float> heightTex,MacroRayHit substrate",
@@ -119,6 +125,9 @@ bool terrainMacroCompositeEligible(TerrainControlDecoded c,ivec2 cell,vec2 p,vec
     return margin<0.5&&all(greaterThan(f,vec2(margin)))&&all(lessThan(f,vec2(1.0-margin)));
 }
 )GLSL";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kTerrainMacroCompositeSlotsMSL="";
+#else
 inline constexpr const char* kTerrainMacroCompositeSlotsMSL=R"MSL(
 static bool terrainMacroHasComposite(TerrainMacroGrainSlot s) {
     return s.keys.w!=0u&&s.pigment.z==1.0f;
@@ -142,4 +151,5 @@ static bool terrainMacroCompositeEligible(constant U2& u,TerrainControlDecoded c
     return margin<0.5f&&all(f>float2(margin))&&all(f<float2(1.0f-margin));
 }
 )MSL";
+#endif
 } // namespace aiverse::render::shaders

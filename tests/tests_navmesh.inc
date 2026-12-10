@@ -79,6 +79,29 @@ TEST(navmesh_core_paths_rectangles_and_refresh) {
     CHECK(!m.findPath(navAt(11, 17), navAt(31, 17), tiny, path));
 }
 
+TEST(navmesh_spatium_origin_and_dirty_tiles) {
+    using namespace navtest;
+    using aiverse::spatial::boundedOriginCell;
+    int32_t cell=77;
+    CHECK(boundedOriginCell(-100,-100,4,3,cell)&&cell==0);
+    CHECK(boundedOriginCell(-89,-100,4,3,cell)&&cell==2);
+    CHECK(!boundedOriginCell(-88,-100,4,3,cell)&&cell==2);
+    CHECK(!boundedOriginCell(-101,-100,4,3,cell)&&cell==2);
+    CHECK(!boundedOriginCell(INT64_MAX,INT64_MIN,1,3,cell)&&cell==2);
+    CHECK(boundedOriginCell(INT64_MAX,INT64_MIN,INT64_MAX,3,cell)&&cell==2);
+    CharGrid g;g.w=9;g.h=7;g.rows.assign(7,std::string(9,'.'));
+    nav::Config cfg;cfg.width=g.w;cfg.depth=g.h;cfg.tile=4;cfg.originX=-10_fx;cfg.originZ=-20_fx;
+    nav::Mesh mesh;mesh.setRefreshTelemetryEnabled(true);
+    CHECK(mesh.build(g,cfg));
+    CHECK(mesh.locate({-10_fx,{},-20_fx}).has_value());
+    CHECK(!mesh.locate({-1_fx,{},-20_fx}).has_value());
+    CHECK(!mesh.locate({Fixed::fromRaw(cfg.originX.raw-1),{},-20_fx}).has_value());
+    mesh.markDirty(-100,-100,4,4);
+    CHECK(mesh.refresh(g));
+    CHECK(mesh.lastRefreshTelemetry()&&mesh.lastRefreshTelemetry()->rebuiltTiles==4);
+    nav::Mesh fresh;CHECK(fresh.build(g,cfg));CHECK(fresh.digest()==mesh.digest());
+}
+
 TEST(navmesh_core_random_mazes_never_cross_walls) {
     using namespace navtest;
     uint32_t seed = 7;

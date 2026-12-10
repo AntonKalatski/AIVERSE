@@ -8,6 +8,12 @@
     "docs/agents/feature-policy.json",
     "docs/agents/motionweave.md",
     "docs/devlog/systems.json",
+    "docs/evidence/walk-cycle-dec05/walk-cycle-seam.jpg",
+    "docs/evidence/walk-cycle-dec05/walk-cycle-strip.jpg",
+    "docs/evidence/walk-cycle-mac-9b166895f.json",
+    "docs/evidence/walk-cycle-mac-9b166895f.log.txt",
+    "docs/evidence/walk-cycle-mac-d844a98cd.json",
+    "docs/evidence/walk-cycle-mac-d844a98cd.log.txt",
     "docs/features/motionweave-walk-cycle-loop.json",
     "docs/motionweave.md",
     "engine/character/vivid/CMakeLists.txt",
@@ -26,11 +32,12 @@
   },
   "checks": {
     "implementation": {
-      "status": "not_run",
-      "note": "Seam cross-fade, full stance hold, toe pivot and walk-derived toe ground level in retargetBvhWalkCycle; loop metric measureWalkLoop. Pending the Mac evidence report of job 89.",
+      "status": "pass",
+      "note": "Seam cross-fade, full stance hold, toe pivot, walk-derived toe ground level and a sole heel in the ground pass (retargetBvhWalkCycle); loop metric measureWalkLoop. Mac job 93 at d844a98cd: planted ankles 0.1-0.4 cm/s with 0 cm drift on all four CMU walks (previous 2.8-6.2 cm/s, 1.1-2.6 cm); seam ratio <= 0.71; toe penetration <= 0.5 cm (previous up to 1.9).",
       "evidence": [
         "engine/render/BvhWalkCycle.h",
         "engine/render/WalkLoopQuality.h",
+        "docs/evidence/walk-cycle-mac-d844a98cd.json",
         "docs/agent-handoffs/motionweave-walk-cycle-loop.md"
       ]
     },
@@ -85,13 +92,17 @@
     },
     "performance": {
       "status": "not_run",
-      "note": "Load-time cost of the retarget (two extra source-frame retargets per seam key, one extra stance detection per leg) not timed; no per-frame cost added (run-time BvhWalkStanceLock unchanged).",
+      "note": "Load-time retarget cost not timed (two extra frame retargets per seam key, one extra stance detection per leg); no per-frame cost added.",
       "evidence": []
     },
     "platforms": {
-      "status": "not_run",
-      "note": "macOS (Apple clang, Release) pending job 89; Linux/Windows/web builds not run for this change.",
-      "evidence": []
+      "status": "pass",
+      "note": "Tested: macOS (Apple clang, Release; CTests, measurement and Metal renderbench capture). Untested for this change: Linux, Windows, web. Header-only C++20 with no platform code.",
+      "evidence": [
+        "docs/evidence/walk-cycle-mac-d844a98cd.json",
+        "docs/evidence/walk-cycle-dec05/walk-cycle-strip.jpg",
+        "docs/evidence/walk-cycle-dec05/walk-cycle-seam.jpg"
+      ]
     },
     "dependencies": {
       "status": "pass",
@@ -101,9 +112,10 @@
       ]
     },
     "headless": {
-      "status": "not_run",
-      "note": "aiverse_vivid_mocap_walk_measure is a headless measurement over real CMU clips; pending job 89.",
+      "status": "pass",
+      "note": "aiverse_vivid_mocap_walk_measure ran headless on the Mac over the four CMU clips (job 93, report docs/evidence/walk-cycle-mac-d844a98cd.json).",
       "evidence": [
+        "docs/evidence/walk-cycle-mac-d844a98cd.json",
         "tests/vivid/mocap_walk_measure.cpp"
       ]
     },
@@ -115,11 +127,12 @@
       ]
     },
     "tests": {
-      "status": "not_run",
-      "note": "tests/animation/bvh_walk_cycle.cpp (toe pivot, seam cross-fade, loop metric) and vivid_human_figure passed on the Mac in jobs 76-78 at earlier SHAs; the evidence.py report of job 89 is pending.",
+      "status": "pass",
+      "note": "evidence.py report on a clean checkout at d844a98cd (Mac, Release): CTest motionweave_bvh_walk_cycle and vivid_human_figure passed; the CMU measurement ran on all four clips.",
       "evidence": [
+        "docs/evidence/walk-cycle-mac-d844a98cd.json",
         "tests/animation/bvh_walk_cycle.cpp",
-        "docs/agent-handoffs/motionweave-walk-cycle-loop.md"
+        "tests/vivid/mocap_walk_measure.cpp"
       ]
     },
     "handoff": {
@@ -139,8 +152,11 @@
     },
     "publishing": {
       "status": "not_run",
-      "note": "Real renderbench capture (filmstrip across the loop seam) pending job 89; no web demo (renderbench native only).",
-      "evidence": []
+      "note": "Real Metal captures (renderbench): a filmstrip of 8 stills of the VIVID figure walking CMU 35_05 across the loop seam, and the seam frame. No web demo: renderbench is native and the CMU clips are not redistributed in the site build.",
+      "evidence": [
+        "docs/evidence/walk-cycle-dec05/walk-cycle-strip.jpg",
+        "docs/evidence/walk-cycle-dec05/walk-cycle-seam.jpg"
+      ]
     }
   },
   "integrations": {
@@ -151,5 +167,7 @@
     "studio_panels": [],
     "studio_methods": []
   },
-  "test_reports": []
+  "test_reports": [
+    "docs/evidence/walk-cycle-mac-d844a98cd.json"
+  ]
 }

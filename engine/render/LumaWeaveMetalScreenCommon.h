@@ -1,6 +1,9 @@
 // Shared world/normal reconstruction + param contract for LumaWeave fullscreen
 // direct resolve and its separate temporal/spatial denoiser.
 #pragma once
+#if defined(__EMSCRIPTEN__)
+#define AIVERSE_MSL_LUMAWEAVE_SCREEN_COMMON ""
+#else
 #define AIVERSE_MSL_LUMAWEAVE_SCREEN_COMMON \
     "\n" \
     "struct LumaScreenParams {\n" \
@@ -66,3 +69,4 @@
     "    }\n" \
     "    return weight>.05f?sum/weight:-1.0f;\n" \
     "}\n"
+#endif

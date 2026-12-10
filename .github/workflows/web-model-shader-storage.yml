@@ -1,0 +1,104 @@
+name: Web model shader source storage
+on:
+  pull_request:
+    paths:
+      - 'engine/render/**'
+      - 'tests/render/model_shader_source_storage.cpp'
+      - 'tests/render/shader_source_storage.cpp'
+      - 'tests/render/web_shader_compactor_contract.cpp'
+      - 'CMakeLists.txt'
+      - 'engine/gfx/gl/GLApi.h'
+      - '.github/workflows/web-model-shader-storage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model-source-contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and exercise native, Web storage and opt-out paths
+        run: |
+          set -eu
+          c++ -std=c++20 -I. tests/render/web_shader_compactor_contract.cpp -o "$RUNNER_TEMP/compactor"
+          "$RUNNER_TEMP/compactor"
+          clang++ -std=c++20 -I. tests/render/web_shader_compactor_contract.cpp -o "$RUNNER_TEMP/compactor-clang"
+          "$RUNNER_TEMP/compactor-clang"
+          c++ -std=c++20 -I. tests/render/model_shader_source_storage.cpp -o "$RUNNER_TEMP/native"
+          "$RUNNER_TEMP/native" "$RUNNER_TEMP/native-src"
+          clang++ -std=c++20 -I. -D__EMSCRIPTEN__ tests/render/model_shader_source_storage.cpp -o "$RUNNER_TEMP/web"
+          "$RUNNER_TEMP/web" "$RUNNER_TEMP/web-src"
+          clang++ -std=c++20 -I. -D__EMSCRIPTEN__ -DAIVERSE_WEB_KEEP_SHADER_COMMENTS tests/render/model_shader_source_storage.cpp -o "$RUNNER_TEMP/optout"
+          "$RUNNER_TEMP/optout" "$RUNNER_TEMP/optout-src"
+          for part in vs fs shadow-vs shadow-fs appearance analytic relief composite crystal; do
+            cmp "$RUNNER_TEMP/native-src.$part" "$RUNNER_TEMP/optout-src.$part"
+          done
+      - name: Compare original and compacted code and line endings
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          anchors = {
+              "vs": {b"// SG_VERTEX"},
+              "fs": {b"// SG_COLOR", b"// SG_SURFACE", b"// lit material",
+                     b"// Actor aperture: dissolve only fragments strictly closer than the actor."},
+              "shadow-vs": {b"// SG_VERTEX"},
+              "shadow-fs": {b"// SG_COLOR"},
+              "appearance": set(),
+              "analytic": {b"// Rotate the existing normal-map result from the source normal\x27s frame"},
+              "relief": {b"// The full-resolution linear red channel represents signed metres:"},
+              "composite": set(),
+              "crystal": set(),
+          }
+          # Match quoted strings as indivisible tokens, and preserve multiline
+          # block comments and all original line endings.
+          pattern = re.compile(rb'"[^"]*"|\x27[^\x27]*\x27|//[^\r\n]*|/\*.*?\*/', re.S)
+          for part, keep in anchors.items():
+              original = (root / ("native-src." + part)).read_bytes()
+              actual = (root / ("web-src." + part)).read_bytes()
+              def replace(match):
+                  token = match.group()
+                  if token.startswith(b"//"):
+                      return token if token in keep else b""
+                  if token.startswith(b"/*") and b"\r" not in token and b"\n" not in token:
+                      return b" "
+                  return token
+              expected = original if b"\\" in original else pattern.sub(replace, original)
+              assert expected == actual, part + ": compacted source differs"
+              print(part, len(original), "->", len(actual))
+              if part in {"fs", "appearance", "analytic", "relief", "composite", "crystal"}:
+                  assert len(actual) < len(original), part + ": compaction did not save bytes"
+          PY
+  windows-source-contract:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Compile isolated compactor with MSVC
+        shell: cmd
+        run: |
+          cl /nologo /std:c++20 /EHsc /permissive- /Zc:preprocessor /utf-8 /I. tests\render\web_shader_compactor_contract.cpp /Fe:compactor.exe
+          if errorlevel 1 exit /b 1
+          compactor.exe
+          if errorlevel 1 exit /b 1
+      - name: Compile native shader source contracts with conforming preprocessing
+        shell: cmd
+        run: |
+          cl /nologo /std:c++20 /EHsc /permissive- /Zc:preprocessor /utf-8 /bigobj /I. tests\render\shader_source_storage.cpp /Fe:shader-storage.exe
+          if errorlevel 1 exit /b 1
+          shader-storage.exe
+          if errorlevel 1 exit /b 1
+          cl /nologo /std:c++20 /EHsc /permissive- /Zc:preprocessor /utf-8 /bigobj /I. tests\render\model_shader_source_storage.cpp /Fe:model-storage.exe
+          if errorlevel 1 exit /b 1
+          model-storage.exe
+          if errorlevel 1 exit /b 1
+      - name: Verify Windows GL enum compatibility
+        shell: pwsh
+        run: |
+          @'
+          #include "engine/gfx/gl/GLApi.h"
+          static_assert(GL_MAX_TEXTURE_IMAGE_UNITS == 0x8872);
+          int main() {}
+          '@ | Set-Content -Encoding ascii gl-enum-contract.cpp
+          cl /nologo /std:c++20 /EHsc /permissive- /Zc:preprocessor /I. gl-enum-contract.cpp /Fe:gl-enum-contract.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

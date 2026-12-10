@@ -1,19 +1,22 @@
 // Screen-space exterior selection outline. Samples only the depth-tested
 // selection mask: no displaced vertices, no internal model/submesh edges.
 #pragma once
+#include "WebShaderSource.h"
 
 namespace aiverse::render::selection_outline {
 
-inline constexpr const char* kVertex = R"(
+AIVERSE_WEB_CONSTEXPR_SHADER_SOURCE(kVertex,
+    R"(
 layout(location = 0) in vec2 a_pos;
 out vec2 v_uv;
 void main() {
     v_uv = a_pos * 0.5 + 0.5;
     gl_Position = vec4(a_pos, 0.0, 1.0);
 }
-)";
+)");
 
-inline constexpr const char* kFragment = R"(
+AIVERSE_WEB_CONSTEXPR_SHADER_SOURCE(kFragment,
+    R"(
 layout(std140) uniform U0 { vec4 u_px; };
 uniform sampler2D tex0;
 in vec2 v_uv;
@@ -36,7 +39,7 @@ void main() {
     if (weight < 0.04) discard;
     o_color = vec4(nearest, 0.94);
 }
-)";
+)");
 
 inline constexpr const char* kMetal = R"(
 #include <metal_stdlib>

@@ -8,6 +8,7 @@
 // paused frame and are reported unavailable for clip frames.
 #include "MarkupSession.h"
 #include <cstdint>
+#include <cmath>
 #include <deque>
 #include <optional>
 #include <span>
@@ -29,7 +30,8 @@ inline std::optional<ClipFrame> clipDownscale(std::span<const std::uint8_t> rgba
     if(w<=0||h<=0||w>4096||h>4096||maxSide<16||maxSide>1024||rgba.size()!=std::size_t(w)*h*4)return {};
     const int longer=std::max(w,h);
     const int factor=std::max(1,(longer+maxSide-1)/maxSide);
-    ClipFrame f;f.width=std::max(1,w/factor);f.height=std::max(1,h/factor);
+    // Round up so the partial box at the right/bottom is not discarded.
+    ClipFrame f;f.width=(w+factor-1)/factor;f.height=(h+factor-1)/factor;
     f.rgba.resize(std::size_t(f.width)*f.height*4);
     for(int y=0;y<f.height;++y)for(int x=0;x<f.width;++x) {
         std::uint32_t sum[3]{};
@@ -60,19 +62,22 @@ public:
     const Limits& limits()const noexcept{return limits_;}
     // True when the host should request a readback for a frame presented at now.
     bool wants(double now)const noexcept {
-        return frames_.empty()||now-frames_.back().seconds>=limits_.minInterval;
+        return std::isfinite(now)&&now>=0&&limits_.maxFrames>0&&limits_.maxBytes>0&&
+            (frames_.empty()||now-frames_.back().seconds>=limits_.minInterval);
     }
     bool push(ClipFrame f) {
-        if(f.width<=0||f.height<=0||f.rgba.size()!=std::size_t(f.width)*f.height*4||!f.serial||
-           f.rgba.size()>limits_.maxBytes)return false;
+        if(f.width<=0||f.height<=0||f.width>1024||f.height>1024||
+           f.rgba.size()!=std::size_t(f.width)*f.height*4||!f.serial||
+           !std::isfinite(f.seconds)||f.seconds<0||!limits_.maxFrames||f.rgba.size()>limits_.maxBytes)return false;
         if(!frames_.empty()&&(f.serial<=frames_.back().serial||f.seconds<frames_.back().seconds))return false;
-        bytes_+=f.rgba.size();
-        frames_.push_back(std::move(f));
-        const double newest=frames_.back().seconds;
-        while(!frames_.empty()&&(frames_.size()>limits_.maxFrames||bytes_>limits_.maxBytes||
-              newest-frames_.front().seconds>limits_.seconds)) {
+        const auto incoming=f.rgba.size();
+        // Evict before storing; subtraction avoids overflow in the byte budget.
+        while(!frames_.empty()&&(frames_.size()>=limits_.maxFrames||bytes_>limits_.maxBytes-incoming||
+              f.seconds-frames_.front().seconds>limits_.seconds)) {
             bytes_-=frames_.front().rgba.size();frames_.pop_front();
         }
+        frames_.push_back(std::move(f));
+        bytes_+=incoming;
         return true;
     }
     void clear(){frames_.clear();bytes_=0;}

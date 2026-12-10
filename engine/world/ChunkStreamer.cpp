@@ -1,4 +1,5 @@
 #include "ChunkStreamer.h"
+#include "../spatial/IntegerCellRange.h"
 #include <algorithm>
 #include <limits>
 #include <cstdlib>
@@ -26,16 +27,19 @@ StreamStatus ChunkStreamer::update(std::span<const StreamObserver> observers,std
     std::map<Cell,int> wanted;
     for(const auto& observer:observers) {
         const int radius=std::clamp(observer.radius,0,4);
-        for(int x=-radius;x<=radius;++x)for(int y=-radius;y<=radius;++y)for(int z=-radius;z<=radius;++z) {
-            const int64_t cx=int64_t(observer.cell.x)+x,cy=int64_t(observer.cell.y)+y,cz=int64_t(observer.cell.z)+z;
-            constexpr auto lo=std::numeric_limits<int32_t>::min(),hi=std::numeric_limits<int32_t>::max();
-            if(cx<lo||cx>hi||cy<lo||cy>hi||cz<lo||cz>hi)continue;
-            Cell cell{int32_t(cx),int32_t(cy),int32_t(cz)};
-            if(!catalog_.contains(cell))continue;
-            const int distance=1+std::max({std::abs(x),std::abs(y),std::abs(z)});
+        constexpr int64_t lo=std::numeric_limits<int32_t>::min(),hi=std::numeric_limits<int32_t>::max();
+        const std::array<int64_t,3> center{observer.cell.x,observer.cell.y,observer.cell.z};
+        std::array<int64_t,3> first{},last{};
+        for(size_t a=0;a<3;++a){
+            first[a]=std::max(lo,center[a]-radius);last[a]=std::min(hi,center[a]+radius);
+        }
+        aiverse::spatial::visitCellRangeLastAxisFirst(first,last,[&](const auto& p){
+            Cell cell{int32_t(p[0]),int32_t(p[1]),int32_t(p[2])};
+            if(!catalog_.contains(cell))return;
+            const int distance=1+int(std::max({std::abs(p[0]-center[0]),std::abs(p[1]-center[1]),std::abs(p[2]-center[2])}));
             auto [it,inserted]=wanted.emplace(cell,distance);
             if(!inserted)it->second=std::min(it->second,distance);
-        }
+        });
     }
     std::set<Cell> missingPins;
     for(auto cell:pinned) {

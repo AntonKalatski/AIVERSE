@@ -1,0 +1,11 @@
+{
+  "sha": "d844a98cdfb0bf934a44415b6726436794ee9733",
+  "argv": [
+    "bash",
+    "-c",
+    "{\nset -u\nrc=0\necho \"== source $(git rev-parse HEAD)\"\necho \"=== CTest: MotionWeave BVH walk cycle (loop metric, toe pivot, seam cross-fade) and VIVID figure walk\"\nctest --test-dir \"$BD\" --no-tests=error --output-on-failure -R '^(motionweave_bvh_walk_cycle|vivid_human_figure)$' || rc=1\necho \"=== CMU walks (16_15 35_01 35_03 35_05, SHA-256 pinned by tools/renderbench/museum_mocap.py) on the VIVID figure\"\n\"$MEASURE\" \"$MOCAP\" || rc=1\nexit $rc\n} 2>&1 | sed -e \"s#$BUILD_VOLUME#\\$BUILD_VOLUME#g\" -e \"s#$HOME#\\$HOME#g\"\nexit ${PIPESTATUS[0]}"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/walk-cycle-mac-d844a98cd.log.txt",
+  "sha256": "5203a2acb868759bbe736a8a1f1fa03562104cc497f1e8cac01840fe5dd936a5"
+}

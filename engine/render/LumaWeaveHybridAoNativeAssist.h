@@ -30,6 +30,9 @@ inline HybridAoNativeAssistLayout hybridAoNativeAssistLayout(uint64_t rays,uint3
  }
  return {uint32_t(rays),visits,rays*96,work};
 }
+#if defined(__EMSCRIPTEN__)
+inline constexpr char hybridAoNativePrefixBody[] = "";
+#else
 inline constexpr char hybridAoNativePrefixBody[]=R"S(
  if(i>=counts.x)return;
  Ray r=rays[i],prefix;prefix.originMax=vec4(0.0);prefix.directionEpsilon=vec4(0.0);
@@ -48,12 +51,16 @@ inline constexpr char hybridAoNativePrefixBody[]=R"S(
  if(!(cut>t&&cut<end&&cut-start<0.9*(end-start)))return;
  prefix=r;prefix.originMax.w=cut;prefixRays[i]=prefix;
 )S";
+#endif
 struct alignas(16) HybridAoNativePrefixParams {
  uint32_t counts[4]{}; // rays, instances, unique triangles, reserved
  float settings[4]{}; // distance error, barycentric guard, reserved
 };
 static_assert(sizeof(HybridAoNativePrefixParams)==32);
 inline std::string hybridAoNativePrefixGLSL(){
+#if defined(__EMSCRIPTEN__)
+ return {};
+#else
  return std::string(R"S(#version 450
 layout(local_size_x=64) in;
 struct Ray{vec4 originMax,directionEpsilon;};
@@ -64,8 +71,12 @@ layout(std430,binding=2) writeonly buffer P{Ray prefixRays[];};
 layout(std140,binding=8) uniform Params{uvec4 counts;vec4 settings;};
 void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoNativePrefixBody+"}";
+#endif
 }
 inline std::string hybridAoNativePrefixMetal(){
+#if defined(__EMSCRIPTEN__)
+ return {};
+#else
  return std::string(R"S(#include <metal_stdlib>
 using namespace metal;
 #define vec4 float4
@@ -77,13 +88,18 @@ kernel void cs_main(const device Ray* rays [[buffer(0)]],const device Hit* hits 
  device Ray* prefixRays [[buffer(2)]],constant Params& p [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=p.counts;float4 settings=p.settings;
 )S")+hybridAoNativePrefixBody+"}";
+#endif
 }
 inline gfx::ComputeHandle createHybridAoNativePrefix(gfx::Device& d){
+#if defined(__EMSCRIPTEN__)
+ (void)d;return {};
+#else
  if(!d.info().rayTracingHardware||!hybridAoComputeBackend(d,3))return {};
  auto g=hybridAoNativePrefixGLSL(),m=hybridAoNativePrefixMetal();
  gfx::ComputeDesc desc{};desc.glsl=g.c_str();desc.msl=m.c_str();desc.label="Native AO prefix rays";
  desc.vulkanLayout=gfx::VulkanComputeLayout::StorageUniforms;desc.storageUniformSlots=9;
  desc.localSizeX=64;desc.localSizeY=1;return createHybridAoPortableCompute(d,desc,7u);
+#endif
 }
 struct HybridAoNativeAssistCompleted {
  uint64_t sourceId{},revision{},view{},fence{};
@@ -102,6 +118,9 @@ struct HybridAoNativeAssistReport {
 // Distinct input/output buffers; first pass consumes uint decisions,
 // later passes consume uint4 partial sums. Final 32 bytes include count
 // and reserved zero words for validation after asynchronous readback.
+#if defined(__EMSCRIPTEN__)
+inline constexpr char hybridAoNativeAssistReduceBody[] = "";
+#else
 inline constexpr char hybridAoNativeAssistReduceBody[]=R"S(
  if(i>=counts.y)return;
  uint first=i*128u,end=first+min(128u,counts.x-first);
@@ -117,7 +136,11 @@ inline constexpr char hybridAoNativeAssistReduceBody[]=R"S(
  outputWords[i]=sum;
  if(counts.y==1u)outputWords[1]=uvec4(counts.w,0u,0u,0u);
 )S";
+#endif
 inline gfx::ComputeHandle createHybridAoNativeAssistReduce(gfx::Device& d){
+#if defined(__EMSCRIPTEN__)
+ (void)d;return {};
+#else
  if(!hybridAoComputeBackend(d,2))return {};
  const auto g=std::string(R"S(#version 450
 layout(local_size_x=64) in;
@@ -135,6 +158,7 @@ kernel void cs_main(const device uint* inputWords [[buffer(0)]],device uint4* ou
  gfx::ComputeDesc desc{};desc.glsl=g.c_str();desc.msl=m.c_str();desc.label="Native AO actual prefix decision counts";
  desc.vulkanLayout=gfx::VulkanComputeLayout::StorageUniforms;desc.storageUniformSlots=9;
  desc.localSizeX=64;desc.localSizeY=1;return createHybridAoPortableCompute(d,desc,3u);
+#endif
 }
 class HybridAoNativeAssistOwner {
  struct Mailbox {bool delivered{};std::vector<uint8_t> data;}; // RHI owner-thread callback

@@ -78,7 +78,7 @@ private:
                     case 'b': out += '\b'; break; case 'f': out += '\f'; break;
                     case 'u': {
                         if (p_ + 4 > s_.size()) fail("bad \\u escape");
-                        unsigned cp = std::stoul(s_.substr(p_, 4), nullptr, 16); p_ += 4;
+                        const auto cp = std::stoul(s_.substr(p_, 4), nullptr, 16); p_ += 4;
                         if (cp < 0x80) out += char(cp);
                         else if (cp < 0x800) { out += char(0xC0 | (cp >> 6)); out += char(0x80 | (cp & 0x3F)); }
                         else { out += char(0xE0 | (cp >> 12)); out += char(0x80 | ((cp >> 6) & 0x3F)); out += char(0x80 | (cp & 0x3F)); }

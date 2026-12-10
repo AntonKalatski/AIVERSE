@@ -25,6 +25,7 @@
 //   tex18 height field of the drawn surface (16-bit, traced terrain shadows; Renderer3D::bindTrace)
 //   U3 + tex19 / tex20: baked terrain lightmap + shadow mask (Renderer3D::bindBakedTerrain, BakedShaders.h; agent-lightbake)
 #pragma once
+#include "../../render/WebShaderSource.h"
 #include "../../render/Shaders.h"
 #include "../../render/BakedShaders.h"
 #include "../../render/TerrainPbrShaders.h"
@@ -36,7 +37,7 @@ namespace aiverse::game::shaders {
 #define AIVERSE_TERRAIN_GLSL_U0 \
     "layout(std140) uniform U0 { vec4 t_lod; vec4 t_mode; vec4 t_scale; vec4 t_cliff; vec4 t_fog; vec4 t_tint[4]; vec4 t_cliffTint; vec4 t_fogColor; vec4 t_fogGrid; vec4 t_detail; vec4 t_rock; vec4 t_blend; vec4 t_pbr; };\n"
 
-inline const char* kTerrainVS =
+AIVERSE_WEB_SHADER_SOURCE(kTerrainVS,
     AIVERSE_TERRAIN_GLSL_U0 AIVERSE_GLSL_FRAME
     R"(
 uniform highp sampler2D tex2;
@@ -82,9 +83,9 @@ void main() {
     v_dyn = dyn;
     gl_Position = u_viewProj * vec4(p, 1.0);
 }
-)";
+)");
 
-inline const char* kTerrainFS =
+AIVERSE_WEB_SHADER_SOURCE(kTerrainFS,
     // Fallback for callers that omit the define: GLSL ES treats an undefined
     // identifier in #if as an error ("unexpected token after conditional expression").
     "#ifndef TERRAIN_GL_NORMAL_ATLAS\n#define TERRAIN_GL_NORMAL_ATLAS 0\n#endif\n"
@@ -419,8 +420,12 @@ void main() {
     }
     o_color = vec4(outc, 1.0);
 }
-)";
+)");
 
+#if defined(__EMSCRIPTEN__)
+// WebGL has no Metal backend. Keep a non-null placeholder for shared descriptors.
+inline constexpr const char* kTerrainMSL = "";
+#else
 inline const char* kTerrainMSL =
     "#include <metal_stdlib>\nusing namespace metal;\n"
     "struct TU0 { float4 lod; float4 mode; float4 scale; float4 cliff; float4 fog; float4 tint[4]; float4 cliffTint; float4 fogColor; float4 fogGrid; float4 detail; float4 rock; float4 blend; float4 pbr; };\n"
@@ -582,11 +587,12 @@ fragment float4 fs_main(VOut in [[stage_in]], constant TU0& u [[buffer(1)]], con
     geoN = n;
     float macroV = (dn.a - 0.5) * u.blend.y;
     float cavity = mix(1.0, 0.55 + 0.9 * dn.b, u.blend.z);
+)" R"(
     float rockW = smoothstep(u.cliff.z, u.cliff.w, 1.0 - n.y) * u.rock.w;
     albedoS = mix(albedoS, u.rock.rgb * (0.85 + 0.3 * dn.a), rockW);
     albedoS *= (1.0 + macroV) * cavity;
 #endif
-#if TERRAIN_TIER >= 1
+)" R"(#if TERRAIN_TIER >= 1
     if (u.mode.y > 0.5) {
 #if TERRAIN_DETAIL
         float4 w = tex17.sample(s16, in.wpos.xz * u.detail.xy + u.detail.zw, bias(outB));
@@ -739,5 +745,6 @@ fragment float4 fs_main(VOut in [[stage_in]], constant TU0& u [[buffer(1)]], con
     return float4(outc, 1.0);
 }
 )";
+#endif
 
 } // namespace aiverse::game::shaders

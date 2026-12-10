@@ -1,5 +1,6 @@
 #pragma once
 #include "engine/mechanics/Namespace.h"
+#include "engine/spatial/BestFirstSearch.h"
 // tactics-grid: square and hex boards for turn strategy. Weighted movement with a deterministic reachable set and
 // paths, half/full cover from the owner grid with a flank angle, integer line of fire and shot previews (hit chance
 // in integer milli). Hex boards use axial coordinates (q = x, r = y) stored as a width x height parallelogram.
@@ -84,18 +85,21 @@ struct TacticsReach{
 inline std::optional<TacticsReach> tacticsReachable(const TacticsGrid& g,int32_t start,int32_t budget,std::span<const uint8_t> occupancy){
     if(!valid(g)||!tacticsInside(g,start)||budget<0||occupancy.size()!=g.cells.size())return std::nullopt;
     TacticsReach r;r.start=start;r.cost.assign(g.cells.size(),-1);r.parent.assign(g.cells.size(),-1);
-    using Node=std::pair<int32_t,int32_t>;std::priority_queue<Node,std::vector<Node>,std::greater<Node>> open;
+    // SPATIUM best-first search (BestFirstSearch.h), (cost, cell) order.
+    using Node=std::pair<int32_t,int32_t>;::aiverse::spatial::SearchFrontier<Node> open;
     r.cost[std::size_t(start)]=0;open.push({0,start});std::vector<uint8_t> done(g.cells.size(),0);
-    while(!open.empty()){
-        auto [c,u]=open.top();open.pop();if(done[std::size_t(u)])continue;done[std::size_t(u)]=1;
-        for(auto v:tacticsNeighbors(g,u)){
-            if(occupancy[std::size_t(v)]==kTacticsBlocked)continue;
-            auto step=tacticsStepCost(g,u,v);if(step<0)continue;auto nc=c+step;
-            if(nc>budget)continue;
-            auto& best=r.cost[std::size_t(v)];if(best>=0&&best<=nc)continue;
-            best=nc;r.parent[std::size_t(v)]=u;open.push({nc,v});
-        }
-    }
+    ::aiverse::spatial::runBestFirstSearch(open,
+        [&](const Node& n){if(done[std::size_t(n.second)])return ::aiverse::spatial::SearchStep::Skip;done[std::size_t(n.second)]=1;return ::aiverse::spatial::SearchStep::Expand;},
+        [&](const Node& n,auto& frontier){
+            const auto [c,u]=n;
+            for(auto v:tacticsNeighbors(g,u)){
+                if(occupancy[std::size_t(v)]==kTacticsBlocked)continue;
+                auto step=tacticsStepCost(g,u,v);if(step<0)continue;auto nc=c+step;
+                if(nc>budget)continue;
+                auto& best=r.cost[std::size_t(v)];if(best>=0&&best<=nc)continue;
+                best=nc;r.parent[std::size_t(v)]=u;frontier.push({nc,v});
+            }
+        });
     return r;
 }
 // Cells from the step after start to `target` (empty if unreachable or target == start).

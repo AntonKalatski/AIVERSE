@@ -4498,3 +4498,12 @@ See `docs/handoffs/prisma-stage-sediment-tiling-1.md`. Opt-in per palette slot
 (`TerrainMaterialSlot::stochasticTiling`, U2 `flags.z`): colour/AO/normal/roughness use the shared
 sub-tile lattice `engine/render/StochasticTileSampling.h`; height keeps the 4-tile detile taps, so
 relief, displacement, GI and CPU queries are unchanged. Default off.
+
+## SPATIUM migration of TerraWeave bucket indices, 2026-12-10
+
+`FallenNavigationSnapshot`, `ForestEcologyCanopyIndex` and `ShoreRecoveryCoverIndex` no longer keep
+private `std::map` cell buckets: they build a SPATIUM `lib::algorithms::SortedCellGrid<2,uint32_t>`
+(`engine/spatial/SortedCellGrid.h`). Results are unchanged: fallen nav keeps its per-object (1024
+cells) and per-bucket (128) budgets, the canopy keeps its 2048-crown saturation rule (first crowns in
+entry order) and the shore index takes the maximum shield. Parity against verbatim legacy copies:
+`tests/libraries/spatium_migrations.cpp` (CTest `spatium_migrations`). See the SPATIUM stage 42 handoff.

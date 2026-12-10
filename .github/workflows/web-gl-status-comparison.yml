@@ -1,0 +1,58 @@
+name: WebGL startup status query comparison
+on:
+  pull_request:
+    paths:
+      - 'engine/gfx/gl/GfxGL.cpp'
+      - 'tools/web_gl_status*.cjs'
+      - '.github/workflows/web-gl-status-comparison.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tools/web_gl_status_profile.test.cjs
+  profile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 tools/pkg/fetch_templates.py
+      - uses: mymindstorm/setup-emsdk@v14
+        with: {version: 3.1.74}
+      - name: Build candidate
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build
+          emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          cmake --build build/web --target aiverse_client
+          mkdir -p "$RUNNER_TEMP/candidate"
+          cp build/web/index.* "$RUNNER_TEMP/candidate/"
+      - name: Rebuild with original checked-upload implementation
+        run: |
+          set -eu
+          # Only substitute the pre-change GL translation unit. Other source,
+          # project files, compiler flags and the instrumenter are identical.
+          file=engine/gfx/gl/GfxGL.cpp
+          cp "$file" "$RUNNER_TEMP/candidate-GfxGL.cpp"
+          trap 'cp "$RUNNER_TEMP/candidate-GfxGL.cpp" "$file"' EXIT
+          git show 466bbd7bf0fe588d9d35eb63d0cc07d2167d19e2:"$file" > "$file"
+          cmake --build build/web --target aiverse_client
+          mkdir -p "$RUNNER_TEMP/baseline"
+          cp build/web/index.* "$RUNNER_TEMP/baseline/"
+      - name: Repeat alternating startup profiles
+        env:
+          AIVERSE_PROFILE_SWIFTSHADER: '1'
+        run: |
+          npm install --no-save playwright@1.48.2
+          npx playwright install --with-deps chromium
+          node tools/web_gl_status_compare.cjs "$RUNNER_TEMP/baseline" "$RUNNER_TEMP/candidate" chromium 3 180000 > web-gl-status.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-gl-status-comparison
+          path: web-gl-status.json
+          if-no-files-found: warn

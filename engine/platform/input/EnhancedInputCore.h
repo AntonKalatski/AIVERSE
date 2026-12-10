@@ -23,7 +23,8 @@ namespace aiverse::lib::gameplay::enhanced {
 
 enum class ValueType : std::uint8_t { Boolean, Axis1D, Axis2D, Axis3D };
 enum class Device : std::uint8_t {
-    Keyboard, MouseButton, MouseAxis, MouseWheel, GamepadButton, GamepadAxis, Touch
+    Keyboard, MouseButton, MouseAxis, MouseWheel, GamepadButton, GamepadAxis, Touch,
+    Voice  // code = VoiceCommand id (engine/platform/input/VoiceInput.h); one-frame pulse; deviceIndex = local user
 };
 
 // Code is the platform::Key, mouse button/axis or platform::PadButton/PadAxis ordinal.

@@ -34,9 +34,12 @@
   },
   "checks": {
     "implementation": {
-      "status": "not_run",
-      "note": "Engine probes implemented (data, bake, model shader path GLSL+MSL, renderbench + GameClient map hook). Linux GL/llvmpipe runs only; Metal/MSL not compiled here. See docs/handoffs/museum-probes-2026-11-29.md.",
-      "evidence": []
+      "status": "pass",
+      "note": "Engine probes (data, bake, model shader path GLSL+MSL, renderbench + GameClient map hook). Linux GLES3/Vulkan runs and, on 2026-12-05, Metal (Apple M3 Ultra, recorded run on 7f6090721): one probe baked and active, floor reflects the red ceiling through the probe (rgb 0.839/0.043/0.059), blue hemisphere without it (0.059/0.236/0.875).",
+      "evidence": [
+        "docs/evidence/mac-accept-gpu-metal-7f6090721.json",
+        "docs/handoffs/museum-probes-2026-11-29.md"
+      ]
     },
     "architecture": {
       "status": "not_run",
@@ -80,13 +83,19 @@
     },
     "performance": {
       "status": "not_run",
-      "note": "Bake only on load / rebake; llvmpipe 8 probes x 6 faces at 256 px: ~17 s (software rasterizer, not representative). Per pixel: <= 8 box tests, 2 bilinear taps per covering probe. No Mac numbers yet.",
-      "evidence": []
+      "note": "Metal M3 Ultra: one probe bake 108.4 ms (6 faces); no per-frame cost measurement and no multi-probe scene timing yet.",
+      "evidence": [
+        "docs/evidence/mac-accept-gpu-metal-7f6090721.json"
+      ]
     },
     "platforms": {
-      "status": "not_run",
-      "note": "GL ES 3 (llvmpipe) run on Linux; GLSL ES 3.00 / GLSL 3.30 / SPIR-V compile checked; Metal and real Vulkan/D3D not run.",
-      "evidence": []
+      "status": "pass",
+      "note": "GL ES 3 (llvmpipe) and Vulkan (lavapipe) on Linux; Metal M3 Ultra (MSL compiled, real bake). Not run: real-GPU Vulkan, D3D, Android, web.",
+      "evidence": [
+        "docs/evidence/mac-accept-gpu-metal-7f6090721.json",
+        "docs/evidence/reflection-probes-gpu-gl-linux.json",
+        "docs/evidence/reflection-probes-gpu-vulkan-linux.json"
+      ]
     },
     "dependencies": {
       "status": "not_run",
@@ -143,6 +152,7 @@
     "docs/evidence/reflection-probes-unit-linux.json",
     "docs/evidence/reflection-probes-shader-compile-linux.json",
     "docs/evidence/reflection-probes-gpu-gl-linux.json",
-    "docs/evidence/reflection-probes-gpu-vulkan-linux.json"
+    "docs/evidence/reflection-probes-gpu-vulkan-linux.json",
+    "docs/evidence/mac-accept-gpu-metal-7f6090721.json"
   ]
 }

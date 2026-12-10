@@ -1,0 +1,11 @@
+{
+  "sha": "fdbea60ed0d41fcfe5baba4387ec51d09a2247a0",
+  "argv": [
+    "bash",
+    "tools/markup-stage12-mac.sh",
+    "--automated-only"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup-stage12ic5e-mac.log.txt",
+  "sha256": "2923b8fda7ad65e1d08340fdd1161fcbb982fdd16396789f4860228aa6915ddd"
+}

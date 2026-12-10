@@ -6,6 +6,7 @@
 // The grid is static data owned by the caller; rebuild it (or the affected boxes) when obstacles change.
 #include <engine/mechanics/PolicyCommon.h>
 #include "engine/world/SpatialWorld.h"
+#include "engine/spatial/BestFirstSearch.h"
 #include <array>
 #include <queue>
 namespace aiverse::lib::bots {
@@ -47,20 +48,22 @@ inline std::optional<VolumePath> findVolumePath(const VolumeGrid& g,Vec3 start,V
     auto h=[&](VolumeCell c){int64_t dx=std::abs(c.x-t->x),dy=std::abs(c.y-t->y),dz=std::abs(c.z-t->z);
         int64_t a=std::max({dx,dy,dz}),cc=std::min({dx,dy,dz}),b=dx+dy+dz-a-cc;return 17*cc+14*(b-cc)+10*(a-b);};
     using Node=std::tuple<int64_t,int64_t,std::size_t>;   // f, g, index (deterministic tie-break by index)
-    std::priority_queue<Node,std::vector<Node>,std::greater<Node>> open;std::map<std::size_t,int64_t> best;std::map<std::size_t,std::size_t> parent;
+    ::aiverse::spatial::SearchFrontier<Node> open;std::map<std::size_t,int64_t> best;std::map<std::size_t,std::size_t> parent;   // SPATIUM search (BestFirstSearch.h)
     auto si=g.index(s->x,s->y,s->z),ti=g.index(t->x,t->y,t->z);best[si]=0;open.push({h(*s),0,si});
     auto cellOf=[&](std::size_t i){VolumeCell c;c.x=int32_t(i%std::size_t(g.nx));c.y=int32_t((i/std::size_t(g.nx))%std::size_t(g.ny));c.z=int32_t(i/(std::size_t(g.nx)*g.ny));return c;};
     VolumePath out;std::size_t nearest=si;int64_t nearestH=h(*s);bool found=false;
-    while(!open.empty()){auto [f,gc,i]=open.top();open.pop();if(best[i]!=gc)continue;
-        if(i==ti){found=true;break;}if(++out.expanded>maxExpanded)break;
-        auto c=cellOf(i);auto hc=h(c);if(hc<nearestH||(hc==nearestH&&i<nearest)){nearest=i;nearestH=hc;}
-        for(int dz=-1;dz<=1;++dz)for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){if(!dx&&!dy&&!dz)continue;
-            VolumeCell n{c.x+dx,c.y+dy,c.z+dz};if(g.solid(n.x,n.y,n.z))continue;
-            int axes=(dx!=0)+(dy!=0)+(dz!=0);
-            if(axes>1&&((dx&&g.solid(c.x+dx,c.y,c.z))||(dy&&g.solid(c.x,c.y+dy,c.z))||(dz&&g.solid(c.x,c.y,c.z+dz))))continue;   // no corner cutting
-            int64_t cost=gc+(axes==1?10:axes==2?14:17);auto ni=g.index(n.x,n.y,n.z);auto it=best.find(ni);
-            if(it==best.end()||cost<it->second){best[ni]=cost;parent[ni]=i;open.push({cost+h(n),cost,ni});}}
-    }
+    using ::aiverse::spatial::SearchStep;
+    ::aiverse::spatial::runBestFirstSearch(open,
+        [&](const Node& n){const auto& [f,gc,i]=n;if(best[i]!=gc)return SearchStep::Skip;
+            if(i==ti){found=true;return SearchStep::Stop;}return ++out.expanded>maxExpanded?SearchStep::Stop:SearchStep::Expand;},
+        [&](const Node& n,auto& frontier){const auto [f,gc,i]=n;
+            auto c=cellOf(i);auto hc=h(c);if(hc<nearestH||(hc==nearestH&&i<nearest)){nearest=i;nearestH=hc;}
+            for(int dz=-1;dz<=1;++dz)for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){if(!dx&&!dy&&!dz)continue;
+                VolumeCell nb{c.x+dx,c.y+dy,c.z+dz};if(g.solid(nb.x,nb.y,nb.z))continue;
+                int axes=(dx!=0)+(dy!=0)+(dz!=0);
+                if(axes>1&&((dx&&g.solid(c.x+dx,c.y,c.z))||(dy&&g.solid(c.x,c.y+dy,c.z))||(dz&&g.solid(c.x,c.y,c.z+dz))))continue;   // no corner cutting
+                int64_t cost=gc+(axes==1?10:axes==2?14:17);auto ni=g.index(nb.x,nb.y,nb.z);auto it=best.find(ni);
+                if(it==best.end()||cost<it->second){best[ni]=cost;parent[ni]=i;frontier.push({cost+h(nb),cost,ni});}}});
     auto end=found?ti:nearest;out.partial=!found;
     std::vector<Vec3> raw;for(auto i=end;;){raw.push_back(volumeCenter(g,cellOf(i)));if(i==si)break;i=parent.at(i);}
     std::reverse(raw.begin(),raw.end());raw.front()=start;if(found)raw.back()=goal;

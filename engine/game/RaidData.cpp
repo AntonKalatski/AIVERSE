@@ -151,19 +151,6 @@ void validate(const RaidRules& R, const std::string& where) {
 }
 } // namespace
 
-int RaidRules::findLoot(const std::string& id) const {
-    for (size_t i = 0; i < loot.size(); ++i) if (loot[i].id == id) return int(i);
-    return -1;
-}
-int RaidRules::findObjective(const std::string& id) const {
-    for (size_t i = 0; i < objectives.size(); ++i) if (objectives[i].id == id) return int(i);
-    return -1;
-}
-int RaidRules::findPoint(const std::string& id) const {
-    for (size_t i = 0; i < points.size(); ++i) if (points[i].id == id) return int(i);
-    return -1;
-}
-
 void loadRaidRules(Rules& r, const Json& j) {
     const Json& rj = j["raid"];
     if (rj.isNull()) return;

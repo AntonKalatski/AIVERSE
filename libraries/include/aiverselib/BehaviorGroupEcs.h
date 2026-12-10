@@ -45,9 +45,9 @@ AiGroupStatus updateAiGroupPlan(Simulation& sim,Entity group,std::uint64_t revis
     // evaluation cannot bypass the global budget through this ECS API.
     if (!consumeAiChannel(world,group,sim.tick(),AiChannel::Group,budget))
         return AiGroupStatus::BudgetExceeded;
-    const auto incumbent=currentAiGroup(current->plan,sim.tick())?
-        std::optional<std::uint64_t>(current->plan.leader):std::nullopt;
-    const auto proposed=proposeAiGroup(members,roles,incumbent,margin,budget);
+    // No optional local: GCC -Wmaybe-uninitialized flags copying a disengaged std::optional.
+    const auto proposed=proposeAiGroup(members,roles,currentAiGroup(current->plan,sim.tick())?
+        std::optional<std::uint64_t>(current->plan.leader):std::nullopt,margin,budget);
     if (proposed.status!=AiGroupStatus::Complete) return proposed.status;
     auto staged=current->plan;
     if (!publishAiGroup(staged,revision,goal,sim.tick(),ttl,proposed)) return AiGroupStatus::Invalid;

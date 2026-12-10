@@ -1,0 +1,20 @@
+MARKUP Stage 12I-C6B2 — isolated shared PanelInput transport
+Final tested source 9b43457594051b4a27ee8bc47ed0ff5f1032849d
+Node 22.16.0; TypeScript 5.8.3.
+Reconstructed exact source files; git hash-object verified:
+f4551709ac5bbfffe4f7a8317243e0a57342a336 apps/studio-web/src/ui/panelInput.ts
+0fa20f4d09085c81b42cc5228e3acc6fa8bde9ea apps/studio-web/tests/markupPanelInput.test.mjs
+
+Initial source e54ca22b: Node strip-types failed parsing existing constructor parameter properties.
+Equivalent explicit fields and assignments at 084d81e6; two isolated tests passed, TypeScript strict passed.
+Final source, from apps/studio-web:
+node --experimental-strip-types --test tests/markupPanelInput.test.mjs
+ok 1 - cancel drops a late gesture reply and waits for the new native neutral handshake
+ok 2 - unfocused and rejected input cannot publish semantic gestures
+ok 3 - only the admitted pointer may cancel a MARKUP gesture; blur remains global
+tests 3, pass 3, fail 0, cancelled 0, skipped 0
+tsc --strict --noEmit --target es2022 --lib ES2022,DOM,DOM.Iterable src/ui/panelInput.ts
+PASS
+
+Static inspection: no old ImGui image activation/IsMouseDown admission and no raw React pointer drawing handlers; both Game and Scene drawingInput branches use native view/lease/FrameKey/focus checks. All 27 required CTest names/targets present in CMake. Full clone attempt: Could not resolve host: github.com.
+Full C++/Studio/React/Vite build, native drawing/shortcut regressions, complete web suite, CTest, Metal, catalog and strict feature gate NOT RUN on changed tree.

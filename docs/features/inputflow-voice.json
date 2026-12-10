@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "id": "inputflow-voice",
+  "owner": "inputflow",
+  "changed_paths": [
+    "apps/editor/windows/InputWindow.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/panels/ProjectToolPanels.tsx",
+    "docs/enhanced-input-agent-handoff.md",
+    "docs/enhanced-input.md",
+    "engine/platform/EnhancedInputConfig.h",
+    "engine/platform/input/EnhancedInputCore.h",
+    "engine/platform/input/InputFlowCore.h",
+    "engine/platform/input/VoiceInput.h",
+    "skills/ui/aiverse-input/SKILL.md",
+    "tests/libraries/CMakeLists.txt",
+    "tests/libraries/inputflow_voice_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage 66 core, config and editor device lists; Studio Web transport and native recognizers pending.",
+      "evidence": [
+        "engine/platform/input/VoiceInput.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Voice is a Device of the canonical InputFlow; recognizers only deliver text; no second dispatcher; presentation-only.",
+      "evidence": [
+        "engine/platform/input/VoiceInput.h",
+        "docs/enhanced-input.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "VoiceGrammar, VoiceInput, Device::Voice public in InputFlowCore.h; no native consumer yet.",
+      "evidence": [
+        "engine/platform/input/InputFlowCore.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-input skill documents Stage 66; tools/skills/catalog.py check passed.",
+      "evidence": [
+        "skills/ui/aiverse-input/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Input assets with voice controls are edited through the existing input tools; no new MCP tool in this stage.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Studio Web device list and index selector include voice; tsc and Studio build not run; voice transport pending.",
+      "evidence": [
+        "apps/studio-web/src/panels/ProjectToolPanels.tsx"
+      ]
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No ECS components.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "input/actions.json voice controls round-trip (tests/libraries/inputflow_voice_tests.cpp).",
+      "evidence": [
+        "tests/libraries/inputflow_voice_tests.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Grammar matching is linear in commands × patterns per final utterance; no benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC/Clang only; macOS, Windows, Android, HTML5 not run; no native recognizer yet.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Header-only, standard library only.",
+      "evidence": [
+        "engine/platform/input/VoiceInput.h"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Presentation input; headless servers do not process voice.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Docs example only; Hospital SDK voice write-off will consume it.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "library_inputflow_voice on Linux GCC -Werror -pedantic recorded by tools/agents/evidence.py; Clang and ASan/UBSan run manually; macOS not run.",
+      "evidence": [
+        "docs/evidence/inputflow-voice-stage66-linux.json",
+        "tests/libraries/inputflow_voice_tests.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage 66 entry in docs/enhanced-input-agent-handoff.md.",
+      "evidence": [
+        "docs/enhanced-input-agent-handoff.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/enhanced-input.md Voice commands section.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not a visible feature in this stage.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/inputflow-voice-stage66-linux.json"
+  ]
+}

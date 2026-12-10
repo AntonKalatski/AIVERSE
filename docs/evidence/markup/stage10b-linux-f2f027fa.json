@@ -1,0 +1,19 @@
+{
+  "sha": "f2f027fae783d3e51435dfa56f2e23d9d8498832",
+  "argv": [
+    "c++",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-I.",
+    "tests/markup/markup_edits.cpp",
+    "-o",
+    "markup_edits",
+    "&&",
+    "./markup_edits"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup/stage10b-linux-f2f027fa.log",
+  "sha256": "aa3be1b836d224c7d57dac2e4211670028dacc0612999cd6290b7dc714e2cf94"
+}

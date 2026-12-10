@@ -1,0 +1,32 @@
+== source b578548a716fc5aa5102fe27af474a940c77280f
+=== NEREID native Metal dual-reflection strict acceptance (all transitions must use dual targets)
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/mac-acceptance/build
+Test project $BUILD_VOLUME/AIVERSE-builds/mac-acceptance/build
+    Start 569: nereid_governor_metal_dual
+1/1 Test #569: nereid_governor_metal_dual .......***Failed    2.21 sec
+Traceback (most recent call last):
+  File "$BUILD_VOLUME/aiverse-worktrees/mac-acceptance/tests/render/verify_nereid_governor_transition.py", line 334, in <module>
+    main()
+  File "$BUILD_VOLUME/aiverse-worktrees/mac-acceptance/tests/render/verify_nereid_governor_transition.py", line 291, in main
+    captures, result = audit(data["frames"],endpoint[0],endpoint[1],args.mode,args.require_dual,args.require_all_dual)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "$BUILD_VOLUME/aiverse-worktrees/mac-acceptance/tests/render/verify_nereid_governor_transition.py", line 77, in audit
+    require(not require_all_dual or not requested or encoded, f"required dual frame fell back at {i}")
+  File "$BUILD_VOLUME/aiverse-worktrees/mac-acceptance/tests/render/verify_nereid_governor_transition.py", line 22, in require
+    raise ValueError(message)
+ValueError: required dual frame fell back at 4
+
+
+0% tests passed, 1 tests failed out of 1
+
+Label Time Summary:
+GPU       =   2.21 sec*proc (1 test)
+Metal     =   2.21 sec*proc (1 test)
+NEREID    =   2.21 sec*proc (1 test)
+
+Total Test time (real) =   2.25 sec
+
+The following tests FAILED:
+	569 - nereid_governor_metal_dual (Failed)
+Errors while running CTest
+NEREID-RESULT rc=8

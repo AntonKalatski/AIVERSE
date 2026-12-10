@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "macos-markup-to-chars",
+  "owner": "build",
+  "changed_paths": [
+    "engine/markup/MarkupEdits.h",
+    "tests/markup/markup_edits.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "editDecimal formats the four-digit decimal with snprintf %.4f and writes the decimal point itself, instead of floating-point std::to_chars, which is unavailable before macOS 13.3 / iOS 16.3 and stops the macOS CI build of main. Output is unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/macos-markup-to-chars-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One header-only function; locale independent as before (the locale decimal point is replaced).",
+      "evidence": [
+        "docs/agent-handoffs/macos-markup-to-chars-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change; editDecimal keeps its signature and output.",
+      "evidence": [
+        "docs/agent-handoffs/macos-markup-to-chars-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The developer-edit inspector gets the same strings as before.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured: formats one number per edited field in the developer inspector.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC: test passes. Fork CI macOS (preset macos, targeted): see the handoff. Not run: iOS, full macOS build.",
+      "evidence": [
+        "docs/agent-handoffs/macos-markup-to-chars-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency; <cstdio> instead of <charconv>.",
+      "evidence": [
+        "docs/agent-handoffs/macos-markup-to-chars-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Results in the handoff; the owner's Mac gate has not run. markup_edits gets six more editDecimal cases (sign, rounding, leading fraction zero, largest magnitude); they pass with the old and the new code. Old and new output compared on 13.2 million values (random in ±1e9, ±10, ±0.01, and fifth-digit ties), also under the de-DE locale: 0 differences (MSVC).",
+      "evidence": [
+        "docs/agent-handoffs/macos-markup-to-chars-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/macos-markup-to-chars-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment in editDecimal states why std::to_chars for double is not used.",
+      "evidence": [
+        "docs/agent-handoffs/macos-markup-to-chars-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

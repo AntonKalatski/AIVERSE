@@ -1,0 +1,18 @@
+MARKUP Stage 12I-B3 — isolated archive list filtering
+Implementation b2ddc4a8c59d6c1b0a98ab2e78c5fbc77d4c34fd
+Node v22.16.0; TypeScript 5.8.3.
+Reconstructed exact source files; git hash-object verified both:
+847f2c47ebcda52f6a926622ae6d4e27ea6e8a37 apps/studio-web/src/panels/markupHistoryFilter.ts
+6ddfbfda0adf9c4db0b313b5dc59fba6ba66603f apps/studio-web/tests/markupHistoryFilter.test.mjs
+
+From apps/studio-web-equivalent isolated fixture:
+node --experimental-strip-types --test tests/markupHistoryFilter.test.mjs
+4 tests, 4 pass, 0 fail, 0 skipped.
+Cases: stable ordering, multi-term search, surface/comparison/damaged filters, no match.
+tsc --strict --noEmit --target es2022 src/panels/markupHistoryFilter.ts
+Exit 0.
+
+Git checkout probe:
+git ls-remote https://github.com/chromealex/AIVERSE.git refs/heads/feature/markup-completion
+fatal: unable to access repository: Could not resolve host: github.com
+Full native/HTML build, complete TypeScript compilation, dock/workspace suite, expanded C++ archive fixture, native clipboard/save-dialog/export roundtrip, Metal/GPU, catalog and strict feature gate NOT RUN.

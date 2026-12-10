@@ -1,0 +1,20 @@
+MARKUP Stage 12I-C3A — isolated journal verification
+Implementation fced8e123321fe0fab8a02f8fd0840361edd3cbd
+Linux, GCC 14.2.0 (Debian 14.2.0-19).
+Reconstructed exact source files from Stage C2B and applied C3A changes.
+git hash-object matched GitHub file blob IDs:
+2083b55eb16ec1b3521042d862a2a6e9ef94d8de apps/studio-native/StudioMarkupAgentJournal.h
+3425b152ca6baa96396cdc74200ffc5361d780f4 tests/markup/markup_agent_journal.cpp
+d575708ef6eaf51cbe6286750152fd548af9248c apps/studio-native/StudioMarkupAgentRequest.h
+6d51cd8fcbf7b59c0dfa1901c306d405bca68f93 engine/platform/StagedWrite.h
+
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_agent_journal.cpp -o check-debug
+./check-debug
+MARKUP agent journal: 94 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_agent_journal.cpp -o check-opt
+./check-opt
+MARKUP agent journal: 94 checks passed
+
+git ls-remote https://github.com/chromealex/AIVERSE.git refs/heads/feature/markup-completion
+Could not resolve host: github.com
+Full checkout unavailable; integrated native/HTML/TS, native modal lifecycle and capture-to-review acceptance, CTest, catalog, strict feature gate, Mac quick gate and GPU/Metal acceptance NOT RUN.

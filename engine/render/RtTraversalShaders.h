@@ -1,5 +1,8 @@
 #pragma once
 namespace aiverse::render::rtrefl {
+#if defined(__EMSCRIPTEN__)
+inline constexpr char kRtTraversalGlsl[] = "";
+#else
 inline constexpr char kRtTraversalGlsl[]=R"RT(struct RtrHit { bool hit; float t; uint custom; uint prim; vec2 bc; bool front; };
 
 // Nearest hit. Non-opaque candidates (alpha-tested instances, mask bit2) are accepted only when
@@ -32,6 +35,10 @@ RtrHit rtrTrace(vec3 o, vec3 d, float tMax, uint cullMask, bool anyHit) {
     h.front = h.hit && !anyHit ? rtrFrontFace(rtInstances[h.custom], h.prim, d) : true;   // shadow rays need no facing
     return h;
 })RT";
+#endif
+#if defined(__EMSCRIPTEN__)
+inline constexpr char kRtTraversalMsl[] = "";
+#else
 inline constexpr char kRtTraversalMsl[]=R"RT(struct RtrHit { bool hit; float t; uint custom; uint prim; float2 bc; bool front; };
 static RtrHit rtrTrace(RTR_TRACE, float3 o, float3 d, float tMax, uint mask, bool anyHit) {
     ray r(o, d, 0.0f, tMax);
@@ -63,4 +70,5 @@ static RtrHit rtrTrace(RTR_TRACE, float3 o, float3 d, float tMax, uint mask, boo
     h.front = h.hit && !anyHit ? rtrFrontFace(rtrRef(instances, h.custom), h.prim, d) : true;   // shadow rays need no facing
     return h;
 })RT";
+#endif
 }

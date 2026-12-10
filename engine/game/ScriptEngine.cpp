@@ -5,12 +5,19 @@
 #include <iterator>
 #include "Internal.h"
 #include "StdLua.h"
+#include "UserScriptEvidence.h"
+#include <stdexcept>
 
 namespace aiverse::game {
 using namespace script;
 using namespace detail;
 
 namespace {
+#if defined(AIVERSE_GAME_NO_USER_SCRIPTS)
+constexpr bool kUserScriptDispatch = false;
+#else
+constexpr bool kUserScriptDispatch = true;
+#endif
 enum Ev : uint8_t {
     EvStart, EvTick, EvUnitDied, EvSpawned, EvBuilt, EvTrained, EvResearched, EvCaptured, EvPlayerDefeated,
     EvAbility, EvDamage, EvLevelUp, EvUpgraded, EvEvery, EvEnterArea, EvLeaveArea, EvFieldThreshold, EvSim, EvCount
@@ -554,6 +561,16 @@ ScriptEngine::~ScriptEngine() = default;
 
 void ScriptEngine::load(Simulation& sim, const Json& rules, const Json& map) {
     Impl& im = *impl_;
+    if constexpr (!kUserScriptDispatch) {
+        bool required=userScriptsModuleUsed(rules)||userScriptsModuleUsed(map);
+        for(const auto& list:im.m.rules().payloads)
+            for(const auto& effect:list)required|=effect.kind==EffectKind::Script;
+        for(const auto& trigger:im.m.triggers().defs){
+            for(const auto& condition:trigger.conditions)required|=condition.kind==TrigCondition::Script;
+            for(const auto& action:trigger.actions)required|=action.kind==TrigAction::Script;
+        }
+        if(required)throw std::runtime_error("Project scripts require the user-scripts module; add user-scripts (or auto) to packaging.engineModules");
+    }
     Vm& vm = im.vm;
     vm.log = [&im](bool e, const std::string& t) { im.logLine(e, t); };
     vm.owner = &im;
@@ -562,10 +579,11 @@ void ScriptEngine::load(Simulation& sim, const Json& rules, const Json& map) {
     ScriptStore& st = sim.world().setResource<ScriptStore>();
     if (!vm.open(Mode::Sim, size_t(256) << 20)) { im.logLine(true, "cannot create the Lua state"); return; }
     lua_State* L = vm.L;
-    for (auto& [path, text] : rules["$scriptSources"].members()) vm.sources[path] = text.str();
+    if constexpr (kUserScriptDispatch)
+        for (auto& [path, text] : rules["$scriptSources"].members()) vm.sources[path] = text.str();
     vm.budget = std::max<int64_t>(10000, rules.getInt("scriptBudget", 1000000));
     im.cmdBudget = std::max<int64_t>(1000, rules.getInt("commandBudget", 200000));
-    {
+    if constexpr (kUserScriptDispatch) {
         std::vector<std::string> errs;
         commands_ = parseScriptCommands(rules, im.m.rules(), &errs);
         for (auto& e : errs) im.logLine(true, "rules " + e);
@@ -580,6 +598,7 @@ void ScriptEngine::load(Simulation& sim, const Json& rules, const Json& map) {
     lua_newtable(L);
     lua_setfield(L, -2, "period");
     lua_setglobal(L, "std");
+    if constexpr (kUserScriptDispatch) {
     lua_getglobal(L, "game");
     lua_pushcfunction(L, bind<lAfter>); lua_setfield(L, -2, "after");
     lua_pop(L, 1);
@@ -587,6 +606,7 @@ void ScriptEngine::load(Simulation& sim, const Json& rules, const Json& map) {
     lua_pushcfunction(L, bind<lEvery>); lua_setglobal(L, "every");
     lua_pushcfunction(L, bind<lOnArea>); lua_setglobal(L, "on_area");
     lua_pushcfunction(L, bind<lOnFieldThreshold>); lua_setglobal(L, "on_field_threshold");
+    }
     lua_newtable(L);
     lua_setfield(L, LUA_REGISTRYINDEX, "game.data");
     lua_newtable(L);
@@ -629,6 +649,7 @@ void ScriptEngine::load(Simulation& sim, const Json& rules, const Json& map) {
     const int64_t tickBudget = vm.budget;
     vm.budget = tickBudget * 20;
     vm.used = 0;
+    if constexpr (kUserScriptDispatch) {
     for (const std::string& f : scriptFiles(rules, map)) {
         if (f.rfind("scripts/std/", 0) == 0) continue;   // standard library overrides: loaded above
         userScripts_ = true;
@@ -652,6 +673,7 @@ void ScriptEngine::load(Simulation& sim, const Json& rules, const Json& map) {
             }
         if (lua_isfunction(L, -1) && !dup) addHandler(L, vm, Ev(k), lua_gettop(L), 0, -1);
         lua_pop(L, 2);
+    }
     }
     vm.loading = false;
     vm.budget = tickBudget;
@@ -721,6 +743,7 @@ bool ScriptEngine::hasFunction(const std::string& name) const {
 }
 
 void ScriptEngine::tick(Simulation& sim) {
+    if constexpr (!kUserScriptDispatch) return;
     Impl& im = *impl_;
     if (!im.vm.L) return;
     lua_State* L = im.vm.L;
@@ -816,6 +839,7 @@ void ScriptEngine::callStd(Simulation& sim, StdFn fn, std::initializer_list<int6
 }
 
 bool ScriptEngine::callCondition(Simulation& sim, const std::string& fn, const Json& args, uint8_t player, Entity unit, Vec3 at) {
+    if constexpr (!kUserScriptDispatch) return false;
     Impl& im = *impl_;
     if (!im.vm.L) return false;
     im.enter(sim);
@@ -827,6 +851,7 @@ bool ScriptEngine::callCondition(Simulation& sim, const std::string& fn, const J
 }
 
 void ScriptEngine::callAction(Simulation& sim, const std::string& fn, const Json& args, uint8_t player, Entity unit, Vec3 at, const std::string& trigger) {
+    if constexpr (!kUserScriptDispatch) return;
     Impl& im = *impl_;
     if (!im.vm.L) return;
     im.enter(sim);
@@ -836,10 +861,12 @@ void ScriptEngine::callAction(Simulation& sim, const std::string& fn, const Json
 }
 
 void ScriptEngine::queueEffect(const EffectDef& e, const EffectCtx& ctx, std::vector<Entity> targets) {
+    if constexpr (!kUserScriptDispatch) return;
     impl_->effects.push_back({e.scriptFn, &e.scriptArgs, ctx, std::move(targets)});
 }
 
 Fixed ScriptEngine::beforeDamage(Simulation& sim, Entity target, Entity source, uint8_t sourceOwner, Fixed amount, uint16_t dmgType) {
+    if constexpr (!kUserScriptDispatch) return amount;
     Impl& im = *impl_;
     if (!im.vm.L || im.hookDepth > 0) return amount;
     lua_State* L = im.vm.L;
@@ -859,6 +886,7 @@ Fixed ScriptEngine::beforeDamage(Simulation& sim, Entity target, Entity source, 
 }
 
 bool ScriptEngine::allowCommand(Simulation& sim, const Command& c) {
+    if constexpr (!kUserScriptDispatch) return true;
     Impl& im = *impl_;
     if (!im.vm.L || im.hookDepth > 0) return true;
     lua_State* L = im.vm.L;
@@ -877,6 +905,7 @@ bool ScriptEngine::allowCommand(Simulation& sim, const Command& c) {
 }
 
 bool ScriptEngine::allowBuild(Simulation& sim, uint8_t player, uint16_t type, Vec3 at, Entity builder) {
+    if constexpr (!kUserScriptDispatch) return true;
     Impl& im = *impl_;
     if (!im.vm.L || im.hookDepth > 0) return true;
     lua_State* L = im.vm.L;
@@ -888,6 +917,7 @@ bool ScriptEngine::allowBuild(Simulation& sim, uint8_t player, uint16_t type, Ve
 }
 
 bool ScriptEngine::allowTrain(Simulation& sim, uint8_t player, uint16_t type, Entity producer) {
+    if constexpr (!kUserScriptDispatch) return true;
     Impl& im = *impl_;
     if (!im.vm.L || im.hookDepth > 0) return true;
     lua_State* L = im.vm.L;
@@ -898,6 +928,7 @@ bool ScriptEngine::allowTrain(Simulation& sim, uint8_t player, uint16_t type, En
 }
 
 bool ScriptEngine::allowNamed(Simulation& sim, const std::string& fn, uint8_t player, const std::string& arg) {
+    if constexpr (!kUserScriptDispatch) return true;
     Impl& im = *impl_;
     if (!im.vm.L || !userScripts_ || im.hookDepth > 0 || !hasFunction(fn)) return true;
     lua_State* L = im.vm.L;
@@ -907,6 +938,7 @@ bool ScriptEngine::allowNamed(Simulation& sim, const std::string& fn, uint8_t pl
 }
 
 bool ScriptEngine::allowCast(Simulation& sim, Entity caster, int index, Entity target, Vec3 at) {
+    if constexpr (!kUserScriptDispatch) return true;
     Impl& im = *impl_;
     if (!im.vm.L || im.hookDepth > 0) return true;
     lua_State* L = im.vm.L;
@@ -934,6 +966,7 @@ Fixed ScriptEngine::commandCooldown(Simulation& sim, uint8_t player, int index) 
 // kCmdScript: validate, cooldown, cost, then the handler fn(player, id, args) with the player's own
 // instruction budget; it may refuse with `return false` (nothing is paid). Bad input is dropped silently.
 void ScriptEngine::runCommand(Simulation& sim, const Command& in) {
+    if constexpr (!kUserScriptDispatch) return;
     Impl& im = *impl_;
     if (!im.vm.L || in.param < 0 || size_t(in.param) >= commands_.size() || in.player == 0 || in.player > sim.players().size()) return;
     const ScriptCommandDef& d = commands_[size_t(in.param)];

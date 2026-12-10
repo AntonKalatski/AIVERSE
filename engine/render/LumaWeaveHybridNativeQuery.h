@@ -4,6 +4,9 @@ namespace aiverse::render::hybrid {
 struct alignas(16) HybridNativeHit {float distanceBary[4];uint32_t status[4];};
 static_assert(sizeof(HybridNativeHit)==32);
 // status: 0 unknown, 1 candidate hit, 2 candidate miss; instance, primitive.
+#if defined(__EMSCRIPTEN__)
+inline constexpr char hybridNativeGLSL[] = "";
+#else
 inline constexpr char hybridNativeGLSL[]=R"S(#version 460
 #extension GL_EXT_ray_query : require
 layout(local_size_x=64) in;
@@ -27,6 +30,10 @@ void main(){
  }hits[i]=h;
 }
 )S";
+#endif
+#if defined(__EMSCRIPTEN__)
+inline constexpr char hybridNativeMetal[] = "";
+#else
 inline constexpr char hybridNativeMetal[]=R"S(#include <metal_stdlib>
 #include <metal_raytracing>
 using namespace metal;
@@ -49,16 +56,21 @@ kernel void nativeQuery(const device Ray* rays [[buffer(0)]],device Hit* hits [[
  }hits[i]=h;
 }
 )S";
+#endif
 // Candidate geometry only. Force opaque semantics: never certify alpha-tested
 // or transmissive hits. Miss requires independent TLAS coverage certification.
 // Pipeline creation and resource layout binding follow in native adapter.
 
 inline gfx::ComputeHandle createHybridNativeQuery(gfx::Device& dev){
+#if defined(__EMSCRIPTEN__)
+ (void)dev;return {};
+#else
  if(!dev.gpuHealthy()||!dev.supportsCompute()||!dev.info().rayTracing||
  (dev.info().backend!=gfx::Backend::Metal&&dev.info().backend!=gfx::Backend::Vulkan))return {};
  gfx::ComputeDesc d{};d.glsl=hybridNativeGLSL;d.msl=hybridNativeMetal;
  d.label="Hybrid native triangle query";d.vulkanLayout=gfx::VulkanComputeLayout::TextureResourcesRayQuery;
  d.localSizeX=64;d.localSizeY=1;return dev.createCompute(d);
+#endif
 }
 inline bool dispatchHybridNativeQuery(gfx::Device& dev,gfx::ComputeHandle p,gfx::AccelerationStructureHandle tlas,
  HybridLightingBuffer rays,HybridLightingBuffer hits,uint32_t count,uint32_t mask,uint64_t budget){

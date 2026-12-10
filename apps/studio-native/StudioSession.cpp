@@ -1397,6 +1397,7 @@ Json StudioSession::saveMapAs(const std::string& path) {
 }
 Json StudioSession::openProject(const std::string& path) {
     if(agentRun_.running())throw std::runtime_error("Stop the running agent before opening a project");
+    pollMarkupAgentOutcome();
     strokeCancel();brush_.armed=false;brush_.pickHeight=false;brush_.fixedTile=-1;brush_.regionBorders=false;
     agentHistoryUnsafe_=true;agentBatchFenced_=true;
     if (path.empty()) throw std::runtime_error("Project path is empty");
@@ -1721,6 +1722,7 @@ Json StudioSession::agentLinkedCall(const std::string& name,const Json& args){
 // aiversemcp. Every call runs through ws_.call with source "agent": validated, logged, undoable; each
 // MapDoc snapshot it adds becomes a History step "Agent · <op>" and an entry of the panel's change list.
 bool StudioSession::pollAgentLink() {
+    pollMarkupAgentOutcome();
     const auto reapPreviewClients=[&]{
         for(auto it=previewAgentConnections_.begin();it!=previewAgentConnections_.end();){
             if(agentServer_.authenticatedIdentity(it->second)==it->first){++it;continue;}
@@ -2544,7 +2546,63 @@ static std::string readWizardDocument(const std::string& project, const std::str
     return text;
 }
 
+std::string StudioSession::markupAgentTrackedId() const {
+    return markupAgentLink_&&markupAgentLink_->serial==agentLaunchSerial_?markupAgentLink_->id:std::string{};
+}
+std::string StudioSession::markupAgentRunningId() const {
+    return markupAgentLink_&&markupAgentLink_->serial==agentLaunchSerial_&&agentRun_.running()
+        ?markupAgentLink_->id:std::string{};
+}
+void StudioSession::pollMarkupAgentOutcome() {
+    if(!markupAgentLink_)return;
+    if(markupAgentLink_->serial!=agentLaunchSerial_){markupAgentLink_.reset();return;}
+    if(!agentRun_.finished())return;
+    // Record only the actual exit code of this launch. An exit is not a verified fix.
+    auto link=std::move(*markupAgentLink_);markupAgentLink_.reset();
+    try{
+        StudioMarkupAgentJournal(link.directory).transition(link.id,StudioMarkupAgentJournal::State::Exited,agentRun_.exitCode());
+    }catch(...){
+        try{ws_.log("agent","MARKUP agent exit could not be recorded; local run status is unresolved",true);}catch(...){}
+    }
+}
+Json StudioSession::startMarkupAgent(const Json& request,const std::filesystem::path& journalDir,const std::string& feedbackId) {
+    const auto& params=request["params"];
+    if(request.getStr("method")!="studio.agentStart"||params.getStr("expectedProject")!=ws_.project.dir||
+       ws_.project.dir.empty()||params.getBool("useWizardBrief")||agentRun_.running())
+        throw std::runtime_error("MARKUP agent start unavailable");
+    pollMarkupAgentOutcome();
+    const auto id=StudioMarkupAgentJournal::newId();
+    StudioMarkupAgentJournal journal(journalDir);
+    MarkupAgentLink link{journalDir,id,agentLaunchSerial_};
+    journal.begin({id,feedbackId,params.getStr("client")});
+    // A prepared record is durable before dispatch; a crash cannot turn it into success.
+    Json reply;
+    try{reply=dispatch(request);}
+    catch(...){
+        if(agentLaunchSerial_==link.serial){
+            try{journal.transition(id,StudioMarkupAgentJournal::State::Refused);}catch(...){}
+            throw;
+        }
+    }
+    if(agentLaunchSerial_==link.serial){
+        try{journal.transition(id,StudioMarkupAgentJournal::State::Refused);}
+        catch(...){try{ws_.log("agent","MARKUP agent refusal could not be recorded",true);}catch(...){}}
+        throw std::runtime_error(reply.getStr("error","Agent start not confirmed"));
+    }
+    // AgentRun::start succeeded, even if constructing the normal RPC reply failed.
+    link.serial=agentLaunchSerial_;markupAgentLink_=std::move(link);
+    bool persisted=true;
+    try{journal.transition(id,StudioMarkupAgentJournal::State::Submitted);}
+    catch(...){persisted=false;}
+    Json result=Json::object();
+    result.set("agentRunId",Json::string(id));
+    result.set("agentSubmitted",Json::fromBool(true));
+    if(!persisted)result.set("agentJournalWarning",Json::string("Agent started, but submission status could not be saved. Do not retry automatically."));
+    pollMarkupAgentOutcome();
+    return result;
+}
 Json StudioSession::agentRequest(const std::string& method, const Json& params) {
+    pollMarkupAgentOutcome();
     namespace fs=std::filesystem;
     if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
     if(!agentServer_.listening()&&!agentServer_.listenAvailable())
@@ -2564,6 +2622,7 @@ Json StudioSession::agentRequest(const std::string& method, const Json& params) 
         const std::string prompt=wizard ? readWizardDocument(ws_.project.dir,params.getStr("expectedProject"),"WIZARD_TASK.md") : params.getStr("prompt");
         if(prompt.empty()||(!wizard && prompt.size()>20000))throw std::runtime_error("Write a request for the agent (up to 20000 characters)");
         if(agentRun_.running())throw std::runtime_error("The agent is still working");
+        if(agentLaunchSerial_==UINT64_MAX)throw std::runtime_error("Agent launch identity exhausted");
         if(mcpTool_.empty()||!fs::exists(mcpTool_))throw std::runtime_error("aiversemcp was not found next to Studio (build the aiversemcp target)");
         if(editor::agentCliPath(client).empty())throw std::runtime_error("Selected agent CLI unavailable");
         agentSession_.clear();
@@ -2621,6 +2680,7 @@ Json StudioSession::agentRequest(const std::string& method, const Json& params) 
                   " -c "+shellQuote("mcp_servers.aiverse.args="+argv.dump());
         }
         if(!agentRun_.start(client,ws_.project.dir,taskFile.string(),logFile.string(),&err,extra))throw std::runtime_error(err);
+        ++agentLaunchSerial_;
         agentLines_.push_back("› "+clipText(prompt,2000));
         ws_.log("agent","Агент: "+clipText(prompt,120));
     }

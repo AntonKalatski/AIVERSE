@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 import pathlib
 import subprocess
@@ -137,6 +138,77 @@ class CarryOverTests(unittest.TestCase):
             bad=dict(bundle,files=[dict(f,sha256="0"*64) for f in bundle["files"]])
             with self.assertRaises(carry_over.CarryError): carry_over.carry(p,"3"*32,bad)   # manifest mismatch
             with self.assertRaises(carry_over.CarryError): carry_over.carry(p,"zz",bundle)
+
+
+    def test_project_relative_patch_paths_and_clean_index(self):
+        for nested, autocrlf in ((False, "false"), (True, "false"), (False, "true"),
+                                 (True, "true"), (True, "input")):
+            with self.subTest(nested=nested, autocrlf=autocrlf), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                p = root / "game with spaces" if nested else root
+                p.mkdir(exist_ok=True)
+                (p / "rules.json").write_text("{}\n")
+                if nested:
+                    (root / "rules.json").write_text("outside\n")
+                subprocess.run(["git", "init", "-q", "-b", "work"], cwd=root, check=True)
+                subprocess.run(["git", "config", "core.autocrlf", autocrlf], cwd=root, check=True)
+                subprocess.run(["git", "add", "."], cwd=root, check=True)
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t",
+                                "commit", "-qm", "base"], cwd=root, check=True)
+                bundle = native_module.bundle(native_module.generate(p, "pulse", [], None, LOGIC))
+                extra = native_module.bundle([("extra.txt", None, "extra\n")])
+                bad = dict(bundle, diff_base64=base64.b64encode(
+                    base64.b64decode(bundle["diff_base64"]) +
+                    base64.b64decode(extra["diff_base64"])).decode())
+                with self.assertRaisesRegex(carry_over.CarryError, "diff paths"):
+                    carry_over.carry(p, "4"*32, bad)
+                self.assertFalse((p / "extra.txt").exists())
+                if nested:
+                    (root / "rules.json").write_text("staged outside\n")
+                    subprocess.run(["git", "add", "rules.json"], cwd=root, check=True)
+                    with self.assertRaisesRegex(carry_over.CarryError, "uncommitted"):
+                        carry_over.carry(p, "4"*32, bundle)
+                    subprocess.run(["git", "checkout", "HEAD", "--", "rules.json"], cwd=root, check=True)
+                result = carry_over.carry(p, "4"*32, bundle)
+                self.assertEqual(result["status"], "applied")
+                self.assertTrue((p / "native/pulse/CMakeLists.txt").is_file())
+                for entry in bundle["files"]:
+                    name = (p / entry["path"]).relative_to(root).as_posix()
+                    blob = subprocess.check_output(["git", "show", "HEAD:" + name], cwd=root)
+                    self.assertEqual(hashlib.sha256(blob).hexdigest(), entry["sha256"])
+                    self.assertEqual(len(blob), entry["bytes"])
+                    expected = blob.replace(b"\n", b"\r\n") if autocrlf == "true" else blob
+                    self.assertEqual((p / entry["path"]).read_bytes(), expected)
+                if nested:
+                    self.assertEqual((root / "rules.json").read_text(), "outside\n")
+                    self.assertFalse((root / "native").exists())
+
+    def test_manifest_verifies_exact_index_and_only_checkout_eol(self):
+        blob = b"line 1\nline 2\n"
+        entry = {"bytes": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}
+        self.assertTrue(carry_over.matches_manifest(entry, blob, blob))
+        self.assertTrue(carry_over.matches_manifest(entry, blob, b"line 1\r\nline 2\r\n"))
+        for bad in (None, b"line 1\r\nline 2\n", b"line 1 \r\nline 2\r\n",
+                    b"line 1\nline 3\n", b"line 1\nline 2"):
+            self.assertFalse(carry_over.matches_manifest(entry, blob, bad))
+        self.assertFalse(carry_over.matches_manifest(entry, b"line 1\r\nline 2\r\n", blob))
+        self.assertFalse(carry_over.matches_manifest(dict(entry, sha256="0"*64), blob, blob))
+
+    def test_explicit_checkout_eol_attribute(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = self.repo(tmp)
+            root = p.parent
+            subprocess.run(["git", "config", "core.autocrlf", "false"], cwd=root, check=True)
+            (p / ".gitattributes").write_bytes(b"*.txt text eol=crlf\n")
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t",
+                            "commit", "-qm", "attributes"], cwd=root, check=True)
+            bundle = native_module.bundle([("new.txt", None, "hello\nworld\n")])
+            result = carry_over.carry(p, "5"*32, bundle)
+            self.assertEqual(result["status"], "applied")
+            self.assertEqual((p / "new.txt").read_bytes(), b"hello\r\nworld\r\n")
+            self.assertEqual(subprocess.check_output(["git", "show", "HEAD:game/new.txt"], cwd=root),
+                             b"hello\nworld\n")
 
 
 if __name__=="__main__":

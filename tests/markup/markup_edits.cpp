@@ -20,11 +20,28 @@ int main() {
     check(entityTarget((std::uint64_t(3)<<32)|17u)==std::optional<std::string>("entity:17:3"),"entity target");
     check(!entityTarget(UINT32_MAX),"invalid index refused");
 
+    // Current inspector values: preserve zero, negative and vector values;
+    // absent, malformed or unrepresentable reads stay unknown.
+    const std::array<double,3> currentPos{1.25,0,-4};
+    const std::array<double,1> currentZero{0}, fraction{0.5}, huge{1e12}, nan{std::nan("")};
+    check(checkedFieldValue(FieldKind::Vec3,currentPos)==std::optional<std::array<double,3>>(currentPos),"current vec3");
+    check(checkedFieldValue(FieldKind::Integer,currentZero).has_value(),"known zero");
+    check(!checkedFieldValue(FieldKind::Integer,fraction),"invalid integer read");
+    check(!checkedFieldValue(FieldKind::Vec3,currentZero),"bad reader arity");
+    check(!checkedFieldValue(FieldKind::Number,huge)&&!checkedFieldValue(FieldKind::Number,nan),"unrepresentable read");
+    check(!schema.fields[0].current,"unknown reader by default");
+
     // Decimal formatting: locale independent, bounded, integer exactness.
     check(editDecimal(1.5,false)==std::optional<std::string>("1.5"),"decimal");
     check(editDecimal(-0.0,false)==std::optional<std::string>("0"),"negative zero");
     check(editDecimal(2.0,false)==std::optional<std::string>("2"),"trailing zeros");
     check(editDecimal(7,true)==std::optional<std::string>("7"),"integer");
+    check(editDecimal(-7,true)==std::optional<std::string>("-7"),"negative integer");
+    check(editDecimal(-2.25,false)==std::optional<std::string>("-2.25"),"negative decimal");
+    check(editDecimal(1.23456,false)==std::optional<std::string>("1.2346"),"four digits, rounded");
+    check(editDecimal(0.05,false)==std::optional<std::string>("0.05"),"leading fraction zero");
+    check(editDecimal(-0.00001,false)==std::optional<std::string>("0"),"rounds to zero without sign");
+    check(editDecimal(1.0e9,false)==std::optional<std::string>("1000000000"),"largest magnitude");
     check(!editDecimal(7.5,true),"fractional integer refused");
     check(!editDecimal(1e12,false)&&!editDecimal(std::nan(""),false),"range/NaN refused");
 
@@ -77,7 +94,9 @@ int main() {
 
     HistoryEntry lua;lua.id="00000000000000000000000000000002";lua.domain=EditDomain::Logic;lua.language="lua";
     lua.target="script:ai";
-    check(!h.add(lua),"logic edit needs offered forms");
+    HistoryEntry direct;direct.id="direct";direct.domain=EditDomain::Logic;
+    check(h.add(direct),"desktop logic without choices");
+    check(!h.choose(direct.id,LogicOption::RebuildSameTick),"no unoffered choice");
     lua.options=std::uint8_t(LogicOption::LuaPreviewNow)|std::uint8_t(LogicOption::RebuildSameTick);
     check(h.add(lua)&&!h.find(lua.id)->persist,"gameplay Lua never persisted");
     check(h.choose(lua.id,LogicOption::LuaPreviewNow)&&!h.choose(lua.id,LogicOption::RebuildSameTick),"one choice");
@@ -100,6 +119,12 @@ int main() {
     check(line.find("applied live (module v4)")!=std::string::npos&&
           line.find("Lua/C++ parity: 1 difference(s)")!=std::string::npos&&
           line.find("C++ takes effect in the next build")!=std::string::npos,"logic line");
+
+    HistoryEntry relaunch;relaunch.id="relaunch";relaunch.domain=EditDomain::Logic;
+    relaunch.options=std::uint8_t(LogicOption::RebuildSameTick);
+    check(h.add(relaunch)&&!h.outcome(relaunch.id,EditOutcome::RelaunchRequested),"relaunch needs explicit choice");
+    check(h.choose(relaunch.id,LogicOption::RebuildSameTick)&&h.outcome(relaunch.id,EditOutcome::RelaunchRequested),"record relaunch request");
+    check(!h.outcome(relaunch.id,EditOutcome::Accepted)&&historyLine(*h.find(relaunch.id)).find("relaunch requested")!=std::string::npos,"request is not acceptance");
 
     HistoryEntry ui;ui.id="00000000000000000000000000000004";ui.domain=EditDomain::UiScript;ui.language="lua";
     ui.target="ui:hud";

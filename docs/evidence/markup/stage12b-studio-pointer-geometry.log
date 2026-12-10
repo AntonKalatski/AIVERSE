@@ -1,0 +1,15 @@
+MARKUP Stage 12B portable Studio pointer geometry
+Source snapshot: 974837c302fb4b73c178a778f9e37cb9e95c1dfe
+Verified exact Git object hashes:
+961aa01f3ee99538f2f463e55bc0eeedb5ad1b14 src/panels/gameMarkupGeometry.ts
+903d4966825dc251693383d178d0fa4d34c169db tests/gameMarkupGeometry.test.mjs
+Node v22.16.0
+Command: node --experimental-strip-types --test tests/gameMarkupGeometry.test.mjs
+PASS landscape letterbox is excluded and center is normalized
+PASS portrait side bars are excluded; pointer capture clamps outside image
+PASS invalid geometry or coordinates fail closed
+Tests 3, pass 3, fail 0.
+TypeScript 5.8.3
+Command: tsc --strict --noEmit --target es2022 src/panels/gameMarkupGeometry.ts
+Exit 0.
+Result: portable geometry only. Full repository checkout unavailable (Could not resolve host: github.com). Native Studio, integrated TypeScript/React/Vite, CTest, clipboard, GPU and Mac merged-tree gate NOT RUN.

@@ -45,12 +45,16 @@
 #include "engine/markup/MarkupOpaqueCapture.h"
 #include "engine/markup/MarkupRepro.h"
 #include "engine/markup/MarkupPerf.h"
+#include "engine/markup/MarkupUiCoverage.h"
+#include "engine/markup/MarkupReactiveCoverage.h"
+#include "engine/markup/MarkupPostExecution.h"
 #include "engine/livepatch/MaterialPatch.h"
 #include "engine/livepatch/TextureAuto.h"
 #include "engine/livepatch/ShaderGraphPatch.h"
 #include "engine/livepatch/EffectPatch.h"
 #include "engine/livepatch/PrismaPatch.h"
 #include "engine/livepatch/ObjectPatch.h"
+#include "engine/livepatch/StudioObjectAuthority.h"
 #include "engine/livepatch/LogicPatch.h"
 #include "engine/livepatch/Relaunch.h"
 #include "engine/game/LiveRules.h"
@@ -105,6 +109,7 @@ struct Notice { std::string text, style; double until; };
 
 
 class GameClient {
+    friend class HostedClient;
     friend struct LuaApi;   // ClientScript.cpp: the `game` table for UI scripts
     struct ScriptUiApi;     // ClientScriptUi.cpp: scripthost.event / send for engine/ui/lib/scriptui.lua
     friend struct ScriptUiApi;
@@ -247,9 +252,25 @@ public:
                                                        std::string& why);
     std::string livePatchMaterialContext(const markup::Annotation&,const markup::SceneContext*) const;
     void requestMarkupContext(std::uint64_t epoch) {
-        markupContextRequested_=true;markupContextEpoch_=epoch;markupContext_.reset();
+        markupContextRequested_=true;markupContextEpoch_=epoch;markupOpaqueCapture_.reset();markupContext_.reset();markupUiCoverage_.reset();markupReactiveCoverage_.reset();markupPostExecution_.reset();
+    }
+    // Studio needs primary opaque and conservative UI coverage, not the other Debug attachments.
+    void requestMarkupOpaqueAndUi(std::uint64_t epoch) {
+        markupOpaqueOnlyEpoch_=epoch;markupOpaqueCapture_.reset();markupUiCoverage_.reset();
+    }
+    void cancelMarkupOpaqueAndUi() noexcept {
+        markupOpaqueOnlyEpoch_=0;markupOpaqueCapture_.reset();markupUiCoverage_.reset();
     }
     markup::OpaqueMetadataReadback::Ptr takeMarkupOpaqueCapture();
+    std::shared_ptr<markup::ReactiveCoverage> takeMarkupReactiveCoverage() {
+        return std::exchange(markupReactiveCoverage_,{});
+    }
+    std::optional<markup::PostExecution> takeMarkupPostExecution() {
+        return std::exchange(markupPostExecution_,{});
+    }
+    std::optional<markup::UiCoverage> takeMarkupUiCoverage() {
+        auto value=std::move(markupUiCoverage_);markupUiCoverage_.reset();return value;
+    }
     // MARKUP repro bundle (Debug): the marked frame and a replay MatchFile
     // ending exactly there, written with the existing MatchFiles owner.
     std::optional<markup::ReproPoint> markupReproPoint();
@@ -277,6 +298,12 @@ private:
 #if !defined(NDEBUG)
     bool pausedPresentation_=false,pausedPresentationFault_=false;
     bool livePatchAppearanceActive_=false;
+    livepatch::StudioObjectAuthority studioObjectAuthority_;
+    bool canAcquireStudioObjectPatch() const;
+    bool studioObjectPatchBarrier() const;
+    std::unique_ptr<livepatch::Adapter> acquireStudioObjectPatch();
+    bool releaseStudioObjectPatch();
+    std::unique_ptr<livepatch::Adapter> makeObjectPatchAdapter(bool studioLocal);
     // Stage 31 object edits: expected authoritative checksum at that tick, and a one-shot scene re-extraction
     // for the next paused presentation frame (the edit changed the World the prepared scene was built from).
     std::optional<std::pair<std::uint64_t,std::uint64_t>> livePatchObjectExpected_;
@@ -303,8 +330,12 @@ private:
     std::unique_ptr<livepatch::PreparedPatch> prepareLivePatchPrismaHdr(const livepatch::PrismaHdrCandidate&);
     std::unique_ptr<livepatch::PreparedPatch> prepareLivePatchPrismaGraph(const livepatch::PrismaGraphCandidate&);
     bool markupContextRequested_=false;
-    std::uint64_t markupContextEpoch_=0;
+    std::uint64_t markupContextEpoch_=0,markupOpaqueOnlyEpoch_=0;
+    markup::OpaqueMetadataReadback::Ptr markupOpaqueCapture_;
     std::optional<markup::SceneContext> markupContext_;
+    std::optional<markup::UiCoverage> markupUiCoverage_;
+    std::shared_ptr<markup::ReactiveCoverage> markupReactiveCoverage_;
+    std::optional<markup::PostExecution> markupPostExecution_;
     void captureMarkupContext(const render::Camera& camera,std::uint64_t serial,float width,float height);
 #endif
     bool hostPaused_ = false;
@@ -625,6 +656,7 @@ private:
     void setFxQuality(int quality);
     void fxStartMatch();
     void fxStopMatch();
+    void fxConfigureEntityEffects(const Json& map);   // data-declared entity effects (SpectraFX)
     Indirect<world::PhysisNatureRuntime> nature_;   // PHYSIS -> SpectraFX / audio / TerraWeave / NEREID / PRISMA
     game::ViewScripts viewScripts_;       // rules "viewScripts" (docs/scripting.md): notices / effects / sounds
     std::vector<game::ViewGroundBatch> groundCanvas_;   // view.draw_ground triangles of the last view-script update

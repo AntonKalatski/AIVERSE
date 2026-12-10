@@ -78,6 +78,10 @@ out lowp vec4 o_color;
 void main() { lowp vec4 c = texture(tex0, v_uv) * v_col; o_color = vec4(mix(vec3(1.0), rtsDisplay(c).rgb, c.a), c.a); }
 )";
 
+#if defined(__EMSCRIPTEN__)
+// WebGL has no Metal backend. Shared shader descriptors keep a non-null placeholder.
+inline constexpr const char* kParticleMSL = "";
+#else
 inline const char* kParticleMSL = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -115,8 +119,13 @@ fragment half4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]], textu
     return half4(c);
 }
 )";
+#endif
 
 // Same vertex stage, multiply fragment stage (see kParticleMulFS).
+#if defined(__EMSCRIPTEN__)
+// WebGL has no Metal backend. Shared shader descriptors keep a non-null placeholder.
+inline constexpr const char* kParticleMulMSL = "";
+#else
 inline const char* kParticleMulMSL = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -139,5 +148,6 @@ fragment half4 fs_main(VOut in [[stage_in]], constant U0& u [[buffer(1)]], textu
     return half4(mix(half3(1.0h), half3(rtsDisplay(float4(c)).rgb), c.a), c.a);
 }
 )";
+#endif
 
 } // namespace aiverse::fx::shaders

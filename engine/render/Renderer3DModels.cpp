@@ -41,7 +41,9 @@
 #include "StaticCrossModelBatchPolicy.h"
 #if defined(AIVERSE_STRATA_STAGING_ENABLED)
 #include "StrataGpuCulling.h"
+#include "StrataMetalIcbProbe.h"
 #endif
+#include "StrataMetalIcbRoster.h"
 #include "GiMainCpuBridge.h"
 #include "GiMainGpuBridge.h"
 #include "GiTextureBudget.h"
@@ -62,6 +64,26 @@
 #include <limits>
 
 namespace aiverse::render {
+
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+namespace strata {
+struct StrataMetalRendererRequest {
+    StrataMetalIcbProbe* probe=nullptr;
+    const GpuClusterCulling* selector=nullptr;
+    const GpuMetadataScene* owner=nullptr;
+    const Model* model=nullptr;
+    const ModelAsset* asset=nullptr;
+    std::string key;
+    GpuSceneInstance instance{};
+    GpuPassConfig view{};
+    GpuSelectionSubmission selection{};
+    MetalIcbInstanceRow row{};
+    uint32_t item=kMetalIcbInvalidItem;
+    size_t rosterSize=0;
+    bool prepared=false;
+};
+}
+#endif
 
 namespace {
 static_assert(sizeof(macro::AppearanceGpuParams)==gfx::gpuIcbMacroUniformBytes(1));
@@ -812,7 +834,15 @@ gfx::PipelineHandle Renderer3D::modelPipeline(const ModelItem& it, int phase, bo
         std::string vs = defs + (shadow ? shaders::kModelShadowVS : shaders::kModelVS);
         std::string fs = defs + (probeSlot >= 0 ? reflection_probe::glslAtlasDeclaration(probeSlot) : std::string()) +
             (shadow ? shaders::kModelShadowFS : shaders::kModelFS);
-        std::string msl = defs + (shadow ? shaders::kModelShadowMSL : shaders::kModelMSL);
+        // WebGL does not consume MSL. Keep it only for the existing paired
+        // source-injection contracts until those are split into backend stages.
+#if defined(__EMSCRIPTEN__)
+        constexpr bool buildMsl = false;
+#else
+        constexpr bool buildMsl = true;
+#endif
+        std::string msl;
+        if (buildMsl) msl = defs + (shadow ? shaders::kModelShadowMSL : shaders::kModelMSL);
         if(dynamicGi && (vtSampling||macroGi)) {
             // Resolve names before the Vulkan source binding translator sees them.
             auto rename=[](std::string& text,const std::string& from,const std::string& to) {
@@ -824,7 +854,7 @@ gfx::PipelineHandle Renderer3D::modelPipeline(const ModelItem& it, int phase, bo
             rename(fs,"tex13","tex"+std::to_string(dynamicGiTextureSlot));
         }
         // Before the graph: its subsurface outputs assign the variables this injection declares.
-        if (subsurface && (!subsurface::injectGlslVertex(vs) || !subsurface::injectGlsl(fs) || !subsurface::injectMsl(msl))) {
+        if (subsurface && (!subsurface::injectGlslVertex(vs) || !subsurface::injectGlsl(fs) || (buildMsl && !subsurface::injectMsl(msl)))) {
             modelError_ = "subsurface model shader injection failed";
             ShaderEntry failedEntry;
             failedEntry.failed = true;
@@ -940,30 +970,36 @@ gfx::PipelineHandle Renderer3D::modelPipeline(const ModelItem& it, int phase, bo
                     code+="}\n";replace(source,"// SG_VERTEX",code);
                 }
             };
-            inject(vs,false,true);inject(fs,false,false);inject(msl,true,false);
-            for(int slot=16;slot<graphTextureSlot+int(graph->textures.size());++slot) {
-                const auto at=msl.find("using namespace metal;");
-                if(at!=std::string::npos)msl.insert(at+22,"\nconstexpr sampler s"+std::to_string(slot)+"(coord::normalized, address::repeat, filter::linear, mip_filter::linear);");
+            inject(vs,false,true);inject(fs,false,false);
+            if (buildMsl) {
+                inject(msl,true,false);
+                for(int slot=16;slot<graphTextureSlot+int(graph->textures.size());++slot) {
+                    const auto at=msl.find("using namespace metal;");
+                    if(at!=std::string::npos)msl.insert(at+22,"\nconstexpr sampler s"+std::to_string(slot)+"(coord::normalized, address::repeat, filter::linear, mip_filter::linear);");
+                }
             }
         }
-        if (vtSampling && !injectModelVirtualTextureSampling(
-                fs,msl,virtualAtlasSlot,virtualTableSlot,
-                dev_->info().backend == gfx::Backend::Metal &&
-                dev_->maxFragmentTextureSlots() > 16,vtTrilinear)) {
+        const bool extendedVtSlots = dev_->info().backend == gfx::Backend::Metal &&
+                                     dev_->maxFragmentTextureSlots() > 16;
+        if (vtSampling && !(buildMsl ?
+            injectModelVirtualTextureSampling(fs,msl,virtualAtlasSlot,virtualTableSlot,
+                                              extendedVtSlots,vtTrilinear) :
+            injectModelVirtualTextureGlsl(fs,virtualAtlasSlot,virtualTableSlot,
+                                          extendedVtSlots,vtTrilinear))) {
             modelError_ = "model virtual-texture shader insertion failed";
             return {};
         }
         // Inject before MRT rewriting; the existing surface G-buffer still
         // receives the ordinary PBR normal/roughness and the refined colour.
         const bool displacedReceiver=materialCapture&&macroAppearance>=2;
-        if(surfaceRay?!macro::injectSurfaceRayModelShaders(fs,msl,*surfaceRay):
-           ((displacedReceiver&&!macro::injectCheckedMacroModelReceiverShaders(fs,msl,macroAppearance))||
-           (!displacedReceiver&&((macroAppearance==4&&!macro::injectCompositeReliefShaders(fs,msl))||
-           (macroAppearance==3&&!macro::injectHeightReliefShaders(fs,msl))||
-           (macroAppearance==2&&!macro::injectAnalyticShaders(fs,msl))||
-           (macroAppearance==1&&!macro::injectAppearanceShaders(fs,msl))))||
-           (sediment&&!macro::injectSedimentSampling(fs,msl))||
-           (macroSlab&&!macro::injectSlabTransmissionShaders(fs,msl)))){
+        if(surfaceRay?!macro::injectSurfaceRayModelShaders(fs,msl,*surfaceRay,buildMsl):
+           ((displacedReceiver&&!macro::injectCheckedMacroModelReceiverShaders(fs,msl,macroAppearance,buildMsl))||
+           (!displacedReceiver&&((macroAppearance==4&&!macro::injectCompositeReliefShaders(fs,msl,buildMsl))||
+           (macroAppearance==3&&!macro::injectHeightReliefShaders(fs,msl,buildMsl))||
+           (macroAppearance==2&&!macro::injectAnalyticShaders(fs,msl,buildMsl))||
+           (macroAppearance==1&&!macro::injectAppearanceShaders(fs,msl,buildMsl))))||
+           (sediment&&!macro::injectSedimentSampling(fs,msl,buildMsl))||
+           (macroSlab&&!macro::injectSlabTransmissionShaders(fs,msl,buildMsl)))){
             ShaderEntry failedEntry;failedEntry.failed=true;
             modelShaders_.push_back({skey,failedEntry});
             modelPipes_.push_back({pkey,{}});
@@ -972,12 +1008,12 @@ gfx::PipelineHandle Renderer3D::modelPipeline(const ModelItem& it, int phase, bo
         // Surface G-buffer: second colour output derived from the final sources (graph/VT included).
         // The request-free path never reaches this, so its sources stay byte-for-byte unchanged.
         const bool certifyDiffuse=!subsurface&&!graph&&!vtSampling&&!lightmap&&!probes;
-        if (gbufferMrt && (!gbuffer::injectModelGlsl(fs) || !gbuffer::injectModelMsl(msl) ||
-                           (gbufferMrt == 2 && (!gbuffer::injectSpecularGlsl(fs) || !gbuffer::injectSpecularMsl(msl))) ||
+        if (gbufferMrt && (!gbuffer::injectModelGlsl(fs) || (buildMsl && !gbuffer::injectModelMsl(msl)) ||
+                           (gbufferMrt == 2 && (!gbuffer::injectSpecularGlsl(fs) || (buildMsl && !gbuffer::injectSpecularMsl(msl)))) ||
                             (gbufferMrt >= 3 && (!gbuffer::injectIndirectDiffuseGlsl(fs,certifyDiffuse) ||
-                                                !gbuffer::injectIndirectDiffuseMsl(msl,certifyDiffuse))) ||
-                            (gbufferMrt >= 4 && (!gbuffer::injectAoMotionIdentityGlsl(fs)||!gbuffer::injectAoMotionIdentityMsl(msl))) ||
-                            (gbufferMrt == 5 && (!gbuffer::injectAoMotionFloat32Glsl(vs,fs,aoPreviousDeformation)||!gbuffer::injectAoMotionFloat32Msl(msl,aoPreviousDeformation))))) {
+                                                (buildMsl && !gbuffer::injectIndirectDiffuseMsl(msl,certifyDiffuse)))) ||
+                            (gbufferMrt >= 4 && (!gbuffer::injectAoMotionIdentityGlsl(fs)||(buildMsl && !gbuffer::injectAoMotionIdentityMsl(msl)))) ||
+                            (gbufferMrt == 5 && (!gbuffer::injectAoMotionFloat32Glsl(vs,fs,aoPreviousDeformation)||(buildMsl && !gbuffer::injectAoMotionFloat32Msl(msl,aoPreviousDeformation)))))) {
             modelError_ = "surface G-buffer model shader injection failed";
             ShaderEntry failedEntry;
             failedEntry.failed = true;
@@ -985,14 +1021,14 @@ gfx::PipelineHandle Renderer3D::modelPipeline(const ModelItem& it, int phase, bo
             modelPipes_.push_back({pkey, {}});
             return {};
         }
-        if(tileReplay&&!macro::injectTileModelShaders(vs,fs,msl,tilePhase,macroAppearance)){
+        if(tileReplay&&!macro::injectTileModelShaders(vs,fs,msl,tilePhase,macroAppearance,buildMsl)){
             modelError_="MACRO tile model shader injection failed";
             ShaderEntry failedEntry;failedEntry.failed=true;
             modelShaders_.push_back({skey,failedEntry});
             modelPipes_.push_back({pkey,{}});
             return {};
         }
-        if(particleSide&&!macro::injectParticleMix(vs,fs,msl,particleSide,macroAppearance,particleOwnerMode,nativeLayout,ownerLayout)){
+        if(particleSide&&!macro::injectParticleMix(vs,fs,msl,particleSide,macroAppearance,particleOwnerMode,nativeLayout,ownerLayout,buildMsl)){
             modelError_="particle material shader interface mismatch";
             return {};
         }
@@ -1802,6 +1838,7 @@ void Renderer3D::drawModel(const ModelDraw& d) {
                             ModelItem item = packet.items[itemIndex++];
 #if !defined(NDEBUG)
                             item.markupEntity=d.markupEntity;
+                            item.markupAuthoredToken=d.markupAuthoredToken;
 #endif
                             // Index validation is completed before replay,
                             // so no individual source draw can disappear here.
@@ -2158,6 +2195,7 @@ void Renderer3D::drawModel(const ModelDraw& d) {
             it.drawInvocation=drawInvocation;
 #if !defined(NDEBUG)
             it.markupEntity=d.markupEntity;
+            it.markupAuthoredToken=d.markupAuthoredToken;
 #endif
             it.primitiveIndex=originalPrimitive;
             it.vertexOverrideCount=customVertexStream?
@@ -2740,6 +2778,20 @@ bool Renderer3D::bindMacroTileModel(const macro::TileReplayContext& ctx,
 bool Renderer3D::canSubmitStrataGpuPacket(const ModelItem& strataItem,
         const GpuIndexedSelectionPacket& packet,int phase) const {
     if(!dev_||!packet.valid())return false;
+    if(packet.spatialBatch){
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+        if(phase!=1||packet.pass!=GpuIndexedPass::MainOpaque||auxiliaryModelPass_||
+           quality_!=ShadowQuality::Off||!packet.selector||!strataItem.model||
+           packet.allowSpotShadow||packet.allowReflection)return false;
+        const uint64_t first=uint64_t(strataItem.model->gpuFirstIndex)+packet.sourceFirstIndex;
+        if(first>UINT32_MAX||!packet.selector->ownsSpatialBatchIndirect(*dev_,
+            packet.commands,packet.metadata,packet.commandCapacity,packet.sourcePrimitive,
+            packet.instanceToken,uint32_t(first),packet.sourceIndexCount,packet.sourceBaseVertex,
+            packet.selectedWorld,packet.viewProjection,packet.viewWidth,packet.viewHeight))return false;
+#else
+        return false;
+#endif
+    }
     const bool correctMain=phase==1 && geometryMainView_ &&
         !auxiliaryModelPass_ &&
         packet.matchesView(GpuIndexedPass::MainOpaque,
@@ -3870,7 +3922,8 @@ bool Renderer3D::drawModelBatch(const uint32_t* items, uint32_t count,
                                 uint8_t* appliedScreenDetail,
                                 std::shared_ptr<const macro::SurfaceRayShaderSource> forcedSurfaceRay,
                                 uint32_t selectedRayIndexBound,macro::SelectedOpaqueCommand* boundGraph,
-                                macro::SurfaceRayBatchReceipt* batchGraph,bool checkedMacro) {
+                                macro::SurfaceRayBatchReceipt* batchGraph,bool checkedMacro,bool checkedStrataIcb) {
+    if(checkedStrataIcb&&(submit||!gpuInstances||count!=1||phase!=1||tilePass||instancePalette))return false;
     if(appliedMacro)*appliedMacro=0;
     if(appliedScreenDetail)*appliedScreenDetail=macro::screenDetailAll;
     const bool nativeReceiver=tilePass==uint8_t(macro::TileModelPass::NativeReceiver);
@@ -4079,7 +4132,7 @@ bool Renderer3D::drawModelBatch(const uint32_t* items, uint32_t count,
     }
     if (!ph.valid()){if(aoReplayCapture_&&phase==1)aoReplayComplete_=false;return false;}
     if (!(ph == currentPipe_)) {
-        if(tilePass||checkedMacro){
+        if(tilePass||checkedMacro||checkedStrataIcb){
             if(!dev_->setPipelineChecked(ph))return false;
         }else if(!surfaceRayBound)dev_->setPipeline(ph);
         currentPipe_ = ph;
@@ -4832,6 +4885,156 @@ bool Renderer3D::drawModelIndirectBatch(const uint32_t* items, uint32_t count, i
     return true;
 }
 
+bool Renderer3D::queueStrataMetalIcbProbe(strata::StrataMetalIcbProbe& probe,
+        const strata::GpuClusterCulling& selector,const strata::GpuMetadataScene& owner,
+        const std::string& sourceKey,const Model& source,const strata::ModelAsset& asset,
+        const strata::GpuSceneInstance& instance,const strata::GpuPassConfig& pass,
+        const strata::GpuSelectionSubmission& selection,bool selectionVerified,
+        bool rasterVerified,bool costVerified){
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    if(!selectionVerified||!rasterVerified||!costVerified||!dev_||
+       strataMetalIcbRequests_.size()>=strata::kMetalIcbMaxRoster||modelSubmissionMainEncoded_||
+       dev_->info().backend!=gfx::Backend::Metal||!dev_->supportsGpuEncodedIcb()||
+       dev_->info().executionKind!=gfx::GpuExecutionKind::Physical||
+       strataDiagnosticViewFrame_!=dev_->frameSerial()||modelItems_.empty()||modelItems_.size()>strata::kMetalIcbMaxRoster||
+       !asset.sourceSeamsCertified||
+       asset.primitives.size()!=1||!asset.primitives[0].geometry.seamCertified||
+       !selector.ownsVerifiedMetalSelection(*dev_,selection,
+           owner.findCasterMetadata(sourceKey,source,asset),instance,pass))return false;
+    auto q=std::make_shared<strata::StrataMetalRendererRequest>();
+    q->probe=&probe;q->selector=&selector;q->owner=&owner;q->model=&source;q->asset=&asset;
+    q->key=sourceKey;q->instance=instance;q->view=pass;q->selection=selection;
+    // Match an unambiguous original renderer item; coincident instances
+    // cannot be distinguished by a source/transform receipt alone.
+    q->item=strata::uniqueMetalIcbItem(modelItems_.size(),&source,instance.objectToWorld,
+        [&](uint32_t i){const auto& it=modelItems_[i];return strata::MetalIcbRosterEntry{it.model,it.world.m};});
+    q->rosterSize=modelItems_.size();
+    if(!strata::canQueueMetalIcbKey(q->rosterSize,strataMetalIcbRequests_.size(),
+        {q->item,q->probe,instance.instanceToken},[&](size_t i){
+            const auto& old=*strataMetalIcbRequests_[i];
+            return strata::MetalIcbRequestKey{old.item,old.probe,old.instance.instanceToken};
+        })||!strataMetalIcbItemEligible(q->item,*q))return false;
+    strataMetalIcbRequests_.push_back(std::move(q));
+    return true;
+#else
+    (void)probe;(void)selector;(void)owner;(void)sourceKey;(void)source;(void)asset;
+    (void)instance;(void)pass;(void)selection;(void)selectionVerified;(void)rasterVerified;(void)costVerified;
+    return false;
+#endif
+}
+
+strata::StrataMetalRendererRequest* Renderer3D::findStrataMetalIcbRequest(uint32_t item)const{
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    for(const auto& q:strataMetalIcbRequests_)if(q->item==item)return q.get();
+#else
+    (void)item;
+#endif
+    return nullptr;
+}
+
+bool Renderer3D::strataMetalIcbItemEligible(uint32_t item,const strata::StrataMetalRendererRequest& q)const{
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    if(!dev_||!dev_->gpuHealthy()||
+       !dev_->supportsGpuEncodedIcb()||dev_->info().backend!=gfx::Backend::Metal||
+       item!=q.item||item>=modelItems_.size()||modelItems_.size()!=q.rosterSize||
+       !geometryMainView_||auxiliaryModelPass_||macroReceiverMrtPass_||
+       quality_!=ShadowQuality::Off||lights.reflectionsWanted()||reflectionProbesBound()||
+       modelEnvironment_.valid()||dynamicGiAtlas_.valid()||modelVirtualTextureResolver_||
+       drawCallDebug_||studioDebugMode_||lumaMaterialCapture_||lumaSurfaceCapture_||
+       surfaceGBufferRequested_||surfaceGBufferPass_||sceneSelectionOutline_||selectionMaskPass_||
+       rtReflectionsFrame_||macroSurfaceRayEnabled_||macroTemporalTracking_||macroOpaqueTilePass_||
+       macroSurfaceRayMainPass_||macroSelectedCommands_.active()||
+       aoReplayCapture_||aoReplayExecuting_||aoMotionRasterPass_||aoMotionDeformedRasterPass_||
+       !strataDiagnosticViewFrame_||strataDiagnosticViewFrame_!=dev_->frameSerial())return false;
+    const auto& it=modelItems_[item];
+    return it.model&&it.model==q.model&&it.prim&&it.mat&&it.inView&&it.rigid&&
+        it.nodeIndex==0&&it.meshIndex==0&&it.primitiveIndex==0&&
+        it.model->meshes.size()==1&&it.model->meshes[0].primitives.size()==1&&
+        it.prim==&it.model->meshes[0].primitives[0]&&it.prim->material>=0&&
+        size_t(it.prim->material)<it.model->materials.size()&&
+        it.mat==&it.model->materials[size_t(it.prim->material)]&&
+        it.firstIndex==it.prim->firstIndex&&it.indexCount==it.prim->indexCount&&
+        it.joints<0&&it.morph<0&&!it.baked&&!it.gi&&!it.paletteMaterials&&
+        !it.materialRole&&!it.shadowRole&&!it.particleSide&&!it.gpuLodAvailable&&
+        !it.vertexOverride.valid()&&!it.displacedVertexSource&&!it.geometry.occlusion&&
+        !it.gpuIndexed.valid()&&!it.gpuShadowIndexed.valid()&&
+        it.mat->shading==ShadingModel::Pbr&&it.mat->alpha==AlphaMode::Opaque&&
+        !it.mat->transparent&&!it.mat->shaderGraph&&!it.mat->macroSurfaceRay&&
+        !macro::fusedMacroMaterialEnabled(*it.mat)&&!subsurfaceShaderActive(*it.mat)&&
+        !transparentItem(it.flags)&&!(it.flags&(kDrawUnlit|kDrawFadeDepth|kDrawActorReveal))&&
+        it.tint.w>=.99f&&it.outline.w==0.f&&it.dissolve<=0.f&&
+        it.lodThreshold>=1.f&&!it.lodInvert&&q.view.width==sceneW_&&q.view.height==sceneH_&&
+        q.view.clipDepthZeroToOne==dev_->info().clipDepthZeroToOne&&
+        !std::memcmp(q.view.viewProjection.m,viewProj_.m,sizeof(viewProj_.m))&&
+        !std::memcmp(q.instance.objectToWorld,it.world.m,sizeof(it.world.m));
+#else
+    (void)item;(void)q;return false;
+#endif
+}
+
+bool Renderer3D::prepareStrataMetalIcbProbe(){
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    bool any=false;
+    for(const auto& request:strataMetalIcbRequests_){
+        auto& q=*request;
+        if(!strataMetalIcbItemEligible(q.item,q))continue;
+        if(!q.prepared){
+            packModelInstance(modelItems_[q.item],1,{1,1,1,1},q.row.data());
+            q.prepared=q.probe->prepare(*dev_,*q.selector,*q.owner,q.key,*q.model,*q.asset,
+                q.instance,q.view,q.selection,q.row);
+            if(q.prepared)++modelStats_.strataMetalIcbPrepared;
+        }
+        any=any||q.prepared;
+        if(!dev_->gpuHealthy())break;
+    }
+    return any;
+#else
+    return false;
+#endif
+}
+
+bool Renderer3D::submitStrataMetalIcbProbe(uint32_t item,int phase){
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    if(phase!=1||!geometryMainView_||auxiliaryModelPass_)return false;
+    auto* request=findStrataMetalIcbRequest(item);
+    if(!request)return false;
+    auto& q=*request;
+    const auto previousError=modelError_;
+    bool ok=false;
+    if(q.prepared&&strataMetalIcbItemEligible(item,q)){
+        strata::MetalIcbInstanceRow current{};
+        packModelInstance(modelItems_[item],1,{1,1,1,1},current.data());
+        if(q.probe->matches(*dev_,*q.owner,q.key,*q.model,*q.asset,q.instance,q.view,current)){
+            // Existing PBR path binds the real pipeline, textures, samplers,
+            // U1..U7 and pooled geometry. The ICB owns only instance rows
+            // and selected index commands. Do not issue a CPU draw here.
+            struct UniformBinding {gfx::Device& d;~UniformBinding(){d.setGpuIcbUniformBinding(false);}} binding{*dev_};
+            dev_->setGpuIcbUniformBinding(true);
+            currentPipe_={};lastItem_=nullptr;
+            uint8_t appliedMacro=0;
+            const bool bound=drawModelBatch(&item,1,phase,false,true,false,&appliedMacro,
+                nullptr,0,-1,nullptr,{},0,nullptr,nullptr,false,true);
+            if(bound&&!appliedMacro&&dev_->gpuHealthy())
+                ok=q.probe->execute(*dev_,*q.owner,q.key,*q.model,*q.asset,q.instance,q.view,current);
+        }
+    }
+    if(!ok){
+        ++modelStats_.strataMetalIcbFallbacks;currentPipe_={};lastItem_=nullptr;
+        if(dev_->gpuHealthy())modelError_=previousError;
+        return false;
+    }
+    ++modelStats_.strataMetalIcbSubmitted;
+    recordModelSubmission(modelItems_[item],phase,ModelSubmissionKind::GpuIcb,currentPipe_);
+    // Native ICB may change pipeline/argument-buffer state. Force the
+    // next ordinary draw to rebind rather than inherit that state.
+    currentPipe_={};lastItem_=nullptr;
+    ++drawCalls_;++profile_.draws[size_t(phase)];++profile_.instances[size_t(phase)];
+    return true;
+#else
+    (void)item;(void)phase;return false;
+#endif
+}
+
 void Renderer3D::prepareGpuModelDraws() {
     gpuModelCommandsReady_ = false;
     gpuModelFrame_ = 0;
@@ -4853,6 +5056,27 @@ void Renderer3D::prepareGpuModelDraws() {
     gpuPreflightGroups_ = gpuBatchCacheHits_ = gpuBatchCacheMisses_ = 0;
     gpuModelSlots_.clear();
     gpuModelRecords_.clear();
+    // Keep the existing default exclusive experiment. The additional
+    // mixed-generic tier is explicit, stateless and non-adaptive; no HiZ,
+    // LOD fade, auxiliary or temporal receiver contract is widened here.
+    const bool spatialPrepared=prepareStrataMetalIcbProbe();
+    strata::MetalIcbReservations spatialReserved;
+    if(spatialPrepared){
+        const auto on=[](const char* name){
+            const char* flag=std::getenv(name);return flag&&std::strcmp(flag,"1")==0;
+        };
+        if(!on("AIVERSE_SPATIUM_METAL_MIXED_GENERIC")||
+           !on("AIVERSE_GPU_ENCODED_ICB")||!GpuDrawPolicy::current().explicitAuthored||
+           gpuHiZEnabled_||on("AIVERSE_BATCH_AUTO")||on("AIVERSE_GPU_ICB_ADAPTIVE")||
+           on("AIVERSE_ADAPTIVE_DRAW_GROUPS")||
+           std::any_of(modelItems_.begin(),modelItems_.end(),[](const ModelItem& it){
+               return it.gpuLodAvailable||it.gpuLodFadeWidth>0;
+           }))return;
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+        for(const auto& q:strataMetalIcbRequests_)spatialReserved.reserve(q->item);
+#endif
+    }
+    if(!dev_||!dev_->gpuHealthy())return;
     // Dynamic probe GI uses the ICB argument-buffer tex13 and inherited U6.
     // Baked lightmaps/probes and deforming/graph models keep their own fallback.
 
@@ -4881,6 +5105,7 @@ void Renderer3D::prepareGpuModelDraws() {
     eligibleIndices.reserve(modelItems_.size());
     const ModelItem* approvedLod=nullptr;
     for (uint32_t i = 0; i < modelItems_.size(); ++i) {
+        if(spatialReserved.contains(i))continue;
         const ModelItem& it = modelItems_[i];
         // Consecutive rigid LOD owners often share immutable mesh, material
         // and flag policy. Reuse that verdict only within this scan. Visibility,
@@ -5244,7 +5469,7 @@ void Renderer3D::prepareGpuModelDraws() {
             if (members.empty()) { cacheValid = false; break; }
             const auto& first = modelItems_[members.front()];
             for (uint32_t member : members) {
-                if (member >= modelItems_.size()) { cacheValid = false; break; }
+                if (member >= modelItems_.size()||spatialReserved.contains(member)) { cacheValid = false; break; }
                 const auto& candidate = modelItems_[member];
                 if (first.model->vb != candidate.model->vb ||
                     first.model->ib != candidate.model->ib ||
@@ -5601,7 +5826,7 @@ void Renderer3D::prepareStrataAuxiliaryGpuPackets(
             ? item.gpuSpotShadowIndexed:item.gpuReflectionIndexed;
         destination={};
         const auto& source=item.gpuIndexed;
-        if(!source.valid() || !source.metadata.valid() ||
+        if(!source.valid() || source.spatialBatch || !source.metadata.valid() ||
            !source.selector ||
            (pass==GpuIndexedPass::SpotShadow &&
             (!source.allowSpotShadow || !item.castShadow)) ||
@@ -6484,12 +6709,26 @@ void Renderer3D::renderModels(int phase) {
                materialGroup[xIndex] == materialGroup[yIndex] && x.baked == y.baked && bx == by && x.gi == y.gi && x.lmPage == y.lmPage &&
                (x.flags & (kDrawFadeDepth | kDrawTransparent | kDrawActorReveal)) == (y.flags & (kDrawFadeDepth | kDrawTransparent | kDrawActorReveal));
     };
+    // Reserve queued originals in the actual main opaque pass only. This
+    // does not change order_, source identities or any auxiliary passes.
+    strata::MetalIcbReservations strataReservations;
+#if defined(AIVERSE_STRATA_STAGING_ENABLED)
+    if(phase==1&&geometryMainView_&&!auxiliaryModelPass_&&!aoReplayCapture_&&!aoReplayExecuting_)
+        for(const auto& q:strataMetalIcbRequests_)strataReservations.reserve(q->item);
+#endif
+    // The mixed experiment also has an already-encoded generic prefix.
+    // Coverage changes only after successful native submission. Ordinary
+    // batches must not cross a covered item, even when it sorts mid-run.
+    const auto coveredByMixedGeneric=[&](uint32_t item){
+        return strataReservations.mask&&item<gpuEncodedCovered_.size()&&gpuEncodedCovered_[item]!=0;
+    };
     // Share exact ordinary CPU instance grouping, including the original
     // sorted order and hardware instance limit, with the native MRT path.
     auto directBatchEnd=[&](size_t i){
         size_t j=i+1;
-        if(batchable(modelItems_[order_[i]]))
+        if(!strataReservations.contains(order_[i])&&!coveredByMixedGeneric(order_[i])&&batchable(modelItems_[order_[i]]))
             while(j<order_.size()&&j-i<size_t(instanceLimit_)&&batchable(modelItems_[order_[j]])&&
+                  !coveredByMixedGeneric(order_[j])&&strataReservations.canGroup(order_[i],order_[j])&&
                   sameBatch(order_[i],order_[j]))++j;
         return j;
     };
@@ -6524,7 +6763,7 @@ void Renderer3D::renderModels(int phase) {
     const bool autoCpuLearn = autoBatchCpu && phase <= 1 &&
         !auxiliaryModelPass_ && geometryMainView_ &&
         // GPU ICB covers opaque only; shadow CPU samples remain valid.
-        (phase == 0 || gpuEncodedBatches_.empty()) &&
+        (phase == 0 || (gpuEncodedBatches_.empty()&&!strataReservations.mask)) &&
         modelMultiDrawEnabled_ &&
         order_.size() >= autoCpuMdiMinimum;
     // Non-learning passes (auxiliary/non-main views, opaque next to GPU
@@ -6543,7 +6782,8 @@ void Renderer3D::renderModels(int phase) {
     // or teach adaptive policies with speculative groups.
     const auto mdiFirstEligible=[&](uint32_t firstIndex){
         const auto& first=modelItems_[firstIndex];
-        return !first.vertexOverride.valid() && !first.model->geometry &&
+        return !strataReservations.contains(firstIndex)&&!coveredByMixedGeneric(firstIndex)&&
+                !first.vertexOverride.valid() && !first.model->geometry &&
                 first.gi == 0 && !first.materialRole && !first.shadowRole &&
                 !first.baked && first.joints < 0 && first.morph < 0 &&
                 !first.paletteMaterials && first.tint.w >= .99f&&
@@ -6551,7 +6791,8 @@ void Renderer3D::renderModels(int phase) {
     };
     const auto mdiCompatible=[&](uint32_t firstIndex,uint32_t candidateIndex,bool pooledStatic){
         const auto& first=modelItems_[firstIndex];const auto& y=modelItems_[candidateIndex];
-        return (!pooledStatic ||
+        return strataReservations.canGroup(firstIndex,candidateIndex)&&
+            !coveredByMixedGeneric(firstIndex)&&!coveredByMixedGeneric(candidateIndex)&&(!pooledStatic ||
             (staticCrossPreflight_.modeOf(candidateIndex) == 1u &&
              eligibleStaticPage(y) &&
              (first.model == y.model ||
@@ -6717,7 +6958,7 @@ void Renderer3D::renderModels(int phase) {
             for (size_t itemOrdinal=0;itemOrdinal<group.items.size();++itemOrdinal) {
                 if (!stable) break;
                 const uint32_t index=group.items[itemOrdinal];
-                if (index >= modelItems_.size()) { stable=false; break; }
+                if (index >= modelItems_.size()||strataReservations.contains(index)) { stable=false; break; }
                 const auto& item = modelItems_[index];
                 if(macro::fusedMacroMaterialEnabled(*item.mat)!=group.fusedMacro){stable=false;break;}
                 ModelVirtualTextureBinding current;
@@ -6890,6 +7131,10 @@ void Renderer3D::renderModels(int phase) {
         // successful indirect submission REPLACES (does not duplicate)
         // this exact original draw. No other pass is eligible.
         const ModelItem& strataItem=modelItems_[order_[i]];
+        if(phase==1&&!strataMetalIcbRequests_.empty()&&geometryMainView_&&!auxiliaryModelPass_){
+            if(submitStrataMetalIcbProbe(order_[i],phase)){++i;continue;}
+            if(!dev_->gpuHealthy())return;
+        }
         const auto& packet=phase==0
             ? (auxiliaryModelPass_ ? strataItem.gpuSpotShadowIndexed
                                    : strataItem.gpuShadowIndexed)

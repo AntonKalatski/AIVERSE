@@ -62,7 +62,7 @@ Json load(const Workspace& ws,const std::string& name) {
     return Json::parseFile(path.string());
 }
 Json result(const Json& g) {
-    const auto p=render::graph::compile(g);
+    const auto p=render::graph::compile(g,{},render::graph::SourceTarget::Both);
     Json r=Json::object();r.set("ok",Json::fromBool(true));r.set("graph",g);
     r.set("nodes",Json::number(int64_t(p.nodes)));r.set("samples",Json::number(int64_t(p.samples)));
     r.set("vertexGlsl",Json::string(p.vertexGlsl));r.set("vertexMsl",Json::string(p.vertexMsl));r.set("glsl",Json::string(p.glsl));r.set("msl",Json::string(p.msl));return r;

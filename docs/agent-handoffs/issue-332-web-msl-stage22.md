@@ -1,0 +1,7 @@
+# Issue #332 — stage 22: MACRO GLSL source storage and constexpr budget
+
+Base b13cdeecf2e9b8fc628c43650b537c090ab68d98. Stage 21 native source test passed (GLSL 91,563 bytes), but host Clang failed in the compact output pass with its default constexpr step limit (computed size 76,321 including NUL). Resolve the output pointer once rather than invoking std::array::operator[] per byte. No global compiler flag increase. The fix is pending CI validation.
+
+Compact GLSL-only appearance, crystal, analytic (three existing literal spans), height-relief and composite kernels. Preserve the exact particle owner extraction boundary and height-relief Surface Graph extraction marker. Keep all MSL and shared particle kernel storage unchanged; MSL-derived GLSL translation and native-only reachability need a separate audit. Native/opt-out literal bytes and constexpr pointer contracts retained; add a constexpr anchored macro for the latter.
+
+Expand the model source contract test and CI byte comparison to include five actual MACRO kernels, GLSL injection modes 2–4 and the composite particle owner extraction. Existing test also covers Subsurface, appearance, slab and GBuffer. Static checks confirm literal spans were copied verbatim; no compiler or GPU runs were executed in this session. Keep PR draft until dedicated CI and broader checks pass. Actual WASM size and Emscripten/WebGL/Metal acceptance remain pending.

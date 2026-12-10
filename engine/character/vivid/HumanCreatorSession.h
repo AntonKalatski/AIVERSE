@@ -9,7 +9,10 @@
 namespace aiverse::vivid {
 class HumanCreatorSession {
 public:
-    explicit HumanCreatorSession(HumanDNA dna=HumanDNA{});
+    // Default DNA is built in the .cpp: a `HumanDNA dna=HumanDNA{}` default argument
+    // crashed MSVC 19.38 (toolset 14.38) with C1001 at the default construction sites.
+    HumanCreatorSession();
+    explicit HumanCreatorSession(HumanDNA dna);
     const HumanDNA& dna() const noexcept {return dna_;}
     std::size_t revision() const noexcept {return revision_;}
     bool dirty() const noexcept {return dirty_;}

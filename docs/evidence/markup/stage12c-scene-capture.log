@@ -1,0 +1,15 @@
+MARKUP Stage 12C portable Scene capture fixture
+Source snapshot: ea35fa0a5dcf6ad8bb9ebeb5b9286a08d9bebc58
+Linux x86_64
+Exact Git blobs checked:
+Compiler: c++ (Debian 14.2.0-19) 14.2.0
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+30b770c7f9055875b8f410255f8f7f812a74bdd5 apps/studio-native/StudioMarkupCapture.h
+407bae56e5f464a3eae70945557b8dff5ace1a83 apps/studio-native/StudioSceneDocument.h
+b4be6d7cc99899a19b3c3511023e1984c310462a apps/studio-native/StudioSceneMarkupCapture.h
+f612839db995f793535e579290ae73a014960eeb tests/markup/markup_scene_capture.cpp
+Command: c++ -std=c++20 -Wall -Wextra -Werror -pthread -I. tests/markup/markup_scene_capture.cpp -o capture_debug && ./capture_debug
+Scene MARKUP capture: 18 checks passed
+Command: c++ -std=c++20 -O2 -DNDEBUG -Wall -Wextra -Werror -pthread -I. tests/markup/markup_scene_capture.cpp -o capture_release && ./capture_release
+Scene MARKUP capture: 18 checks passed
+Result: portable model only; integrated Studio native build, frontend typecheck/build, CTest, GPU capture and Mac merged-tree gate NOT RUN.

@@ -100,18 +100,18 @@ inline std::vector<ChunkKey3> dirtyCaveChunks(CaveDirtyBounds b,
        b.maxX<=b.minX||b.maxY<=b.minY||b.maxZ<=b.minZ)
         throw std::invalid_argument("Caverns invalid dirty region");
     const int64_t span=int64_t(resolution)*spacingCm;
-    const int64_t x0=floorDiv(b.minX,span),x1=floorDiv(b.maxX-1,span);
-    const int64_t y0=floorDiv(b.minY,span),y1=floorDiv(b.maxY-1,span);
-    const int64_t z0=floorDiv(b.minZ,span),z1=floorDiv(b.maxZ-1,span);
-    const uint64_t nx=uint64_t(x1-x0+1),ny=uint64_t(y1-y0+1),nz=uint64_t(z1-z0+1);
-    if(nx>maxChunks||ny>maxChunks||nz>maxChunks||
-       nx*ny>maxChunks||nx*ny*nz>maxChunks)
-        throw std::length_error("Caverns dirty chunk budget");
+    std::array<int64_t,3> lo{},hi{};
+    // Half-open dirty world region becomes an inclusive integer range.
+    const auto count=spatial::boundedCellRange(
+        std::array<int64_t,3>{b.minX,b.minY,b.minZ},
+        std::array<int64_t,3>{b.maxX-1,b.maxY-1,b.maxZ-1},
+        span,maxChunks,lo,hi);
+    if(!count)throw std::length_error("Caverns dirty chunk budget");
     std::vector<ChunkKey3> keys;
-    keys.reserve(size_t(nx*ny*nz));
-    for(int64_t z=z0;z<=z1;++z)
-    for(int64_t y=y0;y<=y1;++y)
-    for(int64_t x=x0;x<=x1;++x)keys.push_back({x,y,z});
+    keys.reserve(count);
+    spatial::visitCellRange(lo,hi,[&](const auto& cell){
+        keys.push_back({cell[0],cell[1],cell[2]});
+    });
     return keys;
 }
 } // namespace aiverse::terraweave::caverns

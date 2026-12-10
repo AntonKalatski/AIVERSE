@@ -1,6 +1,7 @@
 // Terrain stage of the generator: heights (noise + shape + erosion + rivers), base flattening, water,
 // cliff levels / heightfield corners, biomes, caves and lanes, connectivity repair. Integer only.
 #include "GenInternal.h"
+#include "engine/spatial/BestFirstSearch.h"
 #include <cstdlib>
 #include <queue>
 
@@ -452,13 +453,14 @@ std::vector<int> repairPath(const Ctx& c, const game::MapGrid& g, int ax, int ay
     const int N = c.w * c.h;
     std::vector<int32_t> dist(static_cast<size_t>(N), INT32_MAX), par(static_cast<size_t>(N), -1);
     using It = std::pair<int32_t, int32_t>;
-    std::priority_queue<It, std::vector<It>, std::greater<It>> pq;
+    spatial::SearchFrontier<It> pq;   // SPATIUM best-first search (BestFirstSearch.h)
     const int s = c.ci(ax, ay), t = c.ci(bx, by);
     dist[size_t(s)] = 0; pq.push({0, s});
-    while (!pq.empty()) {
-        auto [d, i] = pq.top(); pq.pop();
-        if (d != dist[size_t(i)]) continue;
-        if (i == t) break;
+    spatial::runBestFirstSearch(pq, [&](const It& e) {
+        if (e.first != dist[size_t(e.second)]) return spatial::SearchStep::Skip;
+        return e.second == t ? spatial::SearchStep::Stop : spatial::SearchStep::Expand;
+    }, [&](const It& e, auto&) {
+        const int i = e.second;
         const int x = i % c.w, y = i / c.w;
         for (auto [dx, dy] : {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
             const int nx = x + dx, ny = y + dy;
@@ -470,7 +472,7 @@ std::vector<int> repairPath(const Ctx& c, const game::MapGrid& g, int ax, int ay
             else if (objects && (*objects)[size_t(j)]) cost = (*objects)[size_t(j)] == 2 ? 5000 : 25;
             if (dist[size_t(i)] + cost < dist[size_t(j)]) { dist[size_t(j)] = dist[size_t(i)] + cost; par[size_t(j)] = i; pq.push({dist[size_t(j)], j}); }
         }
-    }
+    });
     std::vector<int> path;
     if (dist[size_t(t)] == INT32_MAX) return path;
     for (int i = t; i >= 0; i = par[size_t(i)]) path.push_back(i);

@@ -6,7 +6,7 @@ the project's git working copy:
   1. checks the bundle with the bridge rules (repo-relative paths, no binaries, no gameplay Lua outside ui/);
   2. refuses when the project has uncommitted changes;
   3. creates branch livepatch/<patch id> from HEAD and applies the diff (git apply --check first);
-  4. verifies every manifest file's sha256 and size;
+  4. verifies every staged Git blob's exact sha256 and size; permits only Git's LF-to-CRLF checkout representation;
   5. commits (reviewable branch; never pushes, never touches main);
   6. optionally runs the build/test command (--build-cmd, argv form, run in the project folder) and reports
      carried_over with a build id only when it exits 0; otherwise the patch stays applied.
@@ -61,31 +61,75 @@ def check_bundle(bundle):
     return files, diff
 
 
+def matches_manifest(entry, indexed, working):
+    """The manifest names committed bytes, not platform checkout line endings."""
+    if len(indexed) != entry["bytes"] or hashlib.sha256(indexed).hexdigest() != entry["sha256"]:
+        return False
+    if working is None:
+        return False
+    if working == indexed:
+        return True
+    # Allow exactly one conventional checkout transformation. Never normalize
+    # the manifest/index, strip whitespace, or accept arbitrary clean filters.
+    return (b"\r" not in indexed and b"\0" not in indexed
+            and working == indexed.replace(b"\n", b"\r\n"))
+
+
 def carry(project, patch_id, bundle, build_cmd=None, build_id=None, run=subprocess.run):
     if not hex_id(patch_id, 32):
         raise CarryError("patch id: 32 lowercase hex digits")
     project = pathlib.Path(project).resolve()
     files, diff = check_bundle(bundle)
-    git(project, "rev-parse", "--show-toplevel")   # a git working copy (paths apply relative to the project folder)
-    if git(project, "status", "--porcelain", "--", ".").stdout.strip():
-        raise CarryError("the project has uncommitted changes; commit or stash them first")
+    # Bundles name project-relative files, even when the project is nested
+    # inside a larger working tree. Do not rely on git apply's cwd/prefix
+    # handling, which differs between Git versions.
+    root = pathlib.Path(git(project, "rev-parse", "--show-toplevel").stdout.decode().strip()).resolve()
+    prefix = project.relative_to(root).as_posix()
+    prefix = "" if prefix == "." else prefix + "/"
+    expected = {prefix + f["path"] for f in files}
+    if len(expected) != len(files):
+        raise CarryError("duplicate manifest path")
+    # A Git commit consumes the whole index, not just the project folder.
+    if git(root, "status", "--porcelain", "--untracked-files=all").stdout.strip():
+        raise CarryError("the repository has uncommitted changes; commit or stash them first")
     branch = f"livepatch/{patch_id}"
-    if git(project, "rev-parse", "--verify", "--quiet", branch, check=False).returncode == 0:
+    if git(root, "rev-parse", "--verify", "--quiet", branch, check=False).returncode == 0:
         raise CarryError(f"branch {branch} already exists")
     apply_args = ["apply", "--whitespace=nowarn"]
-    r = git(project, *apply_args, "--check", "-", stdin=diff, check=False)
+    if prefix:
+        apply_args.append("--directory=" + prefix.rstrip("/"))
+    # Refuse extra/missing paths before any working tree or branch mutation.
+    stats = git(root, *apply_args, "--numstat", "-z", "-", stdin=diff).stdout
+    actual = []
+    for row in stats.split(b"\0"):
+        if not row:
+            continue
+        parts = row.split(b"\t", 2)
+        if len(parts) != 3 or not parts[2]:
+            raise CarryError("unsupported diff path record")
+        actual.append(parts[2].decode("utf-8"))
+    if len(actual) != len(expected) or set(actual) != expected:
+        raise CarryError("diff paths do not match the manifest")
+    r = git(root, *apply_args, "--index", "--check", "-", stdin=diff, check=False)
     if r.returncode != 0:
         raise CarryError("the diff does not apply to HEAD: " + r.stderr.decode(errors="replace").strip())
-    git(project, "checkout", "-q", "-b", branch)
-    git(project, *apply_args, "-", stdin=diff)
+    git(root, "checkout", "-q", "-b", branch)
+    git(root, *apply_args, "--index", "-", stdin=diff)
+    staged = git(root, "diff", "--cached", "--name-only", "--no-renames", "-z").stdout
+    if set(staged.decode("utf-8").split("\0")) - {""} != expected:
+        raise CarryError(f"staged paths differ from the manifest (branch {branch} left for review)")
     for f in files:
-        data = (project / f["path"]).read_bytes() if (project / f["path"]).is_file() else None
-        if data is None or len(data) != f["bytes"] or hashlib.sha256(data).hexdigest() != f["sha256"]:
+        path = project / f["path"]
+        data = path.read_bytes() if path.is_file() and not path.is_symlink() else None
+        indexed = git(root, "show", ":" + prefix + f["path"]).stdout
+        if not matches_manifest(f, indexed, data):
             raise CarryError(f"{f['path']}: result differs from the manifest (branch {branch} left for review)")
-    git(project, "add", "--", *[f["path"] for f in files])
-    git(project, "-c", "user.name=AIVERSE LivePatch", "-c", "user.email=livepatch@localhost", "commit", "-q",
+    # Git must also consider the working representation consistent with the index.
+    if git(root, "diff", "--quiet", "--", *sorted(expected), check=False).returncode != 0:
+        raise CarryError(f"working files differ from the index (branch {branch} left for review)")
+    git(root, "-c", "user.name=AIVERSE LivePatch", "-c", "user.email=livepatch@localhost", "commit", "-q",
         "-m", f"LivePatch carry-over {patch_id}\n\nAccepted live edit carried into the project (docs/livepatch.md).")
-    sha = git(project, "rev-parse", "HEAD").stdout.decode().strip()
+    sha = git(root, "rev-parse", "HEAD").stdout.decode().strip()
     result = {"patch_id": patch_id, "status": "applied", "commit_sha": sha, "build": "", "branch": branch}
     if build_cmd:
         argv = shlex.split(build_cmd) if isinstance(build_cmd, str) else list(build_cmd)

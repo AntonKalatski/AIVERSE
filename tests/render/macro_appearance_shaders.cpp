@@ -118,6 +118,12 @@ int main(){
     const std::string source=shaders::kModelFS,metal=shaders::kModelMSL;
     std::string fs=source,msl=metal;
     AIVERSE_TEST_CHECK(injectAppearanceShaders(fs,msl));
+    std::string glOnly=source;
+    AIVERSE_TEST_CHECK(injectAppearanceGlsl(glOnly)&&glOnly==fs);
+    AIVERSE_TEST_CHECK(!injectAppearanceGlsl(glOnly)&&glOnly==fs);
+    std::string noMetal="sentinel",glWithUnused=source;
+    AIVERSE_TEST_CHECK(injectAppearanceShaders(glWithUnused,noMetal,false));
+    AIVERSE_TEST_CHECK(glWithUnused==fs&&noMetal=="sentinel");
     AIVERSE_TEST_CHECK(fs.find("uniform U6 {")!=std::string::npos);
     AIVERSE_TEST_CHECK(msl.find("constant MacroAppearanceU& macroAppearance [[buffer(7)]]")!=std::string::npos);
     AIVERSE_TEST_CHECK(fs.find("base.rgb = macroRefineAlbedo(")<fs.find("base.rgb *= v_tint.rgb;"));
@@ -132,6 +138,22 @@ int main(){
         AIVERSE_TEST_CHECK(body->find("F=macroOpticsFresnel(F,macroOptics")!=std::string::npos);
         AIVERSE_TEST_CHECK(body->find("direct*=macroOpticsDiffuse(macroOptics,ndl,ndv)")!=std::string::npos);
         AIVERSE_TEST_CHECK(body->find("macroFacetPosDx,macroFacetPosDy,macroFacetUvDx,macroFacetUvDy")!=std::string::npos);
+    }
+    // The WebGL path must produce exactly the same GLSL as paired generation.
+    for(int mode=2;mode<=4;++mode){
+        std::string pairedG=source,pairedM=metal,onlyG=source,unusedM="untouched";
+        const bool paired=mode==2?injectAnalyticShaders(pairedG,pairedM):
+                          mode==3?injectHeightReliefShaders(pairedG,pairedM):
+                                  injectCompositeReliefShaders(pairedG,pairedM);
+        const bool single=mode==2?injectAnalyticShaders(onlyG,unusedM,false):
+                          mode==3?injectHeightReliefShaders(onlyG,unusedM,false):
+                                  injectCompositeReliefShaders(onlyG,unusedM,false);
+        AIVERSE_TEST_CHECK(paired&&single&&pairedG==onlyG&&unusedM=="untouched");
+        const auto once=onlyG;
+        AIVERSE_TEST_CHECK(!(mode==2?injectAnalyticGlsl(onlyG):
+                             mode==3?injectHeightReliefGlsl(onlyG):
+                                     injectCompositeReliefGlsl(onlyG)));
+        AIVERSE_TEST_CHECK(onlyG==once);
     }
     auto again=fs,againMetal=msl;
     AIVERSE_TEST_CHECK(!injectAppearanceShaders(again,againMetal)&&again==fs&&againMetal==msl);
@@ -161,6 +183,12 @@ int main(){
         if(!ok)std::fprintf(stderr,"%s\n",spv.error.c_str());
         AIVERSE_TEST_CHECK(ok);
 #endif
+    }
+    // Independent slab and sediment paths produce identical GLSL.
+    {
+        std::string g=source,m=metal,only=source;
+        AIVERSE_TEST_CHECK(injectSlabTransmissionShaders(g,m));
+        AIVERSE_TEST_CHECK(injectSlabTransmissionGlsl(only)&&only==g);
     }
     // Slab uses a separate U6 contract, never a depth-writing MACRO mode.
     for(int qLevel:{1,2}){
@@ -203,7 +231,10 @@ int main(){
                 auto untouchedVertex=vertex,untouchedFragment=fragment;
                 AIVERSE_TEST_CHECK(!injectTileModelShaders(untouchedVertex,untouchedFragment,invalid,pass,mode));
                 AIVERSE_TEST_CHECK(untouchedVertex==vertex&&untouchedFragment==fragment);
+                auto glVertex=vertex,glFragment=fragment;
                 AIVERSE_TEST_CHECK(injectTileModelShaders(vertex,fragment,mslBody,pass,mode));
+                AIVERSE_TEST_CHECK(injectTileModelGlsl(glVertex,glFragment,pass,mode));
+                AIVERSE_TEST_CHECK(glVertex==vertex&&glFragment==fragment);
                 AIVERSE_TEST_CHECK(vertex.find("gl_Position = u_viewProj * wp;")!=std::string::npos);
                 AIVERSE_TEST_CHECK(vertex.find("gl_Position.xy = gl_Position.xy * macroTileCrop.xy")!=std::string::npos);
                 AIVERSE_TEST_CHECK(mslBody.find("o.pos = f.viewProj * wp;")!=std::string::npos);

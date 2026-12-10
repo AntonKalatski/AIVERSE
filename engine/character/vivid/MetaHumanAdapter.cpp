@@ -2,6 +2,8 @@
 #include "engine/render/Animation.h"
 #include "Face.h"
 #include "HumanAppearance.h"
+#include "engine/spatial/CenterCellClusters.h"
+#include "engine/spatial/TriangleBvh.h"
 #include <algorithm>
 #include <cctype>
 #include <regex>
@@ -279,62 +281,6 @@ int bindMetaHumanGrooms(render::Model& m) {
     if(attached)m.finalize();
     return attached;
 }
-namespace {
-// Minimal any-hit triangle BVH (median split) for the visibility test of the body cull.
-struct GarmentBvh {
-    struct Tri{render::float3 a,e1,e2;};
-    struct Node{render::float3 lo,hi;std::uint32_t first=0,count=0,left=0;};
-    std::vector<Tri> tris;std::vector<Node> nodes;
-    static render::float3 mn(render::float3 a,render::float3 b){return {std::min(a.x,b.x),std::min(a.y,b.y),std::min(a.z,b.z)};}
-    static render::float3 mx(render::float3 a,render::float3 b){return {std::max(a.x,b.x),std::max(a.y,b.y),std::max(a.z,b.z)};}
-    void build(){
-        nodes.clear();if(tris.empty())return;
-        nodes.reserve(tris.size()*2/4+2);
-        std::vector<std::uint32_t> stack{0};nodes.push_back({});nodes[0].first=0;nodes[0].count=std::uint32_t(tris.size());
-        while(!stack.empty()){
-            const auto ni=stack.back();stack.pop_back();
-            Node n=nodes[ni];render::float3 lo{1e30f,1e30f,1e30f},hi{-1e30f,-1e30f,-1e30f},clo=lo,chi=hi;
-            for(std::uint32_t i=n.first;i<n.first+n.count;++i){const auto& t=tris[i];
-                for(auto q:{t.a,t.a+t.e1,t.a+t.e2}){lo=mn(lo,q);hi=mx(hi,q);}
-                const auto c=t.a+(t.e1+t.e2)*(1.f/3.f);clo=mn(clo,c);chi=mx(chi,c);}
-            n.lo=lo;n.hi=hi;
-            if(n.count>4){
-                const auto ext=chi-clo;const int axis=ext.x>ext.y&&ext.x>ext.z?0:ext.y>ext.z?1:2;
-                const auto key=[&](const Tri& t){const auto c=t.a+(t.e1+t.e2)*(1.f/3.f);return axis==0?c.x:axis==1?c.y:c.z;};
-                const auto mid=tris.begin()+n.first+n.count/2;
-                std::nth_element(tris.begin()+n.first,mid,tris.begin()+n.first+n.count,[&](const Tri& x,const Tri& y){return key(x)<key(y);});
-                const std::uint32_t l=std::uint32_t(nodes.size());
-                Node a2;a2.first=n.first;a2.count=n.count/2;Node b2;b2.first=n.first+n.count/2;b2.count=n.count-n.count/2;
-                nodes.push_back(a2);nodes.push_back(b2);n.left=l;n.count=0;
-                stack.push_back(l);stack.push_back(l+1);
-            }
-            nodes[ni]=n;
-        }
-    }
-    bool occluded(render::float3 o,render::float3 d,float tmax,float tmin=1e-4f) const {
-        if(nodes.empty())return false;
-        const render::float3 inv{1.f/(std::fabs(d.x)>1e-9f?d.x:1e-9f),1.f/(std::fabs(d.y)>1e-9f?d.y:1e-9f),1.f/(std::fabs(d.z)>1e-9f?d.z:1e-9f)};
-        std::uint32_t stack[64];int sp=0;stack[sp++]=0;
-        while(sp){
-            const Node& n=nodes[stack[--sp]];
-            float t0=0,t1=tmax;
-            const float lo[3]={n.lo.x,n.lo.y,n.lo.z},hi[3]={n.hi.x,n.hi.y,n.hi.z},oo[3]={o.x,o.y,o.z},ii[3]={inv.x,inv.y,inv.z};
-            bool miss=false;
-            for(int k=0;k<3&&!miss;++k){float a=(lo[k]-oo[k])*ii[k],b=(hi[k]-oo[k])*ii[k];if(a>b)std::swap(a,b);t0=std::max(t0,a);t1=std::min(t1,b);miss=t0>t1;}
-            if(miss)continue;
-            if(n.count==0){if(sp<62){stack[sp++]=n.left;stack[sp++]=n.left+1;}continue;}
-            for(std::uint32_t i=n.first;i<n.first+n.count;++i){
-                const auto& t=tris[i];const auto pv=render::cross(d,t.e2);const float det=render::dot(t.e1,pv);
-                if(std::fabs(det)<1e-12f)continue;const float id=1.f/det;const auto tv=o-t.a;
-                const float u=render::dot(tv,pv)*id;if(u<0||u>1)continue;
-                const auto qv=render::cross(tv,t.e1);const float v=render::dot(d,qv)*id;if(v<0||u+v>1)continue;
-                const float tt=render::dot(t.e2,qv)*id;if(tt>tmin&&tt<tmax)return true;
-            }
-        }
-        return false;
-    }
-};
-}
 int cullMetaHumanBodyUnderClothing(render::Model& m,float radius,float visibleFraction) {
     if(!(radius>0)||m.bindWorld.size()!=m.nodes.size())return 0;
     const auto skinMaterial=[&](int material,bool face){
@@ -374,9 +320,8 @@ int cullMetaHumanBodyUnderClothing(render::Model& m,float radius,float visibleFr
     };
     struct Point{render::float3 p,n;};
     std::vector<Point> points;
-    const float cell=radius;
-    std::map<std::tuple<int,int,int>,std::vector<std::uint32_t>> grid;
-    const auto key=[&](render::float3 p){return std::tuple<int,int,int>{int(std::floor(p.x/cell)),int(std::floor(p.y/cell)),int(std::floor(p.z/cell))};};
+    // SPATIUM point bucket grid, cell = query radius (3x3x3 neighbourhood).
+    spatial::CenterCellClusters<3,float> grid(radius);
     for(int g:garments) {
         const auto& node=m.nodes[std::size_t(g)];
         for(const auto& p:m.meshes[std::size_t(node.mesh)].primitives) {
@@ -385,13 +330,14 @@ int cullMetaHumanBodyUnderClothing(render::Model& m,float radius,float visibleFr
                 render::float3 n;const auto pos=skinned(g,p,k,&n);
                 const float ln=render::length(n);
                 if(!(ln>1e-6f))continue;
-                grid[key(pos)].push_back(std::uint32_t(points.size()));
+                if(!grid.insert({pos.x,pos.y,pos.z},{pos.x,pos.y,pos.z},points.size()))continue;
                 points.push_back({pos,n*(1.0f/ln)});
             }
         }
     }
     // Garment triangles (skinned bind pose) for the visibility test.
-    GarmentBvh bvh;
+    // SPATIUM float triangle BVH (any-hit).
+    std::vector<spatial::TriangleBvhTri> garmentTris,skinTris;
     for(int g:garments) {
         const auto& node=m.nodes[std::size_t(g)];
         for(const auto& p:m.meshes[std::size_t(node.mesh)].primitives) {
@@ -401,14 +347,14 @@ int cullMetaHumanBodyUnderClothing(render::Model& m,float radius,float visibleFr
             for(std::uint32_t t=0;t+2<p.indexCount;t+=3) {
                 const std::uint32_t a=m.indices[p.firstIndex+t]-p.firstVertex,b=m.indices[p.firstIndex+t+1]-p.firstVertex,c=m.indices[p.firstIndex+t+2]-p.firstVertex;
                 if(a>=p.vertexCount||b>=p.vertexCount||c>=p.vertexCount)continue;
-                bvh.tris.push_back({local[a],local[b]-local[a],local[c]-local[a]});
+                garmentTris.push_back({local[a],local[b]-local[a],local[c]-local[a],std::uint32_t(garmentTris.size())});
             }
         }
     }
-    bvh.build();
+    spatial::TriangleBvh bvh;
+    bvh.build(std::move(garmentTris));
     // The skin itself occludes too (a hood opening is not a view onto the shoulders: the head and neck
     // are in the way). Hits nearer than 1 cm are ignored (the skin's own curvature).
-    GarmentBvh skinBvh;
     for(const auto& part:bodies) {
         const auto& node=m.nodes[std::size_t(part.node)];
         for(const auto& p:m.meshes[std::size_t(node.mesh)].primitives) {
@@ -419,11 +365,12 @@ int cullMetaHumanBodyUnderClothing(render::Model& m,float radius,float visibleFr
             for(std::uint32_t t=0;t+2<p.indexCount;t+=3) {
                 const std::uint32_t a=m.indices[p.firstIndex+t]-p.firstVertex,b=m.indices[p.firstIndex+t+1]-p.firstVertex,c=m.indices[p.firstIndex+t+2]-p.firstVertex;
                 if(a>=p.vertexCount||b>=p.vertexCount||c>=p.vertexCount)continue;
-                skinBvh.tris.push_back({local[a],local[b]-local[a],local[c]-local[a]});
+                skinTris.push_back({local[a],local[b]-local[a],local[c]-local[a],std::uint32_t(skinTris.size())});
             }
         }
     }
-    skinBvh.build();
+    spatial::TriangleBvh skinBvh;
+    skinBvh.build(std::move(skinTris));
     // Enclosed: of a dense ray set over the skin's outward hemisphere, cosine-weighted (projected area,
     // as a viewer sees it), less than `visibleFraction` escapes the garments within 40 cm. An open
     // collar, a hood opening, sleeve or hem openings let much of it escape: that skin stays (it can be
@@ -446,27 +393,21 @@ int cullMetaHumanBodyUnderClothing(render::Model& m,float radius,float visibleFr
         for(const auto& d:dirs) {
             const float c=render::dot(d,n);
             if(c<=0)continue;   // into the body
-            if(!bvh.occluded(o,d,0.40f)&&!skinBvh.occluded(o,d,0.40f,0.01f)){escaped+=c;if(escaped>allowed)return false;}
+            if(!bvh.occluded(o,d,0.40f,1e-4f)&&!skinBvh.occluded(o,d,0.40f,0.01f)){escaped+=c;if(escaped>allowed)return false;}
         }
         return true;
     };
     const auto covered=[&](render::float3 p) {
-        const auto [cx,cy,cz]=key(p);
-        for(int dx=-1;dx<=1;++dx)for(int dy=-1;dy<=1;++dy)for(int dz=-1;dz<=1;++dz) {
-            const auto it=grid.find({cx+dx,cy+dy,cz+dz});
-            if(it==grid.end())continue;
-            for(auto i:it->second) {
-                const auto d=p-points[i].p;
-                if(render::dot(d,d)>radius*radius)continue;
-                const float along=render::dot(d,points[i].n);
-                if(along<0.002f)return true;                       // behind the garment surface
-                // Already poking out at bind (up to 1.5 cm in front) but right under this garment
-                // vertex (not beside a hem): it pokes through in motion too.
-                const auto side=d-points[i].n*along;
-                if(along<0.015f&&render::dot(side,side)<0.012f*0.012f)return true;
-            }
-        }
-        return false;
+        return grid.visitNeighborhood({p.x,p.y,p.z},[&](std::size_t i) {
+            const auto d=p-points[i].p;
+            if(render::dot(d,d)>radius*radius)return false;
+            const float along=render::dot(d,points[i].n);
+            if(along<0.002f)return true;                       // behind the garment surface
+            // Already poking out at bind (up to 1.5 cm in front) but right under this garment
+            // vertex (not beside a hem): it pokes through in motion too.
+            const auto side=d-points[i].n*along;
+            return along<0.015f&&render::dot(side,side)<0.012f*0.012f;
+        });
     };
     int hidden=0;
     for(const auto& part:bodies) {

@@ -56,3 +56,10 @@ Mac result of stage 2; device runs; evidence report; integration request.
   (the known main abort in `terrain_map_water_authored_level_is_atomic_and_clears_on_switch`, fixed on main by
   0978cac6f); both governor tests had passed earlier in the same run.
 - Then merged origin/main (with that fix) into the branch; a full `aiverse_tests` re-run on the merged tree is queued.
+
+## Merged-tree result (owner's Mac, tested HEAD 079d5e56f = branch + main with 0978cac6f)
+
+- `aiverse_tests lighting_quality_governor`: both governor tests `[ OK ]`, `35 checks, 0 failed`.
+- `aiverse_client` built.
+- `ctest -R ^aiverse_tests$`: `100% tests passed, 0 tests failed out of 1`. Job RESULT 0.
+- Still open (B): device fps runs listed above and in the initial handoff.

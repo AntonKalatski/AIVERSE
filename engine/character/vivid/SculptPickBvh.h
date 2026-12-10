@@ -3,6 +3,7 @@
 // world-space surface. The source render::Model and ECS are never modified.
 #pragma once
 #include "SkinnedWeightPick.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -118,39 +119,42 @@ public:
         std::iota(order.begin(),order.end(),0u);
         std::vector<Node> nodes;
         nodes.reserve(count/4+8);
-        const auto buildRange=[&](auto&& self,std::uint32_t first,
-                                  std::uint32_t n)->std::uint32_t {
-            const auto id=std::uint32_t(nodes.size());
-            nodes.emplace_back();
-            if(n<=8) {
+        // SPATIUM median-split hierarchy (topology only; bounds come from
+        // refit): <=8 triangles per leaf, longest centroid-extent axis,
+        // nth_element with triangle-index tie-break.
+        spatial::buildMedianSplitHierarchy(std::span<std::uint32_t>(order),
+            spatial::MedianPartition::NthElement,
+            [&](std::uint32_t,std::uint32_t,std::uint32_t) {
+                const auto id=std::uint32_t(nodes.size());
+                nodes.emplace_back();
+                return id;
+            },
+            [&](std::uint32_t id,std::uint32_t first,std::uint32_t n) {
+                if(n>8)return false;
                 nodes[id].begin=first;
                 nodes[id].count=n;
-                return id;
-            }
-            const float inf=std::numeric_limits<float>::max();
-            float3 lo{inf,inf,inf},hi{-inf,-inf,-inf};
-            for(std::size_t i=first;i<std::size_t(first)+n;++i) {
-                lo=min3(lo,centroids[order[i]]);
-                hi=max3(hi,centroids[order[i]]);
-            }
-            const auto extent=hi-lo;
-            const int axis=extent.x>=extent.y&&extent.x>=extent.z?0:
-                           extent.y>=extent.z?1:2;
-            const auto mid=first+n/2;
-            std::nth_element(order.begin()+first,order.begin()+mid,
-                             order.begin()+first+n,
-                [&](std::uint32_t a,std::uint32_t b) {
+                return true;
+            },
+            [&](std::uint32_t,std::uint32_t first,std::uint32_t n) {
+                const float inf=std::numeric_limits<float>::max();
+                float3 lo{inf,inf,inf},hi{-inf,-inf,-inf};
+                for(std::size_t i=first;i<std::size_t(first)+n;++i) {
+                    lo=min3(lo,centroids[order[i]]);
+                    hi=max3(hi,centroids[order[i]]);
+                }
+                const auto extent=hi-lo;
+                const int axis=extent.x>=extent.y&&extent.x>=extent.z?0:
+                               extent.y>=extent.z?1:2;
+                return [&centroids,axis](std::uint32_t a,std::uint32_t b) {
                     const float lhs=component(centroids[a],axis),
                                 rhs=component(centroids[b],axis);
                     return lhs!=rhs?lhs<rhs:a<b;
-                });
-            const auto left=self(self,first,mid-first);
-            const auto right=self(self,mid,first+n-mid);
-            nodes[id].left=left;
-            nodes[id].right=right;
-            return id;
-        };
-        (void)buildRange(buildRange,0u,std::uint32_t(count));
+                };
+            },
+            [&](std::uint32_t id,std::uint32_t left,std::uint32_t right) {
+                nodes[id].left=left;
+                nodes[id].right=right;
+            });
         triangles_.swap(triangles);
         order_.swap(order);
         nodes_.swap(nodes);

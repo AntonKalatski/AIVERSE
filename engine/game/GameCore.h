@@ -492,7 +492,7 @@ private:
     int* budgetCounter(Simulation& sim, const EffectCtx& ctx);
     bool routeFilterOk(Simulation& sim, uint8_t route, Entity unit, const EffectCtx& ctx);
     void onUnitReleased(Simulation& sim, Entity from, Entity unit);   // a garrison sent a unit out (onSpawn, hypnosis)
-    bool skillSend(Simulation& sim, Entity from, Entity to, uint8_t player, int n);   // teleport sends; true: handled
+    bool skillSend(Simulation& sim, Entity from, Entity to, uint8_t player);   // teleport sends; true: handled
     bool hypnoticSend(Simulation& sim, const Command& cmd);           // sends from a structure the player commands
     bool silencedFor(Simulation& sim, uint8_t player, int index) const;
     void endCaptureStatuses(Simulation& sim, Entity s);

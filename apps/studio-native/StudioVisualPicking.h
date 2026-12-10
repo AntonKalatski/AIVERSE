@@ -4,6 +4,7 @@
 // Unlike world AABBs, this never selects the empty corners of a rotated proxy.
 #pragma once
 #include "apps/studio-native/StudioDocumentVisuals.h"
+#include "engine/spatial/SpatialPredicates.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -53,27 +54,15 @@ inline float studioRayProxyBox(const StudioDocumentProxy& proxy,
         direction.y,
         sine*direction.x+cosine*direction.z
     };
-    const float starts[3]={localOrigin.x,localOrigin.y,localOrigin.z};
-    const float dirs[3]={localDirection.x,localDirection.y,localDirection.z};
-    const float half[3]={proxy.half.x,proxy.half.y,proxy.half.z};
-    float nearT=-std::numeric_limits<float>::infinity();
-    float farT=std::numeric_limits<float>::infinity();
-    for (int i=0;i<3;++i) {
-        if (!std::isfinite(starts[i]) || !std::isfinite(dirs[i]) ||
-            !std::isfinite(half[i]) || half[i]<=0)
-            return std::numeric_limits<float>::infinity();
-        if (std::abs(dirs[i])<1e-8f) {
-            if (starts[i]<-half[i] || starts[i]>half[i])
-                return std::numeric_limits<float>::infinity();
-            continue;
-        }
-        const float a=(-half[i]-starts[i])/dirs[i];
-        const float b=(half[i]-starts[i])/dirs[i];
-        nearT=std::max(nearT,std::min(a,b));
-        farT=std::min(farT,std::max(a,b));
-        if (nearT>farT) return std::numeric_limits<float>::infinity();
-    }
-    if (farT<0) return std::numeric_limits<float>::infinity();
+    const auto infinity=std::numeric_limits<float>::infinity();
+    const auto half=proxy.half;
+    if(!(half.x>0&&half.y>0&&half.z>0))return infinity;
+    float nearT=0,farT=0;
+    if(!aiverse::spatial::rayAabbPickInterval<aiverse::spatial::RaySlabArithmetic::Divide>(
+        std::array<float,3>{-half.x,-half.y,-half.z},std::array<float,3>{half.x,half.y,half.z},
+        std::array<float,3>{localOrigin.x,localOrigin.y,localOrigin.z},
+        std::array<float,3>{localDirection.x,localDirection.y,localDirection.z},
+        -infinity,infinity,1e-8f,nearT,farT)||farT<0)return infinity;
     return nearT>=0 ? nearT : farT; // inside: first visible exiting surface
 }
 

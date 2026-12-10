@@ -87,6 +87,12 @@ int aiverseMain(int argc,char** argv) {
             const auto start = Clock::now();
             const auto count = bench.rows.size();
             if(splash.active)splash.frame(d,bench,dt);else bench.draw(d);
+            // Renderer-owned targets (water reflection pairs, resized light / shadow maps) and programs retire
+            // after real GPU completion. Collect them at the frame boundary like the client, Studio and editor
+            // hosts; without it the queue only grows and Renderer3DReflect refuses the NEREID dual reflection
+            // while more than two pairs are pending (Metal strict dual run: every up-transition frame fell back).
+            if(bench.renderer.pendingProgramRetirements()!=0)(void)bench.renderer.collectRetiredPrograms();
+            if(bench.renderer.pendingTargetRetirements()!=0)(void)bench.renderer.collectRetiredTargets();
             if (bench.rows.size() > count) {
                 if (previous != Clock::time_point{}) {
                     const double ms = std::chrono::duration<double,std::milli>(start-previous).count();

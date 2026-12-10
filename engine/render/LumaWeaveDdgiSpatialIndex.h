@@ -1,5 +1,6 @@
 #pragma once
 #include "LumaWeaveDdgiSpatialMaterials.h"
+#include "engine/spatial/FloatCellRange.h"
 namespace aiverse::render::hybrid {
 struct alignas(16) DdgiSpatialCell {int32_t x{},y{},z{};uint32_t first{},count{},reserved[3]{};};
 static_assert(sizeof(DdgiSpatialCell)==32);
@@ -21,13 +22,11 @@ struct DdgiSpatialIndex {
   for(size_t i=0;i<surfaces.size();++i){
    auto& s=surfaces[i];double r=s.positionRadius[3];
    if(!std::isfinite(r)||r<=0)return false;
-   int32_t lo[3],hi[3];uint64_t span=1;
-   for(int a=0;a<3;++a){
-    double l=std::floor((double(s.positionRadius[a])-r)/size),h=std::floor((double(s.positionRadius[a])+r)/size);
-    if(!std::isfinite(l)||!std::isfinite(h)||l< -1048576||h>1048576||h-l>63)return false;
-    lo[a]=int32_t(l);hi[a]=int32_t(h);span*=uint64_t(h-l+1);
-   }
-   if(span>limit-refs||span>UINT32_MAX-refs)return false;
+   std::array<double,3> lower{},upper{};
+   for(int a=0;a<3;++a){lower[a]=double(s.positionRadius[a])-r;upper[a]=double(s.positionRadius[a])+r;}
+   std::array<int32_t,3> lo{},hi{};
+   if(!spatial::boundedFloatCellRange(lower,upper,double(size),-1048576,1048576,64,
+       std::min(limit-refs,uint64_t(UINT32_MAX)-refs),lo,hi))return false;
    for(int32_t z=lo[2];z<=hi[2];++z)for(int32_t y=lo[1];y<=hi[1];++y)for(int32_t x=lo[0];x<=hi[0];++x){
     uint32_t slot=ddgiCellHash(x,y,z)&(slots-1);bool found=false;
     for(uint32_t k=0;k<32;++k,slot=(slot+1)&(slots-1)){

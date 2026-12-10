@@ -1,11 +1,13 @@
 #pragma once
+#include "WebShaderSource.h"
 #include "MacroAnalytic.h"
 #include "MacroCrystalShaders.h"
 #include "MacroAppearanceShaders.h"
 #include "SurfaceGBuffer.h"
 
 namespace aiverse::render::macro {
-inline const std::string kAnalyticGlsl=std::string(R"GLSL(
+AIVERSE_WEB_CONSTEXPR_SHADER_SOURCE(kAnalyticGlslPrefix,
+    R"GLSL(
 struct MacroRayHit {
     vec3 position;
     vec3 normal, supportTangent;
@@ -82,7 +84,9 @@ vec3 macroFacetNormal(uint plane){
     if(plane==3u)return vec3(0.0,-0.8,0.6);
     return vec3(0.0,0.0,1.0);
 }
-)GLSL")+kCrystalGlsl+R"GLSL(
+)GLSL");
+AIVERSE_WEB_CONSTEXPR_SHADER_SOURCE(kAnalyticGlslCrystal,
+    R"GLSL(
 bool macroCrystalHit(uint grainLayout,vec3 q,vec3 d,float minRay,float maxRay,uint seed,ivec2 cell,bool last,out MacroCrystalInterval best){
     return macroCrystalShapeHit(grainLayout,q,d,minRay,maxRay,
         0.82+0.10*macroRandom(seed,cell,12u),0.24+0.12*macroRandom(seed,cell,13u),last,best);
@@ -301,7 +305,9 @@ float macroMicroSunVisibility(vec2 frac,ivec2 origin,vec3 dir,float rayCells,
     }
     return 1.0-strength*angle*occlusion;
 }
-)GLSL" R"GLSL(MacroRayHit macroTraceGrains(vec3 position,vec3 normal,vec2 uv,
+)GLSL");
+AIVERSE_WEB_CONSTEXPR_ANCHORED_SHADER_SOURCE(kAnalyticGlslTrace, "// Rotate the existing normal-map result from the source normal's frame",
+    R"GLSL(MacroRayHit macroTraceGrains(vec3 position,vec3 normal,vec2 uv,
     vec3 dx,vec3 dy,vec2 ux,vec2 uy,vec3 eye,bool front,
     float baseDepth,mat4 viewProj,vec4 metric,uvec4 keys,vec4 grain,
     vec4 shape,vec4 view,vec3 sunDirection,float shadowStrength,highp sampler2D supportTex,vec2 normalOptions
@@ -570,7 +576,13 @@ vec3 macroGrainAlbedo(vec3 base,MacroRayHit hit,vec2 du,vec2 dv,
     vec3 grainTint=base+min(base,vec3(1.0)-base)*tint*detail.x;
     return mix(chart,mix(grainField,grainTint,pigment.y),pigment.x*hit.visibility);
 }
-)GLSL";
+)GLSL");
+inline const std::string kAnalyticGlsl=std::string(kAnalyticGlslPrefix)+kCrystalGlsl+
+    kAnalyticGlslCrystal+kAnalyticGlslTrace;
+// WebGL has no Metal backend; keep the source interface without its payload.
+#if defined(__EMSCRIPTEN__)
+inline const std::string kAnalyticMsl;
+#else
 inline const std::string kAnalyticMsl=std::string(R"MSL(
 struct MacroRayHit {
     float3 position;
@@ -1137,6 +1149,7 @@ float3 macroGrainAlbedo(float3 base,MacroRayHit hit,float2 du,float2 dv,
     return mix(chart,mix(grainField,grainTint,pigment.y),pigment.x*hit.visibility);
 }
 )MSL";
+#endif
 
 inline void replaceAnalyticTail(std::string& text,size_t from,std::string_view old,
                                 std::string_view next) {
@@ -1191,25 +1204,31 @@ inline bool analyticMslDepthOutput(std::string& m) {
     return true;
 }
 
-inline bool injectAnalyticShaders(std::string& fs,std::string& msl) {
-    if(fs.find("macroTraceGrains")!=std::string::npos||msl.find("macroTraceGrains")!=std::string::npos)return false;
-    std::string g=fs,m=msl;
-    if(!injectAppearanceShaders(g,m))return false;
+inline bool injectAnalyticShaders(std::string& fs,std::string& msl,bool buildMsl) {
+#if defined(__EMSCRIPTEN__)
+    if(buildMsl)return false; // Unsupported backend; do not mutate sources.
+#endif
+    if(fs.find("macroTraceGrains")!=std::string::npos||(buildMsl && msl.find("macroTraceGrains")!=std::string::npos))return false;
+    std::string g=fs,m;
+    if(buildMsl)m=msl;
+    if(!injectAppearanceShaders(g,m,buildMsl))return false;
     if(!replaceAppearanceAnchor(g,"uvec4 macro_keys; };",
            "uvec4 macro_keys; vec4 macro_grain; vec4 macro_shape; vec4 macro_view; vec4 macro_pigment; };")||
-       !replaceAppearanceAnchor(m,"uint4 keys; };",
-           "uint4 keys; float4 grain,shape,view,pigment; };")||
+       (buildMsl && !replaceAppearanceAnchor(m,"uint4 keys; };",
+           "uint4 keys; float4 grain,shape,view,pigment; };"))||
        !replaceAppearanceAnchor(g,"void main() {",std::string(kAnalyticGlsl)+"\nvoid main() {\n    gl_FragDepth = gl_FragCoord.z;")||
-       !replaceAppearanceAnchor(m,"fragment float4 fs_main(",std::string(kAnalyticMsl)+"\nfragment float4 fs_main("))return false;
+       (buildMsl && !replaceAppearanceAnchor(m,"fragment float4 fs_main(",std::string(kAnalyticMsl)+"\nfragment float4 fs_main(")))return false;
     // Evaluate source derivatives BEFORE substituting the hit UV/position.
     constexpr std::string_view ga="    vec2 opticalUv = v_uv;";
     constexpr std::string_view ma="    float2 opticalUv = in.uv;";
-    const auto gp=g.find(ga),mp=m.find(ma);
-    if(gp==std::string::npos||mp==std::string::npos)return false;
+    const auto gp=g.find(ga),mp=buildMsl?m.find(ma):std::string::npos;
+    if(gp==std::string::npos||(buildMsl&&mp==std::string::npos))return false;
     replaceAnalyticTail(g,gp,"v_wpos","macroHit.position");
     replaceAnalyticTail(g,gp,"v_uv","macroHit.uv");
-    replaceAnalyticTail(m,mp,"in.wpos","macroHit.position");
-    replaceAnalyticTail(m,mp,"in.uv","macroHit.uv");
+    if(buildMsl){
+        replaceAnalyticTail(m,mp,"in.wpos","macroHit.position");
+        replaceAnalyticTail(m,mp,"in.uv","macroHit.uv");
+    }
     g.insert(gp,R"GLSL(    vec2 macroUvDx=dFdx(v_uv),macroUvDy=dFdy(v_uv);
     MacroRayHit macroHit = macroTraceGrains(v_wpos,normalize(v_nrm),v_uv,
         dFdx(v_wpos),dFdy(v_wpos),macroUvDx,macroUvDy,u_camPos.xyz,gl_FrontFacing,
@@ -1226,7 +1245,7 @@ inline bool injectAnalyticShaders(std::string& fs,std::string& msl) {
         macroColorStretch=max(macroStretch,mix(1.0,min(16384.0,1.5*macro_grain.z/max(macroChartFp,1e-12)),macroHit.visibility));
     vec2 macroColorDx=macroUvDx*macroColorStretch,macroColorDy=macroUvDy*macroColorStretch;
 )GLSL");
-    m.insert(mp,R"MSL(    float2 macroUvDx=dfdx(in.uv),macroUvDy=dfdy(in.uv);
+    if(buildMsl)m.insert(mp,R"MSL(    float2 macroUvDx=dfdx(in.uv),macroUvDy=dfdy(in.uv);
     MacroRayHit macroHit = macroTraceGrains(in.wpos,normalize(in.nrm),in.uv,
         dfdx(in.wpos),dfdy(in.wpos),macroUvDx,macroUvDy,f.camPos.xyz,frontFacing,
         in.pos.z,f.viewProj,macroAppearance.metric,macroAppearance.keys,
@@ -1245,9 +1264,9 @@ inline bool injectAnalyticShaders(std::string& fs,std::string& msl) {
     if(!replaceAppearanceAnchor(g,
         "base.rgb = macroRefineAlbedo(base.rgb,macroHit.uv,dFdx(macroHit.uv),dFdy(macroHit.uv),macro_metric,macro_detail,macro_keys);",
         "base.rgb = macroGrainAlbedo(base.rgb,macroHit,macroMapDx,macroMapDy,macro_metric,macro_detail,macro_keys,macro_pigment);")||
-       !replaceAppearanceAnchor(m,
+       (buildMsl && !replaceAppearanceAnchor(m,
         "base.rgb = macroRefineAlbedo(base.rgb,macroHit.uv,dfdx(macroHit.uv),dfdy(macroHit.uv),macroAppearance.metric,macroAppearance.detail,macroAppearance.keys);",
-        "base.rgb = macroGrainAlbedo(base.rgb,macroHit,macroMapDx,macroMapDy,macroAppearance.metric,macroAppearance.detail,macroAppearance.keys,macroAppearance.pigment);"))return false;
+        "base.rgb = macroGrainAlbedo(base.rgb,macroHit,macroMapDx,macroMapDy,macroAppearance.metric,macroAppearance.detail,macroAppearance.keys,macroAppearance.pigment);")))return false;
     // The thin-sheet subsurface permutation is injected before MACRO.
     // Its extra ORM/thickness lookup shares tex2/4 with the PBR lookups.
     // Rewrite that exact additional anchor first; then the ordinary
@@ -1256,56 +1275,64 @@ inline bool injectAnalyticShaders(std::string& fs,std::string& msl) {
     constexpr std::string_view sssG="vec4 sssT = m_sss4.y > 1.5 ? texture(tex2, macroHit.uv) : texture(tex4, macroHit.uv);";
     constexpr std::string_view sssM="float4 sssT = m.sss4.y > 1.5f ? tex2.sample(s2, macroHit.uv) : tex4.sample(s4, macroHit.uv);";
     const bool hasSssG=g.find("AiverseSss sss =")!=std::string::npos;
-    const bool hasSssM=m.find("AiverseSss sss =")!=std::string::npos;
-    if(hasSssG!=hasSssM)return false;
+    const bool hasSssM=buildMsl&&m.find("AiverseSss sss =")!=std::string::npos;
+    if(buildMsl&&hasSssG!=hasSssM)return false;
     if(hasSssG&&(
         !replaceAppearanceAnchor(g,sssG,"vec4 sssT = m_sss4.y > 1.5 ? textureGrad(tex2, macroHit.uv, macroMapDx, macroMapDy) : textureGrad(tex4, macroHit.uv, macroMapDx, macroMapDy);")||
-        !replaceAppearanceAnchor(m,sssM,"float4 sssT = m.sss4.y > 1.5f ? tex2.sample(s2, macroHit.uv, gradient2d(macroMapDx, macroMapDy)) : tex4.sample(s4, macroHit.uv, gradient2d(macroMapDx, macroMapDy));")))return false;
+        (buildMsl && !replaceAppearanceAnchor(m,sssM,"float4 sssT = m.sss4.y > 1.5f ? tex2.sample(s2, macroHit.uv, gradient2d(macroMapDx, macroMapDy)) : tex4.sample(s4, macroHit.uv, gradient2d(macroMapDx, macroMapDy));"))))return false;
     // Never use differences between adjacent grains as texture gradients.
     // Preserve the base chart derivatives, widened by the analytical hit
     // footprint, for every existing PBR material lookup. Atomic injection:
     // if the renderer changes an anchor, keep the original fallback route.
     if(!replaceAppearanceAnchor(g,"macroOpticsField(macroHit.uv,macroFacetUvDx,macroFacetUvDy,",
            "macroOpticsField(macroHit.uv,macroMapDx,macroMapDy,")||
-       !replaceAppearanceAnchor(m,"macroOpticsField(macroHit.uv,macroFacetUvDx,macroFacetUvDy,",
-           "macroOpticsField(macroHit.uv,macroMapDx,macroMapDy,")||
+       (buildMsl && !replaceAppearanceAnchor(m,"macroOpticsField(macroHit.uv,macroFacetUvDx,macroFacetUvDy,",
+           "macroOpticsField(macroHit.uv,macroMapDx,macroMapDy,"))||
        !replaceAppearanceAnchor(g,"macroMicrofacetField(macroHit.uv,macroFacetUvDx,macroFacetUvDy,",
            "macroMicrofacetField(macroHit.uv,macroMapDx,macroMapDy,")||
-       !replaceAppearanceAnchor(m,"macroMicrofacetField(macroHit.uv,macroFacetUvDx,macroFacetUvDy,",
-           "macroMicrofacetField(macroHit.uv,macroMapDx,macroMapDy,")||
+       (buildMsl && !replaceAppearanceAnchor(m,"macroMicrofacetField(macroHit.uv,macroFacetUvDx,macroFacetUvDy,",
+           "macroMicrofacetField(macroHit.uv,macroMapDx,macroMapDy,"))||
        !replaceAppearanceAnchor(g,"dFdx(macroHit.uv), dy = dFdy(macroHit.uv)","macroMapDx, dy = macroMapDy")||
-       !replaceAppearanceAnchor(m,"dfdx(macroHit.uv), dy = dfdy(macroHit.uv)","macroMapDx, dy = macroMapDy")||
+       (buildMsl && !replaceAppearanceAnchor(m,"dfdx(macroHit.uv), dy = dfdy(macroHit.uv)","macroMapDx, dy = macroMapDy"))||
        !replaceAppearanceAnchor(g,"texture(tex1, opticalUv)","textureGrad(tex1, opticalUv, macroColorDx, macroColorDy)")||
-       !replaceAppearanceAnchor(m,"tex1.sample(s1, opticalUv)","tex1.sample(s1, opticalUv, gradient2d(macroColorDx,macroColorDy))")||
+       (buildMsl && !replaceAppearanceAnchor(m,"tex1.sample(s1, opticalUv)","tex1.sample(s1, opticalUv, gradient2d(macroColorDx,macroColorDy))"))||
        !replaceAppearanceAnchor(g,"texture(tex2, macroHit.uv)","textureGrad(tex2, macroHit.uv, macroMapDx, macroMapDy)")||
-       !replaceAppearanceAnchor(m,"tex2.sample(s2, macroHit.uv)","tex2.sample(s2, macroHit.uv, gradient2d(macroMapDx,macroMapDy))")||
+       (buildMsl && !replaceAppearanceAnchor(m,"tex2.sample(s2, macroHit.uv)","tex2.sample(s2, macroHit.uv, gradient2d(macroMapDx,macroMapDy))"))||
        !replaceAppearanceAnchor(g,"texture(tex5,macroHit.uv)","textureGrad(tex5,macroHit.uv,macroMapDx,macroMapDy)")||
-       !replaceAppearanceAnchor(m,"tex5.sample(s5,macroHit.uv)","tex5.sample(s5,macroHit.uv,gradient2d(macroMapDx,macroMapDy))")||
+       (buildMsl && !replaceAppearanceAnchor(m,"tex5.sample(s5,macroHit.uv)","tex5.sample(s5,macroHit.uv,gradient2d(macroMapDx,macroMapDy))"))||
        !replaceAppearanceAnchor(g,"texture(tex4, macroHit.uv)","textureGrad(tex4, macroHit.uv, macroMapDx, macroMapDy)")||
-       !replaceAppearanceAnchor(m,"tex4.sample(s4, macroHit.uv)","tex4.sample(s4, macroHit.uv, gradient2d(macroMapDx,macroMapDy))")||
+       (buildMsl && !replaceAppearanceAnchor(m,"tex4.sample(s4, macroHit.uv)","tex4.sample(s4, macroHit.uv, gradient2d(macroMapDx,macroMapDy))"))||
        !replaceAppearanceAnchor(g,"texture(tex6, macroHit.uv)","textureGrad(tex6, macroHit.uv, macroMapDx, macroMapDy)")||
-       !replaceAppearanceAnchor(m,"tex6.sample(s6, macroHit.uv)","tex6.sample(s6, macroHit.uv, gradient2d(macroMapDx,macroMapDy))"))return false;
+       (buildMsl && !replaceAppearanceAnchor(m,"tex6.sample(s6, macroHit.uv)","tex6.sample(s6, macroHit.uv, gradient2d(macroMapDx,macroMapDy))")))return false;
     // The high-frequency hit positions are discontinuous across pixels.
     // Use the stable receiver plane for resolved granular and continuous
     // relief, including the substrate between grains. Keep the actual hit depth.
     if(!replaceAppearanceAnchor(g,"shadowCascadeAt(macroHit.position, shadowNormal, m_emissive.w, false, thin > 0.0)",
         "shadowCascadeAt(macroHit.position, shadowNormal, m_emissive.w, true, thin > 0.0)")||
-       !replaceAppearanceAnchor(m,"shadowCascadeAt(f, macroHit.position, shadowNormal, in.pos.xy, tex0, s0, m.emissive.w, tex24, false, thin > 0.0f)",
-        "shadowCascadeAt(f, macroHit.position, shadowNormal, in.pos.xy, tex0, s0, m.emissive.w, tex24, true, thin > 0.0f)"))return false;
+       (buildMsl && !replaceAppearanceAnchor(m,"shadowCascadeAt(f, macroHit.position, shadowNormal, in.pos.xy, tex0, s0, m.emissive.w, tex24, false, thin > 0.0f)",
+        "shadowCascadeAt(f, macroHit.position, shadowNormal, in.pos.xy, tex0, s0, m.emissive.w, tex24, true, thin > 0.0f)")))return false;
     // The original normal-map evaluation remains intact. Move it onto the
     // analytic normal only for front faces; base misses are identity.
     if(!replaceAppearanceAnchor(g,"    float metallic = PALETTE_PBR.x, rough = PALETTE_PBR.y, ao = 1.0;",
         "    if(macroHit.hit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,v_tan,macroHit.supportTangent),macroHit.normal);\n    if((macro_keys.w&255u)==10u && macroHit.grainHit) n=normalize(mix(n,macroHit.normal,macroHit.visibility));\n    float metallic = PALETTE_PBR.x, rough = PALETTE_PBR.y, ao = 1.0;")||
-       !replaceAppearanceAnchor(m,"    float metallic = m.pbr.x, rough = m.pbr.y, ao = 1.0;",
-        "    if(macroHit.hit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,in.tan,macroHit.supportTangent),macroHit.normal);\n    if((macroAppearance.keys.w&255u)==10u && macroHit.grainHit) n=normalize(mix(n,macroHit.normal,macroHit.visibility));\n    float metallic = m.pbr.x, rough = m.pbr.y, ao = 1.0;")||
+       (buildMsl && !replaceAppearanceAnchor(m,"    float metallic = m.pbr.x, rough = m.pbr.y, ao = 1.0;",
+        "    if(macroHit.hit) n=macroRotateNormal(n,macroSiteShadingNormal(shadowNormal,in.tan,macroHit.supportTangent),macroHit.normal);\n    if((macroAppearance.keys.w&255u)==10u && macroHit.grainHit) n=normalize(mix(n,macroHit.normal,macroHit.visibility));\n    float metallic = m.pbr.x, rough = m.pbr.y, ao = 1.0;"))||
        // Modulate direct-sun visibility after baked shadow selection.
        // Subtractive lightmaps already bake the direct light.
        !replaceAppearanceAnchor(g,"    vec3 diff = base.rgb * (1.0 - metallic);",
            "    if(giMode!=3 && macroHit.sunVisibility<1.0) sh *= macroHit.sunVisibility;\n    vec3 diff = base.rgb * (1.0 - metallic);")||
-       !replaceAppearanceAnchor(m,"    float3 diff = base.rgb * (1.0 - metallic);",
-           "    if(giMode!=3 && macroHit.sunVisibility<1.0f) sh *= macroHit.sunVisibility;\n    float3 diff = base.rgb * (1.0 - metallic);")||
-       !analyticMslDepthOutput(m))return false;
-    fs.swap(g);msl.swap(m);return true;
+       (buildMsl && !replaceAppearanceAnchor(m,"    float3 diff = base.rgb * (1.0 - metallic);",
+           "    if(giMode!=3 && macroHit.sunVisibility<1.0f) sh *= macroHit.sunVisibility;\n    float3 diff = base.rgb * (1.0 - metallic);"))||
+       (buildMsl && !analyticMslDepthOutput(m)))return false;
+    fs.swap(g);if(buildMsl)msl.swap(m);return true;
+}
+
+inline bool injectAnalyticShaders(std::string& fs,std::string& msl) {
+    return injectAnalyticShaders(fs,msl,true);
+}
+inline bool injectAnalyticGlsl(std::string& fs) {
+    std::string unused;
+    return injectAnalyticShaders(fs,unused,false);
 }
 
 } // namespace aiverse::render::macro

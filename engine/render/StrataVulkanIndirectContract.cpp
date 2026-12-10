@@ -11,7 +11,7 @@ bool fail(std::string* error,const char* message) {
     return false;
 }
 }
-bool prepareVulkanIndirectPrimitiveContract(
+static bool prepareRigidIndirectPrimitiveContract(
         gfx::Device& device,const Model& source,const ModelAsset& staged,
         const GpuMetadataScene::IndexBinding& binding,
         uint32_t primitiveOrdinal,const GpuPassConfig& view,
@@ -19,8 +19,7 @@ bool prepareVulkanIndirectPrimitiveContract(
         VulkanIndirectContract& out,GpuPassConfig& guardedView,
         std::string* error) {
     if(error)error->clear();
-    if(device.info().backend!=gfx::Backend::Vulkan ||
-       !device.supportsCompute() || !device.supportsMultiDrawIndirect() ||
+    if(!device.supportsCompute() ||
        !device.gpuHealthy() || !device.frameSerial() ||
        hasShadowOrReflection || !binding.valid() ||
        staged.primitives.empty() || staged.primitives.size()>16 ||
@@ -123,6 +122,34 @@ bool prepareVulkanIndirectPrimitiveContract(
     return true;
 }
 
+bool prepareVulkanIndirectPrimitiveContract(
+        gfx::Device& device,const Model& source,const ModelAsset& staged,
+        const GpuMetadataScene::IndexBinding& binding,uint32_t primitiveOrdinal,
+        const GpuPassConfig& view,bool hasShadowOrReflection,
+        VulkanIndirectContract& out,GpuPassConfig& guardedView,std::string* error){
+    if(device.info().backend!=gfx::Backend::Vulkan||!device.supportsMultiDrawIndirect())
+        return fail(error,"Vulkan indirect backend unavailable");
+    return prepareRigidIndirectPrimitiveContract(device,source,staged,binding,primitiveOrdinal,
+        view,hasShadowOrReflection,out,guardedView,error);
+}
+
+// Metal command-byte diagnostic uses the same pooled geometry/material
+// preflight, but does not imply ICB support or permission to draw.
+bool prepareMetalIcbProbeContract(gfx::Device& device,const Model& source,
+        const ModelAsset& staged,const GpuMetadataScene::IndexBinding& binding,
+        const GpuPassConfig& view,VulkanIndirectContract& out,
+        GpuPassConfig& guardedView,std::string* error){
+    if(device.info().backend!=gfx::Backend::Metal||staged.primitives.size()!=1||
+       source.meshes.size()!=1||source.meshes[0].primitives.size()!=1||
+       view.maxOutputClusters>256||view.hysteresisFraction!=0.f||
+       !view.frustumCull||view.gpuFallbackEnabled||view.maxRasterIndexCount)
+        return fail(error,"Metal ICB probe requires a stateless single-primitive source");
+    VulkanIndirectContract candidate;GpuPassConfig guarded{};
+    if(!prepareRigidIndirectPrimitiveContract(device,source,staged,binding,0,view,false,
+        candidate,guarded,error)||guarded.maxRasterIndexCount)return false;
+    out=candidate;guardedView=guarded;return true;
+}
+
 // Backwards-compatible Stage16.3 single-primitive contract. A later stage
 // may widen it, but existing tests and native callers retain strict rules.
 bool prepareVulkanIndirectContract(
@@ -148,6 +175,8 @@ bool validateVulkanIndirectSubmission(
     if(device.info().backend!=gfx::Backend::Vulkan ||
        !device.supportsCompute() || !device.gpuHealthy() ||
        !device.frameSerial() || !submission.gpuIndirectPrepared() ||
+       submission.spatialPrefilterApplied ||
+       submission.spatialMaintenance!=spatial::MortonSnapshotRoute::Refused ||
        submission.frameSerial!=device.frameSerial() ||
        submission.frameSerial!=prepared.expectedFrameSerial ||
        submission.submittedInstances!=1 ||

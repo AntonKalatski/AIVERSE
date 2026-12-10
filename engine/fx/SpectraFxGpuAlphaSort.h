@@ -17,6 +17,9 @@
 
 namespace aiverse::fx {
 
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kSpectraFxAlphaSortMetal = "";
+#else
 inline constexpr const char* kSpectraFxAlphaSortMetal=R"MSL(
 #include <metal_stdlib>
 using namespace metal;
@@ -75,6 +78,7 @@ kernel void cs_main(
     }
 }
 )MSL";
+#endif
 
 class SpectraFxGpuAlphaSort {
 public:

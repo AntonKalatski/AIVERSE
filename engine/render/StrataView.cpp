@@ -1,5 +1,6 @@
 #include "StrataView.h"
 #include "Geometry.h"
+#include "engine/spatial/HomogeneousClip.h"
 
 #include <cmath>
 #include <limits>
@@ -28,16 +29,9 @@ float3 high(const ClusterBounds& b) {
 
 // True when all 8 corners lie outside the same clip plane.
 bool outsideFrustum(const mat4& clip, float3 mn, float3 mx, bool zeroToOne) {
-    int out[6] = {};
-    for (int c = 0; c < 8; ++c) {
-        const float4 p = clip * float4{c & 1 ? mx.x : mn.x, c & 2 ? mx.y : mn.y, c & 4 ? mx.z : mn.z, 1};
-        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) || !std::isfinite(p.w)) return false;
-        out[0] += p.x < -p.w; out[1] += p.x > p.w;
-        out[2] += p.y < -p.w; out[3] += p.y > p.w;
-        out[4] += p.z < (zeroToOne ? 0.f : -p.w); out[5] += p.z > p.w;
-    }
-    for (int k = 0; k < 6; ++k) if (out[k] == 8) return true;
-    return false;
+    return spatial::homogeneousBoxOutside([&](unsigned c){
+        return clip*float4{c&1?mx.x:mn.x,c&2?mx.y:mn.y,c&4?mx.z:mn.z,1};
+    },zeroToOne?spatial::ClipDepth::ZeroToOne:spatial::ClipDepth::MinusOneToOne);
 }
 } // namespace
 

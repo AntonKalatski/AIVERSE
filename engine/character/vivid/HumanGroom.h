@@ -5,6 +5,7 @@
 #include "HumanDNA.h"
 #include "HumanMaterials.h"
 #include "engine/render/Model.h"
+#include "engine/spatial/SortedCellEntries.h"
 #include <cstdint>
 #include <memory>
 #include <utility>
@@ -51,18 +52,9 @@ struct GroomParticleWorkspace {
         std::uint32_t guide=0,segment=0;
         render::float3 point{};
     };
-    struct Entry {
-        Cell cell{};
-        std::size_t particle=0;
-        bool operator<(const Entry& rhs) const noexcept {
-            if(cell<rhs.cell)return true;
-            if(rhs.cell<cell)return false;
-            return particle<rhs.particle;
-        }
-    };
     std::vector<Particle> particles;
     std::vector<Cell> cells;
-    std::vector<Entry> entries;
+    spatial::SortedCellEntries<3,std::size_t> entries;   // SPATIUM (cell, particle) list
     std::vector<render::float3> corrections;
     std::vector<std::uint16_t> counts;
     void reset() noexcept {
@@ -79,22 +71,13 @@ struct GroomSegmentWorkspace {
             return z<b.z;
         }
     };
-    struct Entry {
-        Cell cell{};
-        std::size_t segment=0;
-        bool operator<(const Entry& b)const noexcept {
-            if(cell<b.cell)return true;
-            if(b.cell<cell)return false;
-            return segment<b.segment;
-        }
-    };
     // Reusable owner-local segment snapshot, avoiding per-substep allocation.
     struct Segment {
         std::size_t guide=0, first=0;
         render::float3 a{}, b{};
     };
     std::vector<Segment> segments;
-    std::vector<Entry> cells;
+    spatial::SortedCellEntries<3,std::size_t> cells;   // SPATIUM (cell, segment) list
     std::vector<std::pair<std::size_t,std::size_t>> pairs;
     std::vector<std::size_t> offsets;
     std::vector<render::float3> displacements;

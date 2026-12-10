@@ -1,4 +1,7 @@
 #include "UiLinear.h"
+#if !defined(NDEBUG)
+#include "engine/markup/MarkupUiAlphaReadback.h"
+#endif
 
 namespace aiverse::ui {
 
@@ -142,6 +145,13 @@ bool UiLinearComposite::beginLayer(int w, int h) {
     dev_->beginPass(p);
     return true;
 }
+
+#if !defined(NDEBUG)
+std::shared_ptr<markup::UiAlphaEvidence> UiLinearComposite::captureMarkupAlpha(markup::FrameKey frame) {
+    if(!dev_||w_!=int(frame.width)||h_!=int(frame.height))return {};
+    return markup::scheduleUiAlphaReadback(*dev_,frame,layer_);
+}
+#endif
 
 void UiLinearComposite::composite(gfx::TextureHandle color, gfx::TextureHandle depth, int w, int h, bool drew) {
     // the copy runs between passes (Metal: a blit encoder); a failed copy (screen not readable yet,

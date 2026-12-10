@@ -5,6 +5,8 @@
 // edits to the world are seen by the next query. A path is a list of feet cells from start to goal.
 #include "engine/systems/voxel/VoxelWorld.h"
 #include "engine/core/Random.h"
+#include "engine/spatial/BestFirstSearch.h"
+#include <optional>
 #include <tuple>
 namespace aiverse::lib::bots {
 using systems::BlockPos;using systems::VoxelWorld;using systems::BlockRegistry;using systems::BlockId;
@@ -23,30 +25,38 @@ inline std::optional<VoxelPathResult> voxelPath(const VoxelWorld& w,const BlockR
     if(!voxelStandable(w,r,a,start))return {};
     auto h=[&](BlockPos p){return 10*(std::abs(p.x-goal.x)+std::abs(p.z-goal.z))+8*std::abs(p.y-goal.y);};
     auto reached=[&](BlockPos p){return std::abs(p.x-goal.x)+std::abs(p.y-goal.y)+std::abs(p.z-goal.z)<=goalRadius;};
-    std::set<std::tuple<int,int,BlockPos>> open;std::map<BlockPos,std::pair<int,BlockPos>> best; // g, parent
-    open.insert({h(start),0,start});best[start]={0,start};VoxelPathResult out;
+    // SPATIUM best-first search (BestFirstSearch.h): pops the smallest (f, g, cell), as the former ordered set did
+    // (a cell is pushed again only with a strictly smaller g, so the set never merged entries).
+    using Node=std::tuple<int,int,BlockPos>;
+    ::aiverse::spatial::SearchFrontier<Node> open;std::map<BlockPos,std::pair<int,BlockPos>> best; // g, parent
+    open.push({h(start),0,start});best[start]={0,start};VoxelPathResult out;
     auto finish=[&](BlockPos p){std::vector<BlockPos> path{p};while(!(path.back()==start))path.push_back(best[path.back()].second);std::reverse(path.begin(),path.end());out.path=std::move(path);return out;};
-    while(!open.empty()){
-        auto [f,g,p]=*open.begin();open.erase(open.begin());(void)f;
-        if(best[p].first<g)continue;
-        if(reached(p))return finish(p);
-        if(++out.expanded>a.maxNodes){out.budgetHit=true;return {};}
-        static constexpr int dirs[8][2]={{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}};
-        bool inFluid=voxelFluid(w,r,p);
-        auto relax=[&](BlockPos n,int cost){int ng=g+cost;auto it=best.find(n);if(it!=best.end()&&it->second.first<=ng)return;best[n]={ng,p};open.insert({ng+h(n),ng,n});};
-        for(int d=0;d<(a.diagonal?8:4);++d){int dx=dirs[d][0],dz=dirs[d][1];
-            if(d>=4&&(!voxelPassable(w,r,systems::offset(p,dx,0,0))||!voxelPassable(w,r,systems::offset(p,0,0,dz))||!voxelPassable(w,r,systems::offset(p,dx,1,0))||!voxelPassable(w,r,systems::offset(p,0,1,dz))))continue;
-            int step=d>=4?14:10;
-            for(int dy=a.maxStep;dy>=-a.maxDrop;--dy){BlockPos n=systems::offset(p,dx,dy,dz);
-                if(!voxelStandable(w,r,a,n))continue;
-                // Climbing needs head room above the current cell; dropping needs the column in front free.
-                bool clear=true;if(dy>0){for(int y=a.height;y<a.height+dy&&clear;++y)clear=voxelPassable(w,r,systems::offset(p,0,y,0));}
-                else for(int y=0;y>dy&&clear;--y)clear=voxelPassable(w,r,systems::offset(p,dx,y,dz))&&voxelPassable(w,r,systems::offset(p,dx,y+a.height-1,dz));
-                if(!clear)continue;
-                int cost=step+(dy>0?5*dy:dy<0?2*(-dy):0)+(voxelFluid(w,r,n)?10:0);relax(n,cost);break;}
-        }
-        if(a.swim&&inFluid){for(int dy:{1,-1}){auto n=systems::offset(p,0,dy,0);if(voxelStandable(w,r,a,n))relax(n,12);}}
-    }
+    std::optional<BlockPos> goalCell;
+    using ::aiverse::spatial::SearchStep;
+    ::aiverse::spatial::runBestFirstSearch(open,
+        [&](const Node& e){const auto& [f,g,p]=e;(void)f;
+            if(best[p].first<g)return SearchStep::Skip;
+            if(reached(p)){goalCell=p;return SearchStep::Stop;}
+            if(++out.expanded>a.maxNodes){out.budgetHit=true;return SearchStep::Stop;}
+            return SearchStep::Expand;},
+        [&](const Node& e,auto& frontier){const auto [f,g,p]=e;(void)f;
+            static constexpr int dirs[8][2]={{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}};
+            bool inFluid=voxelFluid(w,r,p);
+            auto relax=[&](BlockPos n,int cost){int ng=g+cost;auto it=best.find(n);if(it!=best.end()&&it->second.first<=ng)return;best[n]={ng,p};frontier.push({ng+h(n),ng,n});};
+            for(int d=0;d<(a.diagonal?8:4);++d){int dx=dirs[d][0],dz=dirs[d][1];
+                if(d>=4&&(!voxelPassable(w,r,systems::offset(p,dx,0,0))||!voxelPassable(w,r,systems::offset(p,0,0,dz))||!voxelPassable(w,r,systems::offset(p,dx,1,0))||!voxelPassable(w,r,systems::offset(p,0,1,dz))))continue;
+                int step=d>=4?14:10;
+                for(int dy=a.maxStep;dy>=-a.maxDrop;--dy){BlockPos n=systems::offset(p,dx,dy,dz);
+                    if(!voxelStandable(w,r,a,n))continue;
+                    // Climbing needs head room above the current cell; dropping needs the column in front free.
+                    bool clear=true;if(dy>0){for(int y=a.height;y<a.height+dy&&clear;++y)clear=voxelPassable(w,r,systems::offset(p,0,y,0));}
+                    else for(int y=0;y>dy&&clear;--y)clear=voxelPassable(w,r,systems::offset(p,dx,y,dz))&&voxelPassable(w,r,systems::offset(p,dx,y+a.height-1,dz));
+                    if(!clear)continue;
+                    int cost=step+(dy>0?5*dy:dy<0?2*(-dy):0)+(voxelFluid(w,r,n)?10:0);relax(n,cost);break;}
+            }
+            if(a.swim&&inFluid){for(int dy:{1,-1}){auto n=systems::offset(p,0,dy,0);if(voxelStandable(w,r,a,n))relax(n,12);}}
+        });
+    if(goalCell)return finish(*goalCell);
     return {};
 }
 // Spawn spots near `center`: standable, not in fluid, light level <= maxLight (sky reduced by skyDarkening,

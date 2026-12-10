@@ -55,6 +55,9 @@ struct BvhWalkCycleOptions {
     int cycles = 1;                  // gait cycles per loop (1..4); throws if the capture is too short
     bool lockStanceFeet = true;
     bool lockToes = true;            // toe pivot after heel-off (needs BvhWalkLeg::sourceBall); false = ankle only
+    // Heel on the floor: a heel point on the sole (model bounds minimum) just behind each ankle joins the ground
+    // pass, so a toe-up foot at heel strike does not sink into the floor (rigs have no heel joint).
+    bool groundHeels = true;
     // Seam: the loop end cross-fades over this time into the capture frames before the loop start, so
     // velocities match at the loop point (needs that much capture before the start; 0 = linear closure only).
     float loopBlendSeconds = 0.25f;
@@ -529,6 +532,11 @@ inline BvhWalkCycle retargetBvhWalkCycle(const BvhMotion& motion, const Model& m
     for (int side = 0; side < 2; ++side) {
         const BvhWalkLeg& leg = legs[size_t(side)];
         contacts.push_back({leg.ankle, {}, bindP[size_t(leg.ankle)].y});
+        if (options.groundHeels && model.boundsMax.y > model.boundsMin.y && model.boundsMin.y < bindP[size_t(leg.ankle)].y) {
+            float3 heel = bindP[size_t(leg.ankle)] - targetForward * (0.05f * targetLeg);
+            heel.y = model.boundsMin.y;
+            contacts.push_back({leg.ankle, bindWorld[size_t(leg.ankle)].inverse().transformPoint(heel), heel.y});
+        }
         if (validNode(leg.ball)) contacts.push_back({leg.ball, {}, bindP[size_t(leg.ball)].y});
         else if (out.toeNode[size_t(side)] >= 0 && options.lockToes) {
             // Ground level of the toe from the walk itself: the captured toe joint's lowest height relative

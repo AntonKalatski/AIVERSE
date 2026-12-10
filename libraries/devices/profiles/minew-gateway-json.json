@@ -1,0 +1,8 @@
+{
+  "id": "minew-gateway-json",
+  "kind": "envelope",
+  "vendor": "Minew",
+  "model": "Minew Bluetooth gateways, JSON upload (draft)",
+  "notes": "DRAFT: field names are not confirmed against a captured upload. Before use, capture one HTTP body or MQTT message from the gateway in its JSON format, compare the keys, and adjust address, rssi, advertisement, time and type. Binary formats need a separate transport decoder.",
+  "envelope": {"items": "", "address": "mac", "rssi": "rssi", "advertisement": "rawData", "time": "timestamp", "timeUnit": "iso", "type": "type", "skipTypes": ["Gateway"]}
+}

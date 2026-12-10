@@ -99,7 +99,9 @@ inline const std::shared_ptr<const graph::Program>& windRigGraph() {
         p->outputs["color"] = "sg_input";
         p->outputs["vertexOffset"] = "wr_offset";
         p->vertexGlsl = shader_detail::specialize(false);
+#if !defined(__EMSCRIPTEN__)
         p->vertexMsl = shader_detail::specialize(true);
+#endif
         return std::shared_ptr<const graph::Program>(std::move(p));
     }();
     return program;
@@ -197,7 +199,9 @@ inline std::shared_ptr<const graph::Program> windRigDebugGraph(WindDebugView vie
     if (!slot) {
         auto p = std::make_shared<graph::Program>(*windRigGraph());
         p->glsl = shader_detail::specializeDebug(false, view);
+#if !defined(__EMSCRIPTEN__)
         p->msl = shader_detail::specializeDebug(true, view);
+#endif
         p->outputs["color"] = "wd_color";
         p->outputs["emission"] = "wd_glow";
         slot = std::move(p);

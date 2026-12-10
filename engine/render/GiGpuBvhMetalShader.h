@@ -4,6 +4,9 @@
 #pragma once
 #include "GiGpuBvhMetalReliefShader.h"
 #include "GiGpuBvhMetalTerrainShader.h"
+#if defined(__EMSCRIPTEN__)
+#define AIVERSE_MSL_GI_BVH_RAYQUERY ""
+#else
 #define AIVERSE_MSL_GI_BVH_RAYQUERY \
     "\n" \
     "struct Tri {\n" \
@@ -257,3 +260,4 @@
     "    }\n" \
     "    return hit;\n" \
     "}\n"
+#endif

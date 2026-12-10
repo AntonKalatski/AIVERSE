@@ -1,0 +1,7 @@
+# Issue #330 — stage 4: optional voxel host and build correction
+
+Base 9dba2ef7b1cc04107a348ab06a76754ad03152e4. Fix invalid trailing "CMakeLists" token after the actor CMake endif from stage 3; discovered by exact-blob review before stage 3 CI ran. Add independent packaged AIVERSE_GAME_WITH_VOXEL_SYSTEMS, default ON, retaining the shared voxel libraries/targets. GameCore no longer unconditionally references the voxel game archive when OFF. Omitted actor/voxel factories fail explicitly and their tryHost accessors return null without needing host class definitions or RTTI. Preserve actor-before-voxel selection and grid fallback only for grid data. Desktop voxel entry omitted when disabled.
+
+Packager detects voxel rules and project manifest; unreadable rules/maps or native project code keep all four newly selectable policies/hosts conservatively. Older explicit lists retain evidence-required modules. Add positive grid and negative factory tests with actual factory linked without either host, data evidence, real cumulative Web OFF smoke. No new claims of actual binary savings. All current module CI runs were still queued; compilation and browser acceptance remain pending.
+
+Other issue #332: baseline and optimized Web builds passed, compare queued; Chromium full CI passed but native Windows/MSVC and MinGW builds failed and ARM64 spectrafx_functional_volume aborted. Those failures are separate from this branch and remain open. No main merge.

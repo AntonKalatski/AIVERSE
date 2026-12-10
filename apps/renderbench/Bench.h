@@ -519,7 +519,7 @@ struct Bench {
     }
     gfx::PassDesc output;
     std::function<void(gfx::Device::CaptureFn)> readOutput;
-    int width=1280,height=720,view=0,frame=0,drain=0,sequenceCaptures=0,timeOfDayView=-1;
+    int width=1280,height=720,view=0,frame=0,drain=0,sequenceCaptures=0,timeOfDayView=-1,dualWarmHold=0;
     bool eachPending=false;std::vector<std::string> cameraTimeOfDay;std::string appliedTimeOfDay;
     std::optional<TimeOfDayState> startState;
     bool sequencePending=false, ownsFrame=true;
@@ -2192,7 +2192,7 @@ struct Bench {
             r.set("nereidRippleSchedulerEstimatedBytes",Json::number(int64_t(rippleAtlas.scheduler.uploadBytes)));
             const auto& wb=renderer.nereidWaterGovernorBudget();
             r.set("nereidGovernorFps",Json::number(int64_t(waterGovernor.targetFps())));
-            r.set("nereidGovernorValidationForced",Json::fromBool(waterValidation));
+            r.set("nereidGovernorValidationForced",Json::fromBool(waterValidation));r.set("nereidDualWarmHoldFrames",Json::number(int64_t(dualWarmHold)));
             r.set("nereidGovernorEvidenceSubmitted",Json::fromBool(waterEvidenceSubmitted));
             r.set("nereidGovernorFrameOwner",Json::string(ownsFrame?"local":platformFrameActive?"platform":"unknown"));
             if(waterValidationCapture>=0)r.set("nereidValidationCaptureIndex",Json::number(int64_t(waterValidationCapture)));
@@ -2359,7 +2359,13 @@ struct Bench {
             rows.push(std::move(r));
         }
         if(view<int(cameras.size())) {
-            if(options.videoDir.empty()||frame<options.warmup||videoFrames>frame-options.warmup)++frame;
+            // Dual water validation: the last warmup frame repeats (at most 600 times) until the dual
+            // fresh-reflection pipeline is compiled, so the measured transition never sees a
+            // first-use compile; the device's own warm-up cost stays visible in the report.
+            const bool holdForDual=options.nereidGovernorValidation=="dual"&&frame==options.warmup-1&&
+                !renderer.nereidDualReflectionWarm()&&dualWarmHold<600;
+            if(holdForDual)++dualWarmHold;
+            else if(options.videoDir.empty()||frame<options.warmup||videoFrames>frame-options.warmup)++frame;
             if(options.previewSeconds>0&&!options.benchmarkTour ? previewTime>=options.previewSeconds : frame==options.warmup+options.samples){++view;frame=0;}
         }
         else if((tags.empty()&&(options.capture.empty()||captured)&&!eachPending)||++drain>120) {

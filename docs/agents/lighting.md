@@ -253,15 +253,17 @@ docs/handoffs/prisma-stage-night-sky-2026-11-30.md.
   exact reverse, never above the start tier. Materials join only when the host passes a tier to `reset()` (the client
   does; `-1` keeps the old 4-step ladder). The material tier also picks the terrain shader tier, which is why it is
   placed before low shadows / lights (fill-rate bound phones), and after the top shadow / light tiers.
-- **No rollback by measurement**: a step that brought nothing stays; the next slow window takes the next step. Frame time
-  is the only signal on web and cannot attribute cost to a pass. `lastStepGainPct()` / `windowMeanMs()` are diagnostics
-  only (the client prints `[quality] down|up: ...` on every change). Steps come back only after the existing fast stretch.
+- **Whole-ladder no-gain recovery (#319)**: an individual ineffective step never stops further reductions. If the minimum
+  FPS is met and the exhausted ladder produces less than 5% overall gain for 70 seconds, restore one rung per
+  notification and hold relative-only reductions until the mean changes by 15% or the minimum FPS is missed.
+  A failed regular recovery is held at that rung until the lower-tier cost improves by at least 10%.
+  `lastStepGainPct()` / `windowMeanMs()` remain diagnostics; frame time does not identify which pass is costly.
 - **Client**: `apps/client/GameClient.cpp` applies the material tier with `Renderer3D::setMaterialQuality` and syncs the
   pause menu; a manual material choice now locks the governor like a manual shadow choice; PRISMA follows the applied
   (net) steps. Handoff: `docs/agent-handoffs/quality-governor-absolute-materials-initial.md`.
 - **Resolution rung (2026-12-05, a05s-30fps, branch feature/a05s-30fps-dec05)**: after the floor tiers, the same governor
   steps the render resolution (`setResolutionSteps`, `kResolutionScales` 1 / 0.8 / 2/3 relative to the platform default;
-  host opt-in). It is the last step down and the first given back, and it goes back up only when the fill-bound estimate
+  host opt-in; the client enables it by default, `AIVERSE_RESOLUTION_GOVERNOR=0` turns it off; Galaxy A05s wet ocean: settles at 2/3, 800x360, 38 fps GLES / 37 fps Vulkan). It is the last step down and the first given back, and it goes back up only when the fill-bound estimate
   at the larger size stays under the bound (no half-minute oscillation). A window 1.4x over the absolute bound takes it
   after one slow window and jumps to the level that brings the mean under the bound. The client enables it where
   `platform::setRenderScaleFactor` works (Android: window buffers / Vulkan swapchain, applied between frames, Resized
@@ -271,3 +273,31 @@ docs/handoffs/prisma-stage-night-sky-2026-11-30.md.
   (`mobileSingleCompare`), the NEREID mobile water programs and their LOD policies, and the client's host prelude
   (`AIVERSE_NO_LIGHT_GRID`, `AIVERSE_HW_SHADOW` on touch devices). The Vulkan backend applies `setGlslPrelude` like GL.
   Do not gate a mobile shading shortcut on `Backend::GLES3` alone: Vulkan on the Galaxy A05s otherwise ran the desktop path.
+
+## Light baker BVH moved to SPATIUM (2026-12-10)
+
+`engine/bake/Bvh.h` is an adapter over `spatial::TriangleBvh` (`engine/spatial/TriangleBvh.h`, header-only;
+`engine/bake/Bvh.cpp` removed from `aiverse_bake`). Build (binned SAH), traversal and hit rules are the former
+baker code verbatim; `intersect`/`occluded` gained an optional `tmin` (default 0 = old behaviour). VIVID garment
+visibility uses the same BVH. `bake_tests` runs in the SPATIUM stage 42 full CTest (see that handoff).
+
+## GI / LumaWeave / shadow BVH builders via SPATIUM (2026-12-10, stage 43)
+
+`GiGpuBvh` (BLAS and `fromPackedTrianglesWithSourceOrder`), the `GiGpuChunkBvhCache` TLAS, `GiChunkedGeometry`,
+`StaticShadowGeometry` (`StaticPointShadows.h`), LumaWeave `SdfBvh`, hybrid `SdfBvh` and `SdfCsgIndex` build their
+hierarchies with `spatial::buildMedianSplitHierarchy` (`engine/spatial/MedianSplitHierarchy.h`). Node layouts, GPU
+ABIs, leaf sizes, split axes, keys and tie-breaks stay with the owner; nodes, triangle order and GPU packets are
+byte-identical (`spatium_migrations_render`). `StaticLightGrid` light bins use `spatial::binSpheresInDenseGrid`
+(same float arithmetic). `GpuSceneCulling` Metal source is generated from `HomogeneousClipShader.h`; non-finite clip
+results now stay visible (conservative). Metal was not compiled or run here. Traversal shaders stay with lighting.
+See `docs/agent-handoffs/spatium-stage43-migrations.md`.
+
+## SPATIUM stage 44 building blocks for lighting (2026-12-10)
+
+Available in `engine/spatial`, not yet wired into the lighting pipeline: `ClusteredLightGrid.h` +
+`GpuClusteredLights.h` (view-space froxel light lists, sphere and spot lights, CSR output with overflow flag),
+`Tetrahedralization.h` (Delaunay + point location with barycentric weights for probe blending), `JumpFlood.h` +
+`GpuJumpFlood.h` (GPU distance fields / Voronoi), `SparseBrickVolume.h` (sparse 8^3 bricks with ray march),
+`GpuPlocBuild.h` (GPU BVH build/refit) and `CompressedWideBvh.h`. `LocalFog.cpp` box distance now calls
+`spatial::obbSignedDistance` (bit-identical, `spatium_lod_obb44`). See
+`docs/agent-handoffs/spatium-stage44-algorithms.md`.

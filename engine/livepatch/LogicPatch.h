@@ -24,7 +24,7 @@ struct LogicPatchHost {
     // pre-reload after rollback), and the target whose data changed (the client refreshes its display copies).
     std::function<void(uint64_t tick, uint64_t checksum, const std::string& target)> changed;
     // Optional: called before staging a target (Stage 35: the host offers newly built code:<id> versions).
-    std::function<void(const std::string& target)> beforePrepare;
+    std::function<void(const std::string& target)> beforePrepare{};
 };
 
 class PreparedLogicPatch final : public PreparedPatch {

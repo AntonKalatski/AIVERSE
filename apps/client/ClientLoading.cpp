@@ -185,6 +185,17 @@ void GameClient::beginMapLoading() {
 
 void GameClient::frameMapLoading(gfx::Device& dev, double dt) {
     if (netMatch_) { bool advanced = false; updateNet(dt, advanced); if (!mapLoading_) return; }
+    const bool sliced=dev.needsSlicedLoadingShaderWarmup();
+    // A real WebGL link may still stall for seconds; only one deferred
+    // link is admitted per loading frame so the browser can paint between.
+    struct LinkBudgetScope {
+        gfx::Device& dev;
+        bool active;
+        ~LinkBudgetScope(){if(active)dev.endLoadingShaderWarmup();}
+    } linkBudget{dev,sliced};
+    if(sliced)dev.beginLoadingShaderWarmup(1);
+    if(sliced&&loadingPrimed_&&r3d_->hasPendingModelPipelineJobs())
+        r3d_->pollPendingModelPipelineJobs();
     // First present the label, then perform the work on the next frame. Keep GPU operations
     // on the render thread (also works without pthreads on web).
     if (loadingPrimed_) {
@@ -205,11 +216,11 @@ void GameClient::frameMapLoading(gfx::Device& dev, double dt) {
         }
     }
 #if defined(__EMSCRIPTEN__)
-    if (initialAssetRadius_ <= 0) {
+    if (initialAssetRadius_ <= 0 || sliced) {
         // Submit each type once within the loading budget. Normal draw owns completion
         // and fallback, so a rejected optional variant cannot pin the loading screen.
         const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(4);
-        while (!warmingTypes_.empty()) {
+        while (!warmingTypes_.empty() && (!sliced || loadingPrimed_)) {
             view_->warmPipelines(*r3d_, warmingTypes_.back());
             warmingTypes_.pop_back();
             if (std::chrono::steady_clock::now() >= until) break;
@@ -218,7 +229,11 @@ void GameClient::frameMapLoading(gfx::Device& dev, double dt) {
 #endif
     warmingTypes_.erase(std::remove_if(warmingTypes_.begin(),warmingTypes_.end(),
         [&](uint16_t type) { return view_->warmPipelines(*r3d_,type); }),warmingTypes_.end());
-    const bool shadersReady=warmingTypes_.empty();
+    // Pending color programs are polled next frame, including those
+    // postponed by the link budget. Failed variants are retired by the
+    // renderer, never holding the loading screen indefinitely.
+    const bool shadersReady=warmingTypes_.empty()&&
+        (!sliced||!r3d_->hasPendingModelPipelineJobs());
     loadingPrimed_ = true;
     const float modelsProgress = loadingTypes_.empty() ? 1.0f :
         (float(loadingCursor_) + view_->typePreparationProgress()) / float(loadingTypes_.size());

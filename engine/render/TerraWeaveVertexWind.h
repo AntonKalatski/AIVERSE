@@ -35,6 +35,7 @@ float tw_wave=0.62+0.38*sin(tw_phase)+
 vec4 tw_offset=vec4(I.anim.x*tw_weight*tw_wave,0.0,
                     I.anim.y*tw_weight*tw_wave,0.0);
 )";
+#if !defined(__EMSCRIPTEN__)
         p->vertexMsl=R"(
 float tw_weight=clamp(sg_color.a,0.0,1.0);
 tw_weight*=tw_weight;
@@ -45,6 +46,7 @@ float tw_wave=0.62+0.38*sin(tw_phase)+
 float4 tw_offset=float4(I.anim.x*tw_weight*tw_wave,0.0,
                         I.anim.y*tw_weight*tw_wave,0.0);
 )";
+#endif
         return std::shared_ptr<const render::graph::Program>(std::move(p));
     }();
     return program;
@@ -75,6 +77,7 @@ float tw_wave=0.62+0.38*sin(tw_phase)+
 vec4 tw_offset=vec4(tw_wind.x*tw_weight*tw_amp*tw_wave,
                     0.0,tw_wind.y*tw_weight*tw_amp*tw_wave,0.0);
 )";
+#if !defined(__EMSCRIPTEN__)
         p->vertexMsl=R"(
 float tw_weight=clamp(sg_color.a,0.0,1.0);
 tw_weight*=tw_weight;
@@ -91,6 +94,7 @@ float tw_wave=0.62+0.38*sin(tw_phase)+
 float4 tw_offset=float4(tw_wind.x*tw_weight*tw_amp*tw_wave,
                         0.0,tw_wind.y*tw_weight*tw_amp*tw_wave,0.0);
 )";
+#endif
         return std::shared_ptr<const render::graph::Program>(std::move(p));
     }();
     return program;
@@ -118,6 +122,7 @@ vec4 tw_offset=vec4(
     tw_wind.x*I.anim.x*tw_weight*tw_wave,
     0.0,tw_wind.y*I.anim.x*tw_weight*tw_wave,0.0);
 )";
+#if !defined(__EMSCRIPTEN__)
         p->vertexMsl=R"(
 float tw_weight=clamp(sg_color.a,0.0,1.0);
 tw_weight*=tw_weight;
@@ -132,6 +137,7 @@ float4 tw_offset=float4(
     tw_wind.x*I.anim.x*tw_weight*tw_wave,
     0.0,tw_wind.y*I.anim.x*tw_weight*tw_wave,0.0);
 )";
+#endif
         return std::shared_ptr<const render::graph::Program>(std::move(p));
     }();
     return program;

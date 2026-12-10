@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-10-ecs-spatium-everything-moved",
+  "date": "2026-12-10",
+  "system": "ecs",
+  "title": "SPATIUM: последние частные копии пространственных алгоритмов перешли в библиотеку",
+  "summary": "Все оставшиеся в движке собственные BVH, лучевой обход вокселей и разбиение света по ячейкам теперь строятся одной библиотекой SPATIUM. Системы сохранили свои форматы данных, а результаты совпадают с прежними байт в байт.",
+  "body": [
+    "В SPATIUM появился общий построитель иерархий по медиане. Он отвечает за рекурсию, деление по медиане и нумерацию узлов, а система-владелец задаёт только формат узла, ось и ключ деления. На него перешли пятнадцать BVH: геометрия глобального освещения и её верхний уровень, отслеживание теней от точечных источников, SDF-сцены LumaWeave, макроповерхности, проверка швов STRATA, запекание расстояний, выбор точки для скульптинга, перенос формы на LOD и коллизии волос VIVID.",
+    "Луч выбора блока в воксельном мире теперь идёт через обход сетки в фиксированной точке из SPATIUM. Арифметика та же, поэтому сохранённые повторы матчей воспроизводятся без изменений.",
+    "Разбиение источников света по ячейкам статической сетки и шейдер отсечения сцены на Metal тоже взяты из библиотеки. Шейдер отсечения теперь оставляет видимыми объекты с некорректными координатами, а не теряет их."
+  ],
+  "status": "done",
+  "verified": "На Linux каждый перенесённый построитель сверен со своей прежней версией на случайных сценах: узлы, порядок треугольников и GPU-пакеты совпадают байт в байт (GCC и Clang); 20 000 лучей в воксельном мире дают те же клетки, грани и параметр t.",
+  "limits": "Шейдер отсечения на Metal и проверки на Mac ещё не запускались. Построение BVH прямо на видеокарте (PLOC на GPU) — следующий шаг.",
+  "branch": "spatium-stage43",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "SPATIUM",
+      "href": "docs/spatium-migration.md"
+    }
+  ],
+  "author": "spatium",
+  "titleEn": "SPATIUM: the last private copies of spatial algorithms moved into the library",
+  "summaryEn": "Every remaining private BVH in the engine, the voxel ray walk and per-cell light binning are now built by one library, SPATIUM. Systems keep their own data formats and the results match the former ones byte for byte.",
+  "bodyEn": [
+    "SPATIUM gained a shared median-split hierarchy builder. It owns the recursion, the median partition and node numbering; the owning system only provides its node format, split axis and key. Fifteen BVHs moved onto it: global-illumination geometry and its top level, point-light shadow tracing, LumaWeave SDF scenes, macro surfaces, STRATA seam checks, distance baking, sculpt picking, LOD shape transfer and VIVID hair collision.",
+    "Block picking in the voxel world now walks the grid with SPATIUM's fixed-point ray. The arithmetic is unchanged, so saved match replays play back exactly as before.",
+    "Light binning in the static light grid and the Metal scene-culling shader also come from the library. The culling shader now keeps objects with invalid coordinates visible instead of dropping them."
+  ],
+  "verifiedEn": "On Linux every migrated builder was compared with its former version on random scenes: nodes, triangle order and GPU packets match byte for byte (GCC and Clang); 20,000 rays in the voxel world give the same cells, faces and t.",
+  "limitsEn": "The Metal culling shader and Mac checks have not been run yet. Building BVHs directly on the GPU (GPU PLOC) is the next step."
+}

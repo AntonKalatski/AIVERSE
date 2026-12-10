@@ -19,6 +19,7 @@
 #include "apps/studio-native/StudioWindPreview.h"
 #include "apps/editor/core/Net.h"
 #include "apps/editor/core/WizardAgent.h"
+#include "apps/studio-native/StudioMarkupAgentJournal.h"
 #include "apps/studio-native/StudioLuaPanel.h"
 #include "apps/studio-native/StudioSpectraErrorReport.h"
 namespace aiverse::studio {
@@ -77,6 +78,11 @@ public:
     // Agent link (docs/mcp-agent-link.md): serves MCP tool calls from aiversemcp; call every frame.
     // True when an agent edit changed the document (the host then refreshes the Scene and panels).
     bool pollAgentLink();
+    // Native trusted host only: a journal is correlation evidence, not execution authority.
+    Json startMarkupAgent(const Json& request,const std::filesystem::path& journalDir,const std::string& feedbackId);
+    void pollMarkupAgentOutcome();
+    std::string markupAgentRunningId() const;
+    std::string markupAgentTrackedId() const;
     // view_screenshot from the agent: the host captures the Scene's next frame and answers here
     // (png "" + error when there is nothing to capture).
     // Scene brush (Terrain / Tiles / Fields / Roads / Water panels → Scene): while armed, a Scene drag
@@ -233,6 +239,13 @@ private:
     // Agent panel (studio.agent*): link server, the Claude Code run, its transcript and change list.
     editor::net::LineServer agentServer_{editor::net::LineServer::Token::Publish};
     editor::AgentRun agentRun_;
+    std::uint64_t agentLaunchSerial_=0;
+    struct MarkupAgentLink {
+        std::filesystem::path directory;
+        std::string id;
+        std::uint64_t serial=0;
+    };
+    std::optional<MarkupAgentLink> markupAgentLink_;
     std::string mcpTool_, agentSession_;
     std::vector<std::string> agentLines_;
     Json agentChanges_=Json::array();

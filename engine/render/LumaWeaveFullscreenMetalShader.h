@@ -9,6 +9,9 @@
 #include "LumaWeaveMetalCommon.h"
 #include "LumaWeaveMetalScreenCommon.h"
 
+#if defined(__EMSCRIPTEN__)
+#define AIVERSE_MSL_LUMAWEAVE_FULLSCREEN ""
+#else
 #define AIVERSE_MSL_LUMAWEAVE_FULLSCREEN \
     "\n" \
     "#include <metal_stdlib>\n" \
@@ -127,3 +130,4 @@
     "    direct/=max(1.0f,float(p.limits.w));\n" \
     "    output.write(float4(min(direct,float3(65504.0f)),d),pixel);\n" \
     "}\n"
+#endif

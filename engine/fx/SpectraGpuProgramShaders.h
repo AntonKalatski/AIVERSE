@@ -4,6 +4,9 @@
 // per-dispatch params; errors are counted on GPU. No gameplay ECS access.
 #pragma once
 namespace aiverse::spectra::gpu_program {
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kMetalVmKernel = "";
+#else
 inline constexpr const char* kMetalVmKernel = R"MSL(
 #include <metal_stdlib>
 using namespace metal;
@@ -173,4 +176,5 @@ kernel void cs_main(uint tid [[thread_position_in_grid]],
     particles[tid]=p;
 }
 )MSL";
+#endif
 } // namespace aiverse::spectra::gpu_program

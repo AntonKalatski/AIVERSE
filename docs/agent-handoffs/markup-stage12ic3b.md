@@ -1,0 +1,19 @@
+# MARKUP Stage 12I-C3B — post-exit native reviewed capture receipt
+
+Owner Studio; branch feature/markup-completion; PR #342.
+Base fb137135787d52519929786eb16aa531f26066d1.
+Planning 93a155603517046fc33cd791d34e6029aab027e6.
+Gate a8f7211a57d4191c9d781ea84c51db9dcfc68c15.
+Integration 6d61366dd82a34047dc4fa55785d33170c988001.
+
+Existing Game/Scene MARKUP capture and reviewed archive remain the only owners. From History on an exited run, historyRecheckArm checks scope, quota and no active same-surface capture, binds the native modal to its focused view and rechecks after confirmation. The native one-shot intent accepts only a subsequent matching focused capture start, binds lease, native FrameKey and redacted preview ID; save consumes only the exact matching preview. Project switch, view retirement, bound capture close/stop/restart and timeout invalidate it. historyRecheckCancel cancels the initiating/capture view's intent. An ordinary archive save still succeeds if receipt persistence fails, with explicit warning and no retry. No raw image, new capture owner, agent runner, world mutation or automatic closure.
+
+Journal AIVMARKRUN4 persists up to eight native receipts (content ID and epoch:serial:width:height stamp) and separately up to eight user verdicts per run. Receipt and verdict provenance cannot be supplied by the browser or inferred from GitHub links/agent exit status. Manual archive verdicts remain manual; no retrospective upgrade. Existing v1/v2/v3 encode/read behavior preserved when no native receipt exists. A native receipt is not a verdict. History shows receipts awaiting review, exact capture IDs/stamps, and manual versus native provenance. historyRecheckPreview binds provenance into the reviewed token, historyRecheckSave rechecks it after confirmation. Both require the content-addressed original and candidate to exist, match surface and be distinct. User selects pass, fail or unresolved; no automatic fix claim.
+
+Changed integration files: apps/studio-native/StudioMarkupAgentJournal.h, apps/studio-native/StudioHost.cpp, apps/studio-native/StudioHost.h, apps/studio-web/src/types.ts, apps/studio-web/src/panels/MarkupHistoryPanel.tsx, tests/markup/markup_agent_journal.cpp, docs/features/aiverse-markup.json, docs/markup.md. Gate stage added apps/studio-native/StudioMarkupFreshRecheck.h and tests/markup/markup_fresh_recheck.cpp, updated CMakeLists.txt; planning updated docs/devlog/systems.json. Existing MARKUP/Studio skills reused; no new catalog entry.
+
+Actual isolated verification: fresh gate 46/46 and journal 135/135, both default and -DNDEBUG -O2, GCC 14.2.0 Linux C++20 -Wall -Wextra -Werror, seven distinct exact Git blobs verified; see docs/evidence/markup/stage12ic3b-fresh-capture.log. Full checkout DNS failure; integrated native/HTML/TS builds, CMake/CTest, actual native confirm/retire/focus/project-switch and capture-to-receipt lifecycle, real GPU/Metal, catalog regeneration/check, strict feature gate, Mac quick gate and screenshots NOT RUN. Main unchanged.
+
+Limits: receipt correlates a local native frame after a recorded exit and explicit intent, not identical build, camera, tick, world state, scenario reproduction, remote object status or automated visual acceptance. Pending intent is lost on restart; durable receipts remain. Archive deduplication can reuse an identical content ID; already reviewed manual evidence cannot be upgraded. Older binaries cannot open v4. Existing journal lacks cross-process locking and authentication of locally edited files; no guaranteed power-loss directory durability. A deleted archive may leave orphaned receipt/verdict IDs. Native acceptance remains pending.
+
+Next 12I-C4: explicit retention/removal controls for associated run references, receipts, verdicts and records, with dependency checks, confirmation and no silent eviction. Then run the complete integration backlog and mandatory merged-tree gates before main.

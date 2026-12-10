@@ -42,6 +42,7 @@
 #include "GiDynamicShaders.h"
 #include "ReflectionProbeShaders.h"
 #include "ModelEnvironmentShaders.h"
+#include "WebShaderSource.h"
 
 #include <string>
 
@@ -140,7 +141,7 @@ namespace aiverse::render::shaders {
 
 // ---------------------------------------------------------------- GLSL
 
-inline const char* kModelVS =
+AIVERSE_WEB_ANCHORED_SHADER_SOURCE(kModelVS, "// SG_VERTEX",
     AIVERSE_GLSL_MODEL_BLOCKS AIVERSE_GLSL_MODEL_ATTRIBS AIVERSE_GLSL_MODEL_DEFORM
     "#if defined(PROBES)\n" AIVERSE_GLSL_PROBES "#endif\n"
     R"(
@@ -214,9 +215,19 @@ void main() {
 #endif
     gl_Position = u_viewProj * wp;
 }
-)";
+)");
 
-inline const char* kModelFS =
+// These are source ABI, not removable documentation. Shader Graph and
+// Subsurface use SG_*, MACRO particle mix uses Actor aperture, and MACRO
+// slab transmission / GBuffer indirect diffuse use the inline lit marker.
+inline constexpr std::array<std::string_view,4> kModelFragmentCommentAnchors{
+    "// SG_COLOR",
+    "// SG_SURFACE",
+    "// Actor aperture: dissolve only fragments strictly closer than the actor.",
+    "// lit material"
+};
+
+AIVERSE_WEB_ANCHORED_SHADER_SOURCE(kModelFS, kModelFragmentCommentAnchors,
     "#define AIVERSE_MODEL_SSR 1\n" AIVERSE_GLSL_MODEL_BLOCKS AIVERSE_GLSL_SHADOW AIVERSE_GLSL_LIGHTS_AT("U5", "tex9") AIVERSE_GLSL_TRACE_AT("tex10") AIVERSE_GLSL_SSR_AT("tex11", "tex12") AIVERSE_GLSL_DYNAMIC_GI
     R"(
 uniform mediump sampler2D tex1;
@@ -839,9 +850,9 @@ void main() {
     o_color = vec4(AIVERSE_HDR != 0 ? col : (u_groundColor.w > 1.5 ? toSrgb(col) : sqrt(col)), base.a * v_tint.a);
 #endif
 }
-)";
+)");
 
-inline const char* kModelShadowVS =
+AIVERSE_WEB_ANCHORED_SHADER_SOURCE(kModelShadowVS, "// SG_VERTEX",
     AIVERSE_GLSL_MODEL_BLOCKS AIVERSE_GLSL_MODEL_ATTRIBS AIVERSE_GLSL_MODEL_DEFORM
     R"(
 out vec2 v_uv;
@@ -859,9 +870,9 @@ void main() {
     v_nrm=mat3(cross(c1,c2),cross(c2,c0),cross(c0,c1))*n*(dot(c0,cross(c1,c2))<0.0?-1.0:1.0);
     gl_Position = u_lightViewProj * (I.model * p);
 }
-)";
+)");
 
-inline const char* kModelShadowFS =
+AIVERSE_WEB_ANCHORED_SHADER_SOURCE(kModelShadowFS, "// SG_COLOR",
     AIVERSE_GLSL_MODEL_BLOCKS
     R"(
 uniform mediump sampler2D tex1;
@@ -887,7 +898,7 @@ void main() {
     if (base.a < m_misc.x) discard;
 #endif
 }
-)";
+)");
 
 // ---------------------------------------------------------------- MSL
 
@@ -993,6 +1004,19 @@ void main() {
 // (clang -Woverlength-strings under -Wpedantic). It is written as three literals, each below that limit (and each raw
 // piece below the MSVC 16380-byte limit, tools/msvc/check_string_limits.py), joined once at first use: kModelMSL is
 // exactly the former single literal (same text, same const char* interface).
+#if defined(__EMSCRIPTEN__)
+// WebGL has no Metal backend. Preserve non-null source interfaces without
+// retaining the colour and shadow shader payload or initializing it at startup.
+inline constexpr const char* kModelMSLPart0 = "";
+inline constexpr const char* kModelMSLPart1 = "";
+inline constexpr const char* kModelMSLPart2 = "";
+inline const std::string& modelMslText() {
+    static const std::string text;
+    return text;
+}
+inline constexpr const char* kModelMSL = "";
+inline constexpr const char* kModelShadowMSL = "";
+#else
 inline const char* kModelMSLPart0 =
     "#define AIVERSE_MODEL_SSR 1\n" AIVERSE_MSL_MODEL_BLOCKS AIVERSE_MSL_SHADOW AIVERSE_MSL_LIGHTS AIVERSE_MSL_TRACE AIVERSE_MSL_SSR AIVERSE_MSL_MODEL_VERTEX AIVERSE_MSL_DYNAMIC_GI
     "#if defined(PROBES)\n" AIVERSE_MSL_PROBES "#endif\n";
@@ -1885,5 +1909,7 @@ fragment void fs_main(VOut in [[stage_in]], constant MU2& m [[buffer(3)]], const
 }
 #endif
 )";
+
+#endif
 
 } // namespace aiverse::render::shaders

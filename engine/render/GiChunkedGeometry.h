@@ -6,12 +6,14 @@
 #pragma once
 #include "GiTraceGeometry.h"
 #include "GiUpdateScheduler.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <map>
 #include <memory>
 #include <numeric>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -141,36 +143,6 @@ private:
         return true;
     }
 
-    uint32_t build(uint32_t first, uint32_t count) {
-        const uint32_t index = uint32_t(nodes_.size());
-        nodes_.emplace_back();
-        GiBounds bounds = chunks_[order_[first]].bounds;
-        for (uint32_t i=1;i<count;++i)
-            bounds = unite(bounds,chunks_[order_[first+i]].bounds);
-        nodes_[index].bounds = bounds;
-        if (count <= 4) {
-            nodes_[index].first = first;
-            nodes_[index].count = count;
-            return index;
-        }
-        const float3 extent = bounds.max - bounds.min;
-        int axis = extent.x > extent.y ? 0 : 1;
-        if (extent.z > component(extent,axis)) axis = 2;
-        auto start = order_.begin() + first, middle = start + count/2;
-        std::nth_element(start,middle,start+count,
-            [&](uint32_t ia,uint32_t ib) {
-                const auto& a=chunks_[ia], &b=chunks_[ib];
-                const float ca=component(a.bounds.min,axis)+component(a.bounds.max,axis);
-                const float cb=component(b.bounds.min,axis)+component(b.bounds.max,axis);
-                return ca == cb ? a.id < b.id : ca < cb;
-            });
-        const uint32_t left = build(first,count/2);
-        const uint32_t right = build(first+count/2,count-count/2);
-        nodes_[index].left = left;
-        nodes_[index].right = right;
-        return index;
-    }
-
     float visit(uint32_t index,float3 p,float3 dir,float limit,
                 float3& normal,float3& albedo,QueryStats* stats) const {
         const auto& node=nodes_[index];
@@ -199,7 +171,42 @@ private:
         order_.resize(chunks_.size());
         std::iota(order_.begin(),order_.end(),uint32_t(0));
         nodes_.clear();
-        if (!order_.empty()) build(0,uint32_t(order_.size()));
+        if (order_.empty()) return;
+        // SPATIUM median-split hierarchy: <=4 chunks per leaf, split on the
+        // longest bounds axis by chunk-bounds centre (nth_element, ties by id).
+        spatial::buildMedianSplitHierarchy(std::span<uint32_t>(order_),
+            spatial::MedianPartition::NthElement,
+            [&](uint32_t first,uint32_t count,uint32_t) {
+                const uint32_t index = uint32_t(nodes_.size());
+                nodes_.emplace_back();
+                GiBounds bounds = chunks_[order_[first]].bounds;
+                for (uint32_t i=1;i<count;++i)
+                    bounds = unite(bounds,chunks_[order_[first+i]].bounds);
+                nodes_[index].bounds = bounds;
+                return index;
+            },
+            [&](uint32_t index,uint32_t first,uint32_t count) {
+                if (count > 4) return false;
+                nodes_[index].first = first;
+                nodes_[index].count = count;
+                return true;
+            },
+            [&](uint32_t index,uint32_t,uint32_t) {
+                const auto& bounds = nodes_[index].bounds;
+                const float3 extent = bounds.max - bounds.min;
+                int axis = extent.x > extent.y ? 0 : 1;
+                if (extent.z > component(extent,axis)) axis = 2;
+                return [this,axis](uint32_t ia,uint32_t ib) {
+                    const auto& a=chunks_[ia], &b=chunks_[ib];
+                    const float ca=component(a.bounds.min,axis)+component(a.bounds.max,axis);
+                    const float cb=component(b.bounds.min,axis)+component(b.bounds.max,axis);
+                    return ca == cb ? a.id < b.id : ca < cb;
+                };
+            },
+            [&](uint32_t index,uint32_t left,uint32_t right) {
+                nodes_[index].left = left;
+                nodes_[index].right = right;
+            });
     }
 
     std::vector<Chunk> chunks_; // sorted by stable id

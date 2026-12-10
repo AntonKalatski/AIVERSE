@@ -26,6 +26,9 @@ inline std::string terrainMacroHeightGlsl() {
     return g;
 }
 inline std::string terrainMacroHeightMsl() {
+#if defined(__EMSCRIPTEN__)
+    return {};
+#endif
     std::string m=macro::kHeightReliefMsl;
     terrainVirtualReplace(m,"heightTex.read(uint2(p),0)","heightTex.read(uint2(p),layer,0)");
     terrainVirtualReplace(m,"float4 shape,float4 view,float grainCell,bool denseAuthored,uint fineSeed,texture2d<float> heightTex)",
@@ -72,6 +75,9 @@ bool terrainMacroReliefEligible(TerrainControlDecoded c,ivec2 cell,vec2 p,vec2 d
         all(greaterThan(f,vec2(margin)))&&all(lessThan(f,vec2(1.0-margin)));
 }
 )GLSL";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kTerrainMacroReliefGuardMSL="";
+#else
 inline constexpr const char* kTerrainMacroReliefGuardMSL=R"MSL(
 static bool terrainMacroReliefEligible(constant U2& u,TerrainControlDecoded c,int2 cell,
         float2 p,float2 dx,float2 dy,float3 n,TerrainMacroGrainSlot mp,float2 uv,float2 ux,float2 uy) {
@@ -95,22 +101,28 @@ static bool terrainMacroReliefEligible(constant U2& u,TerrainControlDecoded c,in
         all(frac>float2(margin))&&all(frac<float2(1.0f-margin));
 }
 )MSL";
+#endif
 
 inline GeometryClipmapPbrShaderSource geometryClipmapMacroReliefShaderSource(
         bool transition,bool vt,bool far,macro::TileModelPass phase) {
     auto s=geometryClipmapMacroGrainShaderSource(transition,vt,far,phase);
     using Phase=macro::TileModelPass;
+#if !defined(__EMSCRIPTEN__)
     const bool main=phase==Phase::None,native=phase==Phase::NativeCentre;
+#endif
     const bool trace=phase!=Phase::Base;
     // VT variants already declare the canonical four-tap helper. Direct
     // variants use the SAME helper rather than another detile hash/phase.
     const std::string combinedG=std::string(vt?"":kTerrainVirtualTapGLSL)+
         macro::kBoundedReliefSearchGlsl+kTerrainMacroCombinedReliefGLSL;
+#if !defined(__EMSCRIPTEN__)
     const std::string combinedM=std::string(vt?"":kTerrainVirtualTapMSL)+
         macro::kBoundedReliefSearchMsl+kTerrainMacroCombinedReliefMSL;
+#endif
     terrainVirtualReplace(s.fragment,"void main() {",
         terrainMacroHeightGlsl()+kTerrainMacroReliefGuardGLSL+kTerrainMacroCompositeSlotsGLSL+
         terrainMacroCompositeGlsl()+combinedG+"\nvoid main() {");
+#if !defined(__EMSCRIPTEN__)
     const std::string marker=main?"struct TerrainMacroMainOut {":
         native?"struct TerrainMacroNativeOut {":"struct TerrainMacroGrainSlot {";
     // In MRT variants the output struct predates the grain kernel;
@@ -126,6 +138,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroReliefShaderSource(
     terrainVirtualReplace(s.metal,"constant TerrainMacroGrainU& macroGrains [[buffer(7)]],",
         "constant TerrainMacroGrainU& macroGrains [[buffer(7)]],"
         "texture2d_array<float,access::read> tex14 [[texture(14)]],");
+#endif
     terrainVirtualReplace(s.fragment,
         "bool macroTerrainEligible=macroControlValid&&terrainMacroGrainEligible(c,cell,p,dx,dy,macroGeom,mg);",
         R"GLSL(int macroPhaseX=int(c.rotation*8u+c.scaleCode)*3;
@@ -147,6 +160,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroReliefShaderSource(
     bool macroTerrainEligible=macroControlValid&&(macroCombinedRequested?macroCombinedEligible:
         (mg.keys.w==0u?terrainMacroGrainEligible(c,cell,p,dx,dy,macroGeom,mg):
         terrainMacroReliefEligible(c,cell,p,dx,dy,macroGeom,ms,reliefUV,reliefDx,reliefDy)));)GLSL");
+#if !defined(__EMSCRIPTEN__)
     terrainVirtualReplace(s.metal,
         "bool macroTerrainEligible=macroControlValid&&terrainMacroGrainEligible(u,c,cell,p,dx,dy,macroGeom,mg,\n        macroTerrain.chartOffset.xy);",
         R"MSL(uint macroPhaseX=(c.rotation*8u+c.scaleCode)*3u;
@@ -168,6 +182,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroReliefShaderSource(
     bool macroTerrainEligible=macroControlValid&&(macroCombinedRequested?macroCombinedEligible:
         (mg.keys.w==0u?terrainMacroGrainEligible(u,c,cell,p,dx,dy,macroGeom,mg,macroTerrain.chartOffset.xy):
         terrainMacroReliefEligible(u,c,cell,p,dx,dy,macroGeom,ms,reliefUV,reliefDx,reliefDy)));)MSL");
+#endif
     // The PBR shader already uses the negative VT layer sentinel to
     // sample the bound direct height array. Read that exact immutable
     // U3 routing decision, rather than infer continuity from VT residency
@@ -176,9 +191,11 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroReliefShaderSource(
         terrainVirtualReplace(s.fragment,"bool macroBlendHeightDirect=true;",
             "bool macroBlendHeightDirect=(u_virtualLayers[int(macroSlot)].z==-1||u_virtualLayers[int(macroSlot)].w==1)&&"
             "(u_virtualLayers[int(c.overlaySlot)].z==-1||u_virtualLayers[int(c.overlaySlot)].w==1);");
+#if !defined(__EMSCRIPTEN__)
         terrainVirtualReplace(s.metal,"bool macroBlendHeightDirect=true;",
             "bool macroBlendHeightDirect=(v.virtualLayers[macroSlot].z==-1||v.virtualLayers[macroSlot].w==1)&&"
             "(v.virtualLayers[c.overlaySlot].z==-1||v.virtualLayers[c.overlaySlot].w==1);");
+#endif
     }
     if(trace){
         terrainVirtualReplace(s.fragment,
@@ -198,6 +215,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroReliefShaderSource(
         }
         else hit=macroTraceGrains(v_position,macroGeom,p+u_macroChartOffset.xy,px,py,dx,dy,
             u_camPos.xyz,true,gl_FragCoord.z,u_viewProj,mg.metric,mg.keys,mg.grain,mg.shape,mg.view);)GLSL");
+#if !defined(__EMSCRIPTEN__)
         terrainVirtualReplace(s.metal,
             "MacroRayHit hit=macroTraceGrains(in.world,macroGeom,p+macroTerrain.chartOffset.xy,px,py,dx,dy,\n"
             "            f.camPos.xyz,true,in.position.z,f.viewProj,mg.metric,mg.keys,mg.grain,mg.shape,mg.view);",
@@ -215,26 +233,33 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroReliefShaderSource(
         }
         else hit=macroTraceGrains(in.world,macroGeom,p+macroTerrain.chartOffset.xy,px,py,dx,dy,
             f.camPos.xyz,true,in.position.z,f.viewProj,mg.metric,mg.keys,mg.grain,mg.shape,mg.view);)MSL");
+#endif
         terrainVirtualReplace(s.fragment,"macroTerrainHit=hit.hit&&hit.grainHit&&hit.traceComplete;",
             "macroTerrainHit=hit.hit&&hit.traceComplete&&(mg.keys.w!=0u||hit.grainHit);\n"
             "        macroTerrainGrainHit=macroTerrainHit&&hit.grainHit;");
+#if !defined(__EMSCRIPTEN__)
         terrainVirtualReplace(s.metal,"macroTerrainHit=hit.hit&&hit.grainHit&&hit.traceComplete;",
             "macroTerrainHit=hit.hit&&hit.traceComplete&&(mg.keys.w!=0u||hit.grainHit);\n"
             "        macroTerrainGrainHit=macroTerrainHit&&hit.grainHit;");
+#endif
         // The combined ray used fixed explicit gradients for actual height
         // contrast weights. The final PBR evaluation must keep those SAME
         // gradients rather than change the blended field after the hit.
         terrainVirtualReplace(s.fragment,"dx*=stretch;dy*=stretch;",
             "if(!macroCombinedRequested){dx*=stretch;dy*=stretch;}");
+#if !defined(__EMSCRIPTEN__)
         terrainVirtualReplace(s.metal,"dx*=stretch;dy*=stretch;",
             "if(!macroCombinedRequested){dx*=stretch;dy*=stretch;}");
+#endif
     }
     // Height was derived from the normal/height material: preserve PBR's
     // sampled normal at the hit instead of applying the same slope twice.
     terrainVirtualReplace(s.fragment,"if(macroTerrainHit)normal=macroRotateNormal(normal,g,macroTerrainNormal);",
         "if(macroTerrainGrainHit)normal=macroRotateNormal(normal,g,macroTerrainNormal);");
+#if !defined(__EMSCRIPTEN__)
     terrainVirtualReplace(s.metal,"if(macroTerrainHit)normal=macroRotateNormal(normal,g,macroTerrainNormal);",
         "if(macroTerrainGrainHit)normal=macroRotateNormal(normal,g,macroTerrainNormal);");
+#endif
     return s;
 }
 } // namespace aiverse::render::shaders

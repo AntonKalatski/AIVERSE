@@ -103,7 +103,10 @@ vec2 avStochasticTurn(vec2 p,uint turn) {
     return turn==1u?vec2(-p.y,p.x):(turn==2u?-p:(turn==3u?vec2(p.y,-p.x):p));
 }
 vec2 avStochasticNormalXY(vec2 xy,uint turn) {return avStochasticTurn(xy,(4u-turn)&3u);}
-ivec2 avStochasticPatchOrigin(ivec2 patch) {return ivec2(7*patch.x-4*patch.y,8*patch.y);}
+// "patch" is a reserved word in GLSL ES 3.00 and a keyword in GLSL 4.50
+// (WebGL2, Android GLES and the Vulkan translator reject the whole program),
+// so the parameter is patchCell; the MSL twin keeps the same text.
+ivec2 avStochasticPatchOrigin(ivec2 patchCell) {return ivec2(7*patchCell.x-4*patchCell.y,8*patchCell.y);}
 AvStochasticChart avStochasticChart(ivec2 originSite,vec2 uv,float footprint,uint seed) {
     AvStochasticChart c;
     vec2 grid=vec2(1.75*uv.x-uv.y,2.0*uv.y);
@@ -140,7 +143,7 @@ static float2 avStochasticTurn(float2 p,uint turn) {
     return turn==1u?float2(-p.y,p.x):(turn==2u?-p:(turn==3u?float2(p.y,-p.x):p));
 }
 static float2 avStochasticNormalXY(float2 xy,uint turn) {return avStochasticTurn(xy,(4u-turn)&3u);}
-static int2 avStochasticPatchOrigin(int2 patch) {return int2(7*patch.x-4*patch.y,8*patch.y);}
+static int2 avStochasticPatchOrigin(int2 patchCell) {return int2(7*patchCell.x-4*patchCell.y,8*patchCell.y);}
 static AvStochasticChart avStochasticChart(int2 originSite,float2 uv,float footprint,uint seed) {
     AvStochasticChart c;
     float2 grid=float2(1.75*uv.x-uv.y,2.0*uv.y);

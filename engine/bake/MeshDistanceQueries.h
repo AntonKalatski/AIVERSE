@@ -2,12 +2,14 @@
 // No rendering, ECS, GPU or light-baker target dependency.
 #pragma once
 #include "engine/render/Math3D.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <limits>
 #include <numeric>
+#include <span>
 #include <vector>
 
 namespace aiverse::bake {
@@ -128,28 +130,6 @@ class MeshDistanceBvh final {
     std::vector<DistanceBox> boxes_;
     std::vector<uint32_t> order_;
     std::vector<Node> nodes_;
-    uint32_t build(uint32_t begin,uint32_t end){
-        const uint32_t id=uint32_t(nodes_.size());nodes_.push_back({});
-        DistanceBox box,centroids;
-        for(uint32_t i=begin;i<end;++i){
-            const auto& b=boxes_[order_[i]];
-            box.add(b);centroids.add((b.lo+b.hi)*0.5);
-        }
-        nodes_[id].box=box;
-        const uint32_t count=end-begin;
-        if(count<=4){nodes_[id].begin=begin;nodes_[id].count=count;return id;}
-        const D3 span=centroids.hi-centroids.lo;
-        const unsigned axis=span.x>=span.y&&span.x>=span.z?0u:span.y>=span.z?1u:2u;
-        const uint32_t middle=begin+count/2;
-        std::nth_element(order_.begin()+begin,order_.begin()+middle,order_.begin()+end,
-            [&](uint32_t a,uint32_t b){
-                const double x=component(boxes_[a].lo+boxes_[a].hi,axis);
-                const double y=component(boxes_[b].lo+boxes_[b].hi,axis);
-                return x<y||(x==y&&a<b);
-            });
-        const uint32_t left=build(begin,middle),right=build(middle,end);
-        nodes_[id].left=left;nodes_[id].right=right;return id;
-    }
     bool nearest(uint32_t id,D3 p,double& best,QueryWork& work)const{
         if(!work.charge(work.stats.nodeVisits))return false;
         const auto& n=nodes_[id];
@@ -188,7 +168,32 @@ public:
         boxes_.reserve(tris.size());for(const auto& t:tris)boxes_.push_back(bounds(t));
         order_.resize(tris.size());std::iota(order_.begin(),order_.end(),0u);
         nodes_.reserve(tris.size()*2);
-        if(!tris.empty())build(0,uint32_t(tris.size()));
+        if(tris.empty())return;
+        // SPATIUM median-split hierarchy: <=4 triangles per leaf, longest
+        // centroid-extent axis, nth_element with triangle-index tie-break.
+        spatial::buildMedianSplitHierarchy(std::span<uint32_t>(order_),spatial::MedianPartition::NthElement,
+            [&](uint32_t begin,uint32_t count,uint32_t){
+                const uint32_t id=uint32_t(nodes_.size());nodes_.push_back({});
+                DistanceBox box;
+                for(uint32_t i=begin;i<begin+count;++i)box.add(boxes_[order_[i]]);
+                nodes_[id].box=box;return id;
+            },
+            [&](uint32_t id,uint32_t begin,uint32_t count){
+                if(count>4)return false;
+                nodes_[id].begin=begin;nodes_[id].count=count;return true;
+            },
+            [&](uint32_t,uint32_t begin,uint32_t count){
+                DistanceBox centroids;
+                for(uint32_t i=begin;i<begin+count;++i){const auto& b=boxes_[order_[i]];centroids.add((b.lo+b.hi)*0.5);}
+                const D3 span=centroids.hi-centroids.lo;
+                const unsigned axis=span.x>=span.y&&span.x>=span.z?0u:span.y>=span.z?1u:2u;
+                return [this,axis](uint32_t a,uint32_t b){
+                    const double x=component(boxes_[a].lo+boxes_[a].hi,axis);
+                    const double y=component(boxes_[b].lo+boxes_[b].hi,axis);
+                    return x<y||(x==y&&a<b);
+                };
+            },
+            [&](uint32_t id,uint32_t left,uint32_t right){nodes_[id].left=left;nodes_[id].right=right;});
     }
     bool nearestSquared(D3 p,double& best,QueryWork& work)const{
         best=std::numeric_limits<double>::infinity();

@@ -1,0 +1,19 @@
+{
+  "sha": "a64d8ab8d029ede3eccbcc91fdb181e23384686a",
+  "argv": [
+    "c++",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-I.",
+    "tests/markup/markup_reactive_stats.cpp",
+    "-o",
+    "reactive_debug",
+    "&&",
+    "./reactive_debug"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup/stage11c-reactive-stats.log",
+  "sha256": "c01595407eab7482d6318ea61d224a36fdd94a39c2825fbf80e0d5dd59334f13"
+}

@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "client-fx-off-physis",
+  "owner": "build",
+  "changed_paths": [
+    "engine/world/PhysisNatureRuntime.h"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "PhysisNatureRuntime compiles its SpectraFX calls (fx host init, update, tornadoes, reset) only when AIVERSE_CLIENT_NO_FX is not defined. A game client built with AIVERSE_CLIENT_WITH_FX=OFF never sets Targets::particles, but the calls were still compiled, so the web client did not link (undefined fx::ParticleSystem methods and fx::parseEffect).",
+      "evidence": [
+        "docs/agent-handoffs/client-fx-off-physis-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Uses the client's existing AIVERSE_CLIENT_NO_FX switch (as apps/client/ClientFx.h); the engine header now names a client macro, an owner question in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/client-fx-off-physis-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change; PhysisNatureRuntime keeps its interface.",
+      "evidence": [
+        "docs/agent-handoffs/client-fx-off-physis-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured: build configuration only.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web fork CI with AIVERSE_CLIENT_WITH_FX=OFF: links, smoke passes; main fails. Windows MSVC client with fx OFF builds. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/client-fx-off-physis-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/client-fx-off-physis-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "No new test: the fx-off web build is the check. Results in the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/client-fx-off-physis-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/client-fx-off-physis-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment in PhysisNatureRuntime.h states why the fx part is compiled out.",
+      "evidence": [
+        "docs/agent-handoffs/client-fx-off-physis-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

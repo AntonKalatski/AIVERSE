@@ -88,11 +88,7 @@ public:
         workspace.cells.reserve(std::min<std::size_t>(
             maxEntries,std::max<std::size_t>(segments.size()*4,1024)));
         auto gridCoord=[&](float p,int& coord) {
-            const auto n=std::floor(p/cellSize);
-            if(!std::isfinite(n)||n< -1000000.f||n>1000000.f)
-                return false;
-            coord=int(n);
-            return true;
+            return spatial::floatCellCoord(p,cellSize,1000000.f,coord);
         };
         for(std::size_t i=0;i<segments.size();++i) {
             const auto& seg=segments[i];
@@ -115,37 +111,34 @@ public:
             for(int ix=a.x;ix<=b.x;++ix)
                 for(int iy=a.y;iy<=b.y;++iy)
                     for(int iz=a.z;iz<=b.z;++iz) {
-                        workspace.cells.push_back({{ix,iy,iz},i});
+                        workspace.cells.push({ix,iy,iz},i);
                         ++entries;
                     }
         }
         // Sort cell membership once; unlike std::map<Cell,vector> this
         // retains capacity for the next substep. Pair IDs are sorted and
         // unique globally so a pair spanning many cells is solved once.
-        std::sort(workspace.cells.begin(),workspace.cells.end());
+        workspace.cells.sort();
         constexpr std::size_t maxRawPairs=1000000;
-        for(std::size_t begin=0;begin<workspace.cells.size();) {
-            std::size_t finish=begin+1;
-            while(finish<workspace.cells.size() &&
-                  !(workspace.cells[begin].cell<workspace.cells[finish].cell) &&
-                  !(workspace.cells[finish].cell<workspace.cells[begin].cell))
-                ++finish;
+        const bool fits=workspace.cells.visitRuns([&](std::size_t begin,std::size_t finish) {
             const auto n=finish-begin;
             // Cap quadratic occupancy BEFORE enumerating it. In an
             // overloaded cell skip optional segment narrowphase safely.
-            if(n>1 && n*(n-1)/2>maxRawPairs-workspace.pairs.size()) {
-                stats.budgetHit=true;
-                return true;
-            }
+            if(n>1 && n*(n-1)/2>maxRawPairs-workspace.pairs.size())
+                return false;
             for(std::size_t i=begin;i<finish;++i)
                 for(std::size_t j=i+1;j<finish;++j) {
-                    auto a=workspace.cells[i].segment;
-                    auto b=workspace.cells[j].segment;
+                    auto a=workspace.cells[i].id;
+                    auto b=workspace.cells[j].id;
                     if(segments[a].guide==segments[b].guide)continue;
                     if(a>b)std::swap(a,b);
                     workspace.pairs.push_back({a,b});
                 }
-            begin=finish;
+            return true;
+        });
+        if(!fits) {
+            stats.budgetHit=true;
+            return true;
         }
         std::sort(workspace.pairs.begin(),workspace.pairs.end());
         workspace.pairs.erase(

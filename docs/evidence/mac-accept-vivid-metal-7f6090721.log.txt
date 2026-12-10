@@ -1,0 +1,30 @@
+== source 7f609072135e4efeff57e67635b7199a920bbc61
+=== CTest: VIVID Metal and shading contracts
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/mac-acceptance/build
+Test project $BUILD_VOLUME/AIVERSE-builds/mac-acceptance/build
+    Start  59: vivid_human_appearance
+1/7 Test  #59: vivid_human_appearance ...........   Passed    0.36 sec
+    Start 670: vivid_metahuman_adapter
+2/7 Test #670: vivid_metahuman_adapter ..........   Passed    0.21 sec
+    Start 671: vivid_metahuman_gpu_limits
+3/7 Test #671: vivid_metahuman_gpu_limits .......   Passed    1.18 sec
+    Start 673: vivid_human_hair_fringe
+4/7 Test #673: vivid_human_hair_fringe ..........   Passed    0.18 sec
+    Start 683: vivid_metal_gpu
+5/7 Test #683: vivid_metal_gpu ..................   Passed    0.24 sec
+    Start 684: vivid_metal_rhi
+6/7 Test #684: vivid_metal_rhi ..................   Passed    0.41 sec
+    Start 685: vivid_metal_sculpt_id
+7/7 Test #685: vivid_metal_sculpt_id ............   Passed    0.95 sec
+
+100% tests passed, 0 tests failed out of 7
+
+Total Test time (real) =   3.56 sec
+=== VIVID humans rendered by renderbench on Metal (procedural busts + figure; local MetaHuman packages when present)
+cameras: group face-lena eyes-kwame hair-lena | MetaHuman packages: none found (procedural only)
+PASS group: exit 0 complete True device Metal Apple M3 Ultra mean level 190.8 GPU ms median 2.215875 
+PASS face-lena: exit 0 complete True device Metal Apple M3 Ultra mean level 165.5 GPU ms median 1.204042 
+PASS eyes-kwame: exit 0 complete True device Metal Apple M3 Ultra mean level 132.5 GPU ms median 1.48375 
+PASS hair-lena: exit 0 complete True device Metal Apple M3 Ultra mean level 183.0 GPU ms median 1.448417 
+PASS: no Metal pipeline errors in the VIVID runs
+VIVID-RESULT rc=0

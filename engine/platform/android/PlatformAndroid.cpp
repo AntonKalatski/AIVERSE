@@ -289,7 +289,9 @@ void onCmd(android_app* app, int32_t cmd) {
         termSurface(); g_inited = false; g_clock.reset(); break;
     case APP_CMD_GAINED_FOCUS: { Event e; e.type = EventType::FocusGained; detail::dispatch(e); break; }
     case APP_CMD_LOST_FOCUS: { Event e; e.type = EventType::FocusLost; detail::dispatch(e); break; }
-    case APP_CMD_DESTROY: S.quit = true; break;
+    case APP_CMD_DESTROY:
+        __android_log_print(ANDROID_LOG_INFO, "AIVERSE", "[android] APP_CMD_DESTROY");
+        S.quit = true; break;
     default: break;
     }
 }
@@ -708,12 +710,13 @@ int run(const AppConfig& cfg, AppCallbacks cb) {
     g_app->onAppCmd = onCmd;
     g_app->onInputEvent = onInput;
     plugins::detail::setBackend(&g_pluginBackend);
+    const char* loopExitReason = "quit requested";
     while (!S.quit) {
         int events = 0;
         android_poll_source* src = nullptr;
         while (ALooper_pollOnce(g_inited ? 0 : -1, nullptr, &events, reinterpret_cast<void**>(&src)) >= 0) {
             if (src) src->process(g_app, src);
-            if (g_app->destroyRequested) { S.quit = true; break; }
+            if (g_app->destroyRequested) { loopExitReason = "activity destroyed"; S.quit = true; break; }
         }
         if (g_device) drainTextQueue();
         if (!g_inited || S.quit) continue;
@@ -740,16 +743,24 @@ int run(const AppConfig& cfg, AppCallbacks cb) {
         const double frameStart = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         double dt = g_clock.tick(frameStart);
         g_device->beginFrame(S.fbW, S.fbH);
-        if (g_vulkan && !g_device->gpuHealthy()) break;
+        if (g_vulkan && !g_device->gpuHealthy()) { loopExitReason = "Vulkan beginFrame unhealthy"; break; }
         if (S.cb.frame) S.cb.frame(*g_device, dt);
         g_device->endFrame();
         // Lost devices submit no work. Do not report empty frames as FPS.
-        if (g_vulkan && !g_device->gpuHealthy()) break;
+        if (g_vulkan && !g_device->gpuHealthy()) { loopExitReason = "Vulkan endFrame unhealthy"; break; }
         if (S.cb.afterFrame) S.cb.afterFrame(*g_device);
         if (!g_vulkan) eglSwapBuffers(g_dpy, g_surf);
         const double frameEnd = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-        if (g_perf.frame(frameStart, (frameEnd - frameStart) * 1000.0)) S.quit = true;
+        if (g_perf.frame(frameStart, (frameEnd - frameStart) * 1000.0)) {
+            loopExitReason = "benchmark frame limit"; S.quit = true;
+        }
     }
+    // Log directly, not through the detached stdio forwarding thread:
+    // startup failures can otherwise exit before its final messages drain.
+    __android_log_print(ANDROID_LOG_INFO, "AIVERSE",
+        "[android] game loop exit: %s; backend=%s initialized=%d destroyRequested=%d gpuError=%s",
+        loopExitReason, g_vulkan ? "vulkan" : "gles", int(g_inited),
+        int(g_app->destroyRequested), g_device ? g_device->lastError().c_str() : "no device");
     if (!detail::finishAndroidGpu(g_device.get(), [&S] {
             if (S.cb.shutdown) S.cb.shutdown();
         })) {
@@ -874,7 +885,8 @@ void android_main(android_app* app) {
     std::vector<char*> argv;
     for (auto& s : args) argv.push_back(s.data());
     argv.push_back(nullptr);
-    aiverseMain(int(args.size()), argv.data());
+    const int result = aiverseMain(int(args.size()), argv.data());
+    __android_log_print(ANDROID_LOG_INFO, "AIVERSE", "[android] aiverseMain returned %d", result);
     app->activity->vm->DetachCurrentThread();
     // NativeActivity may call android_main again in the same process when the activity is
     // recreated, but the engine and the app keep function-level statics (platform state with

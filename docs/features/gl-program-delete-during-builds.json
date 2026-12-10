@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "gl-program-delete-during-builds",
+  "owner": "render",
+  "changed_paths": [
+    "engine/gfx/gl/GfxGL.cpp",
+    "engine/gfx/PendingProgramBind.h",
+    "tests/tests_view.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Every GL program delete goes through one helper. With deferred builds and KHR_parallel_shader_compile, a program released while a shader is still Linking is kept and deleted at the first beginFrame with no shader Linking, when the context is lost, or when the device is destroyed.",
+      "evidence": [
+        "docs/agent-handoffs/gl-program-delete-during-builds-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "GL backend only. The decision is a pure constexpr function next to bindMaySkipPendingProgram, testable without a GPU.",
+      "evidence": [
+        "docs/agent-handoffs/gl-program-delete-during-builds-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No public API change.",
+      "evidence": [
+        "docs/agent-handoffs/gl-program-delete-during-builds-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction changes when the GL backend deletes program names and introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction changes when the GL backend deletes program names and introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction changes when the GL backend deletes program names and introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction changes when the GL backend deletes program names and introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction changes when the GL backend deletes program names and introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Devices without background builds delete at once as before. With background builds, beginFrame counts Linking shaders only while a deleted name is held.",
+      "evidence": [
+        "docs/agent-handoffs/gl-program-delete-during-builds-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Run: desktop Chrome (web client), Safari on an iPhone 8 and an iPad, Chrome and Firefox on a Galaxy S7 and a Galaxy J5, fork CI Linux x64 gcc. The Windows MSVC packaged client builds and runs 30 frames but does not take the new path (deferred builds are on only for GLES3). Not run: device shutdown with names still kept, clang, MinGW, macOS, native Android, desktop Firefox and Safari. The errors were seen only in desktop Chrome (WebGL2); the abort was not seen on phones or in Firefox.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/gl-program-delete-during-builds-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs only with a GL device.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction changes when the GL backend deletes program names and introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "New CPU test gl_pending_program_delete in tests/tests_view.cpp passes in fork CI on Linux x64 gcc; see the handoff. No test report file is recorded.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Measurements, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/gl-program-delete-during-builds-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The rule is described in the header comment of engine/gfx/PendingProgramBind.h.",
+      "evidence": [
+        "docs/agent-handoffs/gl-program-delete-during-builds-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction changes when the GL backend deletes program names and introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

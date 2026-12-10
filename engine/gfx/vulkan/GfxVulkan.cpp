@@ -381,6 +381,16 @@ bool VulkanDevice::init(const VulkanWindow& window, std::string& error) {
     finishRayTracing();
 
     info_.backend = Backend::Vulkan;
+    switch (gpuProps_.deviceType) {
+    case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
+    case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
+        info_.executionKind = GpuExecutionKind::Physical; break;
+    case VK_PHYSICAL_DEVICE_TYPE_CPU:
+        info_.executionKind = GpuExecutionKind::Software; break;
+    case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:
+        info_.executionKind = GpuExecutionKind::Virtual; break;
+    default: info_.executionKind = GpuExecutionKind::Unknown; break;
+    }
     info_.clipDepthZeroToOne = false;   // GL depth range, see translateGlsl
     info_.renderTargetFlipY = false;
     info_.name = std::string("Vulkan ") + gpuProps_.deviceName + " / " + std::to_string(VK_API_VERSION_MAJOR(gpuProps_.apiVersion)) + "." +

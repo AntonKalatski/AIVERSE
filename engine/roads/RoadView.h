@@ -2,7 +2,7 @@
 // with lane markings, curbs, shoulders, sidewalks, medians, junction surfaces with fillets and zebra crossings,
 // barriers, bridge decks with pillars, tunnel portals and the road props (built-in shapes or the game's models).
 // Geometry comes from RoadNet.h (the simulation's numbers); meshes are cut into square chunks so the renderer culls
-// them. Textures: the game's (road type "look.textures") or procedural tiles generated at init. No shaders of its own:
+// them. Textures: the game's (road type "look.textures") or procedural tiles generated before the first road is built. No shaders of its own:
 // everything is drawn through Renderer3D::drawModel (PBR, shadows, lightmaps as static scenery).
 #pragma once
 #include <cmath>
@@ -161,6 +161,9 @@ private:
     void buildUnpublished(gfx::Device& dev,
                           const std::function<float(float,float)>& heightAt);
     void buildGhost(gfx::Device& dev, const std::function<float(float, float)>& heightAt);
+    // Generates and uploads the kit textures, materials and paint atlases once,
+    // on the first build that draws with them. Throws on GPU allocation failure.
+    void ensureKit(gfx::Device& dev);
     void release(gfx::Device& dev);
     void retireSpriteBuffer(gfx::Device& dev,render::SpriteMesh& mesh) {
         retirement_.retireBuffer(dev,mesh.vb);

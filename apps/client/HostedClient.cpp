@@ -100,6 +100,9 @@ void HostedClient::start(gfx::Device& dev, const std::string& projectDir, const 
 }
 
 void HostedClient::setStartCamera(float x, float z, float distance, float pitchDeg, float yawDeg) {
+#if !defined(NDEBUG)
+    if(studioObjectPatchLocked())return;
+#endif
     if (client_ && currentEpochValid()) client_->setStartCamera(x, z, distance, pitchDeg, yawDeg);
 }
 
@@ -218,6 +221,9 @@ float HostedClient::progress() const {
 void HostedClient::frame(double dt, gfx::TextureHandle color, gfx::TextureHandle depth, int w, int h, float pointsW, float pointsH,
                        bool touch, const platform::Insets& safe) {
     if (!client_ || !currentEpochValid() || w <= 0 || h <= 0 || pointsW <= 0 || pointsH <= 0) return;
+#if !defined(NDEBUG)
+    if(studioObjectPatchLocked())return;
+#endif
     const bool resized = view_.fbWidth != w || view_.fbHeight != h || view_.width != pointsW || view_.height != pointsH ||
                          view_.safe.left != safe.left || view_.safe.top != safe.top || view_.safe.right != safe.right || view_.safe.bottom != safe.bottom;
     view_.width = pointsW; view_.height = pointsH;
@@ -245,6 +251,9 @@ void HostedClient::place(float x,float y,float k,bool focused) {
     const bool previous=focused_;
     focused_=focused;
     if(previous==focused_ || !client_ || !currentEpochValid() || step_<kSteps) return;
+#if !defined(NDEBUG)
+    if(studioObjectPatchLocked())return;
+#endif
     // Moving from Game to Inspector is not an OS focus event: release hosted input.
     if(!focused_) captured_=finger_=false;
     Event focus;
@@ -257,12 +266,18 @@ void HostedClient::suspendInput() {
     const bool held=focused_||captured_;
     focused_=captured_=finger_=false;
     if(!held || !client_ || !currentEpochValid() || step_<kSteps)return;
+#if !defined(NDEBUG)
+    if(studioObjectPatchLocked())return;
+#endif
     Event e;e.type=EventType::FocusLost;
     Scope scope(*this);
     client_->event(e);
 }
 
 void HostedClient::event(const Event& in) {
+#if !defined(NDEBUG)
+    if(studioObjectPatchLocked())return;
+#endif
     if (!client_ || !currentEpochValid() || step_ < kSteps) return;
     Event e = in;
     // A touch device profile gets touches, as on the phone (and as AIVERSE_TOUCH_EMULATE in PlatformLinux): the left button
@@ -313,6 +328,64 @@ bool HostedClient::loading() const { return client_ && (step_ < kSteps || client
 std::string HostedClient::errorText() const { return client_ ? client_->errorText() : std::string(); }
 bool HostedClient::canControl() const { return client_ && currentEpochValid() && step_ >= kSteps && client_->hostCanControl(); }
 bool HostedClient::canDebug() const { return canControl() && client_->hostCanDebug(); }
+#if !defined(NDEBUG)
+bool HostedClient::studioObjectPatchLocked() const noexcept {
+    return client_&&client_->studioObjectAuthority_.locked();
+}
+bool HostedClient::studioObjectPatchBarrier() {
+    if(!client_||!currentEpochValid()||step_<kSteps||!dev_->gpuHealthy())return false;
+    Scope scope(*this);return client_->studioObjectPatchBarrier();
+}
+bool HostedClient::withStudioObjectPatch(const std::function<bool()>& operation) {
+    if(!operation||!client_||!currentEpochValid()||step_<kSteps||!dev_->gpuHealthy())return false;
+    // Preparation, publication and restoration all execute under the actual
+    // HostedView, not merely a preflight that temporarily installs it.
+    Scope scope(*this);
+    return client_->studioObjectPatchBarrier()&&operation();
+}
+std::unique_ptr<livepatch::Adapter> HostedClient::acquireStudioObjectPatch() {
+    if(!client_||!currentEpochValid()||step_<kSteps||!dev_->gpuHealthy()||studioObjectPatchLocked())return {};
+    suspendInput();
+    Scope scope(*this);return client_->acquireStudioObjectPatch();
+}
+bool HostedClient::releaseStudioObjectPatch() {
+    if(!studioObjectPatchBarrier())return false;
+    Scope scope(*this);return client_->releaseStudioObjectPatch();
+}
+bool HostedClient::canRefreshMarkupPresentation() {
+    if(!client_||!currentEpochValid()||step_<kSteps)return false;
+    Scope scope(*this);
+    return canDebug()&&inMatch()&&client_->canRenderPausedPresentation()&&
+        (studioObjectPatchLocked()?client_->studioObjectPatchBarrier():canStep());
+}
+bool HostedClient::refreshMarkupPresentation(std::uint64_t epoch,int w,int h,float pointsW,float pointsH,bool touch,const platform::Insets& safe) {
+    // Refuse viewport/device reconfiguration in the verified redraw. The
+    // normal frame path owns resize events; no resize is delivered here.
+    if(!epoch||!canRefreshMarkupPresentation()||w<=0||h<=0||view_.fbWidth!=w||view_.fbHeight!=h||
+       view_.width!=pointsW||view_.height!=pointsH||view_.touch!=touch||
+       view_.safe.left!=safe.left||view_.safe.top!=safe.top||
+       view_.safe.right!=safe.right||view_.safe.bottom!=safe.bottom)return false;
+    Scope scope(*this);
+    // Only arm after validating every precondition; cancel if the
+    // presentation owner refuses before consuming the one-shot request.
+    client_->requestMarkupOpaqueAndUi(epoch);
+    const bool rendered=client_->renderPausedPresentation(*dev_);
+    if(!rendered)client_->cancelMarkupOpaqueAndUi();
+    return rendered;
+}
+bool HostedClient::requestMarkupOpaque(std::uint64_t epoch) {
+    if(!epoch||!canDebug()||!paused()||!inMatch())return false;
+    Scope scope(*this);client_->requestMarkupOpaqueAndUi(epoch);return true;
+}
+std::shared_ptr<markup::OpaqueMetadataReadback> HostedClient::takeMarkupOpaque() {
+    if(!client_||!currentEpochValid())return {};
+    Scope scope(*this);return client_->takeMarkupOpaqueCapture();
+}
+std::optional<markup::UiCoverage> HostedClient::takeMarkupUiCoverage() {
+    if(!client_||!currentEpochValid())return {};
+    Scope scope(*this);return client_->takeMarkupUiCoverage();
+}
+#endif
 bool HostedClient::paused() const { return client_ && step_ >= kSteps && client_->hostPaused(); }
 bool HostedClient::canStep() const { return client_ && currentEpochValid() && step_ >= kSteps && client_->hostCanStep(); }
 bool HostedClient::checkpoint(bool restore) {
@@ -333,6 +406,9 @@ bool HostedClient::stepOnce() {
     Scope scope(*this);return client_->requestHostStep();
 }
 bool HostedClient::updateCavernsVisual(const Json& authored) {
+#if !defined(NDEBUG)
+    if(studioObjectPatchLocked())return false;
+#endif
     if(!client_||step_<kSteps||!client_->inMatch())return false;
     Scope scope(*this);
     return client_->updateCavernsVisual(authored);
@@ -363,6 +439,9 @@ Json HostedClient::staticGeometryReport() const {
 }
 
 void HostedClient::setPostQuality(render::PrismaQuality quality) {
+#if !defined(NDEBUG)
+    if(studioObjectPatchLocked())return;
+#endif
     if (client_ && currentEpochValid()) client_->setHostPostQuality(quality);
 }
 Json HostedClient::prismaFrameReports() const {

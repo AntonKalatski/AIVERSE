@@ -6,6 +6,8 @@
 #include <ctime>
 #include <fstream>
 #include "engine/net/Crypto.h"
+#include "engine/spatial/SortedCellGrid.h"
+#include <tuple>
 #include "engine/net/HeroInput.h"
 #include "engine/core/Archive.h"
 #include "engine/game/Career.h"
@@ -483,8 +485,8 @@ void Server::broadcast() {
     auto* ts = tr && tr->active() ? tr->store(sim) : nullptr;
     if (ts && opt_.replicate == Replicate::Involved)
         for (auto& inc : ts->incidents) { if (inc.subject.valid()) involved[inc.subject.index] = 1; }
-    std::unordered_map<uint64_t, std::vector<Cand>> grid;
-    auto key = [](Vec2 p) { return uint64_t(uint32_t(int(p.x.toInt()) >> 4)) << 32 | uint32_t(int(p.y.toInt()) >> 4); };
+    // Candidates live in a SPATIUM sorted-cell snapshot (16-unit cells).
+    std::vector<Cand> cands;
     w.each<game::Unit, Transform>([&](Entity e, game::Unit& u, Transform& t) {
         if (u.type >= types.size() || types[u.type].structure) return;
         const uint8_t owner = w.has<Owner>(e) ? w.get<Owner>(e).player : uint8_t(0);
@@ -504,8 +506,18 @@ void Server::broadcast() {
         else if (k.moving && tick - k.changed >= rest) k.moving = false;
         k.state = c.s; k.seen = tick;
         c.moving = k.moving;
-        grid[key(c.p)].push_back(c);
+        cands.push_back(c);
     });
+    std::vector<aiverse::lib::algorithms::BvhEntry<2, uint32_t>> rows;
+    rows.reserve(cands.size());
+    for (uint32_t i = 0; i < cands.size(); ++i) {
+        const int64_t x = int(cands[i].p.x.toInt()), z = int(cands[i].p.y.toInt());
+        rows.push_back({i, {{x, z}, {x, z}}});
+    }
+    aiverse::lib::algorithms::SortedCellGrid<2, uint32_t> grid;
+    grid.build(rows, 16);
+    aiverse::lib::algorithms::SortedCellGrid<2, uint32_t>::Scratch gridScratch;
+    std::vector<uint32_t> near;
 
     struct Flying { Shot s; Vec2 p; };
     std::vector<Flying> flying;   // projectiles: few and short-lived, told whole in every snapshot
@@ -528,25 +540,29 @@ void Server::broadcast() {
         const Vec3 hp3 = w.get<Transform>(hero).pos;
         const Vec2 hp{hp3.x, hp3.z};
         changed.clear(); same.clear(); fresh.clear(); gone.clear();
-        const int bx0 = (int(hp.x.toInt()) - opt_.radius) >> 4, bx1 = (int(hp.x.toInt()) + opt_.radius) >> 4;
-        const int bz0 = (int(hp.y.toInt()) - opt_.radius) >> 4, bz1 = (int(hp.y.toInt()) + opt_.radius) >> 4;
-        for (int bx = bx0; bx <= bx1; ++bx)
-            for (int bz = bz0; bz <= bz1; ++bz) {
-                const auto it = grid.find(uint64_t(uint32_t(bx)) << 32 | uint32_t(bz));
-                if (it == grid.end()) continue;
-                for (const Cand& c : it->second) {
-                    if ((c.p - hp).lengthSq() > r2) continue;
-                    if (!c.moving) {   // a thing that stands: told once, reliably
-                        const auto f = p.fixed.try_emplace(c.s.id, tick);
-                        if (f.second) fresh.push_back(&c);
-                        f.first->second = tick;
-                        continue;
-                    }
-                    const auto s = p.sent.find(c.s.id);
-                    if (s == p.sent.end() || !(s->second.state == c.s)) changed.push_back(&c);
-                    else if (tick - s->second.tick >= keep) same.push_back(&c);
-                }
+        // Superset by integer box (+1 for Fixed truncation), then the exact
+        // Fixed radius. Order matches the former bucket walk: 16-unit
+        // column (x>>4), row (z>>4), then ECS order.
+        const int64_t hx = int(hp.x.toInt()), hz = int(hp.y.toInt());
+        grid.query({{hx - opt_.radius - 1, hz - opt_.radius - 1}, {hx + opt_.radius + 1, hz + opt_.radius + 1}}, near, gridScratch);
+        std::sort(near.begin(), near.end(), [&](uint32_t a, uint32_t b) {
+            const auto ka = std::make_tuple(rows[a].bounds.min[0] >> 4, rows[a].bounds.min[1] >> 4, a);
+            const auto kb = std::make_tuple(rows[b].bounds.min[0] >> 4, rows[b].bounds.min[1] >> 4, b);
+            return ka < kb;
+        });
+        for (const uint32_t ci : near) {
+            const Cand& c = cands[ci];
+            if ((c.p - hp).lengthSq() > r2) continue;
+            if (!c.moving) {   // a thing that stands: told once, reliably
+                const auto f = p.fixed.try_emplace(c.s.id, tick);
+                if (f.second) fresh.push_back(&c);
+                f.first->second = tick;
+                continue;
             }
+            const auto s = p.sent.find(c.s.id);
+            if (s == p.sent.end() || !(s->second.state == c.s)) changed.push_back(&c);
+            else if (tick - s->second.tick >= keep) same.push_back(&c);
+        }
         Out o(Msg::Snapshot);
         o.u32(tick); o.u32(hero.index);
         const size_t n = std::min<size_t>(changed.size() + same.size(), size_t(opt_.maxEntities));

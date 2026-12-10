@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "id": "terrain-staged-shader-error-log",
+  "owner": "render",
+  "changed_paths": [
+    "engine/view/game/GameTerrainRender.cpp",
+    "tests/tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "On GLES3 (WebGL, Android) a staged terrain shader rejected at compile time with a driver log is marked failed like a link rejection. Before, it was compiled again and printed again every frame.",
+      "evidence": [
+        "docs/agent-handoffs/terrain-staged-shader-error-log-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Change inside the existing staged-pipeline loop of TerrainRenderer; same rule and flag as the link rejection.",
+      "evidence": [
+        "docs/agent-handoffs/terrain-staged-shader-error-log-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No API change.",
+      "evidence": [
+        "docs/agent-handoffs/terrain-staged-shader-error-log-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Not measured. A rejected tier is no longer compiled again every frame.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC (aiverse_tests). Not run: Linux, web, Android, macOS.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/terrain-staged-shader-error-log-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "New test terrain_staged_compile_rejection_with_log_is_not_rebuilt_each_frame (fake GLES3 device). Windows MSVC: aiverse_tests passes at e140e84d3a (851 tests, 275841 checks, 0 failed); the new test fails with the code of main. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/terrain-staged-shader-error-log-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/terrain-staged-shader-error-log-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A comment at the rule states which rejections are permanent.",
+      "evidence": [
+        "docs/agent-handoffs/terrain-staged-shader-error-log-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

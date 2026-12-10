@@ -5,10 +5,12 @@
 // Masked mirrors (wet surfaces, PlanarMirror::maskTexture): alpha = mask.r * water Fresnel, blended
 // over the shaded surface; unmasked mirrors write alpha 1 (opaque, as before).
 #pragma once
+#include "WebShaderSource.h"
 
 namespace aiverse::render::planar_mirror_shader {
 
-inline constexpr const char* kVertex = R"(
+AIVERSE_WEB_CONSTEXPR_SHADER_SOURCE(kVertex,
+    R"(
 layout(std140) uniform U0 { mat4 u_viewProj; vec4 u_tint; vec4 u_screen; vec4 u_cam; vec4 u_normal; };
 layout(location = 0) in vec3 a_pos;
 layout(location = 1) in vec2 a_uv;
@@ -19,9 +21,10 @@ void main() {
     v_world = a_pos;
     gl_Position = u_viewProj * vec4(a_pos, 1.0);
 }
-)";
+)");
 
-inline constexpr const char* kFragment = R"(
+AIVERSE_WEB_CONSTEXPR_SHADER_SOURCE(kFragment,
+    R"(
 layout(std140) uniform U0 { mat4 u_viewProj; vec4 u_tint; vec4 u_screen; vec4 u_cam; vec4 u_normal; };
 uniform mediump sampler2D tex0;
 uniform mediump sampler2D tex1;
@@ -38,7 +41,7 @@ void main() {
     }
     o_color = vec4(texture(tex0, uv).rgb * u_tint.rgb, a);
 }
-)";
+)");
 
 inline constexpr const char* kMetal = R"(
 #include <metal_stdlib>

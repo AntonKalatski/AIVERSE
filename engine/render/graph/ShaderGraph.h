@@ -31,6 +31,11 @@ struct Program {
 // Material sampleRadiance/sampleRadianceLod use these same slots; @radiance is an explicit session source.
 // vertexGlsl/vertexMsl contain only ancestors of vertexOffset/vertexNormal.
 // No user source strings are copied into shader code.
+// Source selection does not change validation, dependency discovery or output IDs.
+// GLSL is always emitted; native default also emits MSL. Explicit Both is
+// available to offline exporters and cross-backend contract validators.
+enum class SourceTarget { GlslOnly, Both };
+Program compile(const Json& graph, const std::string& expectedDomain, SourceTarget target);
 Program compile(const Json& graph, const std::string& expectedDomain = {});
 Json makeDefault(const std::string& domain);
 std::string statements(const Program& p, bool metal);

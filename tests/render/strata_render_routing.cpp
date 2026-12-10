@@ -287,6 +287,13 @@ static void testMultiMaterialGpuPackets() {
         binding,1,camera,false,fresh,guarded,&error));
     assert(validateVulkanIndirectSubmission(device,model,fresh,
         submission,&error));
+    submission.spatialPrefilterApplied=true;
+    assert(!validateVulkanIndirectSubmission(device,model,fresh,submission,&error));
+    submission.spatialPrefilterApplied=false;
+    submission.spatialMaintenance=spatial::MortonSnapshotRoute::Reuse;
+    assert(!validateVulkanIndirectSubmission(device,model,fresh,submission,&error));
+    submission.spatialMaintenance=spatial::MortonSnapshotRoute::Refused;
+    assert(validateVulkanIndirectSubmission(device,model,fresh,submission,&error));
     model.markMaterialChanged();
     assert(!validateVulkanIndirectSubmission(device,model,fresh,
         submission,&error));

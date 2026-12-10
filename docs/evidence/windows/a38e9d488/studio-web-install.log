@@ -1,0 +1,18 @@
+npm warn cleanup Failed to remove some directories [
+npm warn cleanup   [
+npm warn cleanup     '\\\\?\\<WT>\\apps\\studio-web\\node_modules',
+npm warn cleanup     [Error: EPERM: operation not permitted, rmdir '<WT>\apps\studio-web\node_modules\@babel\traverse'] {
+npm warn cleanup       errno: -4048,
+npm warn cleanup       code: 'EPERM',
+npm warn cleanup       syscall: 'rmdir',
+npm warn cleanup       path: '<WT>\\apps\\studio-web\\node_modules\\@babel\\traverse'
+npm warn cleanup     }
+npm warn cleanup   ]
+npm warn cleanup ]
+npm error code 1
+npm error path <WT>\apps\studio-web\node_modules\esbuild
+npm error command failed
+npm error command cmd.exe /d /s /c node install.js
+npm error "node" пїЅпїЅ пў«пїЅпїЅпїЅпїЅ пїЅпїЅпїЅпїЅаҐ­пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅи­ҐпїЅ
+npm error пїЅпїЅпїЅпїЅпїЅпїЅпїЅпїЅ, пїЅбЇ®пїЅпїЅпҐ¬пїЅпїЅ пїЅа®Ја ¬пїЅпїЅпїЅ пїЅпїЅпїЅ пїЅпїЅпїЅпїЅпїЅпїЅ д ©пїЅпїЅпїЅ.
+npm error A complete log of this run can be found in: <npm-cache-log>

@@ -1,7 +1,9 @@
 #pragma once
+#include "WebShaderSource.h"
 namespace aiverse::render::physicalsky {
 // One common GLSL/MSL implementation: metres, Y up, linear radiance.
-inline const char* helpers=R"(
+AIVERSE_WEB_SHADER_SOURCE(helpers,
+    R"(
 float skyHash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 float skyNoise(vec3 p){
     vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
@@ -201,8 +203,9 @@ vec3 skyNight(vec3 d,float altitude,vec3 atmo,vec4 air,vec3 sun,vec3 sunLight,ve
     // Celestial light is extinguished by the air along the view ray and lost in a bright sky.
     return col+tr*(stars*visible*(1.0-cover)+disk*mix(.35,1.0,visible));
 }
-)";
-inline const char* body=R"(
+)");
+AIVERSE_WEB_SHADER_SOURCE(body,
+    R"(
     if(shaftGrid.w<0.0){
         vec2 xz=shaftGrid.xy+(s-.5)*shaftGrid.z;
         float tr=skyCloudSun(vec3(xz.x,layer.x,xz.y),sun.xyz,layer,vec4(0,0,weather.zw),budget.z);
@@ -339,5 +342,5 @@ inline const char* body=R"(
     // Rays below clouds remain visible; cloud opacity suppresses background radiance.
     vec3 result=(background*transmit+cloud)*airTransmit+rays;
     RETURN(vec4(max(result,vec3(0)),cloudPass?transmit*airTransmit:center.a));
-)";
+)");
 }

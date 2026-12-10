@@ -1,6 +1,8 @@
 #pragma once
+#include "WebShaderSource.h"
 namespace aiverse::render::localfog {
-inline const char* helpers=R"(
+AIVERSE_WEB_SHADER_SOURCE(helpers,
+    R"(
 // Periodic integer lattice hash: CPU/GPU share the same cosmetic noise contract.
 float fogHash(vec3 p){
     uint x=uint(int(p.x))&255u,y=uint(int(p.y))&255u,z=uint(int(p.z))&255u;
@@ -38,8 +40,9 @@ vec2 fogHit(vec3 origin,vec3 dir,vec4 c,vec4 x,vec4 y,vec4 z,float cap){
         else {float t0=(-ext[a]-o[a])/d[a],t1=(ext[a]-o[a])/d[a];lo=max(lo,min(t0,t1));hi=min(hi,max(t0,t1));}}
     return vec2(lo,hi);
 }
-)";
-inline const char* body=R"(
+)");
+AIVERSE_WEB_SHADER_SOURCE(body,
+    R"(
 vec2 uv=UV(s);vec4 background=COLOR(uv);float depth=DEPTH(uv);
 vec4 nearH=invVP*vec4(s*2.0-1.0,1.0-px.w,1),farH=invVP*vec4(s*2.0-1.0,min(depth,.99999)*px.w+1.0-px.w,1);
 vec3 origin=nearH.xyz/nearH.w,endpoint=farH.xyz/farH.w,dir=normalize(endpoint-origin);
@@ -101,5 +104,5 @@ for(int range=0;range<8;++range){if(range>=ranges||trans<.001)break;
     }
 }
 RETURN(vec4(background.rgb*trans+fog,background.a));
-)";
+)");
 }

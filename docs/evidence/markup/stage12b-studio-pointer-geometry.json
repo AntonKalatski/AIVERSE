@@ -1,0 +1,12 @@
+{
+  "sha": "974837c302fb4b73c178a778f9e37cb9e95c1dfe",
+  "argv": [
+    "node",
+    "--experimental-strip-types",
+    "--test",
+    "tests/gameMarkupGeometry.test.mjs"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup/stage12b-studio-pointer-geometry.log",
+  "sha256": "1badfcca79ab41f6c884869e427d8c33916a80a0d2c30a202870ffb0b60cf4fa"
+}

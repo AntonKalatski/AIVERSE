@@ -177,6 +177,12 @@ const char* kCompositeFields[] = {"px", "grade0", "grade1", "lift", "gamma", "ga
 
 struct Built { std::string vs, fs, msl; };
 
+#if defined(__EMSCRIPTEN__)
+constexpr bool kBuildPrismaMsl = false;
+#else
+constexpr bool kBuildPrismaMsl = true;
+#endif
+
 // Wraps a common-subset body (PrismaShaders.h) into GLSL ES 3.00 and MSL.
 Built buildProgram(const char* const* fields, size_t fieldCount, uint32_t texMask, const std::string& defines,
                    const char* helpers, const char* body, uint32_t depthMask = 0,
@@ -185,14 +191,17 @@ Built buildProgram(const char* const* fields, size_t fieldCount, uint32_t texMas
     b.vs = "layout(location = 0) in vec2 a_pos;\nout vec2 v_screen;\n"
            "void main() { v_screen = a_pos * 0.5 + 0.5; gl_Position = vec4(a_pos, 0.0, 1.0); }\n";
     std::string block = "layout(std140) uniform U0 {";
-    std::string mstruct = "struct U0 {", mlocals;
+    std::string mstruct, mlocals;
+    if constexpr (kBuildPrismaMsl) mstruct = "struct U0 {";
     for (size_t i = 0; i < fieldCount; ++i) {
         block += std::string(" vec4 ") + fields[i] + ";";
-        mstruct += std::string(" float4 ") + fields[i] + ";";
-        mlocals += std::string("    const float4 ") + fields[i] + " = u." + fields[i] + ";\n";
+        if constexpr (kBuildPrismaMsl) {
+            mstruct += std::string(" float4 ") + fields[i] + ";";
+            mlocals += std::string("    const float4 ") + fields[i] + " = u." + fields[i] + ";\n";
+        }
     }
     block += " };\n";
-    mstruct += " };\n";
+    if constexpr (kBuildPrismaMsl) mstruct += " };\n";
     const std::string common = "#define TUV(p) (px.z > 0.5 ? vec2((p).x, 1.0 - (p).y) : (p))\n"
                                "#define TDIR(d) (px.z > 0.5 ? vec2((d).x, -(d).y) : (d))\n";
     std::string gTex, mArgs, gMacros, mMacros;
@@ -208,17 +217,21 @@ Built buildProgram(const char* const* fields, size_t fieldCount, uint32_t texMas
         // Native receiver colour and packed provenance share exact integer slots.
         if((t==0||t==1||t==5||t==6)&&!isDepth){
             gMacros += "#define FETCH"+n+"(p) texelFetch(tex"+n+", ivec2(p), 0)\n";
-            mMacros += "#define FETCH"+n+"(p) tex"+n+".read(uint2(p), 0)\n";
+            if constexpr (kBuildPrismaMsl)
+                mMacros += "#define FETCH"+n+"(p) tex"+n+".read(uint2(p), 0)\n";
         }
-        mArgs += std::string(", ") + (isDepth ? "depth2d<float>" : "texture2d<float>") +
-                 " tex" + n + " [[texture(" + n + ")]], sampler tex" + n + "_s [[sampler(" + n + ")]]";
-        mMacros += "#define TEX" + n + "(p) " + (isDepth ? "vec4(" : "") +
-                   "tex" + n + ".sample(tex" + n + "_s, p)" + (isDepth ? ")" : "") + "\n";
+        if constexpr (kBuildPrismaMsl) {
+            mArgs += std::string(", ") + (isDepth ? "depth2d<float>" : "texture2d<float>") +
+                     " tex" + n + " [[texture(" + n + ")]], sampler tex" + n + "_s [[sampler(" + n + ")]]";
+            mMacros += "#define TEX" + n + "(p) " + (isDepth ? "vec4(" : "") +
+                       "tex" + n + ".sample(tex" + n + "_s, p)" + (isDepth ? ")" : "") + "\n";
+        }
     }
     b.fs = defines + block + gTex + "in vec2 v_screen;\nout vec4 o_color;\n" + common + gMacros +
            "#define RETURN(c) { o_color = (c); return; }\n#define PF_FN\n" + (helpers ? helpers : "") +
            "void main() {\n    vec2 s = v_screen;\n" + body + "}\n";
-    b.msl = "#include <metal_stdlib>\nusing namespace metal;\n" + defines +
+    if constexpr (kBuildPrismaMsl)
+        b.msl = "#include <metal_stdlib>\nusing namespace metal;\n" + defines +
             "#define vec2 float2\n#define vec3 float3\n#define vec4 float4\n" + mstruct +
             "struct VIn { float2 pos [[attribute(0)]]; };\nstruct VOut { float4 pos [[position]]; float2 screen; };\n"
             "vertex VOut vs_main(VIn in [[stage_in]]) { VOut o; o.pos = float4(in.pos, 0.0, 1.0); o.screen = in.pos * 0.5 + 0.5; return o; }\n" +
@@ -2174,7 +2187,9 @@ gfx::PipelineHandle Prisma::composite(uint32_t mask, const Json* graphData,
         (mask & kPfUnderwaterDepth) ? (1u << 5) : 0);
     if(graphData) {
         auto at=b.fs.find("// SG_CODE");b.fs.replace(at,10,graphProgram.glsl);
-        at=b.msl.find("// SG_CODE");b.msl.replace(at,10,graphProgram.msl);
+        if constexpr (kBuildPrismaMsl) {
+            at=b.msl.find("// SG_CODE");b.msl.replace(at,10,graphProgram.msl);
+        }
     }
     gfx::ShaderDesc sd;
     sd.glslVertex = b.vs.c_str(); sd.glslFragment = b.fs.c_str(); sd.msl = b.msl.c_str();
@@ -2700,6 +2715,9 @@ void Prisma::resolve(gfx::Device& dev, const gfx::PassDesc& out, const PostFrame
     auto& effectReport = effectReports_[viewId_];
     ++effectReport.sequence;
     effectReport.viewId = viewId_;
+    effectReport.frameSerial = dev.frameSerial();
+    effectReport.outputWidth = effectReport.outputHeight = 0;
+    effectReport.compositeEncoded = false;
     effectReport.quality = quality_;
     effectReport.hdr = hdrFrame_;
     effectReport.sceneReady = sceneReady_;
@@ -2758,6 +2776,7 @@ void Prisma::resolve(gfx::Device& dev, const gfx::PassDesc& out, const PostFrame
     // size is still filled correctly by the ordinary composite fallback.
     stats_.width=w;stats_.height=h;
     stats_.outputWidth=outW;stats_.outputHeight=outH;
+    effectReport.outputWidth=outW;effectReport.outputHeight=outH;
     Sized& set = sized(w, h);
     Target scene = target(set, kScene, w, h);
     const float flip = dev.info().renderTargetFlipY ? 1.0f : 0.0f;
@@ -5356,6 +5375,7 @@ void Prisma::resolve(gfx::Device& dev, const gfx::PassDesc& out, const PostFrame
     // resolve for this stable view, not a hypothetical prepared shader or a
     // result from another viewport. GPU completion/pixel validity is unknown.
     const bool compositeEncoded = pipe.valid();
+    effectReport.compositeEncoded=compositeEncoded;
     effectReport.toneMappingEncoded=hdrFrame_&&compositeEncoded&&liveToneMapping;
     const auto optIn = [](const char* key) { return prismaOptIn(key); };
     for (const auto& authored : settings_.effects) {

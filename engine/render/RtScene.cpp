@@ -557,6 +557,12 @@ bool RtScene::build() {
 RtDebugPass::~RtDebugPass() { shutdown(); }
 
 bool RtDebugPass::init(gfx::Device& dev) {
+#if defined(__EMSCRIPTEN__)
+    shutdown();
+    dev_ = &dev;
+    error_ = "ray tracing compute unavailable in WebGL2";
+    return false;
+#else
     if (ready() && dev_ == &dev) return true;
     shutdown();
     dev_ = &dev;
@@ -601,6 +607,7 @@ bool RtDebugPass::init(gfx::Device& dev) {
     quad_ = dev.createBuffer(bd);
     if (!pipeline_.valid() || !quad_.valid()) { error_ = "debug blit pipeline: " + dev.lastError(); shutdown(); return false; }
     return true;
+#endif
 }
 
 void RtDebugPass::shutdown() {

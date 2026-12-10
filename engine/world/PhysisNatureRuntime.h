@@ -106,6 +106,9 @@ public:
         s.meanWindX = frame_->meanWindX;
         s.meanWindZ = frame_->meanWindZ;
 
+        // A client built without SpectraFX (AIVERSE_CLIENT_WITH_FX=OFF) does not link
+        // fx::ParticleSystem; it never sets t.particles, so this part is compiled out.
+#ifndef AIVERSE_CLIENT_NO_FX
         if (config_.fx && t.particles) {
             if (!fxTried_) {
                 fxTried_ = true;
@@ -117,6 +120,7 @@ public:
             if (fxReady_ && config_.tornado)
                 fx_.updateTornadoes(*t.particles, *frame_, sinceTick_, v.secondsPerTick);
         }
+#endif
         if (config_.audio && t.audio)
             audio_.update(*t.audio, *frame_, v.focusX, v.focusY, v.focusZ, std::max(0.f, v.dt));
         if (config_.sky && t.prisma && authoredSky_.enabled) {
@@ -144,7 +148,9 @@ public:
     // Map unload / menu / disconnect: stops effects and sounds, restores the
     // authored sky and clears published wind.
     void stop(const Targets& t) {
+#ifndef AIVERSE_CLIENT_NO_FX
         if (t.particles && fxReady_) fx_.reset(*t.particles);
+#endif
         if (t.audio) audio_.reset(*t.audio);
         if (configured_ && t.scene) {
             // Only the visual wind we published; authored NEREID wind zones stay.

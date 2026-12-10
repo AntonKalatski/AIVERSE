@@ -34,6 +34,11 @@
 #include "apps/studio-native/StudioWorldProcessesEditing.h"
 #include "apps/studio-native/StudioHumanLookDocument.h"
 #include "apps/studio-native/StudioGameInput.h"
+#include "apps/studio-native/StudioMarkupDraft.h"
+#include "apps/studio-native/StudioMarkupHistory.h"
+#if !defined(NDEBUG) && __has_include("StudioMarkupBuildIdentity.generated.h")
+#include "StudioMarkupBuildIdentity.generated.h"
+#endif
 #include "apps/studio-native/StudioBuildingGeneration.h"
 #include "apps/studio-native/StudioBuildingPanelPreview.h"
 #include "apps/studio-native/StudioTerrainGeometry.h"
@@ -63,6 +68,117 @@ namespace fs = std::filesystem;
 
 namespace {
 std::vector<StudioPreviewInput::Sample> readPreviewInput(const Json& p);
+fs::path localMarkupDirectory(const std::string& project) {
+    // The local path is used only to derive a private namespace; never returned
+    // or persisted as feedback metadata. Manifest edits do not change history.
+    if(project.empty())throw std::runtime_error("Open a project before using MARKUP history");
+    std::error_code ec;
+    const auto canonical=fs::canonical(project,ec);
+    if(ec||!fs::is_directory(canonical,ec)||ec)throw std::runtime_error("MARKUP project unavailable");
+    const auto root=platform::userDataDir();
+    if(root.empty())throw std::runtime_error("MARKUP local storage unavailable");
+    auto folder=fs::path(root)/"studio-markup-history";
+    fs::create_directories(folder,ec);
+    if(ec||!platform::plainDirectory(folder))throw std::runtime_error("MARKUP history folder unavailable");
+    folder/=StudioMarkupHistory::digest(canonical.generic_string());
+    fs::create_directory(folder,ec);
+    if(ec||!platform::plainDirectory(folder))throw std::runtime_error("MARKUP project history unavailable");
+    return folder;
+}
+StudioMarkupHistory localMarkupHistory(const std::string& project) {
+    return StudioMarkupHistory(localMarkupDirectory(project));
+}
+fs::path localMarkupAgentDirectory(const std::string& project) {
+    auto folder=localMarkupDirectory(project)/"agent-runs";
+    std::error_code ec;
+    fs::create_directory(folder,ec);
+    if(ec||!platform::plainDirectory(folder))throw std::runtime_error("MARKUP agent journal unavailable");
+    return folder;
+}
+Json markupAgentRows(const std::vector<StudioMarkupAgentJournal::Run>& runs,const std::string& running) {
+    Json rows=Json::array();
+    for(const auto& run:runs){
+        Json row=Json::object();
+        row.set("id",Json::string(run.id));row.set("client",Json::string(run.client));
+        row.set("feedbackId",Json::string(run.feedback));
+        row.set("state",Json::string(StudioMarkupAgentJournal::stateName(run.state)));
+        row.set("running",Json::fromBool(run.id==running));
+        if(run.state==StudioMarkupAgentJournal::State::Exited)row.set("exitCode",Json::number(int64_t(run.exitCode)));
+        Json references=Json::array();
+        for(const auto& url:run.references){
+            Json ref=Json::object();
+            ref.set("url",Json::string(url));
+            ref.set("kind",Json::string(std::string(StudioMarkupAgentJournal::referenceKind(url))));
+            ref.set("provenance",Json::string(std::string(StudioMarkupAgentJournal::ReferenceProvenance)));
+            references.push(std::move(ref));
+        }
+        row.set("references",std::move(references));
+        Json rechecks=Json::array();
+        for(const auto& check:run.rechecks){
+            Json entry=Json::object();
+            entry.set("captureId",Json::string(check.captureId));
+            entry.set("verdict",Json::string(std::string(StudioMarkupAgentJournal::verdictName(check.verdict))));
+            entry.set("provenance",Json::string(check.nativeFresh?"user-confirmed-native-fresh":"user-confirmed-archive"));
+            rechecks.push(std::move(entry));
+        }
+        row.set("rechecks",std::move(rechecks));
+        Json fresh=Json::array();
+        for(const auto& capture:run.freshCaptures){
+            Json entry=Json::object();
+            entry.set("captureId",Json::string(capture.captureId));
+            entry.set("frame",Json::string(StudioMarkupAgentJournal::frameStamp(capture.frame)));
+            fresh.push(std::move(entry));
+        }
+        row.set("freshCaptures",std::move(fresh));
+        rows.push(std::move(row));
+    }
+    return rows;
+}
+Json markupAgentRuns(const std::string& project,const std::string& feedback,const std::string& running) {
+    return markupAgentRows(StudioMarkupAgentJournal(localMarkupAgentDirectory(project)).list(feedback),running);
+}
+Json markupOrphanRuns(const std::string& project,const std::string& running) {
+    const auto archive=localMarkupHistory(project).list();
+    auto all=StudioMarkupAgentJournal(localMarkupAgentDirectory(project)).listAll();
+    all.erase(std::remove_if(all.begin(),all.end(),[&](const auto& run){
+        return std::any_of(archive.begin(),archive.end(),[&](const auto& row){return row.id==run.feedback&&row.surface!="invalid";});
+    }),all.end());
+    return markupAgentRows(all,running);
+}
+void requireUnlinkedMarkupArchive(const std::string& project,const std::string& id) {
+    const auto dependents=StudioMarkupAgentJournal(localMarkupAgentDirectory(project)).dependentRuns(id);
+    if(!dependents.empty())
+        throw std::runtime_error("MARKUP archive is linked to "+std::to_string(dependents.size())+
+            " agent run(s), including source or visual evidence. Remove the dependent run, receipt or verdict in MARKUP History first.");
+}
+Json markupHistoryRead(const std::string& project,const Json& params) {
+    auto history=localMarkupHistory(project);
+    Json result=Json::object();
+    const auto action=params.getStr("action");
+    if(action=="historyList") {
+        Json rows=Json::array();
+        for(const auto& entry:history.list()){
+            Json row=Json::object();row.set("id",Json::string(entry.id));
+            row.set("surface",Json::string(entry.surface));row.set("summary",Json::string(entry.summary));
+            row.set("comparison",Json::fromBool(entry.comparison));
+            rows.push(std::move(row));
+        }
+        result.set("history",std::move(rows));
+    }else{
+        if(!params["historyId"].isString())throw std::runtime_error("MARKUP record ID required");
+        const auto id=params.getStr("historyId");
+        if(action=="historyOpen"){
+            const auto record=history.load(id);
+            result.set("historyId",Json::string(id));
+            result.set("historySurface",Json::string(record.surface));
+            result.set("text",Json::string(record.text));
+            result.set("image",Json::string("data:image/png;base64,"+editor::base64Encode(record.png)));
+            if(!record.finalPng.empty())
+                result.set("finalImage",Json::string("data:image/png;base64,"+editor::base64Encode(record.finalPng)));
+        }else throw std::runtime_error("Unknown MARKUP history operation");
+    }
+    return result;
+}
 fs::path previewInputProfilePath(){
     // Editor-only user preferences, never a project/gameplay asset.
     const auto root=platform::userDataDir();
@@ -99,6 +215,38 @@ Json navigationInputSettings(const std::array<platform::Key,7>& keys,const Studi
     dev.set("swapTriggers",Json::fromBool(devices.swapTriggers));
     for(int button:devices.padButtons)buttons.push(Json::number(int64_t(button)));
     dev.set("padButtons",std::move(buttons));result.set("devices",std::move(dev));
+    return result;
+}
+fs::path panelInputProfilePath(){
+    const auto root=platform::userDataDir();
+    if(root.empty())throw std::runtime_error("Studio input settings unavailable");
+    return fs::path(root)/"studio-panel-input.json";
+}
+// Missing file: defaults. Damaged or invalid file: defaults and false.
+bool loadPanelInputProfile(StudioPanelInputOwners& owners){
+    try{
+        const auto path=panelInputProfilePath();
+        std::error_code ec;
+        const bool exists=fs::exists(path,ec);
+        if(ec)return false;
+        if(!exists)return true;
+        const auto size=fs::file_size(path,ec);
+        if(ec||size>64*1024)return false;
+        StudioPanelInput::Profile profile;
+        return platform::enhanced_config::loadProfileFile(path,profile)&&owners.applyProfile(profile);
+    }catch(const std::exception&){return false;}
+}
+Json panelInputSettings(const std::array<platform::Key,4>& keys,bool invalid=false){
+    Json result=Json::object(),bindings=Json::array();
+    for(size_t i=0;i<keys.size();++i){
+        Json row=Json::object();
+        row.set("id",Json::number(int64_t(StudioPanelInput::keyboardIds[i])));
+        row.set("label",Json::string(StudioPanelInput::keyboardLabels[i]));
+        row.set("key",Json::string(StudioPanelInputOwners::domCode(keys[i])));
+        bindings.push(std::move(row));
+    }
+    result.set("bindings",std::move(bindings));
+    result.set("invalidProfile",Json::fromBool(invalid));
     return result;
 }
 Json previewInputSettings(const StudioPreviewInput& input,bool invalid=false){return navigationInputSettings(input.keyboardBindings(),input.deviceBindings(),invalid);}
@@ -933,6 +1081,8 @@ void StudioHost::openProject(const std::string& path, int64_t requestId) {
         return;
     }
     sceneNavigation_.cancelMotion();scenePadIndex_=-1;scenePadTime_=0;
+    markupFreshRecheck_.clear();markupFreshArmReview_.clear();markupRecheckReview_.clear();markupRetentionReview_.clear();
+    gameMarkupDrawing_.clear();sceneMarkupDrawing_.clear();
     projectLoading_ = true;
     ++packageProjectEpoch_;
     cancelSpectraCapture(); // invalidate old project callbacks before opening
@@ -1007,7 +1157,18 @@ void StudioHost::startGame(const StudioGameLaunch& plan) {
     buildingGraphOverlayScene_=0;rebuildOverlay();
     session_->setBuildingGraphReader({});session_->setBuildingModuleReader({});
     clearPlayReviews();
+    gameMarkupDrawing_.clear();
+    markupFreshRecheck_.cancelCapture("game");
+    gameMarkupPreview_.reset();
+#if !defined(NDEBUG)
+    gameMarkupScope_.reset();
+    gameMarkupLaunchProject_=plan.project;
+    gameMarkupLaunchHash_=markupProjectHash(plan.project);
+#endif
     game_->start(plan, engineRoot_ + "/engine/assets");
+#if !defined(NDEBUG)
+    if(gameMarkupLaunchHash_!=markupProjectHash(plan.project))gameMarkupLaunchHash_.reset();
+#endif
     if(plan.map){
         wpLivePlanetProject_=plan.project;
         wpLivePlanetMapPath_=session_->workspace().map.path;
@@ -1017,6 +1178,15 @@ void StudioHost::startGame(const StudioGameLaunch& plan) {
     gameFrameTime_ = 0;
 }
 void StudioHost::stopGame() {
+    gameMarkupDrawing_.clear();
+    markupFreshRecheck_.cancelCapture("game");
+    gameMarkupPreview_.reset();
+#if !defined(NDEBUG)
+    gameMarkupScope_.reset();
+    gameMarkupLaunchHash_.reset();
+    gameMarkupOutcomeArchive_.reset();
+    gameMarkupLaunchProject_.clear();
+#endif
     if (!game_) return;
     buildingGraphOverlayScene_=0;
     session_->setBuildingGraphReader({});session_->setBuildingModuleReader({});
@@ -1046,7 +1216,7 @@ void StudioHost::gameEvent(const platform::Event& event) {
     if (game_ && platform_.surfaceDrawable(StudioSurface::Game)) game_->event(event);
 }
 void StudioHost::surfaceDetached(StudioSurface surface) {
-    if (surface == StudioSurface::Scene) { cancelScenePointer();scenePadIndex_=-1;scenePadTime_=0;placement_ = {}; readyEmitted_ = false; }
+    if (surface == StudioSurface::Scene) { closeSceneMarkup();cancelScenePointer();scenePadIndex_=-1;scenePadTime_=0;placement_ = {}; readyEmitted_ = false; }
     else if(surface>=StudioSurface::Material) {
         auto& asset=assetSurface(surface);
         asset.placement={};
@@ -1068,7 +1238,18 @@ void StudioHost::restartGame() {
         throw std::runtime_error("Select a player on the current map before restarting");
     auto plan=studioGameLaunch(session_->workspace(),old.map.has_value(),old.localSeat);
     plan.camera=old.camera;
+    gameMarkupDrawing_.clear();
+    markupFreshRecheck_.cancelCapture("game");
+    gameMarkupPreview_.reset();
+#if !defined(NDEBUG)
+    gameMarkupScope_.reset();
+    gameMarkupLaunchProject_=plan.project;
+    gameMarkupLaunchHash_=markupProjectHash(plan.project);
+#endif
     game_->start(plan,engineRoot_+"/engine/assets");gameFrameTime_=0;
+#if !defined(NDEBUG)
+    if(gameMarkupLaunchHash_!=markupProjectHash(plan.project))gameMarkupLaunchHash_.reset();
+#endif
     wpLivePlanetProject_=plan.project;
     wpLivePlanetMapPath_=plan.map?session_->workspace().map.path:std::string{};
     wpLivePlanetRevision_=plan.map?session_->workspace().map.revision:0;
@@ -1119,7 +1300,18 @@ void StudioHost::pollScriptChanges() {
 void StudioHost::tickGame() {
     const double now = platform_.now(), dt = gameFrameTime_ > 0 ? now - gameFrameTime_ : 0;
     gameFrameTime_ = now;
-    if (!game_) {session_->setBuildingGraphReader({});session_->setBuildingModuleReader({});return;}
+    if (!game_) {gameMarkupPreview_.reset();session_->setBuildingGraphReader({});session_->setBuildingModuleReader({});return;}
+    game_->pollMarkupCapture();
+    if(!game_->markupActive()){gameMarkupDrawing_.clear();markupFreshRecheck_.cancelCapture("game");}
+#if !defined(NDEBUG)
+    if(!game_->markupActive()||(gameMarkupScope_&&gameMarkupScope_->runtimeEpoch!=game_->runtimeEpoch()))
+        gameMarkupScope_.reset();
+    if(gameMarkupOutcomeArchive_&&(!game_->markupActive()||
+       gameMarkupOutcomeArchive_->lease!=game_->markupLease()||
+       gameMarkupOutcomeArchive_->project!=session_->workspace().project.dir))
+        gameMarkupOutcomeArchive_.reset();
+#endif
+    if(gameMarkupPreview_&&gameMarkupPreview_->lease!=game_->markupLease())gameMarkupPreview_.reset();
     const auto invalidate=[&]{
         if(!wpLiveSnapshot_.getBool("active"))return;
         const bool planet=wpLiveSnapshot_.getStr("topology")=="planet";
@@ -1186,6 +1378,10 @@ void StudioHost::tickAgentScreenshot() {
     const bool game=session_->agentGameScreenshotPending();
     const bool window=session_->agentWindowScreenshotPending();
     const bool scene=session_->agentScreenshotPending() && !window && !game && !nature;
+    if(scene&&sceneMarkup_&&!agentShot_) {
+        session_->finishAgentScreenshot("",0,0,"Close Scene MARKUP before requesting a Scene screenshot.");
+        return;
+    }
     if(scene && (session_->agentSceneDocument()!=session_->sceneDocument() ||
         (agentShot_ && (!preview_ || !placement_.visible || !platform_.surfaceDrawable(StudioSurface::Scene) || platform_.now()>=sceneShotDeadline_)))){
         if(preview_)onScene([&]{preview_->cancelMapCapture();});
@@ -1208,6 +1404,7 @@ void StudioHost::tickAgentScreenshot() {
             fail("Start a play-test and show the Game viewport to capture its frame.");
             return;
         }
+        if(game_->markupActive()&&!agentShot_) {fail("Close MARKUP before requesting an agent Game screenshot.");return;}
         const auto& device=session_->agentScreenshotDevice();
         if (!gameShotDeadline_) {
             gameShotEpoch_=game_->runtimeEpoch();
@@ -1287,7 +1484,12 @@ void StudioHost::tickAgentScreenshot() {
     if (window) {
         windowShotDeadline_=platform_.now()+8;
         platform_.captureStudioWindow(std::move(capture));
-    } else if (game) game_->captureNextFrame(std::move(capture));
+    } else if (game) {
+        if(!game_->captureNextFrame(std::move(capture))) {
+            session_->finishAgentScreenshot("",0,0,"Game drawable capture is busy. Retry when the previous capture completes.");
+            agentShot_.reset();gameShotDeadline_=0;
+        }
+    }
     else if(scene){
         sceneShotDeadline_=platform_.now()+12;
         const auto document=session_->agentSceneDocument();
@@ -1979,7 +2181,7 @@ void StudioHost::tickSceneGamepad(){
     // Composite Scene obtains standard snapshots from its focused WebView.
     // The existing game client owns native polling whenever its host exists.
     if(htmlComposite_)return;
-    if(game_||!preview_||!placement_.visible||!platform_.surfaceDrawable(StudioSurface::Scene)||
+    if(sceneMarkup_||game_||!preview_||!placement_.visible||!platform_.surfaceDrawable(StudioSurface::Scene)||
        !platform_.sceneFocused()||sceneCaptureActive()||mouse_.active||!splineDrag_.empty()||wpDrag_.active||
        !scenePickerToken_.empty()||forestPlantArm_.isObject()){
         sceneNavigation_.cancelPad();scenePadIndex_=-1;scenePadTime_=0;return;
@@ -2035,6 +2237,7 @@ void StudioHost::tick() {
     }
     // AgentLink can change map/history without any new pointer sample.
     reconcileSceneCapture();
+    pollSceneMarkup();
     reapPreviewProjects();
     // An empty workspace has a provisional MapDoc. Only render a loaded project.
     if (session_->workspace().project.dir.empty()) return;
@@ -2396,6 +2599,7 @@ void StudioHost::publishSceneFrame(const FrameOutputs& out) {
     publishCamera(out.camera);
 }
 void StudioHost::failScene(const std::string& message) {
+    closeSceneMarkup();
     platform_.log("AIVERSE native Scene failed: " + message);
     sendEvent("viewport.error", message);
     readyEmitted_ = false;
@@ -3982,7 +4186,7 @@ bool StudioHost::reconcileSceneCapture(){
     return true;
 }
 void StudioHost::sceneMouse(int phase, int button, double x, double y, double dx, double dy, double w, double h, StudioSceneMods mods) {
-    if(sceneNavigation_.touchActive())return;
+    if(sceneMarkup_||sceneNavigation_.touchActive())return;
     if(projectLoading_||!preview_||!session_||button<0||button>2||phase<0||phase>2||
        !finite({x,y,dx,dy,w,h})||w<2||h<2||w>20000||h>20000)return;
     if(!reconcileSceneCapture()&&phase!=0)return;
@@ -4146,6 +4350,7 @@ void StudioHost::sceneMouse(int phase, int button, double x, double y, double dx
     select(x, y, w, h, mode);
 }
 void StudioHost::sceneTouch(const StudioNavigationTouch& touch){
+    if(sceneMarkup_){sceneNavigation_.cancelDevices();return;}
     if(touch.phase==StudioNavigationTouch::Phase::Cancel){
         sceneNavigation_.cancelDevices();return;
     }
@@ -4159,18 +4364,18 @@ void StudioHost::sceneTouch(const StudioNavigationTouch& touch){
     applySceneNavigationActions(sceneNavigation_.resolveTouch(touch,mode.first,mode.second));
 }
 void StudioHost::sceneMagnify(double magnification){
-    if(projectLoading_||!preview_||!placement_.visible||!platform_.surfaceDrawable(StudioSurface::Scene)||
+    if(sceneMarkup_||projectLoading_||!preview_||!placement_.visible||!platform_.surfaceDrawable(StudioSurface::Scene)||
        sceneCaptureActive()||mouse_.active||!splineDrag_.empty()||wpDrag_.active||
        !scenePickerToken_.empty()||forestPlantArm_.isObject()||
        !std::isfinite(magnification)||std::abs(magnification)>2)return;
     applySceneNavigationActions(sceneNavigation_.resolveMagnify(magnification));
 }
 void StudioHost::sceneWheel(double amount) {
-    if(sceneCaptureActive()||sceneNavigation_.touchActive()||!std::isfinite(amount)||std::abs(amount)>1000)return;
+    if(sceneMarkup_||sceneCaptureActive()||sceneNavigation_.touchActive()||!std::isfinite(amount)||std::abs(amount)>1000)return;
     StudioSceneNavigationInput::Sample sample;sample.wheel=float(amount);applySceneNavigation(sample);
 }
 bool StudioHost::sceneKey(StudioSceneKey key, bool down, StudioSceneMods mods, unsigned buttons,bool repeat,bool edgeOnly) {
-    if(projectLoading_||!preview_)return false;
+    if(sceneMarkup_||projectLoading_||!preview_)return false;
     using K=StudioSceneKey;
     using A=StudioSceneShortcutInput::Action;
     const bool fly=(buttons&(1u<<sceneNavigation_.deviceBindings().lookButton()))!=0;
@@ -5164,7 +5369,241 @@ Json StudioHost::localPlayOperation(const std::string& method, const Json& param
 }
 
 // Methods the host answers itself (windows, native views, game, dialogs). False: StudioSession's.
-bool StudioHost::handleHostMethod(const Json& req) {
+void StudioHost::closeSceneMarkup() {
+    sceneMarkupDrawing_.clear();
+    markupFreshRecheck_.cancelCapture("scene");
+    if(!sceneMarkup_)return;
+    const auto pending=sceneMarkup_->readback;
+    sceneMarkup_.reset();
+    if(preview_&&pending)onScene([&]{preview_->cancelMarkupMapCapture(pending);});
+}
+void StudioHost::pollSceneMarkup() {
+    if(!sceneMarkup_)return;
+    if(projectLoading_||!session_||!preview_||session_->sceneDocument()!=sceneMarkup_->document) {
+        sceneMarkupError_="Scene document changed; MARKUP closed.";
+        closeSceneMarkup();return;
+    }
+    const auto now=platform_.now();
+    if(now>=sceneMarkup_->leaseDeadline) {
+        sceneMarkupError_="Scene MARKUP lease expired.";closeSceneMarkup();return;
+    }
+    if(sceneMarkup_->frame) {
+#if !defined(NDEBUG)
+        auto& frame=*sceneMarkup_->frame;
+        if(frame.ownership) {
+            if(now>=sceneMarkup_->acquisitionDeadline)frame.ownership.reset();
+            else if(frame.ownership->ready()) {
+                auto pixels=frame.ownership->take(frame.image.key,markup::PixelOwnerDomain::AuthoredScene);
+                frame.ownership.reset();
+                if(pixels&&markup::validPixelOwnership(*pixels,frame.image.key,markup::PixelOwnerDomain::AuthoredScene)&&
+                   std::all_of(pixels->owners.begin(),pixels->owners.end(),[&](const auto& owner){
+                       return owner.world==frame.document.epoch&&frame.owners.resolve(owner.entity)!=nullptr;
+                   }))sceneMarkup_->ownership=std::move(*pixels);
+            }
+        }
+#endif
+        return;
+    }
+    const auto& pending=sceneMarkup_->readback;
+    if(pending&&pending->ready()) {
+        auto frame=pending->take(sceneMarkup_->document);
+        if(!frame){sceneMarkupError_="Scene capture failed or became stale.";closeSceneMarkup();return;}
+        sceneMarkup_->frame=std::move(*frame);return;
+    }
+    if(now>=sceneMarkup_->acquisitionDeadline) {
+        sceneMarkupError_="Scene MARKUP capture timed out.";closeSceneMarkup();
+    }
+}
+std::string StudioHost::saveFreshMarkupReceipt(StudioPreviewWebOwners::View sender,bool focused,
+    const std::string& surface,const GameMarkupPreview& preview,markup::FrameKey key,const std::string& captureId) {
+    const auto project=session_->workspace().project.dir;
+    auto intent=markupFreshRecheck_.take(sender,focused,project,surface,preview.lease,preview.id,key,platform_.now());
+    if(!intent)return "Reviewed feedback saved locally.";
+    try{
+        auto history=localMarkupHistory(project);
+        const auto original=history.load(intent->feedback);
+        const auto candidate=history.load(captureId);
+        if(original.surface!=surface||candidate.surface!=surface||!candidate.finalPng.empty()||
+           captureId==intent->feedback)throw std::runtime_error("MARKUP fresh capture scope changed");
+        StudioMarkupAgentJournal(localMarkupAgentDirectory(project)).recordFreshCapture(intent->run,intent->feedback,{captureId,key});
+        return "Reviewed feedback saved with native post-exit capture receipt. Open MARKUP History and refresh; verdict is still pending.";
+    }catch(...){
+        return "Reviewed feedback saved, but native capture receipt could not be recorded. Re-arm and capture again, or use manual archive review.";
+    }
+}
+Json StudioHost::sceneMarkupCommand(const Json& params,StudioPreviewWebOwners::View sender,bool senderFocused) {
+    if(projectLoading_||!session_)throw std::runtime_error("Scene is loading");
+    pollSceneMarkup();
+    const auto action=params.getStr("action");
+    Json result=Json::object();
+    const auto inactive=[&] {
+        result.set("active",Json::fromBool(false));
+        result.set("ready",Json::fromBool(false));
+        result.set("error",Json::string(sceneMarkupError_));
+        return result;
+    };
+    if(action=="start") {
+        if(sceneMarkup_)throw std::runtime_error("Scene MARKUP already active");
+        if(!sameDocumentScope(params["document"],session_->graphDocumentScope())||
+           params.getStr("expectedProject")!=session_->workspace().project.dir||
+           params.getStr("expectedEpoch")!=session_->graphDocumentScope().getStr("epoch"))
+            throw std::runtime_error("Scene document changed");
+        if(!preview_||!placement_.visible||!platform_.surfaceDrawable(StudioSurface::Scene)||
+           !readyEmitted_||session_->agentScreenshotPending()||agentShot_||
+           sceneCaptureActive()||mouse_.active||!splineDrag_.empty()||wpDrag_.active)
+            throw std::runtime_error("Show a ready Scene viewport and finish the active edit or capture first");
+        cancelScenePointer();
+        if(!sameDocumentScope(params["document"],session_->graphDocumentScope()))
+            throw std::runtime_error("Scene document changed during capture admission");
+        const auto document=session_->sceneDocument();
+        const auto& map=session_->workspace().map;
+        auto selection=SceneMarkupSelection::collect(session_->selectedObjectIds(),
+            [&](const std::string& uid){return map.findEntity(uid)>=0;});
+        const int w=placement_.pixelsW,h=placement_.pixelsH;
+        if(w<2||h<2)throw std::runtime_error("Scene viewport unavailable");
+        const auto [width,height]=editor::SceneScreenshotOptions::boundedViewportSize(w,h);
+        auto pending=std::make_shared<SceneMarkupReadback>(document,width,height);
+        if(!onScene([&]{return preview_->requestMarkupMapCapture(document,width,height,pending);}))
+            throw std::runtime_error("Scene capture slot busy or unavailable");
+        const double now=platform_.now();
+        sceneMarkup_=SceneMarkupSession{document,std::to_string(++sceneMarkupSerial_),now+5,now+15,pending,{},{},std::move(selection)};
+        sceneMarkupError_.clear();
+        if(!panelInputProfileLoaded_){
+            panelInputProfileLoaded_=true;
+            if(!loadPanelInputProfile(panelInputOwners_))platform_.log("Invalid Studio panel input profile; using defaults");
+        }
+        sceneMarkupDrawing_.start(sender,sceneMarkup_->lease,panelInputOwners_.profile());
+        (void)markupFreshRecheck_.begin(sender,senderFocused,session_->workspace().project.dir,"scene",sceneMarkup_->lease,now);
+    } else {
+        const auto lease=params.getStr("lease");
+        if(!sceneMarkup_||lease.empty()||lease!=sceneMarkup_->lease) {
+            if(action=="status"||action=="close")return inactive();
+            throw std::runtime_error("Scene MARKUP lease changed");
+        }
+        if(!sameDocumentScope(params["document"],session_->graphDocumentScope())) {
+            sceneMarkupError_="Scene document changed; MARKUP closed.";closeSceneMarkup();return inactive();
+        }
+        if(action=="close"){closeSceneMarkup();return inactive();}
+        sceneMarkup_->leaseDeadline=platform_.now()+15;
+        if(action!="status") {
+            if(!sceneMarkup_->frame)throw std::runtime_error("Scene MARKUP frame not ready");
+            const auto& frame=*sceneMarkup_->frame;
+            auto& cache=sceneMarkup_->preview;
+            if(action=="drawingInput"){
+                if(params.getStr("expectedProject")!=session_->workspace().project.dir)
+                    throw std::runtime_error("MARKUP drawing project changed");
+                result=sceneMarkupDrawing_.handle(sender,senderFocused,lease,frame.image.key,params);
+            }else if(action=="frame"||action=="preview") {
+                std::vector<markup::Stroke> strokes;
+                std::optional<StudioMarkupDraft> draft;
+                if(action=="preview") {
+                    cache.reset();draft=studioMarkupDraft(frame.image,params["draft"]);
+                    strokes=draft->annotation.strokes;
+                }
+                auto image=markup::attachmentImage(frame.image.key,frame.image.rgba,strokes,1280);
+                if(!image)throw std::runtime_error("Scene MARKUP image conversion failed");
+                if(draft)markup::applyRedactions(*image,draft->redactions.rects());
+                auto png=encodePng(image->rgba,image->width,image->height);
+                if(png.empty()||png.size()>8u*1024u*1024u)throw std::runtime_error("Scene MARKUP image limit exceeded");
+                result.set("image",Json::string("data:image/png;base64,"+editor::base64Encode(png)));
+                result.set("width",Json::number(int64_t(image->width)));
+                result.set("height",Json::number(int64_t(image->height)));
+                if(draft) {
+                    const auto text=markup::agentClipboardText(draft->annotation,{frame.image.key,std::nullopt,{}});
+                    if(!text)throw std::runtime_error("Scene MARKUP export rejected");
+                    std::ostringstream context;context.imbue(std::locale::classic());
+                    context<<"Studio Scene View (offscreen authoring capture; not a simulation tick)\n"
+                           <<"Document revision: "<<frame.document.revision<<"\n"
+                           <<"Camera eye: "<<frame.camera.eye[0]<<","<<frame.camera.eye[1]<<","<<frame.camera.eye[2]
+                           <<" target: "<<frame.camera.target[0]<<","<<frame.camera.target[1]<<","<<frame.camera.target[2]
+                           <<" fovY(rad): "<<frame.camera.fovY<<" orthographic: "<<frame.camera.ortho
+                           <<" near/far: "<<frame.camera.nearPlane<<"/"<<frame.camera.farPlane<<"\n";
+                    context<<"Authored selection at capture request (not pixel ownership):";
+                    if(sceneMarkup_->selection.ids.empty())context<<" none verified";
+                    for(const auto& id:sceneMarkup_->selection.ids)context<<" "<<id;
+                    context<<"\n";
+                    if(sceneMarkup_->selection.omitted)
+                        context<<"Selection entries omitted: "<<sceneMarkup_->selection.omitted<<"\n";
+                    bool ownershipReported=false;
+#if !defined(NDEBUG)
+                    if(sceneMarkup_->ownership) {
+                        const auto& pixels=*sceneMarkup_->ownership;
+                        std::uint64_t budget=64000000;
+                        std::ostringstream regions;regions.imbue(std::locale::classic());
+                        regions<<"Authored model opaque ownership (main depth agreement; not overlays, HUD, transparency or equal-depth attribution):\n";
+                        std::size_t emitted=0;
+                        bool valid=true;
+                        for(std::size_t i=0;i<draft->annotation.strokes.size();++i) {
+                            const auto report=markup::inspectPixelRegion(pixels,frame.image.key,
+                                draft->annotation.strokes[i],budget,markup::PixelOwnerDomain::AuthoredScene);
+                            if(!report){valid=false;break;}
+                            regions<<"Region "<<i+1<<": ";
+                            if(report->budgetExceeded||report->invalidToken){regions<<"unavailable\n";continue;}
+                            using Shape=markup::RegionPixelReport::Shape;
+                            const char* shape=report->shape==Shape::Polygon?"closed freehand":
+                                report->shape==Shape::ArrowTip?"arrow tip":
+                                report->shape==Shape::Ellipse?"ellipse":
+                                report->shape==Shape::OpenPenBounds?"open pen bounds":"rectangle";
+                            regions<<shape<<", samples="<<report->pixels<<" unresolved="<<report->unresolved
+                                   <<" non-authored="<<report->nonEcs<<"\n";
+                            std::size_t count=0;
+                            for(const auto& hit:report->hits) {
+                                if(count>=32||emitted>=128){regions<<"  owner list truncated\n";break;}
+                                const auto* id=frame.owners.resolve(hit.owner.entity);
+                                if(!id||hit.owner.world!=frame.document.epoch){valid=false;break;}
+                                regions<<"  object="<<*id<<" pixels="<<hit.pixels<<"\n";
+                                ++count;++emitted;
+                            }
+                            if(!valid)break;
+                        }
+                        if(valid){context<<regions.str();ownershipReported=true;}
+                    }
+#endif
+                    if(!ownershipReported)context<<"Marked-pixel ownership: unavailable.\n";
+                    context<<"Runtime ECS/LivePatch target: unavailable.\n";
+                    auto scrubbed=markup::scrubText(context.str()+*text,draft->redactions.terms());
+                    const auto id=std::to_string(++gameMarkupPreviewSerial_);
+                    result.set("previewId",Json::string(id));result.set("text",Json::string(scrubbed));
+                    cache=GameMarkupPreview{lease,id,std::move(scrubbed),std::move(png)};
+                    (void)markupFreshRecheck_.preview(sender,senderFocused,session_->workspace().project.dir,"scene",lease,id,frame.image.key,platform_.now());
+                }
+            } else if(action=="historyList"||action=="historyOpen"||action=="historyDelete") {
+                result=markupHistoryRead(session_->workspace().project.dir,params);
+            } else if(action=="historySave"||action=="copyText"||action=="copyImage") {
+                if(!cache||cache->lease!=lease||cache->id!=params.getStr("previewId"))
+                    throw std::runtime_error("Prepare and review a new Scene MARKUP preview first");
+                if(action=="historySave"){
+                    auto history=localMarkupHistory(session_->workspace().project.dir);
+                    const auto captureId=history.save({"scene",cache->text,cache->png});
+                    result.set("historyId",Json::string(captureId));
+                    result.set("message",Json::string(saveFreshMarkupReceipt(sender,senderFocused,"scene",*cache,frame.image.key,captureId)));
+                } else if(action=="copyText") {
+                    platform::setClipboardText(cache->text);
+                    result.set("message",Json::string("Text clipboard write requested. Select the preview text if unavailable."));
+                } else {
+#if !defined(NDEBUG)
+                    if(!platform::setClipboardPng(std::vector<uint8_t>(cache->png.begin(),cache->png.end())))
+                        throw std::runtime_error("Image clipboard unavailable on this host");
+                    result.set("message",Json::string("Annotated image copied."));
+#else
+                    throw std::runtime_error("Image clipboard requires a Debug Studio host.");
+#endif
+                }
+            } else throw std::runtime_error("Unknown Scene MARKUP operation");
+        }
+    }
+    result.set("active",Json::fromBool(true));
+    result.set("ready",Json::fromBool(sceneMarkup_->frame.has_value()));
+    result.set("lease",Json::string(sceneMarkup_->lease));
+    if(const auto& frame=sceneMarkup_->frame) {
+        result.set("epoch",Json::string(std::to_string(frame->image.key.epoch)));
+        result.set("serial",Json::string(std::to_string(frame->image.key.serial)));
+        result.set("revision",Json::string(std::to_string(frame->document.revision)));
+    }
+    return result;
+}
+
+bool StudioHost::handleHostMethod(const Json& req,StudioPreviewWebOwners::View sender,bool senderFocused) {
     const std::string method = req.getStr("method");
     const bool hasId = req["id"].isNumber();
     const Json& params = req["params"];
@@ -5188,6 +5627,35 @@ bool StudioHost::handleHostMethod(const Json& req) {
         count("heartbeats",c.heartbeats);count("watchdogExpirations",c.watchdogExpirations);
         diagnostics.set("active",Json::fromBool(sceneInputGeneration_.owner()!=0));
         result.set("captureDiagnostics",std::move(diagnostics));return result;
+    });
+    if(method=="studio.panelInput.get")return answer([&]{
+        StudioPanelInputOwners probe;
+        const bool valid=loadPanelInputProfile(probe);
+        StudioPanelInput input;
+        StudioPanelInput::Profile profile;
+        if(valid){
+            const auto path=panelInputProfilePath();std::error_code ec;
+            if(fs::exists(path,ec)&&platform::enhanced_config::loadProfileFile(path,profile))input.applyKeyboardProfile(profile);
+        }
+        return panelInputSettings(input.keyboardBindings(),!valid);
+    });
+    if(method=="studio.panelInput.set")return answer([&]{
+        const auto& keys=params["keys"];
+        if(!keys.isArray()||keys.size()!=StudioPanelInput::keyboardIds.size())
+            throw std::invalid_argument("Expected all four panel keys");
+        auto selected=StudioPanelInput::keyboardDefaults;
+        for(size_t i=0;i<selected.size();++i){
+            const auto key=keys[i].isString()?StudioPanelInputOwners::domKey(keys[i].str()):platform::Key::Unknown;
+            if(!StudioPanelInput::rebindable(key))throw std::invalid_argument("Unsupported panel key");
+            selected[i]=key;
+        }
+        const auto profile=StudioPanelInput::keyboardProfile(selected);
+        if(!panelInputOwners_.applyProfile(profile))throw std::invalid_argument("Panel keys must be distinct");
+        gameMarkupDrawing_.setProfile(profile);sceneMarkupDrawing_.setProfile(profile);
+        panelInputProfileLoaded_=true;
+        if(!platform::enhanced_config::saveProfileFile(panelInputProfilePath(),profile))
+            throw std::runtime_error("Could not save Studio panel input profile");
+        return panelInputSettings(selected);
     });
     if(method=="studio.previewInput.get")return answer([&]{
         StudioPreviewInput input;
@@ -5822,7 +6290,11 @@ bool StudioHost::handleHostMethod(const Json& req) {
         out.set("url",Json::string("data:image/png;base64,"+editor::base64Encode(encodePng(pixels,width,height))));
         return out;
     });
-    if (method == "studio.viewportInput") return answer([&] { return viewportInput(params); });
+    if (method == "studio.viewportInput") return answer([&] {
+        if(sceneMarkup_&&params.getStr("surface")!="character"&&params.getStr("surface")!="appearance")
+            return Json::object();
+        return viewportInput(params);
+    });
     if (method == "studio.gameSelectEntity" || method == "studio.gameEntities" || method == "studio.gameInspect" || method == "studio.gameRegions" ||
         method == "studio.gameProfile" || method == "studio.gameEdit" || method == "studio.gameAiDataset" ||
         method == "studio.previewPlayChanges" || method == "studio.keepPlayChanges") {
@@ -5838,6 +6310,712 @@ bool StudioHost::handleHostMethod(const Json& req) {
     });
     if (method == "studio.gameScriptLog") return answer([&] { return game_ ? game_->scriptLog(false) : Json::array(); });
     if (method == "studio.gameDevices") return answer([&] { return studioGameDevices(); });
+    // Independent local archive: no viewport, game, pause or MARKUP lease required.
+    if(method=="studio.markupHistory"){
+        if(!hasId)return true;
+        const auto project=params.getStr("expectedProject");
+        const auto action=params.getStr("action");
+        const auto id=params.getStr("historyId");
+        const auto current=[&]{
+            return session_&&!projectLoading_&&!project.empty()&&params["expectedProject"].isString()&&
+                project==session_->workspace().project.dir;
+        };
+        if(!current())return answer([&]()->Json{throw std::runtime_error("MARKUP history project changed");});
+        if(action=="historyList")return answer([&]{return markupHistoryRead(project,params);});
+        if(action=="historyOrphanRuns")return answer([&]{
+            session_->pollMarkupAgentOutcome();
+            Json result=Json::object();result.set("orphanRuns",markupOrphanRuns(project,session_->markupAgentRunningId()));return result;
+        });
+        if(action=="historyOpen"||action=="historyAgentRuns")return answer([&]{
+            Json result=Json::object();
+            if(action=="historyOpen")result=markupHistoryRead(project,params);
+            else{(void)localMarkupHistory(project).load(id);result.set("historyId",Json::string(id));}
+            try{
+                session_->pollMarkupAgentOutcome();
+                result.set("agentRuns",markupAgentRuns(project,id,session_->markupAgentRunningId()));
+            }catch(...){result.set("agentJournalWarning",Json::string("Local agent run journal unavailable."));}
+            return result;
+        });
+        if(!sender||!senderFocused||!params["historyId"].isString()||!StudioMarkupHistory::validId(id))
+            return answer([&]()->Json{throw std::runtime_error("Select a local MARKUP record in the focused Studio panel");});
+        if(action=="historyRecheckArm"||action=="historyRecheckCancel")return answer([&]{
+            if(markupAgentConfirming_)throw std::runtime_error("Wait for the MARKUP confirmation");
+            Json result=Json::object();
+            if(action=="historyRecheckCancel"){
+                markupFreshRecheck_.retire(sender);
+                result.set("message",Json::string("Pending native recheck intent cancelled for this view."));return result;
+            }
+            const auto runId=params.getStr("agentRunId");
+            if(!params["agentRunId"].isString()||!StudioMarkupAgentJournal::validRunId(runId))
+                throw std::runtime_error("Choose a completed MARKUP agent run");
+            const auto validate=[&]{
+                session_->pollMarkupAgentOutcome();
+                const auto original=localMarkupHistory(project).load(id);
+                const auto run=StudioMarkupAgentJournal(localMarkupAgentDirectory(project)).load(runId);
+                if(run.feedback!=id||run.state!=StudioMarkupAgentJournal::State::Exited||
+                   run.freshCaptures.size()>=StudioMarkupAgentJournal::MaxFreshCaptures||
+                   run.rechecks.size()>=StudioMarkupAgentJournal::MaxRechecks)
+                    throw std::runtime_error("MARKUP recheck run scope, state or quota changed");
+                if((original.surface=="game"&&game_&&game_->markupActive())||
+                   (original.surface=="scene"&&sceneMarkup_))
+                    throw std::runtime_error("Close the existing MARKUP capture before arming a fresh one");
+                return original.surface;
+            };
+            const auto surface=validate();
+            const auto binding="fresh-recheck:"+runId+":"+surface;
+            const auto token=markupFreshArmReview_.issue(sender,project,id,binding);
+            if(!token)throw std::runtime_error("Cannot prepare native recheck intent");
+            struct ConfirmationGuard {
+                bool& busy;explicit ConfirmationGuard(bool& b):busy(b){busy=true;}
+                ~ConfirmationGuard(){busy=false;}
+            } guard(markupAgentConfirming_);
+            if(!platform_.confirmDiscardChanges("Arm fresh MARKUP recheck?",
+                "Reproduce the original defect and start a new "+surface+" MARKUP capture within two minutes. Review and save the redacted feedback. This replaces any pending recheck intent; it does not save a verdict.","Arm capture")){
+                markupFreshArmReview_.clear();result.set("cancelled",Json::fromBool(true));return result;
+            }
+            if(!current()||!markupFreshArmReview_.consume(sender,project,id,*token,binding)||validate()!=surface||
+               !markupFreshRecheck_.arm(sender,project,id,runId,surface,platform_.now()))
+                throw std::runtime_error("MARKUP fresh recheck scope changed");
+            result.set("historyId",Json::string(id));
+            result.set("message",Json::string("Native recheck armed for "+surface+". Start a new MARKUP capture, review and save within two minutes, then refresh History."));
+            return result;
+        });
+        if(action=="historyRecheckPreview"||action=="historyRecheckSave")return answer([&]{
+            if(markupAgentConfirming_)throw std::runtime_error("Wait for the MARKUP confirmation");
+            const auto runId=params.getStr("agentRunId"),captureId=params.getStr("captureId");
+            if(!params["agentRunId"].isString()||!StudioMarkupAgentJournal::validRunId(runId)||
+               !params["captureId"].isString()||!StudioMarkupHistory::validId(captureId)||captureId==id)
+                throw std::runtime_error("Choose a distinct archived MARKUP capture");
+            const auto validate=[&]{
+                auto history=localMarkupHistory(project);
+                const auto original=history.load(id);
+                auto candidate=history.load(captureId);
+                if(candidate.surface!=original.surface||!candidate.finalPng.empty())
+                    throw std::runtime_error("Choose a single reviewed capture from the same Game or Scene surface");
+                const auto run=StudioMarkupAgentJournal(localMarkupAgentDirectory(project)).load(runId);
+                if(run.feedback!=id||run.state!=StudioMarkupAgentJournal::State::Exited)
+                    throw std::runtime_error("MARKUP recheck run scope or state changed");
+                return std::make_pair(std::move(candidate),StudioMarkupAgentJournal::hasFreshCapture(run,captureId));
+            };
+            const auto reviewed=validate();
+            const bool fresh=reviewed.second;
+            const std::string binding="visual-recheck:"+runId+":"+captureId+(fresh?":native-fresh":":archive");
+            Json result=Json::object();
+            if(action=="historyRecheckPreview"){
+                markupRecheckReview_.clear();
+                const auto& candidate=reviewed.first;
+                result.set("recheckProvenance",Json::string(fresh?"user-confirmed-native-fresh":"user-confirmed-archive"));
+                result.set("historyId",Json::string(id));
+                result.set("captureId",Json::string(captureId));
+                result.set("recheckImage",Json::string("data:image/png;base64,"+editor::base64Encode(candidate.png)));
+                result.set("recheckText",Json::string(candidate.text));
+                const auto token=markupRecheckReview_.issue(sender,project,id,binding);
+                if(!token)throw std::runtime_error("Cannot prepare visual recheck");
+                result.set("recheckReviewId",Json::string(*token));
+                return result;
+            }
+            if(!params["verdict"].isString()||!params["recheckReviewId"].isString())
+                throw std::runtime_error("Review the capture and choose a visual verdict");
+            const auto verdict=StudioMarkupAgentJournal::parseVerdict(params.getStr("verdict"));
+            const auto token=params.getStr("recheckReviewId");
+            if(!markupRecheckReview_.matches(sender,project,id,token,binding))
+                throw std::runtime_error("Review the exact archived capture before saving a verdict");
+            struct ConfirmationGuard {
+                bool& busy;explicit ConfirmationGuard(bool& b):busy(b){busy=true;}
+                ~ConfirmationGuard(){busy=false;}
+            } guard(markupAgentConfirming_);
+            if(!platform_.confirmDiscardChanges("Save visual recheck verdict?",
+                "Original "+id.substr(0,12)+", capture "+captureId.substr(0,12)+", run "+runId.substr(0,12)+
+                ": "+std::string(StudioMarkupAgentJournal::verdictName(verdict))+
+                (fresh?". Native post-exit capture receipt is present. Scenario equivalence is not verified.":
+                    ". You confirm review of these archived images. Capture chronology and scenario equivalence are not verified."),"Save verdict")){
+                markupRecheckReview_.clear();result.set("cancelled",Json::fromBool(true));return result;
+            }
+            if(!current()||!markupRecheckReview_.consume(sender,project,id,token,binding))
+                throw std::runtime_error("MARKUP recheck scope changed during confirmation");
+            if(validate().second!=fresh)throw std::runtime_error("MARKUP capture provenance changed; review again");
+            const bool added=StudioMarkupAgentJournal(localMarkupAgentDirectory(project)).addRecheck(runId,id,{captureId,verdict,fresh});
+            result.set("historyId",Json::string(id));
+            result.set("agentRuns",markupAgentRuns(project,id,session_->markupAgentRunningId()));
+            result.set("message",Json::string(added?"User visual verdict saved. No automatic defect closure.":"Identical visual verdict already saved."));
+            return result;
+        });
+        if(action=="historyAgentReference")return answer([&]{
+            if(markupAgentConfirming_)throw std::runtime_error("Wait for the MARKUP agent confirmation");
+            const auto runId=params.getStr("agentRunId"),url=params.getStr("referenceUrl");
+            if(!params["agentRunId"].isString()||!StudioMarkupAgentJournal::validRunId(runId)||
+               !params["referenceUrl"].isString()||StudioMarkupAgentJournal::referenceKind(url).empty())
+                throw std::runtime_error("Enter an exact GitHub issue, pull request or full commit URL without query or fragment");
+            (void)localMarkupHistory(project).load(id);
+            auto journal=StudioMarkupAgentJournal(localMarkupAgentDirectory(project));
+            const auto run=journal.load(runId);
+            if(run.feedback!=id||(run.state!=StudioMarkupAgentJournal::State::Submitted&&
+               run.state!=StudioMarkupAgentJournal::State::Exited))
+                throw std::runtime_error("MARKUP reference run scope or state changed");
+            struct ConfirmationGuard {
+                bool& busy;explicit ConfirmationGuard(bool& b):busy(b){busy=true;}
+                ~ConfirmationGuard(){busy=false;}
+            } guard(markupAgentConfirming_);
+            Json result=Json::object();
+            if(!platform_.confirmDiscardChanges("Associate GitHub reference?",
+                "Link this URL to local run "+runId.substr(0,12)+" of feedback "+id.substr(0,12)+
+                ": "+url+". This records your assertion only, not a verified fix or remote status.","Save reference")){
+                result.set("cancelled",Json::fromBool(true));return result;
+            }
+            if(!current())throw std::runtime_error("MARKUP project changed during reference confirmation");
+            (void)localMarkupHistory(project).load(id);
+            session_->pollMarkupAgentOutcome();
+            const bool added=StudioMarkupAgentJournal(localMarkupAgentDirectory(project)).addReference(runId,id,url);
+            result.set("historyId",Json::string(id));
+            result.set("agentRuns",markupAgentRuns(project,id,session_->markupAgentRunningId()));
+            result.set("message",Json::string(added?"Local GitHub reference saved (user-confirmed; not remotely verified).":"Reference already associated."));
+            return result;
+        });
+        if(action=="historyDelete"||action=="historyRetention")return answer([&]{
+            if(markupAgentConfirming_)throw std::runtime_error("Wait for the MARKUP confirmation");
+            struct ConfirmationGuard {
+                bool& busy;explicit ConfirmationGuard(bool& b):busy(b){busy=true;}
+                ~ConfirmationGuard(){busy=false;}
+            } guard(markupAgentConfirming_);
+            Json result=Json::object();
+            if(action=="historyDelete"){
+                requireUnlinkedMarkupArchive(project,id);
+                const std::string binding="delete-archive:"+id;
+                const auto token=markupRetentionReview_.issue(sender,project,id,binding);
+                if(!token)throw std::runtime_error("Cannot prepare archive deletion");
+                if(!platform_.confirmDiscardChanges("Delete local MARKUP record?",
+                    "Permanently remove archived feedback "+id.substr(0,12)+
+                    ". No linked agent runs or visual evidence may remain. Game and project state are unchanged.","Delete")){
+                    markupRetentionReview_.clear();result.set("cancelled",Json::fromBool(true));return result;
+                }
+                if(!current()||!markupRetentionReview_.consume(sender,project,id,*token,binding))
+                    throw std::runtime_error("MARKUP archive deletion scope changed");
+                requireUnlinkedMarkupArchive(project,id);
+                localMarkupHistory(project).erase(id);
+                markupAgentReview_.clear();markupRecheckReview_.clear();
+                result.set("message",Json::string("Unlinked local MARKUP record deleted."));
+                return result;
+            }
+            using Journal=StudioMarkupAgentJournal;
+            using Retention=Journal::Retention;
+            const auto runId=params.getStr("agentRunId"),kind=params.getStr("retentionKind"),target=params.getStr("target");
+            if(!params["agentRunId"].isString()||!Journal::validRunId(runId)||
+               !params["retentionKind"].isString()||!params["target"].isString())
+                throw std::runtime_error("Choose an exact local MARKUP retention target");
+            Retention operation;
+            if(kind=="run")operation=Retention::Run;
+            else if(kind=="reference"&&!Journal::referenceKind(target).empty())operation=Retention::Reference;
+            else if(kind=="verdict"&&StudioMarkupHistory::validId(target))operation=Retention::Verdict;
+            else if(kind=="receipt"&&StudioMarkupHistory::validId(target))operation=Retention::Receipt;
+            else throw std::runtime_error("Invalid MARKUP retention target");
+            const auto protectedRun=[&]{
+                session_->pollMarkupAgentOutcome();
+                if(markupFreshRecheck_.protectsRun(project,runId,platform_.now()))
+                    throw std::runtime_error("Cancel the pending native recheck intent or wait for it to expire");
+                return session_->markupAgentTrackedId();
+            };
+            auto journal=Journal(localMarkupAgentDirectory(project));
+            const auto snapshot=journal.load(runId);
+            if(snapshot.feedback!=id)throw std::runtime_error("MARKUP retention run scope changed");
+            (void)Journal::retentionCandidate(snapshot,operation,target,protectedRun());
+            const std::string binding="retention:"+kind+":"+target+"\n"+Journal::encode(snapshot);
+            const auto token=markupRetentionReview_.issue(sender,project,id,binding);
+            if(!token)throw std::runtime_error("Cannot prepare MARKUP retention review");
+            const std::string description=operation==Retention::Run?
+                "Run "+runId.substr(0,12)+" ("+Journal::stateName(snapshot.state)+"), "+
+                    std::to_string(snapshot.references.size())+" links, "+std::to_string(snapshot.rechecks.size())+
+                    " verdicts, "+std::to_string(snapshot.freshCaptures.size())+" receipts. "+
+                    "Unresolved process status does not prove that a process stopped; check other Studio instances before removal.":
+                "Run "+runId.substr(0,12)+" · "+kind+": "+target+".";
+            if(!platform_.confirmDiscardChanges("Remove local MARKUP metadata?",
+                description+" This permanently removes only local metadata. Archived images, GitHub objects and game state are unchanged.","Remove")){
+                markupRetentionReview_.clear();result.set("cancelled",Json::fromBool(true));return result;
+            }
+            if(!current()||!markupRetentionReview_.consume(sender,project,id,*token,binding))
+                throw std::runtime_error("MARKUP retention scope changed during confirmation");
+            const auto protectedId=protectedRun();
+            Journal(localMarkupAgentDirectory(project)).applyRetention(snapshot,operation,target,protectedId);
+            markupAgentReview_.clear();markupRecheckReview_.clear();
+            result.set("historyId",Json::string(id));
+            result.set("agentRuns",markupAgentRuns(project,id,session_->markupAgentRunningId()));
+            result.set("message",Json::string("Local MARKUP metadata removed."));
+            return result;
+        });
+        if(action=="historyAgentReview"||action=="historyAgentStart")return answer([&]{
+            if(markupAgentConfirming_)throw std::runtime_error("Wait for the MARKUP agent confirmation");
+            if(action=="historyAgentReview")markupAgentReview_.clear();
+            const auto makePrompt=[&]{
+                const auto record=localMarkupHistory(project).load(id);
+                const auto prompt=markupAgentPrompt(id,record.surface,record.text,!record.finalPng.empty());
+                if(!prompt)throw std::runtime_error("MARKUP feedback exceeds the agent request limit; export the bundle instead");
+                return *prompt;
+            };
+            const auto prompt=makePrompt();
+            Json result=Json::object();
+            if(action=="historyAgentReview"){
+                const auto review=markupAgentReview_.issue(sender,project,id,prompt);
+                if(!review)throw std::runtime_error("Cannot prepare MARKUP agent review");
+                result.set("historyId",Json::string(id));
+                result.set("agentReviewId",Json::string(*review));
+                result.set("agentPrompt",Json::string(prompt));
+                return result;
+            }
+            const auto client=params.getStr("client"),review=params.getStr("agentReviewId");
+            if(!params["client"].isString()||(client!="codex"&&client!="claude-code")||
+               !params["agentReviewId"].isString()||!markupAgentReview_.matches(sender,project,id,review,prompt))
+                throw std::runtime_error("Review the current MARKUP request before starting an agent");
+            struct ConfirmationGuard {
+                bool& busy;explicit ConfirmationGuard(bool& b):busy(b){busy=true;}
+                ~ConfirmationGuard(){busy=false;}
+            } guard(markupAgentConfirming_);
+            if(!platform_.confirmDiscardChanges("Send reviewed MARKUP request?",
+                "Start "+client+" using the reviewed text of record "+id.substr(0,12)+
+                ". Images will not be sent. The existing Studio agent workflow applies.","Start agent")){
+                markupAgentReview_.clear();result.set("cancelled",Json::fromBool(true));return result;
+            }
+            if(!current()||!markupAgentReview_.consume(sender,project,id,review,makePrompt()))
+                throw std::runtime_error("MARKUP agent review changed during confirmation");
+            Json request=Json::object(),start=Json::object();
+            request.set("id",req["id"]);request.set("method",Json::string("studio.agentStart"));
+            start.set("expectedProject",Json::string(project));start.set("client",Json::string(client));
+            start.set("prompt",Json::string(prompt));request.set("params",std::move(start));
+            // Reuse the sole agent runner; native-only journal admission happens before launch.
+            result=session_->startMarkupAgent(request,localMarkupAgentDirectory(project),id);
+            result.set("historyId",Json::string(id));
+            result.set("message",Json::string("MARKUP request submitted to the Studio agent. Visual verification is still pending."));
+            sendEvent("agent.changed","");
+            return result;
+        });
+        if(action=="historyCopyText")return answer([&]{
+            const auto record=localMarkupHistory(project).load(id);
+            platform::setClipboardText(record.text);
+            Json result=Json::object();
+            result.set("message",Json::string("Archived text clipboard write requested."));
+            return result;
+        });
+        if(action=="historyExport"){
+            // Validate the immutable archive before opening a native destination dialog.
+            try{(void)localMarkupHistory(project).load(id);}
+            catch(const std::exception& e){return answer([&]()->Json{throw std::runtime_error(e.what());});}
+            const auto requestId=req["id"].integer();
+            auto alive=alive_;
+            platform_.chooseSaveFile(project,"markup-"+id.substr(0,12)+".json",
+                [this,alive,requestId,project,id](std::string file){
+                    if(!*alive)return;
+                    Json reply=Json::object();reply.set("id",Json::number(requestId));
+                    try{
+                        Json result=Json::object();
+                        if(file.empty())result.set("cancelled",Json::fromBool(true));
+                        else{
+                            if(projectLoading_||!session_||session_->workspace().project.dir!=project)
+                                throw std::runtime_error("MARKUP history project changed during export");
+                            // Reopen by content ID after the dialog. Never trust a browser-supplied payload/path.
+                            const auto record=localMarkupHistory(project).load(id);
+                            Json bundle=Json::object();
+                            bundle.set("schema",Json::number(int64_t(1)));
+                            bundle.set("kind",Json::string("aiverse-markup-feedback"));
+                            bundle.set("recordId",Json::string(id));
+                            bundle.set("surface",Json::string(record.surface));
+                            bundle.set("text",Json::string(record.text));
+                            bundle.set("imagePngBase64",Json::string(editor::base64Encode(record.png)));
+                            if(!record.finalPng.empty())
+                                bundle.set("finalImagePngBase64",Json::string(editor::base64Encode(record.finalPng)));
+                            // User-selected destination only; never overwrite existing files.
+                            platform::writeNewFileDurably(fs::path(file),bundle.dump(-1),"MARKUP export");
+                            result.set("message",Json::string("Local MARKUP feedback bundle exported."));
+                        }
+                        reply.set("result",std::move(result));
+                    }catch(const std::exception& e){reply.set("error",Json::string(e.what()));}
+                    sendReply(reply);
+                });
+            return true;
+        }
+        return answer([&]()->Json{throw std::runtime_error("Unknown MARKUP history operation");});
+    }
+    if (method=="studio.sceneMarkup") return answer([&] { return sceneMarkupCommand(params,sender,senderFocused); });
+    if (method=="studio.gameMarkup") return answer([&] {
+        if(!game_||params.getStr("expectedProject")!=session_->workspace().project.dir||
+           params.getStr("expectedEpoch")!=std::to_string(game_->runtimeEpoch()))
+            throw std::runtime_error("MARKUP Game project or runtime changed");
+        const auto action=params.getStr("action");
+        Json result=Json::object();
+#if !defined(NDEBUG) && defined(AIVERSE_STUDIO_MARKUP_LOCAL_OBJECT)
+        const bool sameView=sender&&sender==gameMarkupOwner_;
+        const auto scopeCurrent=[&] {
+            if(!game_||!gameMarkupScope_||!game_->markupActive()||
+               gameMarkupScope_->runtimeEpoch!=game_->runtimeEpoch()||
+               gameMarkupLaunchProject_!=session_->workspace().project.dir)return false;
+            const auto current=markupProjectHash(gameMarkupLaunchProject_);
+            return current&&*current==gameMarkupScope_->projectHash;
+        };
+        if(gameMarkupOwner_&&game_->markupActive()&&!sameView&&action!="start")
+            throw std::runtime_error("MARKUP belongs to another native view");
+        if(gameMarkupConfirming_&&action!="status")
+            throw std::runtime_error("Wait for the native MARKUP confirmation");
+        const auto outcomeAvailable=[&] {
+            const auto& outcome=game_->markupObjectOutcome();
+            return sameView&&game_->markupActive()&&gameMarkupOutcomeArchive_&&outcome&&outcome->valid()&&
+                gameMarkupOutcomeArchive_->project==session_->workspace().project.dir&&
+                gameMarkupOutcomeArchive_->lease==game_->markupLease()&&
+                gameMarkupOutcomeArchive_->before==outcome->beforeFrame&&gameMarkupOutcomeArchive_->tick==outcome->tick&&
+                outcome->beforeFrame.epoch==game_->runtimeEpoch();
+        };
+        const auto outcomeFrameAvailable=[&] {
+            if(!outcomeAvailable())return false;
+            const auto* frame=game_->markupFrame();
+            const auto& outcome=*game_->markupObjectOutcome();
+            return frame&&frame->key==outcome.finalFrame&&frame->tick==outcome.tick;
+        };
+        const auto requireLocal=[&] {
+            if(!sameView||!senderFocused||!game_||projectLoading_||
+               params.getStr("lease")!=game_->markupLease()||
+               params.getStr("expectedEpoch")!=std::to_string(game_->runtimeEpoch())||
+               params.getStr("expectedProject")!=session_->workspace().project.dir)
+                throw std::runtime_error("MARKUP local approval context changed");
+        };
+        const auto confirm=[&](const std::string& title,const std::string& body,const std::string& verb){
+            struct Guard {bool& busy;explicit Guard(bool& b):busy(b){busy=true;}~Guard(){busy=false;}};
+            Guard guard(gameMarkupConfirming_);
+            return platform_.confirmDiscardChanges(title,body,verb);
+        };
+#else
+        (void)sender;(void)senderFocused;
+#endif
+        if(action=="start") {
+            if(!gamePlacement_.visible||!platform_.surfaceDrawable(StudioSurface::Game))
+                throw std::runtime_error("Show the Game viewport before starting MARKUP");
+            if(!game_->beginMarkupCapture())
+                throw std::runtime_error(game_->markupCaptureError().empty()?"MARKUP is already active. Close it or wait for its lease to expire.":game_->markupCaptureError());
+            gameMarkupPreview_.reset();
+            if(!panelInputProfileLoaded_){
+            panelInputProfileLoaded_=true;
+            if(!loadPanelInputProfile(panelInputOwners_))platform_.log("Invalid Studio panel input profile; using defaults");
+        }
+            gameMarkupDrawing_.start(sender,game_->markupLease(),panelInputOwners_.profile());
+            (void)markupFreshRecheck_.begin(sender,senderFocused,session_->workspace().project.dir,"game",game_->markupLease(),platform_.now());
+#if !defined(NDEBUG)
+            gameMarkupScope_.reset();
+            gameMarkupOwner_=sender;
+            gameMarkupDelivery_.clear();
+            gameMarkupOutcomeArchive_.reset();
+#if defined(AIVERSE_STUDIO_MARKUP_BUILD_SHA)
+            if(gameMarkupLaunchHash_&&gameMarkupLaunchProject_==session_->workspace().project.dir) {
+                const auto current=markupProjectHash(gameMarkupLaunchProject_);
+                const auto nonce=markupSessionNonce();
+                if(current&&nonce)gameMarkupScope_=markupNativeScope(AIVERSE_STUDIO_MARKUP_BUILD_SHA,
+                    *gameMarkupLaunchHash_,*current,*nonce,game_->runtimeEpoch());
+            }
+#endif
+#endif
+        } else {
+            const auto lease=params.getStr("lease");
+            if(lease.empty()||lease.size()>48||lease!=game_->markupLease()) {
+                if(action=="status"||action=="close") {
+                    result.set("active",Json::fromBool(false));
+                    result.set("ready",Json::fromBool(false));
+                    result.set("error",Json::string(game_->markupCaptureError()));
+                    return result;
+                }
+                throw std::runtime_error("MARKUP lease expired or changed");
+            }
+            if(action=="close") {
+                gameMarkupDrawing_.clear();
+                markupFreshRecheck_.cancelCapture("game");
+                gameMarkupPreview_.reset();
+#if !defined(NDEBUG)
+                gameMarkupScope_.reset();
+#endif
+                if(!game_->endMarkupCapture())throw std::runtime_error("Game owner refused to resume. Retry Close or Stop the game.");
+            } else {
+                if(!game_->renewMarkupLease(lease))throw std::runtime_error("MARKUP lease expired");
+#if !defined(NDEBUG) && defined(AIVERSE_STUDIO_MARKUP_LOCAL_OBJECT)
+                const bool transactionActive=game_->markupObjectStatus().getBool("active");
+                if(action=="objectPreview") {
+                    requireLocal();
+                    if(transactionActive||!scopeCurrent()||!gameMarkupPreview_||
+                       !params["objectReviewId"].isString()||!params["previewId"].isString()||
+                       gameMarkupPreview_->id!=params.getStr("previewId")||
+                       !game_->markupRefreshAvailable())
+                        throw std::runtime_error("Review a fresh local Object draft first");
+                    const auto* frame=game_->markupFrame();
+                    if(!frame||!gameMarkupDelivery_.matches(sender,lease,frame->key))
+                        throw std::runtime_error("Review the current native frame first");
+                    const StudioMarkupReviewBinding binding{session_->workspace().project.dir,lease,
+                        gameMarkupPreview_->id,frame->key,frame->tick};
+                    auto review=gameMarkupPreview_->objectReview.take(params.getStr("objectReviewId"),binding);
+                    if(!review)throw std::runtime_error("Object review expired or already used");
+                    const auto gate=gameMarkupPreview_->inspectGate;
+                    const auto nativeScope=*gameMarkupScope_;
+                    const auto description=review->draft.getStr("target")+" · "+
+                        review->request.getStr("component")+"."+review->request.getStr("field")+"\n"+
+                        review->draft.getStr("before")+" -> "+review->draft.getStr("proposed")+
+                        "\nPreview changes the paused local simulation. Roll back to restore it.";
+                    if(!confirm("Preview local Object change?",description,"Preview")) {
+                        result.set("message",Json::string("Preview cancelled; review again."));
+                    } else {
+                        requireLocal();
+                        if(gameMarkupOwner_!=sender||!scopeCurrent()||*gameMarkupScope_!=nativeScope||
+                           !game_->renewMarkupLease(lease)||!game_->markupFrame()||
+                           game_->markupFrame()->key!=binding.frame||game_->markupFrame()->tick!=binding.tick)
+                            throw std::runtime_error("Object review changed during confirmation");
+                        // Cache only the native reviewed, already redacted export.
+                        // No raw frame is retained by the archive. Save requires a
+                        // separate user action after the owner has resolved.
+                        if(!gameMarkupPreview_||gameMarkupPreview_->id!=binding.previewId||
+                           gameMarkupPreview_->lease!=lease)
+                            throw std::runtime_error("Reviewed feedback changed during confirmation");
+                        auto& source=*gameMarkupPreview_;
+                        const auto feedbackId=StudioMarkupHistory::digest(
+                            StudioMarkupHistory::encode({"game",source.text,source.png}));
+                        const auto edit=markup::scrubText(review->draft.getStr("target")+" · "+
+                            review->request.getStr("component")+"."+review->request.getStr("field")+"\n"+
+                            review->draft.getStr("before")+" -> "+review->draft.getStr("proposed"),source.scrubTerms);
+                        gameMarkupOutcomeArchive_=MarkupOutcomeArchive{binding.project,lease,nativeScope.buildSha,
+                            nativeScope.projectHash,feedbackId,edit,source.png,binding.frame,binding.tick,source.scrubTerms};
+                        gameMarkupPreview_.reset();gameMarkupDelivery_.clear();
+                        if(!game_->markupObjectPreview(nativeScope,gate,review->request,review->draft))
+                            throw std::runtime_error("Object Preview refused; check transaction status for recovery");
+                    }
+                } else if(action=="objectAccept"||action=="objectRollback") {
+                    requireLocal();
+                    const auto status=game_->markupObjectStatus();
+                    const auto patch=params.getStr("patchId");
+                    if(!params["patchId"].isString()||!livepatch::hexId(patch,32)||
+                       patch!=status.getStr("patchId")||!status.getBool("active"))
+                        throw std::runtime_error("Object transaction changed");
+                    if(action=="objectRollback") {
+                        gameMarkupDelivery_.clear();
+                        if(!status.getBool("rollbackAvailable")||!game_->markupObjectRollback(patch))
+                            throw std::runtime_error("Object rollback refused; inspect recovery status or Stop");
+                    } else {
+                        const auto serial=params.getStr("serial");
+                        const auto* frame=game_->markupFrame();
+                        if(!params["serial"].isString()||!frame||serial!=std::to_string(frame->key.serial)||
+                           !status.getBool("acceptAvailable")||!scopeCurrent()||
+                           !gameMarkupDelivery_.matches(sender,lease,frame->key))
+                            throw std::runtime_error("Verified Object frame unavailable");
+                        const auto key=frame->key;
+                        if(confirm("Accept local Object change?","Keep the verified change in this running simulation? This does not save the authored project.","Accept")) {
+                            requireLocal();
+                            if(gameMarkupOwner_!=sender||!scopeCurrent()||!game_->renewMarkupLease(lease)||
+                               !game_->markupFrame()||game_->markupFrame()->key!=key||
+                               !gameMarkupDelivery_.matches(sender,lease,key)||
+                               !game_->markupObjectAccept(patch,serial))
+                                throw std::runtime_error("Object acceptance refused; inspect recovery status");
+                        } else result.set("message",Json::string("Accept cancelled."));
+                    }
+                } else if(action=="historyReviewOutcome") {
+                    requireLocal();
+                    if(gameMarkupOutcomeArchive_){
+                        gameMarkupOutcomeArchive_->finalPng.clear();
+                        gameMarkupOutcomeArchive_->finalReviewId.clear();
+                        gameMarkupOutcomeArchive_->finalReviewFrame={};
+                    }
+                    if(transactionActive||!outcomeFrameAvailable())
+                        throw std::runtime_error("Verified final Object frame unavailable");
+                    const auto* frame=game_->markupFrame();
+                    if(!params["serial"].isString()||params.getStr("serial")!=std::to_string(frame->key.serial)||
+                       !gameMarkupDelivery_.matches(sender,lease,frame->key))
+                        throw std::runtime_error("Review the current final frame first");
+                    const auto& rects=params["redactions"];
+                    if(!rects.isArray()||rects.size()>markup::Redactions::MaxRects)
+                        throw std::runtime_error("Invalid final-frame redaction list");
+                    markup::Redactions redactions;
+                    for(const auto& rect:rects.items()){
+                        if(!rect.isArray()||rect.size()!=2||
+                           !redactions.addRect({studioMarkupPoint(rect.items()[0]),studioMarkupPoint(rect.items()[1])}))
+                            throw std::runtime_error("Invalid final-frame redaction rectangle");
+                    }
+                    auto image=markup::attachmentImage(frame->key,frame->rgba,{},1280);
+                    if(!image)throw std::runtime_error("Final Object image conversion failed");
+                    // Never reuse masks from the before frame implicitly.
+                    markup::applyRedactions(*image,redactions.rects());
+                    auto png=encodePng(image->rgba,image->width,image->height);
+                    if(png.empty()||png.size()>StudioMarkupHistory::MaxPng)
+                        throw std::runtime_error("Final Object image limit exceeded");
+                    auto& archive=*gameMarkupOutcomeArchive_;
+                    const auto& outcome=*game_->markupObjectOutcome();
+                    archive.finalReviewId=StudioMarkupHistory::digest(std::string(outcome.id())+png);
+                    archive.finalReviewFrame=frame->key;
+                    archive.finalPng=std::move(png);
+                    result.set("outcomeReviewId",Json::string(archive.finalReviewId));
+                    result.set("image",Json::string("data:image/png;base64,"+editor::base64Encode(archive.png)));
+                    result.set("finalImage",Json::string("data:image/png;base64,"+editor::base64Encode(archive.finalPng)));
+                    result.set("serial",Json::string(std::to_string(frame->key.serial)));
+                } else if(action=="historySaveOutcome") {
+                    requireLocal();
+                    if(transactionActive||!outcomeAvailable())
+                        throw std::runtime_error("Verified terminal Object outcome unavailable");
+                    const auto& archive=*gameMarkupOutcomeArchive_;
+                    const auto& outcome=*game_->markupObjectOutcome();
+                    const auto mode=params.getStr("mode");
+                    const bool pair=mode=="comparison";
+                    if(!pair&&mode!="metadata")throw std::runtime_error("Choose an explicit local archive mode");
+                    if(pair&&(!outcomeFrameAvailable()||!params["outcomeReviewId"].isString()||
+                       archive.finalReviewId.empty()||params.getStr("outcomeReviewId")!=archive.finalReviewId||
+                       archive.finalReviewFrame!=outcome.finalFrame||archive.finalPng.empty()))
+                        throw std::runtime_error("Review the verified redacted comparison before saving");
+                    const auto state=outcome.kind==StudioMarkupObjectOutcome::Kind::Accepted?"Accepted":"Rolled back (restored frame verified)";
+                    std::ostringstream report;report.imbue(std::locale::classic());
+                    report<<"MARKUP Object outcome: "<<state<<"\n"<<archive.text
+                          <<"\nSource feedback content ID: "<<archive.feedbackId
+                          <<"\nPatch: "<<outcome.id()<<"\nBuild: "<<archive.buildSha
+                          <<"\nProject manifest SHA-256: "<<archive.projectHash
+                          <<"\nRuntime epoch: "<<outcome.beforeFrame.epoch<<"\nTick: "<<outcome.tick
+                          <<"\nBefore frame serial: "<<outcome.beforeFrame.serial
+                          <<"\nFinal verified frame serial: "<<outcome.finalFrame.serial
+                          <<"\nBefore checksum: "<<outcome.before.checksum<<" / commands: "<<outcome.before.executedCommands
+                          <<"\nFinal checksum: "<<outcome.final.checksum<<" / commands: "<<outcome.final.executedCommands
+                          <<(pair?"\nImages: reviewed redacted before annotation and separately reviewed final verified frame.\n":
+                                  "\nImage: reviewed redacted annotation before the edit; no final image saved.\n")
+                          <<"Local runtime outcome only; not a project save or replay.";
+                    auto history=localMarkupHistory(archive.project);
+                    result.set("historyId",Json::string(history.save({"game",
+                        markup::scrubText(report.str(),archive.scrubTerms),archive.png,pair?archive.finalPng:std::string{}})));
+                    result.set("message",Json::string("Verified Object outcome saved locally."));
+                } else if(transactionActive&&action!="status"&&action!="frame") {
+                    throw std::runtime_error("Resolve the Object transaction before further MARKUP operations");
+                } else
+#endif
+                if(action!="status") {
+                    const auto* frame=game_->markupFrame();
+                    if(!frame)throw std::runtime_error("MARKUP frame is not ready");
+                    if(action=="drawingInput"){
+                        result=gameMarkupDrawing_.handle(sender,senderFocused,lease,frame->key,params);
+                    }else if(action=="refresh") {
+                        if(!params["serial"].isString()||!params["tick"].isString()||
+                           !game_->refreshMarkupCapture(params.getStr("serial"),params.getStr("tick")))
+                            throw std::runtime_error("Same-tick refresh unavailable or frame changed");
+                        gameMarkupPreview_.reset();
+                    } else if(action=="frame") {
+                        auto image=markup::attachmentImage(frame->key,frame->rgba,{},1280);
+                        if(!image)throw std::runtime_error("MARKUP frame conversion failed");
+                        auto png=encodePng(image->rgba,image->width,image->height);
+                        if(png.empty()||png.size()>8u*1024u*1024u)throw std::runtime_error("MARKUP image limit exceeded");
+                        result.set("image",Json::string("data:image/png;base64,"+editor::base64Encode(png)));
+                        result.set("width",Json::number(int64_t(image->width)));
+                        result.set("height",Json::number(int64_t(image->height)));
+#if !defined(NDEBUG) && defined(AIVERSE_STUDIO_MARKUP_LOCAL_OBJECT)
+                        if(sameView)(void)gameMarkupDelivery_.record(sender,lease,frame->key);
+#endif
+                    } else if(action=="preview") {
+                        gameMarkupPreview_.reset();
+                        const auto draft=studioMarkupDraft(*frame,params["draft"]);
+                        const auto text=markup::agentClipboardText(draft.annotation,{frame->key,frame->tick,{}});
+                        auto image=markup::attachmentImage(frame->key,frame->rgba,draft.annotation.strokes,1280);
+                        if(!text||!image)throw std::runtime_error("MARKUP export rejected by work or data limits");
+                        markup::applyRedactions(*image,draft.redactions.rects());
+                        auto png=encodePng(image->rgba,image->width,image->height);
+                        if(png.empty()||png.size()>8u*1024u*1024u)throw std::runtime_error("MARKUP export image limit exceeded");
+                        std::string context="Studio Game View\n";
+                        if(auto owners=game_->markupOwnershipReport(draft.annotation)) {
+                            context+="Opaque replay checked against main depth; transparency, HUD and equal-depth ownership are not certified.\n";
+                            context+=*owners;
+                        } else context+="Marked-pixel ownership: unavailable in Studio for this frame.\n";
+                        auto inspectGate=game_->markupInspectorCandidates(draft.annotation);
+                        Json candidates=Json::array();
+                        for(const auto& ref:inspectGate.refs())candidates.push(Json::string(ref));
+                        result.set("inspectCandidates",std::move(candidates));
+                        context+="Automatic ECS selection and LivePatch target: unavailable.\n";
+                        auto scrubbed=markup::scrubText(context+*text,draft.redactions.terms());
+                        auto id=std::to_string(++gameMarkupPreviewSerial_);
+                        result.set("previewId",Json::string(id));
+                        result.set("text",Json::string(scrubbed));
+                        result.set("image",Json::string("data:image/png;base64,"+editor::base64Encode(png)));
+                        gameMarkupPreview_=GameMarkupPreview{lease,std::move(id),std::move(scrubbed),std::move(png),std::move(inspectGate)};
+                        gameMarkupPreview_->scrubTerms=draft.redactions.terms();
+                        (void)markupFreshRecheck_.preview(sender,senderFocused,session_->workspace().project.dir,"game",lease,gameMarkupPreview_->id,frame->key,platform_.now());
+                    } else if(action=="inspect") {
+                        if(!gameMarkupPreview_||gameMarkupPreview_->lease!=lease||
+                           gameMarkupPreview_->id!=params.getStr("previewId")||!params["ref"].isString())
+                            throw std::runtime_error("Review a current MARKUP preview before inspecting");
+                        const auto detail=game_->markupInspect(gameMarkupPreview_->inspectGate,params.getStr("ref"));
+                        auto inspection=detail.dump(2);
+                        if(inspection.size()>256u*1024u)throw std::runtime_error("MARKUP inspector result exceeds the local display limit");
+                        result.set("inspection",Json::string(std::move(inspection)));
+                        result.set("livePatchFields",detail["livePatchFields"]);
+                    } else if(action=="objectDraft") {
+                        // Only the native, canonical result is retained; never
+                        // trust a draft payload supplied by the WebView.
+                        if(gameMarkupPreview_)gameMarkupPreview_->objectReview.clear();
+                        if(!gameMarkupPreview_||gameMarkupPreview_->lease!=lease||
+                           gameMarkupPreview_->id!=params.getStr("previewId"))
+                            throw std::runtime_error("Review a current MARKUP preview before drafting");
+#if !defined(NDEBUG)
+                        if(gameMarkupScope_) {
+                            const auto current=markupProjectHash(gameMarkupLaunchProject_);
+                            if(!current||*current!=gameMarkupScope_->projectHash||
+                               gameMarkupLaunchProject_!=session_->workspace().project.dir||
+                               gameMarkupScope_->runtimeEpoch!=game_->runtimeEpoch())gameMarkupScope_.reset();
+                        }
+#endif
+                        const auto draft=game_->markupObjectDraft(gameMarkupPreview_->inspectGate,params);
+                        Json request=Json::object();
+                        for(const auto* field:{"ref","component","field","expectedCurrent","proposed"})
+                            request.set(field,Json::string(params.getStr(field)));
+                        if(gameMarkupObjectReviewSerial_==UINT64_MAX)
+                            throw std::runtime_error("MARKUP review ID exhausted; restart Studio");
+                        const auto id=std::to_string(++gameMarkupObjectReviewSerial_);
+                        const StudioMarkupReviewBinding binding{session_->workspace().project.dir,
+                            lease,gameMarkupPreview_->id,frame->key,frame->tick};
+                        if(!gameMarkupPreview_->objectReview.issue(id,binding,std::move(request),draft))
+                            throw std::runtime_error("MARKUP review binding refused");
+                        result.set("objectDraft",draft);
+                        result.set("objectReviewId",Json::string(id));
+                    } else if(action=="historyList"||action=="historyOpen"||action=="historyDelete") {
+                        result=markupHistoryRead(session_->workspace().project.dir,params);
+                    } else if(action=="historySave"||action=="copyText"||action=="copyImage") {
+                        if(!gameMarkupPreview_||gameMarkupPreview_->lease!=lease||
+                           gameMarkupPreview_->id!=params.getStr("previewId"))
+                            throw std::runtime_error("Prepare and review a new MARKUP preview first");
+                        if(action=="historySave"){
+                            auto history=localMarkupHistory(session_->workspace().project.dir);
+                            const auto captureId=history.save({"game",gameMarkupPreview_->text,gameMarkupPreview_->png});
+                            result.set("historyId",Json::string(captureId));
+                            result.set("message",Json::string(saveFreshMarkupReceipt(sender,senderFocused,"game",*gameMarkupPreview_,frame->key,captureId)));
+                        } else if(action=="copyText") {
+                            platform::setClipboardText(gameMarkupPreview_->text);
+                            result.set("message",Json::string("Text clipboard write requested. Select the preview text if clipboard is unavailable."));
+                        } else {
+#if !defined(NDEBUG)
+                            const auto& png=gameMarkupPreview_->png;
+                            if(!platform::setClipboardPng(std::vector<uint8_t>(png.begin(),png.end())))
+                                throw std::runtime_error("Image clipboard unavailable on this host");
+                            result.set("message",Json::string("Annotated image copied."));
+#else
+                            throw std::runtime_error("Image clipboard requires a Debug Studio host.");
+#endif
+                        }
+                    } else throw std::runtime_error("Unknown MARKUP operation");
+                }
+            }
+        }
+        result.set("active",Json::fromBool(game_->markupActive()));
+        result.set("ready",Json::fromBool(game_->markupFrame()!=nullptr));
+        result.set("refreshAvailable",Json::fromBool(game_->markupRefreshAvailable()));
+#if !defined(NDEBUG)
+        // Status remains visible during a pending/failed verified readback.
+        // No publication route is enabled by this read-only response.
+        result.set("objectTransaction",game_->markupObjectStatus());
+#if defined(AIVERSE_STUDIO_MARKUP_LOCAL_OBJECT)
+        result.set("objectOutcomeAvailable",Json::fromBool(outcomeAvailable()));
+        result.set("objectOutcomeFrameAvailable",Json::fromBool(outcomeFrameAvailable()));
+        result.set("objectScopeAvailable",Json::fromBool(gameMarkupOwner_==sender&&sender&&gameMarkupScope_&&
+            game_->markupActive()&&gameMarkupScope_->runtimeEpoch==game_->runtimeEpoch()));
+#else
+        result.set("objectScopeAvailable",Json::fromBool(false));
+#endif
+        // Scope is native-only: never serialize the nonce or project identity.
+#endif
+        result.set("lease",Json::string(game_->markupLease()));
+        result.set("error",Json::string(game_->markupCaptureError()));
+        if(const auto* frame=game_->markupFrame()) {
+            result.set("epoch",Json::string(std::to_string(frame->key.epoch)));
+            result.set("serial",Json::string(std::to_string(frame->key.serial)));
+            result.set("tick",Json::string(std::to_string(frame->tick)));
+        }
+        return result;
+    });
     if (method == "studio.gameStart" || method == "studio.gameStop" || method == "studio.gameState" ||
         method == "studio.gameControl" || method == "studio.gameDevice") return answer([&] {
         auto ensureGame = [&] { if (!game_) game_ = std::make_unique<StudioGameSurface>(platform_.createDevice(StudioSurface::Game)); };
@@ -6321,6 +7499,16 @@ void StudioHost::forgetDestroyedPreviewPackageView(StudioPreviewWebOwners::View 
     previewPackageScopes_.forgetDestroyed(sender);
 }
 void StudioHost::closePreviewWebView(StudioPreviewWebOwners::View sender){
+    gameMarkupDrawing_.retire(sender);sceneMarkupDrawing_.retire(sender);
+    markupAgentReview_.retire(sender);
+    markupRecheckReview_.retire(sender);
+    markupFreshArmReview_.retire(sender);markupFreshRecheck_.retire(sender);markupRetentionReview_.retire(sender);
+#if !defined(NDEBUG) && defined(AIVERSE_STUDIO_MARKUP_LOCAL_OBJECT)
+    if(sender&&gameMarkupOwner_==sender){
+        gameMarkupOwner_=0;gameMarkupPreview_.reset();gameMarkupScope_.reset();gameMarkupDelivery_.clear();gameMarkupOutcomeArchive_.reset();
+        if(game_&&game_->markupActive())(void)game_->endMarkupCapture();
+    }
+#endif
     if(sender&&sceneInputGeneration_.owner()==sender)cancelScenePointer();
     previewPackageScopes_.revoke(sender);
     for(auto id:previewWebOwners_.sessions(sender)){
@@ -6661,7 +7849,7 @@ void StudioHost::handleMessage(const std::string& json,StudioPreviewWebOwners::V
                 };
                 using Reject=StudioSceneCaptureGeneration::Reject;
                 const bool focused=sender&&senderFocused&&!platform_.gameFocused();
-                const bool available=focused&&!projectLoading_&&preview_&&placement_.visible&&
+                const bool available=focused&&!sceneMarkup_&&!projectLoading_&&preview_&&placement_.visible&&
                     platform_.surfaceDrawable(StudioSurface::Scene);
                 auto rejected=[&]{
                     Json result=Json::object();result.set("ok",Json::fromBool(false));
@@ -6742,7 +7930,33 @@ void StudioHost::handleMessage(const std::string& json,StudioPreviewWebOwners::V
                 return;
             }
         }
-        if (handleHostMethod(req)) return;
+        if(req.getStr("method")=="studio.panelInput.voice"){
+            // Voice for 2D panels (InputFlow Stage 67): recognizer text becomes Device::Voice controls of the panel owner.
+            if(!req["id"].isNumber())return;
+            try{
+                const bool focused=sender&&senderFocused&&!platform_.gameFocused();
+                Json reply=Json::object();reply.set("id",req["id"]);
+                reply.set("result",panelInputOwners_.voice(sender,focused,req["params"]));
+                sendReply(reply);
+            }catch(const std::exception& e){sendError(req["id"],e.what());}
+            return;
+        }
+        if(req.getStr("method")=="studio.panelInput"){
+            // 2D panel InputFlow: the WebView only forwards normalised samples.
+            if(!panelInputProfileLoaded_){
+                panelInputProfileLoaded_=true;
+                if(!loadPanelInputProfile(panelInputOwners_))platform_.log("Invalid Studio panel input profile; using defaults");
+            }
+            if(!req["id"].isNumber())return;
+            try{
+                const bool focused=sender&&senderFocused&&!platform_.gameFocused();
+                Json reply=Json::object();reply.set("id",req["id"]);
+                reply.set("result",panelInputOwners_.handle(sender,focused,req["params"]));
+                sendReply(reply);
+            }catch(const std::exception& e){panelInputOwners_.cancelAll();sendError(req["id"],e.what());}
+            return;
+        }
+        if (handleHostMethod(req,sender,senderFocused)) return;
         const std::string method = req.getStr("method");
         if (method == "studio.contextAction" || method == "studio.contextMenu")
             req.member("params").set("playing", Json::fromBool(game_ && game_->active()));

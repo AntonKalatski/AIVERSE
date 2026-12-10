@@ -7,6 +7,8 @@
 // It never moves agents. Fixed math, integer ticks, deterministic order (stable ascending IDs).
 #include "engine/core/Fixed.h"
 #include "engine/core/FixedMath.h"
+#include "engine/spatial/Bvh.h"
+#include "engine/spatial/BoundedRanking.h"
 #include <algorithm>
 #include <cstdint>
 #include <limits>
@@ -250,10 +252,25 @@ inline int64_t disguiseScale(const SenseDefinitions& defs,const SensesState& s,i
 }
 // Search points: the last known position first, then candidates within candidateRadius by (distance, id).
 inline std::vector<SearchPoint> planSearch(const SearchConfig& c,Vec3 lastKnown,const std::vector<SearchCandidate>& sorted){
-    std::vector<SearchPoint> out{{0,0,lastKnown}};std::vector<std::pair<Fixed,const SearchCandidate*>> near;auto r=c.candidateRadius*c.candidateRadius;
-    for(const auto& x:sorted){auto d=(x.position-lastKnown).lengthSq();if(d<=r)near.emplace_back(d,&x);}
-    std::stable_sort(near.begin(),near.end(),[](const auto& a,const auto& b){return a.first<b.first;});
-    for(const auto& [d,x]:near){(void)d;if(out.size()>=c.maxPoints)break;out.push_back({x->id,x->spot,x->position});}
+    std::vector<SearchPoint> out{{0,0,lastKnown}};
+    if(c.maxPoints<=1)return out;
+    using Ranked=std::pair<Fixed,const SearchCandidate*>;
+    const auto r=c.candidateRadius*c.candidateRadius;
+    const auto before=[](const Ranked& a,const Ranked& b){return a.first<b.first;};
+    if(c.maxPoints<=kSensesMaxPoints){
+        aiverse::spatial::BoundedRanking<Ranked,kSensesMaxPoints> near(c.maxPoints-1);
+        for(const auto& x:sorted){
+            const auto d=(x.position-lastKnown).lengthSq();
+            if(d<=r)near.consider({d,&x},before,[](const Ranked&,const Ranked&){return false;});
+        }
+        for(const auto& [d,x]:near){(void)d;out.push_back({x->id,x->spot,x->position});}
+    }else{
+        // Public helper retains historical behavior for unvalidated config.
+        std::vector<Ranked> near;
+        for(const auto& x:sorted){const auto d=(x.position-lastKnown).lengthSq();if(d<=r)near.emplace_back(d,&x);}
+        std::stable_sort(near.begin(),near.end(),before);
+        for(const auto& [d,x]:near){(void)d;if(out.size()>=c.maxPoints)break;out.push_back({x->id,x->spot,x->position});}
+    }
     return out;
 }
 inline std::optional<SearchPoint> searchGoal(const SensesState& s,int64_t observer){
@@ -290,6 +307,43 @@ inline bool validInput(const SensesConfig& c,const SenseDefinitions& defs,const 
     for(const auto& x:in.candidates)if(!sensesBounded(x.position)||x.spot<0||(x.spot&&!defs.spots.contains(x.spot)))return false;
     return true;
 }
+// Per-tick immutable point broad phase. Ordinals preserve the source order
+// (ID order after input validation, marker ID order after expiry).
+// A one-metre expansion covers Q16 rounded products (<=0.5 raw unit each)
+// and the two floor-sqrt paths (at most 255 raw units lost on large inputs).
+// All inputs are validated within +/-100000 m (+100 m eye offset); raw
+// addition/subtraction and squared distances therefore remain in int64.
+class SensePointCandidates {
+    using Tree=aiverse::lib::algorithms::Bvh<3,std::size_t>;
+    Tree tree_;
+    bool indexed_=false;
+    std::vector<std::size_t> candidates_;
+public:
+    template<class List,class Position>
+    SensePointCandidates(const List& list,std::size_t queryCount,Position position){
+        indexed_=list.size()>=32&&queryCount>=2;
+        if(indexed_){
+            std::vector<Tree::Entry> points;points.reserve(list.size());
+            for(std::size_t i=0;i<list.size();++i){
+                const auto p=position(list[i]);
+                const Tree::Point raw{p.x.raw,p.y.raw,p.z.raw};
+                points.push_back({i,{raw,raw}});
+            }
+            tree_.build(points);
+        }else{
+            candidates_.reserve(list.size());
+            for(std::size_t i=0;i<list.size();++i)candidates_.push_back(i);
+        }
+    }
+    const std::vector<std::size_t>& query(Vec3 center,Fixed range){
+        if(indexed_){
+            const int64_t radius=range.raw+Fixed::kOne;
+            tree_.query({{center.x.raw-radius,center.y.raw-radius,center.z.raw-radius},
+                         {center.x.raw+radius,center.y.raw+radius,center.z.raw+radius}},candidates_);
+        }
+        return candidates_;
+    }
+};
 struct SenseHit {int64_t sight=0,hearing=0,trail=0,noise=0,marker=0;Vec3 sightAt{},hearingAt{},trailAt{},alertAt{};bool alert=false;uint32_t alertSent=0;};
 }
 
@@ -339,11 +393,15 @@ std::optional<SensesReport> stepSenses(const SensesConfig& c,const SenseDefiniti
             if(t.exitHiding||away){event(SenseEventKind::HidingExited,0,t.id,h->second.spot,away&&!t.exitHiding);s.hiding.erase(h);}
         }
     }
-    // Sight.
+    // Sight: sorted target ordinals retain exact callback and budget order.
+    {
+    SensePointCandidates sight(in.targets,in.observers.size(),[](const auto& t){return t.position;});
+    const auto sightRange=fxMax(c.sight.range,c.sight.peripheralRange);
     std::vector<std::pair<int64_t,int64_t>> saw; // (target, observer)
     for(const auto& o:in.observers){
         if(!o.sightMilli)continue;
-        for(const auto& t:in.targets){
+        for(const auto i:sight.query(eyeOf(o),sightRange)){
+            const auto& t=in.targets[i];
             if(t.id==o.id||!hostile(o.team,t.team))continue;
             if(auto h=s.hiding.find(t.id);h!=s.hiding.end()&&!sensesContains(h->second.revealedTo,o.id))continue;
             auto sample=sampleSight(c.sight,o,t);if(sample.strength<c.sight.minMilli)continue;
@@ -363,13 +421,17 @@ std::optional<SensesReport> stepSenses(const SensesConfig& c,const SenseDefiniti
         for(auto it=std::lower_bound(saw.begin(),saw.end(),std::pair<int64_t,int64_t>{t.id,0});it!=saw.end()&&it->first==t.id;++it)h.revealedTo.push_back(it->second);
         event(SenseEventKind::HidingEntered,0,t.id,spot.id,int64_t(h.revealedTo.size()));s.hiding[t.id]=std::move(h);
     }
+    }
     // Hearing with a per-tick noise budget (loudest first, then smaller id).
     std::vector<const NoiseEvent*> noises;for(const auto& n:in.noises)noises.push_back(&n);
     std::stable_sort(noises.begin(),noises.end(),[](const NoiseEvent* a,const NoiseEvent* b){return a->loudnessMilli>b->loudnessMilli;});
     for(std::size_t i=c.hearing.maxNoises;i<noises.size();++i){++r.noisesDropped;event(SenseEventKind::NoiseDropped,0,noises[i]->source,noises[i]->id);}
     if(noises.size()>c.hearing.maxNoises)noises.resize(c.hearing.maxNoises);
+    {
+    SensePointCandidates ears(in.observers,noises.size(),[](const auto& o){return eyeOf(o);});
     for(const auto* n:noises){
-        for(const auto& o:in.observers){
+        for(const auto i:ears.query(n->position,n->radius)){
+            const auto& o=in.observers[i];
             if(!o.hearingMilli||o.id==n->source||!hostile(o.team,n->team))continue;
             auto base=noiseStrength(*n,eyeOf(o));if(std::min<int64_t>(scaled(base,o.hearingMilli),kSensesFull)<c.hearing.thresholdMilli)continue;
             if(r.occlusionQueries>=c.hearing.maxQueries){++r.occlusionSkipped;continue;}
@@ -378,16 +440,21 @@ std::optional<SensesReport> stepSenses(const SensesConfig& c,const SenseDefiniti
             auto& h=hits[{o.id,n->source}];if(heard>h.hearing||(heard==h.hearing&&n->id<h.noise)){h.hearing=heard;h.noise=n->id;h.hearingAt=n->position;}
         }
     }
+    }
     // Trails: strongest marker per (observer, owner), ties by smaller marker id; then this tick's deposits.
+    {
+    SensePointCandidates trails(s.markers,in.observers.size(),[](const auto& m){return m.position;});
     for(const auto& o:in.observers){
         if(!o.trailMilli)continue;
-        for(const auto& m:s.markers){
+        for(const auto i:trails.query(o.position,c.trail.range)){
+            const auto& m=s.markers[i];
             if(m.owner==o.id||!hostile(o.team,m.team))continue;
             auto d=(m.position-o.position).length();if(d>c.trail.range)continue;
             auto v=std::min<int64_t>(scaled(scaled(trailStrength(c.trail,m,tick),ratioMilli(c.trail.range-d,c.trail.range)),o.trailMilli),kSensesFull);
             if(v<c.trail.minMilli)continue;
             auto& h=hits[{o.id,m.owner}];if(v>h.trail){h.trail=v;h.marker=m.id;h.trailAt=m.position;}
         }
+    }
     }
     for(const auto& t:in.targets)if(t.leaveTrail){
         if(s.nextMarker>=std::numeric_limits<int64_t>::max())return std::nullopt;
@@ -432,16 +499,20 @@ std::optional<SensesReport> stepSenses(const SensesConfig& c,const SenseDefiniti
         if(os.targets.size()>kSensesMaxAgents)return std::nullopt;
     }
     // Alert broadcasts to allies (same nonzero team) within radius that are not already alerted, delivered after the delay.
+    {
+    SensePointCandidates allies(in.observers,broadcast.size(),[](const auto& o){return o.position;});
     for(auto [from,t]:broadcast){
         const auto* sender=findId(in.observers,from);const auto& pos=s.observers[from].targets[t].lastKnown;
         if(!sender->team)continue;
-        for(const auto& ally:in.observers){
+        for(const auto i:allies.query(sender->position,c.alert.radius)){
+            const auto& ally=in.observers[i];
             if(ally.id==from||ally.team!=sender->team||(ally.position-sender->position).lengthSq()>c.alert.radius*c.alert.radius)continue;
             if(auto known=awarenessRecord(s,ally.id,t);known&&known->level==Awareness::Alert)continue; // already alerted
             if(std::any_of(s.alerts.begin(),s.alerts.end(),[&](const PendingAlert& a){return a.to==ally.id&&a.target==t;}))continue;
             if(s.alerts.size()>=c.alert.maxPending){event(SenseEventKind::AlertDropped,from,t,ally.id);continue;}
             s.alerts.push_back({later(tick,c.alert.delay),tick,ally.id,from,t,pos});event(SenseEventKind::AlertSent,from,t,ally.id);
         }
+    }
     }
     std::sort(s.alerts.begin(),s.alerts.end(),alertBefore);
     // Search: one per observer; at most one point reached per tick.

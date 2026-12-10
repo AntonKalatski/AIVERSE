@@ -272,8 +272,54 @@ void ticks(){
     expectError([&]{readVoxelTicks(Json::parse(R"({"voxelTicks":{"reactions":[{"fluid":"stone","touching":"water"}]}})"),rt.r);},"unknown fluid block 'stone'");
 }
 
+// Pre-migration voxelPath (std::set open list), verbatim: the SPATIUM search must give the same paths.
+namespace legacy_voxel45 {
+using namespace ::aiverse::lib;using namespace ::aiverse::lib::bots;
+inline std::optional<VoxelPathResult> legacyVoxelPath(const VoxelWorld& w,const BlockRegistry& r,const VoxelAgent& a,BlockPos start,BlockPos goal,int goalRadius=0){
+    if(!voxelStandable(w,r,a,start))return {};
+    auto h=[&](BlockPos p){return 10*(std::abs(p.x-goal.x)+std::abs(p.z-goal.z))+8*std::abs(p.y-goal.y);};
+    auto reached=[&](BlockPos p){return std::abs(p.x-goal.x)+std::abs(p.y-goal.y)+std::abs(p.z-goal.z)<=goalRadius;};
+    std::set<std::tuple<int,int,BlockPos>> open;std::map<BlockPos,std::pair<int,BlockPos>> best; // g, parent
+    open.insert({h(start),0,start});best[start]={0,start};VoxelPathResult out;
+    auto finish=[&](BlockPos p){std::vector<BlockPos> path{p};while(!(path.back()==start))path.push_back(best[path.back()].second);std::reverse(path.begin(),path.end());out.path=std::move(path);return out;};
+    while(!open.empty()){
+        auto [f,g,p]=*open.begin();open.erase(open.begin());(void)f;
+        if(best[p].first<g)continue;
+        if(reached(p))return finish(p);
+        if(++out.expanded>a.maxNodes){out.budgetHit=true;return {};}
+        static constexpr int dirs[8][2]={{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}};
+        bool inFluid=voxelFluid(w,r,p);
+        auto relax=[&](BlockPos n,int cost){int ng=g+cost;auto it=best.find(n);if(it!=best.end()&&it->second.first<=ng)return;best[n]={ng,p};open.insert({ng+h(n),ng,n});};
+        for(int d=0;d<(a.diagonal?8:4);++d){int dx=dirs[d][0],dz=dirs[d][1];
+            if(d>=4&&(!voxelPassable(w,r,systems::offset(p,dx,0,0))||!voxelPassable(w,r,systems::offset(p,0,0,dz))||!voxelPassable(w,r,systems::offset(p,dx,1,0))||!voxelPassable(w,r,systems::offset(p,0,1,dz))))continue;
+            int step=d>=4?14:10;
+            for(int dy=a.maxStep;dy>=-a.maxDrop;--dy){BlockPos n=systems::offset(p,dx,dy,dz);
+                if(!voxelStandable(w,r,a,n))continue;
+                // Climbing needs head room above the current cell; dropping needs the column in front free.
+                bool clear=true;if(dy>0){for(int y=a.height;y<a.height+dy&&clear;++y)clear=voxelPassable(w,r,systems::offset(p,0,y,0));}
+                else for(int y=0;y>dy&&clear;--y)clear=voxelPassable(w,r,systems::offset(p,dx,y,dz))&&voxelPassable(w,r,systems::offset(p,dx,y+a.height-1,dz));
+                if(!clear)continue;
+                int cost=step+(dy>0?5*dy:dy<0?2*(-dy):0)+(voxelFluid(w,r,n)?10:0);relax(n,cost);break;}
+        }
+        if(a.swim&&inFluid){for(int dy:{1,-1}){auto n=systems::offset(p,0,dy,0);if(voxelStandable(w,r,a,n))relax(n,12);}}
+    }
+    return {};
+}
+}
 void navigation(){
     auto r=blocks();auto w=flat(r,1);bots::VoxelAgent mob;
+    {   // SPATIUM stage 45: identical to the pre-migration search on random terrain, every agent mode and budget
+        auto rw=flat(r,1);Random rng(45);int compared=0,found=0;
+        for(int k=0;k<160;++k)rw.set({int(rng.range(-14,14)),int(rng.range(8,11)),int(rng.range(-14,14))},id(r,k%7==0?"water":"stone"),0,r);
+        for(int q=0;q<120;++q){
+            bots::VoxelAgent a;a.diagonal=q%2;a.swim=q%3!=0;a.maxNodes=q%5?4096u:60u;a.maxStep=1+q%2;
+            const BlockPos s{int(rng.range(-12,12)),8,int(rng.range(-12,12))},g{int(rng.range(-12,12)),8+int(rng.range(0,2)),int(rng.range(-12,12))};
+            const auto x=bots::voxelPath(rw,r,a,s,g,q%4==0?2:0),y=legacy_voxel45::legacyVoxelPath(rw,r,a,s,g,q%4==0?2:0);
+            CHECK(bool(x)==bool(y));if(x&&y){CHECK(x->path==y->path&&x->expanded==y->expanded&&x->budgetHit==y->budgetHit);++found;}
+            ++compared;
+        }
+        CHECK(compared==120&&found>20);
+    }
     auto straight=bots::voxelPath(w,r,mob,{0,8,0},{10,8,0});CHECK(straight&&straight->path.size()==11&&(straight->path.back()==BlockPos{10,8,0}));
     // A wall 3 high blocks the way: the mob walks around it; a 1-high step is climbed.
     for(int z=-6;z<=6;++z)for(int y=8;y<=10;++y)w.set({5,y,z},id(r,"stone"),0,r);

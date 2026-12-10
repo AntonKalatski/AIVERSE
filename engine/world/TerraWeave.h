@@ -2,6 +2,7 @@
 // CPU authoritative data only. No rendering API, global RNG, floats, or platform threads.
 // The caller owns job scheduling and ECS commit order.
 #pragma once
+#include "engine/spatial/IntegerCellRange.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -139,8 +140,7 @@ inline uint64_t hash2(int64_t x, int64_t z, uint64_t seed) {
                  mix64(static_cast<uint64_t>(z) + 0xd1b54a32d192ed03ULL));
 }
 inline int64_t floorDiv(int64_t a, int64_t b) {
-    const int64_t q = a / b, r = a % b;
-    return q - (r < 0 ? 1 : 0); // b must be positive
+    return spatial::integerCellFloor(a,b); // b must be positive
 }
 inline int32_t clamp1000(int64_t x) {
     return static_cast<int32_t>(std::clamp<int64_t>(x, 0, 1000));
@@ -297,29 +297,28 @@ inline std::vector<FoliageInstance> scatter(const TerrainSettings& t, const Biom
         if (sorted[i - 1]->id == sorted[i]->id)
             throw std::invalid_argument("TerraWeave duplicate species id");
 
-    const int64_t minCX = detail::floorDiv(bounds.minX, cfg.spacingCm);
-    const int64_t maxCX = detail::floorDiv(bounds.maxX - 1, cfg.spacingCm);
-    const int64_t minCZ = detail::floorDiv(bounds.minZ, cfg.spacingCm);
-    const int64_t maxCZ = detail::floorDiv(bounds.maxZ - 1, cfg.spacingCm);
-    if (maxCX - minCX > 1000000 || maxCZ - minCZ > 1000000 ||
-        (maxCX - minCX + 1) * (maxCZ - minCZ + 1) > 1000000)
+    std::array<int64_t,2> lo{},hi{};
+    if(!spatial::boundedCellRange(
+        std::array<int64_t,2>{bounds.minX,bounds.minZ},
+        std::array<int64_t,2>{bounds.maxX-1,bounds.maxZ-1},
+        cfg.spacingCm,1000000,lo,hi))
         throw std::invalid_argument("TerraWeave scatter region too large");
 
     std::vector<FoliageInstance> out;
     std::vector<const FoliageSpecies*> eligible;
-    for (int64_t cz = minCZ; cz <= maxCZ; ++cz)
-        for (int64_t cx = minCX; cx <= maxCX; ++cx) {
+    spatial::visitCellRange(lo,hi,[&](const auto& cell){
+            const auto cx=cell[0],cz=cell[1];
             const uint64_t h = detail::hash2(cx, cz, cfg.seed);
             const int64_t x = cx * cfg.spacingCm + cfg.spacingCm *
                 (250 + static_cast<int64_t>(h & 0xffffULL) * 500 / 65535) / 1000;
             const int64_t z = cz * cfg.spacingCm + cfg.spacingCm *
                 (250 + static_cast<int64_t>((h >> 16) & 0xffffULL) * 500 / 65535) / 1000;
             if (!bounds.contains(x, z) || (detail::mix64(h) % 1000) >= cfg.densityPermille)
-                continue;
+                return;
             bool excluded = false;
             for (const RectCm& rect : exclusions)
                 if (rect.contains(x, z)) { excluded = true; break; }
-            if (excluded) continue;
+            if (excluded) return;
             const int32_t height = heightAtCm(t, x, z);
             const Biome biome = climateAt(t, b, x, z).biome;
             const int32_t slope = slopePermilleAt(t, x, z);
@@ -332,7 +331,7 @@ inline std::vector<FoliageInstance> scatter(const TerrainSettings& t, const Biom
                 eligible.push_back(s);
                 weightSum += s->weight;
             }
-            if (!weightSum) continue;
+            if (!weightSum) return;
             uint64_t pick = detail::mix64(h ^ 0x55ad31dbd6a80fefULL) % weightSum;
             const FoliageSpecies* chosen = nullptr;
             for (const auto* s : eligible) {
@@ -352,7 +351,7 @@ inline std::vector<FoliageInstance> scatter(const TerrainSettings& t, const Biom
                 age,chosen->matureTicks,chosen->lifespanTicks,
                 chosen->lightPermille,chosen->waterPermille,
                 chosen->nutrientsPermille,chosen->habit});
-        }
+    });
     return out;
 }
 

@@ -79,6 +79,9 @@ Phones and web are not measured. Budget meshing and light per frame on the clien
 Simulation packages use integers, `Fixed` and the engine `Random` only, `std::map` / `std::set` order and fixed
 neighbour order. The generator is pinned by a golden hash in `tests/libraries/voxel_tests.cpp`: a change of the
 algorithm changes every unsaved chunk of existing worlds, so it must be deliberate and recorded here.
+Block picking (`voxelRaycast` in `engine/systems/voxel/VoxelQuery.h`) walks cells with the shared fixed-point
+grid ray `spatial::walkFixedGridRay` (`engine/spatial/FixedGridRay.h`). It is the same arithmetic as the former
+private walk, checked bit for bit on 20000 rays (`spatium_migrations_voxel`), so replays are unchanged.
 
 ## The game: `engine/voxel` (template `templates/voxel_sandbox`)
 

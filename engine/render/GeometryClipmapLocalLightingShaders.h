@@ -33,6 +33,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapLocalLightShaderSource(
     terrainVirtualReplace(s.fragment,"    col=mix(col,rtsDecodeScene(u_fog.rgb)",
         "    col+=max(s.base,vec3(0.0))*localDiffuse+(0.04+0.15*(1.0-localRough))*localSpecular;\n"
         "    col=mix(col,rtsDecodeScene(u_fog.rgb)");
+#if !defined(__EMSCRIPTEN__)
     const auto slot=std::to_string(geometryClipmapLocalLightTextureSlot(vt,far));
     const std::string entry="fragment float4 fs_main(VOut in [[stage_in]],";
     terrainVirtualReplace(s.metal,entry,std::string("\n")+AIVERSE_MSL_LIGHTS+"\n"+entry+
@@ -47,6 +48,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapLocalLightShaderSource(
     terrainVirtualReplace(s.metal,"    col=mix(col,rtsDecodeScene(f.fog.rgb)",
         "    col+=max(s.base,float3(0.0))*localDiffuse+(0.04+0.15*(1.0-localRough))*localSpecular;\n"
         "    col=mix(col,rtsDecodeScene(f.fog.rgb)");
+#endif
     return s;
 }
 } // namespace shaders

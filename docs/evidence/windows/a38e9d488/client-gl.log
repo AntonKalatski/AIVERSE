@@ -1,0 +1,7 @@
+[ui info] Loading Lua plugin using the provided Lua state.
+[spectrafx-entities] 5 selector rules
+[streaming] initial=5 background=0 radius=39.4 focus=9.0,24.0
+[loading] map=maps/valley.json types=5/12
+[loading] map assets ready in 455.5 ms (5 types)
+[loading] first map frame in 1291.6 ms
+[terrain] GL33 layer normal atlas 66x66, four source normals

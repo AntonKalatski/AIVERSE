@@ -655,6 +655,10 @@ public:
         bool reactiveWithoutObjectVelocity = false; // current-frame mask only
         bool motionBlurReactiveEdgesEnabled = false; // actually encoded with tap rejection
         std::vector<EffectExecution> effects;
+        // Exact device frame of this resolve; zero on unsupported backends.
+        uint64_t frameSerial = 0;
+        int outputWidth = 0, outputHeight = 0;
+        bool compositeEncoded = false;
     };
     const ViewEffectReport* effectReport(uint64_t viewId) const;
     // Last reported view IDs only; owning camera IDs are not inferred from size.

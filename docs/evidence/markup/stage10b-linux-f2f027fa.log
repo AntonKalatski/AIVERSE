@@ -1,0 +1,10 @@
+MARKUP Stage 10B portable fixture (Linux x86_64, GCC 14.2.0)
+Source snapshot: f2f027fae783d3e51435dfa56f2e23d9d8498832
+Retrieved two exact GitHub blobs and verified Git object SHA-1 before compilation:
+engine/markup/MarkupEdits.h 84710b8f9ac88717989b1020762ebb81650faa49
+tests/markup/markup_edits.cpp c280b9650f092f3e67bee17e39193d43b36a3e0c
+Command: c++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_edits.cpp -o markup_edits
+Command: ./markup_edits
+markup_edits: all checks passed
+RESULT: 0
+Only the portable fixture was compiled. No Debug client, HTTPS, Mac quick gate or device acceptance was executed.

@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "id": "lazy-road-shore-kits",
+  "owner": "world",
+  "changed_paths": [
+    "engine/roads/RoadView.cpp",
+    "engine/roads/RoadView.h",
+    "engine/view/game/GameShoreView.cpp",
+    "engine/view/game/GameShoreView.h",
+    "tests/tests_script_commands.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "RoadView::ensureKit and GameShoreView::ensureKit generate and upload the kit textures and materials (and, for roads, the paint and verge atlases) once, from prepareRebuild on the published owner, when a road network, a road ghost or a water network is about to be built. init no longer generates them. A map without roadNetwork and waterNetwork creates none of these textures.",
+      "evidence": [
+        "docs/agent-handoffs/lazy-road-shore-kits-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The change stays inside RoadView and GameShoreView. The kit is still owned by the published view, borrowed by staged candidates and released by the idle-gated shutdown; a partial kit after a failed upload stays in buildingKit_ as before.",
+      "evidence": [
+        "docs/agent-handoffs/lazy-road-shore-kits-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No public signature changes; ensureKit is private.",
+      "evidence": [
+        "docs/agent-handoffs/lazy-road-shore-kits-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction changes when existing textures are made, without a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction changes when existing textures are made, without a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction changes when existing textures are made, without a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction changes when existing textures are made, without a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction changes when existing textures are made, without a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Web, code commit on main 61bf38b45 + #325 + #321: first map frame on a map without roads/shores Galaxy S7 -48%, Galaxy J5 -60%, iPad -27%, iPhone 8 about -30% (2 runs); repeat visit S7 -44%, J5 -69%, iPad -31%; road map S7 -18%. See the handoff.",
+      "evidence": [
+        "docs/agent-handoffs/lazy-road-shore-kits-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC aiverse_tests; web (Emscripten 3.1.74) measured on devices with the code commit on an older main; see the handoff. Linux and macOS were not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/lazy-road-shore-kits-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The correction runs outside the headless simulation runner.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction changes when existing textures are made, without a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "tests/tests_script_commands.cpp road_and_shore_kits_are_generated_only_for_a_network and the two partial-kit tests run in aiverse_tests on Windows MSVC (results in the handoff); the owner's Mac gate has not run.",
+      "evidence": [
+        "docs/agent-handoffs/lazy-road-shore-kits-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/lazy-road-shore-kits-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "RoadView.h and GameShoreView.h state when the kit is made.",
+      "evidence": [
+        "docs/agent-handoffs/lazy-road-shore-kits-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction changes when existing textures are made, without a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

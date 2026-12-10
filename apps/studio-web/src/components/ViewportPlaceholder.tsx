@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { shortcutKey } from '../keyboard';
 import { Box } from 'lucide-react';
 import type { StudioPreviewTouch, StudioPreviewPad } from '../types';
@@ -20,7 +20,7 @@ const DEFAULT_NAV_KEYS=['W','S','A','D','E','Q','F'];
 const ARROW_KEYS=new Set(['arrowup','arrowdown','arrowleft','arrowright']);
 
 /** Layout source of truth for a real native GPU surface. Never streams raster frames to JS. */
-export default function ViewportPlaceholder({ title, active, onSceneMenu }: { title: string; active: boolean; onSceneMenu: (event: React.MouseEvent) => void }) {
+export default function ViewportPlaceholder({ title, active, onSceneMenu, markupActive=false, markupReady=false, markup }: { title: string; active: boolean; onSceneMenu: (event: React.MouseEvent) => void; markupActive?:boolean; markupReady?:boolean; markup?:ReactNode }) {
   const element = useRef<HTMLElement>(null);
   const drag=useRef<{id:number;button:number;x:number;y:number}|null>(null);
   const queueRef=useRef<SceneInputQueue<ScenePointerRequest>|null>(null);
@@ -89,7 +89,7 @@ export default function ViewportPlaceholder({ title, active, onSceneMenu }: { ti
           dpr: window.devicePixelRatio || 1,
           // A dialog over most of the view hides it. A menu only trims the corner it covers,
           // so the rest of the Scene stays on screen.
-          visible: active && document.visibilityState === 'visible' && !dockDragActive() && fit.visible
+          visible: active && !markupReady && document.visibilityState === 'visible' && !dockDragActive() && fit.visible
         };
         if (!viewportRectChanged('scene', rect)) return;
         void invoke('studio.viewportRect', { id: 'scene', ...rect })
@@ -121,7 +121,7 @@ export default function ViewportPlaceholder({ title, active, onSceneMenu }: { ti
         id: 'scene', x: 0, y: 0, width: 0, height: 0, dpr: 1, visible: false
       }).catch(() => {});
     };
-  }, [active, native]);
+  }, [active, native, markupReady]);
 
   const send = useCallback((params: Parameters<typeof invoke<'studio.viewportInput'>>[1]) =>
     invoke('studio.viewportInput', params).catch(console.warn), []);
@@ -163,7 +163,7 @@ export default function ViewportPlaceholder({ title, active, onSceneMenu }: { ti
   // held; arrow keys always move. Held keys move continuously, independently of OS
   // keyboard repeat; pending bridge calls are not allowed to pile up.
   useEffect(() => {
-    if (!active || !native || !gpuReady || !document.documentElement.classList.contains('native-composite')) return;
+    if (markupActive || !active || !native || !gpuReady || !document.documentElement.classList.contains('native-composite')) return;
     const sceneNode=element.current;if(!sceneNode)return;
     const keys=heldKeys.current;
     let boost=false,alt=false,command=false,ctrl=false;
@@ -265,10 +265,10 @@ export default function ViewportPlaceholder({ title, active, onSceneMenu }: { ti
       sceneNode.removeEventListener('focusout',focusout);
       document.removeEventListener('visibilitychange',visibility);
     };
-  },[active,native,gpuReady,send]);
+  },[active,native,gpuReady,send,markupActive]);
   // Browser pad ownership is restricted to the focused Scene.
   useEffect(()=>{
-    if(!active||!native||!gpuReady||!document.documentElement.classList.contains('native-composite'))return;
+    if(markupActive||!active||!native||!gpuReady||!document.documentElement.classList.contains('native-composite'))return;
     let last=performance.now(),frame=0;
     const poll=(now:number)=>{
       frame=requestAnimationFrame(poll);
@@ -290,7 +290,7 @@ export default function ViewportPlaceholder({ title, active, onSceneMenu }: { ti
     };
     frame=requestAnimationFrame(poll);
     return()=>{cancelAnimationFrame(frame);queuePointer({kind:'scenePointer',cancel:true});};
-  },[active,native,gpuReady,send]);
+  },[active,native,gpuReady,send,markupActive]);
   const composite = () => native && document.documentElement.classList.contains('native-composite');
   const touchSample=(event:React.PointerEvent<HTMLElement>,phase:StudioPreviewTouch['phase'])=>{
     const rect=event.currentTarget.getBoundingClientRect();
@@ -315,15 +315,15 @@ export default function ViewportPlaceholder({ title, active, onSceneMenu }: { ti
     }
     if(drag.current?.id===event.pointerId)queuePointer({kind:'scenePointer',cancel:true});
   }
-  const navigationReady = native && active && gpuReady;
-  return <section ref={element} className={'viewport' + (native && active && gpuReady ? ' viewport-native' : '')}
+  const navigationReady = native && active && gpuReady && !markupActive;
+  return <section ref={element} className={'viewport studio-game__markup-host' + (native && active && gpuReady && !markupReady ? ' viewport-native' : '')}
     aria-label={native && active ? 'Native Scene viewport' : 'Viewport placeholder'}
     tabIndex={0}
     data-scene-input="true"
     style={{touchAction:'none'}}
-    onContextMenu={event=>{ event.preventDefault(); if (native && active && event.shiftKey) onSceneMenu(event); }}
+    onContextMenu={event=>{ event.preventDefault(); if (native && active && !markupActive && event.shiftKey) onSceneMenu(event); }}
     onPointerDown={event=>{
-      if(!composite()||!active||!gpuReady)return;
+      if(markupActive||!composite()||!active||!gpuReady)return;
       if(event.pointerType==='touch'){
         if(drag.current||touchIds.current.size>=2||touchIds.current.has(event.pointerId)||
           (!touchIds.current.size&&(queue.busy||queue.length)))return;
@@ -343,8 +343,9 @@ export default function ViewportPlaceholder({ title, active, onSceneMenu }: { ti
       pointerSample(event,'down',button);
     }}
     onPointerMove={event=>{
+      if(markupActive)return;
       if(event.pointerType==='touch'){if(touchIds.current.has(event.pointerId))touchSample(event,'move');return;}
-      if(!composite()||!active||!gpuReady)return;
+      if(markupActive||!composite()||!active||!gpuReady)return;
       const state=drag.current;
       if(!state){
         if(!touchIds.current.size&&!queue.busy&&!queue.length)pointerSample(event,'move',0);
@@ -356,6 +357,7 @@ export default function ViewportPlaceholder({ title, active, onSceneMenu }: { ti
       pointerSample(event,'move',state.button,dx,dy);
     }}
     onPointerUp={event=>{
+      if(markupActive)return;
       if(event.pointerType==='touch'){
         if(!touchIds.current.delete(event.pointerId))return;
         touchSample(event,'end');if(!touchIds.current.size)setNavigationActive(false);
@@ -373,7 +375,7 @@ export default function ViewportPlaceholder({ title, active, onSceneMenu }: { ti
     onPointerCancel={cancelPointer}
     onLostPointerCapture={cancelPointer}
     onWheel={event => {
-      if (!composite() || !active || !gpuReady||touchIds.current.size) return;
+      if (markupActive || !composite() || !active || !gpuReady||touchIds.current.size) return;
       // Normalize physical wheel units; InputFlow decides zoom vs fly speed.
       const wheel=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?event.currentTarget.clientHeight:1);
       queuePointer({kind:'cameraPhysical',device:'wheel',...physical(event),buttons:physicalButtons.current,
@@ -401,5 +403,6 @@ export default function ViewportPlaceholder({ title, active, onSceneMenu }: { ti
         'The native AIVERSE renderer is not connected to the browser preview.'}</p>
       <span className="viewport-tag">Metal · Vulkan · GLES</span>
     </div>
+    {markup}
   </section>;
 }

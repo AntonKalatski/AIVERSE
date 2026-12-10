@@ -141,7 +141,8 @@ public:
     ScriptEngine(const ScriptEngine&) = delete;
     ScriptEngine& operator=(const ScriptEngine&) = delete;
 
-    // Create the VM and run every file (errors are logged, never thrown).
+    // Create the VM and run every file (script errors are logged). A packaged
+    // build without user scripts rejects a project requiring them before VM creation.
     void load(Simulation& sim, const Json& rules, const Json& map);
     void tick(Simulation& sim);   // the "scripts" system (last in the tick)
     // A standard-library system (no instruction budget: engine code). Errors are logged once.

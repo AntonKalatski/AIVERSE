@@ -2,6 +2,7 @@
 #pragma once
 #include "SpectraFunctionalBatchTiles.h"
 #include "SpectraFunctionalAssetTypes.h"
+#include "engine/spatial/CenterCellClusters.h"
 #include <map>
 #include <string>
 #include <vector>
@@ -104,9 +105,9 @@ public:
         std::vector<Candidate> candidates;candidates.reserve(bounds_.size());
         SceneFunctionalPlan next;next.stats.tracked=entries_.size();
         next.stats.inactive=inactive_;next.stats.invalid=invalid_;next.stats.worldCells=cells_.size();
-        for(const auto& item:cells_){
+        for(const auto& item:cells_.clusters()){
             const auto& cell=item.second;
-            const bool cellVisible=sceneFunctionalOnScreen(cell.lo,cell.hi,vp);
+            const bool cellVisible=sceneFunctionalOnScreen(fromArray(cell.lo),fromArray(cell.hi),vp);
             next.stats.visibleCells+=cellVisible;
             for(size_t id:cell.members){
                 const auto& b=bounds_[id];
@@ -160,7 +161,7 @@ private:
         auto d=base;d.origin=row.anchor+base.origin*row.scale;d.drift=base.drift*row.scale;d.scale=base.scale*row.scale;return d;
     }
     struct CachedSource {const Entry* entry;const SceneFunctionalAsset* asset;float seconds;float3 lo,hi;unsigned parts,masks;};
-    struct WorldCell {float3 lo{},hi{};std::vector<size_t> members;};
+    static float3 fromArray(const std::array<float,3>& v){return {v[0],v[1],v[2]};}
     void invalidateBounds(){dirty_=true;bounds_.clear();cells_.clear();}
     // Owner-thread only. Store compact bounds rather than an entire packed
     // program for every instance. Reused across camera plans until next sync/tick.
@@ -173,12 +174,8 @@ private:
             const float seconds=float(std::min(double(kMaxTime),std::max(0.,clock_-e.start)));
             GpuProgram p;if(!compileGpuProgramContinuous(d,seconds,a.level,p)){++invalid_;continue;}
             if(!p.count){++inactive_;continue;}
-            const auto center=(p.lo+p.hi)*.5f;
-            const std::array<int,3> key{int(std::floor(center.x/32)),int(std::floor(center.y/32)),int(std::floor(center.z/32))};
-            auto& cell=cells_[key];
-            if(cell.members.empty()){cell.lo=p.lo;cell.hi=p.hi;}
-            else{cell.lo=render::min3(cell.lo,p.lo);cell.hi=render::max3(cell.hi,p.hi);}
-            cell.members.push_back(bounds_.size());
+            // SPATIUM loose cluster grid: 32 m cells keyed by bounds centre.
+            if(!cells_.insert({p.lo.x,p.lo.y,p.lo.z},{p.hi.x,p.hi.y,p.hi.z},bounds_.size())){++invalid_;continue;}
             bounds_.push_back({&e,&a,seconds,p.lo,p.hi,p.count,p.maskCount});
         }
         dirty_=false;
@@ -186,7 +183,7 @@ private:
     mutable bool dirty_=true;
     mutable size_t inactive_=0,invalid_=0;
     mutable std::vector<CachedSource> bounds_;
-    mutable std::map<std::array<int,3>,WorldCell> cells_;
+    mutable spatial::CenterCellClusters<3,float> cells_{32.};
     std::map<std::string,SceneFunctionalAsset> assets_;
     std::map<std::string,Entry> entries_;double clock_=0;
 };

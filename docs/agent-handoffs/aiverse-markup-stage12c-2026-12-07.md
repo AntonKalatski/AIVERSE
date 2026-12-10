@@ -1,0 +1,13 @@
+# MARKUP Stage 12C — Studio Scene annotation
+
+Branch feature/markup-completion, PR #342. Source snapshot ea35fa0a5dcf6ad8bb9ebeb5b9286a08d9bebc58; manifest a04050cfa6fc80e88530cd69d3f3111f21bed23e.
+
+Added SceneMarkupReadback with immutable full StudioSceneDocument identity and captured camera metadata. Existing StudioScene map output renders one offscreen authoring snapshot using the real current camera and bounded viewport extent with overlays enabled; actual camera used in flat/planet/globe draw and actual device serial are recorded before captureTexture. It is not a readback of the last displayed native drawable and does not represent a simulation tick. The map-capture owner now shares a slot for queued and in-flight readbacks; queued cancellation releases only its own slot, submitted callbacks retain theirs. Existing map screenshot API kept.
+
+Native StudioHost sceneMarkupCommand start/status/frame/preview/copyText/copyImage/close uses full document scope, lease ID, five-second acquisition and 15-second heartbeat. Document change, renderer failure, actual surface detach and timeout invalidate the session. Physical Scene input is blocked during markup, while other document edits can invalidate it. Shared StudioMarkupDraft validates and redacts native preview; export includes revision and actual camera position/projection parameters, no fake tick or ECS refs. Shared HTML GameMarkup component now supports Scene, and Scene toolbar plus existing viewport occlusion expose it. No game pause or gameplay mutation from Scene MARKUP. No external send, persistent feedback/issue export, native Scene ECS picking or Studio LivePatch yet.
+
+Changed: apps/studio-native/StudioSceneMarkupCapture.h, StudioScene.h/.cpp, StudioHost.h/.cpp; apps/studio-web/src/types.ts, mock.ts, panels/GameMarkup.tsx, panels/StudioPanelRenderer.tsx, components/ViewportPlaceholder.tsx; CMakeLists.txt, tests/markup/markup_scene_capture.cpp, docs/markup.md, docs/devlog/systems.json, docs/features/aiverse-markup.json.
+
+Verification: Linux x86_64 GCC 14.2.0, five exact source blobs verified using git hash-object, standalone C++20 with -Wall -Wextra -Werror -pthread default and -DNDEBUG -O2 both 18/18 PASS. Evidence docs/evidence/markup/stage12c-scene-capture.log. Integrated native Studio build, React TypeScript/Vite, CTest, actual offscreen GPU readback, viewport/input/clipboard behavior, strict feature gate and Mac merged-tree quick suite NOT RUN. Main unchanged.
+
+Next: Studio native picking/context evidence and LivePatch integration, local feedback bundles/history and reviewed agent/issue export, then complete integration and platform acceptance. Squash only after required gates pass.

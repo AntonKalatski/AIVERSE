@@ -6,7 +6,7 @@ namespace aiverse::render::macro {
 // Three neighbouring sites of an equilateral lattice choose independent texture
 // phases. Every PBR channel uses the same sites. Squared barycentric weights
 // are continuous across triangle edges and preserve compact gravel features.
-inline bool injectSedimentSampling(std::string& glsl,std::string& msl){
+inline bool injectSedimentSampling(std::string& glsl,std::string& msl,bool buildMsl){
     const auto inject=[](std::string& src,bool metal){
         const auto before=[&](std::string_view anchor,const std::string& code){
             const auto at=src.find(anchor);if(at==std::string::npos)return false;
@@ -81,6 +81,15 @@ SP4 sedimentRead(SPT,SedimentChart chart,SP2 dx,SP2 dy,bool normal){
         if(!before("    rough *= mr.g;","    if(sediment.amount>0.0)mr=mix(mr,"+read(2,"macroFacetUvDx","macroFacetUvDy")+",sediment.amount);\n"))return false;
         return before("    // SG_SURFACE", "#if AIVERSE_Q >= 2\n    if(sediment.amount>0.0)ao=mix(ao,mix(1.0,"+read(4,"macroFacetUvDx","macroFacetUvDy")+".r,"+(metal?"m.pbr.w":"m_pbr.w")+"),sediment.amount);\n#endif\n");
     };
-    return inject(glsl,false)&&inject(msl,true);
+    auto g=glsl;std::string m;
+    if(buildMsl)m=msl;
+    if(!inject(g,false)||(buildMsl&&!inject(m,true)))return false;
+    glsl.swap(g);if(buildMsl)msl.swap(m);return true;
+}
+inline bool injectSedimentSampling(std::string& glsl,std::string& msl){
+    return injectSedimentSampling(glsl,msl,true);
+}
+inline bool injectSedimentGlsl(std::string& glsl){
+    std::string unused;return injectSedimentSampling(glsl,unused,false);
 }
 }

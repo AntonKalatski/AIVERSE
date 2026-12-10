@@ -1,0 +1,9 @@
+# Issue #332 — stage 23: exclude unsupported MACRO native compute payloads
+
+Base 045cae86a115c693c2e838c8b90267c5443adecb. Stage 22 dedicated CI run 47784280784 passed native, simulated Web and opt-out source contracts; nine expanded GLSL strings total 167,305 -> 146,770 bytes (-20,535). Actual WebAssembly measurement is still pending.
+
+Exclude both Metal and Vulkan compute source for screen point evaluation, resolve, tile capture, tile composition and feather on Emscripten. Native source bytes are unchanged; Web header interfaces are non-null empty strings. All five GpuScreenEvaluator init entry points explicitly return false before backend/pipeline admission on Web. Existing CPU/GL raster paths are unchanged. Exclude the standalone Slab MSL literal and reject Web requests to generate its Metal permutation before mutating inputs; GLSL slab remains available. Original literal content total omitted by preprocessor: 31177 bytes (not a measured linked binary saving).
+
+Do not yet exclude the shared Appearance/Analytic/Relief/Composite/Crystal MSL kernels: audited consumers include GeometryClipmapMacroShaders, GeometryClipmapMacroGrainShaders, GeometryClipmapMacroReliefShaders, GeometryClipmapMacroCompositeShaders, TerrainControlAppearanceChartShaders and SpectraFxCrystalParticleShaders. The terrain factories currently assemble both languages unconditionally and perform exact-anchor rewrites; deleting their source strings before introducing backend-aware assembly would throw. MSL-derived GLSL translation sources must also remain available.
+
+Expanded source test checks native presence and Web absence of nine literals including with the comment opt-out, plus fail-closed Slab request. No compilation or GPU acceptance of this commit in this session. Keep PR draft until dedicated CI and native/Web build checks pass. Next: split terrain shader factories by backend, preserve native byte parity, then remove shared native-only text and measure real WASM.

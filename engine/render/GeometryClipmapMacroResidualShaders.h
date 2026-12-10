@@ -259,6 +259,9 @@ MacroRayHit terrainMacroTraceResidual(TerrainMacroResidualRay r,
     return hit;
 }
 )GLSL";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kTerrainMacroResidualMSL="";
+#else
 inline constexpr const char* kTerrainMacroResidualMSL=R"MSL(
 struct TerrainMacroResidualSlot {
     float4 rows;
@@ -513,6 +516,7 @@ static MacroRayHit terrainMacroTraceResidual(texture2d_array<float,access::read>
     return hit;
 }
 )MSL";
+#endif
 
 inline std::string terrainMacroResidualSourceGlsl() {
     auto kernel=std::string(kTerrainMacroResidualGLSL);
@@ -526,6 +530,9 @@ inline std::string terrainMacroResidualSourceGlsl() {
     kernel.replace(at,end-at+1,anchor);return kernel;
 }
 inline std::string terrainMacroResidualSourceMsl() {
+#if defined(__EMSCRIPTEN__)
+    return {};
+#else
     auto kernel=std::string(kTerrainMacroResidualMSL);
     auto anchor=terrainMacroArrayAnchorMsl();
     terrainVirtualReplace(anchor,"terrainMacroAnchorHeight(","terrainMacroResidualSourceHeight(");
@@ -535,6 +542,7 @@ inline std::string terrainMacroResidualSourceMsl() {
     const auto end=kernel.find(';',at);
     if(at==std::string::npos||end==std::string::npos)throw std::logic_error("Terrain residual anchor prototype");
     kernel.replace(at,end-at+1,anchor);return kernel;
+#endif
 }
 
 inline GeometryClipmapPbrShaderSource geometryClipmapMacroResidualShaderSource(
@@ -542,7 +550,10 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroResidualShaderSource(
     if(transition)throw std::logic_error("Terrain residual requires regular lattice");
     auto s=geometryClipmapMacroGrainShaderSource(false,vt,far,phase);
     using Phase=macro::TileModelPass;
-    const bool main=phase==Phase::None,native=phase==Phase::NativeCentre,trace=phase!=Phase::Base;
+    const bool trace=phase!=Phase::Base;
+#if !defined(__EMSCRIPTEN__)
+    const bool main=phase==Phase::None,native=phase==Phase::NativeCentre;
+#endif
     // Same exact clip position and index ranges. The additional varying
     // is the original finest height and integer-lattice coordinate.
     terrainVirtualReplace(s.vertex,"out highp vec3 v_position;",
@@ -553,6 +564,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroResidualShaderSource(
         "    if(u_level.w==0&&u_mask.w>0&&u_atlas.w==0.0)\n"
         "        original=sampleHeight(grid,ivec2(u_atlas.xy),u_mask.w,side)-u_options.x;\n"
         "    v_residualReference=vec3(vec2(grid),original);");
+#if !defined(__EMSCRIPTEN__)
     terrainVirtualReplace(s.metal,"float3 world; };","float3 world; float3 residualReference; };");
     terrainVirtualReplace(s.metal,"    o.world=float3(xz.x,h-u.options.x,xz.y);",
         "    o.world=float3(xz.x,h-u.options.x,xz.y);\n"
@@ -560,6 +572,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroResidualShaderSource(
         "    if(u.level.w==0&&u.mask.w>0&&u.atlas.w==0.0f)\n"
         "        original=sampleHeight(tex0,grid,int2(u.atlas.xy),u.mask.w,side)-u.options.x;\n"
         "    o.residualReference=float3(float2(grid),original);");
+#endif
     // PBR remaps the height parameter's binding to texture(1), not its
     // local identifier tex0. Read the same bound array at the extra slice.
     const std::string block=
@@ -569,6 +582,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroResidualShaderSource(
     terrainVirtualReplace(s.fragment,"void main() {",
         block+terrainMacroHeightGlsl()+macro::kBoundedReliefSearchGlsl+
         (vt?"":kTerrainVirtualTapGLSL)+terrainMacroResidualSourceGlsl()+"\nvoid main() {");
+#if !defined(__EMSCRIPTEN__)
     const std::string marker=main?"struct TerrainMacroMainOut {":native?"struct TerrainMacroNativeOut {":
         "fragment TerrainMacroTileOut fs_main(VOut in [[stage_in]],";
     terrainVirtualReplace(s.metal,marker,
@@ -577,6 +591,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroResidualShaderSource(
     terrainVirtualReplace(s.metal,"constant TerrainMacroGrainU& macroGrains [[buffer(7)]],",
         "constant TerrainMacroGrainU& macroGrains [[buffer(7)]],constant U0& residualDraw [[buffer(1)]],"
         "texture2d_array<float,access::read> tex14 [[texture(14)]],");
+#endif
     terrainVirtualReplace(s.fragment,
         "bool macroTerrainEligible=macroControlValid&&terrainMacroGrainEligible(c,cell,p,dx,dy,macroGeom,mg);",
         R"GLSL(float originalDx=dFdx(v_residualReference.z),originalDy=dFdy(v_residualReference.z);
@@ -585,6 +600,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroResidualShaderSource(
     if(macroControlValid)macroTerrainEligible=terrainMacroPrepareResidual(c,cell,macroSlot,
         v_position,macroGeom,px,py,v_residualReference,originalDx,originalDy,u_camPos.xyz,mg,
         u_terrainGrains[int(c.overlaySlot)],residualRay);)GLSL");
+#if !defined(__EMSCRIPTEN__)
     terrainVirtualReplace(s.metal,
         "bool macroTerrainEligible=macroControlValid&&terrainMacroGrainEligible(u,c,cell,p,dx,dy,macroGeom,mg,\n        macroTerrain.chartOffset.xy);",
         R"MSL(float originalDx=dfdx(in.residualReference.z),originalDy=dfdy(in.residualReference.z);
@@ -593,30 +609,41 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroResidualShaderSource(
     if(macroControlValid)macroTerrainEligible=terrainMacroPrepareResidual(residualDraw,u,tex2,tex6,c,cell,macroSlot,
         in.world,macroGeom,px,py,in.residualReference,originalDx,originalDy,f.camPos.xyz,mg,
         macroGrains.slots[c.overlaySlot],residualRay);)MSL");
+#endif
     if(trace){
         terrainVirtualReplace(s.fragment,
             "MacroRayHit hit=macroTraceGrains(v_position,macroGeom,p+u_macroChartOffset.xy,px,py,dx,dy,\n"
             "            u_camPos.xyz,true,gl_FragCoord.z,u_viewProj,mg.metric,mg.keys,mg.grain,mg.shape,mg.view);",
             "MacroRayHit hit=terrainMacroTraceResidual(residualRay,v_position,macroGeom,gl_FragCoord.z,u_viewProj,mg.shape.z);");
+#if !defined(__EMSCRIPTEN__)
         terrainVirtualReplace(s.metal,
             "MacroRayHit hit=macroTraceGrains(in.world,macroGeom,p+macroTerrain.chartOffset.xy,px,py,dx,dy,\n"
             "            f.camPos.xyz,true,in.position.z,f.viewProj,mg.metric,mg.keys,mg.grain,mg.shape,mg.view);",
             "MacroRayHit hit=terrainMacroTraceResidual(tex14,residualRay,in.world,macroGeom,in.position.z,f.viewProj,mg.shape.z);");
+#endif
         terrainVirtualReplace(s.fragment,"macroTerrainHit=hit.hit&&hit.grainHit&&hit.traceComplete;",
             "macroTerrainHit=hit.hit&&hit.traceComplete;");
+#if !defined(__EMSCRIPTEN__)
         terrainVirtualReplace(s.metal,"macroTerrainHit=hit.hit&&hit.grainHit&&hit.traceComplete;",
             "macroTerrainHit=hit.hit&&hit.traceComplete;");
+#endif
         terrainVirtualReplace(s.fragment,"dx*=stretch;dy*=stretch;","// Residual uses the original explicit material gradients.");
+#if !defined(__EMSCRIPTEN__)
         terrainVirtualReplace(s.metal,"dx*=stretch;dy*=stretch;","// Residual uses the original explicit material gradients.");
+#endif
     }
     // Avoid reapplying the displaced-frame slope to a full authored map.
     // Blend the material tangent frame toward the original plane on a hit.
     terrainVirtualReplace(s.fragment,"if(macroTerrainHit)normal=macroRotateNormal(normal,g,macroTerrainNormal);","");
+#if !defined(__EMSCRIPTEN__)
     terrainVirtualReplace(s.metal,"if(macroTerrainHit)normal=macroRotateNormal(normal,g,macroTerrainNormal);","");
+#endif
     terrainVirtualReplace(s.fragment,"    vec3 tangent=vec3(1.0,0.0,0.0)-g*g.x;",
         "    if(macroTerrainHit)g=macroTerrainNormal;\n    vec3 tangent=vec3(1.0,0.0,0.0)-g*g.x;");
+#if !defined(__EMSCRIPTEN__)
     terrainVirtualReplace(s.metal,"    float3 tangent=float3(1.0,0.0,0.0)-g*g.x;",
         "    if(macroTerrainHit)g=macroTerrainNormal;\n    float3 tangent=float3(1.0,0.0,0.0)-g*g.x;");
+#endif
     return s;
 }
 } // namespace aiverse::render::shaders

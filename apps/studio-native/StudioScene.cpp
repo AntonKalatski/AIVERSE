@@ -3426,7 +3426,8 @@ void StudioScene::renderCaveGlobe(int width,int height,const editor::MapDoc& doc
     camera_.target={0,0,0};camera_.distance=std::clamp(camera_.distance,12.f,100.f);
     tween_.active=false;
     beginMapOutput(width,height);StudioFrameScope scope{*device_};
-    renderer_.beginScene(viewCamera(),width,height);
+    const auto view=viewCamera();
+    renderer_.beginScene(view,width,height);
     renderer_.clearDynamicGiOverlay();
     renderer_.lighting=render::Lighting{};
     renderer_.lighting.sunIntensity=1.2f;renderer_.lighting.skyColor={.44f,.53f,.68f};
@@ -3440,7 +3441,7 @@ void StudioScene::renderCaveGlobe(int width,int height,const editor::MapDoc& doc
     gfx::PassDesc pass;pass.clearColor[0]=.025f;pass.clearColor[1]=.035f;pass.clearColor[2]=.06f;pass.clearColor[3]=1.f;
     setMapOutput(pass);
     renderer_.render(pass,&antialiasing_);renderer_.resolvePostFx();
-    readMapOutput();
+    readMapOutput(view);
     globeReady_=globe_.has_value()&&globeMesh_.vb.valid()&&globeMesh_.ib.valid();
     ++framesDrawn_;
 }
@@ -3893,6 +3894,41 @@ void StudioScene::frameSpectraDock(int framebufferWidth,int framebufferHeight) {
     while(fxFrameProvenance_->size()>64)fxFrameProvenance_->pop_front();
     // StudioFrameScope closes the native pass and frame on owner thread.
 }
+void StudioScene::requestMapCapture(const StudioSceneDocument& document,editor::SceneScreenshotOptions options,gfx::Device::CaptureFn callback) {
+    if(!callback)return;
+    auto ticket=mapCaptureSlot_.acquire();
+    if(!ticket){callback(0,0,{});return;}
+    mapCapture_=MapCapture{document,std::move(options),
+        [ticket,callback=std::move(callback)](int w,int h,std::vector<std::uint8_t> rgba) mutable {
+            StudioCaptureSlot::Complete complete{ticket};
+            callback(w,h,std::move(rgba));
+        },ticket,{}};
+}
+void StudioScene::cancelMapCapture() {
+    // Only an unsubmitted request can release immediately. An accepted
+    // readback retains its own lease until the native callback completes.
+    if(mapCapture_) {
+        StudioCaptureSlot::Complete complete{mapCapture_->ticket};
+        mapCapture_.reset();
+    }
+}
+bool StudioScene::requestMarkupMapCapture(const StudioSceneDocument& document,int w,int h,
+                                         std::shared_ptr<SceneMarkupReadback> result) {
+    if(!result||!document.epoch||w<2||h<2||!StudioMarkupFrame::validKey(
+        {document.epoch,1,std::uint32_t(w),std::uint32_t(h)})||mapCaptureSlot_.busy())return false;
+    editor::SceneScreenshotOptions options;
+    options.width=w;options.height=h;options.clean=false;
+    requestMapCapture(document,options,[result](int width,int height,std::vector<std::uint8_t> rgba){
+        result->finish(width,height,std::move(rgba));
+    });
+    if(!mapCapture_)return false;
+    mapCapture_->markup=std::move(result);
+    lastFrameSignature_=0;settleFrames_=30;
+    return true;
+}
+void StudioScene::cancelMarkupMapCapture(const std::shared_ptr<SceneMarkupReadback>& result) {
+    if(mapCapture_&&mapCapture_->markup==result)cancelMapCapture();
+}
 void StudioScene::renderMapOutput(const StudioSceneDocument& document,int width,int height,const std::function<void(int,int)>& draw) {
     if(!mapCapture_ || mapCapture_->document!=document){draw(width,height);return;}
     auto request=std::move(*mapCapture_);
@@ -3943,11 +3979,34 @@ void StudioScene::beginMapOutput(int width,int height) {
 void StudioScene::setMapOutput(gfx::PassDesc& pass) const {
     if(captureOutput_){pass.colorTarget=captureColor_;pass.depthTarget=captureDepth_;}
 }
-void StudioScene::readMapOutput() {
+#if !defined(NDEBUG)
+void StudioScene::tagMarkupModel(render::ModelDraw& draw,const std::string& id,const editor::MapDoc& doc) {
+    if(!captureOutput_||!captureOutput_->markup)return;
+    draw.markupAuthoredToken=captureOutput_->markupRoster.token(id,
+        [&](const std::string& uid){return doc.findEntity(uid)>=0;});
+}
+void StudioScene::armMarkupAuthoredCapture() {
+    if(captureOutput_&&captureOutput_->markup&&!captureOutput_->markupRoster.empty())
+        renderer_.requestMarkupAuthoredCapture(captureOutput_->document.epoch,captureWidth_,captureHeight_);
+}
+#endif
+void StudioScene::readMapOutput(const render::Camera& submittedCamera) {
     if(!captureOutput_)return;
     device_->endPass();
+    if(captureOutput_->markup) {
+        const auto eye=submittedCamera.eye(),target=submittedCamera.target;
+        const SceneMarkupCamera camera{{eye.x,eye.y,eye.z},{target.x,target.y,target.z},
+            submittedCamera.fovY,submittedCamera.zNear,submittedCamera.zFar,submittedCamera.ortho};
+        std::shared_ptr<markup::OpaqueMetadataReadback> ownership;
+#if !defined(NDEBUG)
+        if(!captureOutput_->markupRoster.empty())ownership=renderer_.takeMarkupOpaqueCapture();
+#endif
+        if(!captureOutput_->markup->begin(captureOutput_->document,device_->frameSerial(),
+                                          captureWidth_,captureHeight_,camera,
+                                          std::move(captureOutput_->markupRoster),std::move(ownership)))return;
+    }
     if(device_->captureTexture(captureColor_,captureOutput_->callback)){
-        if(strictPreviewAssets_)previewCaptureCamera_=viewCamera();
+        if(strictPreviewAssets_)previewCaptureCamera_=submittedCamera;
         captureOutput_->callback={};
     }
 }
@@ -4889,6 +4948,9 @@ void StudioScene::frame(int framebufferWidth, int framebufferHeight, const edito
             render::ModelDraw draw;draw.model=cached.primitive;draw.world=world;draw.materials=&cached.materials;
             if(mapSelectionOutline() && (entity.id==selectedId||selection_.count(entity.id)))draw.outline={.25f,.62f,1.0f,.035f};
             else if(!cleanMapOutput() && entity.id==hover_)draw.outline={.62f,.8f,1.0f,.02f};
+#if !defined(NDEBUG)
+            tagMarkupModel(draw,entity.id,doc);
+#endif
             renderer_.drawModel(draw);
             continue;
         }
@@ -4927,6 +4989,9 @@ void StudioScene::frame(int framebufferWidth, int framebufferHeight, const edito
             if(!cleanMapOutput())draw.outline={.25f,.62f,1.0f,.035f};
             if(instance.model)captureSelectedBox(draw.world,instance.model->boundsMin,instance.model->boundsMax);
         }
+#if !defined(NDEBUG)
+        tagMarkupModel(draw,instance.id,doc);
+#endif
         renderer_.drawModel(draw);
         // Skeleton debug view: parts as lines (depth colour, mask brightness),
         // displaced by the same reference math as the GPU.
@@ -5242,13 +5307,16 @@ void StudioScene::frame(int framebufferWidth, int framebufferHeight, const edito
     const auto* previousReport = post_.effectReport(post_.viewId());
     const auto previousSequence = previousReport ? previousReport->sequence : 0;
     setMapOutput(pass);
+#if !defined(NDEBUG)
+    armMarkupAuthoredCapture();
+#endif
     renderer_.render(pass,useLighting?lightingRuntime_.pipeline(post_):static_cast<PostProcess*>(&post_));
     // Renderer3D keeps the HDR scene pass open; GPU/CPU FX draw here,
     // before PRISMA resolves it and before the frame/pass are retired.
     if(spectraPreview_->active())spectraPreview_->draw(&renderer_);
     spectraSources_.draw(&renderer_);
     renderer_.resolvePrisma();
-    readMapOutput();
+    readMapOutput(view);
     const auto* report = post_.effectReport(post_.viewId());
     if (report && report->sequence != previousSequence) {
         prismaReportProject_ = projectPath;
@@ -5728,6 +5796,9 @@ void StudioScene::framePlanet(int width,int height,const editor::MapDoc& doc,con
             if(auto team=instanceTeams_.find(instance.id);team!=instanceTeams_.end())draw.team=team->second;
             if(mapSelectionOutline() && (instance.id==selectedId||selection_.count(instance.id)))draw.outline={.25f,.62f,1.f,.035f};
             else if(!cleanMapOutput() && instance.id==hover_)draw.outline={.62f,.8f,1.f,.02f};
+#if !defined(NDEBUG)
+            tagMarkupModel(draw,instance.id,doc);
+#endif
             renderer_.drawModel(draw);
         }
         for(const auto& marker:planetPreview_->markers){
@@ -6339,9 +6410,12 @@ void StudioScene::framePlanet(int width,int height,const editor::MapDoc& doc,con
     gfx::PassDesc pass;pass.clearColor[0]=.038f;pass.clearColor[1]=.064f;pass.clearColor[2]=.098f;pass.clearColor[3]=1;
     const bool authoredPost=post_.enabled() && (!gamePostSettings_.isNull() || !mapPostSettings_.isNull());
     setMapOutput(pass);
+#if !defined(NDEBUG)
+    armMarkupAuthoredCapture();
+#endif
     renderer_.render(pass,authoredPost?static_cast<PostProcess*>(&post_):&antialiasing_);
     renderer_.resolvePostFx();
-    readMapOutput();
+    readMapOutput(view);
     if (authoredPost && post_.effectReport(post_.viewId())) {
         prismaReportProject_=projectPath;prismaReportMap_=doc.path;
     } else prismaReportProject_.clear();

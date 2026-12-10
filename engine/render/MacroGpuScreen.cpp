@@ -12,6 +12,7 @@
 namespace aiverse::render::macro {
 namespace {
 
+#if !defined(__EMSCRIPTEN__)
 constexpr const char* kMetalScreen=R"MSL(#include <metal_stdlib>
 using namespace metal;
 #define vec3 float3
@@ -148,6 +149,7 @@ void main(){
     points.data[id]=evaluatePoint(surfaces.data[id],args.p,id);
 }
 )GLSL";
+#endif
 
 float3 xyz(const float* v){return {v[0],v[1],v[2]};}
 void row(float* dst,float3 v,float w){dst[0]=v.x;dst[1]=v.y;dst[2]=v.z;dst[3]=w;}
@@ -275,6 +277,10 @@ bool makeGpuScreenTileResolveParams(const ScreenGrid& grid,const ScreenTile& til
 
 GpuScreenEvaluator::~GpuScreenEvaluator(){assert(!pipeline_.valid()&&!resolvePipeline_.valid()&&!capturePipeline_.valid()&&!compositePipeline_.valid()&&!featherPipeline_.valid());}
 bool GpuScreenEvaluator::init(gfx::Device& dev,RenderDeviceLifetime::Lease lease){
+#if defined(__EMSCRIPTEN__)
+    (void)dev;(void)lease;
+    return false; // No Metal/Vulkan compute backend in WebGL.
+#else
     if(!lease.validFor(dev)||!dev.supportsCompute()||!dev.gpuHealthy())return false;
     if((pipeline_.valid()||resolvePipeline_.valid()||capturePipeline_.valid()||compositePipeline_.valid()||featherPipeline_.valid())&&
        (!lease_.validFor(dev)||lease_.generation()!=lease.generation()))return false;
@@ -286,8 +292,13 @@ bool GpuScreenEvaluator::init(gfx::Device& dev,RenderDeviceLifetime::Lease lease
         "MACRO meshless screen point evaluation",gfx::VulkanComputeLayout::BufferPushConstants});
     if(!pipeline.valid())return false;
     pipeline_=pipeline;lease_=std::move(lease);return true;
+#endif
 }
 bool GpuScreenEvaluator::initResolve(gfx::Device& dev,RenderDeviceLifetime::Lease lease){
+#if defined(__EMSCRIPTEN__)
+    (void)dev;(void)lease;
+    return false; // No Metal/Vulkan compute backend in WebGL.
+#else
     if(!lease.validFor(dev)||!dev.supportsCompute()||!dev.gpuHealthy())return false;
     if((pipeline_.valid()||resolvePipeline_.valid()||capturePipeline_.valid()||compositePipeline_.valid()||featherPipeline_.valid())&&
        (!lease_.validFor(dev)||lease_.generation()!=lease.generation()))return false;
@@ -299,8 +310,13 @@ bool GpuScreenEvaluator::initResolve(gfx::Device& dev,RenderDeviceLifetime::Leas
         "MACRO exact screen coverage resolve",gfx::VulkanComputeLayout::BufferPushConstants});
     if(!pipeline.valid())return false;
     resolvePipeline_=pipeline;lease_=std::move(lease);return true;
+#endif
 }
 bool GpuScreenEvaluator::initTileCapture(gfx::Device& dev,RenderDeviceLifetime::Lease lease){
+#if defined(__EMSCRIPTEN__)
+    (void)dev;(void)lease;
+    return false; // No Metal/Vulkan compute backend in WebGL.
+#else
     if(!lease.validFor(dev)||!dev.supportsCompute()||!dev.gpuHealthy())return false;
     if((pipeline_.valid()||resolvePipeline_.valid()||capturePipeline_.valid()||compositePipeline_.valid()||featherPipeline_.valid())&&
        (!lease_.validFor(dev)||lease_.generation()!=lease.generation()))return false;
@@ -312,8 +328,13 @@ bool GpuScreenEvaluator::initTileCapture(gfx::Device& dev,RenderDeviceLifetime::
         "MACRO exact raster tile capture",gfx::VulkanComputeLayout::TextureResources});
     if(!pipeline.valid())return false;
     capturePipeline_=pipeline;lease_=std::move(lease);return true;
+#endif
 }
 bool GpuScreenEvaluator::initTileComposition(gfx::Device& dev,RenderDeviceLifetime::Lease lease){
+#if defined(__EMSCRIPTEN__)
+    (void)dev;(void)lease;
+    return false; // No Metal/Vulkan compute backend in WebGL.
+#else
     if(!lease.validFor(dev)||!dev.supportsCompute()||!dev.gpuHealthy()||
        !dev.supportsStorageTexture(gfx::PixelFormat::RGBA16F,gfx::TextureDimension::Texture2D))return false;
     if((pipeline_.valid()||resolvePipeline_.valid()||capturePipeline_.valid()||compositePipeline_.valid()||featherPipeline_.valid())&&
@@ -326,8 +347,13 @@ bool GpuScreenEvaluator::initTileComposition(gfx::Device& dev,RenderDeviceLifeti
         "MACRO guarded native HDR tile composition",gfx::VulkanComputeLayout::TextureResources});
     if(!pipeline.valid())return false;
     compositePipeline_=pipeline;lease_=std::move(lease);return true;
+#endif
 }
 bool GpuScreenEvaluator::initTileFeather(gfx::Device& dev,RenderDeviceLifetime::Lease lease){
+#if defined(__EMSCRIPTEN__)
+    (void)dev;(void)lease;
+    return false; // No Metal/Vulkan compute backend in WebGL.
+#else
     if(!lease.validFor(dev)||!dev.supportsCompute()||!dev.gpuHealthy())return false;
     if((pipeline_.valid()||resolvePipeline_.valid()||capturePipeline_.valid()||compositePipeline_.valid()||featherPipeline_.valid())&&
        (!lease_.validFor(dev)||lease_.generation()!=lease.generation()))return false;
@@ -339,6 +365,7 @@ bool GpuScreenEvaluator::initTileFeather(gfx::Device& dev,RenderDeviceLifetime::
         "MACRO local HDR feather",gfx::VulkanComputeLayout::TextureResources});
     if(!pipeline.valid())return false;
     featherPipeline_=pipeline;lease_=std::move(lease);return true;
+#endif
 }
 bool GpuScreenEvaluator::dispatch(gfx::Device& dev,const ScreenGrid& grid,const mat4& matrix,
         uint64_t first,uint32_t count,gfx::BufferHandle surfaces,gfx::BufferHandle points,

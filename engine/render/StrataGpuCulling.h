@@ -6,6 +6,7 @@
 
 #include "StrataGpuScene.h"
 #include "StrataView.h"
+#include "StrataSpatialPrefilter.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -103,7 +104,7 @@ struct alignas(16) GpuSelectionUniforms {
     uint32_t frustumCull = 1;
     uint32_t reserved = 0;
     uint32_t temporalNodeCount = 0;
-    uint32_t temporalHasPrevious = 0;
+    uint32_t temporalHasPrevious = 0; // verified stateless batch: mask base ordinal
     float hysteresisFraction = 0.f;
     uint32_t temporalReserved = 0; // Vulkan: optional aggregate raster index cap (same ABI)
 };
@@ -127,6 +128,8 @@ struct GpuSelectionSubmission {
     // Dedicated scratch of an explicit complete caster dispatch only.
     // One exclusive prefix end per selected range, plus a zero start.
     gfx::BufferHandle casterOffsets;
+    bool spatialPrefilterApplied = false; // diagnostic encode receipt; mask may fail open
+    spatial::MortonSnapshotRoute spatialMaintenance=spatial::MortonSnapshotRoute::Refused;
     bool valid() const {
         return ranges.valid() && counters.valid() && capacity != 0 &&
                frameSerial != 0;
@@ -187,6 +190,8 @@ struct GpuTemporalStats {
 // One diagnostic selection dispatch per source and view; caller must retain
 // the source's staged metadata+pooled index leases until GPU completion.
 // No indirect command buffer is produced or consumed here.
+class StrataSpatialBatchMask;
+
 class GpuClusterCulling {
 public:
     GpuClusterCulling() = default;
@@ -197,6 +202,33 @@ public:
                   const std::vector<GpuSceneInstance>& instances,
                   const GpuPassConfig& config, uint64_t frameSerial,
                   GpuSelectionSubmission& out);
+    // Diagnostic-only spatial prefilter. Caller owns exclusive buffer and
+    // immutable metadata/ordinal leases through last GPU consumption, even
+    // on refusal. No production indirect buffer is exposed by this route.
+    bool dispatchSpatialDiagnostic(gfx::Device& dev,gfx::BufferHandle metadata,
+        const std::vector<GpuSceneInstance>& instances,const GpuPassConfig& config,
+        const SpatialDiagnosticInput& input,GpuSelectionSubmission& out);
+    // Diagnostic-only single-instance Vulkan probe with the original
+    // primitive fallback configured by the strict indirect preflight.
+    // The returned submission NEVER exposes its indirect buffer.
+    bool dispatchVerifiedSpatialIndirectProbe(gfx::Device& dev,gfx::BufferHandle metadata,
+        const GpuSceneInstance& instance,const GpuPassConfig& guardedView,
+        const SpatialDiagnosticInput& input,GpuSelectionSubmission& out);
+    // Exact current-frame owner receipt for private command-byte readback.
+    // No indirect handle is exported, even for this diagnostic API.
+    bool requestVerifiedSpatialIndirectReadback(gfx::Device& dev,
+        const GpuSelectionSubmission& submission,
+        std::function<void(std::vector<uint8_t>)> callback);
+    // Check cross-slot leases before the caller writes external buffers.
+    // True is admission only, not validation of capacity/certification or
+    // a reservation. Serialize preflight, upload and dispatch on RHI thread.
+    bool canPrepareSpatialDiagnostic(const gfx::Device& dev,
+        const SpatialDiagnosticInput& input) const {
+        return spatialPrefilter_.canPrepare(dev,input);
+    }
+    // Reset retained acceleration validity after owner/device invalidation.
+    // Does not retire the prior GPU fence or authorize buffer reuse.
+    void invalidateSpatialDiagnostic(){spatialPrefilter_.invalidate();}
     // Explicit Metal/Vulkan shadow frontier, not a main raster selection.
     // Always disables frustum culling/temporal hysteresis and uses checked
     // uploads in a dedicated current-fence slot. One rigid primitive only.
@@ -220,7 +252,29 @@ public:
     uint32_t boundedRasterIndices(const gfx::Device& dev,gfx::BufferHandle commands,
         gfx::BufferHandle metadata,uint32_t capacity,uint32_t primitive,uint32_t token,
         uint32_t fallbackFirst,uint32_t fallbackCount,int32_t baseVertex)const noexcept;
+    // Verified Metal selection receipt for a single exact instance/pass.
+    // Diagnostic only; a successful receipt is not a raster certificate.
+    bool ownsVerifiedMetalSelection(const gfx::Device& dev,const GpuSelectionSubmission& s,
+        gfx::BufferHandle metadata,const GpuSceneInstance& instance,const GpuPassConfig& pass)const;
+    // Renderer-side proof of the exact current-fence production batch packet.
+    // Diagnostic receipts cannot satisfy this check.
+    bool ownsSpatialBatchIndirect(const gfx::Device& dev,gfx::BufferHandle commands,
+        gfx::BufferHandle metadata,uint32_t capacity,uint32_t primitive,uint32_t token,
+        uint32_t fallbackFirst,uint32_t fallbackCount,int32_t baseVertex,
+        const mat4& world,const mat4& projection,int width,int height)const noexcept;
 private:
+    friend class StrataSpatialBatchMask;
+    // Only the batch owner may submit a read-only ordinal from its current
+    // immutable mask. Do not expose a caller-authored mask as draw authority.
+    struct BatchMaskSlice {
+        gfx::BufferHandle mask{},metadata{};
+        uint32_t count=0,ordinal=0;
+        uint64_t frame=0,fence=0;
+        spatial::MortonSnapshotRoute route=spatial::MortonSnapshotRoute::Refused;
+    };
+    bool dispatchBatchMaskDiagnostic(gfx::Device& dev,gfx::BufferHandle metadata,
+        const GpuSceneInstance& instance,const GpuPassConfig& config,
+        const BatchMaskSlice& slice,GpuSelectionSubmission& out,bool production=false,bool guardedProbe=false);
     struct TemporalKey {
         uint32_t metadata=0, instanceToken=0, primitive=0, pass=0;
         uint64_t revision=0;
@@ -257,13 +311,25 @@ private:
     bool dispatchImpl(gfx::Device& dev,gfx::BufferHandle metadata,
                   const std::vector<GpuSceneInstance>& instances,
                   const GpuPassConfig& config,uint64_t frameSerial,
-                  GpuSelectionSubmission& out,bool checkedCaster);
+                  GpuSelectionSubmission& out,bool checkedCaster,
+                  const SpatialDiagnosticInput* spatialInput=nullptr,
+                  const BatchMaskSlice* batchMask=nullptr,bool batchProduction=false);
     struct Buffers {
         gfx::BufferHandle instances, ranges, counters, indirect, casterOffsets;
         size_t instancesBytes = 0, rangesBytes = 0, indirectBytes = 0, casterOffsetBytes=0;
         const gfx::Device* casterDevice=nullptr;
         uint64_t casterFence=0;
         uint32_t casterCapacity=0;
+        const gfx::Device* spatialDevice=nullptr;
+        uint64_t spatialFence=0;
+        bool batchProduction=false,verifiedMetalSelection=false;
+        uint32_t verifiedMetalCapacity=0;
+        spatial::MortonSnapshotRoute verifiedMetalRoute=spatial::MortonSnapshotRoute::Refused;
+        GpuSceneInstance batchInstance{};
+        GpuPassConfig batchView{};
+        gfx::BufferHandle batchMetadata{};
+        uint32_t verifiedIndirectCapacity=0;
+        spatial::MortonSnapshotRoute verifiedIndirectRoute=spatial::MortonSnapshotRoute::Refused;
         const gfx::Device* rasterDevice=nullptr;
         gfx::BufferHandle rasterMetadata{};
         uint32_t rasterBound=0,rasterCapacity=0,rasterPrimitive=0,rasterToken=0;
@@ -275,7 +341,8 @@ private:
     std::array<std::vector<Buffers>, kFramesInFlight> slots_{};
     std::array<uint64_t, kFramesInFlight> epochs_{};
     std::array<size_t, kFramesInFlight> cursors_{};
-    gfx::ComputeHandle pipeline_{},casterVulkanPipeline_{};
+    gfx::ComputeHandle pipeline_{},casterVulkanPipeline_{},spatialPipeline_{},spatialVerifiedPipeline_{};
+    StrataSpatialPrefilter spatialPrefilter_;
     gfx::ComputeHandle indirectClearPipeline_{};
     gfx::ComputeHandle indirectSafetyPipeline_{};
     static bool allocate(gfx::Device& dev, gfx::BufferHandle& handle,

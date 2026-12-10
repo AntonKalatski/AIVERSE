@@ -213,7 +213,7 @@ private:
         std::shared_ptr<NativeModule> instance;
         // Stage 35: code versions available to code:<id> by content hash ("static" = compiled into this binary).
         // Kept for the lifetime of these modules: Lua functions and rollback may still refer to an older version.
-        std::map<std::string, std::shared_ptr<NativeModule>> code;
+        std::map<std::string, std::shared_ptr<NativeModule>> code{};
         std::string codeHash = "static";
     };
     std::vector<Entry> entries_;

@@ -1,0 +1,5 @@
+# H13b — spatial optimizer support
+
+Base 2c9ce978966564edeb90575845740dbe64d53ebd. Changes: ProcessSimulation.h, ProcessOptimizer.h, optimizer fixture, library docs, skill and catalog/manifest. Stable service draw key, lowestElapsed objective, worst-run elapsed constraint, public canonical rank comparator. No new dependency or geometry in shared solver. Existing callers retain old defaults.
+
+Actual isolated Linux verification from previous exact source blobs plus these changes: GCC and Clang C++20 with -Wall -Wextra -Werror -pedantic optimizer fixture PASS, Clang ASan/UBSan PASS, GCC simulation regression PASS. Source hashes (git hash-object): ProcessSimulation.h b1a2747cd9b870069fa5f9b04384684b1553eaf0; ProcessOptimizer.h ee60d934f6cd7e39bdff277a9d9f7953a8233cb3; process_optimizer_tests.cpp 4eddecff9f4c61452c8c7cfab387f25f88584760. Random.h unchanged. Tests check identical service draws after travel insertion, elapsed objective, hard elapsed constraint and duplicate keys. Full engine CMake/CTest, catalog generator/check, platform gates not run. Next host: spatial layout alternatives, bounded common-seed search and no working state writes.

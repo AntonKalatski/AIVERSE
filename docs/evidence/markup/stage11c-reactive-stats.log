@@ -1,0 +1,13 @@
+MARKUP Stage 11C portable reactive statistics fixture
+Tested repository source snapshot: a64d8ab8d029ede3eccbcc91fdb181e23384686a
+Exact Git blobs of the tested files (verified before compiling):
+e1f44eda0244cbe81af8ef6fac3e1027e7c0044d
+7a65f9d53be2f6a9308bfd9cbec665be4e8aafe3
+Linux x86_64
+c++ (Debian 14.2.0-19) 14.2.0
+Command: c++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_reactive_stats.cpp -o reactive_debug && ./reactive_debug
+MARKUP reactive statistics: 14 checks passed
+Command: c++ -std=c++20 -DNDEBUG -O2 -Wall -Wextra -Werror -I. tests/markup/markup_reactive_stats.cpp -o reactive_release && ./reactive_release
+MARKUP reactive statistics: 14 checks passed
+RESULT: 0
+Standalone decoder/statistics only. Full CMake/CTest, updated markup_ui_coverage fixture, Renderer3D/client compilation, Metal/Vulkan parity, Mac quick gate and devices NOT RUN.

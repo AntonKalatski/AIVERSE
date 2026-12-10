@@ -1,0 +1,19 @@
+{
+  "sha": "1ebee3f467173462e98bb6cfe3535d7573bb0b62",
+  "argv": [
+    "c++",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-I.",
+    "ui_coverage_probe.cpp",
+    "-o",
+    "ui_coverage_probe",
+    "&&",
+    "./ui_coverage_probe"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup/stage11a-ui-coverage.log",
+  "sha256": "9f42ccadf91c42d9332b594a068a152e435cd541cf9699dc248aa8b72fab6ed8"
+}

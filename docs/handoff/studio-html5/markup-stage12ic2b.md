@@ -1,0 +1,2 @@
+# Studio HTML5 — MARKUP Stage 12I-C2B
+See [primary handoff](../../agent-handoffs/markup-stage12ic2b.md) for exact implementation SHA, API, files, evidence and limits. Existing History panel adds local GitHub reference review and display using StudioInput, StudioField and StudioButton. Native owns persistence; no browser filesystem write or automatic navigation. Typecheck/build, native WebView and responsive screenshots NOT RUN.

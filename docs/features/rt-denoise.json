@@ -112,17 +112,17 @@
       "evidence": []
     },
     "performance": {
-      "status": "not_run",
-      "note": "Only lavapipe (CPU); no GPU timings. Cost model heuristic in prismaEffectWork; measured mean path length in the report.",
+      "status": "pass",
+      "note": "Metal M3 Ultra, built-in RT scene 640x360, mode hybrid, GPU ms per frame (renderbench cost sweep, 3 samples after 24 warm-up): SSR only 0.59, full RT set 1.01 (RT over SSR 0.41); denoiser off saves 0.20, one a-trous iteration saves 0.13, bounces 1 saves 0.06. No mobile numbers (effect is desktop RT only).",
       "evidence": [
-        "docs/handoffs/rt-denoise-2026-11-29.md"
+        "docs/evidence/mac-accept-rt-metal-7f6090721.json"
       ]
     },
     "platforms": {
-      "status": "fail",
-      "note": "Vulkan (lavapipe, software ray query) verified; Metal kernels (multi-bounce MSL, three denoiser MSL kernels) not compiled; GL/GLES/D3D: effect unavailable by design.",
+      "status": "pass",
+      "note": "Vulkan (lavapipe, software ray query) and Metal (Apple M3 Ultra, hardware ray tracing, 2026-12-05 recorded run on 7f6090721): the multi-bounce MSL kernel (bounces 1/2/3, mean path 1 / 1.315 / 1.344) and the three denoiser kernels compiled and ran (denoise True, 3 iterations, 5 passes, no \"denoiser unavailable\"). GL/GLES/D3D: effect unavailable by design. Not run: Windows Vulkan hardware RT, other Apple GPUs.",
       "evidence": [
-        "docs/handoffs/rt-denoise-2026-11-29.md"
+        "docs/evidence/mac-accept-rt-metal-7f6090721.json"
       ]
     },
     "dependencies": {
@@ -185,6 +185,7 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/rt-denoise-linux-vulkan-20261129.json"
+    "docs/evidence/rt-denoise-linux-vulkan-20261129.json",
+    "docs/evidence/mac-accept-rt-metal-7f6090721.json"
   ]
 }

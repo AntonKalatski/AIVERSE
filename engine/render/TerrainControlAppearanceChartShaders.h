@@ -6,6 +6,9 @@ namespace aiverse::render::shaders {
 // Specialize only the planar-to-cell conversion. Pigment, footprint,
 // sediment orientation and filtering continue to use the MACRO kernel.
 inline std::string terrainAppearanceChartKernel(bool metal) {
+#if defined(__EMSCRIPTEN__)
+    if(metal)return {};
+#endif
     const std::string source=metal?macro::kAppearanceMsl:macro::kAppearanceGlsl;
     const std::string f=metal?"float2":"vec2", i=metal?"int2":"ivec2",
                       u=metal?"uint2":"uvec2", u4=metal?"uint4":"uvec4";

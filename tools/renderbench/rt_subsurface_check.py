@@ -7,9 +7,13 @@
 scene: the --energy layout of rt_reflections_scene.py (white mirror floor, horizontal camera at the red
 cube's mid height), but the red cube becomes a thin red sheet (1.2 x 1.2 x 0.02 m) whose material carries
 extras.aiverseSubsurface PRESET (a name of engine/assets/materials/subsurface-presets.json, "none" for the
-same sheet without a block), and the sun shines from behind the sheet. The face toward the camera is then lit
+same sheet without a block, or a JSON object of subsurface fields), and the sun shines from behind the sheet. The face toward the camera is then lit
 only by the hemisphere ambient and the subsurface transmission. Raster shading and RT hit shading use the same
 subsurface code (docs/subsurface.md), so the sheet's reflection must match the sheet within the G1 band.
+Presets with an anisotropic phase (foliage anisotropy 0.35) are view dependent: the reflected ray looks at the
+sheet from below, closer to the light direction, so its forward-scattered transmission is legitimately
+brighter than the camera's view (M3 Ultra: foliage full 1.159, paper 1.072, none 0.998). The equality check
+uses anisotropy 0; the anisotropic preset is reported for information.
 Render it with tools/renderbench/rt_reflections.command <out-dir>/scene-off.json "full hybrid ssr" (renderbench
 --rt-reflections replaces only the reflection effects per mode).
 
@@ -31,14 +35,15 @@ import rt_reflections_scene as base     # noqa: E402
 def scene(out, mode, preset):
     subprocess.check_call([sys.executable, os.path.join(HERE, "rt_reflections_scene.py"), out, mode, "--energy"],
                           stdout=subprocess.DEVNULL)
-    sub = None if preset == "none" else preset
+    # A JSON object selects fields over a preset, e.g. '{"preset": "foliage", "anisotropy": 0}'.
+    sub = None if preset == "none" else (json.loads(preset) if preset.lstrip().startswith("{") else preset)
     mat = base.material("red-sheet", (0.85, 0.08, 0.06), 0.0, 0.55)
     if sub:
         mat["extras"] = {"aiverseSubsurface": sub}
     base.glb(os.path.join(out, "cube.glb"), *base.box(1.2, 1.2, 0.02), mat)
     path = os.path.join(out, f"scene-{mode}.json")
     doc = json.load(open(path))
-    doc["id"] = f"rt-subsurface-{preset}-{mode}"
+    doc["id"] = f"rt-subsurface-{mode}"
     doc["sunDirection"] = [0.3, 0.8, -1.0]   # behind the sheet: the camera side gets ambient + transmission
     json.dump(doc, open(path, "w"), indent=1)
     print(path)

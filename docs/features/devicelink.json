@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "id": "devicelink",
+  "owner": "libraries",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/DeviceLinkOps.cpp",
+    "apps/editor/core/DeviceLinkOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "docs/devicelink.md",
+    "libraries/catalog.json",
+    "libraries/devices/profiles/app-readings.json",
+    "libraries/devices/profiles/generic-json.json",
+    "libraries/devices/profiles/minew-gateway-json.json",
+    "libraries/devices/profiles/ruuvi-gateway-http.json",
+    "libraries/devices/profiles/ruuvi-rawv2.json",
+    "libraries/include/aiverselib/devices/DeviceLink.h",
+    "libraries/include/aiverselib/devices/Frames.h",
+    "libraries/include/aiverselib/devices/Profiles.h",
+    "libraries/include/aiverselib/devices/Zones.h",
+    "skills/catalog.json",
+    "skills/core/aiverse-devicelink/SKILL.md",
+    "tests/libraries/CMakeLists.txt",
+    "tests/libraries/devicelink_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage 1 source: frames (iBeacon, Eddystone UID/TLM, BTHome v2, GATT heart rate), JSON frame/envelope profiles, ZoneTracker. Linux unit tests pass; Mac CTest not run.",
+      "evidence": [
+        "libraries/include/aiverselib/devices/DeviceLink.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Header-only aiverselib package; no I/O, clock or global state; transport and authority stay with the consuming project; no competing decoder exists in the engine (searched for BLE/iBeacon/MQTT).",
+      "evidence": [
+        "libraries/include/aiverselib/devices/DeviceLink.h",
+        "skills/core/aiverse-devicelink/SKILL.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Public C++ API in aiverse::lib::devices (ProfileSet, Reading, ZoneTracker). Native project consumption (Hospital SDK) pending.",
+      "evidence": [
+        "libraries/include/aiverselib/devices/DeviceLink.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/core/aiverse-devicelink registered; tools/skills/catalog.py check and tools/libraries/catalog.py check passed on Linux.",
+      "evidence": [
+        "skills/core/aiverse-devicelink/SKILL.md",
+        "skills/catalog.json",
+        "libraries/catalog.json"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "devicelink_profile_check and devicelink_decode registered in Workspace (apps/editor/core/DeviceLinkOps.cpp); syntax-checked only, aiversemcp audit not run.",
+      "evidence": [
+        "apps/editor/core/DeviceLinkOps.cpp"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Planned stage 2: profile tester in Studio; device registry UI belongs to the consuming project (Hospital SDK «Устройства»).",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No ECS components in stage 1; readings enter projects through their own command/event path.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "Stateless decoders; ZoneTracker is in-memory and rebuilt by replaying ordered sightings; projects persist registries and events.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No authoring or gameplay graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "No benchmark yet; decoders allocate per reading (strings, value vectors). Workload and budget to be defined with a gateway capture of 1000 sightings/s.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "GCC and Clang on Linux (-Wall -Wextra -Werror -pedantic, ASan/UBSan). macOS, Windows, Android, HTML5 not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Engine Json and Fixed only; no third-party code.",
+      "evidence": [
+        "libraries/catalog.json"
+      ]
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Pure library usable headless; headless consumer not yet integrated.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Shipped profiles: generic bridge, Ruuvi Gateway and RAWv2 (documented formats), Minew JSON draft (unverified). Example project pending.",
+      "evidence": [
+        "libraries/devices/profiles/ruuvi-rawv2.json"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "devicelink_tests (CTest library_devicelink) on Linux GCC -Werror -pedantic, recorded by tools/agents/evidence.py at 1d8fbbd4; also Clang and ASan/UBSan manually. macOS/Windows not run (see platforms).",
+      "evidence": [
+        "docs/evidence/devicelink-stage1b-linux.json",
+        "tests/libraries/devicelink_tests.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage 1 handoff written.",
+      "evidence": [
+        "docs/agent-handoffs/devicelink-stage1.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/devicelink.md and the skill describe pipeline, profiles and zones.",
+      "evidence": [
+        "docs/devicelink.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not a visible feature; no site capture required.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-devicelink"
+    ],
+    "mcp_tools": [
+      "devicelink_profile_check",
+      "devicelink_decode"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/devicelink-stage1b-linux.json"
+  ]
+}

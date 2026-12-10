@@ -17,11 +17,11 @@
     "test:materials": "node --experimental-strip-types --test tests/materialSchema.test.mjs",
     "test:graphs": "node --experimental-strip-types --test tests/modelInspector.test.mjs tests/shaderGraphLayout.test.mjs tests/shaderGraphEdit.test.mjs tests/buildingGraphInspection.test.mjs tests/buildingCandidateCapture.test.mjs tests/buildingRoomTopology.test.mjs tests/buildingMaterialDependencies.test.mjs tests/buildingGeometryGraph.test.mjs tests/graphFramework.test.mjs tests/nativeGraphAdapters.test.mjs tests/aiGraphProjection.test.mjs tests/aiRuntimeSettings.test.mjs tests/aiGraphEdits.test.mjs tests/caveGraphInspection.test.mjs tests/graphInspectionCapture.test.mjs tests/spectraDataInterfaces.test.mjs tests/spectraGraphCanvas.test.mjs tests/spectraCurveModel.test.mjs tests/spectraFunctionalModel.test.mjs tests/spectraStarterModel.test.mjs tests/spectraViewportModel.test.mjs tests/spectraCommandQueue.test.mjs tests/spectraThumbnailCache.test.mjs tests/aiGraphTrace.test.mjs",
     "test:mock": "node --experimental-strip-types --test tests/mock.test.mjs",
-    "test:scene": "node --experimental-strip-types --test tests/sceneState.test.mjs tests/gameViewport.test.mjs tests/sceneCamera.test.mjs tests/keyboard.test.mjs tests/sceneInputQueue.test.mjs tests/sceneInputDevices.test.mjs tests/nativePreviewQuality.test.mjs tests/nativePreviewTelemetry.test.mjs",
+    "test:scene": "node --experimental-strip-types --test tests/sceneState.test.mjs tests/gameViewport.test.mjs tests/gameMarkupGeometry.test.mjs tests/markupPanelInput.test.mjs tests/markupFrameLifecycle.test.mjs tests/sceneCamera.test.mjs tests/keyboard.test.mjs tests/sceneInputQueue.test.mjs tests/sceneInputDevices.test.mjs tests/nativePreviewQuality.test.mjs tests/nativePreviewTelemetry.test.mjs",
     "test:bridge": "node --experimental-strip-types --test tests/bridge.test.mjs",
     "test:facial": "node --experimental-strip-types --test tests/facialRigSchema.test.mjs",
     "test:human": "node --experimental-strip-types --test tests/humanLookSchema.test.mjs tests/humanCreatorSchema.test.mjs",
-    "test:history": "node --experimental-strip-types --test tests/historyLogic.test.mjs",
+    "test:history": "node --experimental-strip-types --test tests/historyLogic.test.mjs tests/markupHistoryFilter.test.mjs",
     "test:assets": "node --experimental-strip-types --test tests/assetTree.test.mjs"
   },
   "dependencies": {

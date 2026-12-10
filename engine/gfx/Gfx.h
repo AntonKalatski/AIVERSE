@@ -37,6 +37,8 @@
 #include <vector>
 #include "engine/gfx/GpuTimingRouter.h"
 #include "engine/gfx/GpuAllocationBudget.h"
+#include "engine/gfx/GpuBackgroundWorkBudget.h"
+#include "engine/gfx/GpuPresentationWorkBudget.h"
 
 namespace aiverse::gfx {
 
@@ -861,6 +863,10 @@ struct RayTracingStats {
     size_t accelBytes = 0, scratchBytes = 0, instanceBytes = 0;
 };
 
+// Compute timing provenance, independent of ray-tracing acceleration.
+// Unknown/virtual adapters must not be used for physical GPU calibration.
+enum class GpuExecutionKind : uint8_t { Unknown, Physical, Software, Virtual };
+
 struct DeviceInfo {
     Backend backend = Backend::GLES3;
     bool clipDepthZeroToOne = false;
@@ -873,6 +879,7 @@ struct DeviceInfo {
     bool rayTracing = false;
     bool rayTracingHardware = false;
     RayTracingLimits rayTracingLimits{};
+    GpuExecutionKind executionKind = GpuExecutionKind::Unknown;
 };
 
 struct Rect { int x = 0, y = 0, w = 0, h = 0; };
@@ -942,6 +949,9 @@ public:
     // portable Vulkan default to 16. Backends with larger binding tables
     // override this (Metal textures 0..31, samplers only 0..15).
     virtual int maxFragmentTextureSlots() const { return 16; }
+    // Raw hardware fragment sampler limit, when known. Distinct from the
+    // engine's addressable binding table; zero means not reported.
+    virtual int hardwareFragmentSamplerLimit() const { return 0; }
 
     // Resources
     virtual BufferHandle createBuffer(const BufferDesc& d) = 0;
@@ -1027,6 +1037,11 @@ public:
     // With KHR_parallel_shader_compile a bind does not wait: draws are skipped while the program builds, except
     // for requireLinkedProgram shaders and inside requireLinkedPrograms passes (PendingProgramBind.h).
     virtual void setDeferredShaderBuild(bool on) { (void)on; }
+    // Interactive loading only: a synchronous WebGL link cannot be preempted.
+    // Backends with parallel builds and native backends ignore this scope.
+    virtual bool needsSlicedLoadingShaderWarmup() const { return false; }
+    virtual void beginLoadingShaderWarmup(unsigned maxBlockingLinks) { (void)maxBlockingLinks; }
+    virtual void endLoadingShaderWarmup() {}
     virtual ShaderHandle createShader(const ShaderDesc& d) = 0;   // returns invalid handle on failure (see lastError())
     // Start on the device thread, then poll on that same thread. Jobs must not outlive
     // the device. Dropping a job cancels publication; backend callbacks own their data.
@@ -1114,6 +1129,11 @@ public:
     // Shared-device clients must route scope results instead of draining
     // raw backend results. The legacy editor still receives its raw tags.
     GpuScopeTimingRouter& gpuScopeTimingRouter(){return gpuScopeTimingRouter_;}
+    // Shared device-local admission for opt-in background GPU compute.
+    GpuBackgroundWorkBudget& gpuBackgroundWorkBudget(){return backgroundWorkBudget_;}
+    const GpuBackgroundWorkBudget& gpuBackgroundWorkBudget()const{return backgroundWorkBudget_;}
+    GpuPresentationWorkBudget& gpuPresentationWorkBudget(){return presentationWorkBudget_;}
+    const GpuPresentationWorkBudget& gpuPresentationWorkBudget()const{return presentationWorkBudget_;}
     std::vector<GpuTiming> takeLegacyGpuScopeTimings(){
         gpuScopeTimingRouter_.poll(*this);
         std::vector<GpuTiming> out;
@@ -1519,6 +1539,8 @@ protected:
 private:
     GpuTimingRouter gpuTimingRouter_{};
     GpuScopeTimingRouter gpuScopeTimingRouter_{};
+    GpuBackgroundWorkBudget backgroundWorkBudget_{};
+    GpuPresentationWorkBudget presentationWorkBudget_{};
     std::shared_ptr<GpuAllocationBudget> allocationBudget_;
     GpuAllocationBudget transferBudget_{};
 };

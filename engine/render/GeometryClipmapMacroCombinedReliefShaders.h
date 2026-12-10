@@ -220,6 +220,9 @@ MacroRayHit terrainMacroTraceCombined(TerrainMacroCombinedRay r,
     return hit;
 }
 )GLSL";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kTerrainMacroCombinedReliefMSL="";
+#else
 inline constexpr const char* kTerrainMacroCombinedReliefMSL=R"MSL(
 struct TerrainMacroCombinedSlot {
     float4 rows;
@@ -433,4 +436,5 @@ static MacroRayHit terrainMacroTraceCombined(texture2d_array<float,access::read>
     return hit;
 }
 )MSL";
+#endif
 } // namespace aiverse::render::shaders

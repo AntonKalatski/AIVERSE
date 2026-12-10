@@ -1,0 +1,16 @@
+# H15c.3d — native rigid oriented static box descriptors
+
+Base e3631620d5a128bdae98d3225aeb8cfe73cc4d4d; plan 33e4c11408f9f4512267ca7b3d4427287ee400a8; implementation 49c726a15de49b10c1721773b8c556253992d4f5. StaticBoxInput adds optional Y-up metre local-to-world axes, identity by default. Existing StaticBoxBatch validates a finite right-handed orthonormal frame, converts to x/y/z/w quaternion, checks descriptor corner-coordinate error (1 mm) and full world envelope, and uses source OBB SAT for overlap rejection. Existing identity pair fast path retains the previous shared-face tolerance. Existing StaticBoxSceneBackend sets BodyDesc.rotation, one static body per box, no new world/solver. Existing ECS binding and asset reference save schema unchanged; use immutable asset IDs/revisions. No physical joints, runtime JSON ingestion, cross-platform solver precision, dynamic physics persistence, IFC completeness or SDK host adoption claim. Overlapping parts in a single batch are rejected, not welded. Host must still enforce source ownership and existing lifecycle and single-authority policy. O(n^2) cold pair check, no perf claim.
+
+Actual local verification: git ls-remote failed DNS. Reconstructed minimal source tree, GCC C++20 -Wall -Wextra -Werror -pedantic -DNDEBUG and Clang C++20 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer. Built and ran tests/physics/static_box_orientation.cpp, static_box_batch.cpp, static_box_bindings.cpp and static_box_persistence.cpp independently on both compilers. All eight executable runs exited 0 (20 printed PASS groups total). These are isolated preflight/lease/codec checks, not native Box3D. Local git hash-object verified published exact blobs:
+- StaticBoxOrientation.h 4fcf35c0c52630ba68ccca6f50ffdf6e7bf21d1d
+- StaticBoxBatch.h 519dae2c345bc34903e96da0162314742e97779a
+- static_box_orientation.cpp 8c0eccfd5abc64a0b7933cbaea9daeb134f5d8c3
+- static_box_batch.cpp 51d85637bd7927fc908eb8942c96147cdb9a3e3d
+- static_box_bindings.cpp 32bde5d7d5496a948d67ce23047fc45c5f174299
+- static_box_persistence.cpp 58e63a0f1d275ef5bab75b42cfddc0a05a95674f
+- StaticBoxBindings.h 1fabb30e99b7930e563c0c28492fa96f586d1f51; StaticBoxReference.h 122bee4a1140110413228c9e40ebfc4cf573c952; StaticBoxRestoreBarrier.h 7d7e9866a19c54e026ae1319278e67832175c7eb.
+
+Native CTest static_box_oriented_scene authored against existing World and Scene; checks inclined ray normal, no AABB false solid, dynamic sphere contact, owner resolution and deferred removal. Full native checkout unavailable locally. Branch workflow expanded to nine CTests; run https://github.com/chromealex/AIVERSE/actions/runs/47791874548 at exact implementation SHA was queued when inspected. Native result NOT VERIFIED. Prior native 7/7 only at 49bf4c5d. Full IFC parser, Studio/Mac, catalog check, actual native Hospital runtime and merged-tree acceptance NOT RUN. Engine main unchanged, feature remains partial.
+
+Next: inspect native CI log and fix any failures; then assemble full source staircase inventory and verify actual rail/post/landing mesh and collision alignment, with separate owner resources where pieces intersect; lift shaft/cabin geometry after that. No release or structural/accessibility claim.

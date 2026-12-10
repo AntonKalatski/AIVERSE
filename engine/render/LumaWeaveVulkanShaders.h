@@ -13,6 +13,30 @@
 
 namespace aiverse::render::luma_vk {
 
+#if defined(__EMSCRIPTEN__)
+// Vulkan storage buffers/images and compute dispatch are unavailable on WebGL.
+#define AIVERSE_GLSL_LUMA_VK_SCREEN_COMMON ""
+#define AIVERSE_GLSL_LUMA_VK_LIGHTS_PREFIX ""
+#define AIVERSE_GLSL_LUMA_VK_RAYQUERY_PREFIX ""
+#define AIVERSE_GLSL_LUMA_VK_RAYQUERY_SUFFIX ""
+#define AIVERSE_GLSL_LUMA_VK_RAYQUERY ""
+#define AIVERSE_GLSL_LUMA_VK_CLUSTERS ""
+#define AIVERSE_GLSL_LUMA_VK_LIGHTS ""
+#define AIVERSE_GLSL_LUMA_VK_DIRECT_COMMON ""
+#define AIVERSE_GLSL_LUMA_VK_DIRECT_BODY ""
+#define AIVERSE_GLSL_LUMA_VK_DENOISE_BODY ""
+inline constexpr const char* kDirect = "";
+inline constexpr const char* kDirectPbr = "";
+inline constexpr const char* kDirectPbrStatus = "";
+inline constexpr const char* kDirectPbrAlpha = "";
+inline constexpr const char* kDirectPbrAlphaStatus = "";
+inline constexpr const char* kDirectPbrRelief = "";
+inline constexpr const char* kDirectPbrReliefStatus = "";
+inline constexpr const char* kDirectPbrTerrainRelief = "";
+inline constexpr const char* kDirectPbrTerrainReliefStatus = "";
+inline constexpr const char* kDenoise = "";
+inline constexpr const char* kDenoisePbr = "";
+#else
 #define AIVERSE_GLSL_LUMA_VK_SCREEN_COMMON R"GLSL(
 struct LumaScreenParams {
     mat4 invVP;
@@ -806,6 +830,8 @@ inline constexpr const char* kDenoise =
     AIVERSE_GLSL_LUMA_VK_SCREEN_COMMON AIVERSE_GLSL_LUMA_VK_DENOISE_BODY;
 inline constexpr const char* kDenoisePbr = "#define LUMAWEAVE_PBR_NORMALS 1\n"
     AIVERSE_GLSL_LUMA_VK_SCREEN_COMMON AIVERSE_GLSL_LUMA_VK_DENOISE_BODY;
+
+#endif
 
 // HDR additive compositor (GLSL ES 3.00 bodies for the GL / Vulkan RHI).
 inline constexpr const char* kComposeVS = R"GLSL(

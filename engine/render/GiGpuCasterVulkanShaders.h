@@ -3,6 +3,9 @@
 #pragma once
 
 namespace aiverse::render {
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kGiGpuClusterCasterScanGlsl = "";
+#else
 inline constexpr const char* kGiGpuClusterCasterScanGlsl=R"GLSL(#version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 struct Selected { uint token,first,count,material,node,primitive,local,reserved; };
@@ -31,6 +34,10 @@ void main(){
     }
 }
 )GLSL";
+#endif
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kGiGpuClusterCasterExpandGlsl = "";
+#else
 inline constexpr const char* kGiGpuClusterCasterExpandGlsl=R"GLSL(#version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 struct Selected { uint token,first,count,material,node,primitive,local,reserved; };
@@ -70,7 +77,11 @@ void main(){
     tris[p.range.y+id]=t;
 }
 )GLSL";
+#endif
 // Indexed model-relative pose stream; same 96-byte push ABI as Metal.
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kGiGpuCasterExpandGlsl = "";
+#else
 inline constexpr const char* kGiGpuCasterExpandGlsl=R"GLSL(#version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 struct Tri { vec4 a,b,c,albedo; };
@@ -98,6 +109,10 @@ void main(){
     tris[p.range.z+id]=result;
 }
 )GLSL";
+#endif
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kGiGpuCasterRefitGlsl = "";
+#else
 inline constexpr const char* kGiGpuCasterRefitGlsl=R"GLSL(#version 450
 layout(local_size_x=64,local_size_y=1,local_size_z=1) in;
 struct Tri { vec4 a,b,c,albedo; };
@@ -127,4 +142,5 @@ void main(){
     if(index==0u)atomicOr(status,0x80000000u);
 }
 )GLSL";
+#endif
 } // namespace aiverse::render

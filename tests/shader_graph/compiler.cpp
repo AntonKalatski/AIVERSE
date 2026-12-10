@@ -28,7 +28,15 @@ int main(){try {
         for(const auto& op:catalog()) {
             if(!supports(op,domain))continue;
             auto test=g;Json n=Json::object();n.set("id",Json::string("test"));n.set("op",Json::string(op.id));n.set("texture",Json::string(std::string_view(op.id).starts_with("sampleRadiance")?"@radiance":"textures/test.png"));n.set("value",Json::parse("[0.1,0.2,0.3,1]"));Json ins=Json::array();for(int i=0;i<op.inputs;++i)ins.push(Json::string("input"));n.set("inputs",ins);test.find("nodes")->push(n);test.find("outputs")->set("color",Json::string("test"));
-            auto c=compile(test);require(c.glsl.find("sg_n1")!=std::string::npos,"GLSL node missing");require(c.msl.find("sg_n1")!=std::string::npos,"MSL node missing");
+            auto c=compile(test,domain,SourceTarget::Both);
+            auto web=compile(test,domain,SourceTarget::GlslOnly);
+            require(c.glsl.find("sg_n1")!=std::string::npos,"GLSL node missing");
+            require(c.msl.find("sg_n1")!=std::string::npos,"MSL node missing");
+            require(web.glsl==c.glsl&&web.msl.empty()&&web.vertexMsl.empty(),"GLSL-only source mismatch");
+            require(web.outputs==c.outputs&&web.textures==c.textures&&web.nodes==c.nodes&&
+                    web.samples==c.samples&&web.linearRadianceSlots==c.linearRadianceSlots&&
+                    web.usesVirtualTexture==c.usesVirtualTexture&&web.minQuality==c.minQuality,
+                    "source selection changed graph metadata");
         }
     }
     Json g=Json::parse(R"({"version":1,"domain":"material","nodes":[{"id":"multiply","op":"multiply","inputs":["c","c"]},{"id":"c","op":"constant","value":[0.2,0.4,0.8,1]}],"outputs":{"color":"multiply","roughness":"c"}})");
@@ -70,7 +78,10 @@ int main(){try {
     auto stage=makeDefault("material");
     auto displacement=Json::parse(R"({"id":"offset","op":"constant","value":[0,0.2,0,0]})");
     stage.find("nodes")->push(displacement);stage.find("outputs")->set("vertexOffset",Json::string("offset"));
-    auto stages=compile(stage);
+    auto stages=compile(stage,"material",SourceTarget::Both);
+    auto webStages=compile(stage,"material",SourceTarget::GlslOnly);
+    require(webStages.vertexGlsl==stages.vertexGlsl&&webStages.glsl==stages.glsl&&
+            webStages.vertexMsl.empty()&&webStages.msl.empty(),"GLSL-only vertex mismatch");
     require(stages.vertexGlsl.find("sg_n1")!=std::string::npos,"vertex output not compiled");
     require(stages.glsl.find("sg_n1")==std::string::npos,"vertex-only nodes leaked into fragment");
     stage.find("outputs")->set("vertexOffset",Json::string("input"));rejects(stage);

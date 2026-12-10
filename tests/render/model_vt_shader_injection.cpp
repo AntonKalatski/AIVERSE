@@ -13,6 +13,16 @@ int main() {
         AIVERSE_TEST_CHECK(fs.find("vec4 tb = texture(tex1, opticalUv);")==std::string::npos);
         AIVERSE_TEST_CHECK(msl.find("float4 tb = tex1.sample(s1, opticalUv);")==std::string::npos);
         AIVERSE_TEST_CHECK(fs.find("opticalUv")!=std::string::npos && msl.find("[[texture(14)]]")!=std::string::npos);
+        std::string glOnly=shaders::kModelFS,metalOnly=shaders::kModelMSL;
+        AIVERSE_TEST_CHECK(injectModelVirtualTextureGlsl(glOnly,13,14,false,trilinear));
+        AIVERSE_TEST_CHECK(injectModelVirtualTextureMsl(metalOnly,13,14,false,trilinear));
+        AIVERSE_TEST_CHECK(glOnly==fs && metalOnly==msl);
+        std::string invalidGl=shaders::kModelFS,invalidMetal;
+        const auto before=invalidGl;
+        AIVERSE_TEST_CHECK(!injectModelVirtualTextureSampling(invalidGl,invalidMetal,13,14,false,trilinear));
+        AIVERSE_TEST_CHECK(invalidGl==before && invalidMetal.empty());
+        AIVERSE_TEST_CHECK(!injectModelVirtualTextureGlsl(invalidGl,15,16,false,trilinear));
+        AIVERSE_TEST_CHECK(invalidGl==before);
     }
     return 0;
 }

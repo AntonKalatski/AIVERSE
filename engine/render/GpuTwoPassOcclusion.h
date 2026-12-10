@@ -3,6 +3,7 @@
 #include "../gfx/metal/MetalIndirectInstances.h"
 #include "GpuOcclusionVulkan.h"
 #include "LumaWeaveHybridDepthPass.h"
+#include "../spatial/HzbOcclusion.h"
 #include <algorithm>
 #include <cstddef>
 #include <span>
@@ -42,70 +43,25 @@ class GpuTwoPassOcclusion {
     static_assert(offsetof(GpuPrimitiveDrawRecord,boundsMin)==64);
     static_assert(offsetof(GpuPrimitiveDrawRecord,boundsMax)==80);
     static_assert(sizeof(GpuPrimitiveDrawRecord)%16==0);
-    // Reduce directly from depth. A clear sample or invalid depth makes
-    // the entire cell visible. The same kernel reduces all later levels.
-    static constexpr const char* depthMax=R"MSL(
-#include <metal_stdlib>
-using namespace metal;
-kernel void cs_main(texture2d<float,access::write> dst [[texture(0)]],
-#if defined(READ_DEPTH)
-                    depth2d<float,access::read> src [[texture(4)]],
-#else
-                    texture2d<float,access::read> src [[texture(4)]],
-#endif
-                    uint2 p [[thread_position_in_grid]]) {
-    if(any(p>=uint2(dst.get_width(),dst.get_height()))) return;
-    uint2 size(src.get_width(),src.get_height());
-    float farthest=0;
-    for(uint y=0;y<4;++y)for(uint x=0;x<4;++x){
-        uint2 q=p*4+uint2(x,y);
-        if(any(q>=size))continue;
-#if defined(READ_DEPTH)
-        float z=src.read(q);
-        if(!isfinite(z)||z<0||z>1)z=1;
-#else
-        float z=src.read(q).r;
-#endif
-        farthest=max(farthest,z);
+    // Farthest-depth reduction and the box test are SPATIUM's HZB
+    // (engine/spatial/HzbOcclusion.h, metalTiled convention: 4x4 levels,
+    // [0,w] clip). A clear sample or invalid depth makes the cell visible.
+    static const std::string& depthMax(){
+        static const std::string s=spatial::hzbReduceTextureMsl(spatial::HzbConvention::metalTiled().levelShift);
+        return s;
     }
-    dst.write(float4(farthest),p);
-}
-)MSL";
-    static constexpr const char* filter=R"MSL(
+    static const std::string& filter(){
+        static const std::string s=std::string(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
 struct Args { uint count,instances,first; int base; uint firstInstance; };
 struct Params { float4x4 vp; uint count,levels,stride,late; uint2 extent; };
 using Pyramid=array<texture2d<float,access::read>,4>;
+)MSL")+
+            "#define HZB_PARAMS ,Pyramid pyramid\n#define HZB_DEPTH(l,q) pyramid[l].read(q).r\n"+
+            spatial::hzbHiddenMsl(spatial::HzbConvention::metalTiled())+R"MSL(
 static bool hidden(device const float4* r, constant Params& u, Pyramid pyramid) {
-    float4x4 m=u.vp*float4x4(r[0],r[1],r[2],r[3]);
-    float2 lo=1, hi=0;
-    float nearest=1;
-    if (!all(isfinite(r[4].xyz)) || !all(isfinite(r[5].xyz)) || any(r[4].xyz>r[5].xyz)) return false;
-    for(uint i=0;i<8;++i) {
-        float3 p=float3((i&1)?r[5].x:r[4].x,(i&2)?r[5].y:r[4].y,(i&4)?r[5].z:r[4].z);
-        float4 q=m*float4(p,1);
-        // Never infer coverage across a clip plane or a projection singularity.
-        if(!all(isfinite(q))||q.w<=1e-5f||q.z<=0||q.z>=q.w||any(abs(q.xy)>q.w))return false;
-        float2 uv=q.xy/q.w*float2(.5f,-.5f)+.5f;
-        lo=min(lo,uv);hi=max(hi,uv);nearest=min(nearest,q.z/q.w);
-    }
-    uint2 size=u.extent;
-    // Expand by a full pixel. Ceil-sized mip levels use integer shifts,
-    // not normalized UV remapping, including at the odd right/bottom edge.
-    uint2 a=uint2(max(floor(lo*float2(size))-1.f,0.f));
-    uint2 b=min(uint2(ceil(hi*float2(size))+1.f),size-1);
-    a>>=2; b>>=2;
-    uint level=0;
-    // Prefer a tighter footprint for small objects at depth discontinuities.
-    // Fourfold reduction can otherwise pull a clear cell across an occluder.
-    while(level+1<u.levels && any(b-a>11u)) { a>>=2; b>>=2; ++level; }
-    if(any(b-a>11u))return false;
-    for(uint y=a.y;y<=b.y;++y)for(uint x=a.x;x<=b.x;++x) {
-        float farthest=pyramid[level].read(uint2(x,y)).r;
-        if(!(nearest>farthest+0.0001f))return false;
-    }
-    return true;
+    return hzbHidden(u.vp*float4x4(r[0],r[1],r[2],r[3]),r[4].xyz,r[5].xyz,u.extent,u.levels,pyramid);
 }
 kernel void cs_main(device const float4* records [[buffer(0)]],
                     device const Args* original [[buffer(1)]],
@@ -156,6 +112,8 @@ kernel void cs_main(device const float4* records [[buffer(0)]],
     }
 }
 )MSL";
+        return s;
+    }
     hybrid::DepthResources levels_;
     LumaWeaveTextureRetirement retired_;
     gfx::ComputeHandle normalize_{},reduce_{},filter_{};
@@ -218,12 +176,12 @@ public:
             if(!levels_.retire(retired_,fence_)||!levels_.allocate(d,key,maxDepthBytes,true,!vk))return false;
         }
         if(!normalize_.valid()){
-            const auto source=std::string("#define READ_DEPTH 1\n")+depthMax;
-            normalize_=d.createCompute({source.c_str(),occlusion_vk::depth,"Hi-Z depth max",gfx::VulkanComputeLayout::TextureResources,8,8});
+            const auto source=std::string("#define READ_DEPTH 1\n")+depthMax();
+            normalize_=d.createCompute({source.c_str(),occlusion_vk::depth().c_str(),"Hi-Z depth max",gfx::VulkanComputeLayout::TextureResources,8,8});
         }
         if(!reduce_.valid())
-            reduce_=d.createCompute({depthMax,occlusion_vk::depth,"Hi-Z reduction",gfx::VulkanComputeLayout::TextureResources,8,8});
-        if(!filter_.valid())filter_=d.createCompute({filter,occlusion_vk::filter,"Hi-Z indirect partition"});
+            reduce_=d.createCompute({depthMax().c_str(),occlusion_vk::depth().c_str(),"Hi-Z reduction",gfx::VulkanComputeLayout::TextureResources,8,8});
+        if(!filter_.valid())filter_=d.createCompute({filter().c_str(),occlusion_vk::filter().c_str(),"Hi-Z indirect partition"});
         if(!filter_.valid()||!normalize_.valid()||!reduce_.valid())return false;
         gfx::BufferDesc desc{};
         desc.type=gfx::BufferType::Storage;desc.usage=gfx::Usage::Immutable;

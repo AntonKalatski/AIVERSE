@@ -1,0 +1,11 @@
+# MARKUP Stage 12E — Studio Game primary opaque evidence
+
+Branch feature/markup-completion, PR #342. Source 84ec4945d40ae7c4bc978b46d65f6257d3510a99; planning ec3057e05ac54f9a5e81b2f4c13f655d6c7c446b.
+
+Reuse the existing Debug GameClient renderer metadata/depth pass. HostedClient provides a one-shot opaque-only request under local pause, avoiding the other MARKUP attachments. GameClient retains the primary result before secondary views. StudioGameSurface requests it before the tagged image frame, matches epoch/serial/dimensions, tick and paused authority and validates all owner world/index/generation references using the existing ECS alive check. Repeat liveness verification at export. Optional evidence is discarded on lease close, runtime replacement or timeout. Missing/unsupported evidence does not block the image. Reviewed export uses the shared pixel-region report and scrub pipeline, explicitly qualifying opaque depth agreement; transparency, HUD and equal-depth attribution are not certified. No new picking pass, auto-selection, LivePatch target, simulation mutation or external dispatch. Scene remains authored selection context only.
+
+Changed: apps/client/GameClient.h/.cpp, HostedClient.h/.cpp; apps/studio-native/StudioMarkupCapture.h, StudioGameSurface.h/.cpp, StudioHost.cpp; tests/markup/markup_studio_capture.cpp; docs/markup.md, docs/features/aiverse-markup.json, docs/devlog/systems.json.
+
+Verification: six exact source blobs checked by git hash-object; standalone Linux GCC 14.2.0 C++20 -Wall -Wextra -Werror -pthread, ordinary and -DNDEBUG -O2: markup_studio_capture 33/33 and markup_scene_capture 24/24 each. Stage 12D independently re-executed from five matching original blobs, 24/24 each. See docs/evidence/markup/stage12e-game-ownership.log. No integrated native/HTML build, CMake/CTest, strict feature/evidence gate, catalog, actual GPU readback or merged-tree Mac quick gate. Main unchanged. Feature remains partial.
+
+Next: native Scene exact-frame picking with appropriate authored identities (never synthesize runtime entities), safe Game selection/LivePatch inspector with UI overlap guards and existing owner, local persistent bundles/history and reviewed issue/agent export. Complete integrated and platform acceptance before squash.

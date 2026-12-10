@@ -1,9 +1,11 @@
 #pragma once
 #include "Math3D.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -27,7 +29,23 @@ public:
         case 2:return normalize(float3{u,1,-v});case 3:return normalize(float3{u,-1,v});
         case 4:return normalize(float3{u,v,1});default:return normalize(float3{-u,v,-1});}
     }
-    void build(){nodes_.clear();if(!triangles.empty())split(0,uint32_t(triangles.size()));}
+    // SPATIUM median-split hierarchy: <=8 triangles per leaf, longest-axis
+    // split by centroid sum (nth_element).
+    void build(){
+        nodes_.clear();if(triangles.empty())return;
+        spatial::buildMedianSplitHierarchy(std::span<Triangle>(triangles),spatial::MedianPartition::NthElement,
+            [&](uint32_t begin,uint32_t count,uint32_t){
+                Node n;n.lo={1e30f,1e30f,1e30f};n.hi={-1e30f,-1e30f,-1e30f};n.begin=begin;n.count=count;
+                for(uint32_t i=begin;i<begin+count;++i){const auto& t=triangles[i];n.lo=min3(n.lo,min3(t.a,min3(t.b,t.c)));n.hi=max3(n.hi,max3(t.a,max3(t.b,t.c)));}
+                uint32_t index=uint32_t(nodes_.size());nodes_.push_back(n);return index;
+            },
+            [](uint32_t,uint32_t,uint32_t count){return count<=8;},
+            [&](uint32_t index,uint32_t,uint32_t){
+                const auto& n=nodes_[index];auto extent=n.hi-n.lo;int a=extent.x>extent.y?0:1;if(extent.z>axis(extent,a))a=2;
+                return [a](const Triangle& x,const Triangle& y){return axis(x.a+x.b+x.c,a)<axis(y.a+y.b+y.c,a);};
+            },
+            [&](uint32_t index,uint32_t left,uint32_t right){nodes_[index].left=left;nodes_[index].right=right;nodes_[index].count=0;});
+    }
     float distance(float3 origin,float3 direction,float limit,float3* normal=nullptr,float3* albedo=nullptr) const {
         float3 n{};uint32_t surface=~0u;
         float hit=nodes_.empty()?limit:trace(0,origin,direction,limit,n,surface);
@@ -67,19 +85,6 @@ private:
     static float axis(float3 p,int a){return a==0?p.x:a==1?p.y:p.z;}
     static float3 min3(float3 a,float3 b){return {std::min(a.x,b.x),std::min(a.y,b.y),std::min(a.z,b.z)};}
     static float3 max3(float3 a,float3 b){return {std::max(a.x,b.x),std::max(a.y,b.y),std::max(a.z,b.z)};}
-    uint32_t split(uint32_t begin,uint32_t count){
-        Node n;n.lo={1e30f,1e30f,1e30f};n.hi={-1e30f,-1e30f,-1e30f};n.begin=begin;n.count=count;
-        for(uint32_t i=begin;i<begin+count;++i){const auto& t=triangles[i];n.lo=min3(n.lo,min3(t.a,min3(t.b,t.c)));n.hi=max3(n.hi,max3(t.a,max3(t.b,t.c)));}
-        uint32_t index=uint32_t(nodes_.size());nodes_.push_back(n);
-        if(count>8){
-            auto extent=n.hi-n.lo;int a=extent.x>extent.y?0:1;if(extent.z>axis(extent,a))a=2;
-            auto mid=begin+count/2;
-            std::nth_element(triangles.begin()+begin,triangles.begin()+mid,triangles.begin()+begin+count,[a](const Triangle& x,const Triangle& y){return axis(x.a+x.b+x.c,a)<axis(y.a+y.b+y.c,a);});
-            auto left=split(begin,count/2),right=split(mid,count-count/2);
-            nodes_[index].left=left;nodes_[index].right=right;nodes_[index].count=0;
-        }
-        return index;
-    }
     static bool hitBox(const Node& n,float3 o,float3 d,float limit){
         float lo=0,hi=limit;
         for(int a=0;a<3;++a){float v=axis(d,a),p=axis(o,a),mn=axis(n.lo,a),mx=axis(n.hi,a);

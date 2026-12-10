@@ -253,6 +253,10 @@ Bridge/MCP: kind `Object` is accepted by livepatch_propose; `tools/agent_bridge/
 Tests: tests/livepatch/object_patch.cpp (wire round trip, registration rules, refusals incl. stale generation/hosted/busy/player command/value bounds, Session preview → exact rollback → accept, replay of the recorded stream reproduces the post-edit hash, save with an edit loads, spawn/remove, GameCore writers on the mushrooms template with replay equality); tests/agent_bridge/test_object_patch.py. MARKUP UI for picking fields (reads `objectPatchSchema`) is owned by the MARKUP agent.
 
 
+### Stage 31 Studio local authority extension (12H-B2-B, native source only)
+
+The owner authorized continuing a separate native Studio-only capability for a local authoritative paused GameClient. The existing public standalone Object factory explicitly refuses an ambient hosted context. StudioGameSurface may acquire the private HostedClient/GameClient owner lease only after local debug and paused-presentation admission; the lease binds the same Simulation and tick, excludes ordinary frames, steps, resume, speed changes, checkpoints and competing presentation commands. The same ObjectPatchAdapter and checksum/scene-dirty callback are reused. Network command sinks, playback, non-authoritative sessions, hosted offscreen targets and Release remain refused. This native experimental route requires a trusted local caller with genuine build/project/session provenance and a reviewed draft; there is no WebView mutation command or default scope. Publication is not enabled in the Studio UI; integrated native and GPU acceptance remain pending.
+
 ## Stage 32 — model and sound uploads (Kind Model, Kind Sound)
 
 Texture/material image uploads already exist (Stages 3–7, LPIMG1). Stage 32 adds the two missing asset kinds with the same framing: fixed magic, u32 little-endian header length, exact UTF-8 JSON header (≤4 KiB), then file bytes. No paths, URLs or native code are transmitted; the device decodes with the engine's existing importers and publishes through the existing owners (engine/livepatch/AssetPatch.h).

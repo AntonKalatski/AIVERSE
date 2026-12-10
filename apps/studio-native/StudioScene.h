@@ -10,6 +10,7 @@
 #include "apps/studio-native/StudioMapAreaBounds.h"
 #include "apps/studio-native/StudioNatureLayers.h"
 #include "apps/studio-native/StudioSceneDocument.h"
+#include "apps/studio-native/StudioSceneMarkupCapture.h"
 #include "apps/studio-native/StudioPreviewAssetAudit.h"
 #include "apps/studio-native/StudioPreviewAssetVersions.h"
 #include "engine/fx/SpectraSdfFileIO.h"
@@ -286,10 +287,11 @@ public:
         lastFrameSignature_=0;settleFrames_=30;
         return result;
     }
-    void requestMapCapture(const StudioSceneDocument& document,editor::SceneScreenshotOptions options,gfx::Device::CaptureFn callback) {
-        mapCapture_=MapCapture{document,options,std::move(callback)};
-    }
-    void cancelMapCapture() { mapCapture_.reset(); }
+    void requestMapCapture(const StudioSceneDocument& document,editor::SceneScreenshotOptions options,gfx::Device::CaptureFn callback);
+    void cancelMapCapture();
+    bool requestMarkupMapCapture(const StudioSceneDocument& document,int w,int h,
+                                 std::shared_ptr<SceneMarkupReadback> result);
+    void cancelMarkupMapCapture(const std::shared_ptr<SceneMarkupReadback>& result);
     // Render-owner-only. Drive queued texture readbacks on a dedicated
     // offscreen device without acquiring/presenting a native surface.
     bool serviceMapCaptureReadback();
@@ -795,14 +797,26 @@ private:
     std::deque<ThumbJob> thumbJobs_;
     struct ThumbShared { std::mutex mutex; std::vector<std::string> done; };
     std::shared_ptr<ThumbShared> thumbShared_ = std::make_shared<ThumbShared>();
-    struct MapCapture { StudioSceneDocument document; editor::SceneScreenshotOptions options; gfx::Device::CaptureFn callback; };
+    struct MapCapture {
+        StudioSceneDocument document;
+        editor::SceneScreenshotOptions options;
+        gfx::Device::CaptureFn callback;
+        StudioCaptureSlot::Lease ticket;
+        std::shared_ptr<SceneMarkupReadback> markup;
+        SceneMarkupOwnerRoster markupRoster{};
+    };
+    StudioCaptureSlot mapCaptureSlot_;
     std::optional<MapCapture> mapCapture_;
     MapCapture* captureOutput_=nullptr; // scoped to one render-thread frame
     gfx::TextureHandle captureColor_,captureDepth_;
     int captureWidth_=0,captureHeight_=0;
     void beginMapOutput(int width,int height);
     void setMapOutput(gfx::PassDesc& pass) const;
-    void readMapOutput();
+    void readMapOutput(const render::Camera& submittedCamera);
+#if !defined(NDEBUG)
+    void tagMarkupModel(render::ModelDraw& draw,const std::string& id,const editor::MapDoc& doc);
+    void armMarkupAuthoredCapture();
+#endif
     bool cleanMapOutput() const { return captureOutput_ && captureOutput_->options.clean; }
     bool mapSelectionOutline()const{return !cleanMapOutput()||(strictPreviewAssets_&&!selection_.empty());}
     gfx::TextureHandle thumbColor_, thumbDepth_;

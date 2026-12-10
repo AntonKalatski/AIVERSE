@@ -53,7 +53,7 @@ struct SceneCharacter {int64_t id=0;std::string nameKey;std::array<MeterRange,kS
 struct SceneFlagDef {int64_t id=0;bool persistent=true;};
 struct SceneChapter {int64_t id=0,act=1;std::string titleKey;};
 struct NarrativeSceneDef {int64_t id=0,entry=0,chapter=0;std::string titleKey;};
-struct SceneChoice {int64_t id=0,next=0;std::string textKey;bool once=false;std::vector<SceneCondition> conditions;std::vector<SceneEffect> effects;std::vector<SceneCue> cues;};
+struct SceneChoice {int64_t id=0,next=0;std::string textKey;bool once=false;std::vector<SceneCondition> conditions{};std::vector<SceneEffect> effects{};std::vector<SceneCue> cues{};};
 // linear: a line without choices that continues to `next` (0 ends the scene) on Advance, auto-advance or skip.
 struct SceneNode {
     int64_t id=0,speaker=0,next=0;std::string textKey;bool linear=false;uint32_t autoTicks=0; // 0 = config default

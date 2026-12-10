@@ -1,0 +1,26 @@
+MARKUP Stage 12H-B2-C2 — actual isolated verification
+Final code: 55f1a086f859082e84fbc3265c0cc4b02ce68a62
+Linux x86_64, GCC 14.2.0, CMake 3.31.6.
+Full checkout: git ls-remote failed DNS. GitHub connector read/write worked.
+
+C1 regression: all three reconstructed source blobs verified with git hash-object:
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+4b880547c80931e0e3953ba62afe3610c286247d apps/studio-native/StudioMarkupReviewedDraft.h
+394078c18621f92ad1d9bda2ca0c7abd58f5297d tests/markup/markup_reviewed_draft.cpp
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_reviewed_draft.cpp -o check-debug
+./check-debug
+MARKUP reviewed draft: 42 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_reviewed_draft.cpp -o check-opt
+./check-opt
+MARKUP reviewed draft: 42 checks passed
+
+C2 generated build identity: final exact Git blob checked with git hash-object:
+61b0263e4316b031cd2483096a634e261d47c3c4 apps/studio-native/StudioMarkupBuildIdentity.cmake
+CMake 3.31.6 script mode (-Werror=dev) using disposable Git repository and separate output header; assertions on generated macro:
+clean exact HEAD: PASS
+nested export: PASS
+dirty source: PASS
+non-Git archive: PASS
+missing Git: PASS
+
+C2 new C++ identity fixture registered but NOT RUN. No integrated native Studio/HTML, actual Object adapter/Simulation, full CTest, GPU/UI, catalog, strict feature gate or Mac quick gate. No runtime patch publication attempted.

@@ -2,6 +2,7 @@
 // every unit heading there. Flat maps and planets alike: neighbours, step legality and clusters come from the same
 // sources as A* / HPA* (stepOk / canMoveDir, HpaGraph / SphereHpaGraph), so a field descends exactly along legal
 // A* moves, across face seams and cube corners included.
+#include "engine/spatial/GridPathfinding.h"
 #include "MapGrid.h"
 #include <algorithm>
 #include <queue>
@@ -109,28 +110,21 @@ void MapGrid::flowLocal(int c, const std::vector<std::pair<int32_t, uint32_t>>& 
     val.assign(size_t(cw) * size_t(ch), kInf);
     auto inR = [&](int cell) { const int x = cell % w - x0, y = cell / w - y0; return cell >= 0 && x >= 0 && y >= 0 && x < cw && y < ch; };
     auto li = [&](int cell) { return size_t((cell / w - y0) * cw + (cell % w - x0)); };
-    using QE = std::pair<uint32_t, int32_t>;
-    std::priority_queue<QE, std::vector<QE>, std::greater<QE>> q;
-    for (auto& [cell, d] : seeds) {
-        if (!inR(cell)) continue;
-        uint32_t& v = val[li(cell)];
-        if (d < v) { v = d; q.push({d, cell}); }
-    }
-    while (!q.empty()) {
-        const auto [d, u] = q.top();
-        q.pop();
-        if (d != val[li(u)]) continue;
+    // SPATIUM owns the Dijkstra (integerDijkstra); MapGrid supplies its region, neighbours and step rules.
+    std::vector<std::pair<size_t, uint32_t>> local;
+    for (auto& [cell, d] : seeds) if (inR(cell)) local.push_back({li(cell), d});
+    auto cellOf = [&](size_t l) { return int((int(l) / cw + y0) * w + (int(l) % cw + x0)); };
+    spatial::integerDijkstra<size_t>(val, local, [&](size_t lu, auto&& visit) {
+        const int u = cellOf(lu);
         const uint32_t pen = clear > 0 && clearance[size_t(u)] < clear ? 30u * uint32_t(clear - clearance[size_t(u)]) : 0u;
         for (int k = 0; k < 8; ++k) {
             const int v = flowNeighbor(u, k);
             if (v < 0 || !inR(v)) continue;
             bool diag = false;
             if (!flowStepInto(v, u, layer, diag)) continue;
-            const uint32_t nd = d + (diag ? 14u : 10u) + pen;
-            uint32_t& dv = val[li(v)];
-            if (nd < dv) { dv = nd; q.push({nd, v}); }
+            visit(li(v), (diag ? 14u : 10u) + pen);
         }
-    }
+    });
 }
 
 void MapGrid::flowSeeds(FlowField& f) const {
@@ -198,7 +192,7 @@ void MapGrid::flowComputeD(FlowField& f) {
         for (size_t i = 0; i < nodes.size(); ++i) {
             const uint32_t d = val[size_t(flowLocalIndex(c, nodes[i]))];
             const int32_t id = f.base[size_t(c)] + int32_t(i);
-            if (d < f.D[size_t(id)]) { f.D[size_t(id)] = d; f.heap.push_back({d, id}); std::push_heap(f.heap.begin(), f.heap.end(), std::greater<>()); }
+            if (d < f.D[size_t(id)]) { f.D[size_t(id)] = d; f.heap.push({d, id}); }
         }
     }
     f.dInit = true;
@@ -213,15 +207,15 @@ void MapGrid::flowEnsureCluster(FlowField& f, int c) {
     auto relax = [&](int32_t id, uint32_t d) {
         if (d >= f.D[size_t(id)]) return;
         f.D[size_t(id)] = d;
-        f.heap.push_back({d, id});
-        std::push_heap(f.heap.begin(), f.heap.end(), std::greater<>());
+        f.heap.push({d, id});
     };
-    while (pending > 0 && !f.heap.empty()) {
-        std::pop_heap(f.heap.begin(), f.heap.end(), std::greater<>());
-        const auto [d, id] = f.heap.back();
-        f.heap.pop_back();
-        if (f.settled[size_t(id)] || d != f.D[size_t(id)]) continue;
-        f.settled[size_t(id)] = 1;
+    using QE = std::pair<uint32_t, int32_t>;
+    spatial::runBestFirstSearchWhile(f.heap, [&] { return pending > 0; }, [&](const QE& e) {
+        if (f.settled[size_t(e.second)] || e.first != f.D[size_t(e.second)]) return spatial::SearchStep::Skip;
+        f.settled[size_t(e.second)] = 1;
+        return spatial::SearchStep::Expand;
+    }, [&](const QE& e, auto&) {
+        const auto [d, id] = e;
         const int cc = int(std::upper_bound(f.base.begin(), f.base.end(), id) - f.base.begin()) - 1;
         const size_t li = size_t(id - f.base[size_t(cc)]), kk = nodes[size_t(cc)].size();
         if (cc == c) --pending;
@@ -241,7 +235,7 @@ void MapGrid::flowEnsureCluster(FlowField& f, int c) {
             const uint32_t step = (!surf && across % w != cell % w && across / w != cell / w) ? 14u : 10u;
             relax(f.base[size_t(oc)] + int32_t(it - on.begin()), d + step);
         }
-    }
+    });
 }
 
 // Values of cluster c: Dijkstra inside the cluster seeded with its entrances' D and the goal cells it holds.

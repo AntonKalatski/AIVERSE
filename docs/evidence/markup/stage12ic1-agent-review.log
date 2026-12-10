@@ -1,0 +1,17 @@
+MARKUP Stage 12I-C1 — isolated native agent request review
+Implementation 72da7158717938a675320efa2d42e49bd220f840
+Linux, GCC 14.2.0 (Debian 14.2.0-19), git 2.47.3.
+Exact reconstructed source files, git hash-object verified both:
+d575708ef6eaf51cbe6286750152fd548af9248c apps/studio-native/StudioMarkupAgentRequest.h
+12934f18455169444220bac775e2bea0814c7079 tests/markup/markup_agent_review.cpp
+
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_agent_review.cpp -o check-debug
+./check-debug
+MARKUP agent review: 24 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_agent_review.cpp -o check-opt
+./check-opt
+MARKUP agent review: 24 checks passed
+
+git ls-remote https://github.com/chromealex/AIVERSE.git refs/heads/feature/markup-completion
+fatal: unable to access repository: Could not resolve host: github.com
+Full checkout unavailable. Full native/HTML/TS builds, CTest, actual native dialog and AgentRun submission, GPU/Metal, catalog and strict feature gate NOT RUN.

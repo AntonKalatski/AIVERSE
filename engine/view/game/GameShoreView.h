@@ -69,6 +69,9 @@ private:
     struct PropInstance { int model = -1; render::mat4 xf; };
     void rebuild(gfx::Device& dev, const std::function<float(float, float)>& heightAt, float waterY, int w, int h);
     void buildUnpublished(gfx::Device& dev, const std::function<float(float, float)>& heightAt, float waterY, int w, int h);
+    // Generates and uploads the kit textures and materials once, on the first
+    // build of a water network. Throws on GPU allocation failure.
+    void ensureKit(gfx::Device& dev);
     void release(gfx::Device& dev);
     int propModel(gfx::Device& dev, const std::string& path);
 

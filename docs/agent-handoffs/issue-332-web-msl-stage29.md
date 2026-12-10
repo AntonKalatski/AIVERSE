@@ -1,0 +1,7 @@
+# Issue #332 — stage 29: shared native RT and denoiser storage
+
+Base e1508866916485f786e1f4f15289f8d6dde643ab. Stage 28 model source and terrain source workflows passed (47788113150 and 47788113211). The actual Emscripten benchmark was still building baseline and candidate at the beginning of this stage.
+
+Exclude hardware-only RT geometry, traversal, material-hit shader bodies, native LumaWeave triangle/material query source factories, and RT denoiser common bodies and GLSL/MSL wrappers on Emscripten. Native literals and ABI structures remain unchanged; native ray-query pipeline creation and RT denoiser init reject Web requests before GPU allocation. Existing native backend dispatch validation remains intact. Keep the software AO/SDF paths, portable raster shading and shared model Subsurface/lighting macros unchanged. The audited runtime consumers of the shared RT geometry/traversal/material source are the native RT reflection and HybridMaterialQuery factories, both now excluded.
+
+New source checks cover empty shared native shader storage and empty generated native material-query and denoiser programs on Web, independent of comment opt-out, plus presence of native counterparts. Static edit validation confirms original native source branches are retained. Raw literal text newly omitted: 43748 bytes (not a measured linked binary saving, excludes ordinary C++ string fragments). Compiler/CI and GPU acceptance for this commit pending. Actual WASM comparison must be rerun or verified for the final candidate before merge. PR remains draft.

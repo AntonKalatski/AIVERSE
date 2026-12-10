@@ -1,0 +1,3 @@
+# Issue #332: Web shader payload trimming, stage 18 — audited raster source compaction
+
+Extend explicit compile-time comment compaction to sprite/lit/water/caster, local fog, selection outline, planar mirror, sprite reactive and particle reactive GLSL sources. Preserve constexpr pointer declarations for the native variants using a separate macro. No ModelShaders, PRISMA graph, particle graph or motion anchor-bearing shader source is changed. Add compile-time macro/token-boundary and EOF comment assertions. Source and direct-call audit only: native compiler, Emscripten constexpr budgets, browser render and matched WASM size measurements remain unverified. #332 stays open.

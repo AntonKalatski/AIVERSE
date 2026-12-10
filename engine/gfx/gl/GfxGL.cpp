@@ -210,6 +210,7 @@ public:
     explicit GLDevice(Backend flavor) {
         info_.backend = flavor;
         info_.clipDepthZeroToOne = false;
+        glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &fragmentSamplerLimit_);
         const char* r = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
 #if defined(__EMSCRIPTEN__)
         // Browsers mask GL_RENDERER ("WebKit WebGL"). The name GpuTier.h matches needs this extension;
@@ -381,6 +382,7 @@ public:
             if(sync)glDeleteSync(sync);
         }
         retirementFences_.clear();
+        deletePendingPrograms();
 #if defined(__APPLE__) || defined(_WIN32)
         if (queryActive_ || scopeActive_) glEndQuery(GL_TIME_ELAPSED);
         for (const auto& t:timedQueries_) glDeleteQueries(1,&t.query);
@@ -402,6 +404,7 @@ public:
     }
 
     const DeviceInfo& info() const override { return info_; }
+    int hardwareFragmentSamplerLimit() const override { return fragmentSamplerLimit_; }
     std::vector<TextureResourceInfo> textureResources() const override {
         std::vector<TextureResourceInfo> result;
         textures_.each([&](uint32_t id, const GLTexture& tex) {
@@ -1125,7 +1128,15 @@ public:
             }
         }
         if (t->mips && u.mipLevel == 0) glGenerateMipmap(t->target);
+        // GL error flags are sticky until queried. On Web, checking once
+        // after both upload and restoration preserves fail-closed publication
+        // while avoiding a synchronous GPU-process round trip in the middle.
+        // Keep the earlier state-inspection check and the final check.
+#if defined(__EMSCRIPTEN__)
+        const GLenum uploadError = GL_NO_ERROR;
+#else
         const GLenum uploadError = checked ? glGetError() : GL_NO_ERROR;
+#endif
         glPixelStorei(GL_UNPACK_ALIGNMENT, previousUnpackAlignment);
         glPixelStorei(kRowLength,previousRowLength);
         glPixelStorei(kImageHeight,previousImageHeight);
@@ -1314,6 +1325,18 @@ public:
     bool deferredBuild_ = false;
     bool parallelCompile_ = false;
     bool blockingBinds_ = false; // AIVERSE_BLOCKING_SHADERS: a bind waits for its program as before
+    LoadingShaderLinkBudget loadingLinkBudget_;
+    bool needsSlicedLoadingShaderWarmup() const override {
+#if defined(__EMSCRIPTEN__)
+        return ::aiverse::gfx::needsSlicedLoadingShaderWarmup(true,deferredBuild_,parallelCompile_,blockingBinds_);
+#else
+        return false;
+#endif
+    }
+    void beginLoadingShaderWarmup(unsigned maxBlockingLinks) override {
+        if(needsSlicedLoadingShaderWarmup())loadingLinkBudget_.begin(maxBlockingLinks);
+    }
+    void endLoadingShaderWarmup() override { loadingLinkBudget_.end(); }
     bool passRequiresLinked_ = false; // open pass has requireLinkedPrograms: its binds wait for their programs
     static bool shaderContextAvailable() {
 #if defined(__EMSCRIPTEN__)
@@ -1322,6 +1345,27 @@ public:
 #else
         return true;
 #endif
+    }
+    // Every program delete goes through here. Measured on desktop Chrome: deleting a program while other
+    // programs still link is followed by glGetProgramiv errors the engine did not cause, which later fail a
+    // guarded upload. So with background builds the name is kept until beginFrame sees no program linking.
+    std::vector<GLuint> pendingProgramDeletes_;
+    unsigned linkingShaderCount() const {
+        unsigned n = 0;
+        shaders_.each([&](uint32_t, const GLShader& s) { if (s.state == GLShaderState::Linking) ++n; });
+        return n;
+    }
+    void deleteProgram(GLuint program) {
+        if (!shaderContextAvailable()) return;
+        if (programDeleteMustWait({deferredBuild_, parallelCompile_, !shaderContextAvailable(), linkingShaderCount()}))
+            pendingProgramDeletes_.push_back(program);
+        else
+            glDeleteProgram(program);
+    }
+    void deletePendingPrograms() {
+        if (shaderContextAvailable())
+            for (GLuint p : pendingProgramDeletes_) glDeleteProgram(p);
+        pendingProgramDeletes_.clear();
     }
     GLuint compileStart(GLenum type, const std::string& prelude, const std::string& body) {
         if (!shaderContextAvailable()) { error_ = "GL: context unavailable during shader allocation"; return 0; }
@@ -1348,7 +1392,7 @@ public:
     void startBuild(GLShader& s) {
         auto fail = [&]() {
             releaseShaderObjects(s);
-            if (s.program) glDeleteProgram(s.program);
+            if (s.program) deleteProgram(s.program);
             s.program = 0;
             s.state = GLShaderState::Failed;
         };
@@ -1379,7 +1423,7 @@ public:
         return !done;
     }
     static std::string shaderLog(GLuint sh) {
-        char log[2048]; GLsizei n = 0;
+        char log[8192]; GLsizei n = 0;
         glGetShaderInfoLog(sh, sizeof log, &n, log);
         return std::string(log, size_t(n));
     }
@@ -1388,11 +1432,18 @@ public:
         if (s.vsObj) { glDeleteShader(s.vsObj); s.vsObj = 0; }
         if (s.fsObj) { glDeleteShader(s.fsObj); s.fsObj = 0; }
     }
+    // Every failed program build prints its compile / link info log once (stderr: the browser console on
+    // the web). Eager requireLinkedProgram builds (terrain staged pipeline) used to fail silently: the caller
+    // only saw an invalid handle, so a WebGL2-only GLSL error left no trace before the owner threw.
+    void logBuildFailure(const GLShader& s) {
+        std::fprintf(stderr, "[gfx] shader '%s' failed: %s\n", s.label.empty() ? "?" : s.label.c_str(), error_.c_str());
+    }
     // Blocks until the program is linked (the first status query waits for the driver). Device thread only.
     bool finishBuild(GLShader& s) {
         if (s.state == GLShaderState::Ready) return true;
         if (s.state == GLShaderState::Failed) return false;
         if (s.state == GLShaderState::Source) startBuild(s);
+        if (s.state == GLShaderState::Failed) { logBuildFailure(s); return false; }
         if (s.state != GLShaderState::Linking) return false;
         GLint ok = 0;
         glGetProgramiv(s.program, GL_LINK_STATUS, &ok);
@@ -1403,13 +1454,14 @@ public:
             if (!vsOk) error_ = "vertex shader: " + shaderLog(s.vsObj);
             else if (!fsOk) error_ = "fragment shader: " + shaderLog(s.fsObj);
             else {
-                char log[2048]; GLsizei n = 0;
+                char log[8192]; GLsizei n = 0;
                 glGetProgramInfoLog(s.program, sizeof log, &n, log);
                 error_ = "link: " + std::string(log, size_t(n));
             }
             releaseShaderObjects(s);
-            glDeleteProgram(s.program); s.program = 0;
+            deleteProgram(s.program); s.program = 0;
             s.state = GLShaderState::Failed;
+            logBuildFailure(s);
             return false;
         }
         releaseShaderObjects(s);
@@ -1447,10 +1499,7 @@ public:
         // Never for requireLinkedProgram shaders or inside a requireLinkedPrograms pass (PendingProgramBind.h).
         if (bindMaySkipPendingProgram({deferredBuild_, parallelCompile_, blockingBinds_, s->requireLinked,
                                        passRequiresLinked_}) && buildPending(*s)) { ++s->skippedBinds; return 0; }
-        if (!finishBuild(*s)) {
-            std::fprintf(stderr, "[gfx] shader '%s': %s\n", s->label.empty() ? "?" : s->label.c_str(), error_.c_str());
-            return 0;
-        }
+        if (!finishBuild(*s)) return 0; // finishBuild printed the info log once
         return s->program;
     }
     ShaderHandle createShader(const ShaderDesc& d) override {
@@ -1468,7 +1517,7 @@ public:
         activateWindow();
         if (auto* s = shaders_.get(h.id)) {
             releaseShaderObjects(*s);
-            if (s->program) glDeleteProgram(s->program);
+            if (s->program) deleteProgram(s->program);
             if (gl_.program == s->program) gl_.program = 0;
             shaders_.remove(h.id); gl_.raster = false;
         }
@@ -1551,6 +1600,9 @@ public:
         auto* s = p ? shaders_.get(p->desc.shader.id) : nullptr;
         if (!s) { error_ = "warmup: missing shader"; return PipelineColorWarmStatus::Failed; }
         if (buildPending(*s)) return PipelineColorWarmStatus::Pending;
+        const bool unresolved=s->state==GLShaderState::Source||s->state==GLShaderState::Linking;
+        if(!loadingLinkBudget_.admit(unresolved,s->requireLinked||passRequiresLinked_))
+            return PipelineColorWarmStatus::Pending;
         return finishBuild(*s) ? PipelineColorWarmStatus::Ready : PipelineColorWarmStatus::Failed;
     }
     bool warmPipelineColor(PipelineHandle h, PixelFormat format) override {
@@ -1782,6 +1834,9 @@ public:
 #if !defined(AIVERSE_GL_LOADER) && !defined(__APPLE__) && !defined(__EMSCRIPTEN__)
         deliverComputeReads();
 #endif
+        if (!pendingProgramDeletes_.empty() &&
+            !programDeleteMustWait({deferredBuild_, parallelCompile_, !shaderContextAvailable(), linkingShaderCount()}))
+            deletePendingPrograms();
         frameActive_ = true;
         fbW_ = w; fbH_ = h;
         deliverTextureReads();
@@ -2952,6 +3007,7 @@ private:
     bool hdr_ = false;
     bool hdrPass_ = false;
     DeviceInfo info_;
+    GLint fragmentSamplerLimit_ = 0;
     std::string error_;
     bool loggedStaleGlError_ = false;
     GLuint vao_ = 0, ubo_ = 0, currentProgram_ = 0;

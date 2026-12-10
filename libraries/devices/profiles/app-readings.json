@@ -1,0 +1,9 @@
+{
+  "id": "app",
+  "kind": "envelope",
+  "vendor": "AIVERSE",
+  "model": "Watch or phone app, cloud service (ready readings)",
+  "notes": "Readings mode for devices that cannot be heard by a gateway (Apple Watch through a companion app, Wear OS, vendor clouds): the sender posts its stable device ID and measured values. Device IDs become app:<id>. Room presence comes from a separate tag or the phone's beacon ranging.",
+  "envelope": {"items": "readings", "device": "device", "time": "timestamp", "timeUnit": "ms", "receiver": "via",
+               "values": {"heartRate": "heartRate", "button": "sos", "fall": "fall", "batteryPercent": "battery", "motion": "steps"}}
+}

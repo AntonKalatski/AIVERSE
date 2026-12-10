@@ -65,6 +65,10 @@ bool macroSlabTransmission(mat4 vp,vec3 depthConvention,vec3 position,vec3 norma
     return (!any(isnan(transmitted))&&!any(isinf(transmitted)));
 }
 )GLSL";
+// The slab Metal text is not an input to GLSL generation.
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kSlabMsl="";
+#else
 inline constexpr const char* kSlabMsl=R"MSL(
 struct MacroSlabU {float4 layer,absorption;};
 float macroSlabFresnel(float ior,float cosine){
@@ -127,28 +131,59 @@ bool macroSlabTransmission(texture2d<float> sceneColor,sampler colorSampler,dept
     return all(isfinite(transmitted));
 }
 )MSL";
+#endif
 
-inline bool injectSlabTransmissionShaders(std::string& fs,std::string& msl){
-    if(fs.find("macroSlabTransmission")!=std::string::npos||msl.find("macroSlabTransmission")!=std::string::npos)return false;
-    std::string g=fs,m=msl;
+inline bool injectSlabTransmissionShaders(std::string& fs,std::string& msl,bool buildMsl){
+#if defined(__EMSCRIPTEN__)
+    if(buildMsl)return false; // Fail closed without modifying either source.
+#endif
+    if(fs.find("macroSlabTransmission")!=std::string::npos||(buildMsl&&msl.find("macroSlabTransmission")!=std::string::npos))return false;
+    std::string g=fs,m;
+    if(buildMsl)m=msl;
     if(!replaceAppearanceAnchor(g,"void main() {",std::string(kSlabGlsl)+"\nvoid main() {")||
-       !replaceAppearanceAnchor(m,"fragment float4 fs_main(",std::string(kSlabMsl)+"\nfragment float4 fs_main(")||
-       !replaceAppearanceAnchor(m,"constant LightU& lu [[buffer(6)]],",
-           "constant LightU& lu [[buffer(6)]],\n                        constant MacroSlabU& macroSlab [[buffer(7)]],"))return false;
+       (buildMsl && !replaceAppearanceAnchor(m,"fragment float4 fs_main(",std::string(kSlabMsl)+"\nfragment float4 fs_main("))||
+       (buildMsl && !replaceAppearanceAnchor(m,"constant LightU& lu [[buffer(6)]],",
+           "constant LightU& lu [[buffer(6)]],\n                        constant MacroSlabU& macroSlab [[buffer(7)]],")))return false;
+    // The lit path is a scoped block. Copy its values out before the block
+    // closes; unlit sub-materials never set macroSlabLit, so no slab there.
+    const std::string glDecl=R"GLSL(
+#if AIVERSE_HDR && AIVERSE_Q > 0
+    bool macroSlabLit=false;vec3 macroSlabV,macroSlabL,macroSlabH,macroSlabSun,macroSlabEnv,macroSlabDs;
+    float macroSlabNdl,macroSlabD,macroSlabVis,macroSlabSh,macroSlabGiOcc;vec2 macroSlabAB;
+#endif
+    vec3 col;
+)GLSL";
+    const std::string mlDecl=buildMsl?R"MSL(
+#if AIVERSE_HDR && AIVERSE_Q > 0
+    bool macroSlabLit=false;float3 macroSlabV,macroSlabL,macroSlabH,macroSlabSun,macroSlabEnv,macroSlabDs;
+    float macroSlabNdl,macroSlabD,macroSlabVis,macroSlabSh,macroSlabGiOcc;float2 macroSlabAB;
+#endif
+    float3 col;
+)MSL":"";
+    const std::string capture=R"(#if AIVERSE_HDR && AIVERSE_Q > 0
+    macroSlabLit=true;macroSlabV=V;macroSlabL=L;macroSlabH=H;macroSlabSun=sun;macroSlabEnv=env;macroSlabDs=ds;
+    macroSlabNdl=ndl;macroSlabD=D;macroSlabVis=vis;macroSlabSh=sh;macroSlabGiOcc=giOcc;macroSlabAB=AB;
+#endif
+    } // lit material
+)";
+    if(!replaceAppearanceAnchor(g,"\n    vec3 col;\n",glDecl)||
+       (buildMsl && !replaceAppearanceAnchor(m,"\n    float3 col;\n",mlDecl))||
+       !replaceAppearanceAnchor(g,"    } // lit material\n",capture)||
+       (buildMsl && !replaceAppearanceAnchor(m,"    } // lit material\n",capture)))return false;
     // Background was already rendered/fogged in linear HDR. Do not apply
     // the foreground's fog or tonemap to it a second time. Reuse the
     // existing direct GGX and environment approximation for reflection.
     const std::string gl=R"GLSL(
 #if AIVERSE_HDR && AIVERSE_Q > 0
-    if(gl_FrontFacing&&macro_slabLayer.z>0.0&&metallic<1.0){
+    if(macroSlabLit&&gl_FrontFacing&&macro_slabLayer.z>0.0&&metallic<1.0){
         vec3 transmitted;
-        vec3 incident=macro_slabLayer.w>0.5?normalize(u_trace2.xyz):-V;
+        vec3 incident=macro_slabLayer.w>0.5?normalize(u_trace2.xyz):-macroSlabV;
         if(macroSlabTransmission(u_viewProj,u_shadow.xyz,v_wpos,n,incident,
             macro_slabLayer,macro_slabAbsorption.rgb,transmitted)){
             float f0=macroSlabFresnel(macro_slabLayer.x,1.0);
-            float f=ndl>0.0?macroSlabFresnel(macro_slabLayer.x,max(dot(L,H),0.0)):0.0;
-            vec3 reflected=sun*(D*vis*f*ndl*3.14159265)*sh+
-                env*max(f0*AB.x+AB.y*clamp(f0/0.04,0.0,1.0),0.0)*ao*giOcc+ds*f0;
+            float f=macroSlabNdl>0.0?macroSlabFresnel(macro_slabLayer.x,max(dot(macroSlabL,macroSlabH),0.0)):0.0;
+            vec3 reflected=macroSlabSun*(macroSlabD*macroSlabVis*f*macroSlabNdl*3.14159265)*macroSlabSh+
+                macroSlabEnv*max(f0*macroSlabAB.x+macroSlabAB.y*clamp(f0/0.04,0.0,1.0),0.0)*ao*macroSlabGiOcc+macroSlabDs*f0;
             reflected=max(reflected,vec3(0.0))*exp(-dist*u_fog.w);
             if(!any(isnan(reflected))&&!any(isinf(reflected)))
                 col=mix(col,transmitted+reflected,macro_slabLayer.z*(1.0-metallic));
@@ -156,28 +191,35 @@ inline bool injectSlabTransmissionShaders(std::string& fs,std::string& msl){
     }
 #endif
 )GLSL";
-    const std::string ml=R"MSL(
+    const std::string ml=buildMsl?R"MSL(
 #if AIVERSE_HDR && AIVERSE_Q > 0
-    if(frontFacing&&macroSlab.layer.z>0.0f&&metallic<1.0f){
+    if(macroSlabLit&&frontFacing&&macroSlab.layer.z>0.0f&&metallic<1.0f){
         float3 transmitted;
-        float3 incident=macroSlab.layer.w>0.5f?normalize(f.trace2.xyz):-V;
+        float3 incident=macroSlab.layer.w>0.5f?normalize(f.trace2.xyz):-macroSlabV;
         if(macroSlabTransmission(tex11,s11,tex12,s12,f.viewProj,f.shadow.xyz,in.wpos,n,incident,
             macroSlab.layer,macroSlab.absorption.rgb,transmitted)){
             float f0=macroSlabFresnel(macroSlab.layer.x,1.0f);
-            float Fslab=ndl>0.0f?macroSlabFresnel(macroSlab.layer.x,max(dot(L,H),0.0f)):0.0f;
-            float3 reflected=sun*(D*vis*Fslab*ndl*3.14159265f)*sh+
-                env*max(f0*AB.x+AB.y*clamp(f0/0.04f,0.0f,1.0f),0.0f)*ao*giOcc+ds*f0;
+            float Fslab=macroSlabNdl>0.0f?macroSlabFresnel(macroSlab.layer.x,max(dot(macroSlabL,macroSlabH),0.0f)):0.0f;
+            float3 reflected=macroSlabSun*(macroSlabD*macroSlabVis*Fslab*macroSlabNdl*3.14159265f)*macroSlabSh+
+                macroSlabEnv*max(f0*macroSlabAB.x+macroSlabAB.y*clamp(f0/0.04f,0.0f,1.0f),0.0f)*ao*macroSlabGiOcc+macroSlabDs*f0;
             reflected=max(reflected,float3(0.0f))*exp(-dist*f.fog.w);
             if(all(isfinite(reflected)))
                 col=mix(col,transmitted+reflected,macroSlab.layer.z*(1.0f-metallic));
         }
     }
 #endif
-)MSL";
+)MSL":"";
     if(!replaceAppearanceAnchor(g,"    col = rtsToneScene(col, u_skyColor.w > 0.5);",
            "    col = rtsToneScene(col, u_skyColor.w > 0.5);"+gl)||
-       !replaceAppearanceAnchor(m,"    col = rtsToneScene(col, f.skyColor.w > 0.5);",
-           "    col = rtsToneScene(col, f.skyColor.w > 0.5);"+ml))return false;
-    fs.swap(g);msl.swap(m);return true;
+       (buildMsl && !replaceAppearanceAnchor(m,"    col = rtsToneScene(col, f.skyColor.w > 0.5);",
+           "    col = rtsToneScene(col, f.skyColor.w > 0.5);"+ml)))return false;
+    fs.swap(g);if(buildMsl)msl.swap(m);return true;
+}
+inline bool injectSlabTransmissionShaders(std::string& fs,std::string& msl){
+    return injectSlabTransmissionShaders(fs,msl,true);
+}
+inline bool injectSlabTransmissionGlsl(std::string& fs){
+    std::string unused;
+    return injectSlabTransmissionShaders(fs,unused,false);
 }
 } // namespace aiverse::render::macro

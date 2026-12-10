@@ -2,10 +2,12 @@
 #include "GroomSelfCollision.h"
 #include "GroomSegmentCollision.h"
 #include "HumanMaterials.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <algorithm>
 #include <array>
 #include <functional>
 #include <numeric>
+#include <span>
 #include <unordered_map>
 #include <chrono>
 #include <cmath>
@@ -101,48 +103,51 @@ bool HumanGroomRuntime::setCollisionMesh(
     auto coord=[](render::float3 p,int axis) {
         return axis==0?p.x:axis==1?p.y:p.z;
     };
-    std::function<std::uint32_t(std::uint32_t,std::uint32_t)> build =
-        [&](std::uint32_t begin,std::uint32_t count)->std::uint32_t {
-        CollisionNode node;
-        const float inf=std::numeric_limits<float>::max();
-        node.min={inf,inf,inf};node.max={-inf,-inf,-inf};
-        auto expand=[&](render::float3 p){
-            node.min.x=std::min(node.min.x,p.x);
-            node.min.y=std::min(node.min.y,p.y);
-            node.min.z=std::min(node.min.z,p.z);
-            node.max.x=std::max(node.max.x,p.x);
-            node.max.y=std::max(node.max.y,p.y);
-            node.max.z=std::max(node.max.z,p.z);
-        };
-        for(std::uint32_t i=begin;i<begin+count;++i) {
-            const auto& t=proposed[order[i]];
-            expand(t.a);expand(t.b);expand(t.c);
-        }
-        const auto id=std::uint32_t(nodes.size());
-        nodes.push_back(node);
-        if(count<=kCollisionLeafSize) {
+    // SPATIUM median-split hierarchy: kCollisionLeafSize triangles per leaf,
+    // longest-axis centroid split (nth_element, ties by triangle index).
+    spatial::buildMedianSplitHierarchy(std::span<std::uint32_t>(order),
+        spatial::MedianPartition::NthElement,
+        [&](std::uint32_t begin,std::uint32_t count,std::uint32_t) {
+            CollisionNode node;
+            const float inf=std::numeric_limits<float>::max();
+            node.min={inf,inf,inf};node.max={-inf,-inf,-inf};
+            auto expand=[&](render::float3 p){
+                node.min.x=std::min(node.min.x,p.x);
+                node.min.y=std::min(node.min.y,p.y);
+                node.min.z=std::min(node.min.z,p.z);
+                node.max.x=std::max(node.max.x,p.x);
+                node.max.y=std::max(node.max.y,p.y);
+                node.max.z=std::max(node.max.z,p.z);
+            };
+            for(std::uint32_t i=begin;i<begin+count;++i) {
+                const auto& t=proposed[order[i]];
+                expand(t.a);expand(t.b);expand(t.c);
+            }
+            const auto id=std::uint32_t(nodes.size());
+            nodes.push_back(node);
+            return id;
+        },
+        [&](std::uint32_t id,std::uint32_t begin,std::uint32_t count) {
+            if(count>kCollisionLeafSize)return false;
             nodes[id].begin=begin;
             nodes[id].count=count;
-            return id;
-        }
-        const auto extent=node.max-node.min;
-        const int axis=(extent.x>=extent.y && extent.x>=extent.z)?0:
-                       (extent.y>=extent.z)?1:2;
-        const auto middle=begin+count/2;
-        std::nth_element(order.begin()+begin,order.begin()+middle,
-            order.begin()+begin+count,[&](auto a,auto b){
+            return true;
+        },
+        [&](std::uint32_t id,std::uint32_t,std::uint32_t) {
+            const auto extent=nodes[id].max-nodes[id].min;
+            const int axis=(extent.x>=extent.y && extent.x>=extent.z)?0:
+                           (extent.y>=extent.z)?1:2;
+            return [&proposed,&coord,axis](std::uint32_t a,std::uint32_t b){
                 const auto& ta=proposed[a];const auto& tb=proposed[b];
                 const auto ca=(ta.a+ta.b+ta.c)*(1.0f/3.0f);
                 const auto cb=(tb.a+tb.b+tb.c)*(1.0f/3.0f);
                 const auto va=coord(ca,axis),vb=coord(cb,axis);
                 return va==vb?a<b:va<vb;
-            });
-        const auto left=build(begin,count/2);
-        const auto right=build(middle,count-count/2);
-        nodes[id].left=left;nodes[id].right=right;
-        return id;
-    };
-    build(0,std::uint32_t(order.size()));
+            };
+        },
+        [&](std::uint32_t id,std::uint32_t left,std::uint32_t right) {
+            nodes[id].left=left;nodes[id].right=right;
+        });
     // Stage every allocation before publishing the new collider. A failed
     // allocation must not leave triangles and source indices mismatched.
     std::vector<std::uint32_t> sourceIndices(triangles.begin(),triangles.end());

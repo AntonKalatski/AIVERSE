@@ -21,7 +21,7 @@ export interface WorkspaceInfo {
 
 export const WORKSPACE_INFO: Record<StudioWorkspace, WorkspaceInfo> = {
   scene: { id: 'scene', title: 'Scene', purpose: 'Place and test', key: '1',
-    left: ['hierarchy', 'project'], center: ['scene', 'game'], right: ['inspector', 'history'], bottom: ['assets', 'console', 'agent'],
+    left: ['hierarchy', 'project'], center: ['scene', 'game', 'markup_history'], right: ['inspector', 'history'], bottom: ['assets', 'console', 'agent'],
     legacy: [] },
   world: { id: 'world', title: 'World', purpose: 'Terrain, water, roads', key: '2',
     left: ['hierarchy'], center: ['scene', 'game'], right: ['inspector', 'building_generator', 'terrain', 'water', 'roads', 'tiles', 'fog', 'generate', 'fields', 'physis', 'nereid_flow'], bottom: ['assets', 'console'],
@@ -88,7 +88,7 @@ export function saveActiveWorkspace(id: StudioWorkspace, store: Storage | null =
   try { store?.setItem(ACTIVE_KEY, id); } catch { /* private mode */ }
 }
 const WORKSPACE_ADDED: Partial<Record<StudioWorkspace, StudioPanel[]>> = {
-  publish: ['build', 'branding', 'asset_audit', 'project_import', 'catalog', 'snapshot_diff', 'frame_capture', 'extensions'], look: ['texture_graph', 'wind', 'postfx', 'effects', 'lightbake', 'models', 'modeling', 'fx_graph', 'fx_library', 'fx_functions', 'texture_resources', 'catalog'], scene: ['history', 'agent'],
+  publish: ['build', 'branding', 'asset_audit', 'project_import', 'catalog', 'snapshot_diff', 'frame_capture', 'extensions'], look: ['texture_graph', 'wind', 'postfx', 'effects', 'lightbake', 'models', 'modeling', 'fx_graph', 'fx_library', 'fx_functions', 'texture_resources', 'catalog'], scene: ['history', 'agent', 'markup_history'],
   world: ['building_generator', 'terrain', 'water', 'roads', 'tiles', 'fog', 'generate', 'fields', 'physis'], logic: ['scripts', 'input', 'overlays', 'agent', 'actor', 'raid', 'balance', 'haptics', 'stats'],
   animate: ['anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'attachments'],
 };

@@ -92,6 +92,7 @@ void main() {
 }
 )GLSL";
 
+#if !defined(__EMSCRIPTEN__)
     result.metal = defines + shaders::kModelShadowMSL;
     const std::string metalShadowProj = "f.lightViewProj";
     const size_t msProjection = result.metal.find(metalShadowProj);
@@ -140,6 +141,7 @@ fragment float4 fs_main(VOut in [[stage_in]],
         uint(vt.addressModes.x),uint(vt.addressModes.y));
 }
 )MSL";
+#endif
     return result;
 }
 
@@ -164,7 +166,10 @@ public:
             const bool morphed=mode>=3;
             auto source = virtualTextureDeformedFeedbackSources(
                 skinned,baked,morphed);
-            if (source.metal.empty()) { shutdown(); return false; }
+            if (source.vertex.empty() || source.fragment.empty() ||
+                (dev.info().backend==gfx::Backend::Metal && source.metal.empty())) {
+                shutdown(); return false;
+            }
             gfx::ShaderDesc sd;
             sd.glslVertex=source.vertex.c_str();
             sd.glslFragment=source.fragment.c_str();

@@ -28,6 +28,10 @@
 
 namespace aiverse::render::rt {
 
+#if defined(__EMSCRIPTEN__)
+inline const char* kRtHitGlsl = "";
+inline const char* kRtHitMsl = "";
+#else
 inline const char* kRtHitGlsl =
     "\n#if defined(RT_HIT_ENVIRONMENT)\n" AIVERSE_GLSL_ENVIRONMENT_BAND "#endif\n"
     AIVERSE_GLSL_SUBSURFACE_CORE
@@ -270,5 +274,7 @@ static float3 rtShadeHit(RtSurface s, float3 P, float3 V, RtHitLight light, floa
 }
 static float3 rtHemisphere(RtHitLight light, float3 n) { return mix(light.groundColor, light.skyColor, n.y * 0.5f + 0.5f); }
 )";
+
+#endif
 
 } // namespace aiverse::render::rt

@@ -1,0 +1,9 @@
+# MARKUP Stage 10B — read-only bridge history
+
+Branch feature/markup-completion; source through f2f027fae783d3e51435dfa56f2e23d9d8498832. Manifest eb40ef7c361dde8d2bbfa6edc4f72afe7e020e16.
+
+Changed: engine/agent_bridge/DeviceClient.h, engine/markup/MarkupEdits.h, apps/client/MarkupDebugHost.h, tests/markup/markup_edits.cpp, docs/markup.md, docs/features/aiverse-markup.json. DeviceClient serializes a manually initiated /v1/patch-state lookup with existing authenticated requests; the snapshot is bound to the returned patch ID and cleared on disconnect. The UI distinguishes local outcomes from the bridge snapshot. Shows carry-over, commit/build identifiers, options, selected option, Logic state and version, and parity only for explicitly comparable restored results. Direct Logic proposals with no choices, rejected proposals, and relaunch requests are represented without treating upload initiation as acceptance. No automatic application or local outcome mutation based on remote status.
+
+Verification: exact repository blobs for MarkupEdits.h and markup_edits.cpp verified by Git object SHA; Linux x86_64 GCC 14.2.0 `c++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_edits.cpp -o markup_edits` followed by `./markup_edits` PASS. Evidence docs/evidence/markup/stage10b-linux-f2f027fa.log. Focused fixture only; no full checkout available, Debug host/DeviceClient compilation, Mac merged-tree quick gate, strict feature gate, device bridge, screenshots and performance acceptance NOT RUN. Existing Stage 9A results are not Stage 10B client evidence.
+
+Limits: manual one-patch snapshot; no cross-run history, automated polling or full receipt recovery. Next: broaden renderer ownership, Studio capture/pause adapters, clip export, GitHub issue export preview, full platform and publication acceptance. No main merge until gates pass.

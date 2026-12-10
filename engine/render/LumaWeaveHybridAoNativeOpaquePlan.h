@@ -93,6 +93,9 @@ struct alignas(16) HybridAoNativeOpaquePackParams {
  uint32_t counts[4]{}; // first triangle, chunk count, total triangles, reserved
 };
 static_assert(sizeof(HybridAoNativeOpaquePackParams)==16);
+#if defined(__EMSCRIPTEN__)
+inline constexpr char hybridAoNativeOpaquePackBody[] = "";
+#else
 inline constexpr char hybridAoNativeOpaquePackBody[]=R"S(
  if(i>=counts.y||counts.x>=counts.z||i>=counts.z-counts.x)return;
  uint j=counts.x+i;
@@ -102,7 +105,11 @@ inline constexpr char hybridAoNativeOpaquePackBody[]=R"S(
  validity[j]=(t.a.w==1.0&&t.b.w==1.0&&t.c.w==1.0&&area>0.0&&area<3.402823e38)?1u:0u;
  indices[j*3u]=i*3u;indices[j*3u+1u]=i*3u+1u;indices[j*3u+2u]=i*3u+2u;
 )S";
+#endif
 inline std::string hybridAoNativeOpaquePackGLSL(){
+#if defined(__EMSCRIPTEN__)
+ return {};
+#else
  return std::string(R"S(#version 450
 layout(local_size_x=64) in;
 struct Triangle{vec4 a,b,c;};
@@ -112,8 +119,12 @@ layout(std430,binding=2) writeonly buffer V{uint validity[];};
 layout(std140,binding=8) uniform Params{uvec4 counts;};
 void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoNativeOpaquePackBody+"}";
+#endif
 }
 inline std::string hybridAoNativeOpaquePackMetal(){
+#if defined(__EMSCRIPTEN__)
+ return {};
+#else
  return std::string(R"S(#include <metal_stdlib>
 using namespace metal;
 struct Triangle{float4 a,b,c;};
@@ -122,8 +133,12 @@ kernel void cs_main(const device Triangle* triangles [[buffer(0)]],device uint* 
  device uint* validity [[buffer(2)]],constant Params& u [[buffer(8)]],uint i [[thread_position_in_grid]]){
  uint4 counts=u.counts;
 )S")+hybridAoNativeOpaquePackBody+"}";
+#endif
 }
 inline gfx::ComputeHandle createHybridAoNativeOpaquePack(gfx::Device& d){
+#if defined(__EMSCRIPTEN__)
+ (void)d;return {};
+#else
  if(!d.info().rayTracingHardware||!hybridAoComputeBackend(d,3))return {};
  auto g=hybridAoNativeOpaquePackGLSL(),m=hybridAoNativeOpaquePackMetal();
  gfx::ComputeDesc desc{};desc.glsl=g.c_str();desc.msl=m.c_str();
@@ -131,6 +146,7 @@ inline gfx::ComputeHandle createHybridAoNativeOpaquePack(gfx::Device& d){
  desc.vulkanLayout=gfx::VulkanComputeLayout::StorageUniforms;desc.storageUniformSlots=9;
  desc.localSizeX=64;desc.localSizeY=1;
  return createHybridAoPortableCompute(d,desc,7u);
+#endif
 }
 struct HybridAoNativeOpaqueStage {
  HybridLightingBuffer positions{},indices{},validity{};

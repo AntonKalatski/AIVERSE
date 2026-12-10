@@ -1,4 +1,5 @@
 #include "StrataSourceSeams.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -6,6 +7,7 @@
 #include <limits>
 #include <map>
 #include <numeric>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -248,42 +250,51 @@ bool auditModelSourceSeams(const Model& model,const ModelAsset& asset,
     std::iota(order.begin(),order.end(),0);
     std::vector<BvhNode> nodes;
     nodes.reserve(segments.size()*2u);
-    const auto build=[&](auto&& self,size_t begin,size_t end)->int {
-        const int id=int(nodes.size());
-        nodes.emplace_back();
-        Aabb bounds=emptyBounds(),centers=emptyBounds();
-        for(size_t i=begin;i<end;++i){
-            const auto& segment=segments[order[i]];
-            grow(bounds,segmentBounds(segment));
-            Point center{};
-            for(unsigned k=0;k<3;++k)
-                center[k]=.5*(segment.a[k]+segment.b[k]);
-            grow(centers,center);
-        }
-        nodes[size_t(id)].bounds=bounds;
-        nodes[size_t(id)].begin=begin;
-        nodes[size_t(id)].end=end;
-        if(end-begin<=8)return id;
+    // SPATIUM median-split hierarchy over segment indices: leaves of at most
+    // 8 segments, split on the longest CENTRE axis (nth_element, ties by index).
+    struct BuildOps {
+        const std::vector<Segment>& segments;
+        std::vector<size_t>& order;
+        std::vector<BvhNode>& nodes;
         unsigned axis=0;
-        for(unsigned k=1;k<3;++k)
-            if(centers.high[k]-centers.low[k]>
-               centers.high[axis]-centers.low[axis])
-                axis=k;
-        const size_t midpoint=begin+(end-begin)/2;
-        std::nth_element(order.begin()+begin,order.begin()+midpoint,
-                         order.begin()+end,[&](size_t a,size_t b){
-            const auto& x=segments[a],&y=segments[b];
-            const double cx=x.a[axis]+x.b[axis];
-            const double cy=y.a[axis]+y.b[axis];
-            return cx==cy ? a<b:cx<cy;
-        });
-        const int left=self(self,begin,midpoint);
-        const int right=self(self,midpoint,end);
-        nodes[size_t(id)].left=left;
-        nodes[size_t(id)].right=right;
-        return id;
-    };
-    const int root=build(build,0,segments.size());
+        uint32_t open(uint32_t first,uint32_t count,uint32_t) {
+            const size_t begin=first,end=size_t(first)+count;
+            const auto id=uint32_t(nodes.size());
+            nodes.emplace_back();
+            Aabb bounds=emptyBounds(),centers=emptyBounds();
+            for(size_t i=begin;i<end;++i){
+                const auto& segment=segments[order[i]];
+                grow(bounds,segmentBounds(segment));
+                Point center{};
+                for(unsigned k=0;k<3;++k)
+                    center[k]=.5*(segment.a[k]+segment.b[k]);
+                grow(centers,center);
+            }
+            nodes[id].bounds=bounds;
+            nodes[id].begin=begin;
+            nodes[id].end=end;
+            axis=0;
+            for(unsigned k=1;k<3;++k)
+                if(centers.high[k]-centers.low[k]>
+                   centers.high[axis]-centers.low[axis])
+                    axis=k;
+            return id;
+        }
+        bool leaf(uint32_t,uint32_t,uint32_t count) const {return count<=8;}
+        auto less(uint32_t,uint32_t,uint32_t) const {
+            return [&s=segments,a=axis](size_t l,size_t r){
+                const double cx=s[l].a[a]+s[l].b[a];
+                const double cy=s[r].a[a]+s[r].b[a];
+                return cx==cy ? l<r:cx<cy;
+            };
+        }
+        void inner(uint32_t id,uint32_t left,uint32_t right) {
+            nodes[id].left=int(left);
+            nodes[id].right=int(right);
+        }
+    } buildOps{segments,order,nodes};
+    const int root=int(spatial::buildMedianSplitHierarchy(
+        std::span<size_t>(order),spatial::MedianPartition::NthElement,buildOps));
     const auto collision=[&](auto&& self,int id,const Point& p,
                              uint32_t origin)->bool {
         const auto& node=nodes[size_t(id)];

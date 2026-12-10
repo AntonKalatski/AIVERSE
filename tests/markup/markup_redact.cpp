@@ -36,6 +36,8 @@ int main() {
 
     check(r.setTerms(" Alice ,Project Nova,, ")&&r.terms().size()==2&&r.terms()[1]=="Project Nova","terms parsed");
     check(!r.setTerms("a"),"too-short term refused");
+    r.clearRects();
+    check(r.rects().empty()&&r.terms().size()==2,"new frame drops pixel masks but preserves text scrub terms");
     const std::string text="Alice saw it in project nova at /Users/alice/Games/x.json and C:\\Users\\a\\b.txt, "
                            "logs ~/aiverse/log.txt; mail alice@example.com; target material:1:2:3 "
                            "map maps/valley.json url https://example.com/home/page \\\\server\\share\\f";

@@ -1,0 +1,33 @@
+MARKUP Stage 12I-C5D — user-supplied Mac runner excerpt
+Reported after instructions to pull 3774b98fb6330e5733fc7a677b70421e5fbd3b23.
+The supplied excerpt does not contain git rev-parse output; expected revision is not confirmed.
+Source: owner-provided terminal output in conversation, not independently executed by this agent.
+Earlier npm and build steps inferred from reaching the fail-fast runner's CTest completion; full build logs not supplied.
+
+16/24 Test #642: markup_object_transaction ......... Passed 0.16 sec
+17/24 Test #643: markup_refresh .................... Passed 0.17 sec
+18/24 Test #644: markup_scene_capture .............. Passed 0.23 sec
+19/24 Test #645: markup_edits ...................... Passed 0.16 sec
+20/24 Test #646: markup_redact ..................... Passed 0.18 sec
+21/24 Test #647: markup_clip ....................... Passed 0.16 sec
+22/24 Test #648: markup_repro ...................... Passed 0.23 sec
+23/24 Test #649: markup_opaque_metal ............... Passed 2.30 sec
+24/24 Test #766: studio_scene_capture_generation ... Passed 0.23 sec
+100% tests passed, 0 tests failed out of 24
+EDITOR = 2.69 sec*proc (14 tests)
+GPU = 2.30 sec*proc (1 test)
+INPUT = 0.23 sec*proc (1 test)
+LIVEPATCH = 1.18 sec*proc (6 tests)
+MARKUP = 6.63 sec*proc (23 tests)
+Metal = 2.30 sec*proc (1 test)
+RHI = 0.45 sec*proc (1 test)
+Renderer3D = 2.30 sec*proc (1 test)
+Total Test time (real) = 6.92 sec
+Required focused CTest cases passed: 24
+Validated 315 skills and isolated library mappings
+Focused automated MARKUP checks passed; live native capture, agent and retention workflow still require interactive acceptance.
+usage: check_feature.py [-h] [--ready] manifest [manifest ...]
+check_feature.py: error: strict verification requires clean checkout
+
+No formal test_report entry added: exact tested source revision and full JUnit are not supplied.
+No readiness flags changed. Interactive acceptance, other platforms, full merged-tree Mac quick gate and strict feature readiness remain unverified.

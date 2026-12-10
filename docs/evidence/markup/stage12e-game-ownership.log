@@ -1,0 +1,22 @@
+MARKUP Stage 12E portable fixtures
+Source commit 84ec4945d40ae7c4bc978b46d65f6257d3510a99
+Linux x86_64; GCC 14.2.0
+Six exact Git blobs verified using git hash-object:
+0d7234559d7b4be234521f14014d492db62f8795 apps/studio-native/StudioMarkupCapture.h
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+878371d08cb6e998bfa2ddb3f95ba6b850787376 tests/markup/markup_studio_capture.cpp
+f29250d25b108b413639e870fe9be1d9d7d1fffe apps/studio-native/StudioSceneMarkupCapture.h
+407bae56e5f464a3eae70945557b8dff5ace1a83 apps/studio-native/StudioSceneDocument.h
+2f36fd8f68974f1ae78493414c5a20677a3565b6 tests/markup/markup_scene_capture.cpp
+Commands (each fixture in both ordinary and -DNDEBUG -O2):
+g++ -std=c++20 -Wall -Wextra -Werror -pthread [configuration flags] -I. tests/markup/markup_studio_capture.cpp -o check
+./check
+Studio MARKUP capture: 33 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -pthread [configuration flags] -I. tests/markup/markup_scene_capture.cpp -o check
+./check
+Scene MARKUP capture: 24 checks passed
+Repeated for optimized configuration:
+Studio MARKUP capture: 33 checks passed
+Scene MARKUP capture: 24 checks passed
+Stage 12D independently re-executed before modifying shared header: all five original blobs matched and both builds passed 24 checks.
+No integrated native build, CTest, catalog, strict evidence runner, actual GPU/clipboard/UI, Mac quick gate. No PASS claimed for those gates.

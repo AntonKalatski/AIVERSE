@@ -221,6 +221,10 @@ void main(){
     o_color=vec4(u_colorSize.rgb,v_particle.w*s.alpha);
 }
 )GLSL";
+// WebGL has no Metal backend; keep the source interface without its payload.
+#if defined(__EMSCRIPTEN__)
+inline const std::string kCrystalParticleMetal;
+#else
 inline const std::string kCrystalParticleMetal=std::string(R"MSL(
 #include <metal_stdlib>
 using namespace metal;
@@ -409,4 +413,5 @@ fragment CrystalOut fs_main(VOut in [[stage_in]],constant U0& u [[buffer(1)]]){
     CrystalOut o;o.color=float4(u.colorSize.rgb,in.particle.w*s.alpha);o.depth=s.depth;return o;
 }
 )MSL";
+#endif
 } // namespace aiverse::fx::gpu_render_shaders

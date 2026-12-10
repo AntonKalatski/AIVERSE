@@ -1,0 +1,5 @@
+# Windows GL enum compatibility — isolated main fix
+
+Base 466bbd7bf0fe588d9d35eb63d0cc07d2167d19e2. Issue #324 PR #349 CI 47792075012 fails Windows MinGW job 146536536392 and Windows MSVC job 146536536783 at GfxGL.cpp:213: GL_MAX_TEXTURE_IMAGE_UNITS undeclared. Linux GCC/Clang, Web/Chromium and Android succeeded. ARM64 failed the separately tracked SpectraFX #340 test (696/697 passed). PR #346 had the same Windows loader failure; its guarded enum definition and MSVC header contract already passed run 47805954177 at 4a9cbbc1.
+
+Extract only the standard fragment texture-unit enum value (0x8872) to the Windows GL loader block, with #ifndef so newer headers are respected. This does not change texture limits, capability selection, runtime GL behavior, or shader optimization. Add a dedicated MSVC and MinGW compile contract. Do not mix the unrelated GLSL compactor changes into this hotfix. Existing #346 contains an identical definition; reconcile normally when integrating. The exact standalone branch has not yet been compiled; require its CI before merge. No issue closure or main merge.

@@ -4,6 +4,8 @@
 // setup not complete), exact rollback through the LivePatch Session, replay of the recorded command stream
 // reproducing the post-edit hash, save/load round trip, and the real GameCore writers on a template game.
 #include "engine/livepatch/ObjectPatch.h"
+#include "apps/studio-native/StudioMarkupObjectTransaction.h"
+#include "engine/livepatch/StudioObjectAuthority.h"
 #include "engine/game/GameCore.h"
 #include "engine/data/JsonCompose.h"
 #include <cstdlib>
@@ -241,6 +243,70 @@ void toyTests() {
     check(session.stage(barrier, env3, payload, allow, adapter) == Result::PrepareFailed, "non-editable host refuses");
 }
 
+void studioObjectOwnerTests() {
+    using namespace aiverse::studio;
+    auto sim=toy();
+    for(int i=0;i<5;++i)sim->step();
+    const auto tick=sim->tick();
+    const auto before=StudioMarkupStateStamp{sim->checksum(),sim->executedCommands().size()};
+    const auto beforeCommands=sim->executedCommands();
+    const auto beforeScore=sim->world().get<Score>(Entity{1,0}).value;
+    StudioObjectAuthority authority;
+    check(authority.acquire(sim.get(),tick,true),"Studio local owner acquired");
+    ObjectPatchAdapter adapter({sim.get(),[&]{return authority.permits(sim.get(),sim->tick(),!sim->hasCommandSink());},{}});
+    const Scope scope{std::string(40,'a'),std::string(64,'b'),std::string(32,'c'),7};
+    const Barrier barrier{scope,tick,true,true,true};
+    const markup::FrameKey original{7,1,16,16},edited{7,2,16,16},restored{7,3,16,16};
+    StudioMarkupInspectorGate gate(original);
+    const Entity target{1,0};
+    check(gate.offer(target.packed(),1,false,true),"Studio marked entity");
+    const auto ref=std::to_string(target.packed());
+    const std::string payload=R"({"ops":[{"op":"set","component":"Score","field":"value","value":77}]})";
+    const StudioMarkupObjectTransaction::ReadState read=[&]{return std::optional(StudioMarkupStateStamp{sim->checksum(),sim->executedCommands().size()});};
+    StudioMarkupObjectTransaction tx;
+    check(tx.open(barrier,original)==Result::Ok,"Studio transaction opens");
+    check(tx.stage(barrier,original,gate,ref,payload,adapter,read)==Result::Ok,"real Object owner stages");
+    const std::string patchId(tx.patchId());
+    check(read()==before,"stage unchanged");
+    check(tx.preview(barrier,patchId,original,read)==Result::Ok,"real Object owner previews");
+    check(sim->world().get<Score>(target).value==Fixed::fromInt(77),"actual ECS field updated");
+    check(sim->executedCommands().size()==before.executedCommands+1,"one real logged command");
+    check(tx.accept(barrier,patchId,edited,read)==Result::WrongPhase,"no acceptance without image");
+    StudioMarkupObjectTransaction::PresentationReceipt previewReceipt;
+    check(tx.presentationVerified(barrier,edited,read,previewReceipt)==Result::Ok,"test presentation receipt");
+    check(tx.rollback(barrier,patchId,read)==Result::Ok,"real owner rolls back");
+    check(read()==before&&sim->executedCommands()==beforeCommands&&
+          sim->world().get<Score>(target).value==beforeScore,"real snapshot and command log restored");
+    check(!tx.resumeAllowed(),"await restored frame");
+    check(tx.verifiedReadback(barrier,previewReceipt,edited,read)==Result::StaleRevision,"late preview rejected");
+    StudioMarkupObjectTransaction::PresentationReceipt rollbackReceipt;
+    check(tx.presentationVerified(barrier,restored,read,rollbackReceipt)==Result::Ok&&
+          tx.verifiedReadback(barrier,rollbackReceipt,restored,read)==Result::Ok,"restored receipt");
+    check(tx.close(barrier)==Result::Ok&&authority.release(sim.get(),tick,tx.resumeAllowed()),"release after resolution");
+
+    // A second transaction retains the real command only after a newer
+    // presentation receipt. The peer replay must reproduce the accepted edit.
+    check(authority.acquire(sim.get(),tick,true),"reacquire local owner");
+    StudioMarkupInspectorGate afterRollback(restored);
+    check(afterRollback.offer(target.packed(),1,false,true),"restored marked entity");
+    const markup::FrameKey acceptedFrame{7,4,16,16};
+    check(tx.open(barrier,restored)==Result::Ok,"accepted transaction opens");
+    check(tx.stage(barrier,restored,afterRollback,ref,payload,adapter,read)==Result::Ok,"accepted transaction stages");
+    const std::string acceptedId(tx.patchId());
+    check(tx.preview(barrier,acceptedId,restored,read)==Result::Ok,"accepted transaction previews");
+    StudioMarkupObjectTransaction::PresentationReceipt acceptedReceipt;
+    check(tx.presentationVerified(barrier,acceptedFrame,read,acceptedReceipt)==Result::Ok&&
+          tx.verifiedReadback(barrier,acceptedReceipt,acceptedFrame,read)==Result::Ok,"accepted presentation receipt");
+    check(tx.accept(barrier,acceptedId,acceptedFrame,read)==Result::Ok,"real owner accepted");
+    check(tx.close(barrier)==Result::Ok&&authority.release(sim.get(),tick,tx.resumeAllowed()),"accepted owner released");
+    check(sim->executedCommands().size()==before.executedCommands+1,"accepted log retained");
+    auto peer=toy();
+    for(const auto& cmd:sim->executedCommands())if(cmd.type==kLiveEditCommand)peer->inject(cmd);
+    for(int i=0;i<6;++i)sim->step();
+    for(int i=0;i<11;++i)peer->step();
+    check(peer->checksum()==sim->checksum(),"accepted Studio edit replay parity");
+}
+
 void gameCoreTests() {
     const std::string base = std::string(AIVERSE_TEMPLATES_DIR) + "/mushrooms/";
     Json rules, map;
@@ -323,6 +389,7 @@ void gameCoreTests() {
 int main() {
     wireTests();
     toyTests();
+    studioObjectOwnerTests();
     gameCoreTests();
     if (failures) { std::cerr << failures << " object patch check(s) failed\n"; return 1; }
     std::cout << "livepatch_object: ok\n";

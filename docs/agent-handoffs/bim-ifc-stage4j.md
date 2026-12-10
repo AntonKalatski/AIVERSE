@@ -1,0 +1,15 @@
+# H15c.2j — native Simulation acceptance scenario
+
+Base c238d053d6b29b490e7400532086c8f55450dbb1; plan 5f709ce3193bb7dad35ecf1bc1c153d97f5f1f5f; implementation c1102073776bce253eb01d002cda5c00f1c3c052. Authored actual Simulation/World/PersistentEcsRegistry/Box3D fixture tests/physics/static_box_simulation.cpp and CTest static_box_simulation. Exercises one ordered physics tick, deferred entity destroy and flush, ray queries and slab hole, snapshot and binary load, invalid checksum rollback, missing asset recovery, duplicate install, default lockstep refusal, late command sink and unload. Static geometry only, not dynamic body snapshot serialization. StaticBoxSimulation.h requires singleAuthorityPhysics and no command sink, rejects duplicate host callback, and invalidates leases on late network admission failure. Host still owns downstream failure policy; not a whole-tick rollback. Hospital runtime not adopted.
+
+Local checkout attempt: git ls-remote failed DNS (Could not resolve host github.com). Actual isolated Linux rebuild from reconstructed exact source blobs, with GCC C++20 -Wall -Wextra -Werror -pedantic -DNDEBUG and Clang C++20 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined -fno-omit-frame-pointer. static_box_batch, static_box_bindings, static_box_persistence: all three executables ran on each compiler, three PASS groups each, 18/18 total. These are test-double checks, not native Box3D. Verified exact local Git blobs: StaticBoxBatch.h 4c2d07f96d0bf62f0f808679afdf80c8a20c4d46; StaticBoxBindings.h 1fabb30e99b7930e563c0c28492fa96f586d1f51; StaticBoxReference.h 122bee4a1140110413228c9e40ebfc4cf573c952; StaticBoxRestoreBarrier.h 7d7e9866a19c54e026ae1319278e67832175c7eb; static_box_batch.cpp 51d85637bd7927fc908eb8942c96147cdb9a3e3d; static_box_bindings.cpp 32bde5d7d5496a948d67ce23047fc45c5f174299; static_box_persistence.cpp 58e63a0f1d275ef5bab75b42cfddc0a05a95674f. Native Simulation/Registry/Scene/ECS tests NOT RUN locally. Added focused branch-only GitHub Actions workflow for all seven required tests; no green run claimed. Catalog generation/check, Studio/Mac/Metal, complete IFC slab inventory, actual host integration and merged-tree acceptance NOT RUN. Engine main unchanged, feature manifest remains not_run.
+
+Next: inspect actual CI result for the exact branch SHA and fix any native errors; run on complete checkout with AIVERSE_ENABLE_PHYSICS=ON and AIVERSE_BUILD_TESTS=ON:
+
+```sh
+cmake --build "$BUILD_ROOT" --target aiverse_static_box_batch_test aiverse_static_box_bindings_test aiverse_static_box_persistence_test aiverse_static_box_registry_test aiverse_static_box_scene_test aiverse_static_box_ecs_test aiverse_static_box_simulation_test
+ctest --test-dir "$BUILD_ROOT" -R '^static_box_(batch|bindings|persistence|registry|scene|ecs|simulation)$' --output-on-failure --no-tests=error
+python3 tools/skills/catalog.py check
+```
+
+Then complete IFC source inventory, asset catalog/persistence compatibility and native host adoption before enabling Hospital runtime. No release or clinical/structural safety claim.

@@ -2,6 +2,9 @@
 // Compact particle records are only conservative raster proxies.
 #pragma once
 namespace aiverse::spectra::volumetric_particles {
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* metal = "";
+#else
 inline constexpr const char* metal=R"MSL(
 #include <metal_stdlib>
 using namespace metal;
@@ -198,6 +201,7 @@ fragment half4 fs_main(VOut in [[stage_in]],constant U0& u [[buffer(1)]]
  return half4(float4(rgb,1.0f-trans));
 }
 )MSL";
+#endif
 inline constexpr const char* vertex=R"GLSL(
 layout(std140) uniform U0 {mat4 u_viewProj;vec4 u_fog;vec4 u_camPos;vec4 u_params;vec4 u_right;vec4 u_up;vec4 u_lightDir;vec4 u_lightColor;vec4 u_lightControl;mat4 u_invVP;vec4 u_depthControl;vec4 u_lodControl;vec4 u_sparseControl;vec4 u_liveTint;};
 layout(location=0) in vec3 a_pos;

@@ -5,6 +5,7 @@
 // planet of its own). Moons carry extra resources (moonResources). Starts are flattened, connected by graded
 // causeways when needed, and validated with the engine's own pathfinder on the generated map. Integer only.
 #include "GenInternal.h"
+#include "engine/spatial/BestFirstSearch.h"
 #include "engine/core/FixedMath.h"
 #include "engine/sim/Simulation.h"
 #include "engine/game/GameCore.h"
@@ -434,19 +435,20 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
             const int t = S.cellFromDir(W.starts[size_t(bad)].second);
             std::vector<int32_t> dist(static_cast<size_t>(cells), INT32_MAX), par(static_cast<size_t>(cells), -1);
             using It = std::pair<int32_t, int32_t>;
-            std::priority_queue<It, std::vector<It>, std::greater<It>> pq;
+            spatial::SearchFrontier<It> pq;   // SPATIUM best-first search (BestFirstSearch.h)
             dist[size_t(s0)] = 0; pq.push({0, s0});
-            while (!pq.empty()) {
-                auto [dd, i] = pq.top(); pq.pop();
-                if (dd != dist[size_t(i)]) continue;
-                if (i == t) break;
+            spatial::runBestFirstSearch(pq, [&](const It& e) {
+                if (e.first != dist[size_t(e.second)]) return spatial::SearchStep::Skip;
+                return e.second == t ? spatial::SearchStep::Stop : spatial::SearchStep::Expand;
+            }, [&](const It& e, auto&) {
+                const auto [dd, i] = e;
                 for (auto [dx, dy] : {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
                     const int n = S.neighbor(i, dx, dy);
                     if (n < 0) continue;
                     const int cost = W.walkable(M, n) ? 10 : M.pg.cell[size_t(n)] == '~' ? 50 : 70;
                     if (dd + cost < dist[size_t(n)]) { dist[size_t(n)] = dd + cost; par[size_t(n)] = i; pq.push({dist[size_t(n)], n}); }
                 }
-            }
+            });
             std::vector<int> path;
             for (int i = t; i >= 0; i = par[size_t(i)]) path.push_back(i);
             std::reverse(path.begin(), path.end());

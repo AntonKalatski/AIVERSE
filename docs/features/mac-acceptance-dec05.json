@@ -6,33 +6,43 @@
     "tools/renderbench/rt_subsurface_check.py",
     "docs/features/mac-acceptance-dec05.json",
     "docs/agent-handoffs/mac-acceptance-dec05-initial.md",
-    "docs/agents/feature-policy.json"
+    "docs/agents/feature-policy.json",
+    "engine/render/Renderer3D.cpp",
+    "engine/render/Renderer3D.h",
+    "engine/render/Renderer3DReflect.cpp",
+    "apps/renderbench/Bench.h",
+    "tests/render/reflection_probes_gpu.cpp",
+    "docs/agent-handoffs/mac-acceptance-dec05-round1.md",
+    "apps/renderbench/main.cpp",
+    "docs/agent-handoffs/mac-acceptance-dec05-round2.md"
   ],
   "traits": {
     "editable": false,
     "simulation": false,
     "visible": false,
-    "runtime": false
+    "runtime": true
   },
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "tools/renderbench/rt_subsurface_check.py: back-lit subsurface sheet over the RT energy layout of rt_reflections_scene.py, measured with rt_reflection_energy.measure against the G1 band (0.85..1.15). Written on Linux, scene generation checked locally; renderbench run on Metal pending (Mac job 65).",
+      "note": "Round 2 fixes (feature/mac-acceptance-r2-dec05): Renderer3D prepares the NEREID dual fresh-reflection pipeline (and the asynchronous Metal HDR variant) once a tagged water surface has been reflected, instead of at the first transition frame, which fell back on Metal (round 1: \"required dual frame fell back at 4\"); renderbench dual validation holds the last warm-up frame (<= 600) until that pipeline is warm and reports nereidDualWarmHoldFrames; reflection_probes_gpu reports and fails from its shutdown callback because the macOS run loop never returns to main (round 1 exited 0 without a verdict); rt_subsurface_check.py accepts a JSON field object. Syntax-checked here (clang -fsyntax-only on Renderer3D.cpp, Renderer3DReflect.cpp, reflection_probes_gpu.cpp); Metal run pending (job 67). Round 3 (feature/mac-acceptance-r3-dec06): renderbench collects retired renderer programs and targets at the frame boundary (apps/renderbench/main.cpp), like the client, Studio and editor hosts; job 67 showed every up-transition dual frame falling back while retired reflection pairs piled up.",
       "evidence": [
-        "tools/renderbench/rt_subsurface_check.py"
+        "docs/agent-handoffs/mac-acceptance-dec05-round1.md"
       ]
     },
     "architecture": {
       "status": "pass",
-      "note": "Reuses rt_reflections_scene.py (glb writer, energy layout) and rt_reflection_energy.py (measure) by import; does not change either file, so earlier RT evidence keeps its feature paths.",
+      "note": "Fixes stay in their owners: Renderer3D (NEREID dual reflection, no new pass or format), renderbench validation harness, the probe test. Presentation only, no ECS state.",
       "evidence": [
-        "tools/renderbench/rt_subsurface_check.py"
+        "docs/agent-handoffs/mac-acceptance-dec05-round1.md"
       ]
     },
     "native_api": {
-      "status": "not_applicable",
-      "note": "Test tooling only (a renderbench scene writer and capture measurer); no engine surface.",
-      "evidence": []
+      "status": "pass",
+      "note": "Renderer3D::nereidDualReflectionWarm() (read-only: the dual NEREID reflection pipeline is compiled for the current target format). Report field nereidDualWarmHoldFrames in renderbench rows.",
+      "evidence": [
+        "engine/render/Renderer3D.h"
+      ]
     },
     "skill": {
       "status": "not_applicable",
@@ -66,12 +76,12 @@
     },
     "performance": {
       "status": "not_run",
-      "note": "Mac Metal run pending (job 65-mac-acceptance-render).",
+      "note": "Round 2 Metal run pending (job 67-mac-acceptance-r2). Round 1 results: docs/agent-handoffs/mac-acceptance-dec05-round1.md.",
       "evidence": []
     },
     "platforms": {
       "status": "not_run",
-      "note": "Mac Metal run pending (job 65-mac-acceptance-render).",
+      "note": "Round 2 Metal run pending (job 67-mac-acceptance-r2). Round 1 results: docs/agent-handoffs/mac-acceptance-dec05-round1.md.",
       "evidence": []
     },
     "dependencies": {
@@ -83,7 +93,7 @@
     },
     "headless": {
       "status": "not_run",
-      "note": "Mac Metal run pending (job 65-mac-acceptance-render).",
+      "note": "Round 2 Metal run pending (job 67-mac-acceptance-r2). Round 1 results: docs/agent-handoffs/mac-acceptance-dec05-round1.md.",
       "evidence": []
     },
     "examples": {
@@ -93,14 +103,16 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "Mac Metal run pending (job 65-mac-acceptance-render).",
+      "note": "Round 2 Metal run pending (job 67-mac-acceptance-r2). Round 1 results: docs/agent-handoffs/mac-acceptance-dec05-round1.md.",
       "evidence": []
     },
     "handoff": {
       "status": "pass",
-      "note": "Stage handoff docs/agent-handoffs/mac-acceptance-dec05-initial.md.",
+      "note": "Stage handoffs.",
       "evidence": [
-        "docs/agent-handoffs/mac-acceptance-dec05-initial.md"
+        "docs/agent-handoffs/mac-acceptance-dec05-initial.md",
+        "docs/agent-handoffs/mac-acceptance-dec05-round1.md",
+        "docs/agent-handoffs/mac-acceptance-dec05-round2.md"
       ]
     },
     "documentation": {

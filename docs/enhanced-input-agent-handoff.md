@@ -984,6 +984,75 @@ de00861f91bae4579a1f2b698f798661877812fb updates docs/studio-html5-parity.md and
 
 b6e6f3b57a5f7151137574117e17a61a938c8eb9 adds docs/handoff/studio-html5/captures/mac-input-bounded-conflicts.png. The completed native rebuild is recorded in studio-input-conflicts-refresh.log on KINGSTON. The detached WKWebView queried 30 mappings over the native bridge and independently created 30 mappings via panel controls. Both checks verified 435 total conflicts with 256 returned/displayed rows. The visible table indicated truncation, and input/actions.json remained absent. Evidence: stats-mac-k2snfe2u/live.log. Continue remaining window acceptance and the integrated Mac quick gate.
 
+### Studio 2D panel InputFlow (studio-panel-input, Stage 1, 2026-12-05) — implemented, tests NOT RUN
+
+Goal: give Studio Web and package panels that draw 2D documents an InputFlow owner instead of raw DOM
+pointer handlers. Added `apps/studio-native/StudioPanelInput.h` (InputFlow context `PanelControls`, events
+select/dragStart/drag/dragEnd/dragCancel/pan/zoom/hover/rotate/delete/cancel, rebindable mapping IDs 101–104),
+`apps/studio-native/StudioPanelInputHost.h` (owners per WebView, panel and viewport; JSON and DOM codes;
+profile fan-out), host routes `studio.panelInput` and `studio.panelInput.get/set` in
+`apps/studio-native/StudioHost.cpp/.h`, `apps/studio-web/src/ui/panelInput.ts` (`createPanelInput`, transport
+only) with types in `apps/studio-web/src/types.ts`, CTest `studio_panel_input`
+(`apps/studio-native/tests/StudioPanelInputTests.cpp`). Checked: syntax-only C++ compile of the test and strict
+`tsc` of the transport. NOT RUN: CTest, Studio build, WKWebView use. Next: Mac job, then migrate the Hospital
+SDK plan editor onto it. Details: `docs/agent-handoffs/studio-panel-input-stage1.md`.
+## Stage 66 — voice commands as InputFlow controls (2026-12-05)
+
+Status: implemented (core, config, editor device lists); Studio Web transport and native recognizers not started.
+Branch `feature/inputflow-voice-dec05` from main b33b06f70. Owner request: voice must go through InputFlow (Hospital
+SDK voice write-offs), not a separate path.
+
+- API: `Device::Voice` appended to the enum (existing ordinals unchanged); `engine/platform/input/VoiceInput.h`
+  with `normalizeSpeech`, `speechNumber`, `VoiceCommand`, `VoiceGrammar::add/match/command/commands`, `VoiceMatch`,
+  `VoiceStatus`, `VoiceInput::heard/unavailable/canceled/last`; re-exported in `InputFlowCore.h`.
+- Invariants: a match is an `addDelta` pulse on `{Voice, id, localUser}` (cleared after update like the wheel);
+  partial, low-confidence, unmatched, unavailable and canceled results inject nothing; `canceled()`/`unavailable()`
+  call `cancelDevices({Voice}, user)` so a pending pulse cannot fire; no audio, no clock, no ECS access.
+- Config: `EnhancedInputConfig.h` device name `voice`, integer code 0..4095, deviceIndex 0..3, string codes refused.
+- Editor: `apps/editor/windows/InputWindow.cpp` device combo has Voice and its device index; Studio Web device list
+  (`apps/studio-native/StudioTools.h`) and `apps/studio-web/src/panels/ProjectToolPanels.tsx` index selector.
+- Changed files: engine/platform/input/VoiceInput.h, engine/platform/input/EnhancedInputCore.h,
+  engine/platform/input/InputFlowCore.h, engine/platform/EnhancedInputConfig.h, apps/editor/windows/InputWindow.cpp,
+  apps/studio-native/StudioTools.h, apps/studio-web/src/panels/ProjectToolPanels.tsx,
+  tests/libraries/inputflow_voice_tests.cpp, tests/libraries/CMakeLists.txt, docs/enhanced-input.md,
+  skills/ui/aiverse-input/SKILL.md, this file, docs/features/inputflow-voice.json, roadmap and feature policy.
+
+Checks (Linux container): `tests/libraries` standalone CMake, `ctest -R "library_enhanced|library_inputflow_voice"`
+5/5 PASS (existing enhanced input, adapter, config, RTS tests plus the new voice test); voice test also with Clang
+`-Werror -pedantic` and GCC ASan/UBSan PASS; Studio Web `tsc --noEmit` PASS; `-fsyntax-only` of InputWindow.cpp and
+StudioTools.h PASS. NOT RUN: root CMake build of `aiverse_editor`/`aiverse_studio` with the
+InputWindow and StudioTools changes, macOS, Windows, Android, HTML5.
+
+Next (Stage 67): Studio Web transport — `apps/studio-web/src/ui/panelInput.ts` `voice(text, confidence, final)`
+plus `studio.panelInput` voice samples routed to a per-panel `VoiceInput` in `apps/studio-native/StudioPanelInputHost.h`
+(requires `feature/hospital-engine-dec05` in main); then native recognizers (macOS `SFSpeechRecognizer` with
+microphone/speech permissions, Android `SpeechRecognizer`, iOS) feeding `VoiceInput`; push-to-talk action preset.
+
+## Stage 67 — Studio panel voice through the native recognizer (2026-12-05)
+
+Status: implemented, not built or run. Branch `feature/inputflow-voice-studio-dec05` = `feature/hospital-engine-dec05`
+(panel InputFlow) merged with `feature/inputflow-voice-dec05` (Stage 66); squash after both.
+
+- `apps/studio-native/StudioPanelInput.h`: `setVoiceCommands` (actions `Voice:<id>` bound to `Device::Voice` in context
+  `PanelVoice`, re-applied after keyboard profile changes), `heard(text)` → `voice` events with `name`, `amount`,
+  `slots`; `voiceUnavailable()`, `voiceCanceled()`. `Event` gained `name` and `slots`.
+- `apps/studio-native/StudioPanelInputHost.h`: `voice(sender, focused, params)` — `grammar`, `start` (focused panel,
+  one microphone owner, vocabulary from pattern literals, `editor::speech`), `poll`, `stop`, `cancel`; focus loss,
+  sender close and `cancelAll` cancel the session.
+- `apps/studio-native/StudioHost.cpp`: method `studio.panelInput.voice` (errors do not cancel pointer gestures).
+- `apps/studio-web/src/ui/panelInput.ts`: `PanelVoice`, `createPanelVoice`, types; `ui/index.ts` exports;
+  `types.ts` method, params, reply and the `voice` event kind. `windowGroups.ts`: duplicate `ai_graph` from the merge
+  removed.
+
+Checks: Studio Web `tsc --noEmit` PASS; `-fsyntax-only` of StudioPanelInputHost.h with GCC and Clang `-Wall -Wextra`
+clean. NOT RUN: `studio_panel_input` CTest (add a voice case), `aiverse_studio` build, macOS microphone/speech
+permission flow, live recognition.
+
+Next: CTest voice cases in apps/studio-native/tests/StudioPanelInputTests.cpp (grammar, heard → voice event,
+cancel/unavailable, profile re-apply keeps voice); Mac job; Hospital SDK switches «Склад и очередь» voice to
+`createPanelVoice`.
+
+
 ### Haptic preference in the InputFlow profile (feature/haptics-dec05)
 
 cab1353acb adds an optional `haptics` object to the user profile (`Profile::haptics`,
@@ -993,3 +1062,72 @@ cab1353acb adds an optional `haptics` object to the user profile (`Profile::hapt
 Vibration / Gamepad / Phone / strength. Profile round trip, keep-on-reset and invalid-value rejection are in
 `tests/libraries/enhanced_input_config_tests.cpp`: syntax-checked with -Werror -pedantic (gcc, clang), NOT RUN
 until the Mac job. Full stage record: docs/agent-handoffs/haptic-feedback-stage1.md.
+
+### Studio 2D panel InputFlow (studio-panel-input, Stage 1, 2026-12-05) — implemented, tests NOT RUN
+
+Goal: give Studio Web and package panels that draw 2D documents an InputFlow owner instead of raw DOM
+pointer handlers. Added `apps/studio-native/StudioPanelInput.h` (InputFlow context `PanelControls`, events
+select/dragStart/drag/dragEnd/dragCancel/pan/zoom/hover/rotate/delete/cancel, rebindable mapping IDs 101–104),
+`apps/studio-native/StudioPanelInputHost.h` (owners per WebView, panel and viewport; JSON and DOM codes;
+profile fan-out), host routes `studio.panelInput` and `studio.panelInput.get/set` in
+`apps/studio-native/StudioHost.cpp/.h`, `apps/studio-web/src/ui/panelInput.ts` (`createPanelInput`, transport
+only) with types in `apps/studio-web/src/types.ts`, CTest `studio_panel_input`
+(`apps/studio-native/tests/StudioPanelInputTests.cpp`). Checked: syntax-only C++ compile of the test and strict
+`tsc` of the transport. NOT RUN: CTest, Studio build, WKWebView use. Next: Mac job, then migrate the Hospital
+SDK plan editor onto it. Details: `docs/agent-handoffs/studio-panel-input-stage1.md`.
+## Stage 66 — voice commands as InputFlow controls (2026-12-05)
+
+Status: implemented (core, config, editor device lists); Studio Web transport and native recognizers not started.
+Branch `feature/inputflow-voice-dec05` from main b33b06f70. Owner request: voice must go through InputFlow (Hospital
+SDK voice write-offs), not a separate path.
+
+- API: `Device::Voice` appended to the enum (existing ordinals unchanged); `engine/platform/input/VoiceInput.h`
+  with `normalizeSpeech`, `speechNumber`, `VoiceCommand`, `VoiceGrammar::add/match/command/commands`, `VoiceMatch`,
+  `VoiceStatus`, `VoiceInput::heard/unavailable/canceled/last`; re-exported in `InputFlowCore.h`.
+- Invariants: a match is an `addDelta` pulse on `{Voice, id, localUser}` (cleared after update like the wheel);
+  partial, low-confidence, unmatched, unavailable and canceled results inject nothing; `canceled()`/`unavailable()`
+  call `cancelDevices({Voice}, user)` so a pending pulse cannot fire; no audio, no clock, no ECS access.
+- Config: `EnhancedInputConfig.h` device name `voice`, integer code 0..4095, deviceIndex 0..3, string codes refused.
+- Editor: `apps/editor/windows/InputWindow.cpp` device combo has Voice and its device index; Studio Web device list
+  (`apps/studio-native/StudioTools.h`) and `apps/studio-web/src/panels/ProjectToolPanels.tsx` index selector.
+- Changed files: engine/platform/input/VoiceInput.h, engine/platform/input/EnhancedInputCore.h,
+  engine/platform/input/InputFlowCore.h, engine/platform/EnhancedInputConfig.h, apps/editor/windows/InputWindow.cpp,
+  apps/studio-native/StudioTools.h, apps/studio-web/src/panels/ProjectToolPanels.tsx,
+  tests/libraries/inputflow_voice_tests.cpp, tests/libraries/CMakeLists.txt, docs/enhanced-input.md,
+  skills/ui/aiverse-input/SKILL.md, this file, docs/features/inputflow-voice.json, roadmap and feature policy.
+
+Checks (Linux container): `tests/libraries` standalone CMake, `ctest -R "library_enhanced|library_inputflow_voice"`
+5/5 PASS (existing enhanced input, adapter, config, RTS tests plus the new voice test); voice test also with Clang
+`-Werror -pedantic` and GCC ASan/UBSan PASS; Studio Web `tsc --noEmit` PASS; `-fsyntax-only` of InputWindow.cpp and
+StudioTools.h PASS. NOT RUN: root CMake build of `aiverse_editor`/`aiverse_studio` with the
+InputWindow and StudioTools changes, macOS, Windows, Android, HTML5.
+
+Next (Stage 67): Studio Web transport — `apps/studio-web/src/ui/panelInput.ts` `voice(text, confidence, final)`
+plus `studio.panelInput` voice samples routed to a per-panel `VoiceInput` in `apps/studio-native/StudioPanelInputHost.h`
+(requires `feature/hospital-engine-dec05` in main); then native recognizers (macOS `SFSpeechRecognizer` with
+microphone/speech permissions, Android `SpeechRecognizer`, iOS) feeding `VoiceInput`; push-to-talk action preset.
+
+## Stage 67 — Studio panel voice through the native recognizer (2026-12-05)
+
+Status: implemented, not built or run. Branch `feature/inputflow-voice-studio-dec05` = `feature/hospital-engine-dec05`
+(panel InputFlow) merged with `feature/inputflow-voice-dec05` (Stage 66); squash after both.
+
+- `apps/studio-native/StudioPanelInput.h`: `setVoiceCommands` (actions `Voice:<id>` bound to `Device::Voice` in context
+  `PanelVoice`, re-applied after keyboard profile changes), `heard(text)` → `voice` events with `name`, `amount`,
+  `slots`; `voiceUnavailable()`, `voiceCanceled()`. `Event` gained `name` and `slots`.
+- `apps/studio-native/StudioPanelInputHost.h`: `voice(sender, focused, params)` — `grammar`, `start` (focused panel,
+  one microphone owner, vocabulary from pattern literals, `editor::speech`), `poll`, `stop`, `cancel`; focus loss,
+  sender close and `cancelAll` cancel the session.
+- `apps/studio-native/StudioHost.cpp`: method `studio.panelInput.voice` (errors do not cancel pointer gestures).
+- `apps/studio-web/src/ui/panelInput.ts`: `PanelVoice`, `createPanelVoice`, types; `ui/index.ts` exports;
+  `types.ts` method, params, reply and the `voice` event kind. `windowGroups.ts`: duplicate `ai_graph` from the merge
+  removed.
+
+Checks: Studio Web `tsc --noEmit` PASS; `-fsyntax-only` of StudioPanelInputHost.h with GCC and Clang `-Wall -Wextra`
+clean. NOT RUN: `studio_panel_input` CTest (add a voice case), `aiverse_studio` build, macOS microphone/speech
+permission flow, live recognition.
+
+Next: CTest voice cases in apps/studio-native/tests/StudioPanelInputTests.cpp (grammar, heard → voice event,
+cancel/unavailable, profile re-apply keeps voice); Mac job; Hospital SDK switches «Склад и очередь» voice to
+`createPanelVoice`.
+

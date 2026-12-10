@@ -1,0 +1,13 @@
+MARKUP Stage 11A portable UI bounds fixture
+Source snapshot: 1ebee3f467173462e98bb6cfe3535d7573bb0b62
+Linux x86_64; c++ (Debian 14.2.0-19) 14.2.0
+Git blob SHA-1 verified from exact retrieved headers:
+engine/markup/MarkupSession.h e5141f9790b324ba9d8bf0a873c7f01b7107b8da MATCH
+engine/markup/MarkupUiCoverage.h c00205c2f9a7d5fb7fa0d6f0dcd2a3605c921a93 MATCH
+Locally authored test ui_coverage_probe.cpp Git blob 6382b991f10ec15af98bbe1d088bdac7e6bf2660; later verified identical at tests/markup/markup_ui_coverage.cpp in GitHub.
+Command: c++ -std=c++20 -Wall -Wextra -Werror -I. ui_coverage_probe.cpp -o ui_coverage_probe && ./ui_coverage_probe
+MARKUP UI coverage: 15 checks passed
+Command: c++ -DNDEBUG -O2 -std=c++20 -Wall -Wextra -Werror -I. ui_coverage_probe.cpp -o ui_coverage_probe_release && ./ui_coverage_probe_release
+MARKUP UI coverage: 15 checks passed
+RESULT: 0
+Standalone portable fixture only. CMake configuration, integrated RmlUi/client build, GPU/device captures, strict feature gate and Mac merged-tree quick suite were not run.

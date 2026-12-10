@@ -24,6 +24,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroShaderSource(
         "        TerrainMacroSlot mp=u_macroSlots[int(slot)];\n"
         "        s.base=macroRefineAlbedo(s.base,p,dx,dy,mp.metric,mp.detail,mp.keys,u_appearanceOrigins[4u*slot],u_appearanceOrigins[4u*slot+1u],u_appearanceOrigins[4u*slot+2u],u_appearanceOrigins[4u*slot+3u]);\n"
         "        if(farWeight<=0.0)return s;");
+#if !defined(__EMSCRIPTEN__)
     std::string m=macro::kAppearanceMsl;
     m+="\nstruct TerrainMacroU { MacroAppearanceU slots[32]; float4 chartOffset; uint4 appearanceOrigins[128]; };\n";
     const std::string mslMarker="static TerrainControlSurface clipmapMaterial(";
@@ -38,6 +39,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapMacroShaderSource(
         "        MacroAppearanceU mp=macroTerrain.slots[slot];\n"
         "        s.base=macroRefineAlbedo(s.base,p,dx,dy,mp.metric,mp.detail,mp.keys,macroTerrain.appearanceOrigins[4u*slot],macroTerrain.appearanceOrigins[4u*slot+1u],macroTerrain.appearanceOrigins[4u*slot+2u],macroTerrain.appearanceOrigins[4u*slot+3u]);\n"
         "        if(farWeight<=0.0)return s;");
+#endif
     return s;
 }
 } // namespace aiverse::render::shaders

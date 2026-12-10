@@ -1,0 +1,20 @@
+{
+  "sha": "ea35fa0a5dcf6ad8bb9ebeb5b9286a08d9bebc58",
+  "argv": [
+    "c++",
+    "-std=c++20",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-pthread",
+    "-I.",
+    "tests/markup/markup_scene_capture.cpp",
+    "-o",
+    "capture_debug",
+    "&&",
+    "./capture_debug"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/markup/stage12c-scene-capture.log",
+  "sha256": "179d117e2e0bd4bf2dd70d5f3f9d3a800003cf4fce3e800818f7d397b536cad3"
+}

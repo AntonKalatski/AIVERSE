@@ -1,0 +1,14 @@
+MARKUP Stage 12H-B2-C3 — actual isolated frame delivery policy verification
+Source commit 7634ad01bb907d9eae2a7452400422b0aa5cc016
+Linux x86_64; g++ (Debian 14.2.0-19) 14.2.0.
+Reconstructed exact source blobs, verified via git hash-object:
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+ea338aeebee934129ea7b46b3b26943a61911393 apps/studio-native/StudioMarkupFrameDelivery.h
+faf46f0af9f93e5c26ebc0b876e16941fdca41f5 tests/markup/markup_frame_delivery.cpp
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_frame_delivery.cpp -o check-debug
+./check-debug
+MARKUP frame delivery: 16 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_frame_delivery.cpp -o check-opt
+./check-opt
+MARKUP frame delivery: 16 checks passed
+Full checkout unavailable; host resolver returned no GitHub DNS result. Native Studio/HTML, integrated simulation owner, CTest, GPU/Metal, catalog and strict feature gate NOT RUN.

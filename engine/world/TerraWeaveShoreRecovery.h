@@ -5,6 +5,7 @@
 #pragma once
 #include "engine/world/TerraWeaveGrassCover.h"
 #include "engine/core/Archive.h"
+#include "engine/spatial/SortedCellGrid.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -275,6 +276,7 @@ public:
         validateShoreRecoveryResource(recovery);
         if(grass.size()>GrassCoverRegistry::kMaxPatches)
             throw std::length_error("TerraWeave cover index patch budget");
+        std::vector<lib::algorithms::BvhEntry<2,uint32_t>> rows;
         std::map<uint64_t,ShoreRecoveryPatchState> recover;
         for(const auto& state:recovery.patches)
             recover.emplace(state.key,state);
@@ -288,33 +290,25 @@ public:
             if(!shield)continue;
             const size_t index=patches_.size();
             patches_.push_back({patch.bounds,shield});
-            constexpr int64_t spacing=GrassCoverRegistry::kBucketCm;
-            const int64_t x0=detail::floorDiv(patch.bounds.minX,spacing);
-            const int64_t x1=detail::floorDiv(patch.bounds.maxX-1,spacing);
-            const int64_t z0=detail::floorDiv(patch.bounds.minZ,spacing);
-            const int64_t z1=detail::floorDiv(patch.bounds.maxZ-1,spacing);
-            for(int64_t x=x0;x<=x1;++x)
-                for(int64_t z=z0;z<=z1;++z)
-                    buckets_[{x,z}].push_back(index);
+            // Half-open patch bounds stored inclusive [min, max-1].
+            rows.push_back({uint32_t(index),
+                {{patch.bounds.minX,patch.bounds.minZ},
+                 {patch.bounds.maxX-1,patch.bounds.maxZ-1}}});
         }
+        grid_.build(rows,GrassCoverRegistry::kBucketCm,64);
     }
     uint32_t shieldAt(int64_t x,int64_t z)const {
-        constexpr int64_t spacing=GrassCoverRegistry::kBucketCm;
-        const auto it=buckets_.find({
-            detail::floorDiv(x,spacing),detail::floorDiv(z,spacing)});
-        if(it==buckets_.end())return 0;
+        // Maximum shield of the patches containing (x,z); order-independent.
         uint32_t coverage=0;
-        for(const size_t index:it->second){
-            const auto& p=patches_[index];
-            if(p.bounds.contains(x,z))
-                coverage=std::max(coverage,p.shieldPermille);
-        }
+        grid_.visitPoint({x,z},[&](uint32_t index){
+            coverage=std::max(coverage,patches_[index].shieldPermille);
+        });
         return coverage;
     }
 private:
     struct Entry {RectCm bounds{};uint32_t shieldPermille=0;};
     std::vector<Entry> patches_;
-    std::map<std::pair<int64_t,int64_t>,std::vector<size_t>> buckets_;
+    lib::algorithms::SortedCellGrid<2,uint32_t> grid_;
 };
 
 } // namespace aiverse::terraweave

@@ -3,6 +3,7 @@
 #pragma once
 #include "SparseMorph.h"
 #include "engine/render/Math3D.h"
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -154,44 +155,50 @@ public:
             node.lo=min3(node.lo,p);
             node.hi=max3(node.hi,p);
         };
-        std::function<std::uint32_t(std::uint32_t,std::uint32_t)> build=
-            [&](std::uint32_t begin,std::uint32_t count)->std::uint32_t {
-            const float inf=std::numeric_limits<float>::max();
-            Node node;
-            node.lo={inf,inf,inf};
-            node.hi={-inf,-inf,-inf};
-            for(std::uint32_t i=begin;i<begin+count;++i)
-                for(int corner=0;corner<3;++corner)
-                    expand(node,triangle(order[i],corner));
-            const auto id=std::uint32_t(nodes.size());
-            nodes.push_back(node);
-            if(count<=8) {
-                nodes[id].begin=begin;
-                nodes[id].count=count;
-                return id;
-            }
-            const auto extent=node.hi-node.lo;
-            const int axis=(extent.x>=extent.y&&extent.x>=extent.z)?0:
-                           (extent.y>=extent.z)?1:2;
-            const auto mid=begin+count/2;
-            std::nth_element(order.begin()+begin,order.begin()+mid,
-                order.begin()+begin+count,[&](auto lhs,auto rhs) {
-                    const auto a=(triangle(lhs,0)+triangle(lhs,1)+triangle(lhs,2))*(1.0f/3.0f);
-                    const auto b=(triangle(rhs,0)+triangle(rhs,1)+triangle(rhs,2))*(1.0f/3.0f);
-                    const float av=component(a,axis),bv=component(b,axis);
-                    return av==bv?lhs<rhs:av<bv;
+        // SPATIUM median-split hierarchy: <=8 triangles per leaf, longest-axis
+        // centroid split (nth_element, ties by triangle index).
+        const auto buildHierarchy=[&] {
+            spatial::buildMedianSplitHierarchy(std::span<std::uint32_t>(order),
+                spatial::MedianPartition::NthElement,
+                [&](std::uint32_t begin,std::uint32_t count,std::uint32_t) {
+                    const float inf=std::numeric_limits<float>::max();
+                    Node node;
+                    node.lo={inf,inf,inf};
+                    node.hi={-inf,-inf,-inf};
+                    for(std::uint32_t i=begin;i<begin+count;++i)
+                        for(int corner=0;corner<3;++corner)
+                            expand(node,triangle(order[i],corner));
+                    const auto id=std::uint32_t(nodes.size());
+                    nodes.push_back(node);
+                    return id;
+                },
+                [&](std::uint32_t id,std::uint32_t begin,std::uint32_t count) {
+                    if(count>8)return false;
+                    nodes[id].begin=begin;
+                    nodes[id].count=count;
+                    return true;
+                },
+                [&](std::uint32_t id,std::uint32_t,std::uint32_t) {
+                    const auto extent=nodes[id].hi-nodes[id].lo;
+                    const int axis=(extent.x>=extent.y&&extent.x>=extent.z)?0:
+                                   (extent.y>=extent.z)?1:2;
+                    return [&triangle,&component,axis](std::uint32_t lhs,std::uint32_t rhs) {
+                        const auto a=(triangle(lhs,0)+triangle(lhs,1)+triangle(lhs,2))*(1.0f/3.0f);
+                        const auto b=(triangle(rhs,0)+triangle(rhs,1)+triangle(rhs,2))*(1.0f/3.0f);
+                        const float av=component(a,axis),bv=component(b,axis);
+                        return av==bv?lhs<rhs:av<bv;
+                    };
+                },
+                [&](std::uint32_t id,std::uint32_t left,std::uint32_t right) {
+                    nodes[id].left=left;nodes[id].right=right;
                 });
-            const auto left=build(begin,count/2);
-            const auto right=build(mid,count-count/2);
-            nodes[id].left=left;nodes[id].right=right;
-            return id;
         };
         for(std::uint32_t i=0;i<triangleCount;++i) {
             const auto a=triangle(i,0),b=triangle(i,1),c=triangle(i,2);
             if(length(cross(b-a,c-a))<1.e-8f)
                 throw std::invalid_argument("VIVID LOD BVH: degenerate source triangle");
         }
-        build(0,triangleCount);
+        buildHierarchy();
         const auto allowed=maxDistance*maxDistance;
         std::vector<LodSurfaceSample> output;
         output.reserve(lod.size());

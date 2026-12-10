@@ -70,6 +70,9 @@ void main() {
 
 inline constexpr const char* kGeometryClipmapDepthFS="void main() {}\n";
 
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kGeometryClipmapMSL="";
+#else
 inline constexpr const char* kGeometryClipmapMSL=R"MSL(
 #include <metal_stdlib>
 using namespace metal;
@@ -127,6 +130,7 @@ fragment float4 fs_main(VOut in [[stage_in]],constant U0& u [[buffer(1)]]) {
 }
 #endif
 )MSL";
+#endif
 
 // Transition blocks use the same diagnostic fragment shader and depth
 // convention as the regular lattice. Integer reconstruction preserves
@@ -151,6 +155,9 @@ void main() {
 }
 )GLSL";
 
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kGeometryClipmapTransitionMSL="";
+#else
 inline constexpr const char* kGeometryClipmapTransitionMSL=R"MSL(
 #include <metal_stdlib>
 using namespace metal;
@@ -181,5 +188,6 @@ fragment float4 fs_main(VOut in [[stage_in]],constant U0& u [[buffer(1)]]) {
 }
 #endif
 )MSL";
+#endif
 
 } // namespace aiverse::render::shaders

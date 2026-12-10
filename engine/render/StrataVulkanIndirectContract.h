@@ -40,6 +40,14 @@ bool prepareVulkanIndirectContract(
     VulkanIndirectContract& out,GpuPassConfig& guardedView,
     std::string* error=nullptr);
 
+// Shared rigid pooled preflight for Metal command-byte diagnostics only.
+// The historical contract struct is reused for its source/material/offset
+// fields; this function grants neither Vulkan nor Metal draw authority.
+bool prepareMetalIcbProbeContract(gfx::Device& device,const Model& source,
+    const ModelAsset& staged,const GpuMetadataScene::IndexBinding& binding,
+    const GpuPassConfig& view,VulkanIndirectContract& out,
+    GpuPassConfig& guardedView,std::string* error=nullptr);
+
 // Call after GpuClusterCulling::dispatch, before ever considering
 // Renderer3D indexed indirect submission. Verifies source identity,
 // frame serial and RHI handles; it CANNOT prove shader GPU execution.

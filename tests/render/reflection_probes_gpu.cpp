@@ -9,6 +9,7 @@
 #include "engine/render/Model.h"
 #include "engine/render/CameraRig.h"
 #include "engine/platform/Platform.h"
+#include "tests/AlwaysCheck.h"
 #include <cstdio>
 #include <fstream>
 #include <memory>
@@ -129,8 +130,12 @@ int aiverseMain(int argc, char** argv) {
     cb.shutdown = [&] {
         for (Mesh* m : {&ceiling, &wall}) { device->destroyBuffer(m->vb); device->destroyBuffer(m->ib); }
         renderer.shutdown();
+        // Some native hosts (macOS) terminate their run loop without returning to main: report and
+        // fail here, or a failed check would still exit 0 there.
+        std::printf("reflection_probes gpu (%s): %s\n", backend.c_str(), failed || !finished ? "FAILED" : "ok");
+        std::fflush(stdout);
+        AIVERSE_TEST_CHECK(!failed && finished);
     };
     platform::run(cfg, cb);
-    std::printf("reflection_probes gpu (%s): %s\n", backend.c_str(), failed || !finished ? "FAILED" : "ok");
     return failed || !finished ? 1 : 0;
 }

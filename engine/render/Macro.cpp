@@ -1,4 +1,5 @@
 #include "Macro.h"
+#include "engine/spatial/QuadtreeLod.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -150,34 +151,34 @@ bool planView(const Patch& p, const ViewConfig& v, ViewPlan& out, std::string* e
     plan.regions.reserve(std::min(v.maxRegions,256u));
     std::vector<Node> pending;
     pending.reserve(48); // depth <= 15, at most 3 deferred siblings per level
-    pending.push_back({0,0,p.sideCells});
     const auto emit=[&](Node n, Representation mode) {
         const Region r{n.u,n.v,n.side,mode};
         plan.regions.push_back(r);
         if(mode==Representation::Aggregate) plan.aggregateGrains+=r.grainCount();
         else plan.explicitGrains+=r.grainCount();
     };
-    while (!pending.empty()) {
-        const Node n=pending.back();
-        pending.pop_back();
+    // SPATIUM owns the depth-first walk (LIFO, children pushed in array
+    // order); MACRO keeps its bounds, representation choice and budgets.
+    const Node root{0,0,p.sideCells};
+    spatial::refineQuadtreeDepthFirst<Node>(std::span<const Node>(&root,1),
+        [&](const Node& n,std::size_t queued,std::array<Node,4>& children) {
         ++plan.visitedNodes;
         const uint64_t count=uint64_t(n.side)*n.side;
         const Bounds b=bounds(p,v,n);
-        if (outside(v,b)) { plan.culledGrains+=count; continue; }
+        if (outside(v,b)) { plan.culledGrains+=count; return spatial::QuadRefine::Cull; }
         const auto nearMode=choose(v,pixels(v,grainMaximumTransverseMetres(p.profile),b.depth-b.radius));
         const auto farMode=choose(v,pixels(v,grainMaximumTransverseMetres(p.profile),b.depth+b.radius));
-        if (nearMode==Representation::Aggregate) { emit(n,nearMode); continue; }
+        if (nearMode==Representation::Aggregate) { emit(n,nearMode); return spatial::QuadRefine::Select; }
         const uint64_t remaining=v.maxExplicitGrains-plan.explicitGrains;
         const bool fits=count<=remaining;
-        if(fits && (nearMode==farMode || n.side==1)) { emit(n,nearMode); continue; }
+        if(fits && (nearMode==farMode || n.side==1)) { emit(n,nearMode); return spatial::QuadRefine::Select; }
         // Every queued node needs at least one future visit and region slot.
         // Never subdivide if it would jeopardize coverage or bounded work.
         if (n.side>1 && remaining>0 &&
-            uint64_t(plan.visitedNodes)+pending.size()+4<=v.maxVisitedNodes &&
-            uint64_t(plan.regions.size())+pending.size()+4<=v.maxRegions) {
+            uint64_t(plan.visitedNodes)+queued+4<=v.maxVisitedNodes &&
+            uint64_t(plan.regions.size())+queued+4<=v.maxRegions) {
             const uint32_t h=n.side/2;
-            std::array<Node,4> children{{{n.u,n.v,h},{n.u+h,n.v,h},
-                                       {n.u,n.v+h,h},{n.u+h,n.v+h,h}}};
+            children={{{n.u,n.v,h},{n.u+h,n.v,h},{n.u,n.v+h,h},{n.u+h,n.v+h,h}}};
             // Far-to-near push, so nearest is popped first. Stable tie-break.
             std::sort(children.begin(),children.end(),[&](Node a,Node c) {
                 const double da=bounds(p,v,a).depth, dc=bounds(p,v,c).depth;
@@ -185,14 +186,14 @@ bool planView(const Patch& p, const ViewConfig& v, ViewPlan& out, std::string* e
                 if(a.v!=c.v) return a.v>c.v;
                 return a.u>c.u;
             });
-            for(auto child:children) pending.push_back(child);
-        } else {
-            // If a mixed-LOD node still fits the grain budget, the
-            // conservative higher detail is safe; otherwise retain base.
-            plan.budgetLimited=true;
-            emit(n,fits?nearMode:Representation::Aggregate);
+            return spatial::QuadRefine::Split;
         }
-    }
+        // If a mixed-LOD node still fits the grain budget, the
+        // conservative higher detail is safe; otherwise retain base.
+        plan.budgetLimited=true;
+        emit(n,fits?nearMode:Representation::Aggregate);
+        return spatial::QuadRefine::Select;
+    },pending);
     out=std::move(plan);
     if(error) error->clear();
     return true;

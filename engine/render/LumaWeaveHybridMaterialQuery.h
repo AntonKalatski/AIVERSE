@@ -5,6 +5,10 @@
 #include "RtTraversalShaders.h"
 #include "RtHitShading.h"
 namespace aiverse::render::hybrid {
+#if defined(__EMSCRIPTEN__)
+inline std::string hybridMaterialQueryGLSL(uint32_t){return {};}
+inline std::string hybridMaterialQueryMetal(uint32_t){return {};}
+#else
 inline std::string hybridMaterialQueryGLSL(uint32_t capacity){
  std::string s="#extension GL_EXT_nonuniform_qualifier : require\n#extension GL_EXT_buffer_reference : require\n#extension GL_EXT_buffer_reference_uvec2 : require\n";
  s+="layout(set=1,binding=0) uniform sampler2D aiverseTextureTable["+std::to_string(capacity)+"];\n";
@@ -54,12 +58,18 @@ kernel void materialQuery(const device RtMaterial* materials [[buffer(0)]],const
 }
 )S";return s;
 }
+#endif
+
 struct alignas(16) HybridMaterialQueryParams{float glass[4],ao[4];uint32_t counts[4];};
 inline gfx::ComputeHandle createHybridMaterialQuery(gfx::Device& dev,uint32_t capacity){
+#if defined(__EMSCRIPTEN__)
+ (void)dev;(void)capacity;return {};
+#else
  if(!dev.gpuHealthy()||!dev.supportsCompute()||!dev.info().rayTracing||!capacity)return {};
  auto caps=dev.textureTableCaps();if(!caps.supported||capacity>caps.maxTextures)return {};
  auto g=hybridMaterialQueryGLSL(capacity),m=hybridMaterialQueryMetal(capacity);
  gfx::ComputeDesc d{};d.glsl=g.c_str();d.msl=m.c_str();d.label="Hybrid material query";d.vulkanLayout=gfx::VulkanComputeLayout::TextureResourcesRayQuery;d.textureTableCapacity=capacity;d.localSizeX=64;d.localSizeY=1;return dev.createCompute(d);
+#endif
 }
 inline bool dispatchHybridMaterialQuery(gfx::Device& dev,gfx::ComputeHandle p,const RtFrameResources& scene,HybridLightingBuffer rays,HybridLightingBuffer hits,uint32_t count,uint64_t budget){
  if(!p.valid()||!scene.available||!scene.tlas.valid()||!scene.textures.valid()||!scene.materials.valid()||!scene.instances.valid()||!scene.instanceRecords||!scene.materialRecords||scene.instanceRecords>16777216u||scene.materialRecords>16777216u||!count||count>budget||!rays.handle.valid()||!hits.handle.valid()||rays.handle.id==hits.handle.id||count>rays.bytes/32||count>hits.bytes/32||hits.handle.id==scene.materials.id||hits.handle.id==scene.instances.id)return false;

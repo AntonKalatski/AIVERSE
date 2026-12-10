@@ -1,0 +1,18 @@
+MARKUP Stage 12G — isolated portable fixture
+Source commit 401ebf9df962f176aaa18b3d93b8db92829b16fa
+Linux x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+Four reconstructed source files compared against GitHub blob SHA by git hash-object:
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+821dfb72a12668e0c9a39ae05780b26983aa2cbf apps/studio-native/StudioMarkupInspectorGate.h
+0d7234559d7b4be234521f14014d492db62f8795 apps/studio-native/StudioMarkupCapture.h
+45b72ccfe39255347a28c431885518a92b71d0cc tests/markup/markup_studio_capture.cpp
+
+g++ -std=c++20 -Wall -Wextra -Werror -pthread -I. tests/markup/markup_studio_capture.cpp -o check
+./check
+Studio MARKUP capture: 48 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -pthread -DNDEBUG -O2 -I. tests/markup/markup_studio_capture.cpp -o check
+./check
+Studio MARKUP capture: 48 checks passed
+
+Isolated fixture only, no full checkout. Integrated native GameClient/Studio, full TypeScript/Vite, CTest, actual RmlUi/GPU capture, inspector UI interaction, catalog, strict feature/evidence runner, Mac merged-tree gate NOT RUN.

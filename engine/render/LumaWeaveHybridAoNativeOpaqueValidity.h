@@ -28,14 +28,21 @@ inline HybridAoNativeValidityLayout hybridAoNativeValidityLayout(uint32_t count)
  return r;
 }
 struct HybridAoNativeValidityBuffers {HybridLightingBuffer a{},b{},global{};};
+#if defined(__EMSCRIPTEN__)
+inline constexpr char hybridAoNativeValidityReduceBody[] = "";
+#else
 inline constexpr char hybridAoNativeValidityReduceBody[]=R"S(
  if(i>=counts.y)return;
  uint first=i*128u,end=first+min(128u,counts.x-first),ok=1u;
  for(uint j=first;j<end;++j)if(inputWords[j]!=1u)ok=0u;
  outputWords[i]=ok;
 )S";
+#endif
 static_assert(kHybridAoNativeValidityFanIn==128);
 inline std::string hybridAoNativeValidityGLSL(){
+#if defined(__EMSCRIPTEN__)
+ return {};
+#else
  return std::string(R"S(#version 450
 layout(local_size_x=64) in;
 layout(std430,binding=0) readonly buffer A{uint inputWords[];};
@@ -43,15 +50,23 @@ layout(std430,binding=1) writeonly buffer B{uint outputWords[];};
 layout(std140,binding=8) uniform Params{uvec4 counts;};
 void main(){uint i=gl_GlobalInvocationID.x;
 )S")+hybridAoNativeValidityReduceBody+"}";
+#endif
 }
 inline std::string hybridAoNativeValidityMetal(){
+#if defined(__EMSCRIPTEN__)
+ return {};
+#else
  return std::string(R"S(#include <metal_stdlib>
 using namespace metal;
 kernel void cs_main(const device uint* inputWords [[buffer(0)]],device uint* outputWords [[buffer(1)]],
  constant uint4& counts [[buffer(8)]],uint i [[thread_position_in_grid]]){
 )S")+hybridAoNativeValidityReduceBody+"}";
+#endif
 }
 inline gfx::ComputeHandle createHybridAoNativeValidityReduce(gfx::Device& d){
+#if defined(__EMSCRIPTEN__)
+ (void)d;return {};
+#else
  if(!hybridAoComputeBackend(d,2))return {};
  auto g=hybridAoNativeValidityGLSL(),m=hybridAoNativeValidityMetal();
  gfx::ComputeDesc desc{};desc.glsl=g.c_str();desc.msl=m.c_str();
@@ -59,6 +74,7 @@ inline gfx::ComputeHandle createHybridAoNativeValidityReduce(gfx::Device& d){
  desc.vulkanLayout=gfx::VulkanComputeLayout::StorageUniforms;desc.storageUniformSlots=9;
  desc.localSizeX=64;desc.localSizeY=1;
  return createHybridAoPortableCompute(d,desc,3u);
+#endif
 }
 inline bool hybridAoNativeCheckBuffer(gfx::Device& d,HybridLightingBuffer b,uint64_t need){
  gfx::BufferInfo info{};

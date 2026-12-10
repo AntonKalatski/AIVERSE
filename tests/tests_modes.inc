@@ -1,33 +1,5 @@
 // ------------------------------------------------------------------ match modes (Modes.cpp)
-namespace modes_t {
-const char* kTypes = R"("types": {
-    "village": {"structure": {"footprint": [2, 2]}, "invulnerable": true, "garrison": {"max": 30, "unit": "shroom", "interval": 100}},
-    "tower": {"structure": {"footprint": [2, 2]}, "invulnerable": true, "garrison": {"max": 30, "unit": "shroom", "interval": 100}},
-    "shroom": {"move": {"speed": 3}, "entersGarrison": true}})";
-std::string rules(const std::string& extra) { return std::string("{") + extra + (extra.empty() ? "" : ",") + kTypes + "}"; }
-std::string rows(int w, int h) {
-    std::string s;
-    for (int y = 0; y < h; ++y) s += std::string(y ? "," : "") + "\"" + std::string(size_t(w), '.') + "\"";
-    return s;
-}
-// players: list of teams; entities: JSON list body
-std::string map(const std::vector<int>& teams, const std::string& entities, const std::string& extra = "") {
-    std::string pl;
-    for (size_t i = 0; i < teams.size(); ++i) pl += std::string(i ? "," : "") + R"({"name":"P)" + std::to_string(i + 1) + R"(","team":)" + std::to_string(teams[i]) + "}";
-    return R"({"size":[40,20],"players":[)" + pl + R"(],"terrain":{"rows":[)" + rows(40, 20) + R"(]},"entities":[)" + entities + "]" + extra + "}";
-}
-std::string ent(const char* type, int owner, int x, int z, const char* extra = "") {
-    return std::string(R"({"type":")") + type + R"(","owner":)" + std::to_string(owner) + R"(,"pos":[)" + std::to_string(x) + "," + std::to_string(z) + "],\"garrison\":5" + extra + "}";
-}
-Entity at(Simulation& sim, int x, int z) {
-    Entity found;
-    sim.world().each<game::Unit, Transform>([&](Entity e, game::Unit&, Transform& t) {
-        if (dist2DTest(t.pos, Vec3{Fixed::fromInt(x), Fixed{}, Fixed::fromInt(z)}) < Fixed::fromInt(2)) found = e;
-    });
-    return found;
-}
-bool alive(Simulation& sim, uint8_t p) { auto* pi = sim.player(p); return pi && pi->alive; }
-} // namespace modes_t
+#include "UnitTests.h"   // helpers shared with other aiverse_tests units
 
 TEST(modes_domination_ffa_hold_timer) {
     using namespace modes_t;

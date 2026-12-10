@@ -10,6 +10,9 @@
 
 namespace aiverse::render::rt_debug {
 
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kComputeMetal = "";
+#else
 inline constexpr const char* kComputeMetal = R"(
 #include <metal_stdlib>
 #include <metal_raytracing>
@@ -73,5 +76,6 @@ kernel void cs_main(texture2d<float, access::write> image0 [[texture(0)]],
     image0.write(float4(c, 1.0), p);
 }
 )";
+#endif
 
 } // namespace aiverse::render::rt_debug

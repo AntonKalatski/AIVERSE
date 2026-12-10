@@ -1,4 +1,5 @@
 #include "MapGrid.h"
+#include "engine/spatial/BestFirstSearch.h"
 #include "engine/gameplay/ConstructionGrid.h"
 #include "../../engine/sim/CommonComponents.h"
 #include <algorithm>
@@ -423,7 +424,7 @@ bool MapGrid::astarCells(int sx, int sy, int gx, int gy, uint8_t layer, int maxN
         if (a.hh != b.hh) return a.hh > b.hh;
         return a.idx > b.idx;
     };
-    std::priority_queue<Node, std::vector<Node>, decltype(cmp)> open(cmp);
+    spatial::SearchFrontier<Node, decltype(cmp)> open(cmp);   // SPATIUM best-first search (BestFirstSearch.h)
     auto heur = [&](int x, int y) {
         uint32_t dx = uint32_t(std::abs(x - gx)), dy = uint32_t(std::abs(y - gy));
         return 10 * (dx + dy) - 6 * std::min(dx, dy); // octile, 10/14 costs
@@ -432,17 +433,17 @@ bool MapGrid::astarCells(int sx, int sy, int gx, int gy, uint8_t layer, int maxN
     stamp_[size_t(start)] = search_; gCost_[size_t(start)] = 0; parent_[size_t(start)] = -1;
     open.push({heur(sx, sy), heur(sx, sy), start});
     int best = start; uint32_t bestH = heur(sx, sy);
-    int expanded = 0;
     static const int dxs[8] = {1, -1, 0, 0, 1, 1, -1, -1};
     static const int dys[8] = {0, 0, 1, -1, 1, -1, 1, -1};
-    while (!open.empty() && expanded < maxNodes) {
-        Node cur = open.top(); open.pop();
-        int cx = cur.idx % w, cy = cur.idx / w;
-        uint32_t g = gCost_[size_t(cur.idx)];
-        if (cur.f != g + heur(cx, cy)) continue; // stale entry
-        ++expanded;
-        if (cx == gx && cy == gy) { best = cur.idx; found = true; break; }
+    spatial::runBestFirstSearch(open, size_t(std::max(maxNodes, 0)), [&](const Node& cur) {
+        const int cx = cur.idx % w, cy = cur.idx / w;
+        if (cur.f != gCost_[size_t(cur.idx)] + heur(cx, cy)) return spatial::SearchStep::Skip; // stale entry
+        if (cx == gx && cy == gy) { best = cur.idx; found = true; return spatial::SearchStep::Stop; }
         if (cur.hh < bestH) { bestH = cur.hh; best = cur.idx; }
+        return spatial::SearchStep::Expand;
+    }, [&](const Node& cur, auto&) {
+        const int cx = cur.idx % w, cy = cur.idx / w;
+        const uint32_t g = gCost_[size_t(cur.idx)];
         for (int k = 0; k < 8; ++k) {
             int nx = cx + dxs[k], ny = cy + dys[k];
             if (!canStep(cx, cy, nx, ny, layer)) continue;
@@ -457,7 +458,7 @@ bool MapGrid::astarCells(int sx, int sy, int gx, int gy, uint8_t layer, int maxN
             uint32_t hh = heur(nx, ny);
             open.push({ng + hh, hh, ni});
         }
-    }
+    });
     // rebuild cells
     for (int c = best; c != -1; c = parent_[size_t(c)]) cells.push_back(c);
     std::reverse(cells.begin(), cells.end());
@@ -477,21 +478,27 @@ std::vector<uint16_t> RoadGraph::path(World& w, int from, int to) const {
     std::vector<int> prev(n, -1);
     std::vector<char> done(n, 0);
     dist[size_t(from)] = Fixed{};
-    for (size_t it = 0; it < n; ++it) {
-        int u = -1;
-        for (size_t k = 0; k < n; ++k) if (!done[k] && (u < 0 || dist[k] < dist[size_t(u)])) u = int(k);
-        if (u < 0 || dist[size_t(u)].raw >= (int64_t(1) << 46)) break;
+    // SPATIUM best-first search: settles nodes in (distance, index) order, as the former selection loop did.
+    using QE = std::pair<int64_t, int>;
+    spatial::SearchFrontier<QE> open;
+    open.push({0, from});
+    spatial::runBestFirstSearch(open, [&](const QE& e) {
+        const int u = e.second;
+        if (done[size_t(u)] || e.first != dist[size_t(u)].raw) return spatial::SearchStep::Skip;
+        if (e.first >= (int64_t(1) << 46)) return spatial::SearchStep::Stop;   // as far as the former loop looked
         done[size_t(u)] = 1;
-        if (u == to) break;
+        return u == to ? spatial::SearchStep::Stop : spatial::SearchStep::Expand;
+    }, [&](const QE& e, auto&) {
+        const int u = e.second;
         auto* tu = w.tryGet<Transform>(nodes[size_t(u)]);
-        if (!tu) continue;
+        if (!tu) return;
         for (uint16_t v : adj[size_t(u)]) {
             auto* tv = w.tryGet<Transform>(nodes[v]);
             if (!tv) continue;
             Fixed d = dist[size_t(u)] + (tv->pos - tu->pos).length();
-            if (d < dist[v]) { dist[v] = d; prev[v] = u; }
+            if (d < dist[v]) { dist[v] = d; prev[v] = u; open.push({d.raw, int(v)}); }
         }
-    }
+    });
     if (prev[size_t(to)] < 0 && from != to) return out;
     for (int c = to; c != from; c = prev[size_t(c)]) out.push_back(uint16_t(c));
     std::reverse(out.begin(), out.end());
@@ -500,32 +507,18 @@ std::vector<uint16_t> RoadGraph::path(World& w, int from, int to) const {
 
 void SpatialHash::reset(int worldW, int worldH, int cellSize) {
     if (surf) {
-        const size_t n = size_t(surf->bucketCount());
-        if (buckets.size() != n) { buckets.assign(n, {}); used.clear(); }
-        for (int32_t i : used) buckets[size_t(i)].clear();
-        used.clear();
+        resetBuckets(size_t(surf->bucketCount()));
         return;
     }
-    cell = cellSize;
-    w = (worldW + cell - 1) / cell + 1;
-    h = (worldH + cell - 1) / cell + 1;
-    if (buckets.size() != size_t(w * h)) { buckets.assign(size_t(w * h), {}); used.clear(); }
-    for (int32_t i : used) buckets[size_t(i)].clear();
-    used.clear();
+    resetPlanar(worldW, worldH, cellSize);
 }
 
 void SpatialHash::insert(Entity e, Vec3 p) {
     if (surf) {
-        const int i = surf->bucketOf(p);
-        auto& b = buckets[size_t(i)];
-        if (b.empty()) used.push_back(i);
-        b.push_back(e);
+        insertBucket(size_t(surf->bucketOf(p)), e);
         return;
     }
-    int x = std::clamp(int(p.x.floorInt()) / cell, 0, w - 1), y = std::clamp(int(p.z.floorInt()) / cell, 0, h - 1);
-    auto& b = buckets[size_t(y * w + x)];
-    if (b.empty()) used.push_back(y * w + x);
-    b.push_back(e);
+    insertPlanar(e, p.x.floorInt(), p.z.floorInt());
 }
 
 } // namespace aiverse::game

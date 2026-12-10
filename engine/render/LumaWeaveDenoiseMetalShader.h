@@ -5,6 +5,10 @@
 // Renderer/material albedo multiplication is separate and NEVER inferred here.
 #pragma once
 #include "LumaWeaveMetalScreenCommon.h"
+#if defined(__EMSCRIPTEN__)
+#define AIVERSE_MSL_LUMAWEAVE_DENOISE ""
+#define AIVERSE_MSL_LUMAWEAVE_DENOISE_PBR ""
+#else
 #define AIVERSE_MSL_LUMAWEAVE_DENOISE \
     "\n" \
     "#include <metal_stdlib>\n" \
@@ -126,3 +130,4 @@
     "\n" \
     "#define LUMAWEAVE_PBR_NORMALS 1\n" \
     AIVERSE_MSL_LUMAWEAVE_DENOISE
+#endif

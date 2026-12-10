@@ -32,14 +32,8 @@ void ComputerPlayer::send(Simulation& sim, Command c) {
     sim.submit(c);
 }
 
-void ComputerPlayer::update(Simulation& sim) {
-    auto* m = dynamic_cast<GameCore*>(&sim.module());
-    if (!m || m->systems() || m->rules().scriptedAI) return;   // host systems (actor, voxel): no grid state to play
-    if (const AIControllerKind* k = m->aiKind()) {   // a registered controller keeps its own clock (every tick)
-        if (!ctl_.p) { ctl_.p = k->create(player_, rng_.state()); ctlKind_ = k->name; }
-        ctl_.p->update(sim);
-        return;
-    }
+void ComputerPlayer::updateBuiltin(Simulation& sim, GameCore& module) {
+    auto* m=&module;
     auto* pi = sim.player(player_);
     if (!pi || !pi->alive || sim.result() != 0 || sim.tick() < next_) return;
     applyRulesConfig(*m);   // before the interval: map players[i].ai may set thinkTicks (same after a load)

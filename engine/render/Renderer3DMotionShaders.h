@@ -38,6 +38,9 @@ void main() {
     o_color = vec4(s-prior,1.0,1.0);
 }
 )";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kMSL = "";
+#else
 inline const char* kMSL = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -71,6 +74,7 @@ fragment float4 fs_main(
     return float4(current-prior,1.0,1.0);
 }
 )";
+#endif
 
 // Batched rigid velocity program: one indexed instance per independent
 // ModelDraw rigid node. 16 copies of (current,previous) MVP fit in the
@@ -109,6 +113,9 @@ void main() {
     o_color = vec4(s-prior,1.0,1.0);
 }
 )";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kInstancedMSL = "";
+#else
 inline const char* kInstancedMSL = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -142,6 +149,7 @@ fragment float4 fs_main(VOut in [[stage_in]],
     return float4(float2(s.x,1.0-s.y)-prior,1.0,1.0);
 }
 )";
+#endif
 
 // Current and previous GPU-deformed positions for palette skinned + morph
 // vertices. Baked animation uses a different source (clip texture) and is
@@ -201,6 +209,9 @@ void main(){
     v_prevClip=previousMvp*deformPoint(local,true);
 }
 )";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kDeformedMSL = "";
+#else
 inline const char* kDeformedMSL = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -267,6 +278,7 @@ fragment float4 fs_main(VOut in [[stage_in]],constant U0& u [[buffer(1)]],
     return float4(float2(s.x,1.0-s.y)-p,1.0,1.0);
 }
 )";
+#endif
 
 // Baked clip motion: sample the SAME immutable animation atlas for previous
 // and current pose, with distinct clip rows/interpolation. The palette maps
@@ -334,6 +346,9 @@ void main() {
     v_prevClip=previousMvp*bakedPoint(local,previousAnim,true);
 }
 )";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kBakedMSL = "";
+#else
 inline const char* kBakedMSL = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -408,6 +423,7 @@ fragment float4 fs_main(VOut in [[stage_in]],constant U0& u [[buffer(1)]],
     return float4(float2(s.x,1.0-s.y)-prior,1.0,1.0);
 }
 )";
+#endif
 
 // Alpha-tested rigid object velocity. Replays the base texture's alpha
 // cutoff with material UV transform rather than filling its whole triangle.
@@ -459,6 +475,9 @@ void main() {
     o_color=vec4(s-prior,1.0,1.0);
 }
 )";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kMaskedMSL = "";
+#else
 inline const char* kMaskedMSL = R"(
 #include <metal_stdlib>
 using namespace metal;
@@ -500,4 +519,5 @@ fragment float4 fs_main(VOut in [[stage_in]],constant U0& u [[buffer(1)]],
     return float4(float2(s.x,1.0-s.y)-prior,1.0,1.0);
 }
 )";
+#endif
 } // namespace aiverse::render::motion_shaders

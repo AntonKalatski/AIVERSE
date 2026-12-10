@@ -19,7 +19,7 @@
 
 namespace aiverse::agent_bridge {
 class DeviceClient {
-    enum class Op { Pair, Feedback, Poll, Proposal, Receipt, Relaunch, LocalPatch };
+    enum class Op { Pair, Feedback, Poll, Proposal, Receipt, Relaunch, LocalPatch, PatchState };
     struct Reply {
         std::mutex lock;
         bool done=false;
@@ -129,6 +129,18 @@ public:
         pendingLocal_.push_back(std::move(j));
         return true;
     }
+    // Read-only, explicit history lookup. This is intentionally independent
+    // of the current frame: the bridge scopes the patch to the paired session.
+    // Never use this reply as local transaction authorization.
+    bool fetchPatchState(const std::string& id) {
+        if(!paired()||busy()||receiptPending()||!pendingLocal_.empty()||!livepatch::hexId(id,32))return false;
+        patchState_.reset();patchStateId_=id;
+        Json j=Json::object();j.set("patch_id",Json::string(id));
+        return request(Op::PatchState,"/v1/patch-state",j);
+    }
+    const Json* patchStateFor(const std::string& id)const noexcept {
+        return patchState_&&patchStateId_==id?&*patchState_:nullptr;
+    }
     const std::string& proposalDescription()const noexcept{return proposalDescription_;}
     const std::string& lastFeedback()const noexcept{return lastFeedback_;}
     bool pair(std::string typed) {
@@ -144,6 +156,7 @@ public:
         // callbacks cannot pair or mutate this replacement local session.
         reply_.reset();token_.clear();session_.clear();lastFeedback_.clear();
         queued_=0;proposal_.reset();pendingReceipt_.reset();pendingLocal_.clear();proposalDescription_.clear();proposalNote_.clear();queuedId_.clear();hint_.clear();
+        patchState_.reset();patchStateId_.clear();
         status_="Disconnected. Pair again with a new code (run_bridge.py pair).";
     }
     bool send(markup::FrameKey key,std::uint64_t tick,const std::string& task,
@@ -217,6 +230,11 @@ public:
                     if(pendingLocal_.empty()||result.getStr("patch_id")!=pendingLocal_.front().getStr("patch_id"))
                         throw std::runtime_error("local patch");
                     pendingLocal_.erase(pendingLocal_.begin());status_="Developer edit recorded in bridge history.";
+                } else if(op_==Op::PatchState) {
+                    if(!result.isObject()||result.getStr("patch_id")!=patchStateId_||
+                       !result["carry_over"].isObject())throw std::runtime_error("patch state");
+                    patchState_=result;
+                    status_="Bridge history refreshed (read only).";
                 } else if(op_==Op::Relaunch) {
                     if(!proposal_||result.getStr("patch_id")!=expectedPatch_||proposal_->envelope.patchId!=expectedPatch_)
                         throw std::runtime_error("relaunch");
@@ -351,7 +369,8 @@ private:
     std::uint64_t sentTick_=0;
     std::string queuedId_,expectedPatch_,proposalDescription_;
     std::optional<AuthenticatedProposal> proposal_;
-    std::optional<Json> pendingReceipt_;
+    std::optional<Json> pendingReceipt_,patchState_;
+    std::string patchStateId_;
     std::vector<Json> pendingLocal_;
     std::chrono::steady_clock::time_point nextLocal_{};
     std::chrono::steady_clock::time_point nextReceipt_{};

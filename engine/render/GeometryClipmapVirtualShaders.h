@@ -15,6 +15,9 @@ layout(std140) uniform U3 {
     vec4 u_feedbackScale;
 };
 )GLSL";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kTerrainVirtualUniformMSL="";
+#else
 inline constexpr const char* kTerrainVirtualUniformMSL=R"MSL(
 struct U3 {
     int4 virtualLayers[32];
@@ -24,6 +27,7 @@ struct U3 {
     float4 feedbackScale;
 };
 )MSL";
+#endif
 
 // Identical UV/gradient transformation in the VT color and feedback paths.
 // The direct-array variant uses the same four-anchor convention.
@@ -54,6 +58,9 @@ AvStochasticChart terrainStochasticVirtualChart(ivec2 anchor,vec2 localUv,vec2 d
     return avStochasticChart(avStochasticPatchOrigin(anchor),localUv,max(length(dx),length(dy)),slot^0x5bd1e995u);
 }
 )GLSL";
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kTerrainVirtualTapMSL="";
+#else
 inline constexpr const char* kTerrainVirtualTapMSL=R"MSL(
 struct TerrainVirtualTap { float2 uv; float2 dx; float2 dy; float weight; uint turn; };
 static TerrainVirtualTap terrainVirtualTap(int2 anchor,float2 localUv,float2 dx,float2 dy,
@@ -79,6 +86,7 @@ static AvStochasticChart terrainStochasticVirtualChart(int2 anchor,float2 localU
     return avStochasticChart(avStochasticPatchOrigin(anchor),localUv,max(length(dx),length(dy)),slot^0x5bd1e995u);
 }
 )MSL";
+#endif
 
 inline constexpr const char* kTerrainVirtualColorGLSL=R"GLSL(
 uniform highp sampler2DArray tex7;
@@ -150,6 +158,9 @@ TerrainControlSurface terrainVirtualMaterial(vec3 layers,ivec2 anchor,vec2 uv,ve
 }
 )GLSL";
 
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kTerrainVirtualColorMSL="";
+#else
 inline constexpr const char* kTerrainVirtualColorMSL=R"MSL(
 static float4 terrainVirtualChannel(texture2d_array<float> atlas,texture2d_array<float,access::read> table,
         sampler pageSampler,TerrainVirtualTap t,int layer,int channel,constant U3& v,float4 fallback) {
@@ -224,6 +235,7 @@ static TerrainControlSurface terrainVirtualMaterial(constant U3& v,
     result.normal=terrainControlSafeNormal(result.normal);return result;
 }
 )MSL";
+#endif
 
 inline constexpr const char* kTerrainVirtualFeedbackGLSL=R"GLSL(
 uniform highp sampler2D tex2;
@@ -260,6 +272,9 @@ void main() {
 }
 )GLSL";
 
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kTerrainVirtualFeedbackMSL="";
+#else
 inline constexpr const char* kTerrainVirtualFeedbackMSL=R"MSL(
 fragment float4 fs_main(VOut in [[stage_in]],constant U2& u [[buffer(3)]],
         constant U3& v [[buffer(4)]],texture2d<float,access::read> tex2 [[texture(2)]],
@@ -291,6 +306,7 @@ fragment float4 fs_main(VOut in [[stage_in]],constant U2& u [[buffer(3)]],
     return aiverse_material_feedback(t.uv,mip,layer,layoutInfo.xy,1u,1u);
 }
 )MSL";
+#endif
 
 inline void terrainVirtualReplace(std::string& s,const std::string& from,const std::string& to,
         size_t expected=1) {
@@ -312,12 +328,14 @@ inline GeometryClipmapPbrShaderSource geometryClipmapVirtualShaderSource(bool tr
         s.fragment=terrainVirtualPrefix(kGeometryClipmapPbrFragmentGLSL,"uniform highp sampler2D tex2;")+
             kTerrainVirtualUniformGLSL+gfx::kVirtualTextureGLSL+kTerrainControlGLSL+kTerrainVirtualTapGLSL+
             gfx::kVirtualTextureFeedbackGLSL+gfx::kVirtualTextureFeedbackMaterialGLSL+kTerrainVirtualFeedbackGLSL;
+#if !defined(__EMSCRIPTEN__)
         const auto frame=s.metal.find("struct U1 {");
         if(frame==std::string::npos)throw std::logic_error("Terrain VT frame marker");
         s.metal.resize(frame);
         s.metal+=terrainVirtualPrefix(kGeometryClipmapPbrFragmentMSL,"static TerrainControlSurface clipmapMaterial(")+
             kTerrainVirtualUniformMSL+gfx::kVirtualTextureMSL+kTerrainControlMSL+kTerrainVirtualTapMSL+
             gfx::kVirtualTextureFeedbackMSL+gfx::kVirtualTextureFeedbackMaterialMSL+kTerrainVirtualFeedbackMSL;
+#endif
         return s;
     }
     const std::string glMarker="TerrainControlSurface clipmapMaterial(";
@@ -326,6 +344,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapVirtualShaderSource(bool tr
     terrainVirtualReplace(s.fragment,
         "terrainControlSampleMaterial(tex3,tex4,tex5,layers,anchor,uv,gx,gy,slot,c.noDetile,((u_flags.z>>slot)&1u)!=0u)",
         "terrainVirtualMaterial(layers,anchor,uv,gx,gy,slot,c.noDetile,((u_flags.z>>slot)&1u)!=0u)");
+#if !defined(__EMSCRIPTEN__)
     const std::string mslMarker="static TerrainControlSurface clipmapMaterial(";
     terrainVirtualReplace(s.metal,mslMarker,std::string(kTerrainVirtualUniformMSL)+
         gfx::kVirtualTextureMSL+kTerrainVirtualTapMSL+kTerrainVirtualColorMSL+mslMarker);
@@ -343,6 +362,7 @@ inline GeometryClipmapPbrShaderSource geometryClipmapVirtualShaderSource(bool tr
         "texture2d_array<float> tex7 [[texture(7)]],texture2d_array<float,access::read> tex8 [[texture(8)]],"
         "texture2d_array<float> tex9 [[texture(9)]],texture2d_array<float,access::read> tex10 [[texture(10)]],"
         "texture2d_array<float> tex11 [[texture(11)]],texture2d_array<float,access::read> tex12 [[texture(12)]]) {");
+#endif
     return s;
 }
 } // namespace aiverse::render::shaders

@@ -85,7 +85,12 @@ bool SpatialWorld::addTriangle(uint32_t id,Triangle triangle) {
     Bounds bounds;
     if(!prepareTriangle(triangle,bounds))return false;
     if(!add({id,bounds}))return false;
-    triangles_[id]=triangle;return true;
+    triangles_[id]=triangle;
+    for(size_t a=0;a<3;++a){
+        const auto lo=a==0?bounds.min.x:a==1?bounds.min.y:bounds.min.z,hi=a==0?bounds.max.x:a==1?bounds.max.y:bounds.max.z;
+        maxTriangleExtentRaw_=std::max(maxTriangleExtentRaw_,(hi-lo).raw);
+    }
+    return true;
 }
 bool SpatialWorld::blocked(Bounds bounds)const {
     const auto center=(bounds.min+bounds.max)*Fixed::fromRatio(1,2);

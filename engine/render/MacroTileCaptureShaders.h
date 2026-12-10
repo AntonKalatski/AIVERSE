@@ -1,6 +1,11 @@
 #pragma once
 // Exact integer texel gathers from host-owned depth-tested tile attachments.
 namespace aiverse::render::macro {
+// WebGL has neither native compute backend. Keep non-null source interfaces.
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kTileCaptureMetal="";
+inline constexpr const char* kTileCaptureVulkan="";
+#else
 inline constexpr const char* kTileCaptureMetal=R"MSL(#include <metal_stdlib>
 using namespace metal;
 struct ResolveSample {
@@ -110,4 +115,5 @@ void main(){
     samples.data[id]=captureSample(args.p,id);
 }
 )GLSL";
+#endif
 } // namespace aiverse::render::macro

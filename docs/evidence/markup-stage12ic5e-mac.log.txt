@@ -1,0 +1,2864 @@
+Tested source SHA: fdbea60ed0d41fcfe5baba4387ec51d09a2247a0
+
+added 70 packages in 7s
+
+> @aiverse/studio-web@0.1.0 typecheck
+> tsc --noEmit
+
+
+> @aiverse/studio-web@0.1.0 test:web
+> npm run test:dock && npm run test:shell && npm run test:fields && npm run test:lighting && npm run test:materials && npm run test:graphs && npm run test:mock && npm run test:scene && npm run test:facial && npm run test:assets && npm run test:bridge && npm run test:human && npm run test:history
+
+
+> @aiverse/studio-web@0.1.0 test:dock
+> node --experimental-strip-types --test tests/dock-layout.mjs tests/nested-dock.mjs tests/layoutPresets.test.mjs tests/workspaceTabs.test.mjs
+
+TAP version 13
+# Subtest: defaults contain each panel once
+ok 1 - defaults contain each panel once
+  ---
+  duration_ms: 1.7355
+  type: 'test'
+  ...
+# Subtest: moving tab across zones preserves identity and updates active selection
+ok 2 - moving tab across zones preserves identity and updates active selection
+  ---
+  duration_ms: 0.225459
+  type: 'test'
+  ...
+# Subtest: reordering tabs within same area preserves other tabs
+ok 3 - reordering tabs within same area preserves other tabs
+  ---
+  duration_ms: 0.125875
+  type: 'test'
+  ...
+# Subtest: close/open and activation support empty groups
+ok 4 - close/open and activation support empty groups
+  ---
+  duration_ms: 0.165209
+  type: 'test'
+  ...
+# Subtest: invalid input ignores duplicate/unknown panel IDs and clamps dimensions
+ok 5 - invalid input ignores duplicate/unknown panel IDs and clamps dimensions
+  ---
+  duration_ms: 0.271
+  type: 'test'
+  ...
+# Subtest: legacy v1 sidebar and tab selection migrates without game data
+ok 6 - legacy v1 sidebar and tab selection migrates without game data
+  ---
+  duration_ms: 0.112417
+  type: 'test'
+  ...
+# Subtest: unknown/missing layout returns safe defaults
+ok 7 - unknown/missing layout returns safe defaults
+  ---
+  duration_ms: 0.254083
+  type: 'test'
+  ...
+# Subtest: source layout is not mutated when dragging tabs
+ok 8 - source layout is not mutated when dragging tabs
+  ---
+  duration_ms: 0.141291
+  type: 'test'
+  ...
+# Subtest: Scene factory preset puts Assets in a full-height left column
+ok 9 - Scene factory preset puts Assets in a full-height left column
+  ---
+  duration_ms: 1.147125
+  type: 'test'
+  ...
+# Subtest: saved presets stay in this browser and can be deleted
+ok 10 - saved presets stay in this browser and can be deleted
+  ---
+  duration_ms: 0.218458
+  type: 'test'
+  ...
+# Subtest: reset puts every workspace back on its factory dock and keeps named presets
+ok 11 - reset puts every workspace back on its factory dock and keeps named presets
+  ---
+  duration_ms: 0.312625
+  type: 'test'
+  ...
+# Subtest: a layout file round-trips and rejects anything else
+ok 12 - a layout file round-trips and rejects anything else
+  ---
+  duration_ms: 0.158625
+  type: 'test'
+  ...
+# Subtest: default tree has 4 nested stacks and exactly one copy of each default panel
+ok 13 - default tree has 4 nested stacks and exactly one copy of each default panel
+  ---
+  duration_ms: 2.2685
+  type: 'test'
+  ...
+# Subtest: maximized stack stays expanded when switching sibling tabs and releases on layout changes
+ok 14 - maximized stack stays expanded when switching sibling tabs and releases on layout changes
+  ---
+  duration_ms: 0.52775
+  type: 'test'
+  ...
+# Subtest: on-demand tools reopen in their registered home exactly once
+ok 15 - on-demand tools reopen in their registered home exactly once
+  ---
+  duration_ms: 0.455334
+  type: 'test'
+  ...
+# Subtest: move reorders within a tab stack
+ok 16 - move reorders within a tab stack
+  ---
+  duration_ms: 0.069416
+  type: 'test'
+  ...
+# Subtest: dragging panels across stacks retains identity
+ok 17 - dragging panels across stacks retains identity
+  ---
+  duration_ms: 0.076042
+  type: 'test'
+  ...
+# Subtest: closing and reopening recreates a panel only once
+ok 18 - closing and reopening recreates a panel only once
+  ---
+  duration_ms: 0.147333
+  type: 'test'
+  ...
+# Subtest: nested split adds a stack to left edge and preserves panels
+ok 19 - nested split adds a stack to left edge and preserves panels
+  ---
+  duration_ms: 0.184
+  type: 'test'
+  ...
+# Subtest: window edge dock lifts a bottom tab into a full-height column
+ok 20 - window edge dock lifts a bottom tab into a full-height column
+  ---
+  duration_ms: 0.212917
+  type: 'test'
+  ...
+# Subtest: window edge dock refuses the only remaining tab
+ok 21 - window edge dock refuses the only remaining tab
+  ---
+  duration_ms: 0.324917
+  type: 'test'
+  ...
+# Subtest: sole tab can still dock onto another stack
+ok 22 - sole tab can still dock onto another stack
+  ---
+  duration_ms: 0.343041
+  type: 'test'
+  ...
+# Subtest: cannot split away sole tab from its own stack
+ok 23 - cannot split away sole tab from its own stack
+  ---
+  duration_ms: 0.171333
+  type: 'test'
+  ...
+# Subtest: split every direction and preserve first stack
+ok 24 - split every direction and preserve first stack
+  ---
+  duration_ms: 0.143917
+  type: 'test'
+  ...
+# Subtest: resize ratio clamps and ignores nonfinite
+ok 25 - resize ratio clamps and ignores nonfinite
+  ---
+  duration_ms: 0.067917
+  type: 'test'
+  ...
+# Subtest: activate tab does not create a ghost panel
+ok 26 - activate tab does not create a ghost panel
+  ---
+  duration_ms: 0.051917
+  type: 'test'
+  ...
+# Subtest: normalization guards malformed nodes, dup tabs and invalid ratios
+ok 27 - normalization guards malformed nodes, dup tabs and invalid ratios
+  ---
+  duration_ms: 0.059125
+  type: 'test'
+  ...
+# Subtest: migration from v2 preserves tabs and active
+ok 28 - migration from v2 preserves tabs and active
+  ---
+  duration_ms: 0.13025
+  type: 'test'
+  ...
+# Subtest: AI panel registry metadata matches every registered panel
+ok 29 - AI panel registry metadata matches every registered panel
+  ---
+  duration_ms: 0.059792
+  type: 'test'
+  ...
+# Subtest: moving a last tab prunes the source split and expands its neighbor
+ok 30 - moving a last tab prunes the source split and expands its neighbor
+  ---
+  duration_ms: 0.057
+  type: 'test'
+  ...
+# Subtest: closing last right panels removes their obsolete split
+ok 31 - closing last right panels removes their obsolete split
+  ---
+  duration_ms: 0.328833
+  type: 'test'
+  ...
+# Subtest: reopening Inspector restores pruned right-hand dock
+ok 32 - reopening Inspector restores pruned right-hand dock
+  ---
+  duration_ms: 0.320709
+  type: 'test'
+  ...
+# Subtest: reopening Assets restores pruned bottom dock
+ok 33 - reopening Assets restores pruned bottom dock
+  ---
+  duration_ms: 0.534125
+  type: 'test'
+  ...
+# Subtest: when all tabs closed a single empty center stack allows reopening
+ok 34 - when all tabs closed a single empty center stack allows reopening
+  ---
+  duration_ms: 0.487875
+  type: 'test'
+  ...
+# Subtest: old saved empty leaves are compacted upon restoration
+ok 35 - old saved empty leaves are compacted upon restoration
+  ---
+  duration_ms: 0.046334
+  type: 'test'
+  ...
+# Subtest: Add Tab drops a closed panel into the stack that was clicked
+ok 36 - Add Tab drops a closed panel into the stack that was clicked
+  ---
+  duration_ms: 0.054625
+  type: 'test'
+  ...
+# Subtest: character authoring panels share the central workspace and can be split for comparison
+ok 37 - character authoring panels share the central workspace and can be split for comparison
+  ---
+  duration_ms: 0.051125
+  type: 'test'
+  ...
+# Subtest: character studio opens Creator with embedded preview in the central stack
+ok 38 - character studio opens Creator with embedded preview in the central stack
+  ---
+  duration_ms: 0.152834
+  type: 'test'
+  ...
+# Subtest: every tab stays in the bar when the row is wide enough
+ok 39 - every tab stays in the bar when the row is wide enough
+  ---
+  duration_ms: 1.201125
+  type: 'test'
+  ...
+# Subtest: a narrow row keeps a prefix and leaves the rest for the menu
+ok 40 - a narrow row keeps a prefix and leaves the rest for the menu
+  ---
+  duration_ms: 0.384083
+  type: 'test'
+  ...
+# Subtest: the active tab stays visible when it would otherwise be clipped
+ok 41 - the active tab stays visible when it would otherwise be clipped
+  ---
+  duration_ms: 0.225042
+  type: 'test'
+  ...
+# Subtest: nothing is shown when there is no room at all
+ok 42 - nothing is shown when there is no room at all
+  ---
+  duration_ms: 0.074042
+  type: 'test'
+  ...
+1..42
+# tests 42
+# suites 0
+# pass 42
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 132.727166
+
+> @aiverse/studio-web@0.1.0 test:shell
+> node --experimental-strip-types --test tests/workspaces.test.mjs tests/inspectorActions.test.mjs tests/hierarchyFilter.test.mjs tests/rulesSchema.test.mjs tests/planetForestSchema.test.mjs tests/floating.test.mjs tests/buildLogic.test.mjs tests/consoleLogic.test.mjs tests/toolSchema.test.mjs tests/focusLoss.test.mjs
+
+TAP version 13
+# Subtest: native build progress follows the most recent valid generator output
+ok 1 - native build progress follows the most recent valid generator output
+  ---
+  duration_ms: 1.339792
+  type: 'test'
+  ...
+# Subtest: bytes
+ok 2 - bytes
+  ---
+  duration_ms: 0.074625
+  type: 'test'
+  ...
+# Subtest: steps, errors and missing toolchains from the aiversebuild log
+ok 3 - steps, errors and missing toolchains from the aiversebuild log
+  ---
+  duration_ms: 0.346958
+  type: 'test'
+  ...
+# Subtest: run label
+ok 4 - run label
+  ---
+  duration_ms: 0.108667
+  type: 'test'
+  ...
+# Subtest: buildTitle names the run and its result
+ok 5 - buildTitle names the run and its result
+  ---
+  duration_ms: 0.077458
+  type: 'test'
+  ...
+# Subtest: buildStatusShown: running and failures stay, success fades, estimates never show
+ok 6 - buildStatusShown: running and failures stay, success fades, estimates never show
+  ---
+  duration_ms: 0.064667
+  type: 'test'
+  ...
+# Subtest: lastLogLines keeps the last non-empty lines
+ok 7 - lastLogLines keeps the last non-empty lines
+  ---
+  duration_ms: 0.108875
+  type: 'test'
+  ...
+# Subtest: buildRunChange: start, end, and a short run that finished between two polls
+ok 8 - buildRunChange: start, end, and a short run that finished between two polls
+  ---
+  duration_ms: 0.072333
+  type: 'test'
+  ...
+# Subtest: filters by level, source and text
+ok 9 - filters by level, source and text
+  ---
+  duration_ms: 1.383875
+  type: 'test'
+  ...
+# Subtest: entity ids and project files become links
+ok 10 - entity ids and project files become links
+  ---
+  duration_ms: 0.311333
+  type: 'test'
+  ...
+# Subtest: classifies native builder diagnostics in both output languages
+ok 11 - classifies native builder diagnostics in both output languages
+  ---
+  duration_ms: 0.610875
+  type: 'test'
+  ...
+# Subtest: Lua diagnostics link to the source line and retain adjacent punctuation
+ok 12 - Lua diagnostics link to the source line and retain adjacent punctuation
+  ---
+  duration_ms: 0.150708
+  type: 'test'
+  ...
+# Subtest: window query carries a key and known panels
+ok 13 - window query carries a key and known panels
+  ---
+  duration_ms: 1.508959
+  type: 'test'
+  ...
+# Subtest: floating list round-trips; junk, empty windows and duplicate panels are dropped
+ok 14 - floating list round-trips; junk, empty windows and duplicate panels are dropped
+  ---
+  duration_ms: 0.315959
+  type: 'test'
+  ...
+# Subtest: panels belong to exactly one floating window
+ok 15 - panels belong to exactly one floating window
+  ---
+  duration_ms: 0.196333
+  type: 'test'
+  ...
+# Subtest: a floating dock keeps its arrangement but holds exactly the given panels
+ok 16 - a floating dock keeps its arrangement but holds exactly the given panels
+  ---
+  duration_ms: 0.687833
+  type: 'test'
+  ...
+# Subtest: UIA Invoke order (blur, focus, click) keeps the menu item actionable (\#240)
+ok 17 - UIA Invoke order (blur, focus, click) keeps the menu item actionable (\#240)
+  ---
+  duration_ms: 0.801166
+  type: 'test'
+  ...
+# Subtest: click arriving after the grace period still runs when focus came back
+ok 18 - click arriving after the grace period still runs when focus came back
+  ---
+  duration_ms: 0.08325
+  type: 'test'
+  ...
+# Subtest: a real focus loss still closes the menu
+ok 19 - a real focus loss still closes the menu
+  ---
+  duration_ms: 0.151792
+  type: 'test'
+  ...
+# Subtest: repeated blurs keep one pending close; dispose removes listeners and the timer
+ok 20 - repeated blurs keep one pending close; dispose removes listeners and the timer
+  ---
+  duration_ms: 0.169417
+  type: 'test'
+  ...
+# Subtest: focusLossTimer: closes when focus is back on the page but not in the popover
+ok 21 - focusLossTimer: closes when focus is back on the page but not in the popover
+  ---
+  duration_ms: 0.113584
+  type: 'test'
+  ...
+# Subtest: filters by text, type, owner and flags
+ok 22 - filters by text, type, owner and flags
+  ---
+  duration_ms: 1.511959
+  type: 'test'
+  ...
+# Subtest: shift ranges keep the clicked row last
+ok 23 - shift ranges keep the clicked row last
+  ---
+  duration_ms: 0.168917
+  type: 'test'
+  ...
+# Subtest: owner and type groups retain membership and display order after collapse and filtering
+ok 24 - owner and type groups retain membership and display order after collapse and filtering
+  ---
+  duration_ms: 0.391458
+  type: 'test'
+  ...
+# Subtest: project grouping uses native paths for filtered stable ids
+ok 25 - project grouping uses native paths for filtered stable ids
+  ---
+  duration_ms: 0.114084
+  type: 'test'
+  ...
+# Subtest: one object can belong to multiple component groups under the same parent
+ok 26 - one object can belong to multiple component groups under the same parent
+  ---
+  duration_ms: 0.186875
+  type: 'test'
+  ...
+# Subtest: nesting uses document identity and promotes filtered orphans
+ok 27 - nesting uses document identity and promotes filtered orphans
+  ---
+  duration_ms: 0.209083
+  type: 'test'
+  ...
+# Subtest: authored map ID and player filters work together independently of the displayed entity name
+ok 28 - authored map ID and player filters work together independently of the displayed entity name
+  ---
+  duration_ms: 0.150875
+  type: 'test'
+  ...
+# Subtest: reset keeps position, zeroes rotation, ones scale
+ok 29 - reset keeps position, zeroes rotation, ones scale
+  ---
+  duration_ms: 1.375125
+  type: 'test'
+  ...
+# Subtest: paste only writes editable keys that differ on the same component type
+ok 30 - paste only writes editable keys that differ on the same component type
+  ---
+  duration_ms: 0.1135
+  type: 'test'
+  ...
+# Subtest: missing material option detection
+ok 31 - missing material option detection
+  ---
+  duration_ms: 0.101292
+  type: 'test'
+  ...
+# Subtest: multi-selection keeps common components and marks differing values
+ok 32 - multi-selection keeps common components and marks differing values
+  ---
+  duration_ms: 0.172125
+  type: 'test'
+  ...
+# Subtest: forest draft changes preserve unknown fields and original records
+ok 33 - forest draft changes preserve unknown fields and original records
+  ---
+  duration_ms: 1.125041
+  type: 'test'
+  ...
+# Subtest: ARBOR and manual dimensions remain mutually exclusive
+ok 34 - ARBOR and manual dimensions remain mutually exclusive
+  ---
+  duration_ms: 2.248875
+  type: 'test'
+  ...
+# Subtest: own vs inherited values and weapon paths
+ok 35 - own vs inherited values and weapon paths
+  ---
+  duration_ms: 0.903208
+  type: 'test'
+  ...
+# Subtest: inputs: blank inherits, numbers validated
+ok 36 - inputs: blank inherits, numbers validated
+  ---
+  duration_ms: 0.648375
+  type: 'test'
+  ...
+# Subtest: selection flag defaults on and preserves inherited false
+ok 37 - selection flag defaults on and preserves inherited false
+  ---
+  duration_ms: 0.198417
+  type: 'test'
+  ...
+# Subtest: projectile impact height is editable on a new type, including zero
+ok 38 - projectile impact height is editable on a new type, including zero
+  ---
+  duration_ms: 0.072958
+  type: 'test'
+  ...
+# Subtest: upgrade appearance uses inherited structure settings and writes the local type
+ok 39 - upgrade appearance uses inherited structure settings and writes the local type
+  ---
+  duration_ms: 0.153375
+  type: 'test'
+  ...
+# Subtest: body fields expose loaded defaults only for types with movement
+ok 40 - body fields expose loaded defaults only for types with movement
+  ---
+  duration_ms: 0.13625
+  type: 'test'
+  ...
+# Subtest: schema fields: required first, kinds from the JSON schema
+ok 41 - schema fields: required first, kinds from the JSON schema
+  ---
+  duration_ms: 1.495125
+  type: 'test'
+  ...
+# Subtest: params: empty optional fields are left out, values typed and checked
+ok 42 - params: empty optional fields are left out, values typed and checked
+  ---
+  duration_ms: 0.289291
+  type: 'test'
+  ...
+# Subtest: labels
+ok 43 - labels
+  ---
+  duration_ms: 0.104917
+  type: 'test'
+  ...
+# Subtest: state ops: read-only and runnable without parameters
+ok 44 - state ops: read-only and runnable without parameters
+  ---
+  duration_ms: 0.14725
+  type: 'test'
+  ...
+# Subtest: every tool panel is a registered dock panel
+ok 45 - every tool panel is a registered dock panel
+  ---
+  duration_ms: 0.06375
+  type: 'test'
+  ...
+# Subtest: choice fields start on their first option
+ok 46 - choice fields start on their first option
+  ---
+  duration_ms: 0.072375
+  type: 'test'
+  ...
+# Subtest: agent transcript line kinds
+ok 47 - agent transcript line kinds
+  ---
+  duration_ms: 0.2085
+  type: 'test'
+  ...
+# Subtest: json diff: paths, kinds, float tolerance, limit
+ok 48 - json diff: paths, kinds, float tolerance, limit
+  ---
+  duration_ms: 0.241833
+  type: 'test'
+  ...
+# Subtest: frame summary and byte formatting
+ok 49 - frame summary and byte formatting
+  ---
+  duration_ms: 0.269958
+  type: 'test'
+  ...
+# Subtest: editing a socket offset or one basis component preserves the rest of a custom affine matrix
+ok 50 - editing a socket offset or one basis component preserves the rest of a custom affine matrix
+  ---
+  duration_ms: 0.278375
+  type: 'test'
+  ...
+# Subtest: attachment transforms: TRS round trip, custom matrices flagged
+ok 51 - attachment transforms: TRS round trip, custom matrices flagged
+  ---
+  duration_ms: 0.166333
+  type: 'test'
+  ...
+# Subtest: animation timeline: duration, keys, skeleton fit
+ok 52 - animation timeline: duration, keys, skeleton fit
+  ---
+  duration_ms: 0.178625
+  type: 'test'
+  ...
+# Subtest: project splash stages
+ok 53 - project splash stages
+  ---
+  duration_ms: 0.100167
+  type: 'test'
+  ...
+# Subtest: splash sky pick is stable and in range
+ok 54 - splash sky pick is stable and in range
+  ---
+  duration_ms: 0.056875
+  type: 'test'
+  ...
+# Subtest: Lua window names round-trip through the panel registry
+ok 55 - Lua window names round-trip through the panel registry
+  ---
+  duration_ms: 0.196167
+  type: 'test'
+  ...
+# Subtest: every workspace has Inspector and a center view; panels appear once
+ok 56 - every workspace has Inspector and a center view; panels appear once
+  ---
+  duration_ms: 1.346417
+  type: 'test'
+  ...
+# Subtest: every legacy window belongs to exactly one workspace
+ok 57 - every legacy window belongs to exactly one workspace
+  ---
+  duration_ms: 0.070417
+  type: 'test'
+  ...
+# Subtest: layouts are stored per workspace; scene inherits the old layout
+ok 58 - layouts are stored per workspace; scene inherits the old layout
+  ---
+  duration_ms: 0.560291
+  type: 'test'
+  ...
+# Subtest: fuzzy search ranks prefix and word starts first
+ok 59 - fuzzy search ranks prefix and word starts first
+  ---
+  duration_ms: 0.947625
+  type: 'test'
+  ...
+# Subtest: Ctrl+K, Enter on an empty query never runs a destructive command (\#236)
+ok 60 - Ctrl+K, Enter on an empty query never runs a destructive command (\#236)
+  ---
+  duration_ms: 6.683625
+  type: 'test'
+  ...
+# Subtest: the Windows filter lists every panel while general search stays compact
+ok 61 - the Windows filter lists every panel while general search stays compact
+  ---
+  duration_ms: 0.174417
+  type: 'test'
+  ...
+# Subtest: an exact window name wins over a recently used partial match
+ok 62 - an exact window name wins over a recently used partial match
+  ---
+  duration_ms: 0.0515
+  type: 'test'
+  ...
+# Subtest: Window groups contain every registered panel exactly once and use English Wind title
+ok 63 - Window groups contain every registered panel exactly once and use English Wind title
+  ---
+  duration_ms: 0.341916
+  type: 'test'
+  ...
+1..63
+# tests 63
+# suites 0
+# pass 63
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 133.248333
+
+> @aiverse/studio-web@0.1.0 test:fields
+> node --experimental-strip-types --test tests/propertyLogic.test.mjs
+
+TAP version 13
+# Subtest: empty numeric draft is never zero
+ok 1 - empty numeric draft is never zero
+  ---
+  duration_ms: 1.502708
+  type: 'test'
+  ...
+# Subtest: invalid numeric value is rejected
+ok 2 - invalid numeric value is rejected
+  ---
+  duration_ms: 0.124541
+  type: 'test'
+  ...
+# Subtest: bounds are enforced, without implicit rounding
+ok 3 - bounds are enforced, without implicit rounding
+  ---
+  duration_ms: 0.05925
+  type: 'test'
+  ...
+# Subtest: integer semantics preserve safe values
+ok 4 - integer semantics preserve safe values
+  ---
+  duration_ms: 0.048084
+  type: 'test'
+  ...
+# Subtest: readonly fields do not generate writes
+ok 5 - readonly fields do not generate writes
+  ---
+  duration_ms: 0.099334
+  type: 'test'
+  ...
+# Subtest: boolean control accepts only bool fields
+ok 6 - boolean control accepts only bool fields
+  ---
+  duration_ms: 0.050125
+  type: 'test'
+  ...
+# Subtest: numeric and textual options match values and types
+ok 7 - numeric and textual options match values and types
+  ---
+  duration_ms: 0.148375
+  type: 'test'
+  ...
+# Subtest: same-value check avoids redundant undo snapshots
+ok 8 - same-value check avoids redundant undo snapshots
+  ---
+  duration_ms: 0.040583
+  type: 'test'
+  ...
+# Subtest: drag-to-scrub moves by step per pixel, fine, snap and clamps
+ok 9 - drag-to-scrub moves by step per pixel, fine, snap and clamps
+  ---
+  duration_ms: 0.233667
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 115.947958
+
+> @aiverse/studio-web@0.1.0 test:lighting
+> node --experimental-strip-types --test tests/lightingSchema.test.mjs
+
+TAP version 13
+# Subtest: lighting schema exposes exactly the native allowlisted keys
+ok 1 - lighting schema exposes exactly the native allowlisted keys
+  ---
+  duration_ms: 1.266666
+  type: 'test'
+  ...
+# Subtest: lighting defaults are safe, bounded numeric properties
+ok 2 - lighting defaults are safe, bounded numeric properties
+  ---
+  duration_ms: 0.149459
+  type: 'test'
+  ...
+# Subtest: project lighting values override defaults without mutating source
+ok 3 - project lighting values override defaults without mutating source
+  ---
+  duration_ms: 0.067041
+  type: 'test'
+  ...
+# Subtest: light properties match the native API key allowlist
+ok 4 - light properties match the native API key allowlist
+  ---
+  duration_ms: 0.1835
+  type: 'test'
+  ...
+# Subtest: enum options reject unsupported modes
+ok 5 - enum options reject unsupported modes
+  ---
+  duration_ms: 0.080541
+  type: 'test'
+  ...
+# Subtest: numeric fields reject invalid values
+ok 6 - numeric fields reject invalid values
+  ---
+  duration_ms: 0.065375
+  type: 'test'
+  ...
+# Subtest: legacy angle selects spot fields and pattern frequency follows the renderer
+ok 7 - legacy angle selects spot fields and pattern frequency follows the renderer
+  ---
+  duration_ms: 0.199625
+  type: 'test'
+  ...
+# Subtest: point and legacy spot light defaults match the renderer, including boolean halos
+ok 8 - point and legacy spot light defaults match the renderer, including boolean halos
+  ---
+  duration_ms: 0.188583
+  type: 'test'
+  ...
+# Subtest: hybrid AO edits carry only changed fields, or an explicit reset
+ok 9 - hybrid AO edits carry only changed fields, or an explicit reset
+  ---
+  duration_ms: 0.654083
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 112.93775
+
+> @aiverse/studio-web@0.1.0 test:materials
+> node --experimental-strip-types --test tests/materialSchema.test.mjs
+
+TAP version 13
+# Subtest: PBR field metadata exactly matches native allowlist
+ok 1 - PBR field metadata exactly matches native allowlist
+  ---
+  duration_ms: 1.51575
+  type: 'test'
+  ...
+# Subtest: draft values override material without mutating source
+ok 2 - draft values override material without mutating source
+  ---
+  duration_ms: 0.12325
+  type: 'test'
+  ...
+# Subtest: invalid library entries are excluded
+ok 3 - invalid library entries are excluded
+  ---
+  duration_ms: 6.941375
+  type: 'test'
+  ...
+# Subtest: color swatch clamps invalid channels
+ok 4 - color swatch clamps invalid channels
+  ---
+  duration_ms: 0.145167
+  type: 'test'
+  ...
+# Subtest: patch output strips unsupported fields
+ok 5 - patch output strips unsupported fields
+  ---
+  duration_ms: 0.162542
+  type: 'test'
+  ...
+# Subtest: creation preset registry stays within native whitelist
+ok 6 - creation preset registry stays within native whitelist
+  ---
+  duration_ms: 0.051917
+  type: 'test'
+  ...
+# Subtest: receiver shadow diffusion defaults to zero and survives authoring patches
+ok 7 - receiver shadow diffusion defaults to zero and survives authoring patches
+  ---
+  duration_ms: 0.359916
+  type: 'test'
+  ...
+# Subtest: subsurface controls default off and retain linear RGB
+ok 8 - subsurface controls default off and retain linear RGB
+  ---
+  duration_ms: 0.194959
+  type: 'test'
+  ...
+# Subtest: texture reference slots share typed asset picker and have string defaults
+ok 9 - texture reference slots share typed asset picker and have string defaults
+  ---
+  duration_ms: 0.366583
+  type: 'test'
+  ...
+# Subtest: thin transmission remains independent of the SSS draft
+ok 10 - thin transmission remains independent of the SSS draft
+  ---
+  duration_ms: 0.356375
+  type: 'test'
+  ...
+# Subtest: additive material modes can be selected and retained in a draft
+ok 11 - additive material modes can be selected and retained in a draft
+  ---
+  duration_ms: 0.2165
+  type: 'test'
+  ...
+# Subtest: universal subsurface block: preset list and nested field reads
+ok 12 - universal subsurface block: preset list and nested field reads
+  ---
+  duration_ms: 0.142334
+  type: 'test'
+  ...
+# Subtest: MACRO is off by default and has grouped conditional fields
+ok 13 - MACRO is off by default and has grouped conditional fields
+  ---
+  duration_ms: 1.373792
+  type: 'test'
+  ...
+# Subtest: MACRO preserves exact uint64 seed and nearest inherited block
+ok 14 - MACRO preserves exact uint64 seed and nearest inherited block
+  ---
+  duration_ms: 0.243
+  type: 'test'
+  ...
+# Subtest: MACRO mode changes remove only incompatible pending height reference
+ok 15 - MACRO mode changes remove only incompatible pending height reference
+  ---
+  duration_ms: 0.067291
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 123.950916
+
+> @aiverse/studio-web@0.1.0 test:graphs
+> node --experimental-strip-types --test tests/modelInspector.test.mjs tests/shaderGraphLayout.test.mjs tests/shaderGraphEdit.test.mjs tests/buildingGraphInspection.test.mjs tests/buildingCandidateCapture.test.mjs tests/buildingRoomTopology.test.mjs tests/buildingMaterialDependencies.test.mjs tests/buildingGeometryGraph.test.mjs tests/graphFramework.test.mjs tests/nativeGraphAdapters.test.mjs tests/aiGraphProjection.test.mjs tests/aiRuntimeSettings.test.mjs tests/aiGraphEdits.test.mjs tests/caveGraphInspection.test.mjs tests/graphInspectionCapture.test.mjs tests/spectraDataInterfaces.test.mjs tests/spectraGraphCanvas.test.mjs tests/spectraCurveModel.test.mjs tests/spectraFunctionalModel.test.mjs tests/spectraStarterModel.test.mjs tests/spectraViewportModel.test.mjs tests/spectraCommandQueue.test.mjs tests/spectraThumbnailCache.test.mjs tests/aiGraphTrace.test.mjs
+
+TAP version 13
+# Subtest: GOAP edits exact bit 63 and preserves input
+ok 1 - GOAP edits exact bit 63 and preserves input
+  ---
+  duration_ms: 1.331583
+  type: 'test'
+  ...
+# Subtest: GOAP adds a unique stable ID and deletes only the selected action
+ok 2 - GOAP adds a unique stable ID and deletes only the selected action
+  ---
+  duration_ms: 1.46825
+  type: 'test'
+  ...
+# Subtest: HTN preserves repeated task occurrences and authored order
+ok 3 - HTN preserves repeated task occurrences and authored order
+  ---
+  duration_ms: 0.515208
+  type: 'test'
+  ...
+# Subtest: HTN adds methods, switches root and refuses orphaning references
+ok 4 - HTN adds methods, switches root and refuses orphaning references
+  ---
+  duration_ms: 5.401458
+  type: 'test'
+  ...
+# Subtest: GOAP projects exact high fact bits and distinguishes positive/negative effects
+ok 5 - GOAP projects exact high fact bits and distinguishes positive/negative effects
+  ---
+  duration_ms: 1.150166
+  type: 'test'
+  ...
+# Subtest: HTN projects methods separately from primitive and compound tasks
+ok 6 - HTN projects methods separately from primitive and compound tasks
+  ---
+  duration_ms: 0.132625
+  type: 'test'
+  ...
+# Subtest: BT reparent is immutable and preserves root, order and indices
+ok 7 - BT reparent is immutable and preserves root, order and indices
+  ---
+  duration_ms: 0.807208
+  type: 'test'
+  ...
+# Subtest: projection bounds and duplicate IDs fail visibly without a partial canvas
+ok 8 - projection bounds and duplicate IDs fail visibly without a partial canvas
+  ---
+  duration_ms: 0.421208
+  type: 'test'
+  ...
+# Subtest: BT leaf insertion and deletion remap indices without mutating other entries
+ok 9 - BT leaf insertion and deletion remap indices without mutating other entries
+  ---
+  duration_ms: 0.208667
+  type: 'test'
+  ...
+# Subtest: exact model identity and event-to-node projection
+ok 10 - exact model identity and event-to-node projection
+  ---
+  duration_ms: 1.398125
+  type: 'test'
+  ...
+# Subtest: bounded events and stale/non-node trace records
+ok 11 - bounded events and stale/non-node trace records
+  ---
+  duration_ms: 0.14025
+  type: 'test'
+  ...
+# Subtest: legacy documents keep settings opt-in
+ok 12 - legacy documents keep settings opt-in
+  ---
+  duration_ms: 0.80575
+  type: 'test'
+  ...
+# Subtest: shared budget and recording settings roundtrip without altering definitions
+ok 13 - shared budget and recording settings roundtrip without altering definitions
+  ---
+  duration_ms: 0.789875
+  type: 'test'
+  ...
+# Subtest: reject invalid budgets, adapter minima, fractional and exponent values
+ok 14 - reject invalid budgets, adapter minima, fractional and exponent values
+  ---
+  duration_ms: 0.298375
+  type: 'test'
+  ...
+# Subtest: capture requires explicit unique vocabulary and disabling removes settings
+ok 15 - capture requires explicit unique vocabulary and disabling removes settings
+  ---
+  duration_ms: 0.088292
+  type: 'test'
+  ...
+# Subtest: living-world advisory caps opt in and share total credits
+ok 16 - living-world advisory caps opt in and share total credits
+  ---
+  duration_ms: 0.102791
+  type: 'test'
+  ...
+# Subtest: capture clones exact JSON wire recipe before native evaluation
+ok 17 - capture clones exact JSON wire recipe before native evaluation
+  ---
+  duration_ms: 1.41375
+  type: 'test'
+  ...
+# Subtest: new batches and invalidation retire late results, even identical seeds
+ok 18 - new batches and invalidation retire late results, even identical seeds
+  ---
+  duration_ms: 0.117584
+  type: 'test'
+  ...
+# Subtest: draft identity changes on project, recipe and material changes
+ok 19 - draft identity changes on project, recipe and material changes
+  ---
+  duration_ms: 0.057875
+  type: 'test'
+  ...
+# Subtest: bounded three-seed batch rejects duplicate and unsafe seeds
+ok 20 - bounded three-seed batch rejects duplicate and unsafe seeds
+  ---
+  duration_ms: 0.129166
+  type: 'test'
+  ...
+# Subtest: native solid partition and preview counts
+ok 21 - native solid partition and preview counts
+  ---
+  duration_ms: 1.54625
+  type: 'test'
+  ...
+# Subtest: all eight domains are independent of authored preview
+ok 22 - all eight domains are independent of authored preview
+  ---
+  duration_ms: 0.216
+  type: 'test'
+  ...
+# Subtest: native socket identity, feature provenance and counts; no fabricated room links
+ok 23 - native socket identity, feature provenance and counts; no fabricated room links
+  ---
+  duration_ms: 1.913666
+  type: 'test'
+  ...
+# Subtest: reject stale or malformed native inspection
+ok 24 - reject stale or malformed native inspection
+  ---
+  duration_ms: 0.438875
+  type: 'test'
+  ...
+# Subtest: preset does not invent structure data
+ok 25 - preset does not invent structure data
+  ---
+  duration_ms: 0.142042
+  type: 'test'
+  ...
+# Subtest: does not mutate native inputs; stable slot ordering
+ok 26 - does not mutate native inputs; stable slot ordering
+  ---
+  duration_ms: 0.319375
+  type: 'test'
+  ...
+# Subtest: optional native topology passes through owner report; legacy and preset are distinct
+ok 27 - optional native topology passes through owner report; legacy and preset are distinct
+  ---
+  duration_ms: 0.43675
+  type: 'test'
+  ...
+# Subtest: shared material and texture deduplicate, channels stay separate
+ok 28 - shared material and texture deduplicate, channels stay separate
+  ---
+  duration_ms: 16.402917
+  type: 'test'
+  ...
+# Subtest: only matching recorded provenance adds bake node
+ok 29 - only matching recorded provenance adds bake node
+  ---
+  duration_ms: 0.273
+  type: 'test'
+  ...
+# Subtest: missing material and unsafe or non-texture asset stay unresolved
+ok 30 - missing material and unsafe or non-texture asset stay unresolved
+  ---
+  duration_ms: 0.077917
+  type: 'test'
+  ...
+# Subtest: native IDs and component groups preserved without deriving edges
+ok 31 - native IDs and component groups preserved without deriving edges
+  ---
+  duration_ms: 1.8235
+  type: 'test'
+  ...
+# Subtest: floor filter keeps real neighboring endpoints and no unrelated edges
+ok 32 - floor filter keeps real neighboring endpoints and no unrelated edges
+  ---
+  duration_ms: 0.335375
+  type: 'test'
+  ...
+# Subtest: reject stale counts, duplicate rooms and unknown connection endpoints
+ok 33 - reject stale counts, duplicate rooms and unknown connection endpoints
+  ---
+  duration_ms: 0.225667
+  type: 'test'
+  ...
+# Subtest: reject unknown kinds, missing sockets and inconsistent native groups
+ok 34 - reject unknown kinds, missing sockets and inconsistent native groups
+  ---
+  duration_ms: 0.231042
+  type: 'test'
+  ...
+# Subtest: isolated native component is reported without inventing an outside path
+ok 35 - isolated native component is reported without inventing an outside path
+  ---
+  duration_ms: 0.075875
+  type: 'test'
+  ...
+# Subtest: native route validates ordered edge IDs and reverse traversal
+ok 36 - native route validates ordered edge IDs and reverse traversal
+  ---
+  duration_ms: 0.429292
+  type: 'test'
+  ...
+# Subtest: exterior overlaps preserve multiple room endpoints without adding routing edges
+ok 37 - exterior overlaps preserve multiple room endpoints without adding routing edges
+  ---
+  duration_ms: 0.146459
+  type: 'test'
+  ...
+# Subtest: exterior nodes are per socket, ground-floor only and do not change native connectivity
+ok 38 - exterior nodes are per socket, ground-floor only and do not change native connectivity
+  ---
+  duration_ms: 0.354041
+  type: 'test'
+  ...
+# Subtest: missing exterior report differs from explicitly empty entrances
+ok 39 - missing exterior report differs from explicitly empty entrances
+  ---
+  duration_ms: 0.259209
+  type: 'test'
+  ...
+# Subtest: native reply projects exact identifiers, typed provenance and coordinates without mutation
+ok 40 - native reply projects exact identifiers, typed provenance and coordinates without mutation
+  ---
+  duration_ms: 1.602084
+  type: 'test'
+  ...
+# Subtest: reject failed replies, revision and count mismatch, unsafe identity and malformed data anywhere
+ok 41 - reject failed replies, revision and count mismatch, unsafe identity and malformed data anywhere
+  ---
+  duration_ms: 0.286333
+  type: 'test'
+  ...
+# Subtest: bounded pages cover all entries and filter deterministically
+ok 42 - bounded pages cover all entries and filter deterministically
+  ---
+  duration_ms: 0.520084
+  type: 'test'
+  ...
+# Subtest: native caps enforced even for rows outside first page
+ok 43 - native caps enforced even for rows outside first page
+  ---
+  duration_ms: 2.626667
+  type: 'test'
+  ...
+# Subtest: planet region captures preserve exact int64 identities and chart coordinates
+ok 44 - planet region captures preserve exact int64 identities and chart coordinates
+  ---
+  duration_ms: 0.625333
+  type: 'test'
+  ...
+# Subtest: graph policy allows animation loops but rejects dataflow cycles
+ok 45 - graph policy allows animation loops but rejects dataflow cycles
+  ---
+  duration_ms: 1.44325
+  type: 'test'
+  ...
+# Subtest: topology detects dangling ports and multiple single-port links
+ok 46 - topology detects dangling ports and multiple single-port links
+  ---
+  duration_ms: 0.089708
+  type: 'test'
+  ...
+# Subtest: typed compatibility is policy-owned
+ok 47 - typed compatibility is policy-owned
+  ---
+  duration_ms: 0.210375
+  type: 'test'
+  ...
+# Subtest: registry rejects duplicate domains and history clears redo on edit
+ok 48 - registry rejects duplicate domains and history clears redo on edit
+  ---
+  duration_ms: 0.167
+  type: 'test'
+  ...
+# Subtest: selection rectangle and modifiers are deterministic
+ok 49 - selection rectangle and modifiers are deterministic
+  ---
+  duration_ms: 0.144041
+  type: 'test'
+  ...
+# Subtest: group movement clamps without distorting relative spacing
+ok 50 - group movement clamps without distorting relative spacing
+  ---
+  duration_ms: 0.093458
+  type: 'test'
+  ...
+# Subtest: multiple named output ports have distinct anchors and follow preview positions
+ok 51 - multiple named output ports have distinct anchors and follow preview positions
+  ---
+  duration_ms: 0.229292
+  type: 'test'
+  ...
+# Subtest: texture DAG layout orders dependencies and has bounded nonoverlapping positions
+ok 52 - texture DAG layout orders dependencies and has bounded nonoverlapping positions
+  ---
+  duration_ms: 0.401667
+  type: 'test'
+  ...
+# Subtest: texture duplicate preserves source connections but never rebinds outputs
+ok 53 - texture duplicate preserves source connections but never rebinds outputs
+  ---
+  duration_ms: 0.343542
+  type: 'test'
+  ...
+# Subtest: texture preview key ignores coordinates but includes parameters and output
+ok 54 - texture preview key ignores coordinates but includes parameters and output
+  ---
+  duration_ms: 0.3195
+  type: 'test'
+  ...
+# Subtest: thumbnail geometry reserves an extra 72 pixels without moving ports
+ok 55 - thumbnail geometry reserves an extra 72 pixels without moving ports
+  ---
+  duration_ms: 0.116958
+  type: 'test'
+  ...
+# Subtest: saved texture graphs instantiate independent IDs and parameter bindings
+ok 56 - saved texture graphs instantiate independent IDs and parameter bindings
+  ---
+  duration_ms: 0.366209
+  type: 'test'
+  ...
+# Subtest: saved texture graph insertion rejects dangling references and exceeded budgets atomically
+ok 57 - saved texture graph insertion rejects dangling references and exceeded budgets atomically
+  ---
+  duration_ms: 0.23925
+  type: 'test'
+  ...
+# Subtest: selected texture nodes form a typed reusable function with local parameters
+ok 58 - selected texture nodes form a typed reusable function with local parameters
+  ---
+  duration_ms: 0.517583
+  type: 'test'
+  ...
+# Subtest: function clipboard drafts cannot reference a deleted definition or bypass expanded limits
+ok 59 - function clipboard drafts cannot reference a deleted definition or bypass expanded limits
+  ---
+  duration_ms: 0.69925
+  type: 'test'
+  ...
+# Subtest: standalone function assets link pinned snapshots and refresh compatible revisions
+ok 60 - standalone function assets link pinned snapshots and refresh compatible revisions
+  ---
+  duration_ms: 0.7365
+  type: 'test'
+  ...
+# Subtest: scope uses exact uint64 decimal strings, including max revision
+ok 61 - scope uses exact uint64 decimal strings, including max revision
+  ---
+  duration_ms: 1.329125
+  type: 'test'
+  ...
+# Subtest: latest request wins; finish of a retired request cannot retire its replacement
+ok 62 - latest request wins; finish of a retired request cannot retire its replacement
+  ---
+  duration_ms: 0.093667
+  type: 'test'
+  ...
+# Subtest: response must match captured project, map, lifetime and revision exactly
+ok 63 - response must match captured project, map, lifetime and revision exactly
+  ---
+  duration_ms: 0.205792
+  type: 'test'
+  ...
+# Subtest: unavailable, unsupported and absent never synthesize a report
+ok 64 - unavailable, unsupported and absent never synthesize a report
+  ---
+  duration_ms: 1.552833
+  type: 'test'
+  ...
+# Subtest: nearest visible face follows orbit, clipping and shell visibility
+ok 65 - nearest visible face follows orbit, clipping and shell visibility
+  ---
+  duration_ms: 1.584167
+  type: 'test'
+  ...
+# Subtest: SpectraFX separates execution and named property links
+ok 66 - SpectraFX separates execution and named property links
+  ---
+  duration_ms: 1.596458
+  type: 'test'
+  ...
+# Subtest: animation pose ordering is independent from looping state transitions
+ok 67 - animation pose ordering is independent from looping state transitions
+  ---
+  duration_ms: 0.299208
+  type: 'test'
+  ...
+# Subtest: native result parsing handles both actual graph list formats
+ok 68 - native result parsing handles both actual graph list formats
+  ---
+  duration_ms: 0.207959
+  type: 'test'
+  ...
+# Subtest: state transitions preserve priority, allow loops and reject invalid times
+ok 69 - state transitions preserve priority, allow loops and reject invalid times
+  ---
+  duration_ms: 0.166583
+  type: 'test'
+  ...
+# Subtest: model parent graph preserves geometry and rejects hierarchy cycles
+ok 70 - model parent graph preserves geometry and rejects hierarchy cycles
+  ---
+  duration_ms: 0.215333
+  type: 'test'
+  ...
+# Subtest: geometry graph distinguishes CSG operands from transform parents
+ok 71 - geometry graph distinguishes CSG operands from transform parents
+  ---
+  duration_ms: 0.264125
+  type: 'test'
+  ...
+# Subtest: typed animation conditions preserve graph parameter types and transition order
+ok 72 - typed animation conditions preserve graph parameter types and transition order
+  ---
+  duration_ms: 0.160792
+  type: 'test'
+  ...
+# Subtest: modifier presets and source material assignment retain native fields
+ok 73 - modifier presets and source material assignment retain native fields
+  ---
+  duration_ms: 0.1875
+  type: 'test'
+  ...
+# Subtest: owner recipe projections are bounded and never mutate source
+ok 74 - owner recipe projections are bounded and never mutate source
+  ---
+  duration_ms: 0.865084
+  type: 'test'
+  ...
+# Subtest: material projection preserves distinct texture channels and draft override
+ok 75 - material projection preserves distinct texture channels and draft override
+  ---
+  duration_ms: 1.723666
+  type: 'test'
+  ...
+# Subtest: texture recipe is bounded and requests native no-overwrite generation
+ok 76 - texture recipe is bounded and requests native no-overwrite generation
+  ---
+  duration_ms: 0.250917
+  type: 'test'
+  ...
+# Subtest: STRATA report retains native CPU metrics and rejects incomplete results
+ok 77 - STRATA report retains native CPU metrics and rejects incomplete results
+  ---
+  duration_ms: 0.191333
+  type: 'test'
+  ...
+# Subtest: diagnostics honor separate execution and data cycle rules
+ok 78 - diagnostics honor separate execution and data cycle rules
+  ---
+  duration_ms: 0.467834
+  type: 'test'
+  ...
+# Subtest: graph diagnostics component and helper have distinct case-insensitive module stems
+ok 79 - graph diagnostics component and helper have distinct case-insensitive module stems
+  ---
+  duration_ms: 1.677
+  type: 'test'
+  ...
+# Subtest: embedded shader dependencies share repeated texture samples
+ok 80 - embedded shader dependencies share repeated texture samples
+  ---
+  duration_ms: 0.264458
+  type: 'test'
+  ...
+# Subtest: dragging changes only the targeted node coordinate
+ok 81 - dragging changes only the targeted node coordinate
+  ---
+  duration_ms: 1.337292
+  type: 'test'
+  ...
+# Subtest: invalid drags do not change source and canvas is bounded
+ok 82 - invalid drags do not change source and canvas is bounded
+  ---
+  duration_ms: 0.075375
+  type: 'test'
+  ...
+# Subtest: native-catalog node append preserves source and uses unique IDs
+ok 83 - native-catalog node append preserves source and uses unique IDs
+  ---
+  duration_ms: 0.150167
+  type: 'test'
+  ...
+# Subtest: bounded add rejects invalid op names, counts and oversized graph
+ok 84 - bounded add rejects invalid op names, counts and oversized graph
+  ---
+  duration_ms: 0.090959
+  type: 'test'
+  ...
+# Subtest: delete is refused when graph links or output still depend on node
+ok 85 - delete is refused when graph links or output still depend on node
+  ---
+  duration_ms: 0.127708
+  type: 'test'
+  ...
+# Subtest: rewiring preserves slot order and rejects cycles and missing sources
+ok 86 - rewiring preserves slot order and rejects cycles and missing sources
+  ---
+  duration_ms: 0.138125
+  type: 'test'
+  ...
+# Subtest: output bindings preserve the required color and respect graph domain
+ok 87 - output bindings preserve the required color and respect graph domain
+  ---
+  duration_ms: 0.128541
+  type: 'test'
+  ...
+# Subtest: editing an overridden scalar splats the original across the other components
+ok 88 - editing an overridden scalar splats the original across the other components
+  ---
+  duration_ms: 0.205666
+  type: 'test'
+  ...
+# Subtest: graph undo groups pointer moves, survives save and drops redo on a new edit
+ok 89 - graph undo groups pointer moves, survives save and drops redo on a new edit
+  ---
+  duration_ms: 0.288208
+  type: 'test'
+  ...
+# Subtest: switching away from material clears only its quality and output channels
+ok 90 - switching away from material clears only its quality and output channels
+  ---
+  duration_ms: 0.316292
+  type: 'test'
+  ...
+# Subtest: catalog filters native domain and search
+ok 91 - catalog filters native domain and search
+  ---
+  duration_ms: 0.11575
+  type: 'test'
+  ...
+# Subtest: connection preserves input slot and refuses a cycle
+ok 92 - connection preserves input slot and refuses a cycle
+  ---
+  duration_ms: 0.129708
+  type: 'test'
+  ...
+# Subtest: value editing and duplication preserve source
+ok 93 - value editing and duplication preserve source
+  ---
+  duration_ms: 0.172708
+  type: 'test'
+  ...
+# Subtest: paste remaps internal edges and clears external links without modifying source
+ok 94 - paste remaps internal edges and clears external links without modifying source
+  ---
+  duration_ms: 0.141209
+  type: 'test'
+  ...
+# Subtest: auto layout preserves dependencies and refuses cycles
+ok 95 - auto layout preserves dependencies and refuses cycles
+  ---
+  duration_ms: 0.152083
+  type: 'test'
+  ...
+# Subtest: template requires real catalog entries and preserves existing output bindings
+ok 96 - template requires real catalog entries and preserves existing output bindings
+  ---
+  duration_ms: 0.107959
+  type: 'test'
+  ...
+# Subtest: graph layout retains node ID and links two inputs
+ok 97 - graph layout retains node ID and links two inputs
+  ---
+  duration_ms: 0.754459
+  type: 'test'
+  ...
+# Subtest: empty graph renders finite canvas
+ok 98 - empty graph renders finite canvas
+  ---
+  duration_ms: 0.637834
+  type: 'test'
+  ...
+# Subtest: malformed edges or extreme positions are bounded
+ok 99 - malformed edges or extreme positions are bounded
+  ---
+  duration_ms: 0.172084
+  type: 'test'
+  ...
+# Subtest: all sixteen input wires terminate inside their destination card
+ok 100 - all sixteen input wires terminate inside their destination card
+  ---
+  duration_ms: 0.105041
+  type: 'test'
+  ...
+# Subtest: value cards keep empty operand slots at their authored indices
+ok 101 - value cards keep empty operand slots at their authored indices
+  ---
+  duration_ms: 0.120209
+  type: 'test'
+  ...
+# Subtest: editing a scalar uses the same broadcast as the native shader
+ok 102 - editing a scalar uses the same broadcast as the native shader
+  ---
+  duration_ms: 0.131291
+  type: 'test'
+  ...
+# Subtest: serializes mutations and coalesces duplicate idle status
+ok 103 - serializes mutations and coalesces duplicate idle status
+  ---
+  duration_ms: 2.521167
+  type: 'test'
+  ...
+# Subtest: stop rejects queued work but does not interrupt native in-flight command
+ok 104 - stop rejects queued work but does not interrupt native in-flight command
+  ---
+  duration_ms: 3.684708
+  type: 'test'
+  ...
+# Subtest: closed panel rejects undispatched work and failure does not stall queue
+ok 105 - closed panel rejects undispatched work and failure does not stall queue
+  ---
+  duration_ms: 1.580042
+  type: 'test'
+  ...
+# Subtest: Curve and Gradient keys are normalized, sorted and source stays immutable
+ok 106 - Curve and Gradient keys are normalized, sorted and source stays immutable
+  ---
+  duration_ms: 1.989084
+  type: 'test'
+  ...
+# Subtest: visual curves add at widest gap and reject invalid coordinates atomically
+ok 107 - visual curves add at widest gap and reject invalid coordinates atomically
+  ---
+  duration_ms: 0.489375
+  type: 'test'
+  ...
+# Subtest: rgba color editing retains alpha, normalizes case and blocks injection
+ok 108 - rgba color editing retains alpha, normalizes case and blocks injection
+  ---
+  duration_ms: 0.113625
+  type: 'test'
+  ...
+# Subtest: gradient key edit/add/delete and CSS preview
+ok 109 - gradient key edit/add/delete and CSS preview
+  ---
+  duration_ms: 0.84275
+  type: 'test'
+  ...
+# Subtest: invalid raw key arrays are not reinterpreted or lost
+ok 110 - invalid raw key arrays are not reinterpreted or lost
+  ---
+  duration_ms: 0.178959
+  type: 'test'
+  ...
+# Subtest: graph V2 guards reject malformed data without rewriting author metadata
+ok 111 - graph V2 guards reject malformed data without rewriting author metadata
+  ---
+  duration_ms: 1.512042
+  type: 'test'
+  ...
+# Subtest: strict native-compatible names, ranges and bounded slots
+ok 112 - strict native-compatible names, ranges and bounded slots
+  ---
+  duration_ms: 0.277666
+  type: 'test'
+  ...
+# Subtest: reject invalid bindings atomically with existing valid source untouched
+ok 113 - reject invalid bindings atomically with existing valid source untouched
+  ---
+  duration_ms: 0.233916
+  type: 'test'
+  ...
+# Subtest: binding nodes do not permit removal of required data inputs
+ok 114 - binding nodes do not permit removal of required data inputs
+  ---
+  duration_ms: 0.165833
+  type: 'test'
+  ...
+# Subtest: provider search is distinct from assets and only returns bound identifiers
+ok 115 - provider search is distinct from assets and only returns bound identifiers
+  ---
+  duration_ms: 0.136083
+  type: 'test'
+  ...
+# Subtest: real Assets catalog is authoritative for SpriteOutput texture references
+ok 116 - real Assets catalog is authoritative for SpriteOutput texture references
+  ---
+  duration_ms: 0.13725
+  type: 'test'
+  ...
+# Subtest: native defaults, preservation, immutable edits
+ok 117 - native defaults, preservation, immutable edits
+  ---
+  duration_ms: 1.774875
+  type: 'test'
+  ...
+# Subtest: capacity, clone and references
+ok 118 - capacity, clone and references
+  ---
+  duration_ms: 1.78325
+  type: 'test'
+  ...
+# Subtest: all 16-bit masks remap correctly at every removed index
+ok 119 - all 16-bit masks remap correctly at every removed index
+  ---
+  duration_ms: 367.956375
+  type: 'test'
+  ...
+# Subtest: smooth curve and spatial plane edit
+ok 120 - smooth curve and spatial plane edit
+  ---
+  duration_ms: 0.250709
+  type: 'test'
+  ...
+# Subtest: authored timeline estimates repeat gaps and tier thresholds
+ok 121 - authored timeline estimates repeat gaps and tier thresholds
+  ---
+  duration_ms: 0.159125
+  type: 'test'
+  ...
+# Subtest: three-dimensional gizmo edits only the chosen local axis
+ok 122 - three-dimensional gizmo edits only the chosen local axis
+  ---
+  duration_ms: 3.721167
+  type: 'test'
+  ...
+# Subtest: node positions and graph scene fallback stay bounded
+ok 123 - node positions and graph scene fallback stay bounded
+  ---
+  duration_ms: 1.484541
+  type: 'test'
+  ...
+# Subtest: node dragging does not mutate original authored stage or its data
+ok 124 - node dragging does not mutate original authored stage or its data
+  ---
+  duration_ms: 0.136291
+  type: 'test'
+  ...
+# Subtest: visual links distinguish typed data from execution
+ok 125 - visual links distinguish typed data from execution
+  ---
+  duration_ms: 0.211792
+  type: 'test'
+  ...
+# Subtest: connection requests are native Workspace-only, with validation guards
+ok 126 - connection requests are native Workspace-only, with validation guards
+  ---
+  duration_ms: 0.131125
+  type: 'test'
+  ...
+# Subtest: first use accepts the playable native v2 factory without client-side graph rewriting
+ok 127 - first use accepts the playable native v2 factory without client-side graph rewriting
+  ---
+  duration_ms: 1.2235
+  type: 'test'
+  ...
+# Subtest: blank variant clears authored stages but preserves native schema, metadata and original
+ok 128 - blank variant clears authored stages but preserves native schema, metadata and original
+  ---
+  duration_ms: 0.086541
+  type: 'test'
+  ...
+# Subtest: native factory not playable must not be advertised as a tested starter
+ok 129 - native factory not playable must not be advertised as a tested starter
+  ---
+  duration_ms: 0.089167
+  type: 'test'
+  ...
+# Subtest: new VFX names are safe, unique and bounded even after many drafts
+ok 130 - new VFX names are safe, unique and bounded even after many drafts
+  ---
+  duration_ms: 0.13075
+  type: 'test'
+  ...
+# Subtest: validates bounded native JPEG records
+ok 131 - validates bounded native JPEG records
+  ---
+  duration_ms: 0.797
+  type: 'test'
+  ...
+# Subtest: eviction is stable and bounded
+ok 132 - eviction is stable and bounded
+  ---
+  duration_ms: 7.665917
+  type: 'test'
+  ...
+# Subtest: FX viewport stays inside the scroll pane and respects device scale
+ok 133 - FX viewport stays inside the scroll pane and respects device scale
+  ---
+  duration_ms: 1.215459
+  type: 'test'
+  ...
+# Subtest: GPU surface is hidden when scrolled outside rather than painting over controls
+ok 134 - GPU surface is hidden when scrolled outside rather than painting over controls
+  ---
+  duration_ms: 0.082875
+  type: 'test'
+  ...
+# Subtest: viewport requires visible app and clips narrow/small surfaces
+ok 135 - viewport requires visible app and clips narrow/small surfaces
+  ---
+  duration_ms: 0.092958
+  type: 'test'
+  ...
+# Subtest: invalid dimensions are rejected safely before native GPU placement
+ok 136 - invalid dimensions are rejected safely before native GPU placement
+  ---
+  duration_ms: 0.068875
+  type: 'test'
+  ...
+# Subtest: Replay preset uses UTF-8 bytes at the 64 KiB boundary
+ok 137 - Replay preset uses UTF-8 bytes at the 64 KiB boundary
+  ---
+  duration_ms: 0.783083
+  type: 'test'
+  ...
+1..137
+# tests 137
+# suites 0
+# pass 137
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 520.035917
+
+> @aiverse/studio-web@0.1.0 test:mock
+> node --experimental-strip-types --test tests/mock.test.mjs
+
+TAP version 13
+# Subtest: typed mock snapshots remain valid for browser demo
+ok 1 - typed mock snapshots remain valid for browser demo
+  ---
+  duration_ms: 1.319708
+  type: 'test'
+  ...
+# Subtest: mock Shader Graph endpoints return method-specific result shapes
+ok 2 - mock Shader Graph endpoints return method-specific result shapes
+  ---
+  duration_ms: 0.800333
+  type: 'test'
+  ...
+# Subtest: mock assets, materials and lighting use separate typed envelopes
+ok 3 - mock assets, materials and lighting use separate typed envelopes
+  ---
+  duration_ms: 0.114875
+  type: 'test'
+  ...
+# Subtest: mock viewport acknowledges layout, not a synthetic GPU frame
+ok 4 - mock viewport acknowledges layout, not a synthetic GPU frame
+  ---
+  duration_ms: 0.059
+  type: 'test'
+  ...
+# Subtest: native-only editing rejects in DEMO mode
+ok 5 - native-only editing rejects in DEMO mode
+  ---
+  duration_ms: 0.095625
+  type: 'test'
+  ...
+# Subtest: entity authoring never writes through the browser demo
+ok 6 - entity authoring never writes through the browser demo
+  ---
+  duration_ms: 0.436417
+  type: 'test'
+  ...
+# Subtest: document mutation requires a native project
+ok 7 - document mutation requires a native project
+  ---
+  duration_ms: 0.157708
+  type: 'test'
+  ...
+# Subtest: browser demo never simulates native gameplay
+ok 8 - browser demo never simulates native gameplay
+  ---
+  duration_ms: 0.1165
+  type: 'test'
+  ...
+# Subtest: demo inspector groups entity fields into components and reorder keeps entities
+ok 9 - demo inspector groups entity fields into components and reorder keeps entities
+  ---
+  duration_ms: 0.414584
+  type: 'test'
+  ...
+# Subtest: project history in demo is explicitly unavailable and cannot mutate files
+ok 10 - project history in demo is explicitly unavailable and cannot mutate files
+  ---
+  duration_ms: 0.334708
+  type: 'test'
+  ...
+# Subtest: asset history demo is read-only
+ok 11 - asset history demo is read-only
+  ---
+  duration_ms: 0.119125
+  type: 'test'
+  ...
+# Subtest: browser demo cannot browse or mutate native asset recovery storage
+ok 12 - browser demo cannot browse or mutate native asset recovery storage
+  ---
+  duration_ms: 0.078208
+  type: 'test'
+  ...
+# Subtest: agent scoped history mutations require a native session
+ok 13 - agent scoped history mutations require a native session
+  ---
+  duration_ms: 0.074083
+  type: 'test'
+  ...
+1..13
+# tests 13
+# suites 0
+# pass 13
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 112.826167
+
+> @aiverse/studio-web@0.1.0 test:scene
+> node --experimental-strip-types --test tests/sceneState.test.mjs tests/gameViewport.test.mjs tests/gameMarkupGeometry.test.mjs tests/sceneCamera.test.mjs tests/keyboard.test.mjs tests/sceneInputQueue.test.mjs tests/sceneInputDevices.test.mjs tests/nativePreviewQuality.test.mjs tests/nativePreviewTelemetry.test.mjs
+
+TAP version 13
+# Subtest: landscape letterbox is excluded and center is normalized
+ok 1 - landscape letterbox is excluded and center is normalized
+  ---
+  duration_ms: 1.201542
+  type: 'test'
+  ...
+# Subtest: portrait side bars are excluded; pointer capture clamps outside image
+ok 2 - portrait side bars are excluded; pointer capture clamps outside image
+  ---
+  duration_ms: 0.064834
+  type: 'test'
+  ...
+# Subtest: invalid geometry or coordinates fail closed
+ok 3 - invalid geometry or coordinates fail closed
+  ---
+  duration_ms: 0.056833
+  type: 'test'
+  ...
+# Subtest: device screen fits landscape and portrait while preserving pointer scale
+ok 4 - device screen fits landscape and portrait while preserving pointer scale
+  ---
+  duration_ms: 0.782375
+  type: 'test'
+  ...
+# Subtest: free-size screen fills panel and hidden/invalid areas never produce a drawable
+ok 5 - free-size screen fills panel and hidden/invalid areas never produce a drawable
+  ---
+  duration_ms: 0.786833
+  type: 'test'
+  ...
+# Subtest: shortcuts use the physical key, independent of keyboard layout
+ok 6 - shortcuts use the physical key, independent of keyboard layout
+  ---
+  duration_ms: 0.974084
+  type: 'test'
+  ...
+# Subtest: quality tiers preserve aspect and reduce moving pixel cost
+ok 7 - quality tiers preserve aspect and reduce moving pixel cost
+  ---
+  duration_ms: 1.210792
+  type: 'test'
+  ...
+# Subtest: small, invalid and extreme dimensions stay bounded
+ok 8 - small, invalid and extreme dimensions stay bounded
+  ---
+  duration_ms: 0.139542
+  type: 'test'
+  ...
+# Subtest: idle refresh toggle preserves required frames and backoff
+ok 9 - idle refresh toggle preserves required frames and backoff
+  ---
+  duration_ms: 0.06675
+  type: 'test'
+  ...
+# Subtest: PNG payload bytes exclude base64 expansion and unchanged replies
+ok 10 - PNG payload bytes exclude base64 expansion and unchanged replies
+  ---
+  duration_ms: 0.614459
+  type: 'test'
+  ...
+# Subtest: delivery, suppression, backpressure and latency accounting
+ok 11 - delivery, suppression, backpressure and latency accounting
+  ---
+  duration_ms: 0.157417
+  type: 'test'
+  ...
+# Subtest: retired and failed accepted requests are counted once
+ok 12 - retired and failed accepted requests are counted once
+  ---
+  duration_ms: 0.102417
+  type: 'test'
+  ...
+# Subtest: five-second window decays at idle and retains lifetime totals
+ok 13 - five-second window decays at idle and retains lifetime totals
+  ---
+  duration_ms: 0.060166
+  type: 'test'
+  ...
+# Subtest: sessions are independent and sample storage is bounded
+ok 14 - sessions are independent and sample storage is bounded
+  ---
+  duration_ms: 0.260916
+  type: 'test'
+  ...
+# Subtest: camera basis matches the native eye/right convention
+ok 15 - camera basis matches the native eye/right convention
+  ---
+  duration_ms: 0.710792
+  type: 'test'
+  ...
+# Subtest: gizmo arms project world axes and draw back to front
+ok 16 - gizmo arms project world axes and draw back to front
+  ---
+  duration_ms: 0.210416
+  type: 'test'
+  ...
+# Subtest: clicking an arm puts the eye on that side and names the view
+ok 17 - clicking an arm puts the eye on that side and names the view
+  ---
+  duration_ms: 0.168667
+  type: 'test'
+  ...
+# Subtest: Unity mouse mapping: LMB selects, Alt orbits/zooms, RMB flies, MMB pans
+ok 18 - Unity mouse mapping: LMB selects, Alt orbits/zooms, RMB flies, MMB pans
+  ---
+  duration_ms: 0.069125
+  type: 'test'
+  ...
+# Subtest: fly speed steps with the wheel and stays bounded
+ok 19 - fly speed steps with the wheel and stays bounded
+  ---
+  duration_ms: 0.114958
+  type: 'test'
+  ...
+# Subtest: held fly keys accelerate, boost and clamp to the native limit
+ok 20 - held fly keys accelerate, boost and clamp to the native limit
+  ---
+  duration_ms: 1.036667
+  type: 'test'
+  ...
+# Subtest: camera events are validated before use
+ok 21 - camera events are validated before use
+  ---
+  duration_ms: 0.253625
+  type: 'test'
+  ...
+# Subtest: failed bookmark writes preserve the saved slot and report failure
+ok 22 - failed bookmark writes preserve the saved slot and report failure
+  ---
+  duration_ms: 1.942084
+  type: 'test'
+  ...
+# Subtest: previous editor shortcuts fill original slots first, then free slots, once per project
+ok 23 - previous editor shortcuts fill original slots first, then free slots, once per project
+  ---
+  duration_ms: 1.165625
+  type: 'test'
+  ...
+# Subtest: shortcut repeat and release require a local press after reset
+ok 24 - shortcut repeat and release require a local press after reset
+  ---
+  duration_ms: 0.799875
+  type: 'test'
+  ...
+# Subtest: gamepad acquisition requires neutral after reset
+ok 25 - gamepad acquisition requires neutral after reset
+  ---
+  duration_ms: 0.214875
+  type: 'test'
+  ...
+# Subtest: controller switch emits disconnect and reacquires neutral
+ok 26 - controller switch emits disconnect and reacquires neutral
+  ---
+  duration_ms: 0.641875
+  type: 'test'
+  ...
+# Subtest: invalid gamepad values invalidate acquisition
+ok 27 - invalid gamepad values invalidate acquisition
+  ---
+  duration_ms: 0.08075
+  type: 'test'
+  ...
+# Subtest: orphan move and release never acquire a lease
+ok 28 - orphan move and release never acquire a lease
+  ---
+  duration_ms: 1.8505
+  type: 'test'
+  ...
+# Subtest: serializes pointer and keyboard edges, renews generation on next gesture
+ok 29 - serializes pointer and keyboard edges, renews generation on next gesture
+  ---
+  duration_ms: 3.467375
+  type: 'test'
+  ...
+# Subtest: blur while acquisition pending skips old sample, cancels lease, preserves next gesture
+ok 30 - blur while acquisition pending skips old sample, cancels lease, preserves next gesture
+  ---
+  duration_ms: 0.632125
+  type: 'test'
+  ...
+# Subtest: late rejection cannot erase new gesture after cancellation
+ok 31 - late rejection cannot erase new gesture after cancellation
+  ---
+  duration_ms: 1.08375
+  type: 'test'
+  ...
+# Subtest: recovery negotiates idle generation without replay, then accepts fresh input
+ok 32 - recovery negotiates idle generation without replay, then accepts fresh input
+  ---
+  duration_ms: 0.467959
+  type: 'test'
+  ...
+# Subtest: blur during idle recovery cancels recovered lease before any new action
+ok 33 - blur during idle recovery cancels recovered lease before any new action
+  ---
+  duration_ms: 1.407459
+  type: 'test'
+  ...
+# Subtest: owner conflict / unavailable recovery never retries automatically
+ok 34 - owner conflict / unavailable recovery never retries automatically
+  ---
+  duration_ms: 0.492042
+  type: 'test'
+  ...
+# Subtest: overflow is bounded and retains marker across cancel and Escape supersession
+ok 35 - overflow is bounded and retains marker across cancel and Escape supersession
+  ---
+  duration_ms: 0.560167
+  type: 'test'
+  ...
+# Subtest: transport failure cancels known lease once and never retries the physical command
+ok 36 - transport failure cancels known lease once and never retries the physical command
+  ---
+  duration_ms: 0.553375
+  type: 'test'
+  ...
+# Subtest: transport failure during acquire does not guess generation
+ok 37 - transport failure during acquire does not guess generation
+  ---
+  duration_ms: 0.55475
+  type: 'test'
+  ...
+# Subtest: stress: 256 complete gestures with delayed acknowledgements preserve FIFO and sequences
+ok 38 - stress: 256 complete gestures with delayed acknowledgements preserve FIFO and sequences
+  ---
+  duration_ms: 25.885375
+  type: 'test'
+  ...
+# Subtest: heartbeat never acquires or queues behind an outstanding authored sample
+ok 39 - heartbeat never acquires or queues behind an outstanding authored sample
+  ---
+  duration_ms: 0.429166
+  type: 'test'
+  ...
+# Subtest: expired heartbeat clears local capture without automatically reacquiring
+ok 40 - expired heartbeat clears local capture without automatically reacquiring
+  ---
+  duration_ms: 0.3015
+  type: 'test'
+  ...
+# Subtest: blur while heartbeat is in flight orders cancellation before a fresh gesture
+ok 41 - blur while heartbeat is in flight orders cancellation before a fresh gesture
+  ---
+  duration_ms: 0.305083
+  type: 'test'
+  ...
+# Subtest: native startup without project displays a welcome state, not a GPU map
+ok 42 - native startup without project displays a welcome state, not a GPU map
+  ---
+  duration_ms: 0.5905
+  type: 'test'
+  ...
+# Subtest: a real native project enables the Scene renderer
+ok 43 - a real native project enables the Scene renderer
+  ---
+  duration_ms: 0.048459
+  type: 'test'
+  ...
+# Subtest: browser demo remains separate from native project UI
+ok 44 - browser demo remains separate from native project UI
+  ---
+  duration_ms: 0.041792
+  type: 'test'
+  ...
+1..44
+# tests 44
+# suites 0
+# pass 44
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 154.113666
+
+> @aiverse/studio-web@0.1.0 test:facial
+> node --experimental-strip-types --test tests/facialRigSchema.test.mjs
+
+TAP version 13
+# Subtest: ARKit template produces 52 explicit named mappings with no assumed geometry
+ok 1 - ARKit template produces 52 explicit named mappings with no assumed geometry
+  ---
+  duration_ms: 1.61275
+  type: 'test'
+  ...
+# Subtest: authoring fails closed on duplicated morph destinations and bad parameters
+ok 2 - authoring fails closed on duplicated morph destinations and bad parameters
+  ---
+  duration_ms: 0.187208
+  type: 'test'
+  ...
+# Subtest: native file names reject traversal and file extensions
+ok 3 - native file names reject traversal and file extensions
+  ---
+  duration_ms: 0.118125
+  type: 'test'
+  ...
+# Subtest: browser demo cannot claim facial model preview/real asset writes
+ok 4 - browser demo cannot claim facial model preview/real asset writes
+  ---
+  duration_ms: 0.584667
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 117.132
+
+> @aiverse/studio-web@0.1.0 test:assets
+> node --experimental-strip-types --test tests/assetTree.test.mjs
+
+TAP version 13
+# Subtest: folder tree comes only from actual native file paths
+ok 1 - folder tree comes only from actual native file paths
+  ---
+  duration_ms: 8.6525
+  type: 'test'
+  ...
+# Subtest: folder navigation shows immediate files and children, global search is explicit
+ok 2 - folder navigation shows immediate files and children, global search is explicit
+  ---
+  duration_ms: 0.154125
+  type: 'test'
+  ...
+# Subtest: renderer receives only normalized relative paths and blocks traversal
+ok 3 - renderer receives only normalized relative paths and blocks traversal
+  ---
+  duration_ms: 0.116167
+  type: 'test'
+  ...
+# Subtest: file categories are stable and do not fake thumbnails
+ok 4 - file categories are stable and do not fake thumbnails
+  ---
+  duration_ms: 0.076583
+  type: 'test'
+  ...
+# Subtest: breadcrumbs are derived without new filesystem access
+ok 5 - breadcrumbs are derived without new filesystem access
+  ---
+  duration_ms: 0.168375
+  type: 'test'
+  ...
+# Subtest: Assets breadcrumb root represents actual lower-case content directory
+ok 6 - Assets breadcrumb root represents actual lower-case content directory
+  ---
+  duration_ms: 0.052166
+  type: 'test'
+  ...
+# Subtest: content-relative root shows top-level imported assets without a content/ prefix
+ok 7 - content-relative root shows top-level imported assets without a content/ prefix
+  ---
+  duration_ms: 0.159666
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 118.210708
+
+> @aiverse/studio-web@0.1.0 test:bridge
+> node --experimental-strip-types --test tests/bridge.test.mjs
+
+TAP version 13
+# (node:27339) ExperimentalWarning: stripTypeScriptTypes is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: studio.openProject waits for native interaction without an RPC timeout
+ok 1 - studio.openProject waits for native interaction without an RPC timeout
+  ---
+  duration_ms: 3.074666
+  type: 'test'
+  ...
+# Subtest: studio.openMap waits for native interaction without an RPC timeout
+ok 2 - studio.openMap waits for native interaction without an RPC timeout
+  ---
+  duration_ms: 0.827167
+  type: 'test'
+  ...
+# Subtest: studio.newMap waits for native interaction without an RPC timeout
+ok 3 - studio.newMap waits for native interaction without an RPC timeout
+  ---
+  duration_ms: 0.767917
+  type: 'test'
+  ...
+# Subtest: studio.saveAs waits for native interaction without an RPC timeout
+ok 4 - studio.saveAs waits for native interaction without an RPC timeout
+  ---
+  duration_ms: 0.770333
+  type: 'test'
+  ...
+# Subtest: studio.save waits for native interaction without an RPC timeout
+ok 5 - studio.save waits for native interaction without an RPC timeout
+  ---
+  duration_ms: 0.769125
+  type: 'test'
+  ...
+# Subtest: studio.assetImportPreview waits for native interaction without an RPC timeout
+ok 6 - studio.assetImportPreview waits for native interaction without an RPC timeout
+  ---
+  duration_ms: 0.553417
+  type: 'test'
+  ...
+# Subtest: slow native calls are logged, never failed, and late replies still resolve
+ok 7 - slow native calls are logged, never failed, and late replies still resolve
+  ---
+  duration_ms: 0.782292
+  type: 'test'
+  ...
+# Subtest: two WebViews with pending requests resolve only their own broadcast reply
+ok 8 - two WebViews with pending requests resolve only their own broadcast reply
+  ---
+  duration_ms: 1.296292
+  type: 'test'
+  ...
+# Subtest: Linux window routes requests and replies through its injected transport
+ok 9 - Linux window routes requests and replies through its injected transport
+  ---
+  duration_ms: 1.955875
+  type: 'test'
+  ...
+# Subtest: native replies clear ordinary call timers
+ok 10 - native replies clear ordinary call timers
+  ---
+  duration_ms: 1.116459
+  type: 'test'
+  ...
+# Subtest: project navigation carries the exact opaque version and reports native conflict
+ok 11 - project navigation carries the exact opaque version and reports native conflict
+  ---
+  duration_ms: 0.992042
+  type: 'test'
+  ...
+# Subtest: physical sceneCaptureAcquire times out and late reply cannot resolve another RPC
+ok 12 - physical sceneCaptureAcquire times out and late reply cannot resolve another RPC
+  ---
+  duration_ms: 1.216166
+  type: 'test'
+  ...
+# Subtest: physical sceneCaptureHeartbeat times out and late reply cannot resolve another RPC
+ok 13 - physical sceneCaptureHeartbeat times out and late reply cannot resolve another RPC
+  ---
+  duration_ms: 0.600625
+  type: 'test'
+  ...
+# Subtest: physical scenePointer times out and late reply cannot resolve another RPC
+ok 14 - physical scenePointer times out and late reply cannot resolve another RPC
+  ---
+  duration_ms: 0.527709
+  type: 'test'
+  ...
+# Subtest: physical sceneKey times out and late reply cannot resolve another RPC
+ok 15 - physical sceneKey times out and late reply cannot resolve another RPC
+  ---
+  duration_ms: 0.535333
+  type: 'test'
+  ...
+# Subtest: physical cameraDevice times out and late reply cannot resolve another RPC
+ok 16 - physical cameraDevice times out and late reply cannot resolve another RPC
+  ---
+  duration_ms: 0.499459
+  type: 'test'
+  ...
+# Subtest: physical cameraPhysical times out and late reply cannot resolve another RPC
+ok 17 - physical cameraPhysical times out and late reply cannot resolve another RPC
+  ---
+  duration_ms: 0.569125
+  type: 'test'
+  ...
+# Subtest: programmatic viewport command retains diagnostic-only timeout
+ok 18 - programmatic viewport command retains diagnostic-only timeout
+  ---
+  duration_ms: 0.519
+  type: 'test'
+  ...
+# Subtest: real bridge deadline releases FIFO even when best-effort cancellation never answers
+ok 19 - real bridge deadline releases FIFO even when best-effort cancellation never answers
+  ---
+  duration_ms: 5.9335
+  type: 'test'
+  ...
+# Subtest: lost acquire reply never guesses a lease or leaves a pending request
+ok 20 - lost acquire reply never guesses a lease or leaves a pending request
+  ---
+  duration_ms: 0.884584
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 145.224708
+
+> @aiverse/studio-web@0.1.0 test:human
+> node --experimental-strip-types --test tests/humanLookSchema.test.mjs tests/humanCreatorSchema.test.mjs
+
+TAP version 13
+# Subtest: reads dotted DNA paths including array channels
+ok 1 - reads dotted DNA paths including array channels
+  ---
+  duration_ms: 0.765083
+  type: 'test'
+  ...
+# Subtest: numeric fields clamp to native limits and integers snap
+ok 2 - numeric fields clamp to native limits and integers snap
+  ---
+  duration_ms: 0.075417
+  type: 'test'
+  ...
+# Subtest: colours round trip through hex
+ok 3 - colours round trip through hex
+  ---
+  duration_ms: 1.067959
+  type: 'test'
+  ...
+# Subtest: wire values reject what native validation would reject
+ok 4 - wire values reject what native validation would reject
+  ---
+  duration_ms: 0.23375
+  type: 'test'
+  ...
+# Subtest: counts active expression channels
+ok 5 - counts active expression channels
+  ---
+  duration_ms: 0.131292
+  type: 'test'
+  ...
+# Subtest: face mesh guess takes every head part, never body or clothing
+ok 6 - face mesh guess takes every head part, never body or clothing
+  ---
+  duration_ms: 0.343958
+  type: 'test'
+  ...
+# Subtest: blend of two looks interpolates within schema limits
+ok 7 - blend of two looks interpolates within schema limits
+  ---
+  duration_ms: 0.196375
+  type: 'test'
+  ...
+# Subtest: face blend circle: archetype weights, regions and limits
+ok 8 - face blend circle: archetype weights, regions and limits
+  ---
+  duration_ms: 0.308
+  type: 'test'
+  ...
+# Subtest: sculpt zones name strokes the way the artist reads the face
+ok 9 - sculpt zones name strokes the way the artist reads the face
+  ---
+  duration_ms: 0.321583
+  type: 'test'
+  ...
+# Subtest: viewport pick maps head points to face-blend parts
+ok 10 - viewport pick maps head points to face-blend parts
+  ---
+  duration_ms: 0.328958
+  type: 'test'
+  ...
+# Subtest: a part with its own handle blends independently of the rest
+ok 11 - a part with its own handle blends independently of the rest
+  ---
+  duration_ms: 0.1655
+  type: 'test'
+  ...
+# Subtest: random look leaves locked parts alone and stays in believable ranges
+ok 12 - random look leaves locked parts alone and stays in believable ranges
+  ---
+  duration_ms: 0.146584
+  type: 'test'
+  ...
+# Subtest: a Russian description becomes a look draft
+ok 13 - a Russian description becomes a look draft
+  ---
+  duration_ms: 1.630458
+  type: 'test'
+  ...
+# Subtest: age control is neutral at 30 and greys and roughens with age
+ok 14 - age control is neutral at 30 and greys and roughens with age
+  ---
+  duration_ms: 0.202792
+  type: 'test'
+  ...
+# Subtest: portrait age survives variations, manual gray and look blending
+ok 15 - portrait age survives variations, manual gray and look blending
+  ---
+  duration_ms: 0.303875
+  type: 'test'
+  ...
+# Subtest: shape presets preserve portable v1 faces and respect the model binding and explicit neutral
+ok 16 - shape presets preserve portable v1 faces and respect the model binding and explicit neutral
+  ---
+  duration_ms: 0.112
+  type: 'test'
+  ...
+# Subtest: resetting nose preserves sculpt and jaw without mutating history
+ok 17 - resetting nose preserves sculpt and jaw without mutating history
+  ---
+  duration_ms: 0.04925
+  type: 'test'
+  ...
+# Subtest: local blending applies only the chosen zone, including neutral weights
+ok 18 - local blending applies only the chosen zone, including neutral weights
+  ---
+  duration_ms: 0.084042
+  type: 'test'
+  ...
+# Subtest: skin variants retain complexion and do not repeat before wrapping
+ok 19 - skin variants retain complexion and do not repeat before wrapping
+  ---
+  duration_ms: 4.739584
+  type: 'test'
+  ...
+# Subtest: blending two skin patterns chooses a discrete seed
+ok 20 - blending two skin patterns chooses a discrete seed
+  ---
+  duration_ms: 0.066625
+  type: 'test'
+  ...
+# Subtest: portrait library keeps sculpt, age, body and model links and respects independent locks
+ok 21 - portrait library keeps sculpt, age, body and model links and respects independent locks
+  ---
+  duration_ms: 1.771208
+  type: 'test'
+  ...
+# Subtest: head geometry blends stay in one topology and use named targets
+ok 22 - head geometry blends stay in one topology and use named targets
+  ---
+  duration_ms: 0.270709
+  type: 'test'
+  ...
+# Subtest: refresh binds missing mouth roles without overwriting artist choices
+ok 23 - refresh binds missing mouth roles without overwriting artist choices
+  ---
+  duration_ms: 0.11775
+  type: 'test'
+  ...
+# Subtest: oral controls target only textured actors with mouth geometry
+ok 24 - oral controls target only textured actors with mouth geometry
+  ---
+  duration_ms: 0.243333
+  type: 'test'
+  ...
+# Subtest: clothed actors use the same identities, their own rig and authored eye atlas
+ok 25 - clothed actors use the same identities, their own rig and authored eye atlas
+  ---
+  duration_ms: 0.104333
+  type: 'test'
+  ...
+# Subtest: appearance accepts bounded source mappings and optional defaults
+ok 26 - appearance accepts bounded source mappings and optional defaults
+  ---
+  duration_ms: 0.70675
+  type: 'test'
+  ...
+# Subtest: appearance import rejects values which would corrupt the editor
+ok 27 - appearance import rejects values which would corrupt the editor
+  ---
+  duration_ms: 0.161458
+  type: 'test'
+  ...
+1..27
+# tests 27
+# suites 0
+# pass 27
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 133.639833
+
+> @aiverse/studio-web@0.1.0 test:history
+> node --experimental-strip-types --test tests/historyLogic.test.mjs tests/markupHistoryFilter.test.mjs
+
+TAP version 13
+# Subtest: project navigation uses only owner-authorized direction and exact version
+ok 1 - project navigation uses only owner-authorized direction and exact version
+  ---
+  duration_ms: 1.427833
+  type: 'test'
+  ...
+# Subtest: missing, map, blocked, stale-unversioned and active stroke states cannot navigate project history
+ok 2 - missing, map, blocked, stale-unversioned and active stroke states cannot navigate project history
+  ---
+  duration_ms: 0.066333
+  type: 'test'
+  ...
+# Subtest: positions do not grant permissions when native owner refuses both directions
+ok 3 - positions do not grant permissions when native owner refuses both directions
+  ---
+  duration_ms: 0.045042
+  type: 'test'
+  ...
+# Subtest: asset history permissions are explicit and cannot be routed to project history
+ok 4 - asset history permissions are explicit and cannot be routed to project history
+  ---
+  duration_ms: 0.050417
+  type: 'test'
+  ...
+# Subtest: model and folder require an advertised pair for the exact direction and scope
+ok 5 - model and folder require an advertised pair for the exact direction and scope
+  ---
+  duration_ms: 0.114
+  type: 'test'
+  ...
+# Subtest: empty filter preserves native ordering and does not mutate rows
+ok 6 - empty filter preserves native ordering and does not mutate rows
+  ---
+  duration_ms: 1.929625
+  type: 'test'
+  ...
+# Subtest: search combines case-insensitive terms across summary and ID
+ok 7 - search combines case-insensitive terms across summary and ID
+  ---
+  duration_ms: 0.142541
+  type: 'test'
+  ...
+# Subtest: surface, pair, and invalid filters remain distinct
+ok 8 - surface, pair, and invalid filters remain distinct
+  ---
+  duration_ms: 0.094583
+  type: 'test'
+  ...
+# Subtest: no match and empty archive remain empty
+ok 9 - no match and empty archive remain empty
+  ---
+  duration_ms: 0.092084
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 108.119166
+
+> @aiverse/studio-web@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 2008 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                          2.29 kB │ gzip:   1.08 kB
+dist/assets/sky-storm-BQB4hRNS.jpg      14.77 kB
+dist/assets/mark-D12d3ouS.png           23.01 kB
+dist/assets/sky-day-CwNvmNJ_.jpg        27.81 kB
+dist/assets/sky-dawn-CPkS8XPJ.jpg       43.49 kB
+dist/assets/sky-golden-S5uHUIjB.jpg     48.32 kB
+dist/assets/sky-dusk-Dp3AnNGr.jpg      102.83 kB
+dist/assets/index-BA-ki_jz.css         310.01 kB │ gzip:  54.04 kB
+dist/assets/index-BtNDJMGk.js        2,101.72 kB │ gzip: 629.32 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 2.19s
+-- AIVERSE platform: macos
+-- Configuring done (13.8s)
+-- Generating done (5.1s)
+-- Build files have been written to: $BUILD_VOLUME/AIVERSE-test/markup-stage12-arm64/native
+[  0%] Built target aiverse_meshoptimizer_lod
+[  0%] Built target aiverse_zstd
+[  0%] Built target aiverse_ufbx
+[  5%] Built target aiverse_lua
+[  5%] Built target aiverse_vivid
+[  5%] Built target aiverse_native_registry
+[  8%] Built target aiverse_macro
+[ 10%] Built target aiverse_engine
+[ 10%] Built target aiverse_xatlas
+[ 10%] Built target aiverse_cables
+[ 13%] Built target aiverse_vorbisenc
+[ 16%] Built target aiverse_imgui
+[ 16%] Built target aiverse_macro_gpu
+[ 18%] Built target aiverse_plugins
+[ 18%] Built target aiverse_spine
+[ 18%] Built target aiverse_shader_graph
+[ 18%] Built target aiverse_pack
+[ 18%] Built target aiverse_studio_markup_identity
+[ 18%] Built target aiverse_vehicles
+[ 18%] Built target aiverse_notices
+[ 24%] Built target aiverse_models
+[ 24%] Built target aiverse_roads
+[ 24%] Built target aiverse_strata_builder
+[ 24%] Built target aiverse_atlas
+[ 27%] Built target aiverse_net
+[ 27%] Built target aiverse_postfx_data
+[ 27%] Built target aiverse_fx
+[ 27%] Built target aiverse_pack_writer
+[ 27%] Built target aiverse_audio
+[ 27%] Built target aiverse_view_visibility
+[ 27%] Built target aiverse_world
+[ 27%] Built target aiverse_vivid_human
+[ 27%] Built target aiverse_content_reader
+[ 27%] Built target aiverse_strata_model_adapter
+[ 27%] Built target aiverse_splash
+[ 48%] Built target aiverse_rmlui
+[ 48%] Built target aiverse_net_server
+[ 48%] Built target aiverse_modelconv
+[ 51%] Built target aiverse_bake
+[ 51%] Built target aiverse_atlas_builder
+[ 51%] Built target aiverse_audiopack
+[ 51%] Built target aiverse_render2d
+[ 54%] Built target aiverse_strata_gpu_scene
+[ 54%] Built target aiverse_strata_view
+[ 54%] Built target aiverse_strata_disk
+[ 54%] Built target aiverse_battle_load
+[ 56%] Built target aiverse_branding
+[ 56%] Built target aiverse_roads_view
+[ 56%] Built target aiverse_fps
+[ 56%] Built target aiverse_strata_gpu_culling
+[ 56%] Built target aiverse_strata_render_routing
+[ 59%] Built target aiverse_rmlui_lua
+[ 59%] Built target aiverse_strata_portable
+[ 59%] Built target aiverse_voxelgame
+[ 59%] Built target aiversebuild
+[ 59%] Built target aiverse_modeling
+[ 62%] Built target aiverse_ui
+[ 64%] Built target aiverse_runtime
+[ 64%] Built target aiverse_studio_build_tool
+[ 67%] Built target aiverse_client_runtime
+[ 81%] Built target aiverse_game
+[ 81%] Built target aiverse_overlay_data
+[ 81%] Built target aiverse_game_audio
+[ 81%] Built target aiverse_authority
+[ 81%] Built target aiverse_game_fx
+[ 81%] Built target aiverse_terrain_detail
+[ 81%] Built target aiverse_i18n
+[ 81%] Built target aiverse_net_city
+[ 83%] Built target aiverse_game_view
+[ 91%] Built target aiverse_editor_core
+[ 94%] Built target aiverse_hosted_client
+[ 97%] Built target aiverse_client
+[ 97%] Built target aiversemcp
+[ 97%] Built target aiverse_studio_game_player
+[ 97%] Built target aiverse_studio_web_assets
+[ 97%] Building CXX object apps/studio-native/CMakeFiles/aiverse_studio.dir/StudioHost.cpp.o
+[ 97%] Linking CXX executable AiverseStudioHTML5.app/Contents/MacOS/AiverseStudioHTML5
+[100%] Built target aiverse_studio
+[  0%] Built target aiverse_zstd
+[  0%] Built target aiverse_ufbx
+[  0%] Built target aiverse_meshoptimizer_lod
+[  0%] Built target aiverse_native_registry
+[ 11%] Built target aiverse_lua
+[ 11%] Built target aiverse_vivid
+[ 17%] Built target aiverse_macro
+[ 23%] Built target aiverse_engine
+[ 23%] Built target aiverse_xatlas
+[ 23%] Built target aiverse_strata_builder
+[ 23%] Built target aiverse_cables
+[ 23%] Built target aiverse_shader_graph
+[ 23%] Built target aiverse_pack
+[ 23%] Built target aiverse_vehicles
+[ 23%] Built target aiverse_roads
+[ 35%] Built target aiverse_models
+[ 35%] Built target aiverse_atlas
+[ 35%] Built target aiverse_content_reader
+[ 35%] Built target aiverse_postfx_data
+[ 41%] Built target aiverse_net
+[ 41%] Built target aiverse_world
+[ 41%] Built target aiverse_fx
+[ 41%] Built target aiverse_strata_model_adapter
+[ 41%] Built target aiverse_vivid_human
+[ 47%] Built target aiverse_bake
+[ 47%] Built target aiverse_splash
+[ 47%] Built target aiverse_net_server
+[ 47%] Built target aiverse_fps
+[ 47%] Built target aiverse_strata_disk
+[ 47%] Built target aiverse_battle_load
+[ 52%] Built target aiverse_branding
+[ 52%] Built target aiverse_voxelgame
+[ 52%] Built target aiverse_modeling
+[ 82%] Built target aiverse_game
+[ 82%] Built target aiverse_game_fx
+[ 82%] Built target aiverse_authority
+[ 82%] Built target aiverse_overlay_data
+[ 82%] Built target aiverse_terrain_detail
+[ 82%] Built target aiverse_i18n
+[100%] Built target aiverse_editor_core
+[100%] Built target aiversemcp
+[  0%] Built target aiverse_ufbx
+[  0%] Built target aiverse_meshoptimizer_lod
+[ 18%] Built target aiverse_lua
+[ 18%] Built target aiverse_zstd
+[ 27%] Built target aiverse_imgui
+[ 36%] Built target aiverse_macro
+[ 45%] Built target aiverse_engine
+[ 45%] Built target aiverse_macro_gpu
+[ 45%] Built target aiverse_shader_graph
+[ 45%] Built target aiverse_strata_builder
+[ 45%] Built target aiverse_pack
+[ 54%] Built target aiverse_plugins
+[ 72%] Built target aiverse_models
+[ 72%] Built target aiverse_postfx_data
+[ 72%] Built target aiverse_world
+[ 72%] Built target aiverse_strata_model_adapter
+[ 81%] Built target aiverse_strata_gpu_scene
+[ 81%] Built target aiverse_strata_view
+[ 81%] Built target aiverse_strata_disk
+[ 81%] Built target aiverse_strata_gpu_culling
+[ 81%] Built target aiverse_strata_render_routing
+[ 81%] Built target aiverse_strata_portable
+[ 90%] Built target aiverse_runtime
+[100%] Built target aiverse_client_runtime
+[100%] Built target aiverse_markup_opaque_metal
+Built target aiverse_studio_scene_capture_generation_tests
+Built target aiverse_markup_session_tests
+Built target aiverse_markup_ui_coverage_tests
+Built target aiverse_markup_alpha_stats_tests
+Built target aiverse_markup_reactive_stats_tests
+Built target aiverse_markup_post_execution_tests
+Built target aiverse_markup_studio_capture_tests
+Built target aiverse_markup_agent_journal_tests
+Built target aiverse_markup_fresh_recheck_tests
+Built target aiverse_markup_agent_review_tests
+Built target aiverse_markup_history_tests
+Built target aiverse_markup_frame_delivery_tests
+Built target aiverse_markup_native_identity_tests
+Built target aiverse_markup_reviewed_draft_tests
+Built target aiverse_markup_object_authority_tests
+[100%] Built target aiverse_markup_object_outcome_tests
+Built target aiverse_markup_object_transaction_tests
+Built target aiverse_markup_refresh_tests
+Built target aiverse_markup_scene_capture_tests
+Built target aiverse_markup_edits_tests
+Built target aiverse_markup_redact_tests
+Built target aiverse_markup_clip_tests
+[  0%] Built target aiverse_zstd
+[ 22%] Built target aiverse_lua
+[ 22%] Built target aiverse_native_registry
+[ 33%] Built target aiverse_engine
+[ 33%] Built target aiverse_pack
+[ 33%] Built target aiverse_vehicles
+[ 33%] Built target aiverse_roads
+[ 44%] Built target aiverse_net
+[ 44%] Built target aiverse_world
+[ 44%] Built target aiverse_fps
+[ 44%] Built target aiverse_voxelgame
+[100%] Built target aiverse_game
+[100%] Built target aiverse_markup_repro_tests
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-test/markup-stage12-arm64/native
+Test project $BUILD_VOLUME/AIVERSE-test/markup-stage12-arm64/native
+      Start 627: markup_session
+ 1/24 Test #627: markup_session ....................   Passed    0.01 sec
+      Start 628: markup_ui_coverage
+ 2/24 Test #628: markup_ui_coverage ................   Passed    0.00 sec
+      Start 629: markup_alpha_stats
+ 3/24 Test #629: markup_alpha_stats ................   Passed    0.00 sec
+      Start 630: markup_reactive_stats
+ 4/24 Test #630: markup_reactive_stats .............   Passed    0.00 sec
+      Start 631: markup_post_execution
+ 5/24 Test #631: markup_post_execution .............   Passed    0.00 sec
+      Start 632: markup_studio_capture
+ 6/24 Test #632: markup_studio_capture .............   Passed    0.00 sec
+      Start 633: markup_agent_journal
+ 7/24 Test #633: markup_agent_journal ..............   Passed    0.02 sec
+      Start 634: markup_fresh_recheck
+ 8/24 Test #634: markup_fresh_recheck ..............   Passed    0.00 sec
+      Start 635: markup_agent_review
+ 9/24 Test #635: markup_agent_review ...............   Passed    0.00 sec
+      Start 636: markup_history
+10/24 Test #636: markup_history ....................   Passed    0.02 sec
+      Start 637: markup_frame_delivery
+11/24 Test #637: markup_frame_delivery .............   Passed    0.00 sec
+      Start 638: markup_native_identity
+12/24 Test #638: markup_native_identity ............   Passed    0.00 sec
+      Start 639: markup_reviewed_draft
+13/24 Test #639: markup_reviewed_draft .............   Passed    0.01 sec
+      Start 640: markup_object_authority
+14/24 Test #640: markup_object_authority ...........   Passed    0.00 sec
+      Start 641: markup_object_outcome
+15/24 Test #641: markup_object_outcome .............   Passed    0.00 sec
+      Start 642: markup_object_transaction
+16/24 Test #642: markup_object_transaction .........   Passed    0.00 sec
+      Start 643: markup_refresh
+17/24 Test #643: markup_refresh ....................   Passed    0.00 sec
+      Start 644: markup_scene_capture
+18/24 Test #644: markup_scene_capture ..............   Passed    0.03 sec
+      Start 645: markup_edits
+19/24 Test #645: markup_edits ......................   Passed    0.00 sec
+      Start 646: markup_redact
+20/24 Test #646: markup_redact .....................   Passed    0.00 sec
+      Start 647: markup_clip
+21/24 Test #647: markup_clip .......................   Passed    0.00 sec
+      Start 648: markup_repro
+22/24 Test #648: markup_repro ......................   Passed    0.03 sec
+      Start 649: markup_opaque_metal
+23/24 Test #649: markup_opaque_metal ...............   Passed    0.16 sec
+      Start 766: studio_scene_capture_generation
+24/24 Test #766: studio_scene_capture_generation ...   Passed    0.00 sec
+
+100% tests passed, 0 tests failed out of 24
+
+Label Time Summary:
+EDITOR        =   0.10 sec*proc (14 tests)
+GPU           =   0.16 sec*proc (1 test)
+INPUT         =   0.00 sec*proc (1 test)
+LIVEPATCH     =   0.02 sec*proc (6 tests)
+MARKUP        =   0.30 sec*proc (23 tests)
+Metal         =   0.16 sec*proc (1 test)
+RHI           =   0.01 sec*proc (1 test)
+Renderer3D    =   0.16 sec*proc (1 test)
+
+Total Test time (real) =   0.35 sec
+Required focused CTest cases passed: 24
+Validated 315 skills and isolated library mappings
+Focused automated MARKUP checks passed; live native capture, agent and retention workflow still require interactive acceptance.
+AUTOMATED-ONLY: no strict readiness or interactive acceptance claimed.

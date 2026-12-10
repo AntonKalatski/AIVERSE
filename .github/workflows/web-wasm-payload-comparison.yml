@@ -1,0 +1,71 @@
+name: Web WASM payload comparison
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/web-wasm-payload-comparison.yml'
+      - '.github/scripts/wasm-payload-report.py'
+      - '.github/scripts/test-wasm-payload-report.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build ${{ matrix.variant }} (Emscripten 3.1.74)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            revision: 466bbd7bf0fe588d9d35eb63d0cc07d2167d19e2
+          - variant: candidate
+            revision: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision }}
+      - name: Fetch template packages
+        run: python3 tools/pkg/fetch_templates.py
+      - uses: mymindstorm/setup-emsdk@v14
+        with: { version: 3.1.74 }
+      - name: Build identical release configuration
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build
+          emcmake cmake -S . -B build/web -G Ninja -DCMAKE_BUILD_TYPE=Release -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+          cmake --build build/web
+          test -s build/web/index.wasm
+          git rev-parse HEAD > build/web/revision.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-${{ matrix.variant }}
+          path: |
+            build/web/index.wasm
+            build/web/revision.txt
+          if-no-files-found: error
+          retention-days: 7
+  compare:
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm-baseline
+          path: payload/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm-candidate
+          path: payload/candidate
+      - name: Verify payload report parser
+        run: python3 .github/scripts/test-wasm-payload-report.py
+      - name: Measure raw, gzip -9 and Brotli -11
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q brotli
+          python3 .github/scripts/wasm-payload-report.py payload/baseline payload/candidate | tee payload/report.md
+          cat payload/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-payload-report
+          path: payload/report.md

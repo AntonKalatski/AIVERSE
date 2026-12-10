@@ -1,0 +1,23 @@
+MARKUP Stage 12H-B2-A — actual portable transaction fixture
+Initial source f97b70f994e3a7d3b0d477ba7d755ad5da227fe1: 56 checks passed in each configuration.
+Final receipt hardening source e9cdab53ec2ae6166871995dda60d060e9144eee.
+All eight compiled source blobs unchanged at ed3c00266e164eed1cc9c2639cef15f557d81bca.
+Linux x86_64; g++ (Debian 14.2.0-19) 14.2.0.
+Reconstructed exact source files; git hash-object compared against GitHub:
+b6900f90e4e34688ef2ae806ba58c7786b5f1663 engine/livepatch/LivePatchSession.h
+6f172b46bfe64b4e62c6dfd8b28e7493f2fc5f73 engine/pack/Sha256.h
+724f5faed4c10bb3d3ee37076c4206cb5dce9fa9 engine/pack/Sha256.cpp
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+821dfb72a12668e0c9a39ae05780b26983aa2cbf apps/studio-native/StudioMarkupInspectorGate.h
+17e03fd059bdd4330f3c47354e8a4151a7b6d114 engine/livepatch/LocalProposal.h
+09619f158917dc6719706aca3fe6177b1445ddf6 apps/studio-native/StudioMarkupObjectTransaction.h
+95ebc586ba8800b754b89a44de843fbf9c6b2731 tests/markup/markup_object_transaction.cpp
+
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_object_transaction.cpp engine/pack/Sha256.cpp -o check-debug
+./check-debug
+MARKUP Object transaction: 64 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_object_transaction.cpp engine/pack/Sha256.cpp -o check-optimized
+./check-optimized
+MARKUP Object transaction: 64 checks passed
+
+Actual shared LivePatch Session and engine SHA256, test-only FakeOwner adapter and frame receipts. Does not execute a real ObjectPatchAdapter, Simulation, GPU, Studio UI or hosted runtime. Direct Git transport failed DNS resolution; no full checkout. CTest registration added, NOT RUN. Native/HTML integration, packaged Debug consumer build, TypeScript/Vite, catalog, strict feature/evidence and Mac merged-tree gate NOT RUN. No hosted mutation or authority policy change.

@@ -205,6 +205,44 @@ void totalReferenceBudgetAndParity() {
     CHECK(rejected);
 }
 
+// Check the actual typed adapter's ordinal order (not entity ID order),
+// local/global interleaving, ineffective fields and exact reference budgets.
+void typedBucketOrder() {
+    FieldIndexSettings cfg;
+    cfg.tileSizeMeters=10;
+    cfg.maxTilesPerVolume=4;
+    cfg.maxTotalBucketReferences=5;
+    FieldBuckets<WindZone> bins(cfg);
+    WindZone wind{};
+    const Vec3 center{5_fx,0_fx,5_fx};
+    wind.seed=10;
+    bins.add(Entity{90,3},wind,center,1_fx,false); // one cell
+    wind.seed=20;
+    bins.add(Entity{2,9},wind,center,0_fx,true);
+    wind.seed=30;
+    bins.add(Entity{70,1},wind,{10_fx,0_fx,10_fx},1_fx,false); // four cells
+    wind.seed=40;
+    bins.add(Entity{1,1},wind,center,1_fx,false); // total cap -> global
+    wind.seed=50;
+    bins.add(Entity{4,1},wind,center,0_fx,false); // ineffective
+    CHECK(bins.size()==4);
+    CHECK(bins.bucketReferences()==5);
+    CHECK(bins.globalReferences()==2);
+    std::vector<std::uint64_t> entities,seeds;
+    auto visit=[&](Entity e,const WindZone& value){
+        entities.push_back(e.packed());seeds.push_back(value.seed);
+    };
+    bins.at(center,visit);
+    CHECK(bins.candidates(center)==4);
+    CHECK((entities==std::vector<std::uint64_t>{
+        Entity{90,3}.packed(),Entity{2,9}.packed(),Entity{70,1}.packed(),Entity{1,1}.packed()}));
+    CHECK((seeds==std::vector<std::uint64_t>{10,20,30,40}));
+    entities.clear();seeds.clear();
+    bins.at({-100_fx,0_fx,-100_fx},visit);
+    CHECK(bins.candidates({-100_fx,0_fx,-100_fx})==2);
+    CHECK((seeds==std::vector<std::uint64_t>{20,40}));
+}
+
 void invalidConfigurationAndRebuild() {
     World world;
     Settings s;
@@ -236,6 +274,7 @@ int main() {
     parityAndSnapshots();
     invalidConfigurationAndRebuild();
     totalReferenceBudgetAndParity();
+    typedBucketOrder();
     std::printf("PHYSIS SpatialIndex: %s\n",failures?"FAIL":"PASS");
     return failures?1:0;
 }

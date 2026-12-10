@@ -456,7 +456,7 @@ bool GameCore::hypnoticSend(Simulation& sim, const Command& cmd) {
 }
 
 // BW PointsTeleport.Use: the next send from a point with the skill teleports instead of walking.
-bool GameCore::skillSend(Simulation& sim, Entity from, Entity to, uint8_t player, int) {
+bool GameCore::skillSend(Simulation& sim, Entity from, Entity to, uint8_t player) {
     World& w = sim.world();
     auto* st = w.tryGet<Statuses>(from);
     if (!st) return false;

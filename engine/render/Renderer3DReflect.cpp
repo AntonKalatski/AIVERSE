@@ -38,6 +38,7 @@ void Renderer3D::renderReflection() {
     const float planeY = water->model.transformPoint((water->mesh->boundsMin + water->mesh->boundsMax) * 0.5f).y;
     const int w = sceneW_ > 0 ? sceneW_ : dev_->framebufferWidth(), h = sceneH_ > 0 ? sceneH_ : dev_->framebufferHeight();
     const bool tagged=(water->flags&kDrawWaterSurface)!=0;
+    if(tagged)nereidTaggedReflectionSeen_=true;
     const int divisor=tagged?int(waterGovernorBudget_.reflectionDivisor):2;
     lights.setNereidReflectionWeight(tagged?waterGovernorBudget_.reflectionWeight:1.f);
 

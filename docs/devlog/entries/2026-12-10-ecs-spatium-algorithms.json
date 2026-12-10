@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-10-ecs-spatium-algorithms",
+  "date": "2026-12-10",
+  "system": "ecs",
+  "title": "SPATIUM: все пространственные алгоритмы движка в одной библиотеке",
+  "summary": "Разбиение пространства, поиск соседей, широкая фаза столкновений, отсечение и перекрытие теперь живут в одной библиотеке SPATIUM. Сеть, мир, эффекты, цифровые люди и стратегия пользуются ей вместо собственных копий.",
+  "body": [
+    "Новые алгоритмы: лучи на видеокарте по широкому BVH, сетка соседей без границ мира и поиск ближайших соседей на GPU, программная растеризация окклюдеров в пирамиду глубины, непрерывные столкновения с точным временем касания, события начала и конца контакта, частичная перестройка деградировавшего BVH и построение PLOC, кривые Мортона и Гильберта, видимость через порталы, отсечение теней от направленного света, зона интереса для сетевой репликации.",
+    "HZB-окклюзия перешла из STRATA в SPATIUM: рендер получает от библиотеки тот же код шейдеров, CPU-эталон и GPU-построение пирамиды на Vulkan, GLES и Metal.",
+    "Сетевая рассылка CityNet и ReplicaServer, навигация по поваленным деревьям, свет под кронами леса и восстановление берега в TerraWeave, планировщик функциональных эффектов SpectraFX, отсечение тела под одеждой и коллизии волос VIVID, расталкивание юнитов в стратегии, индекс ряби NEREID, BVH запекания света и порядок кластеров STRATA перешли на общие структуры SPATIUM. Результаты совпадают со старыми реализациями."
+  ],
+  "status": "done",
+  "verified": "На Linux каждая перенесённая система сверена со своей прежней реализацией на случайных сценах (GCC и Clang), весь набор тестов движка проходит; HZB, лучи и поиск соседей на GPU совпадают с CPU-эталоном на Vulkan, OpenGL ES и Metal (Apple M3 Ultra).",
+  "limits": "Отдельные BVH видеокарты для глобального освещения, лучи вокселей и запечённая сетка света пока остаются у своих систем.",
+  "branch": "spatium-stage42",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "SPATIUM",
+      "href": "docs/spatium-migration.md"
+    }
+  ],
+  "author": "spatium",
+  "titleEn": "SPATIUM: every spatial algorithm of the engine in one library",
+  "summaryEn": "Space partitioning, neighbour search, collision broad phase, culling and occlusion now live in one library, SPATIUM. Networking, the world, effects, digital humans and strategy use it instead of their own copies.",
+  "bodyEn": [
+    "New algorithms: GPU rays over the wide BVH, an unbounded neighbour grid and k-nearest search on the GPU, software occluder rasterisation into a depth pyramid, continuous collision with exact time of impact, contact begin/end events, partial rebuild of a degraded BVH and PLOC building, Morton and Hilbert curves, portal visibility, directional shadow-caster culling and an area of interest for network replication.",
+    "HZB occlusion moved from STRATA to SPATIUM: the renderer takes the same shader code, CPU reference and GPU pyramid build on Vulkan, GLES and Metal from the library.",
+    "CityNet and ReplicaServer broadcast, fallen-tree navigation, canopy light and shore recovery in TerraWeave, the SpectraFX functional effect scheduler, VIVID body-under-clothing culling and hair collision, strategy unit separation, the NEREID ripple index, the light-baking BVH and STRATA cluster order now use shared SPATIUM structures. Results match the former implementations."
+  ],
+  "verifiedEn": "On Linux each migrated system was compared with its former implementation on random scenes (GCC and Clang) and the whole engine test suite passes; HZB, rays and neighbour search on the GPU match the CPU reference on Vulkan, OpenGL ES and Metal (Apple M3 Ultra).",
+  "limitsEn": "Dedicated GPU BVHs for global illumination, voxel rays and the baked light grid stay with their systems for now."
+}

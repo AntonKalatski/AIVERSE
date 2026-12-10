@@ -57,7 +57,7 @@ std::string number(const Json& j) {
     return s.str();
 }
 }
-Program compile(const Json& g, const std::string& expected) {
+Program compile(const Json& g, const std::string& expected, SourceTarget target) {
     if (!g.isObject() || g.getInt("version") != 1) fail("expected version 1 object");
     Program p; p.domain = g.getStr("domain");
     if (p.domain != "material" && p.domain != "postfx" && p.domain != "particle") fail("unknown domain");
@@ -151,6 +151,7 @@ Program compile(const Json& g, const std::string& expected) {
         std::function<void(size_t)> visit=[&](size_t i){if(!needed.insert(i).second)return;for(const auto& in:ns[i]["inputs"].items())visit(ids.at(in.str()));};
         for(const auto& [key,v]:g["outputs"].members()) if((key=="vertexOffset" || key=="vertexNormal")==vertex) visit(ids.at(v.str()));
         for(bool metal : {false,true}) {
+            if(metal && target==SourceTarget::GlslOnly)continue;
             std::string code;
             for(auto i:*order) if(needed.count(i)) {
                 const auto& n=ns[i];const auto op=n.getStr("op");
@@ -204,6 +205,13 @@ Program compile(const Json& g, const std::string& expected) {
     }
     if(p.samples>sampleBudget) fail("texture sample budget exceeded");
     return p;
+}
+Program compile(const Json& g, const std::string& expected) {
+#if defined(__EMSCRIPTEN__)
+    return compile(g,expected,SourceTarget::GlslOnly);
+#else
+    return compile(g,expected,SourceTarget::Both);
+#endif
 }
 std::string statements(const Program& p,bool metal) { return metal?p.msl:p.glsl; }
 Json makeDefault(const std::string& domain) {

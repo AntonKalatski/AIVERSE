@@ -1,0 +1,23 @@
+MARKUP Stage 12I-C9E — user-reported Mac arm64 focused automated acceptance
+Source: operator-provided terminal excerpts; not an independently executed or complete log.
+Exact tested source SHA not included. Release excerpt is consistent with the C9C repaired runner; C9D --with-mcp execution is not shown. Do not assign these results to an unconfirmed revision.
+
+Previously reported Debug:
+28/28 focused CTest, 0 failures, total 9.75 s.
+markup_opaque_metal PASS 3.78 s; studio_panel_input PASS 0.30 s.
+Required focused CTest cases passed: 28.
+
+New Release excerpt:
+Standalone aiverse_client linked successfully.
+markup_fresh_recheck PASS 0.48 s
+markup_perf PASS 0.21 s
+markup_clip PASS 0.16 s
+100% tests passed, 0 tests failed out of 3
+Total Test time (real) = 0.89 sec
+Release client compiled; three portable Release fixtures passed (not runtime acceptance).
+Validated 315 skills and isolated library mappings
+Focused automated MARKUP checks passed; live native capture, agent and retention workflow still require interactive acceptance.
+AUTOMATED-ONLY: no strict readiness or interactive acceptance claimed.
+
+No raw machine paths or credentials copied.
+No formal test report indexed: full logs, exact tested SHA and evidence digest not supplied.

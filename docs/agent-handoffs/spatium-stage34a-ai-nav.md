@@ -1,0 +1,5 @@
+# SPATIUM Stage 34A — AI sight and navigation grid
+
+Task #341. Base 3d6f9587. Senses builds shared deterministic CPU BVH for sufficiently large immutable target rosters. Original target ordinal ordering, exact sample, hiding, LOS/skip budget, callbacks, persistence and state ownership remain unchanged. Closed eye-centered broad phase uses max configured range plus one metre to cover fixed rounding; small rosters use full scan. NavMesh reuses checked half-open origin-relative cell address and inclusive dirty-tile range traversal; owner stacked spans, portal graph, A*/funnel unchanged.
+
+Existing genre test compares ordered LOS calls/skip counts against brute-force samples for zero/tiny/ordinary/large ranges with shuffled input; nav fixture checks signed origin, extreme coordinates, clipped dirty range and fresh digest. Source inspection/JSON validation only: C++ compile, CTest, replay, performance and catalog generation/check/list not run. No main merge. Next migrate hearing/trail candidate scans with exact budgets and order; audit graph exclusions and network/streaming.

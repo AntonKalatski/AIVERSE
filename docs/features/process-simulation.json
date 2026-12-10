@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "id": "process-simulation",
+  "owner": "process-simulation",
+  "changed_paths": [
+    "docs/devlog/systems.json",
+    "docs/agents/feature-policy.json",
+    "docs/features/process-simulation.json",
+    "docs/agent-handoffs/process-simulation-initial.md",
+    "libraries/include/aiverselib/process/ProcessSimulation.h",
+    "tests/libraries/process_simulation_tests.cpp",
+    "skills/core/aiverse-process-simulation/SKILL.md",
+    "docs/process-simulation.md",
+    "libraries/catalog.json",
+    "skills/catalog.json",
+    "tests/libraries/CMakeLists.txt",
+    "docs/agent-handoffs/process-simulation-h10-stage1.md",
+    "CMakeLists.txt",
+    "docs/agent-handoffs/process-simulation-h11c.md",
+    "docs/agent-handoffs/process-simulation-h12b.md",
+    "libraries/include/aiverselib/process/ProcessOptimizer.h",
+    "docs/agent-handoffs/process-simulation-h13.md",
+    "tests/libraries/process_optimizer_tests.cpp",
+    "docs/agent-handoffs/process-simulation-h13b.md",
+    "libraries/include/aiverselib/process/ProcessValidation.h",
+    "tests/libraries/process_validation_tests.cpp",
+    "docs/agent-handoffs/process-simulation-h13c.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "H13c holdout implemented; focused verification pending.",
+      "evidence": [
+        "libraries/include/aiverselib/process/ProcessSimulation.h"
+      ]
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "H10 initial source and tests; verification pending.",
+      "evidence": []
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "H10 initial source and tests; verification pending.",
+      "evidence": [
+        "libraries/include/aiverselib/process/ProcessSimulation.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "H10 initial source and tests; verification pending.",
+      "evidence": [
+        "skills/core/aiverse-process-simulation/SKILL.md",
+        "skills/catalog.json"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Deferred to host integration; H10 is a pure analytical calculation, not authoritative state or user-facing editor.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Deferred to host integration; H10 is a pure analytical calculation, not authoritative state or user-facing editor.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Deferred to host integration; H10 is a pure analytical calculation, not authoritative state or user-facing editor.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Deferred to host integration; H10 is a pure analytical calculation, not authoritative state or user-facing editor.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Deferred to host integration; H10 is a pure analytical calculation, not authoritative state or user-facing editor.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "H10 initial source and tests; verification pending.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "H10 initial source and tests; verification pending.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "H10 initial source and tests; verification pending.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "H10 initial source and tests; verification pending.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "H10 initial source and tests; verification pending.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "H13c verification pending.",
+      "evidence": [
+        "tests/libraries/process_simulation_tests.cpp",
+        "CMakeLists.txt",
+        "tests/libraries/CMakeLists.txt",
+        "tests/libraries/process_optimizer_tests.cpp",
+        "tests/libraries/process_validation_tests.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "H10 initial source and tests; verification pending.",
+      "evidence": [
+        "docs/agent-handoffs/process-simulation-h10-stage1.md",
+        "docs/agent-handoffs/process-simulation-h11c.md",
+        "docs/agent-handoffs/process-simulation-h12b.md",
+        "docs/agent-handoffs/process-simulation-h13.md",
+        "docs/agent-handoffs/process-simulation-h13b.md",
+        "docs/agent-handoffs/process-simulation-h13c.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "H10 initial source and tests; verification pending.",
+      "evidence": [
+        "docs/process-simulation.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Deferred to host integration; H10 is a pure analytical calculation, not authoritative state or user-facing editor.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-process-simulation"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

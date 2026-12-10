@@ -1,0 +1,63 @@
+SHA: f71628def75bab505f20e65669ee311dba13ae93
+Windows: Майкрософт Windows 11 Pro 10.0.26200 build 26200
+VS: 17.14.33 (May 2026); cmake version 3.31.6-msvc6
+Missing tools: none
+Generated: 2026-12-05T19:42:22
+
+studio-web-install                 exit=1 0s
+studio-web-build                   exit=1 0s
+configure                          exit=0 6s
+build-Release                      exit=1 1745s
+ctest-Release                      exit=8 227s
+  94% tests passed, 42 tests failed out of 685
+  Total Test time (real) = 226.98 sec
+  The following tests FAILED:
+  FAILED:
+    181 - aiverse_tests (Not Run)
+    203 - editor_scene_adapter (Not Run)
+    204 - editor_scene_picking (Not Run)
+    205 - editor_scene_gizmo (Not Run)
+    206 - editor_oriented_collider (Not Run)
+    207 - editor_scene_rotation (Not Run)
+    208 - editor_shell_command (Not Run)
+    209 - editor_agent_link (Not Run)
+    210 - editor_lua_inspector_sandbox (Not Run)
+    219 - scenario_timeline_mcp (Failed)
+    220 - time_series_mcp (Failed)
+    221 - selection_targeting_mcp (Failed)
+    222 - terraweave_meadow_mcp (Failed)
+    352 - model_inspector (Not Run)
+    354 - model_inspector_mcp (Failed)
+    355 - modeling_authoring (Not Run)
+    356 - modeling_volume_csg (Failed)
+    357 - surface_proxy (Not Run)
+    431 - vfx_graph_ops (Not Run)                           SpectraFX
+    477 - physis_authoring (Not Run)                        EDITOR PHYSIS
+    478 - physis_nature_preview (Not Run)                   EDITOR PHYSIS VFX
+    479 - physis_mcp (Failed)                               EDITOR MCP PHYSIS
+    485 - physis_field_authoring (Not Run)                  EDITOR PHYSIS
+    488 - terraweave_sparse_editor (Not Run)                EDITOR TERRAWEAVE
+    511 - terraweave_editor (Not Run)
+    519 - lens_ops (Not Run)
+    520 - locomotion_map_mcp (Failed)                       EDITOR
+    521 - studio_animation_preview (Failed)                 EDITOR
+    522 - lens_mcp_stdio (Failed)
+    523 - ai_graph_mcp_stdio (Failed)                       EDITOR MCP
+    524 - native_simulation_checks_mcp (Failed)             MCP
+    525 - idle_numbers_mcp (Failed)                         MCP
+    526 - order_upgrade_mcp (Failed)                        MCP
+    527 - simulation_budget_mcp (Failed)                    MCP World
+    528 - world_persistence_mcp_stdio (Failed)              MCP PERSISTENCE World
+    529 - strata_editor (Not Run)
+    624 - terraweave_caverns_editor_test (Not Run)          Caverns EDITOR MCP TerraWeave
+    661 - vivid_human_figure (Not Run)
+    662 - vivid_human_creator (Not Run)
+    678 - world_operator_jobs (Not Run)                     EDITOR PERSISTENCE
+headless-skirmish                  exit=0 2s
+  Result: winner=Blue  405 game-s  commands=204  sim=2186 ms (185x realtime)
+client-vulkan                      exit=0 16s
+  screenshot client-vulkan: yes
+studio-vulkan NOT RUN (AiverseStudio.exe not built)
+client-gl                          exit=0 23s
+  screenshot client-gl: yes
+studio-gl NOT RUN (AiverseStudio.exe not built)

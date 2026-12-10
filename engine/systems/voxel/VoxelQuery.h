@@ -4,6 +4,8 @@
 // Unloaded chunks are solid by default, so nothing falls through a world that is still streaming in.
 #include "engine/systems/voxel/VoxelWorld.h"
 #include "engine/core/Fixed.h"
+#include "engine/spatial/FixedGridRay.h"
+#include <array>
 #include <cstdlib>
 namespace aiverse::lib::systems {
 inline std::int64_t voxelCeil(Fixed f){return -((-f).floorInt());}
@@ -19,18 +21,14 @@ VoxelRayHit voxelRaycast(const VoxelWorld& w,const BlockRegistry& r,Vec3 start,V
     VoxelRayHit out;BlockPos cell{voxelCell(start.x),voxelCell(start.y),voxelCell(start.z)};
     auto test=[&](BlockPos p)->bool{auto b=w.block(p);if(!b){out.unloaded=true;return true;}return stop(*b,r[*b]);};
     if(test(cell)){out.hit=!out.unloaded;out.block=cell;out.before=cell;return out;}
-    const Fixed huge=Fixed::fromRaw(std::int64_t(1)<<46);
-    int step[3];Fixed tMax[3],tDelta[3];
-    for(int a=0;a<3;++a){auto d=voxelAxis(delta,a);auto s=voxelAxis(start,a);auto c=a==0?cell.x:a==1?cell.y:cell.z;
-        if(d.raw==0){step[a]=0;tMax[a]=huge;tDelta[a]=huge;continue;}
-        step[a]=d.raw>0?1:-1;auto ad=fxAbs(d);tDelta[a]=1_fx/ad;
-        auto boundary=d.raw>0?Fixed::fromInt(c+1)-s:s-Fixed::fromInt(c);tMax[a]=boundary/ad;}
-    for(int i=0;i<maxSteps;++i){
-        int a=tMax[0]<=tMax[1]?(tMax[0]<=tMax[2]?0:2):(tMax[1]<=tMax[2]?1:2);
-        if(tMax[a]>1_fx)return out;
-        auto before=cell;(a==0?cell.x:a==1?cell.y:cell.z)+=step[a];out.t=tMax[a];tMax[a]+=tDelta[a];
-        if(test(cell)){if(out.unloaded)return out;out.hit=true;out.block=cell;out.before=before;out.face=a*2+(step[a]>0?0:1);return out;}
-    }
+    // SPATIUM fixed-point grid DDA (bit-identical to the former private walk).
+    spatial::walkFixedGridRay<Fixed>({start.x,start.y,start.z},{delta.x,delta.y,delta.z},maxSteps,
+        [&](const std::array<std::int32_t,3>& c,const std::array<std::int32_t,3>& b,int a,int step,Fixed t){
+            cell={c[0],c[1],c[2]};out.t=t;
+            if(!test(cell))return false;
+            if(out.unloaded)return true;
+            out.hit=true;out.block=cell;out.before={b[0],b[1],b[2]};out.face=a*2+(step>0?0:1);return true;
+        });
     return out;
 }
 inline VoxelRayHit voxelRaycastSolid(const VoxelWorld& w,const BlockRegistry& r,Vec3 start,Vec3 delta){

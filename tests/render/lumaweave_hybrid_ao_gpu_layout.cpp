@@ -1286,8 +1286,15 @@ int main(){
      hybridAoRigidMotionMetal(),hybridAoTemporalMetal(),hybridAoMetal(),hybridEvidenceConvertMetal(),compositeMetal()})
   metalEntry(source);
  for(auto pass:{HybridAoGpuMortonPass::Keys,HybridAoGpuMortonPass::Merge,HybridAoGpuMortonPass::Scatter,
-                HybridAoGpuMortonPass::Compact,HybridAoGpuMortonPass::OrdinalScatter})
+                HybridAoGpuMortonPass::Compact,HybridAoGpuMortonPass::OrdinalScatter}){
   metalEntry(hybridAoGpuMortonMsl(pass));
+  if(pass==HybridAoGpuMortonPass::Merge){
+   for(const auto& src:{hybridAoGpuMortonMsl(pass),hybridAoGpuMortonGlsl(pass)}){
+    check(src.find(aiverse::spatial::kMortonKeyMergeShader)!=std::string::npos,"shared Morton shader fragment");
+    check(src.find("SPATIUM_MORTON_MERGE(i,counts.x,width,inputKeys,outputKeys,offsets.x,offsets.y)")!=std::string::npos,"Morton regional element bases");
+   }
+  }
+ }
  for(bool instanced:{false,true})for(unsigned mode=0;mode<3;++mode)
   metalEntry(hybridAoSoftwareTraceMetal(instanced,mode!=0,mode==2));
  check(!hybridAoGpuTreeLayout(0).valid(),"empty tree refused");

@@ -6,8 +6,7 @@
 #include "engine/livepatch/PausedFrame.h"
 #if defined(AIVERSE_BRIDGE_ORIGIN)
 #include "engine/agent_bridge/DeviceClient.h"
-#include "engine/pack/Sha256.h"
-#include <random>
+#include "engine/livepatch/LocalProposal.h"
 #endif
 #include "engine/markup/MarkupImage.h"
 #include "engine/markup/MarkupPixelPicking.h"
@@ -17,17 +16,24 @@
 #include "engine/markup/MarkupRedact.h"
 #include "engine/markup/MarkupPerf.h"
 #include "engine/markup/MarkupClip.h"
+#include "engine/markup/MarkupUiCoverage.h"
+#include "engine/markup/MarkupReactiveCoverage.h"
+#include "engine/markup/MarkupPostExecution.h"
 #include "engine/render/CameraPng.h"
 #include <filesystem>
 #include <fstream>
 #include "engine/render/ImGuiLayer.h"
 #include "engine/platform/Platform.h"
+#include "apps/client/MarkupShortcutInput.h"
+#include "apps/client/MarkupDrawingInput.h"
+#include "engine/platform/EnhancedInputProfileIO.h"
 #include "imgui.h"
 #include <array>
 #include <chrono>
 #include <cstdlib>
 #include <cstdio>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <mutex>
 
@@ -53,12 +59,16 @@ public:
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         std::function<std::unique_ptr<livepatch::Adapter>(livepatch::Kind)> materialAdapter{};
         std::function<std::string(const markup::Annotation&,const markup::SceneContext*)> materialContext{};
-        // Writable field schema of the CURRENT simulation (LivePatch Object owner).
-        std::function<std::optional<markup::EditSchema>()> editSchema{};
+        // Writable field schema and optional current values from the CURRENT
+        // simulation (LivePatch Object owner). nullopt target = world spawn.
+        std::function<std::optional<markup::EditSchema>(std::optional<std::uint64_t>)> editSchema{};
         // LivePatch Stage 36 (devices that never load code): writes the relaunch bundle of a Logic proposal at the
         // paused tick (engine/livepatch/Relaunch.h), including the preview parity trace; nullopt + reason refuses.
         std::function<std::optional<std::string>(const livepatch::Envelope&,const std::vector<std::uint8_t>&,std::string&)> relaunchBundle{};
 #endif
+        std::function<std::optional<markup::UiCoverage>()> takeUiCoverage{};
+        std::function<std::shared_ptr<markup::ReactiveCoverage>()> takeReactiveCoverage{};
+        std::function<std::optional<markup::PostExecution>()> takePostExecution{};
     };
     void bind(Authority a) {
         authority_=std::move(a);
@@ -108,23 +118,23 @@ public:
 
     bool event(const platform::Event& e) {
         using E=platform::EventType;
-        const bool toggle=e.type==E::KeyDown && e.key==platform::Key::F9 && !e.repeat;
-        if (!gate_.blocksGameplayInput()) {
-            if(e.type==E::KeyDown&&e.key==platform::Key::F10&&!e.repeat&&clipAllowed()) {
-                clipOn_=!clipOn_;if(!clipOn_)clip_.clear();
-                return true;
-            }
-            const bool touch=e.type==E::TouchBegin && platform::isTouchDevice() &&
-                touchButtonVisible() && containsTouchButton(e.x,e.y);
-            if (!toggle && !touch) return false;
-            enter();
-            return true;
-        }
-        if (toggle || (e.type==E::KeyDown && e.key==platform::Key::Escape && !e.repeat)) {
-            leave(); return true;
-        }
-        if (e.type==E::FocusLost) {focused_=false;if (key_.valid()) session_.cancelStroke(key_);}
-        if (e.type==E::FocusGained) focused_=true;
+        loadShortcutProfile();
+        const bool modal=gate_.blocksGameplayInput();
+        if(e.type==E::FocusLost){focused_=false;if(key_.valid())session_.cancelStroke(key_);redactStart_.reset();}
+        if(e.type==E::FocusGained)focused_=true;
+        const bool hit=e.type==E::TouchBegin&&!modal&&touchButtonVisible()&&containsTouchButton(e.x,e.y);
+        const auto routed=shortcuts_.route(e,modal,clipAllowed(),hit);
+        using Command=MarkupShortcutInput::Command;
+        if(routed.command==Command::Toggle){if(modal)leave();else enter();return true;}
+        if(routed.command==Command::Clip&&!modal){clipOn_=!clipOn_;if(!clipOn_)clip_.clear();return true;}
+        if(routed.command==Command::Close&&modal){leave();return true;}
+        // Track the physical levels even outside MARKUP, so a held pointer
+        // cannot become a fresh stroke when the frozen image appears.
+        if(!modal||showPreview_||refreshRequested_||refreshShot_||!key_.valid())
+            applyDrawing(drawing_.clear());
+        if(!routed.consumed)applyDrawing(drawing_.route(e));
+        if(routed.consumed)return true;
+        if(!modal)return false;
         if (initialized_) {ContextScope scope;layer_.handleEvent(e);}
         // Keep gameplay pointer, keyboard, touch and text events isolated.
         return e.type!=E::QuitRequested && e.type!=E::OpenFile;
@@ -183,6 +193,9 @@ public:
                     if (!ensureLayer(dev)) { leave(); return false; }
                     key_=ready;session_.beginFrame(key_);
                     if(sceneContext_ && !markup::validSceneContext(*sceneContext_,key_)) sceneContext_.reset();
+                    if(uiCoverage_&&!uiCoverage_->matches(key_))uiCoverage_.reset();
+                    if(reactiveCoverage_&&reactiveCoverage_->frame!=key_)reactiveCoverage_.reset();
+                    if(postExecution_&&!postExecution_->matches(key_))postExecution_.reset();
                     original_=std::move(pixels);
                 } else if (std::chrono::steady_clock::now()-requested_>std::chrono::seconds(5)) {
                     leave();return false;
@@ -197,9 +210,11 @@ public:
         }
         if(refreshRequested_)return false;
 #if defined(AIVERSE_BRIDGE_ORIGIN)
-        bridge_.update(key_,authority_.tick());
-        processPatchAction();
-        if(e2e_.on)e2eStep();
+        if(clipIndex_<0){
+            bridge_.update(key_,authority_.tick());
+            processPatchAction();
+            if(e2e_.on)e2eStep();
+        }else bridge_.update({},{});
         if(refreshRequested_)return false;
 #endif
         pollRefresh(dev);
@@ -243,6 +258,9 @@ public:
         reproPoint_=authority_.reproPoint?authority_.reproPoint():std::nullopt;
         sceneContext_=authority_.takeSceneContext ? authority_.takeSceneContext() : std::nullopt;
         opaqueReadback_=authority_.takeOpaqueContext ? authority_.takeOpaqueContext() : nullptr;
+        uiCoverage_=authority_.takeUiCoverage?authority_.takeUiCoverage():std::nullopt;
+        reactiveCoverage_=authority_.takeReactiveCoverage?authority_.takeReactiveCoverage():nullptr;
+        postExecution_=authority_.takePostExecution?authority_.takePostExecution():std::nullopt;
         mapIndex_=authority_.mapIndex ? authority_.mapIndex() : std::nullopt;
         auto shot=std::make_shared<Shot>();shot_=shot;
         requested_=std::chrono::steady_clock::now();
@@ -260,7 +278,9 @@ public:
     }
 
      void shutdown(gfx::Device& dev) {
-        shot_.reset();gate_.runtimeReplaced();session_.invalidate();pixelOwnership_.reset();opaqueReadback_.reset();
+        shortcuts_.reset();
+        applyDrawing(drawing_.clear());
+        shot_.reset();gate_.runtimeReplaced();session_.invalidate();pixelOwnership_.reset();opaqueReadback_.reset();uiCoverage_.reset();reactiveCoverage_.reset();postExecution_.reset();
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         patchSession_.ownerResetConfirmed();patchSessionOpen_=false;
         bridge_.disconnect();pairingCode_.fill(0);
@@ -268,12 +288,66 @@ public:
         if (dev.waitIdle()) {
             if (texture_.valid()) dev.destroyTexture(texture_);
             if (previewTexture_.valid()) dev.destroyTexture(previewTexture_);
+            if (liveTexture_.valid()) dev.destroyTexture(liveTexture_);
             if (layerCreated_) layer_.shutdown();
         }
-        texture_={};previewTexture_={};refreshShot_.reset();initialized_=false;layerCreated_=false;
+        texture_={};previewTexture_={};liveTexture_={};refreshShot_.reset();
+        clipShot_.reset();clip_.clear();clipOn_=false;clipClearPending_=false;
+        clipIndex_=-1;clipSelect_.reset();clipPerf_={};
+        std::vector<std::uint8_t>().swap(original_);std::vector<std::uint8_t>().swap(liveOriginal_);
+        initialized_=false;layerCreated_=false;
     }
 
 private:
+    // Separate local InputFlow profile: canonical JSON schema and stable mapping IDs.
+    // Read once after platform initialization; malformed or foreign mappings keep defaults.
+    void loadShortcutProfile(){
+        if(shortcutProfileLoaded_)return;
+        const auto root=platform::userDataDir();
+        if(root.empty())return;
+        shortcutProfileLoaded_=true;
+        const auto path=std::filesystem::path(root)/"markup-input-profile.json";
+        std::error_code ec;
+        const auto size=std::filesystem::file_size(path,ec);
+        if(ec||size>65536)return;
+        platform::enhanced_config::Profile profile;
+        if(!platform::enhanced_config::loadProfileFile(path,profile))return;
+        auto keys=MarkupShortcutInput::defaults;
+        std::array<bool,3> seen{};
+        for(const auto& binding:profile.rebindings){
+            bool found=false;
+            for(std::size_t i=0;i<keys.size();++i){
+                if(binding.context!=MarkupShortcutInput::contexts[i]||binding.mappingId!=MarkupShortcutInput::ids[i])continue;
+                if(seen[i]||binding.control.device!=mfi::Device::Keyboard||binding.control.deviceIndex!=0)return;
+                keys[i]=platform::Key(binding.control.code);seen[i]=true;found=true;break;
+            }
+            if(!found)return;
+        }
+        (void)shortcuts_.configure(keys);
+    }
+    void applyDrawing(const std::optional<MarkupDrawingInput::Gesture>& gesture){
+        if(!gesture)return;
+        using Phase=MarkupDrawingInput::Phase;
+        const auto& g=*gesture;
+        if(g.phase==Phase::Cancel){
+            session_.cancelStroke(g.frame);redactStart_.reset();redactEnd_.reset();return;
+        }
+        if(g.frame!=key_||showPreview_||!gate_.blocksGameplayInput()||!session_.matches(g.frame))return;
+        if(g.phase==Phase::Begin){
+            if(redactMode_){redactStart_=g.point;redactEnd_=g.point;}
+            else (void)session_.beginStroke(key_,tool_,g.point);
+        }else if(g.phase==Phase::Move){
+            if(redactStart_)redactEnd_=g.point;
+            else (void)session_.appendPoint(key_,g.point);
+        }else if(g.phase==Phase::End){
+            if(redactStart_){
+                if(!redactions_.addRect({*redactStart_,g.point}))status_="Redaction refused (empty or too many regions).";
+                redactStart_.reset();redactEnd_.reset();
+            }else{
+                (void)session_.appendPoint(key_,g.point);(void)session_.finishStroke(key_);
+            }
+        }
+    }
     struct ContextScope {
         ImGuiContext* previous=ImGui::GetCurrentContext();
         ~ContextScope() {ImGui::SetCurrentContext(previous);}
@@ -330,6 +404,7 @@ private:
             }
         }
         focused_=true;
+        applyDrawing(drawing_.clear());
         authority_.clearInput();
         platform::setPointerLock(false);
         comment_.fill(0);status_.clear();key_={};
@@ -370,9 +445,10 @@ private:
 #endif
         authority_.clearInput();
         if (focused_ && authority_.restoreInput) authority_.restoreInput();
+        applyDrawing(drawing_.clear());
         shot_.reset();session_.invalidate();key_={};cleanupPending_=true;
         std::vector<std::uint8_t>().swap(original_);
-        sceneContext_.reset();pixelOwnership_.reset();opaqueReadback_.reset();reproPoint_.reset();includeRepro_=false;perf_.reset();
+        sceneContext_.reset();pixelOwnership_.reset();opaqueReadback_.reset();uiCoverage_.reset();reactiveCoverage_.reset();postExecution_.reset();reproPoint_.reset();includeRepro_=false;perf_.reset();
         clipIndex_=-1;clipSelect_.reset();liveKey_={};std::vector<std::uint8_t>().swap(liveOriginal_);liveTick_.reset();
         if(clipClearPending_){clip_.clear();clipClearPending_=false;}
         redactions_.clear();redactStart_.reset();redactMode_=false;scrubTerms_.fill(0);
@@ -402,39 +478,35 @@ private:
     // paused preview -> accept/rollback flow as agent proposals. The local
     // verifier authenticates exactly the envelope and bytes this UI built on
     // an explicit button press; nothing is fetched or executed from text.
-    struct LocalProposal {
-        livepatch::Envelope envelope;
-        std::vector<std::uint8_t> payload;
-        std::string summary;
-    };
-    struct LocalVerifier final:livepatch::Verifier {
-        const LocalProposal& p;
-        explicit LocalVerifier(const LocalProposal& proposal):p(proposal) {}
-        bool verify(const livepatch::Envelope& e,std::span<const std::uint8_t> bytes) noexcept override {
-            try {
-                const auto& x=p.envelope;
-                if(!(e.scope==x.scope&&e.patchId==x.patchId&&e.payloadSha256==x.payloadSha256&&
-                     e.baseRevision==x.baseRevision&&e.tick==x.tick&&e.kind==x.kind&&e.target==x.target))return false;
-                if(bytes.size()!=p.payload.size()||!std::equal(bytes.begin(),bytes.end(),p.payload.begin()))return false;
-                pack::Sha256 h;h.update(bytes.data(),bytes.size());
-                const auto d=h.finish();
-                return pack::toHex(d.data(),d.size())==e.payloadSha256;
-            } catch(...) {return false;}
-        }
-    };
+    using LocalProposal=livepatch::LocalProposal;
+    using LocalVerifier=livepatch::LocalVerifier;
     static markup::EditDomain domainOf(livepatch::Kind k) noexcept {
         switch(k){
         case livepatch::Kind::Object:return markup::EditDomain::Object;
         case livepatch::Kind::Model:case livepatch::Kind::Sound:case livepatch::Kind::Texture:return markup::EditDomain::Asset;
         case livepatch::Kind::Ui:return markup::EditDomain::UiScript;
+        case livepatch::Kind::Logic:return markup::EditDomain::Logic;
         default:return markup::EditDomain::Appearance;
         }
+    }
+    void rememberAgentProposal() {
+        const auto* env=bridge_.proposalEnvelope();
+        if(!env||history_.find(env->patchId))return;
+        markup::HistoryEntry e;
+        e.id=env->patchId;e.author=markup::EditAuthor::Agent;e.domain=domainOf(env->kind);
+        e.target=env->target;e.summary=bridge_.proposalDescription().substr(0,markup::EditHistory::MaxText);
+        e.tick=env->tick;
+        if(e.domain==markup::EditDomain::Logic) {
+            if(bridge_.offers("preview"))e.options|=std::uint8_t(markup::LogicOption::LuaPreviewNow);
+            if(bridge_.offers("relaunch"))e.options|=std::uint8_t(markup::LogicOption::RebuildSameTick);
+        }
+        (void)history_.add(std::move(e));
     }
     bool localProposal(const std::string& id) const noexcept {
         return localProposal_&&localProposal_->envelope.patchId==id;
     }
-    // Terminal result of the current proposal: agent proposals report a
-    // receipt to the bridge; developer proposals stay local (history only).
+    // Terminal result: agent receipts and eligible developer-authored edits
+    // join the bridge history; local outcomes do not depend on HTTPS success.
     void resolveProposal(const std::string& id,const char* status) {
         using O=markup::EditOutcome;
         const std::string st=status;
@@ -448,18 +520,11 @@ private:
         else bridge_.finishProposal(id,status,st=="rejected"?std::string():previewOption());   // Stage 36 option
     }
     bool makeLocalProposal(std::string target,const std::string& payload,std::string summary) {
-        if(!tick_||payload.empty())return false;
-        std::array<std::uint8_t,16> id{};
-        std::random_device rd;
-        for(auto& b:id)b=std::uint8_t(rd());
-        pack::Sha256 h;h.update(payload.data(),payload.size());
-        const auto d=h.finish();
-        LocalProposal p;
-        p.envelope={bridge_.scope(epoch_),pack::toHex(id.data(),id.size()),pack::toHex(d.data(),d.size()),
-                    0,*tick_,livepatch::Kind::Object,std::move(target)};
-        if(!livepatch::validEnvelope(p.envelope))return false;
-        p.payload.assign(payload.begin(),payload.end());
-        p.summary=std::move(summary);
+        if(clipIndex_>=0||!tick_||payload.empty())return false;
+        auto proposal=livepatch::createLocalProposal(bridge_.scope(epoch_),0,*tick_,
+            livepatch::Kind::Object,std::move(target),payload,std::move(summary));
+        if(!proposal)return false;
+        auto& p=*proposal;
         markup::HistoryEntry e;
         e.id=p.envelope.patchId;e.author=markup::EditAuthor::Developer;e.domain=markup::EditDomain::Object;
         e.target=p.envelope.target;e.summary=p.summary.substr(0,markup::EditHistory::MaxText);e.tick=*tick_;
@@ -469,10 +534,16 @@ private:
     }
     // Generational ECS owner under the last completed mark: certified GPU
     // pixel ownership first, otherwise the first projected candidate.
+    bool markedUiOverlap() const {
+        const auto& strokes=session_.strokes();
+        return uiCoverage_&&!strokes.empty()&&uiCoverage_->possibleOverlap(key_,strokes.back()).value_or(false);
+    }
     std::optional<std::uint64_t> markedEntity() const {
         const auto& strokes=session_.strokes();
         if(strokes.empty())return {};
         const auto& s=strokes.back();
+        // Never silently select a potentially UI-covered opaque/projected entity.
+        if(markedUiOverlap())return {};
         if(pixelOwnership_) {
             std::uint64_t budget=64000000;
             if(auto r=markup::inspectPixelRegion(*pixelOwnership_,key_,s,budget);r&&!r->hits.empty())
@@ -537,11 +608,8 @@ private:
             }
             const auto stage=bridge_.stageProposal(patchSession_,barrier,*adapter);
             if(stage!=R::Ok){status_="Patch refused (unsupported, expired or stale revision).";return;}
-            markup::HistoryEntry e;
-            e.id=patchActionId_;e.author=markup::EditAuthor::Agent;e.domain=domainOf(*kind);
-            e.target=patchSession_.staged()?patchSession_.staged()->target:std::string{};
-            e.summary=bridge_.proposalDescription().substr(0,markup::EditHistory::MaxText);e.tick=tick_.value_or(0);
-            (void)history_.add(std::move(e));
+            rememberAgentProposal();
+            if(bridge_.offers("preview"))(void)history_.choose(patchActionId_,markup::LogicOption::LuaPreviewNow);
             const auto r=patchSession_.preview(barrier,patchActionId_);
             finishPreviewAttempt(r,patchActionId_,barrier);
             return;
@@ -579,11 +647,15 @@ private:
             const auto bundle=authority_.relaunchBundle(*bridge_.proposalEnvelope(),*bridge_.proposalPayload(),why);
             if(!bundle){status_="Relaunch bundle refused: "+why;return;}
             if(!bridge_.uploadRelaunch(*bundle)){status_="Relaunch upload refused (size or bridge busy).";return;}
+            rememberAgentProposal();
+            (void)history_.choose(patchActionId_,markup::LogicOption::RebuildSameTick);
+            (void)history_.outcome(patchActionId_,markup::EditOutcome::RelaunchRequested);
             patchUsed_=true;status_="Uploading relaunch bundle...";
             return;
         }
         if(action==PatchAction::Reject) {
             if(patchSession_.phase()==livepatch::Phase::Idle&&bridge_.proposalId()==patchActionId_) {
+                rememberAgentProposal();
                 resolveProposal(patchActionId_,"rejected");status_="Proposal rejected.";
             }
             return;
@@ -654,8 +726,17 @@ private:
                 *text+=*report;
             }
         }
+        if(text&&uiCoverage_)if(auto report=markup::uiCoverageReport(a,*uiCoverage_))*text+=*report;
+        if(text) {
+            const auto report=reactiveCoverage_?markup::reactiveCoverageReport(a,*reactiveCoverage_):std::nullopt;
+            if(report)*text+=*report;
+            else *text+="\nPRISMA motion-reactive evidence unavailable for this frame.\n";
+            const auto post=postExecution_?markup::postExecutionReport(a.frame,*postExecution_):std::nullopt;
+            if(post)*text+=*post;
+            else *text+="\nPRISMA execution report unavailable for this frame.\n";
+        }
 #if defined(AIVERSE_BRIDGE_ORIGIN)
-        if(text&&authority_.materialContext) {
+        if(text&&clipIndex_<0&&authority_.materialContext) {
             *text+=authority_.materialContext(a,sceneContext_?&*sceneContext_:nullptr);
             *text+="\nSupported live correction: Material; target material:TYPE:CHOICE:INDEX; payload UTF-8 JSON with exact publication/version strings, baseColor (linear RGB), roughness and metallic in [0,1]. Shared appearance, not a per-entity edit.\n";
             *text+="Supported texture correction: Texture; same material target; payload {publication,version,graph}. Texture Graph v1, size <=512, <=32 procedural nodes, outputs color, normal, metallicRoughness, ao, emissive. No external files or custom kernels. CPU/GPU Auto; supported procedural graphs can use CPU generation when resident GPU compute is unavailable.\n";
@@ -674,7 +755,7 @@ private:
 #endif
         // Scrub developer-listed terms, absolute local paths and e-mail
         // addresses from every exported text (copy, bundle, bridge).
-        if(text&&perf_&&perf_->serial==key_.serial)*text+=markup::perfReport(*perf_);
+        if(text&&clipIndex_<0&&perf_&&perf_->serial==key_.serial)*text+=markup::perfReport(*perf_);
         if(text&&clipIndex_>=0)*text+="\nClip frame: earlier presented frame (downscaled); not the paused simulation state.\n";
         if(text)*text=markup::scrubText(*text,redactions_.terms());
         return text;
@@ -716,6 +797,7 @@ private:
     void requestClipFrame(gfx::Device& dev) {
         if(!clipOn_||clipShot_||!clipAllowed()||!clip_.wants(clipNow()))return;
         auto shot=std::make_shared<Shot>();clipShot_=shot;
+        clipPerf_.request();
         clipTick_=authority_.tick?authority_.tick():std::nullopt;clipRequested_=clipNow();
         dev.captureNextFrameTagged([shot](std::uint64_t serial,int w,int h,std::vector<std::uint8_t> rgba){
             std::lock_guard lock(shot->mutex);
@@ -735,27 +817,42 @@ private:
         }
         if(!done) {
             // The callback owns its shared result; dropping the UI reference is safe.
-            if(clipNow()-clipRequested_>5.0)clipShot_.reset();
+            if(clipNow()-clipRequested_>5.0){clipShot_.reset();clipPerf_.timeout();}
             return;
         }
         clipShot_.reset();
-        if(!clipOn_||!ready.valid())return;
+        if(!clipOn_||!ready.valid()){clipPerf_.reject();return;}
+        const auto started=clipNow();
         auto f=markup::clipDownscale(pixels,int(ready.width),int(ready.height),480);
-        if(!f)return;
-        f->serial=ready.serial;f->tick=clipTick_;f->seconds=clipRequested_;
-        (void)clip_.push(std::move(*f));
+        const auto downscaleMs=(clipNow()-started)*1000.0;
+        bool stored=false;
+        if(f){
+            f->serial=ready.serial;f->tick=clipTick_;f->seconds=clipRequested_;
+            stored=clip_.push(std::move(*f));
+        }
+        clipPerf_.complete(pixels.size(),(started-clipRequested_)*1000.0,downscaleMs,clip_.bytes(),stored);
     }
     // Show clip frame i (or the live paused frame when i<0). Rebinds the
     // annotation to that frame; marks on the previous frame are dropped.
     void selectClipFrame(gfx::Device& dev,int i) {
         if(i==clipIndex_)return;
 #if defined(AIVERSE_BRIDGE_ORIGIN)
-        if(patchSession_.phase()!=livepatch::Phase::Idle){status_="Resolve the LivePatch preview first.";return;}
+        if(patchSession_.phase()!=livepatch::Phase::Idle||patchSessionOpen_||
+           patchAction_!=PatchAction::None||localProposal_||bridge_.busy()||
+           bridge_.receiptPending()||bridge_.proposalReady()||!bridge_.lastFeedback().empty()){
+            status_="Close this live feedback session before browsing clip frames.";return;
+        }
 #endif
-        if(refreshShot_||refreshRequested_||session_.activeStroke())return;
+        if(refreshShot_||refreshRequested_||session_.activeStroke()||redactStart_)return;
         const auto* f=i>=0?clip_.at(std::size_t(i)):nullptr;
         if(i>=0&&!f)return;
         if(!dev.waitForResourceIdle()){status_="GPU retirement unavailable; clip frame not shown.";return;}
+        applyDrawing(drawing_.clear());
+        // A new image needs its own review and pixel masks, even when
+        // switching back to the original live frame. Keep text scrub terms.
+        redactions_.clearRects();redactStart_.reset();redactEnd_.reset();
+        comment_.fill(0);includeRepro_=false;showPreview_=false;previewKey_={};
+        if(previewTexture_.valid()){dev.destroyTexture(previewTexture_);previewTexture_={};}
         if(clipIndex_<0) { // keep the live paused frame to return to it
             liveKey_=key_;liveOriginal_=original_;liveTick_=tick_;liveTexture_=texture_;texture_={};
         } else if(texture_.valid()) {dev.destroyTexture(texture_);texture_={};}
@@ -843,20 +940,29 @@ private:
     }
 #if defined(AIVERSE_BRIDGE_ORIGIN)
     // On-device developer inspector: writable fields of the marked ECS
-    // entity (or world spawn) -> one LivePatch Object proposal. The owner
-    // exposes writers only, so values shown are what will be written.
+    // entity (or world spawn) -> one LivePatch Object proposal. Read once
+    // from the paused owner when selecting a target, never on every UI frame.
     void drawObjectEditor(bool& active,ImVec2& textMin,ImVec2& textMax) {
         if(!ImGui::CollapsingHeader("Edit object (developer)"))return;
         if(ImGui::Button("Use marked object")) {
-            editSchema_=authority_.editSchema?authority_.editSchema():std::nullopt;
+            editTarget_.clear();editRemove_=false;fieldEdits_.clear();editSchema_.reset();
             const auto e=markedEntity();
             const auto t=e?markup::entityTarget(*e):std::nullopt;
-            if(!t)status_="No ECS owner under the last mark.";
-            else {editTarget_=*t;editRemove_=false;fieldEdits_.clear();}
+            if(!t)status_=markedUiOverlap()?"Possible RmlUi overlap: mark an unobstructed object instead.":"No ECS owner under the last mark.";
+            else {
+                editSchema_=authority_.editSchema?authority_.editSchema(e):std::nullopt;
+                if(!editSchema_)status_="Object is stale or no longer editable.";
+                else {
+                    editTarget_=*t;
+                    fieldEdits_.resize(editSchema_->fields.size());
+                    for(std::size_t i=0;i<fieldEdits_.size();++i)
+                        if(const auto& current=editSchema_->fields[i].current)fieldEdits_[i].value=*current;
+                }
+            }
         }
         ImGui::SameLine();
         if(ImGui::Button("Spawn in world")) {
-            editSchema_=authority_.editSchema?authority_.editSchema():std::nullopt;
+            editSchema_=authority_.editSchema?authority_.editSchema(std::nullopt):std::nullopt;
             editTarget_="world";editRemove_=false;fieldEdits_.clear();
         }
         if(editTarget_.empty())return;
@@ -875,6 +981,7 @@ private:
                     (f.kind==markup::FieldKind::Integer?" (integer)":"");
                 ImGui::InputScalarN(label.c_str(),ImGuiDataType_Double,v.value.data(),
                                     int(markup::fieldArity(f.kind)),nullptr,nullptr,"%.4f");
+                if(!f.current)ImGui::TextDisabled("Current value unavailable; enter a replacement before selecting.");
                 ImGui::PopID();
             }
             if(schema.remove)ImGui::Checkbox("Delete entity",&editRemove_);
@@ -909,11 +1016,69 @@ private:
             else {patchAction_=PatchAction::PreviewLocal;patchActionId_=localProposal_->envelope.patchId;}
         }
     }
+    // Display the authenticated bridge's report separately from the local
+    // transaction. Unknown/missing values never become successful outcomes.
+    static std::string historyLabel(const std::string& value,std::initializer_list<std::string_view> allowed) {
+        for(auto x:allowed)if(value==x)return value;
+        return "unknown";
+    }
+    static void drawBridgeHistoryState(const Json& state) {
+        const auto status=historyLabel(state.getStr("status"),{"queued","accepted","rejected","rolled_back","failed","relaunch"});
+        const auto carry=historyLabel(state["carry_over"].getStr("state"),{"none","proposed","applied","carried_over","refused"});
+        ImGui::TextWrapped("Bridge snapshot: %s; project carry-over: %s",status.c_str(),carry.c_str());
+        // Build ids and commits are identifiers, never file paths or markup.
+        const auto safeId=[](const std::string& id){
+            if(id.empty()||id.size()>64)return false;
+            for(char c:id)if(!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||
+                               c=='-'||c=='_'||c=='.'||c=='+'))return false;
+            return true;
+        };
+        const auto build=state["carry_over"].getStr("build");
+        const auto commit=state["carry_over"].getStr("commit");
+        if(safeId(build))ImGui::TextWrapped("Build: %s",build.c_str());
+        if(safeId(commit))ImGui::TextWrapped("Commit: %s",commit.c_str());
+        const auto& options=state["options"];
+        if(options.isArray()&&options.size()<=2&&!options.items().empty()) {
+            std::string text;
+            for(const auto& o:options.items()) {
+                if(!text.empty())text+=", ";
+                text+=historyLabel(o.str(),{"preview","relaunch"});
+            }
+            ImGui::TextWrapped("Offered: %s",text.c_str());
+        }
+        const auto option=state.getStr("option");
+        if(!option.empty())ImGui::TextWrapped("Selected: %s",historyLabel(option,{"preview","relaunch"}).c_str());
+        const auto& logic=state["logic"];
+        if(logic.isObject()) {
+            const auto label=historyLabel(logic.getStr("state"),{"pending","live_data","live_module","live_module_static",
+                "preview_only","hot_relaunch_required","relaunched","rejected","rolled_back","failed"});
+            ImGui::TextWrapped("Logic: %s",label.c_str());
+            if(label=="live_module"&&logic.getInt("version",0)>0)
+                ImGui::Text("Module version: %lld",static_cast<long long>(logic.getInt("version")));
+            if(logic.getBool("previous_kept"))ImGui::TextUnformatted("Previous module retained.");
+            if(logic.getBool("next_build_only"))ImGui::TextUnformatted("C++ change in a later build only.");
+            const auto& parity=logic["parity"];
+            if(parity.isObject()) {
+                if(!parity.getBool("restored")||!parity.getBool("comparable")||parity["equal"].type()!=Json::Type::Bool)
+                    ImGui::TextUnformatted("Lua/C++ parity: not comparable or not reported.");
+                else {
+                    ImGui::Text("Lua/C++ parity: %s",parity.getBool("equal")?"match":"differs");
+                    if(parity["differences"].isArray())ImGui::Text("Reported differences: %zu",parity["differences"].size());
+                }
+            }
+        }
+    }
     void drawHistory() {
         if(history_.entries().empty()||!ImGui::CollapsingHeader("Edit history"))return;
         for(const auto& e:history_.entries()) {
+            ImGui::PushID(e.id.c_str());
             ImGui::BulletText("%s",markup::historyLine(e).c_str());
             if(!e.summary.empty()){ImGui::SameLine();ImGui::TextDisabled("(%s)",e.summary.c_str());}
+            if(bridge_.paired()&&ImGui::Button("Refresh bridge status")) {
+                if(!bridge_.fetchPatchState(e.id))status_="History refresh unavailable (bridge busy or receipt pending).";
+            }
+            if(const auto* state=bridge_.patchStateFor(e.id))drawBridgeHistoryState(*state);
+            ImGui::PopID();
         }
     }
 #endif
@@ -1023,7 +1188,7 @@ private:
     }
     // Explicit user consent to upload both images and the technical task; no automatic upload on drawing.
     bool sendToAgent() {
-        if(bridge_.busy()||patchUsed_||!patchSession_.resumeAllowed())return false;
+        if(clipIndex_>=0||bridge_.busy()||patchUsed_||!patchSession_.resumeAllowed())return false;
         auto a=session_.snapshot(key_);
         std::vector<std::uint8_t> clean,marked;
         if(!a||!tick_||authority_.tick()!=tick_) {status_="Complete a mark and a comment on this paused frame first.";return false;}
@@ -1073,6 +1238,7 @@ private:
             if(bridge_.queued()&&!bridge_.busy()&&!bridge_.proposalReady()&&!patchUsed_&&patchSession_.resumeAllowed())
                 bridge_.fetchProposal(key_,authority_.tick());
                 if(bridge_.proposalReady()&&patchSession_.phase()==livepatch::Phase::Idle&&!patchUsed_) {
+                    rememberAgentProposal();
                     if(!bridge_.proposalNote().empty())
                         ImGui::TextWrapped("Agent: %s",bridge_.proposalNote().c_str());
                     ImGui::TextWrapped("Proposal: %s",bridge_.proposalDescription().c_str());
@@ -1140,6 +1306,19 @@ private:
         ImGui::TextUnformatted(opaqueReadback_?"GPU opaque ownership: pending":
             pixelOwnership_?"GPU opaque ownership: available (not final colour)":
             "GPU opaque ownership: unavailable; projected candidates only");
+        ImGui::TextUnformatted(reactiveCoverage_&&reactiveCoverage_->available(key_)?
+            "PRISMA reactive mask: available (weights, not IDs)":
+            reactiveCoverage_&&reactiveCoverage_->frame==key_&&!reactiveCoverage_->done?
+            "PRISMA reactive mask: pending":"PRISMA reactive mask: unavailable");
+        ImGui::TextUnformatted(postExecution_&&postExecution_->matches(key_)?
+            "PRISMA effects: frame execution report available":"PRISMA effects: frame execution report unavailable");
+        if(uiCoverage_&&uiCoverage_->matches(key_)) {
+            ImGui::TextUnformatted(uiCoverage_->fullFrame?"RmlUi bounds: full-frame conservative fallback":"RmlUi bounds: available (possible overlap, not IDs)");
+            const auto& alpha=uiCoverage_->alphaEvidence;
+            ImGui::TextUnformatted(alpha&&alpha->available(key_)?"RmlUi linear layer alpha: available (diagnostic)":
+                alpha&&alpha->frame==key_&&!alpha->done?"RmlUi linear layer alpha: pending":
+                "RmlUi linear layer alpha: unavailable (bounds only)");
+        }
         const auto avail=ImGui::GetContentRegionAvail();
         float controls=platform::isTouchDevice()?325.f:265.f;
 #if defined(AIVERSE_BRIDGE_ORIGIN)
@@ -1153,28 +1332,16 @@ private:
         ImGui::SetCursorScreenPos(origin);
         auto* dl=ImGui::GetWindowDrawList();
         dl->AddImage(ImTextureID((showPreview_&&previewTexture_.valid()?previewTexture_:texture_).id),origin,ImVec2(origin.x+size.x,origin.y+size.y));
-        ImGui::InvisibleButton("##markup-image",size);
-        const auto mouse=ImGui::GetIO().MousePos;
-        const auto p=markup::imagePoint({origin.x,origin.y,size.x,size.y},mouse.x,mouse.y);
-        if (!showPreview_&&ImGui::IsItemActivated() && p) {
-            if(redactMode_)redactStart_=*p;
-            else session_.beginStroke(key_,tool_,*p);
-        }
-        if(redactStart_&&!ImGui::IsMouseDown(0)) {
-            if(p&&!redactions_.addRect({*redactStart_,*p}))status_="Redaction refused (empty or too many regions).";
-            redactStart_.reset();
-        }
-        if (session_.activeStroke()) {
-            if (p) session_.appendPoint(key_,*p);
-            if (!ImGui::IsMouseDown(0)) session_.finishStroke(key_);
-        }
+        ImGui::Dummy(size);
+        applyDrawing(drawing_.surface(key_,{origin.x,origin.y,size.x,size.y},
+            !showPreview_&&!refreshRequested_&&!refreshShot_&&ImGui::IsItemVisible()));
         // Redacted regions shown exactly as exported (opaque black).
         const auto rectOf=[&](markup::Point a,markup::Point b) {
             dl->AddRectFilled(ImVec2(origin.x+std::min(a.x,b.x)*size.x,origin.y+std::min(a.y,b.y)*size.y),
                               ImVec2(origin.x+std::max(a.x,b.x)*size.x,origin.y+std::max(a.y,b.y)*size.y),IM_COL32(0,0,0,255));
         };
         for(const auto& r:redactions_.rects())rectOf(r.a,r.b);
-        if(redactStart_&&p)rectOf(*redactStart_,*p);
+        if(redactStart_&&redactEnd_)rectOf(*redactStart_,*redactEnd_);
         if(!showPreview_) {
             for (const auto& s:session_.strokes()) stroke(dl,s,origin,size);
             if (session_.activeStroke()) stroke(dl,*session_.activeStroke(),origin,size);
@@ -1187,7 +1354,18 @@ private:
                 ImGui::Text("serial %llu, tick %s, %.2f s before live",static_cast<unsigned long long>(f->serial),
                     f->tick?std::to_string(*f->tick).c_str():"unknown",clip_.at(clip_.size()-1)->seconds-f->seconds);
         }
-        if(ImGui::Checkbox("Record clip (F10)",&clipOn_)&&!clipOn_)clipClearPending_=true;
+        if(ImGui::Checkbox("Record clip##markup-clip",&clipOn_)&&!clipOn_)clipClearPending_=true;
+        if(clip_.size()||clipPerf_.requested){
+            constexpr double MiB=1024.0*1024.0;
+            ImGui::Text("Clip RGBA payload: %.2f / %.2f MiB (peak %.2f), %zu frames",
+                clip_.bytes()/MiB,clip_.limits().maxBytes/MiB,clipPerf_.peakRingBytes/MiB,clip_.size());
+            ImGui::Text("Clip requests %llu, stored %llu, discarded %llu, timeout %llu",
+                static_cast<unsigned long long>(clipPerf_.requested),static_cast<unsigned long long>(clipPerf_.accepted),
+                static_cast<unsigned long long>(clipPerf_.rejected),static_cast<unsigned long long>(clipPerf_.timedOut));
+            ImGui::Text("Readback observed %.2f ms (peak input %.2f MiB); CPU downscale %.2f ms (peak %.2f)",
+                clipPerf_.lastReadbackMs,clipPerf_.peakReadbackBytes/MiB,clipPerf_.lastDownscaleMs,clipPerf_.peakDownscaleMs);
+            ImGui::TextUnformatted("Host wall time and RGBA payload only; not GPU time or process memory.");
+        }
         if(clipIndex_<0&&ImGui::Button("Refresh paused frame")&&!refreshShot_&&!session_.activeStroke()
 #if defined(AIVERSE_BRIDGE_ORIGIN)
            &&patchSession_.phase()!=livepatch::Phase::Staged&&patchAction_==PatchAction::None
@@ -1197,7 +1375,9 @@ private:
             else status_="Paused presentation refresh unavailable in this session.";
         }
         if(previewTexture_.valid()) {
-            ImGui::SameLine();if(ImGui::Button(showPreview_?"Show before":"Show after"))showPreview_=!showPreview_;
+            ImGui::SameLine();if(ImGui::Button(showPreview_?"Show before":"Show after")){
+                applyDrawing(drawing_.clear());showPreview_=!showPreview_;
+            }
         }
         if(showPreview_)ImGui::TextUnformatted("After image (read-only; marks and copy refer to before)");
         const auto toolButton=[&](const char* label,markup::Tool tool) {
@@ -1220,7 +1400,8 @@ private:
         if(scrubActive){active=true;textMin=scrubMin;textMax=scrubMax;}
         session_.setComment(key_,comment_.data());
 #if defined(AIVERSE_BRIDGE_ORIGIN)
-        drawBridge(active,textMin,textMax);
+        if(clipIndex_<0)drawBridge(active,textMin,textMax);
+        else ImGui::TextUnformatted("Historical clip: local copy/save only; return to live frame for Agent Bridge and edits.");
 #endif
         if (platform::isTouchDevice() && active!=textInput_) {
             if (active) platform::startTextInput({textMin.x,textMin.y,textMax.x-textMin.x,textMax.y-textMin.y});
@@ -1229,7 +1410,7 @@ private:
         }
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         // With a paired bridge "Send to Agent" (above) is the primary action; manual copy/save move here.
-        const bool more=!bridge_.paired()||ImGui::CollapsingHeader("More (copy text / image, save bundle)");
+        const bool more=clipIndex_>=0||!bridge_.paired()||ImGui::CollapsingHeader("More (copy text / image, save bundle)");
 #else
         const bool more=true;
 #endif
@@ -1263,6 +1444,9 @@ private:
         if (close) leave();
     }
     Authority authority_;
+    MarkupShortcutInput shortcuts_;
+    MarkupDrawingInput drawing_;
+    bool shortcutProfileLoaded_=false;
 #if defined(AIVERSE_BRIDGE_ORIGIN)
     agent_bridge::DeviceClient bridge_;
     livepatch::Session patchSession_;
@@ -1293,6 +1477,7 @@ private:
     std::optional<markup::ReproPoint> reproPoint_;
     std::optional<markup::PerfFrame> perf_;
     markup::ClipRing clip_;
+    markup::ClipPerfCounters clipPerf_;
     std::shared_ptr<Shot> clipShot_;
     std::optional<std::uint64_t> clipTick_,liveTick_;
     double clipRequested_=0;
@@ -1305,12 +1490,15 @@ private:
     std::chrono::steady_clock::time_point perfWaitStarted_;
     bool gpuTimeline_=false;
     markup::Redactions redactions_;
-    std::optional<markup::Point> redactStart_;
+    std::optional<markup::Point> redactStart_,redactEnd_;
     bool redactMode_=false;
     std::array<char,512> scrubTerms_{};
     bool includeRepro_=false;
     std::optional<markup::PixelOwnership> pixelOwnership_;
     markup::OpaqueMetadataReadback::Ptr opaqueReadback_;
+    std::optional<markup::UiCoverage> uiCoverage_;
+    std::shared_ptr<markup::ReactiveCoverage> reactiveCoverage_;
+    std::optional<markup::PostExecution> postExecution_;
     std::vector<std::uint8_t> original_;
     std::shared_ptr<Shot> shot_;
     std::chrono::steady_clock::time_point requested_;

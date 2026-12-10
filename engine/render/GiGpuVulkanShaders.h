@@ -7,6 +7,9 @@
 #pragma once
 
 namespace aiverse::render::gi_gpu {
+#if defined(__EMSCRIPTEN__)
+inline constexpr const char* kVulkanSmallScene = "";
+#else
 inline constexpr const char* kVulkanSmallScene = R"GLSL(
 layout(local_size_x=64, local_size_y=1, local_size_z=1) in;
 struct Tri { vec4 a, b, c, albedo; };
@@ -167,4 +170,5 @@ void main() {
                vec4(coefficient.z,cx.z,cy.z,cz.z));
 }
 )GLSL";
+#endif
 } // namespace aiverse::render::gi_gpu

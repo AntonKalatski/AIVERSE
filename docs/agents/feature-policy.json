@@ -1,180 +1,2063 @@
 {
   "schema": 1,
   "features": {
-    "haptic-feedback": {"requires": [], "roadmap": {"system": "physics", "id": "haptic"}, "api_paths": ["engine/platform/Haptics.h", "engine/platform/HapticsData.h", "engine/platform/HapticSources.h"]},
-    "idle-numbers-prestige": {"requires": [], "roadmap": {"system": "gameplay", "id": "idle-numbers-prestige"}, "api_paths": ["libraries/include/aiverselib/strategy/BigNumber.h", "libraries/include/aiverselib/mechanics/prestige/PrestigeLayers.h"]},
-    "vehicle-suspension-surfaces": {"requires": [], "roadmap": {"system": "gameplay", "id": "vehicle-suspension-surfaces"}, "api_paths": ["engine/mechanics/VehicleControllers.h", "engine/mechanics/VehicleSurfaces.h"]},
-    "vehicle-suspension-visuals": {"requires": ["vehicle-suspension-surfaces"], "roadmap": {"system": "gameplay", "id": "vehicle-suspension-visuals"}, "api_paths": ["engine/view/VehicleBodyPresentation.h"]},
-    "gl-nonblocking-first-use-builds": {"requires": [], "roadmap": {"system": "render", "id": "gl-nonblocking-first-use-builds"}, "api_paths": []},
-    "studio-forest-stream": {"requires": [], "roadmap": {"system": "terraweave", "id": "studio-forest-stream"}, "api_paths": ["apps/editor/TerraWeaveForestPreview.h"]},
-    "lens-shoulder": {"requires": [], "roadmap": {"system": "lens", "id": "lens-shoulder"}, "api_paths": ["engine/render/CameraShoulder.h"]},
-    "lens-openxr": {"requires": [], "roadmap": {"system": "lens", "id": "lens-openxr"}, "api_paths": ["engine/render/OpenXrStereo.h"]},
-    "studio-windows-gl": {"requires": [], "roadmap": {"system": "studio", "id": "studio-windows-gl"}, "api_paths": ["engine/gfx/gl/WglWindow.h"]},
-    "studio-windows-drop": {"requires": [], "roadmap": {"system": "studio", "id": "studio-windows-drop"}, "api_paths": ["apps/studio-native/win/Main.cpp"]},
-    "warcraft3-world": {"requires": [], "roadmap": {"system": "import", "id": "warcraft3-world"}, "api_paths": ["tools/importers/warcraft3/native_world.py"]},
-    "traversal-presentation": {"requires": [], "roadmap": {"system": "gameplay", "id": "traversal-presentation"}, "api_paths": ["engine/animation/TraversalPresentation.h"]},
-    "spectrafx-evolution-parity": {"requires": [], "roadmap": {"system": "spectrafx", "id": "spectrafx-evolution-parity"}, "api_paths": ["engine/fx/SpectraFxExecutionPolicy.h", "engine/fx/SpectraFxGpuEvolution.h"]},
-    "physis-fire-detail": {"requires": [], "roadmap": {"system": "physis", "id": "physis-fire-detail"}, "api_paths": ["engine/world/PhysisNatureCues.h", "engine/world/PhysisNaturePresentation.h"]},
-    "planar-mirrors": {"requires": [], "roadmap": {"system": "lighting", "id": "planar-mirrors"}, "api_paths": ["engine/render/PlanarMirror.h"]},
-    "vivid-face-motion": {"requires": ["vivid-portrait-realism"], "roadmap": {"system": "vivid", "id": "vivid-face-motion"}, "api_paths": ["engine/character/vivid/HumanPreviewAnimation.h"]},
-    "vivid-portrait-realism": {"requires": ["vivid-creator-finish"], "roadmap": {"system": "vivid", "id": "vivid-portrait-realism"}, "api_paths": ["engine/character/vivid/HumanAppearance.h"]},
-    "vivid-creator-finish": {"requires": ["vivid-skin-detail"], "roadmap": {"system": "vivid", "id": "vivid-creator-finish"}, "api_paths": ["engine/character/vivid/HumanAppearance.h"]},
-    "vivid-skin-detail": {"requires": ["vivid-hair-motion"], "roadmap": {"system": "vivid", "id": "vivid-skin-detail"}, "api_paths": ["engine/character/vivid/HumanAppearance.h"]},
-    "vivid-hair-motion": {"requires": ["vivid-hair-geometry"], "roadmap": {"system": "vivid", "id": "vivid-hair-motion"}, "api_paths": ["engine/character/vivid/HumanGroom.h"]},
-    "vivid-hair-geometry": {"requires": ["vivid-portrait-detail"], "roadmap": {"system": "vivid", "id": "vivid-hair-geometry"}, "api_paths": ["engine/character/vivid/HumanAppearance.h"]},
-    "vivid-portrait-detail": {"requires": ["vivid-actors"], "roadmap": {"system": "vivid", "id": "vivid-portrait-detail"}, "api_paths": ["engine/character/vivid/HumanAppearance.h"]},
-    "vivid-actors": {"requires": ["vivid-heads"], "roadmap": {"system": "vivid", "id": "vivid-actors"}, "api_paths": ["engine/character/vivid/HumanFaceShape.h"]},
-    "vivid-heads": {"requires": ["vivid-skin"], "roadmap": {"system": "vivid", "id": "vivid-heads"}, "api_paths": ["engine/character/vivid/HumanFaceShape.h"]},
-    "vivid-skin": {"requires": ["vivid-shape"], "roadmap": {"system": "vivid", "id": "vivid-skin"}, "api_paths": ["engine/character/vivid/HumanAppearance.h"]},
-    "vivid-shape": {"requires": ["vivid-portrait"], "roadmap": {"system": "vivid", "id": "vivid-shape"}, "api_paths": ["engine/character/vivid/HumanFaceShape.h"]},
-    "vivid-portrait": {"requires": [], "roadmap": {"system": "vivid", "id": "vivid-portrait"}, "api_paths": ["engine/character/vivid/HumanAppearance.h"]},
-    "studio-plugin-manager": {"requires": ["medical-sdk-plugin"], "roadmap": {"system": "build", "id": "studio-plugin-manager"}, "api_paths": ["apps/editor/core/StudioPlugin.h"]},
-    "medical-sdk-plugin": {"requires": [], "roadmap": {"system": "build", "id": "medical-sdk-plugin"}, "api_paths": ["apps/editor/core/StudioPlugin.h"]},
-    "volume": {"requires": ["coordinate-frames"], "roadmap": {"system": "physics", "id": "volume"}, "api_paths": ["engine/pack/Volume.h"]},
-    "checkpoint": {"requires": ["time-series"], "roadmap": {"system": "physics", "id": "checkpoint"}, "api_paths": ["engine/sim/ScenarioTimeline.h"]},
-    "timebranch": {"requires": ["checkpoint"], "roadmap": {"system": "physics", "id": "timebranch"}, "api_paths": ["engine/sim/ScenarioTimeline.h"]},
-    "debrief": {"requires": ["timebranch"], "roadmap": {"system": "physics", "id": "debrief"}, "api_paths": ["engine/sim/ScenarioTimeline.h"]},
-    "measure": {"requires": ["physical-units", "coordinate-frames"], "roadmap": {"system": "physics", "id": "measure"}, "api_paths": ["tools/modeling/Inspector.h"]},
-    "section": {"requires": ["physical-units", "coordinate-frames"], "roadmap": {"system": "physics", "id": "section"}, "api_paths": ["tools/modeling/Inspector.h"]},
-    "xray": {"requires": ["physical-units", "coordinate-frames"], "roadmap": {"system": "physics", "id": "xray"}, "api_paths": ["tools/modeling/Inspector.h"]},
-    "annotate": {"requires": ["physical-units", "coordinate-frames"], "roadmap": {"system": "physics", "id": "annotate"}, "api_paths": ["tools/modeling/Inspector.h"]},
-    "time-series": {"requires": ["physical-units"], "roadmap": {"system": "physics", "id": "time-series"}, "api_paths": ["engine/core/TimeSeries.h"]},
-    "coordinate-frames": {"requires": ["physical-units"], "roadmap": {"system": "physics", "id": "coordinate-frames"}, "api_paths": ["engine/core/CoordinateFrames.h"]},
-    "physical-units": {"requires": [], "roadmap": {"system": "physics", "id": "physical-units"}, "api_paths": ["engine/core/PhysicalUnits.h"]},
-    "strata-metal-mesh": {"requires": [], "roadmap": {"system": "strata", "id": "strata-metal-mesh"}, "api_paths": ["engine/render/StrataModelAdapter.h"]},
-    "strata-two-pass-hiz": {"requires": [], "roadmap": {"system": "strata", "id": "strata-two-pass-hiz"}, "api_paths": ["engine/render/GpuTwoPassOcclusion.h"]},
-    "strata-unlit-render": {"requires": [], "roadmap": {"system": "strata", "id": "strata-default-enable"}, "api_paths": []},
-    "strata-frame-diagnostics": {"requires": [], "roadmap": {"system": "strata", "id": "strata-webgl-comparison"}, "api_paths": ["engine/render/StrataFrameStats.h"]},
-    "planet-wave-sync": {"requires": [], "roadmap": {"system": "planets", "id": "planet-wave-sync"}, "api_paths": ["engine/world/nereid/NereidSphereSwell.h"]},
-    "planet-current-drift": {"requires": [], "roadmap": {"system": "planets", "id": "planet-current-drift"}, "api_paths": ["engine/world/nereid/NereidSphereDrift.h"]},
-    "building-lift-cabin": {"requires": [], "roadmap": {"system": "world", "id": "building-lift-cabin"}, "api_paths": ["engine/buildings/BuildingLiftPresentation.h"]},
-    "building-lift-traversal": {"requires": [], "roadmap": {"system": "world", "id": "building-lift-traversal"}, "api_paths": []},
-    "ui-model-view": {"requires": [], "roadmap": {"system": "render", "id": "ui-model-view"}, "api_paths": []},
-    "building-runtime-modules": {"requires": [], "roadmap": {"system": "world", "id": "building-runtime-modules"}, "api_paths": ["engine/buildings/BuildingModuleRuntime.h"]},
-    "building-room-route": {"requires": [], "roadmap": {"system": "world", "id": "building-room-route"}, "api_paths": ["engine/systems/BuildingRouteExecutor.h"]},
-    "studio-recovery-storage-quota": {"requires": [], "roadmap": {"system": "studio", "id": "studio-recovery-storage-quota"}, "api_paths": []},
-    "linux-egl-forest": {"requires": [], "roadmap": {"system": "build", "id": "linux-egl-forest"}, "api_paths": []},
-    "android-gpu-exit": {"requires": [], "roadmap": {"system": "render", "id": "android-gpu-exit"}, "api_paths": []},
-    "ios-minimum": {"requires": [], "roadmap": {"system": "build", "id": "ios-minimum"}, "api_paths": []},
-    "web-frame-upload-gl-errors": {"requires": [], "roadmap": {"system": "render", "id": "web-frame-upload-gl-errors"}, "api_paths": []},
-    "web-gpu-name": {"requires": [], "roadmap": {"system": "render", "id": "web-gpu-name"}, "api_paths": []},
-    "web-recovery-terrain": {"requires": [], "roadmap": {"system": "render", "id": "web-recovery-terrain"}, "api_paths": []},
-    "web-touch-at-start": {"requires": [], "roadmap": {"system": "render", "id": "web-touch-at-start"}, "api_paths": []},
-    "android-bench-windows": {"requires": [], "roadmap": {"system": "build", "id": "android-bench-windows"}, "api_paths": []},
-    "aiversebuild-android-job-limit": {"requires": [], "roadmap": {"system": "build", "id": "aiversebuild-android-job-limit"}, "api_paths": []},
-    "world-persistence-tools": {"requires": [], "roadmap": {"system": "world", "id": "world-persistence-tools"}, "api_paths": []},
-    "world-authoritative-simulation-lod": {"requires": [], "roadmap": {"system": "world", "id": "world-authoritative-simulation-lod"}, "api_paths": ["engine/world/SimulationLod.h"]},
-    "world-cold-component-advancement": {"requires": [], "roadmap": {"system": "world", "id": "world-cold-component-advancement"}, "api_paths": ["engine/world/RegionColdStore.h"]},
-    "locomotion-map-contacts": {"requires": [], "roadmap": {"system": "gameplay", "id": "locomotion-map-contacts"}, "api_paths": ["engine/world/LocomotionMap.h"]},
-    "construction-shared-preview": {"requires": [], "roadmap": {"system": "gameplay", "id": "construction-shared-preview"}, "api_paths": ["engine/gameplay/ConstructionGrid.h"]},
-    "engine-brand-splash": {"requires": [], "roadmap": {"system": "build", "id": "engine-brand-splash"}, "api_paths": []},
-    "lightbake-extensions": {"requires": [], "roadmap": {"system": "lighting", "id": "lightbake-extensions"}, "api_paths": ["engine/bake/BakeScene.h", "engine/bake/CapturedBake.h", "engine/bake/StaticSurface.h", "engine/bake/LightmapData.h"]},
-    "engine-release-320": {"requires": [], "roadmap": {"system": "build", "id": "engine-release-320"}, "api_paths": []},
-    "web-demo-portable": {"requires": [], "roadmap": {"system": "build", "id": "web-demo-portable"}, "api_paths": []},
-    "site-brandbook": {"requires": [], "roadmap": {"system": "build", "id": "site-brandbook"}, "api_paths": []},
-    "aiverse-display-font": {"requires": [], "roadmap": {"system": "build", "id": "aiverse-display-font"}, "api_paths": []},
-    "museum-macro": {"requires": ["macro-microgeometry", "terraweave-arbor-shoots", "arbor-bark-specimens"], "roadmap": {"system": "terraweave", "id": "museum-macro"}, "api_paths": []},
-    "museum-shine": {"requires": ["luma-exact-moving-lights"], "roadmap": {"system": "render", "id": "museum-shine"}, "api_paths": []},
-    "museum-vivid-shading": {"requires": ["render-subsurface"], "roadmap": {"system": "vivid", "id": "museum-vivid-shading"}, "api_paths": []},
-    "museum-ios-quality": {"requires": [], "roadmap": {"system": "inputflow", "id": "museum-ios-quality"}, "api_paths": []},
-    "linux-release-validation": {"requires": [], "roadmap": {"system": "build", "id": "linux-release-validation"}, "api_paths": []},
-    "web-idbfs-flush": {"requires": [], "roadmap": {"system": "build", "id": "web-idbfs-flush"}, "api_paths": []},
-    "rtdeform-buffer-size": {"requires": [], "roadmap": {"system": "render", "id": "rtdeform-buffer-size"}, "api_paths": []},
-    "voxel-headless-grid-options": {"requires": [], "roadmap": {"system": "build", "id": "voxel-headless-grid-options"}, "api_paths": []},
-    "modelview-key-routing": {"requires": [], "roadmap": {"system": "render", "id": "modelview-key-routing"}, "api_paths": []},
-    "windows-project-type-name": {"requires": [], "roadmap": {"system": "studio", "id": "windows-project-type-name"}, "api_paths": []},
-    "studio-windows-worker-lifetime": {"requires": [], "roadmap": {"system": "studio", "id": "studio-windows-worker-lifetime"}, "api_paths": []},
-    "studio-windows-session-end": {"requires": [], "roadmap": {"system": "studio", "id": "studio-windows-session-end"}, "api_paths": []},
-    "engine-layer-ownership": {"requires": [], "roadmap": {"system": "build", "id": "engine-layer-ownership"}, "api_paths": []},
-    "motionweave-walk-cycle-loop": {"requires": [], "roadmap": {"system": "motionweave", "id": "motionweave-walk-cycle-loop"}, "api_paths": ["engine/render/BvhWalkCycle.h", "engine/render/WalkLoopQuality.h"]},
-    "museum-walk-controls": {"requires": [], "roadmap": {"system": "inputflow", "id": "museum-walk-controls"}, "api_paths": []},
-    "renderbench-terra-landscape": {"requires": [], "roadmap": {"system": "terraweave", "id": "renderbench-terra-landscape"}, "api_paths": []},
-    "renderbench-loading-screen": {"requires": [], "roadmap": {"system": "build", "id": "renderbench-loading-screen"}, "api_paths": ["engine/splash/SplashBoot.h"]},
-    "render-frame-perf": {"requires": [], "roadmap": {"system": "render", "id": "render-frame-perf"}, "api_paths": []},
-    "model-virtual-texture-streaming": {"requires": [], "roadmap": {"system": "render", "id": "model-virtual-texture-streaming"}, "api_paths": ["engine/render/ModelVirtualTextureStreaming.h"]},
-    "terraweave-geometry-clipmap": {"requires": [], "roadmap": {"system": "terraweave", "id": "terraweave-geometry-clipmap"}, "api_paths": ["engine/render/GeometryClipmap.h", "engine/render/GeometryClipmapHeightCache.h", "engine/render/GeometryClipmapHeightRhi.h", "engine/world/TerraWeaveClipmapHeightSource.h", "engine/render/GeometryClipmapDrawData.h", "engine/render/GeometryClipmapGpuShaders.h", "engine/render/GeometryClipmapGpuRenderer.h", "engine/render/GeometryClipmapRenderer3DBridge.h", "engine/render/GeometryClipmapCoverage.h", "engine/world/TerraWeaveClipmapHybrid.h", "engine/render/GeometryClipmapBlocks.h", "engine/render/GeometryClipmapMaskedCoverage.h", "engine/render/TerraWeaveClipmapTileCertificate.h", "engine/render/GeometryClipmapSeamTransition.h", "engine/world/TerrainControlMap.h", "engine/render/TerrainControlMapRhi.h", "engine/render/TerrainControlMaterial.h", "engine/render/TerrainControlAtlasPool.h", "engine/render/TerrainControlSamplingShaders.h", "engine/render/TerrainControlPbrBinding.h", "engine/render/GeometryClipmapPbrShaders.h", "engine/render/TerrainControlVirtualBinding.h", "engine/render/GeometryClipmapVirtualShaders.h", "engine/render/TerrainControlVirtualFeedback.h", "engine/render/TerrainControlFarPages.h", "engine/render/TerrainControlFarPool.h", "engine/render/GeometryClipmapFarControlShaders.h", "engine/render/TerrainControlDisplacement.h", "engine/render/GeometryClipmapSurfaceSource.h", "engine/render/TerrainControlMacroProfiles.h", "engine/render/TerrainControlMacroSampling.h", "engine/render/GeometryClipmapMacroShaders.h", "engine/render/GeometryClipmapMacroReplayShaders.h", "engine/render/GeometryClipmapMacroReplay.h"]},
-    "macro-microgeometry": {"requires": [], "roadmap": {"system": "render", "id": "macro-microgeometry"}, "api_paths": ["engine/render/Macro.h", "engine/render/MacroMaterialBlock.h", "engine/render/MacroNormal.h", "engine/render/MacroMaterial.h", "engine/render/MacroSurface.h", "engine/render/MacroVirtualPoints.h", "engine/render/MacroScreen.h", "engine/render/MacroGpuScreen.h", "engine/render/MacroAppearance.h", "engine/render/MacroAppearanceShared.h", "engine/render/MacroAppearanceShaders.h", "engine/render/MacroAnalytic.h", "engine/render/MacroAnalyticShaders.h"]},
-    "render-subsurface": {"requires": [], "roadmap": {"system": "render", "id": "render-subsurface"}, "api_paths": ["engine/render/Subsurface.h", "engine/render/SubsurfaceBlock.h", "engine/render/MaterialSubsurface.h", "engine/render/SubsurfaceShaders.h"]},
-    "luma-exact-moving-lights": {"requires": [], "roadmap": {"system": "lighting", "id": "luma-exact-moving-lights"}, "api_paths": ["engine/render/LumaHost.h", "engine/render/LumaWeaveQuality.h", "engine/render/LumaWeaveClusters.h", "engine/render/LumaLightChoreography.h", "engine/render/LumaWeavePostProcess.h"]},
-    "game-ai-kit-skills": {"requires": [], "roadmap": {"system": "agents", "id": "game-ai-kit-skills"}, "api_paths": []},
-    "rt-materials-gbuffer": {"requires": [], "roadmap": {"system": "render", "id": "rt-materials-gbuffer"}, "api_paths": ["engine/render/RtMaterials.h", "engine/render/RtHitShading.h", "engine/render/SurfaceGBuffer.h"]},
-    "rt-denoise": {"requires": ["rt-reflections"], "roadmap": {"system": "render", "id": "rt-denoise"}, "api_paths": ["engine/render/RtDenoise.h", "engine/render/RtReflections.h", "engine/render/PrismaData.h"]},
-    "rt-shading-complete": {"requires": ["rt-reflections", "rt-denoise"], "roadmap": {"system": "render", "id": "rt-shading-complete"}, "api_paths": ["engine/render/RtReflections.h", "engine/render/RtReflectionShaders.h", "engine/render/QualityGovernor.h", "engine/gfx/GpuTier.h", "engine/render/PrismaData.h"]},
-    "mac-acceptance-dec05": {"requires": ["render-subsurface", "rt-shading-complete"], "roadmap": {"system": "render", "id": "rt-shading-complete"}, "api_paths": []},
-    "rt-dynamic-geometry": {"requires": ["rt-accel"], "roadmap": {"system": "render", "id": "rt-dynamic-geometry"}, "api_paths": ["engine/render/RtScene.h", "engine/render/RtDeform.h", "engine/render/Renderer3D.h"]},
-    "rt-reflections": {"requires": ["rt-accel", "rt-materials-gbuffer"], "roadmap": {"system": "render", "id": "rt-reflections"}, "api_paths": ["engine/render/RtReflections.h", "engine/render/RtReflectionShaders.h", "engine/render/RtReflectionComposite.h", "engine/render/PrismaData.h", "engine/render/Renderer3D.h"]},
-    "gpu-lod-crossfade": {"requires": [], "roadmap": {"system": "render", "id": "gpu-lod-crossfade"}, "api_paths": ["engine/render/GpuSceneDrawCommands.h"]},
-    "impostor-mask-authoring": {"requires": [], "roadmap": {"system": "strata", "id": "impostor-mask-authoring"}, "api_paths": ["engine/render/ImpostorMaskBounds.h", "tools/modeling/SurfaceProxy.h"]},
-    "museum-oak-moss": {"requires": ["arbor-bark-specimens"], "roadmap": {"system": "terraweave", "id": "museum-oak-moss"}, "api_paths": []},
-    "arbor-bark-specimens": {"requires": [], "roadmap": {"system": "terraweave", "id": "arbor-bark-specimens"}, "api_paths": []},
-    "terraweave-arbor-shoots": {"requires": [], "roadmap": {"system": "terraweave", "id": "terraweave-arbor-shoots"}, "api_paths": ["engine/world/TerraWeaveArborShoots.h"]},
-    "terraweave-impostor-contour": {"requires": ["impostor-mask-authoring"], "roadmap": {"system": "terraweave", "id": "terraweave-impostor-contour"}, "api_paths": ["engine/render/TerraWeaveImpostorAtlas.h", "engine/render/TerraWeaveForestAdapter.h"]},
-    "minimap-background-packaging": {"requires": [], "roadmap": {"system": "build", "id": "minimap-background-packaging"}, "api_paths": []},
-    "night-sky": {"requires": [], "roadmap": {"system": "prisma", "id": "night-sky"}, "api_paths": ["engine/render/PhysicalSky.h"]},
-    "sediment-stochastic-tiling": {"requires": [], "roadmap": {"system": "prisma", "id": "sediment-stochastic-tiling"}, "api_paths": ["engine/render/StochasticTileSampling.h", "engine/world/TerrainControlMap.h"]},
-    "native-sky-skill": {"requires": [], "roadmap": {"system": "prisma", "id": "native-sky-skill"}, "api_paths": []},
-    "site-devlog-roadmap": {"requires": [], "roadmap": {"system": "build", "id": "site-devlog-roadmap"}, "api_paths": []},
-    "encounter-phase-determinism": {"requires": [], "roadmap": {"system": "gameplay", "id": "encounter-phase-determinism"}, "api_paths": []},
-    "native-simulation-checks": {"requires": [], "roadmap": {"system": "agents", "id": "native-simulation-checks"}, "api_paths": ["apps/editor/core/NativeBuildOps.h"]},
-    "automatic-target-acquisition-order": {"requires": [], "roadmap": {"system": "gameplay", "id": "automatic-target-acquisition-order"}, "api_paths": ["engine/game/GameData.h"]},
-    "unit-selection-eligibility": {"requires": [], "roadmap": {"system": "gameplay", "id": "unit-selection-eligibility"}, "api_paths": ["engine/game/GameData.h"]},
-    "projectile-impact-height": {"requires": [], "roadmap": {"system": "render", "id": "projectile-impact-height"}, "api_paths": ["engine/view/game/ProjectileAppearance.h"]},
-    "local-order-feedback": {"requires": [], "roadmap": {"system": "gameplay", "id": "local-order-feedback"}, "api_paths": ["engine/view/game/GameViewScript.h"]},
-    "structure-upgrade-appearance": {"requires": [], "roadmap": {"system": "gameplay", "id": "structure-upgrade-appearance"}, "api_paths": ["engine/view/game/GameView.h"]},
-    "mac-build-test-runner": {"requires": [], "roadmap": {"system": "build", "id": "mac-build-test-runner"}, "api_paths": ["run-tests.sh"]},
-    "model-triplanar": {"requires": [], "roadmap": {"system": "render", "id": "model-triplanar"}, "api_paths": ["engine/render/graph/TriplanarMaterial.h"]},
-    "direct3d-renderer": {"requires": [], "roadmap": {"system": "render", "id": "direct3d-renderer"}, "api_paths": ["engine/gfx/d3d/Direct3D.h", "engine/gfx/Gfx.h"]},
-    "cpu-renderer": {"requires": [], "roadmap": {"system": "render", "id": "cpu-renderer"}, "api_paths": ["engine/gfx/Gfx.h"]},
-    "renderer-sdk": {"requires": ["cpu-renderer", "direct3d-renderer"], "roadmap": {"system": "render", "id": "renderer-sdk"}, "api_paths": ["sdk/render/aiverse_render.h"]},
-    "material-techniques": {"requires": [], "roadmap": {"system": "render", "id": "material-techniques"}, "api_paths": ["engine/render/MaterialTechnique.h"]},
-    "quake3-bsp": {"requires": [], "roadmap": {"system": "render", "id": "quake3-bsp"}, "api_paths": ["engine/render/BspVisibility.h", "engine/render/Model.h"]},
-    "modeling-volume-csg": {"requires": [], "roadmap": {"system": "studio", "id": "modeling-volume-csg"}, "api_paths": ["tools/modeling/Modeling.h"]},
-    "prisma-authored-compositor": {"requires": [], "roadmap": {"system": "prisma", "id": "prisma-authored-compositor"}, "api_paths": ["engine/render/PrismaCompositor.h"]},
-    "terraweave-meadow-grass": {"requires": [], "roadmap": {"system": "terraweave", "id": "terraweave-meadow-grass"}, "api_paths": ["engine/world/TerraWeaveGrassSpecies.h", "engine/world/TerraWeaveGrassSpeciesJson.h"]},
-    "nereid-ocean-acceptance": {"requires": [], "roadmap": {"system": "nereid", "id": "nereid-ocean-acceptance"}, "api_paths": ["engine/world/NereidWaterScene.h"]},
-    "nereid-gcc13-arm64-build": {"requires": [], "roadmap": {"system": "nereid", "id": "nereid-gcc13-arm64-build"}, "api_paths": ["engine/world/NereidCascadeScene.h"]},
-    "windows-msvc-portability": {"requires": [], "roadmap": {"system": "build", "id": "windows-msvc-portability"}, "api_paths": ["engine/fx/SpectraGpuShaders.h", "engine/game/MapGrid.h", "engine/mechanics/MobBehaviour.h", "apps/editor/core/ProjectDocumentJournal.h"]},
-    "feature-gate": {"requires": [], "roadmap": {"system": "agents", "id": "feature-gate"}, "api_paths": ["apps/editor/core/FeatureGateOps.h", "tools/agents/check_feature.py", "tools/agents/feature_policy.py"]},
-    "graph-framework": {"requires": [], "roadmap": {"system": "studio", "id": "graph-framework"}, "api_paths": ["apps/editor/core/GraphOps.h", "apps/studio-web/src/graphs/graphFramework.ts"]},
-    "building-graph-integration": {"requires": ["graph-framework"], "roadmap": {"system": "world", "id": "building-graph-integration"}, "api_paths": ["engine/systems/BuildingStructureGraph.h"]},
-    "terraweave-caverns": {"requires": ["graph-framework"], "roadmap": {"system": "terraweave", "id": "terraweave-caverns"}, "api_paths": ["engine/world/TerraWeaveCaverns.h"]},
-    "recurring-work-budget": {"requires": [], "roadmap": {"system": "world", "id": "world-recurring-simulation-budget"}, "api_paths": ["libraries/include/aiverselib/runtime/WorkBudget.h"]},
-    "studio-world-explorer": {"requires": [], "roadmap": {"system": "studio", "id": "studio-world-explorer-live"}, "api_paths": ["apps/studio-native/StudioGameSurface.h"]},
-    "studio-simulation-profiler": {"requires": [], "roadmap": {"system": "studio", "id": "studio-simulation-profiler"}, "api_paths": ["engine/sim/Simulation.h"]},
-    "studio-entity-debugger": {"requires": [], "roadmap": {"system": "studio", "id": "studio-entity-debugger"}, "api_paths": ["apps/studio-native/StudioRuntimeInspect.h"]},
-    "studio-runtime-debugger": {"requires": ["studio-entity-debugger"], "roadmap": {"system": "studio", "id": "studio-runtime-debugger"}, "api_paths": ["apps/studio-native/StudioRuntimeEdit.h"]},
-    "studio-play-mode-review": {"requires": [], "roadmap": {"system": "studio", "id": "studio-play-review"}, "api_paths": ["apps/studio-native/StudioSession.h"]},
-    "fixed-math-spatial-algorithms": {"requires": [], "roadmap": {"system": "ecs", "id": "fixed-spatial-algorithms"}, "api_paths": ["engine/core/FixedQuaternion.h", "libraries/include/aiverselib/algorithms/NoiseBatch.h"]},
-    "studio-model-folder-history": {"requires": [], "roadmap": {"system": "studio", "id": "studio-map-history-transactions"}, "api_paths": ["apps/studio-native/StudioAssetTransfers.h"]},
-    "studio-document-history": {"requires": [], "roadmap": {"system": "studio", "id": "studio-linked-asset-mcp"}, "api_paths": ["apps/editor/core/ProjectHistory.h", "apps/studio-native/StudioHistoryCoordinator.h"]},
-    "world-processes-planet-authoring": {"requires": ["fixed-math-spatial-algorithms", "studio-document-history"], "roadmap": {"system": "terraweave", "id": "planet-forest-authoring"}, "api_paths": ["apps/studio-native/StudioWorldProcessesEditing.h", "libraries/include/aiverselib/world/WorldProcessesNativeModule.h"]},
-    "open-world-mixed-residency": {"requires": [], "roadmap": {"system": "world", "id": "open-world-mixed-residency"}, "api_paths": ["engine/world/RegionLifecycleRuntime.h", "engine/world/VehicleRegionTransfer.h"]},
-    "client-command-controls": {"requires": [], "roadmap": {"system": "gameplay", "id": "client-command-controls"}, "api_paths": []},
-    "view-selection-requests": {"requires": [], "roadmap": {"system": "gameplay", "id": "view-selection-requests"}, "api_paths": []},
-    "selection-voice-order": {"requires": [], "roadmap": {"system": "gameplay", "id": "selection-voice-order"}, "api_paths": []},
-    "projectile-trail-alignment": {"requires": [], "roadmap": {"system": "render", "id": "projectile-trail-alignment"}, "api_paths": []},
-    "fx-model-shadow-option": {"requires": [], "roadmap": {"system": "spectrafx", "id": "fx-model-shadow-option"}, "api_paths": []},
-    "precise-attack-phases": {"requires": [], "roadmap": {"system": "gameplay", "id": "precise-attack-phases"}, "api_paths": ["engine/mechanics/AttackTiming.h"]},
-    "minimap-view-options": {"requires": [], "roadmap": {"system": "gameplay", "id": "minimap-view-options"}, "api_paths": ["engine/view/MapProjection.h"]},
-    "portrait-appearance-options": {"requires": [], "roadmap": {"system": "gameplay", "id": "portrait-appearance-options"}, "api_paths": ["engine/view/PortraitOptions.h"]},
-    "model-additive-blending": {"requires": [], "roadmap": {"system": "render", "id": "model-additive-blending"}, "api_paths": ["engine/render/Model.h", "engine/gfx/Gfx.h"]},
-    "particle-display-blending": {"requires": [], "roadmap": {"system": "render", "id": "particle-display-blending"}, "api_paths": ["engine/render/Renderer3D.h", "engine/fx/FxEffect.h"]},
-    "rt-accel": {"requires": [], "roadmap": {"system": "render", "id": "rt-accel"}, "api_paths": ["engine/gfx/Gfx.h", "engine/gfx/RayTracing.h", "engine/render/RtScene.h", "engine/render/Renderer3D.h"]},
-    "aiverse-markup": {"requires": [], "roadmap": {"system": "studio", "id": "aiverse-markup"}, "api_paths": ["engine/markup/MarkupSession.h"]},
-    "aiverse-livepatch": {"requires": [], "roadmap": {"system": "studio", "id": "aiverse-livepatch"}, "api_paths": ["engine/livepatch/LivePatchSession.h"]},
-    "aiverse-agent-bridge": {"requires": [], "roadmap": {"system": "studio", "id": "aiverse-agent-bridge"}, "api_paths": ["tools/agent_bridge/store.py", "tools/agent_bridge/server.py"]},
-    "strata-debug-view-gcc-warning": {"requires": [], "roadmap": {"system": "render", "id": "strata-debug-view-gcc-warning"}, "api_paths": []},
-    "quality-governor-clamped-long-frames": {"requires": [], "roadmap": {"system": "render", "id": "quality-governor-clamped-long-frames"}, "api_paths": []},
-    "quality-governor-absolute-materials": {"requires": ["quality-governor-clamped-long-frames"], "roadmap": {"system": "render", "id": "quality-governor-absolute-materials"}, "api_paths": ["engine/render/QualityGovernor.h"]},
-    "disabled-sim-adapters-build": {"requires": [], "roadmap": {"system": "build", "id": "disabled-sim-adapters-build"}, "api_paths": []},
-    "light-grid-pcf-link-time": {"requires": [], "roadmap": {"system": "render", "id": "light-grid-pcf-link-time"}, "api_paths": []},
-    "gles-light-grid-out-of-programs": {"requires": [], "roadmap": {"system": "render", "id": "gles-light-grid-out-of-programs"}, "api_paths": []},
-    "ui-geometry-buffer-reuse": {"requires": [], "roadmap": {"system": "studio", "id": "ui-geometry-buffer-reuse"}, "api_paths": []},
-    "pack-unreferenced-fx-sheets": {"requires": [], "roadmap": {"system": "build", "id": "pack-unreferenced-fx-sheets"}, "api_paths": []},
-    "secret-state-transport": {"requires": [], "roadmap": {"system": "gameplay", "id": "secret-state-transport"}, "api_paths": ["libraries/include/aiverselib/mechanics/SecretState.h"]},
-    "gameplay-lua-to-cpp": {"requires": [], "roadmap": {"system": "gameplay", "id": "gameplay-lua-to-cpp"}, "api_paths": ["engine/game/GameCore.h", "engine/game/Native.h", "engine/game/Script.h"]},
-    "a05s-30fps": {"requires": [], "roadmap": {"system": "render", "id": "a05s-30fps"}, "api_paths": ["engine/render/NereidMobileLite.h"]},
-    "anatomy-damage": {"requires": [], "roadmap": {"system": "gameplay", "id": "anatomy-damage"}, "api_paths": ["libraries/include/aiverselib/mechanics/anatomy/Anatomy.h", "libraries/include/aiverselib/mechanics/anatomy/AnatomyEcs.h"]}
+    "spatium-adaptive-queries": {
+      "requires": [],
+      "roadmap": {
+        "system": "ecs",
+        "id": "spatium-adaptive-queries"
+      },
+      "api_paths": [
+        "engine/spatial/AdaptiveSpatial.h",
+        "engine/spatial/GpuQueryTypes.h",
+        "engine/spatial/GpuQuery.h",
+        "engine/spatial/HierarchicalSpatial.h",
+        "engine/spatial/GpuGridTypes.h",
+        "engine/spatial/GpuGridQuery.h",
+        "engine/spatial/Bvh.h",
+        "engine/spatial/GpuWideBvhTypes.h",
+        "engine/spatial/GpuWideBvhQuery.h",
+        "engine/spatial/GpuQuantizedBvhTypes.h",
+        "engine/spatial/SpatialSimd.h",
+        "engine/spatial/GpuMortonBvhTypes.h",
+        "engine/spatial/GpuMortonBvhBuild.h",
+        "engine/spatial/MortonKeyMergeShader.h",
+        "engine/spatial/GpuMortonMaintenanceTypes.h",
+        "engine/spatial/GpuMortonMaintenance.h",
+        "engine/spatial/TemporalVisibilityTypes.h",
+        "engine/spatial/GpuTemporalVisibility.h",
+        "engine/spatial/SpatialPerformanceRouter.h",
+        "engine/spatial/Spatial.h",
+        "engine/spatial/SpatialTree.h",
+        "engine/spatial/SpatialPredicates.h",
+        "engine/spatial/DenseBuckets.h",
+        "engine/spatial/IntegerCellRange.h",
+        "engine/spatial/BoundedRanking.h",
+        "engine/spatial/BudgetedPointBuckets.h",
+        "engine/spatial/BudgetedPointBvh.h",
+        "engine/spatial/OrderedCellMap.h",
+        "engine/spatial/HomogeneousClip.h",
+        "engine/spatial/HomogeneousClipShader.h",
+        "engine/spatial/GpuCandidateMaskTypes.h",
+        "engine/spatial/GpuCandidateMask.h",
+        "engine/render/StrataSpatialPrefilter.h",
+        "engine/spatial/MortonSnapshotPolicy.h",
+        "engine/spatial/AffineWorldBounds.h",
+        "engine/spatial/LegacyClipEnvelope.h",
+        "engine/spatial/MortonSnapshotDelta.h",
+        "engine/spatial/MortonMeasuredRoute.h",
+        "engine/render/StrataSpatialSnapshot.h",
+        "engine/render/StrataSpatialSnapshotGpu.h",
+        "engine/render/StrataSpatialRouteTiming.h",
+        "engine/render/StrataSpatialAdaptive.h",
+        "engine/render/StrataSpatialParity.h",
+        "engine/render/StrataSpatialIndirectProbe.h",
+        "engine/render/StrataSpatialBatchMask.h",
+        "engine/render/StrataSpatialBatchCalibration.h",
+        "engine/spatial/MortonBatchWorkload.h",
+        "engine/spatial/MortonBatchTrialBudget.h",
+        "engine/gfx/GpuBackgroundWorkBudget.h",
+        "engine/render/StrataMetalIcbArguments.h",
+        "engine/render/StrataMetalIcbInstanceRows.h",
+        "engine/render/StrataMetalIcbProbe.h",
+        "engine/spatial/FloatCellRange.h",
+        "engine/gfx/GpuPresentationWorkBudget.h",
+        "engine/render/StrataMetalFrameCost.h",
+        "engine/render/StrataMetalIcbRoster.h"
+      ]
+    },
+    "haptic-feedback": {
+      "requires": [],
+      "roadmap": {
+        "system": "physics",
+        "id": "haptic"
+      },
+      "api_paths": [
+        "engine/platform/Haptics.h",
+        "engine/platform/HapticsData.h",
+        "engine/platform/HapticSources.h"
+      ]
+    },
+    "idle-numbers-prestige": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "idle-numbers-prestige"
+      },
+      "api_paths": [
+        "libraries/include/aiverselib/strategy/BigNumber.h",
+        "libraries/include/aiverselib/mechanics/prestige/PrestigeLayers.h"
+      ]
+    },
+    "vehicle-suspension-surfaces": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "vehicle-suspension-surfaces"
+      },
+      "api_paths": [
+        "engine/mechanics/VehicleControllers.h",
+        "engine/mechanics/VehicleSurfaces.h"
+      ]
+    },
+    "vehicle-suspension-visuals": {
+      "requires": [
+        "vehicle-suspension-surfaces"
+      ],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "vehicle-suspension-visuals"
+      },
+      "api_paths": [
+        "engine/view/VehicleBodyPresentation.h"
+      ]
+    },
+    "gl-nonblocking-first-use-builds": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "gl-nonblocking-first-use-builds"
+      },
+      "api_paths": []
+    },
+    "studio-forest-stream": {
+      "requires": [],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "studio-forest-stream"
+      },
+      "api_paths": [
+        "apps/editor/TerraWeaveForestPreview.h"
+      ]
+    },
+    "lens-shoulder": {
+      "requires": [],
+      "roadmap": {
+        "system": "lens",
+        "id": "lens-shoulder"
+      },
+      "api_paths": [
+        "engine/render/CameraShoulder.h"
+      ]
+    },
+    "lens-openxr": {
+      "requires": [],
+      "roadmap": {
+        "system": "lens",
+        "id": "lens-openxr"
+      },
+      "api_paths": [
+        "engine/render/OpenXrStereo.h"
+      ]
+    },
+    "studio-windows-gl": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-windows-gl"
+      },
+      "api_paths": [
+        "engine/gfx/gl/WglWindow.h"
+      ]
+    },
+    "studio-windows-drop": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-windows-drop"
+      },
+      "api_paths": [
+        "apps/studio-native/win/Main.cpp"
+      ]
+    },
+    "warcraft3-world": {
+      "requires": [],
+      "roadmap": {
+        "system": "import",
+        "id": "warcraft3-world"
+      },
+      "api_paths": [
+        "tools/importers/warcraft3/native_world.py"
+      ]
+    },
+    "traversal-presentation": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "traversal-presentation"
+      },
+      "api_paths": [
+        "engine/animation/TraversalPresentation.h"
+      ]
+    },
+    "spectrafx-evolution-parity": {
+      "requires": [],
+      "roadmap": {
+        "system": "spectrafx",
+        "id": "spectrafx-evolution-parity"
+      },
+      "api_paths": [
+        "engine/fx/SpectraFxExecutionPolicy.h",
+        "engine/fx/SpectraFxGpuEvolution.h"
+      ]
+    },
+    "physis-fire-detail": {
+      "requires": [],
+      "roadmap": {
+        "system": "physis",
+        "id": "physis-fire-detail"
+      },
+      "api_paths": [
+        "engine/world/PhysisNatureCues.h",
+        "engine/world/PhysisNaturePresentation.h"
+      ]
+    },
+    "planar-mirrors": {
+      "requires": [],
+      "roadmap": {
+        "system": "lighting",
+        "id": "planar-mirrors"
+      },
+      "api_paths": [
+        "engine/render/PlanarMirror.h"
+      ]
+    },
+    "vivid-face-motion": {
+      "requires": [
+        "vivid-portrait-realism"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-face-motion"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanPreviewAnimation.h"
+      ]
+    },
+    "vivid-portrait-realism": {
+      "requires": [
+        "vivid-creator-finish"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-portrait-realism"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanAppearance.h"
+      ]
+    },
+    "vivid-creator-finish": {
+      "requires": [
+        "vivid-skin-detail"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-creator-finish"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanAppearance.h"
+      ]
+    },
+    "vivid-skin-detail": {
+      "requires": [
+        "vivid-hair-motion"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-skin-detail"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanAppearance.h"
+      ]
+    },
+    "vivid-hair-motion": {
+      "requires": [
+        "vivid-hair-geometry"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-hair-motion"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanGroom.h"
+      ]
+    },
+    "vivid-hair-geometry": {
+      "requires": [
+        "vivid-portrait-detail"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-hair-geometry"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanAppearance.h"
+      ]
+    },
+    "vivid-portrait-detail": {
+      "requires": [
+        "vivid-actors"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-portrait-detail"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanAppearance.h"
+      ]
+    },
+    "vivid-actors": {
+      "requires": [
+        "vivid-heads"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-actors"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanFaceShape.h"
+      ]
+    },
+    "vivid-heads": {
+      "requires": [
+        "vivid-skin"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-heads"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanFaceShape.h"
+      ]
+    },
+    "vivid-skin": {
+      "requires": [
+        "vivid-shape"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-skin"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanAppearance.h"
+      ]
+    },
+    "vivid-shape": {
+      "requires": [
+        "vivid-portrait"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-shape"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanFaceShape.h"
+      ]
+    },
+    "vivid-portrait": {
+      "requires": [],
+      "roadmap": {
+        "system": "vivid",
+        "id": "vivid-portrait"
+      },
+      "api_paths": [
+        "engine/character/vivid/HumanAppearance.h"
+      ]
+    },
+    "studio-plugin-manager": {
+      "requires": [
+        "medical-sdk-plugin"
+      ],
+      "roadmap": {
+        "system": "build",
+        "id": "studio-plugin-manager"
+      },
+      "api_paths": [
+        "apps/editor/core/StudioPlugin.h"
+      ]
+    },
+    "medical-sdk-plugin": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "medical-sdk-plugin"
+      },
+      "api_paths": [
+        "apps/editor/core/StudioPlugin.h"
+      ]
+    },
+    "volume": {
+      "requires": [
+        "coordinate-frames"
+      ],
+      "roadmap": {
+        "system": "physics",
+        "id": "volume"
+      },
+      "api_paths": [
+        "engine/pack/Volume.h"
+      ]
+    },
+    "checkpoint": {
+      "requires": [
+        "time-series"
+      ],
+      "roadmap": {
+        "system": "physics",
+        "id": "checkpoint"
+      },
+      "api_paths": [
+        "engine/sim/ScenarioTimeline.h"
+      ]
+    },
+    "timebranch": {
+      "requires": [
+        "checkpoint"
+      ],
+      "roadmap": {
+        "system": "physics",
+        "id": "timebranch"
+      },
+      "api_paths": [
+        "engine/sim/ScenarioTimeline.h"
+      ]
+    },
+    "debrief": {
+      "requires": [
+        "timebranch"
+      ],
+      "roadmap": {
+        "system": "physics",
+        "id": "debrief"
+      },
+      "api_paths": [
+        "engine/sim/ScenarioTimeline.h"
+      ]
+    },
+    "measure": {
+      "requires": [
+        "physical-units",
+        "coordinate-frames"
+      ],
+      "roadmap": {
+        "system": "physics",
+        "id": "measure"
+      },
+      "api_paths": [
+        "tools/modeling/Inspector.h"
+      ]
+    },
+    "section": {
+      "requires": [
+        "physical-units",
+        "coordinate-frames"
+      ],
+      "roadmap": {
+        "system": "physics",
+        "id": "section"
+      },
+      "api_paths": [
+        "tools/modeling/Inspector.h"
+      ]
+    },
+    "xray": {
+      "requires": [
+        "physical-units",
+        "coordinate-frames"
+      ],
+      "roadmap": {
+        "system": "physics",
+        "id": "xray"
+      },
+      "api_paths": [
+        "tools/modeling/Inspector.h"
+      ]
+    },
+    "annotate": {
+      "requires": [
+        "physical-units",
+        "coordinate-frames"
+      ],
+      "roadmap": {
+        "system": "physics",
+        "id": "annotate"
+      },
+      "api_paths": [
+        "tools/modeling/Inspector.h"
+      ]
+    },
+    "time-series": {
+      "requires": [
+        "physical-units"
+      ],
+      "roadmap": {
+        "system": "physics",
+        "id": "time-series"
+      },
+      "api_paths": [
+        "engine/core/TimeSeries.h"
+      ]
+    },
+    "coordinate-frames": {
+      "requires": [
+        "physical-units"
+      ],
+      "roadmap": {
+        "system": "physics",
+        "id": "coordinate-frames"
+      },
+      "api_paths": [
+        "engine/core/CoordinateFrames.h"
+      ]
+    },
+    "physical-units": {
+      "requires": [],
+      "roadmap": {
+        "system": "physics",
+        "id": "physical-units"
+      },
+      "api_paths": [
+        "engine/core/PhysicalUnits.h"
+      ]
+    },
+    "strata-metal-mesh": {
+      "requires": [],
+      "roadmap": {
+        "system": "strata",
+        "id": "strata-metal-mesh"
+      },
+      "api_paths": [
+        "engine/render/StrataModelAdapter.h"
+      ]
+    },
+    "strata-two-pass-hiz": {
+      "requires": [],
+      "roadmap": {
+        "system": "strata",
+        "id": "strata-two-pass-hiz"
+      },
+      "api_paths": [
+        "engine/render/GpuTwoPassOcclusion.h"
+      ]
+    },
+    "strata-unlit-render": {
+      "requires": [],
+      "roadmap": {
+        "system": "strata",
+        "id": "strata-default-enable"
+      },
+      "api_paths": []
+    },
+    "strata-frame-diagnostics": {
+      "requires": [],
+      "roadmap": {
+        "system": "strata",
+        "id": "strata-webgl-comparison"
+      },
+      "api_paths": [
+        "engine/render/StrataFrameStats.h"
+      ]
+    },
+    "planet-wave-sync": {
+      "requires": [],
+      "roadmap": {
+        "system": "planets",
+        "id": "planet-wave-sync"
+      },
+      "api_paths": [
+        "engine/world/nereid/NereidSphereSwell.h"
+      ]
+    },
+    "planet-current-drift": {
+      "requires": [],
+      "roadmap": {
+        "system": "planets",
+        "id": "planet-current-drift"
+      },
+      "api_paths": [
+        "engine/world/nereid/NereidSphereDrift.h"
+      ]
+    },
+    "building-lift-cabin": {
+      "requires": [],
+      "roadmap": {
+        "system": "world",
+        "id": "building-lift-cabin"
+      },
+      "api_paths": [
+        "engine/buildings/BuildingLiftPresentation.h"
+      ]
+    },
+    "building-lift-traversal": {
+      "requires": [],
+      "roadmap": {
+        "system": "world",
+        "id": "building-lift-traversal"
+      },
+      "api_paths": []
+    },
+    "ui-model-view": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "ui-model-view"
+      },
+      "api_paths": []
+    },
+    "building-runtime-modules": {
+      "requires": [],
+      "roadmap": {
+        "system": "world",
+        "id": "building-runtime-modules"
+      },
+      "api_paths": [
+        "engine/buildings/BuildingModuleRuntime.h"
+      ]
+    },
+    "building-room-route": {
+      "requires": [],
+      "roadmap": {
+        "system": "world",
+        "id": "building-room-route"
+      },
+      "api_paths": [
+        "engine/systems/BuildingRouteExecutor.h"
+      ]
+    },
+    "studio-recovery-storage-quota": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-recovery-storage-quota"
+      },
+      "api_paths": []
+    },
+    "linux-egl-forest": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "linux-egl-forest"
+      },
+      "api_paths": []
+    },
+    "android-gpu-exit": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "android-gpu-exit"
+      },
+      "api_paths": []
+    },
+    "ios-minimum": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "ios-minimum"
+      },
+      "api_paths": []
+    },
+    "web-frame-upload-gl-errors": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "web-frame-upload-gl-errors"
+      },
+      "api_paths": []
+    },
+    "web-gpu-name": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "web-gpu-name"
+      },
+      "api_paths": []
+    },
+    "web-recovery-terrain": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "web-recovery-terrain"
+      },
+      "api_paths": []
+    },
+    "web-touch-at-start": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "web-touch-at-start"
+      },
+      "api_paths": []
+    },
+    "android-bench-windows": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "android-bench-windows"
+      },
+      "api_paths": []
+    },
+    "aiversebuild-android-job-limit": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "aiversebuild-android-job-limit"
+      },
+      "api_paths": []
+    },
+    "world-persistence-tools": {
+      "requires": [],
+      "roadmap": {
+        "system": "world",
+        "id": "world-persistence-tools"
+      },
+      "api_paths": []
+    },
+    "world-authoritative-simulation-lod": {
+      "requires": [],
+      "roadmap": {
+        "system": "world",
+        "id": "world-authoritative-simulation-lod"
+      },
+      "api_paths": [
+        "engine/world/SimulationLod.h"
+      ]
+    },
+    "world-cold-component-advancement": {
+      "requires": [],
+      "roadmap": {
+        "system": "world",
+        "id": "world-cold-component-advancement"
+      },
+      "api_paths": [
+        "engine/world/RegionColdStore.h"
+      ]
+    },
+    "locomotion-map-contacts": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "locomotion-map-contacts"
+      },
+      "api_paths": [
+        "engine/world/LocomotionMap.h"
+      ]
+    },
+    "construction-shared-preview": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "construction-shared-preview"
+      },
+      "api_paths": [
+        "engine/gameplay/ConstructionGrid.h"
+      ]
+    },
+    "engine-brand-splash": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "engine-brand-splash"
+      },
+      "api_paths": []
+    },
+    "lightbake-extensions": {
+      "requires": [],
+      "roadmap": {
+        "system": "lighting",
+        "id": "lightbake-extensions"
+      },
+      "api_paths": [
+        "engine/bake/BakeScene.h",
+        "engine/bake/CapturedBake.h",
+        "engine/bake/StaticSurface.h",
+        "engine/bake/LightmapData.h"
+      ]
+    },
+    "engine-release-320": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "engine-release-320"
+      },
+      "api_paths": []
+    },
+    "web-demo-portable": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "web-demo-portable"
+      },
+      "api_paths": []
+    },
+    "site-brandbook": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "site-brandbook"
+      },
+      "api_paths": []
+    },
+    "aiverse-display-font": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "aiverse-display-font"
+      },
+      "api_paths": []
+    },
+    "museum-macro": {
+      "requires": [
+        "macro-microgeometry",
+        "terraweave-arbor-shoots",
+        "arbor-bark-specimens"
+      ],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "museum-macro"
+      },
+      "api_paths": []
+    },
+    "museum-shine": {
+      "requires": [
+        "luma-exact-moving-lights"
+      ],
+      "roadmap": {
+        "system": "render",
+        "id": "museum-shine"
+      },
+      "api_paths": []
+    },
+    "museum-vivid-shading": {
+      "requires": [
+        "render-subsurface"
+      ],
+      "roadmap": {
+        "system": "vivid",
+        "id": "museum-vivid-shading"
+      },
+      "api_paths": []
+    },
+    "museum-ios-quality": {
+      "requires": [],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "museum-ios-quality"
+      },
+      "api_paths": []
+    },
+    "linux-release-validation": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "linux-release-validation"
+      },
+      "api_paths": []
+    },
+    "web-idbfs-flush": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "web-idbfs-flush"
+      },
+      "api_paths": []
+    },
+    "rtdeform-buffer-size": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "rtdeform-buffer-size"
+      },
+      "api_paths": []
+    },
+    "voxel-headless-grid-options": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "voxel-headless-grid-options"
+      },
+      "api_paths": []
+    },
+    "modelview-key-routing": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "modelview-key-routing"
+      },
+      "api_paths": []
+    },
+    "windows-project-type-name": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "windows-project-type-name"
+      },
+      "api_paths": []
+    },
+    "studio-windows-worker-lifetime": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-windows-worker-lifetime"
+      },
+      "api_paths": []
+    },
+    "studio-windows-session-end": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-windows-session-end"
+      },
+      "api_paths": []
+    },
+    "engine-layer-ownership": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "engine-layer-ownership"
+      },
+      "api_paths": []
+    },
+    "motionweave-walk-cycle-loop": {
+      "requires": [],
+      "roadmap": {
+        "system": "motionweave",
+        "id": "motionweave-walk-cycle-loop"
+      },
+      "api_paths": [
+        "engine/render/BvhWalkCycle.h",
+        "engine/render/WalkLoopQuality.h"
+      ]
+    },
+    "museum-walk-controls": {
+      "requires": [],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "museum-walk-controls"
+      },
+      "api_paths": []
+    },
+    "renderbench-terra-landscape": {
+      "requires": [],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "renderbench-terra-landscape"
+      },
+      "api_paths": []
+    },
+    "renderbench-loading-screen": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "renderbench-loading-screen"
+      },
+      "api_paths": [
+        "engine/splash/SplashBoot.h"
+      ]
+    },
+    "render-frame-perf": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "render-frame-perf"
+      },
+      "api_paths": []
+    },
+    "model-virtual-texture-streaming": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "model-virtual-texture-streaming"
+      },
+      "api_paths": [
+        "engine/render/ModelVirtualTextureStreaming.h"
+      ]
+    },
+    "terraweave-geometry-clipmap": {
+      "requires": [],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "terraweave-geometry-clipmap"
+      },
+      "api_paths": [
+        "engine/render/GeometryClipmap.h",
+        "engine/render/GeometryClipmapHeightCache.h",
+        "engine/render/GeometryClipmapHeightRhi.h",
+        "engine/world/TerraWeaveClipmapHeightSource.h",
+        "engine/render/GeometryClipmapDrawData.h",
+        "engine/render/GeometryClipmapGpuShaders.h",
+        "engine/render/GeometryClipmapGpuRenderer.h",
+        "engine/render/GeometryClipmapRenderer3DBridge.h",
+        "engine/render/GeometryClipmapCoverage.h",
+        "engine/world/TerraWeaveClipmapHybrid.h",
+        "engine/render/GeometryClipmapBlocks.h",
+        "engine/render/GeometryClipmapMaskedCoverage.h",
+        "engine/render/TerraWeaveClipmapTileCertificate.h",
+        "engine/render/GeometryClipmapSeamTransition.h",
+        "engine/world/TerrainControlMap.h",
+        "engine/render/TerrainControlMapRhi.h",
+        "engine/render/TerrainControlMaterial.h",
+        "engine/render/TerrainControlAtlasPool.h",
+        "engine/render/TerrainControlSamplingShaders.h",
+        "engine/render/TerrainControlPbrBinding.h",
+        "engine/render/GeometryClipmapPbrShaders.h",
+        "engine/render/TerrainControlVirtualBinding.h",
+        "engine/render/GeometryClipmapVirtualShaders.h",
+        "engine/render/TerrainControlVirtualFeedback.h",
+        "engine/render/TerrainControlFarPages.h",
+        "engine/render/TerrainControlFarPool.h",
+        "engine/render/GeometryClipmapFarControlShaders.h",
+        "engine/render/TerrainControlDisplacement.h",
+        "engine/render/GeometryClipmapSurfaceSource.h",
+        "engine/render/TerrainControlMacroProfiles.h",
+        "engine/render/TerrainControlMacroSampling.h",
+        "engine/render/GeometryClipmapMacroShaders.h",
+        "engine/render/GeometryClipmapMacroReplayShaders.h",
+        "engine/render/GeometryClipmapMacroReplay.h"
+      ]
+    },
+    "macro-microgeometry": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "macro-microgeometry"
+      },
+      "api_paths": [
+        "engine/render/Macro.h",
+        "engine/render/MacroMaterialBlock.h",
+        "engine/render/MacroNormal.h",
+        "engine/render/MacroMaterial.h",
+        "engine/render/MacroSurface.h",
+        "engine/render/MacroVirtualPoints.h",
+        "engine/render/MacroScreen.h",
+        "engine/render/MacroGpuScreen.h",
+        "engine/render/MacroAppearance.h",
+        "engine/render/MacroAppearanceShared.h",
+        "engine/render/MacroAppearanceShaders.h",
+        "engine/render/MacroAnalytic.h",
+        "engine/render/MacroAnalyticShaders.h"
+      ]
+    },
+    "render-subsurface": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "render-subsurface"
+      },
+      "api_paths": [
+        "engine/render/Subsurface.h",
+        "engine/render/SubsurfaceBlock.h",
+        "engine/render/MaterialSubsurface.h",
+        "engine/render/SubsurfaceShaders.h"
+      ]
+    },
+    "luma-exact-moving-lights": {
+      "requires": [],
+      "roadmap": {
+        "system": "lighting",
+        "id": "luma-exact-moving-lights"
+      },
+      "api_paths": [
+        "engine/render/LumaHost.h",
+        "engine/render/LumaWeaveQuality.h",
+        "engine/render/LumaWeaveClusters.h",
+        "engine/render/LumaLightChoreography.h",
+        "engine/render/LumaWeavePostProcess.h"
+      ]
+    },
+    "game-ai-kit-skills": {
+      "requires": [],
+      "roadmap": {
+        "system": "agents",
+        "id": "game-ai-kit-skills"
+      },
+      "api_paths": []
+    },
+    "rt-materials-gbuffer": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "rt-materials-gbuffer"
+      },
+      "api_paths": [
+        "engine/render/RtMaterials.h",
+        "engine/render/RtHitShading.h",
+        "engine/render/SurfaceGBuffer.h"
+      ]
+    },
+    "rt-denoise": {
+      "requires": [
+        "rt-reflections"
+      ],
+      "roadmap": {
+        "system": "render",
+        "id": "rt-denoise"
+      },
+      "api_paths": [
+        "engine/render/RtDenoise.h",
+        "engine/render/RtReflections.h",
+        "engine/render/PrismaData.h"
+      ]
+    },
+    "rt-shading-complete": {
+      "requires": [
+        "rt-reflections",
+        "rt-denoise"
+      ],
+      "roadmap": {
+        "system": "render",
+        "id": "rt-shading-complete"
+      },
+      "api_paths": [
+        "engine/render/RtReflections.h",
+        "engine/render/RtReflectionShaders.h",
+        "engine/render/QualityGovernor.h",
+        "engine/gfx/GpuTier.h",
+        "engine/render/PrismaData.h"
+      ]
+    },
+    "mac-acceptance-dec05": {
+      "requires": [
+        "render-subsurface",
+        "rt-shading-complete"
+      ],
+      "roadmap": {
+        "system": "render",
+        "id": "rt-shading-complete"
+      },
+      "api_paths": []
+    },
+    "rt-dynamic-geometry": {
+      "requires": [
+        "rt-accel"
+      ],
+      "roadmap": {
+        "system": "render",
+        "id": "rt-dynamic-geometry"
+      },
+      "api_paths": [
+        "engine/render/RtScene.h",
+        "engine/render/RtDeform.h",
+        "engine/render/Renderer3D.h"
+      ]
+    },
+    "rt-reflections": {
+      "requires": [
+        "rt-accel",
+        "rt-materials-gbuffer"
+      ],
+      "roadmap": {
+        "system": "render",
+        "id": "rt-reflections"
+      },
+      "api_paths": [
+        "engine/render/RtReflections.h",
+        "engine/render/RtReflectionShaders.h",
+        "engine/render/RtReflectionComposite.h",
+        "engine/render/PrismaData.h",
+        "engine/render/Renderer3D.h"
+      ]
+    },
+    "gpu-lod-crossfade": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "gpu-lod-crossfade"
+      },
+      "api_paths": [
+        "engine/render/GpuSceneDrawCommands.h"
+      ]
+    },
+    "impostor-mask-authoring": {
+      "requires": [],
+      "roadmap": {
+        "system": "strata",
+        "id": "impostor-mask-authoring"
+      },
+      "api_paths": [
+        "engine/render/ImpostorMaskBounds.h",
+        "tools/modeling/SurfaceProxy.h"
+      ]
+    },
+    "museum-oak-moss": {
+      "requires": [
+        "arbor-bark-specimens"
+      ],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "museum-oak-moss"
+      },
+      "api_paths": []
+    },
+    "arbor-bark-specimens": {
+      "requires": [],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "arbor-bark-specimens"
+      },
+      "api_paths": []
+    },
+    "terraweave-arbor-shoots": {
+      "requires": [],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "terraweave-arbor-shoots"
+      },
+      "api_paths": [
+        "engine/world/TerraWeaveArborShoots.h"
+      ]
+    },
+    "terraweave-impostor-contour": {
+      "requires": [
+        "impostor-mask-authoring"
+      ],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "terraweave-impostor-contour"
+      },
+      "api_paths": [
+        "engine/render/TerraWeaveImpostorAtlas.h",
+        "engine/render/TerraWeaveForestAdapter.h"
+      ]
+    },
+    "minimap-background-packaging": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "minimap-background-packaging"
+      },
+      "api_paths": []
+    },
+    "night-sky": {
+      "requires": [],
+      "roadmap": {
+        "system": "prisma",
+        "id": "night-sky"
+      },
+      "api_paths": [
+        "engine/render/PhysicalSky.h"
+      ]
+    },
+    "sediment-stochastic-tiling": {
+      "requires": [],
+      "roadmap": {
+        "system": "prisma",
+        "id": "sediment-stochastic-tiling"
+      },
+      "api_paths": [
+        "engine/render/StochasticTileSampling.h",
+        "engine/world/TerrainControlMap.h"
+      ]
+    },
+    "native-sky-skill": {
+      "requires": [],
+      "roadmap": {
+        "system": "prisma",
+        "id": "native-sky-skill"
+      },
+      "api_paths": []
+    },
+    "site-devlog-roadmap": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "site-devlog-roadmap"
+      },
+      "api_paths": []
+    },
+    "encounter-phase-determinism": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "encounter-phase-determinism"
+      },
+      "api_paths": []
+    },
+    "native-simulation-checks": {
+      "requires": [],
+      "roadmap": {
+        "system": "agents",
+        "id": "native-simulation-checks"
+      },
+      "api_paths": [
+        "apps/editor/core/NativeBuildOps.h"
+      ]
+    },
+    "automatic-target-acquisition-order": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "automatic-target-acquisition-order"
+      },
+      "api_paths": [
+        "engine/game/GameData.h"
+      ]
+    },
+    "unit-selection-eligibility": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "unit-selection-eligibility"
+      },
+      "api_paths": [
+        "engine/game/GameData.h"
+      ]
+    },
+    "projectile-impact-height": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "projectile-impact-height"
+      },
+      "api_paths": [
+        "engine/view/game/ProjectileAppearance.h"
+      ]
+    },
+    "local-order-feedback": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "local-order-feedback"
+      },
+      "api_paths": [
+        "engine/view/game/GameViewScript.h"
+      ]
+    },
+    "structure-upgrade-appearance": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "structure-upgrade-appearance"
+      },
+      "api_paths": [
+        "engine/view/game/GameView.h"
+      ]
+    },
+    "mac-build-test-runner": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "mac-build-test-runner"
+      },
+      "api_paths": [
+        "run-tests.sh"
+      ]
+    },
+    "model-triplanar": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "model-triplanar"
+      },
+      "api_paths": [
+        "engine/render/graph/TriplanarMaterial.h"
+      ]
+    },
+    "direct3d-renderer": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "direct3d-renderer"
+      },
+      "api_paths": [
+        "engine/gfx/d3d/Direct3D.h",
+        "engine/gfx/Gfx.h"
+      ]
+    },
+    "cpu-renderer": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "cpu-renderer"
+      },
+      "api_paths": [
+        "engine/gfx/Gfx.h"
+      ]
+    },
+    "renderer-sdk": {
+      "requires": [
+        "cpu-renderer",
+        "direct3d-renderer"
+      ],
+      "roadmap": {
+        "system": "render",
+        "id": "renderer-sdk"
+      },
+      "api_paths": [
+        "sdk/render/aiverse_render.h"
+      ]
+    },
+    "material-techniques": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "material-techniques"
+      },
+      "api_paths": [
+        "engine/render/MaterialTechnique.h"
+      ]
+    },
+    "quake3-bsp": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "quake3-bsp"
+      },
+      "api_paths": [
+        "engine/render/BspVisibility.h",
+        "engine/render/Model.h"
+      ]
+    },
+    "modeling-volume-csg": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "modeling-volume-csg"
+      },
+      "api_paths": [
+        "tools/modeling/Modeling.h"
+      ]
+    },
+    "prisma-authored-compositor": {
+      "requires": [],
+      "roadmap": {
+        "system": "prisma",
+        "id": "prisma-authored-compositor"
+      },
+      "api_paths": [
+        "engine/render/PrismaCompositor.h"
+      ]
+    },
+    "terraweave-meadow-grass": {
+      "requires": [],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "terraweave-meadow-grass"
+      },
+      "api_paths": [
+        "engine/world/TerraWeaveGrassSpecies.h",
+        "engine/world/TerraWeaveGrassSpeciesJson.h"
+      ]
+    },
+    "nereid-ocean-acceptance": {
+      "requires": [],
+      "roadmap": {
+        "system": "nereid",
+        "id": "nereid-ocean-acceptance"
+      },
+      "api_paths": [
+        "engine/world/NereidWaterScene.h"
+      ]
+    },
+    "nereid-gcc13-arm64-build": {
+      "requires": [],
+      "roadmap": {
+        "system": "nereid",
+        "id": "nereid-gcc13-arm64-build"
+      },
+      "api_paths": [
+        "engine/world/NereidCascadeScene.h"
+      ]
+    },
+    "windows-msvc-portability": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "windows-msvc-portability"
+      },
+      "api_paths": [
+        "engine/fx/SpectraGpuShaders.h",
+        "engine/game/MapGrid.h",
+        "engine/mechanics/MobBehaviour.h",
+        "apps/editor/core/ProjectDocumentJournal.h"
+      ]
+    },
+    "feature-gate": {
+      "requires": [],
+      "roadmap": {
+        "system": "agents",
+        "id": "feature-gate"
+      },
+      "api_paths": [
+        "apps/editor/core/FeatureGateOps.h",
+        "tools/agents/check_feature.py",
+        "tools/agents/feature_policy.py"
+      ]
+    },
+    "graph-framework": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "graph-framework"
+      },
+      "api_paths": [
+        "apps/editor/core/GraphOps.h",
+        "apps/studio-web/src/graphs/graphFramework.ts"
+      ]
+    },
+    "building-graph-integration": {
+      "requires": [
+        "graph-framework"
+      ],
+      "roadmap": {
+        "system": "world",
+        "id": "building-graph-integration"
+      },
+      "api_paths": [
+        "engine/systems/BuildingStructureGraph.h"
+      ]
+    },
+    "terraweave-caverns": {
+      "requires": [
+        "graph-framework"
+      ],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "terraweave-caverns"
+      },
+      "api_paths": [
+        "engine/world/TerraWeaveCaverns.h"
+      ]
+    },
+    "recurring-work-budget": {
+      "requires": [],
+      "roadmap": {
+        "system": "world",
+        "id": "world-recurring-simulation-budget"
+      },
+      "api_paths": [
+        "libraries/include/aiverselib/runtime/WorkBudget.h"
+      ]
+    },
+    "studio-world-explorer": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-world-explorer-live"
+      },
+      "api_paths": [
+        "apps/studio-native/StudioGameSurface.h"
+      ]
+    },
+    "studio-simulation-profiler": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-simulation-profiler"
+      },
+      "api_paths": [
+        "engine/sim/Simulation.h"
+      ]
+    },
+    "studio-entity-debugger": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-entity-debugger"
+      },
+      "api_paths": [
+        "apps/studio-native/StudioRuntimeInspect.h"
+      ]
+    },
+    "studio-runtime-debugger": {
+      "requires": [
+        "studio-entity-debugger"
+      ],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-runtime-debugger"
+      },
+      "api_paths": [
+        "apps/studio-native/StudioRuntimeEdit.h"
+      ]
+    },
+    "studio-play-mode-review": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-play-review"
+      },
+      "api_paths": [
+        "apps/studio-native/StudioSession.h"
+      ]
+    },
+    "fixed-math-spatial-algorithms": {
+      "requires": [],
+      "roadmap": {
+        "system": "ecs",
+        "id": "fixed-spatial-algorithms"
+      },
+      "api_paths": [
+        "engine/core/FixedQuaternion.h",
+        "libraries/include/aiverselib/algorithms/NoiseBatch.h"
+      ]
+    },
+    "studio-model-folder-history": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-map-history-transactions"
+      },
+      "api_paths": [
+        "apps/studio-native/StudioAssetTransfers.h"
+      ]
+    },
+    "studio-document-history": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-linked-asset-mcp"
+      },
+      "api_paths": [
+        "apps/editor/core/ProjectHistory.h",
+        "apps/studio-native/StudioHistoryCoordinator.h"
+      ]
+    },
+    "world-processes-planet-authoring": {
+      "requires": [
+        "fixed-math-spatial-algorithms",
+        "studio-document-history"
+      ],
+      "roadmap": {
+        "system": "terraweave",
+        "id": "planet-forest-authoring"
+      },
+      "api_paths": [
+        "apps/studio-native/StudioWorldProcessesEditing.h",
+        "libraries/include/aiverselib/world/WorldProcessesNativeModule.h"
+      ]
+    },
+    "open-world-mixed-residency": {
+      "requires": [],
+      "roadmap": {
+        "system": "world",
+        "id": "open-world-mixed-residency"
+      },
+      "api_paths": [
+        "engine/world/RegionLifecycleRuntime.h",
+        "engine/world/VehicleRegionTransfer.h"
+      ]
+    },
+    "client-command-controls": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "client-command-controls"
+      },
+      "api_paths": []
+    },
+    "view-selection-requests": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "view-selection-requests"
+      },
+      "api_paths": []
+    },
+    "selection-voice-order": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "selection-voice-order"
+      },
+      "api_paths": []
+    },
+    "projectile-trail-alignment": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "projectile-trail-alignment"
+      },
+      "api_paths": []
+    },
+    "fx-model-shadow-option": {
+      "requires": [],
+      "roadmap": {
+        "system": "spectrafx",
+        "id": "fx-model-shadow-option"
+      },
+      "api_paths": []
+    },
+    "precise-attack-phases": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "precise-attack-phases"
+      },
+      "api_paths": [
+        "engine/mechanics/AttackTiming.h"
+      ]
+    },
+    "minimap-view-options": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "minimap-view-options"
+      },
+      "api_paths": [
+        "engine/view/MapProjection.h"
+      ]
+    },
+    "portrait-appearance-options": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "portrait-appearance-options"
+      },
+      "api_paths": [
+        "engine/view/PortraitOptions.h"
+      ]
+    },
+    "model-additive-blending": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "model-additive-blending"
+      },
+      "api_paths": [
+        "engine/render/Model.h",
+        "engine/gfx/Gfx.h"
+      ]
+    },
+    "particle-display-blending": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "particle-display-blending"
+      },
+      "api_paths": [
+        "engine/render/Renderer3D.h",
+        "engine/fx/FxEffect.h"
+      ]
+    },
+    "rt-accel": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "rt-accel"
+      },
+      "api_paths": [
+        "engine/gfx/Gfx.h",
+        "engine/gfx/RayTracing.h",
+        "engine/render/RtScene.h",
+        "engine/render/Renderer3D.h"
+      ]
+    },
+    "aiverse-markup": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "aiverse-markup"
+      },
+      "api_paths": [
+        "engine/markup/MarkupSession.h"
+      ]
+    },
+    "aiverse-livepatch": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "aiverse-livepatch"
+      },
+      "api_paths": [
+        "engine/livepatch/LivePatchSession.h"
+      ]
+    },
+    "aiverse-agent-bridge": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "aiverse-agent-bridge"
+      },
+      "api_paths": [
+        "tools/agent_bridge/store.py",
+        "tools/agent_bridge/server.py"
+      ]
+    },
+    "strata-debug-view-gcc-warning": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "strata-debug-view-gcc-warning"
+      },
+      "api_paths": []
+    },
+    "quality-governor-clamped-long-frames": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "quality-governor-clamped-long-frames"
+      },
+      "api_paths": []
+    },
+    "quality-governor-absolute-materials": {
+      "requires": [
+        "quality-governor-clamped-long-frames"
+      ],
+      "roadmap": {
+        "system": "render",
+        "id": "quality-governor-absolute-materials"
+      },
+      "api_paths": [
+        "engine/render/QualityGovernor.h"
+      ]
+    },
+    "disabled-sim-adapters-build": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "disabled-sim-adapters-build"
+      },
+      "api_paths": []
+    },
+    "light-grid-pcf-link-time": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "light-grid-pcf-link-time"
+      },
+      "api_paths": []
+    },
+    "gles-light-grid-out-of-programs": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "gles-light-grid-out-of-programs"
+      },
+      "api_paths": []
+    },
+    "ui-geometry-buffer-reuse": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "ui-geometry-buffer-reuse"
+      },
+      "api_paths": []
+    },
+    "pack-unreferenced-fx-sheets": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "pack-unreferenced-fx-sheets"
+      },
+      "api_paths": []
+    },
+    "secret-state-transport": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "secret-state-transport"
+      },
+      "api_paths": [
+        "libraries/include/aiverselib/mechanics/SecretState.h"
+      ]
+    },
+    "gameplay-lua-to-cpp": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "gameplay-lua-to-cpp"
+      },
+      "api_paths": [
+        "engine/game/GameCore.h",
+        "engine/game/Native.h",
+        "engine/game/Script.h"
+      ]
+    },
+    "a05s-30fps": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "a05s-30fps"
+      },
+      "api_paths": [
+        "engine/render/NereidMobileLite.h"
+      ]
+    },
+    "devicelink": {
+      "requires": [],
+      "roadmap": {
+        "system": "network",
+        "id": "devicelink"
+      },
+      "api_paths": [
+        "libraries/include/aiverselib/devices/DeviceLink.h",
+        "libraries/include/aiverselib/devices/Frames.h",
+        "libraries/include/aiverselib/devices/Profiles.h",
+        "libraries/include/aiverselib/devices/Zones.h"
+      ]
+    },
+    "studio-panel-input": {
+      "requires": [],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "studio-panel-input"
+      },
+      "api_paths": [
+        "apps/studio-native/StudioPanelInput.h",
+        "apps/studio-native/StudioPanelInputHost.h",
+        "apps/studio-web/src/ui/panelInput.ts"
+      ]
+    },
+    "inputflow-voice": {
+      "requires": [],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "inputflow-voice"
+      },
+      "api_paths": [
+        "engine/platform/input/VoiceInput.h",
+        "engine/platform/input/InputFlowCore.h"
+      ]
+    },
+    "macro-slab-shader-scope": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "macro-slab-shader-scope"
+      },
+      "api_paths": []
+    },
+    "strata-editor-test-symlink": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "strata-editor-test-symlink"
+      },
+      "api_paths": []
+    },
+    "client-fx-off-physis": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "client-fx-off-physis"
+      },
+      "api_paths": []
+    },
+    "mingw-find-root-path": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "mingw-find-root-path"
+      },
+      "api_paths": []
+    },
+    "macos-markup-to-chars": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "macos-markup-to-chars"
+      },
+      "api_paths": []
+    },
+    "werror-missing-initializers": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "werror-missing-initializers"
+      },
+      "api_paths": []
+    },
+    "battle-load-bot-member-order": {
+      "requires": [],
+      "roadmap": {
+        "system": "network",
+        "id": "battle-load-bot-member-order"
+      },
+      "api_paths": []
+    },
+    "terrain-staged-shader-error-log": {
+      "requires": [],
+      "roadmap": {
+        "system": "prisma",
+        "id": "terrain-staged-shader-error-log"
+      },
+      "api_paths": []
+    },
+    "aiversebuild-long-paths": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "aiversebuild-long-paths"
+      },
+      "api_paths": []
+    },
+    "gamepad-off-client-link": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "gamepad-off-client-link"
+      },
+      "api_paths": []
+    },
+    "gl-program-delete-during-builds": {
+      "requires": [],
+      "roadmap": {
+        "system": "render",
+        "id": "gl-program-delete-during-builds"
+      },
+      "api_paths": []
+    },
+    "lazy-road-shore-kits": {
+      "requires": [],
+      "roadmap": {
+        "system": "world",
+        "id": "lazy-road-shore-kits"
+      },
+      "api_paths": []
+    },
+    "livepatch-hot-test-windows": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "livepatch-hot-test-windows"
+      },
+      "api_paths": []
+    },
+    "bim-ifc": {
+      "requires": [],
+      "roadmap": {
+        "system": "import",
+        "id": "bim-ifc"
+      },
+      "api_paths": [
+        "tools/importers/bim/ifc_extract.py",
+        "tools/importers/bim/orthogonal_mesh.py",
+        "engine/physics/StaticBoxBatch.h",
+        "engine/physics/StaticBoxScene.h",
+        "engine/physics/StaticBoxBindings.h",
+        "engine/physics/StaticBoxEcs.h",
+        "engine/physics/StaticBoxReference.h",
+        "engine/physics/StaticBoxPersistence.h",
+        "engine/physics/StaticBoxRestoreBarrier.h",
+        "engine/physics/StaticBoxSimulation.h",
+        "engine/buildings/BuildingLiftAuthoredPose.h",
+        "tools/importers/bim/lift_motion_layout.py",
+        "engine/world/SpatialWorld.h",
+        "engine/buildings/BuildingLiftAuthoredCollision.h",
+        "engine/buildings/BuildingCirculationEcsScene.h"
+      ]
+    },
+    "process-simulation": {
+      "requires": [],
+      "roadmap": {
+        "system": "ecs",
+        "id": "process-simulation"
+      },
+      "api_paths": [
+        "libraries/include/aiverselib/process/ProcessSimulation.h"
+      ]
+    },
+    "anatomy-damage": {
+      "requires": [],
+      "roadmap": {
+        "system": "gameplay",
+        "id": "anatomy-damage"
+      },
+      "api_paths": [
+        "libraries/include/aiverselib/mechanics/anatomy/Anatomy.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyEcs.h"
+      ]
+    }
   },
   "claims": []
 }

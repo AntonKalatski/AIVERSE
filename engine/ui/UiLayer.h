@@ -15,6 +15,9 @@
 
 #include "engine/gfx/Gfx.h"
 #include "engine/platform/Platform.h"
+#if !defined(NDEBUG)
+#include "engine/markup/MarkupUiCoverage.h"
+#endif
 
 namespace Rml { class Context; class ElementDocument; }
 
@@ -44,6 +47,10 @@ public:
     bool pointerHasAttribute(const char* name) const;   // the hovered element or an ancestor carries the attribute
     void update();   // layout + data bindings; call once per frame before render()
     void render();   // inside an active render pass, after the scene
+#if !defined(NDEBUG)
+    // Draw once through the existing renderer and collect same-frame bounds.
+    std::optional<markup::UiCoverage> renderMarkupCoverage(markup::FrameKey frame);
+#endif
 
     // Linear blending (game.json "ui": {"blend": "linear"}, UiColor.h): translucent UI blends in linear light as in
     // a Unity project in linear colour space. render() then ends the caller's pass, draws into its own sRGB layer,

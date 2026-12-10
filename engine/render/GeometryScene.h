@@ -13,7 +13,7 @@
 namespace aiverse::render {
 namespace strata { struct ModelAsset; struct CookRecord; struct PortableCompactBuffer; class SceneStaging; class GpuMetadataScene; struct ViewConfig; struct ViewPlan;
     struct GpuSceneInstance; struct GpuPassConfig; struct GpuSelectionSubmission;
-    struct GpuSelectionReadback; class GpuClusterCulling;
+    struct GpuSelectionReadback; class GpuClusterCulling; class StrataSpatialAdaptive; class StrataSpatialBatchMask; class StrataSpatialBatchCalibration; class StrataSceneMetalProbes; struct MetalFrameCostKey; class MetalFrameCostPolicy; struct SpatialParityReport;
     class PortableSource;
     struct PortableLodHistory;
     struct RenderCandidate; enum class RenderPass : uint8_t; }
@@ -97,6 +97,12 @@ public:
         // Stage16.3 opt-in exclusive GPU indexed raster routing.
         uint64_t strataVulkanGpuCandidates=0, strataVulkanGpuPrepared=0;
         uint64_t strataVulkanGpuDeclined=0;
+        // Encode/attempt counters, not actual GPU raster or timing evidence.
+        uint64_t strataSpatialBatchBuilds=0,strataSpatialBatchPackets=0,strataSpatialBatchFallbacks=0;
+        uint64_t strataSpatialAutoTrials=0,strataSpatialAutoBudgetDenied=0,
+                 strataSpatialAutoWaiting=0,strataSpatialAutoPolled=0,strataSpatialAutoRefused=0,
+                 strataSpatialAutoDeviceDenied=0;
+        uint64_t strataMetalSceneBudgetAccepted=0,strataMetalSceneBudgetDenied=0;
         uint64_t strataGpuTemporalSubmissions=0;
         uint32_t strataGpuTemporalHistories=0;
         uint64_t strataGpuTemporalBytes=0, strataGpuTemporalColdStarts=0;
@@ -269,6 +275,53 @@ public:
         strataVulkanGpuSelectionParityVerified_=selectionVerified;
         strataVulkanGpuRasterParityVerified_=rasterVerified;
     }
+    // Separate opt-in for the guarded shared-mask production path.
+    // These are host acceptance gates for the deployed backend/build.
+    // Never set them from successful diagnostic encoding.
+    void setStrataSpatialBatchProductionGates(bool enabled,bool selectionVerified,
+        bool rasterVerified,bool costVerified){
+        strataSpatialBatchEnabled_=enabled;
+        strataSpatialBatchSelectionVerified_=selectionVerified;
+        strataSpatialBatchRasterVerified_=rasterVerified;
+        strataSpatialBatchCostVerified_=costVerified;
+    }
+    // Optional manual override of the measured gate; default requires
+    // fresh complete-group calibration in addition to host acceptance.
+    void setStrataSpatialBatchMeasuredRouting(bool enabled){
+        strataSpatialBatchMeasuredRouting_=enabled;
+    }
+    // Experimental cost-class reuse across camera/rigid transform motion.
+    // Does not relax source, parity or current-frame mask ownership.
+    void setStrataSpatialBatchDynamicWorkloads(bool enabled){
+        strataSpatialBatchDynamicWorkloads_=enabled;
+    }
+    // Additional default-off production-frame calibration. Fixed logical
+    // admission limits; independent selection/raster/cost gates still apply.
+    void setStrataSpatialBatchAutoCalibration(bool enabled){
+        strataSpatialBatchAutoCalibration_=enabled;
+    }
+    // Explicit experimental scene-owned Metal request. Call once after ALL
+    // original ModelDraw submissions, before render, outside encoders. One
+    // staged source per frame. Returns queued originals, not GPU acceptance.
+    // The host must independently verify selection, raster and cost.
+    uint32_t queueStrataSceneMetalProbes(Renderer3D& renderer,gfx::Device& device,
+        const std::string& sourceKey,uint32_t capacity,bool selectionVerified,
+        bool rasterVerified,bool costVerified);
+    // Exact current workload description for a host-owned paired calibration.
+    // Host epoch must cover non-probed draws, lighting, build and policy.
+    // This does not schedule GPU work or certify the deployed workload.
+    bool describeStrataSceneMetalCost(const Renderer3D& renderer,gfx::Device& device,
+        const std::string& sourceKey,uint32_t capacity,uint64_t workloadEpoch,
+        strata::MetalFrameCostKey& out)const;
+    // Explicit measured admission; a stale, unrelated or unprofitable key
+    // leaves originals on the ordinary path. No default automatic routing.
+    uint32_t queueStrataSceneMetalProbesMeasured(Renderer3D& renderer,gfx::Device& device,
+        const std::string& sourceKey,uint32_t capacity,uint64_t workloadEpoch,
+        const strata::MetalFrameCostPolicy& evidence,bool selectionVerified,bool rasterVerified);
+    // Explicit isolated calibration frame; do not invoke inside a render
+    // pass or live draw traversal. Repeated calls alternate whole groups.
+    bool stepStrataSpatialBatchCalibration(gfx::Device& device,
+        const std::string& sourceKey,const strata::GpuPassConfig& pass,bool scheduleTrial=true);
     bool strataVulkanGpuIndirectEnabled() const {
         return strataVulkanGpuIndirectEnabled_;
     }
@@ -384,6 +437,24 @@ public:
                                const strata::GpuPassConfig& pass,
                                uint64_t frameSerial,
                                strata::GpuSelectionSubmission& out);
+    // Separate opt-in diagnostic route using scene-owned staged metadata and
+    // original instance ordinals. Invoke after beginScene/outside encoders.
+    // Timing identity must describe comparable workloads, including the view.
+    // Parity is an independent host acceptance gate, not inferred from bounds.
+    // No indirect draw commands are exposed and ordinary draw() is unchanged.
+    bool dispatchStrataSpatialDiagnostic(gfx::Device& device,
+        const std::string& sourceKey,const strata::GpuPassConfig& pass,
+        uint64_t sceneEpoch,uint64_t sourceEpoch,uint64_t workloadClass,uint64_t workloadEpoch,
+        bool parityCertified,bool allowTrials,strata::GpuSelectionSubmission& out);
+    // Isolated diagnostic A/B trial; no draw handles are returned. Poll
+    // using the same staged source and epochs after GPU completion.
+    bool beginStrataSpatialParityProbe(gfx::Device& device,const std::string& sourceKey,
+        const strata::GpuPassConfig& pass,uint64_t sceneEpoch,uint64_t sourceEpoch);
+    bool pollStrataSpatialParityProbe(gfx::Device& device,const std::string& sourceKey,
+        uint64_t sceneEpoch,uint64_t sourceEpoch,strata::SpatialParityReport& out);
+    bool requestStrataSpatialReadback(gfx::Device& device,
+        const strata::GpuSelectionSubmission& submission,
+        std::function<void(strata::GpuSelectionReadback)> callback);
     // Explicit diagnostic readback; callback runs on the device owner thread
     // in a later frame. Do not let test observers mutate scene lifetime here.
     bool requestStrataGpuReadback(gfx::Device& device,
@@ -503,6 +574,11 @@ private:
     bool strataJsonPaging_=false;
     std::shared_ptr<strata::GpuMetadataScene> strataGpuMetadata_;
     std::shared_ptr<strata::GpuClusterCulling> strataGpuCulling_;
+    std::shared_ptr<strata::StrataSpatialAdaptive> strataSpatialAdaptive_;
+    std::shared_ptr<strata::StrataSpatialBatchMask> strataSpatialBatch_;
+    std::shared_ptr<strata::StrataSpatialBatchCalibration> strataSpatialBatchCalibration_;
+    std::shared_ptr<strata::StrataSceneMetalProbes> strataSceneMetalProbes_;
+    uint64_t strataSpatialBatchAttemptFrame_=0;
     // Sources live until scene shutdown; aliases live until the following
     // draw epoch, after Renderer3D has consumed all ModelDraw pointers.
     std::map<const Model*, std::shared_ptr<strata::PortableSource>> strataPortableSources_;
@@ -555,6 +631,11 @@ private:
     float strataLodHysteresisFraction_=0.f;
     uint64_t strataGpuLodPolicyEpoch_=1;
     bool strataVulkanGpuIndirectEnabled_=false;
+    bool strataSpatialBatchEnabled_=false,strataSpatialBatchSelectionVerified_=false;
+    bool strataSpatialBatchRasterVerified_=false,strataSpatialBatchCostVerified_=false;
+    bool strataSpatialBatchMeasuredRouting_=true;
+    bool strataSpatialBatchDynamicWorkloads_=false;
+    bool strataSpatialBatchAutoCalibration_=false;
     bool strataVulkanGpuSelectionParityVerified_=false;
     bool strataVulkanGpuRasterParityVerified_=false;
     bool strataGpuTemporalParityVerified_=false;

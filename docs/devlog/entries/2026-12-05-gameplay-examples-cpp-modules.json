@@ -16,10 +16,10 @@
     "The idle, city-builder, colony, survival, tower defense, MOBA, action RPG and survivors examples and the orders with tower upgrade, target selection and campaign encounter demos were ported. Each got its own C++ module in the project's native/ folder, and the gameplay Lua scripts were removed.",
     "A command in the game rules can now name a module handler (the native field): validation, cost and cooldown stay shared, and C++ performs the effect. Gameplay actions such as unit orders, buffs, owner changes and declaring victory live in one place in the engine, called by both the C++ modules and the remaining Lua API."
   ],
-  "verified": "На Mac 33 партии (11 проектов, сиды 1–3) закончились так же, как с Lua-версией; сохранение и загрузка посреди партии дают те же контрольные суммы, тесты скриптов и Lua проходят.",
-  "verifiedEn": "On a Mac 33 matches (11 projects, seeds 1–3) ended the same way as with the Lua version; saving and loading mid-match gives the same checksums, and the script and Lua tests pass.",
-  "limits": "Веб-демо приказов и выбора целей на сайте пока собраны из прежней Lua-версии; играются они так же, новая сборка впереди. В демо приказов надписи интерфейса по-прежнему на Lua, как и задумано.",
-  "limitsEn": "The orders and target selection web demos on the site are still built from the earlier Lua version; they play the same, and a new build is ahead. In the orders demo the interface labels are still Lua, as intended.",
+  "verified": "На Mac 33 партии (11 проектов, сиды 1–3) закончились так же, как с Lua-версией; сохранение и загрузка посреди партии дают те же контрольные суммы, тесты скриптов и Lua проходят. Веб-демо приказов и выбора целей на сайте пересобраны с C++-модулями и проверены в браузере.",
+  "verifiedEn": "On a Mac 33 matches (11 projects, seeds 1–3) ended the same way as with the Lua version; saving and loading mid-match gives the same checksums, and the script and Lua tests pass. The orders and target selection web demos on the site were rebuilt with the C++ modules and checked in a browser.",
+  "limits": "В демо приказов надписи интерфейса по-прежнему на Lua, как и задумано.",
+  "limitsEn": "In the orders demo the interface labels are still Lua, as intended.",
   "links": [
     {
       "title": "Gameplay in C++ and Lua",

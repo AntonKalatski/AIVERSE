@@ -11,6 +11,7 @@
 #include <utility>
 #include <tuple>
 #include <numeric>
+#include "engine/spatial/BestFirstSearch.h"
 
 namespace aiverse::lib {
 using Graph = std::vector<std::vector<std::size_t>>;
@@ -55,17 +56,20 @@ inline std::optional<WeightedPaths> dijkstra(const WeightedGraph& g,std::size_t 
     if(start>=g.size())return {};
     for(const auto& row:g)for(auto e:row)if(e.to>=g.size()||e.cost==kInfiniteCost)return {};
     WeightedPaths out{std::vector<std::uint64_t>(g.size(),kInfiniteCost),std::vector<std::size_t>(g.size(),kUnreachable)};
+    // SPATIUM owns the search loop (BestFirstSearch.h); same (distance, vertex) order.
     using Item=std::pair<std::uint64_t,std::size_t>;
-    std::priority_queue<Item,std::vector<Item>,std::greater<Item>> q;
-    out.distance[start]=0;q.emplace(0,start);
-    while(!q.empty()){
-        auto [d,u]=q.top();q.pop();if(d!=out.distance[u])continue;
-        for(auto e:g[u]){
-            if(e.cost>=kInfiniteCost-d)continue;
-            auto next=d+e.cost;
-            if(next<out.distance[e.to]){out.distance[e.to]=next;out.parent[e.to]=u;q.emplace(next,e.to);}
-        }
-    }return out;
+    ::aiverse::spatial::SearchFrontier<Item> q;
+    out.distance[start]=0;q.push({0,start});
+    ::aiverse::spatial::runBestFirstSearch(q,[&](const Item& i){return i.first==out.distance[i.second] ? ::aiverse::spatial::SearchStep::Expand : ::aiverse::spatial::SearchStep::Skip;},
+        [&](const Item& i,auto& open){
+            const auto [d,u]=i;
+            for(auto e:g[u]){
+                if(e.cost>=kInfiniteCost-d)continue;
+                auto next=d+e.cost;
+                if(next<out.distance[e.to]){out.distance[e.to]=next;out.parent[e.to]=u;open.push({next,e.to});}
+            }
+        });
+    return out;
 }
 // Multi-source shortest paths with initial nonnegative costs. Equal-cost
 // paths choose the smallest stable source ID, including across zero-cost
@@ -85,19 +89,19 @@ inline std::optional<MultiSourcePaths> multiSourceDijkstra(
     MultiSourcePaths out{std::vector<std::uint64_t>(g.size(),kInfiniteCost),
                          std::vector<std::uint64_t>(g.size(),0)};
     using Item=std::tuple<std::uint64_t,std::uint64_t,std::size_t>;
-    std::priority_queue<Item,std::vector<Item>,std::greater<Item>> q;
-    auto offer=[&](std::size_t v,std::uint64_t cost,std::uint64_t source){
+    ::aiverse::spatial::SearchFrontier<Item> q;
+    auto offer=[&](auto& open,std::size_t v,std::uint64_t cost,std::uint64_t source){
         if(cost<out.distance[v]||(cost==out.distance[v]&&source<out.sourceId[v])){
-            out.distance[v]=cost;out.sourceId[v]=source;q.emplace(cost,source,v);
+            out.distance[v]=cost;out.sourceId[v]=source;open.push({cost,source,v});
         }
     };
-    for(auto seed:seeds)offer(seed.vertex,seed.cost,seed.sourceId);
-    while(!q.empty()){
-        const auto [cost,source,u]=q.top();q.pop();
-        if(cost!=out.distance[u]||source!=out.sourceId[u])continue;
-        for(auto e:g[u])if(e.cost<=maxCost-cost)
-            offer(e.to,cost+e.cost,source);
-    }
+    for(auto seed:seeds)offer(q,seed.vertex,seed.cost,seed.sourceId);
+    ::aiverse::spatial::runBestFirstSearch(q,
+        [&](const Item& i){const auto& [cost,source,u]=i;return cost==out.distance[u]&&source==out.sourceId[u] ? ::aiverse::spatial::SearchStep::Expand : ::aiverse::spatial::SearchStep::Skip;},
+        [&](const Item& i,auto& open){
+            const auto [cost,source,u]=i;
+            for(auto e:g[u])if(e.cost<=maxCost-cost)offer(open,e.to,cost+e.cost,source);
+        });
     return out;
 }
 inline std::optional<std::vector<std::size_t>> graphPath(const WeightedPaths& p,std::size_t start,std::size_t goal){

@@ -69,21 +69,66 @@ swing clearance as skating (job 77 "toe skate" 19-50 cm for subject 35's left fo
 foot-flat level and reports penetration and swing clearance separately (`318e78f5c`). The final numbers come from
 job 89 (next section).
 
-## Job 89 (pending at the time of writing)
+## Final Mac runs (jobs 89, 92, 93)
 
-One batch at `9b166895f`:
-- a `tools/agents/evidence.py` report (both CTests and the measurement over all four clips);
-- the 35_05 per-key dump;
-- a real capture: `aiverse_renderbench` renders the VIVID figure walking 35_05 along a straight path, 8 side-view
-  stills over one gait cycle that crosses the loop seam, joined into a filmstrip JPEG.
+Main already holds the code up to `9b166895f` (squash `c4d5d46fa5`). After that squash, this branch merged main and
+added:
 
-The results, evidence files and capture are recorded in the next section of this handoff.
+| SHA | What |
+|---|---|
+| `dc071b82b` | Metric: the virtual heel sits on the sole. At ankle height it dipped under its foot-flat level at every heel strike, and job 89 read that as about 2 cm of penetration and heavy heel skating in every configuration. Penetration is now split into heel and toe. |
+| `d844a98cd` | `BvhWalkCycleOptions::groundHeels` (on by default): a heel point on the sole (model bounds minimum, 5 % of the leg behind the ankle) joins the ground pass. Measurement config `no-heel-ground`; `previous` = all four new options off. |
+
+- Job 89 (`9b166895f`): evidence report `docs/evidence/walk-cycle-mac-9b166895f.json` (exit 0). Its capture step
+  failed because the tree had no `AIVERSE_BUILD_RENDERBENCH`.
+- Job 92 (`dc071b82b`): tests and measurement green. Its capture used the generated walk, because renderbench
+  resolves a relative `path.mocap` against the content root ("mocap walk unavailable"). Not used as evidence.
+- Job 93 (`d844a98cd`): evidence report `docs/evidence/walk-cycle-mac-d844a98cd.json` (exit 0). CTest
+  `motionweave_bvh_walk_cycle` and `vivid_human_figure` passed; the CMU measurement ran on all four clips. The
+  capture used the mocap walk: the log line reads "mocap walk 35_05.bvh: frames 35..313 (2 gait cycles), loop
+  2.317 s, stride 2.886 m (natural 1.25 m/s, path 1.20 m/s) ... planted-ankle drift 0.0 mm".
+
+Job 93 results. Units: cm/s for the planted-ankle speed, cm for the rest. Left foot / right foot.
+
+| clip | config | seam ratio | planted ankle speed | drift | toe penetration | heel penetration |
+|---|---|---|---|---|---|---|
+| 16_15 | shipped | 0.50 | 0.3 / 0.2 | 0 / 0 | 0.1 / 0.1 | 1.2 / 1.4 |
+| 16_15 | previous | 1.21 | 4.5 / 2.8 | 1.9 / 1.1 | 0.6 / 1.0 | 1.3 / 1.3 |
+| 35_01 | shipped | 0.71 | 0.3 / 0.2 | 0 / 0 | 0.3 / 0.5 | 1.1 / 1.5 |
+| 35_01 | previous | 0.45 | 4.1 / 5.2 | 1.5 / 2.3 | 1.5 / 0.5 | 1.4 / 1.3 |
+| 35_03 | shipped | 0.28 | 0.1 / 0.1 | 0 / 0 | 0.3 / 0.5 | 1.4 / 0.7 |
+| 35_03 | previous | 0.61 | 3.5 / 4.4 | 1.3 / 1.6 | 1.3 / 0.5 | 1.4 / 1.3 |
+| 35_05 | shipped | 0.67 | 0.1 / 0.4 | 0 / 0 | 0.2 / 0.1 | 0.5 / 1.2 |
+| 35_05 | previous | 0.49 | 4.9 / 6.2 | 1.9 / 2.6 | 1.9 / 0.5 | 1.3 / 1.3 |
+
+Before the heel point joined the ground pass, heel penetration was 1.5–2.4 cm (`no-heel-ground`); with it,
+0.5–1.5 cm. The ground pass is smoothed over ±2 keys, which leaves part of it.
+
+The measurement tool still reports `withinLimits: false` on every clip. Two limits fail:
+- Heel/toe skating, 6 cm per loop: the shipped heel point skates 12–83 cm per loop. That is the same in every
+  configuration, including no lock at all, so it comes from the captured swing. Subject 35's left foot also shows
+  toe skating of 15–33 cm per loop. The heel point is a construct (5 % of the leg behind the ankle, on the sole)
+  and touches within 0.5 % of the leg at swing speed.
+- Penetration, 1 cm: the heel still dips 1.1–1.5 cm at heel strike on several clips.
+
+Those limits were set before measuring and are not tuned to pass.
+
+Captures (Metal, renderbench, VIVID figure, CMU 35_05, straight path at 1.2 m/s, side view following the walker):
+- `docs/evidence/walk-cycle-dec05/walk-cycle-strip.jpg`: 8 stills at t = 1.85..2.90 s, every 0.15 s, one gait
+  cycle across the loop seam (seam at t ≈ 2.33 s).
+- `docs/evidence/walk-cycle-dec05/walk-cycle-seam.jpg`: t = 2.30 s.
+
+The strip shows the heel-toe roll, the push-off and the planted foot flat on the floor. Visible: the head tilts up.
+Gaze levelling reports +11.6° on this clip. That is not part of this change.
 
 ## Not done / limits
 
 - The run-time `BvhWalkStanceLock` (hosts turning the path) still holds ankles only. A run-time toe pivot is not
   implemented.
-- The heel contact is a virtual point behind the ankle (the figure has no heel joint). Its skate numbers depend on
-  that choice.
+- Heel strike: the heel slides and still sinks 0.5–1.5 cm (see the table above). A heel pivot, mirroring the toe
+  pivot, is the next step; it needs a heel contact detection, because the CMU BVH has no heel joint.
+- The head tilts up on 35_05 (gaze levelling); not investigated.
+- Renderbench resolves `path.mocap` relative to the content root, not to the scene file's folder. Jobs must pass
+  an absolute path.
 - Not run: load-time performance of the retarget (no per-frame cost added); Linux, Windows and web builds; MetaHuman
   packages (Bruce) on the Mac with the new lock.

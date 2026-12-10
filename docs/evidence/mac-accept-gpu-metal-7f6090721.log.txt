@@ -1,0 +1,59 @@
+== source 7f609072135e4efeff57e67635b7199a920bbc61
+=== CTest: PRISMA, probes unit, Metal frame tests the quick gate skips
+Internal ctest changing into directory: $BUILD_VOLUME/AIVERSE-builds/mac-acceptance/build
+Test project $BUILD_VOLUME/AIVERSE-builds/mac-acceptance/build
+    Start 206: client_hybrid_ao_frame
+1/9 Test #206: client_hybrid_ao_frame ...........   Passed    6.03 sec
+    Start 326: prisma_compositor
+2/9 Test #326: prisma_compositor ................   Passed    0.18 sec
+    Start 327: prisma_new_effects
+3/9 Test #327: prisma_new_effects ...............   Passed    0.22 sec
+    Start 375: reflection_probes_unit
+4/9 Test #375: reflection_probes_unit ...........   Passed    0.16 sec
+    Start 429: additive_blend_frame
+5/9 Test #429: additive_blend_frame .............   Passed    2.60 sec
+    Start 430: material_technique_frame
+6/9 Test #430: material_technique_frame .........***Skipped   0.21 sec
+    Start 433: model_triplanar_frame
+7/9 Test #433: model_triplanar_frame ............***Skipped   0.17 sec
+    Start 434: prisma_compositor_metal
+8/9 Test #434: prisma_compositor_metal ..........   Passed    0.52 sec
+    Start 436: lens_metal_frame
+9/9 Test #436: lens_metal_frame .................   Passed    1.13 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Label Time Summary:
+GPU              =  10.67 sec*proc (6 tests)
+HybridTracing    =   6.03 sec*proc (1 test)
+LENS             =   1.13 sec*proc (1 test)
+Lighting         =   6.20 sec*proc (2 tests)
+LumaWeave        =   6.03 sec*proc (1 test)
+Material         =   2.99 sec*proc (3 tests)
+Metal            =  10.67 sec*proc (6 tests)
+PRISMA           =   0.52 sec*proc (1 test)
+Prisma           =   0.22 sec*proc (1 test)
+Renderer3D       =   0.16 sec*proc (1 test)
+SpectraFX        =   2.60 sec*proc (1 test)
+
+Total Test time (real) =  11.29 sec
+
+The following tests did not run:
+	430 - material_technique_frame (Skipped)
+	433 - model_triplanar_frame (Skipped)
+=== reflection probes on the platform default backend (Metal)
+[gfx] Metal ray tracing: Apple M3 Ultra (hardware, Apple9+)
+probe: probes=1 baked=1 active=1 bakes=1 bake=108.36 ms atlas=130x264 error=''
+probe: floor mean rgb 0.839 0.043 0.059
+off: probes=0 baked=0 active=0 bakes=0 bake=0.00 ms atlas=0x0 error=''
+off: floor mean rgb 0.059 0.236 0.875
+reflection_probes gpu (Metal Apple M3 Ultra): ok
+[metal-assets] libraries=0 sourceMisses=13 pipelines=17 pipelineFailures=0 archive=0 strict=0 runtimeCache=off
+real 1.44
+user 0.06
+sys 0.06
+PASS reflection probes Metal
+=== PRISMA ambientOcclusion cost on Metal (built-in RT scene, matte floor, AO off / on)
+camera 0 (down) on Metal Apple M3 Ultra: GPU ms median AO off 0.613333 (60 frames) | AO on 0.944417 (60 frames) | AO cost 0.331 ms at 1600x900  PASS
+camera 1 (grazing) on Metal Apple M3 Ultra: GPU ms median AO off 0.590208 (60 frames) | AO on 0.727417 (60 frames) | AO cost 0.137 ms at 1600x900  PASS
+GPU-RESULT rc=0

@@ -1,0 +1,94 @@
+name: BIM static physics native acceptance
+
+on:
+  push:
+    branches: [feature/bim-ifc-h15]
+    paths:
+      - 'engine/physics/StaticBox*.h'
+      - 'tests/physics/static_box_*.cpp'
+      - 'engine/systems/BuildingCirculationRuntime.h'
+      - 'engine/buildings/BuildingLiftAuthoredPose.h'
+      - 'engine/buildings/BuildingLiftPresentation.h'
+      - 'tests/building_lift_authored.cpp'
+      - 'engine/buildings/BuildingLiftAuthoredCollision.h'
+      - 'tests/building_lift_authored_collision.cpp'
+      - 'tools/importers/bim/lift_motion_layout.py'
+      - 'tools/importers/bim/test_lift_motion_layout.py'
+      - 'tools/importers/bim/test_lift_collision_fixture.py'
+      - 'engine/world/SpatialWorld.h'
+      - 'engine/world/SpatialWorld.cpp'
+      - 'engine/buildings/BuildingCirculationHost.h'
+      - 'engine/buildings/BuildingCirculationScene.h'
+      - 'engine/buildings/BuildingCirculationEcsScene.h'
+      - 'engine/buildings/BuildingLiftEcsBridge.h'
+      - 'engine/buildings/BuildingWorldRuntime.h'
+      - 'engine/buildings/BuildingAgentNavigation.h'
+      - 'tools/bim-h15-native.sh'
+      - 'tools/buildings/bim_lift_replay_check.cpp'
+      - 'engine/buildings/BuildingLiftRenderState.h'
+      - 'engine/buildings/BuildingLiftAuthoredModels.h'
+      - 'engine/buildings/BuildingAuthoredNavSource.h'
+      - 'engine/nav/NavMesh.h'
+      - 'engine/render/ModelGltf.cpp'
+      - 'engine/render/Model.h'
+      - 'engine/buildings/BuildingRenderer3DScene.h'
+      - 'engine/buildings/BuildingLiftCheckpointPersistence.h'
+      - 'tests/building_authored_world_test.cpp'
+      - 'tests/building_lift_authored_ecs.cpp'
+      - 'tests/spatial_box_batch.cpp'
+      - 'CMakeLists.txt'
+      - '.github/workflows/bim-static-physics.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bim-static-physics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Native dependencies
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build libx11-dev libegl-dev libgles-dev
+      - name: Configure focused native build
+        run: >
+          cmake -S . -B build/bim-static-physics -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug -DAIVERSE_BUILD_TESTS=ON
+          -DAIVERSE_ENABLE_PHYSICS=ON -DAIVERSE_BUILD_PHYSICS_DEMO=OFF
+          -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF
+          -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_CLIENT=OFF
+          -DAIVERSE_BUILD_HEADLESS=OFF -DAIVERSE_BUILD_SERVER=OFF
+          -DAIVERSE_FETCH_TEMPLATES=OFF
+      - name: Build actual static box tests
+        run: |
+          cmake --build build/bim-static-physics --parallel 4 --target \
+            aiverse_static_box_batch_test aiverse_static_box_bindings_test \
+            aiverse_static_box_persistence_test aiverse_static_box_registry_test \
+            aiverse_static_box_scene_test aiverse_static_box_ecs_test \
+            aiverse_static_box_simulation_test \
+            aiverse_static_box_orientation_test aiverse_static_box_oriented_scene_test \
+            aiverse_building_lift_authored_test aiverse_building_structure_graph_tests \
+            aiverse_building_lift_authored_collision_test \
+            aiverse_building_lift_authored_ecs_test aiverse_spatial_box_batch_test aiverse_building_authored_world_test aiverse_bim_lift_replay_check
+      - name: Run every required CTest
+        run: |
+          status=0
+          for name in batch bindings persistence registry scene ecs simulation orientation oriented_scene; do
+            ctest --test-dir build/bim-static-physics --no-tests=error \
+              --output-on-failure -R "^static_box_${name}$" || status=1
+          done
+          ctest --test-dir build/bim-static-physics --no-tests=error --output-on-failure -R "^building_lift_authored$" || status=1
+          ctest --test-dir build/bim-static-physics --no-tests=error --output-on-failure -R "^library_building_structure_graph$" || status=1
+          ctest --test-dir build/bim-static-physics --no-tests=error --output-on-failure -R "^building_lift_authored_collision$" || status=1
+          ctest --test-dir build/bim-static-physics --no-tests=error --output-on-failure -R "^building_lift_authored_ecs$" || status=1
+          ctest --test-dir build/bim-static-physics --no-tests=error --output-on-failure -R "^spatial_box_batch$" || status=1
+          ctest --test-dir build/bim-static-physics --no-tests=error --output-on-failure -R "^building_authored_world$" || status=1
+          (cd tools/importers/bim && python3 -m unittest -v test_lift_shaft test_lift_cabin test_lift_doors test_lift_motion_layout) || status=1
+          exit "$status"

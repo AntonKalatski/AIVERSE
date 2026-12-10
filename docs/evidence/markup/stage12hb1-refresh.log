@@ -1,0 +1,18 @@
+MARKUP Stage 12H-B1 — isolated portable pause lifecycle verification
+Source commit e0353caffd024cac74c113764494292146cef24b
+Fixture and both headers unchanged at 470b4737deca05e2b48c82be754f1ef9343cb48c.
+Linux x86_64
+g++ (Debian 14.2.0-19) 14.2.0
+Reconstructed exact source files; git hash-object compared against GitHub:
+e6528dae6a281daca3d6abb1867d28b14d81439a engine/markup/MarkupFrameKey.h
+7df83e20ca61aab911759d59028c5fde38b8542c engine/markup/MarkupPauseGate.h
+597810431ab0014292e340ccedc308ea5ca4ab7d tests/markup/markup_refresh.cpp
+
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_refresh.cpp -o check-debug
+./check-debug
+MARKUP refresh: 31 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_refresh.cpp -o check-release
+./check-release
+MARKUP refresh: 31 checks passed
+
+Isolated pause/identity lifecycle only. No full checkout or integrated native/web build, actual paused GameClient render, RHI capture, TypeScript/Vite, CTest, catalog, strict evidence/feature gate or Mac merged-tree gate. No Object transaction attempted.

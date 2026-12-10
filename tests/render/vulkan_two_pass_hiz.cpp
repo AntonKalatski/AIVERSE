@@ -8,7 +8,7 @@ using namespace aiverse::render;
 
 int main() {
     std::string error;
-    for(const auto* src:{occlusion_vk::depth,occlusion_vk::filter}){
+    for(const auto* src:{occlusion_vk::depth().c_str(),occlusion_vk::filter().c_str()}){
         std::vector<uint32_t> code;
         if(!gfx::vk::compileComputeProgram(src,code,error)){
             std::fprintf(stderr,"Hi-Z GLSL: %s\n",error.c_str());

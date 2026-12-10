@@ -5,6 +5,7 @@
 #include <utility>
 
 namespace aiverse::vivid {
+HumanCreatorSession::HumanCreatorSession():HumanCreatorSession(HumanDNA{}) {}
 HumanCreatorSession::HumanCreatorSession(HumanDNA dna):dna_(std::move(dna)) {
     dna_.validate();
 }

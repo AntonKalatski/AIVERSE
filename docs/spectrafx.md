@@ -3693,3 +3693,7 @@ Changing the source revision recreates the field. `world` keeps the original pla
 SpectraFX additive emitters and trails accept `blendSpace:"display"`; the default is `linear`. Renderer3D replays prepared particle geometry after PRISMA tone mapping and before HUD, using original scene depth. PRISMA remains the only tone-map owner. Source alpha, fog and opaque occlusion remain active; display contributions do not feed HDR bloom/exposure or temporal effects. Other blend modes reject display space. GPU-only execution must reject this mode; ordinary graph routing uses CPU presentation.
 
 Actual Metal pixel cases and the three-scene Metal/WebGL example are retained under `docs/evidence/issues-additive-metal-20261127` and `docs/evidence/issues-material-effects-{metal,web}-20261127`. Windows/Vulkan and mobile hardware remain unverified. Main integration and publication are separate final steps. See `demos/material-effects` and `docs/particles.md`.
+
+## MARKUP reactive diagnostics (in progress)
+
+MARKUP can observe the existing PRISMA motion-reactive attachment when the ordinary client has invoked eligible particle reactive geometry callbacks. The combined mask and frame-wide callback counts are diagnostics only: they do not identify individual emitters, cover all VFX routes, or measure their final colour contribution. No SpectraFX render path or simulation is changed. See [MARKUP Stage 11C](markup.md#stage-11c-existing-prisma-motion-reactive-evidence-source-implementation). Native acceptance pending.

@@ -1,0 +1,20 @@
+MARKUP Stage 12I-C2A — isolated native agent journal verification
+Implementation 4ce63e8c4d7090e2ab67bbd77fea717a909523e1
+Linux, GCC 14.2.0 (Debian 14.2.0-19), git 2.47.3.
+Reconstructed exact source files; git hash-object verified these identities:
+dc1a3a0495a440c0791f79077b021f2746fdfa45 apps/studio-native/StudioMarkupAgentJournal.h
+219cd8355fefc8cfa2cd9a7473b478e00db4e7ec tests/markup/markup_agent_journal.cpp
+d575708ef6eaf51cbe6286750152fd548af9248c apps/studio-native/StudioMarkupAgentRequest.h
+6d51cd8fcbf7b59c0dfa1901c306d405bca68f93 engine/platform/StagedWrite.h
+
+The initial header blob contained an invalid std::streamsize_t spelling. Corrected to std::streamsize; final tested header hash matches the corrected Git blob.
+g++ -std=c++20 -Wall -Wextra -Werror -I. tests/markup/markup_agent_journal.cpp -o check-debug
+./check-debug
+MARKUP agent journal: 21 checks passed
+g++ -std=c++20 -Wall -Wextra -Werror -DNDEBUG -O2 -I. tests/markup/markup_agent_journal.cpp -o check-opt
+./check-opt
+MARKUP agent journal: 21 checks passed
+
+git ls-remote https://github.com/chromealex/AIVERSE.git refs/heads/feature/markup-completion
+fatal: unable to access repository: Could not resolve host: github.com
+Full checkout unavailable. Full native/HTML/TS builds, CTest, actual AgentRun launch and exit lifecycle, GPU/Metal, catalog and strict feature gate NOT RUN.

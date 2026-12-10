@@ -12,13 +12,14 @@ namespace aiverse::markup {
 // this attachment. Compare to the real main opaque depth before assigning IDs.
 inline std::optional<PixelOwnership> decodeOpaqueMetadata(
         FrameKey frame,std::vector<PixelOwner> owners,
-        std::span<const std::uint8_t> metadata,std::span<const std::uint8_t> mainDepth) {
+        std::span<const std::uint8_t> metadata,std::span<const std::uint8_t> mainDepth,
+        PixelOwnerDomain domain=PixelOwnerDomain::RuntimeEcs) {
     const auto n=std::size_t(frame.width)*frame.height;
     if(!frame.valid() || n>PixelOwnership::MaxPixels ||
        owners.size()>PixelOwnership::MaxOwners ||
        metadata.size()!=n*4*sizeof(float)||mainDepth.size()!=n*sizeof(float))return {};
     PixelOwnership out;
-    out.frame=frame;out.coverage=PixelCoverage::OpaqueOnly;out.owners=std::move(owners);
+    out.frame=frame;out.coverage=PixelCoverage::OpaqueOnly;out.owners=std::move(owners);out.domain=domain;
     out.rgba.resize(n*4);out.depth.resize(n);
     for(std::size_t i=0;i<n;++i) {
         float m[4]{},d{};
@@ -41,7 +42,7 @@ inline std::optional<PixelOwnership> decodeOpaqueMetadata(
         std::copy(bytes.begin(),bytes.end(),out.rgba.begin()+i*4);
         out.depth[i]=token==UINT32_MAX?std::numeric_limits<float>::quiet_NaN():d;
     }
-    if(!validPixelOwnership(out,frame))return {};
+    if(!validPixelOwnership(out,frame,domain))return {};
     return out;
 }
 
@@ -52,7 +53,7 @@ public:
     using Ptr=std::shared_ptr<OpaqueMetadataReadback>;
     static Ptr schedule(gfx::Device& dev,FrameKey frame,std::vector<PixelOwner> owners,
                         gfx::TextureHandle metadata,gfx::TextureHandle actualDepth,
-                        std::vector<std::uint32_t> draws={}) {
+                        std::vector<std::uint32_t> draws={},PixelOwnerDomain domain=PixelOwnerDomain::RuntimeEcs) {
         gfx::TextureInfo m{},d{};
         const auto n=std::size_t(frame.width)*frame.height;
         if(!frame.valid()||dev.frameSerial()!=frame.serial||n>MaxCapturePixels||
@@ -63,7 +64,7 @@ public:
            d.width!=m.width||d.height!=m.height||m.sampleCount!=1||d.sampleCount!=1||
            !d.depthReplay)return {};
         auto s=std::make_shared<OpaqueMetadataReadback>();
-        s->frame_=frame;s->owners_=std::move(owners);
+        s->frame_=frame;s->owners_=std::move(owners);s->domain_=domain;
         if(draws.size()==s->owners_.size())s->draws_=std::move(draws);
         if(!dev.readTextureAsync(metadata,{},[s](gfx::TextureReadbackResult r){
             std::lock_guard lock(s->mutex_);
@@ -85,12 +86,12 @@ public:
     bool ready() const {
         std::lock_guard lock(mutex_);return metadataDone_&&depthDone_;
     }
-    std::optional<PixelOwnership> take(FrameKey current) {
+    std::optional<PixelOwnership> take(FrameKey current,PixelOwnerDomain expected=PixelOwnerDomain::RuntimeEcs) {
         std::lock_guard lock(mutex_);
         if(consumed_||!metadataDone_||!depthDone_)return {};
         consumed_=true;
-        if(failed_||current!=frame_)return {};
-        auto map=decodeOpaqueMetadata(frame_,std::move(owners_),metadata_,depth_);
+        if(failed_||current!=frame_||domain_!=expected)return {};
+        auto map=decodeOpaqueMetadata(frame_,std::move(owners_),metadata_,depth_,domain_);
         if(map&&draws_.size()==map->owners.size())map->draws=std::move(draws_);
         return map;
     }
@@ -98,6 +99,7 @@ public:
 private:
     mutable std::mutex mutex_;
     FrameKey frame_;
+    PixelOwnerDomain domain_=PixelOwnerDomain::RuntimeEcs;
     std::vector<PixelOwner> owners_;
     std::vector<std::uint32_t> draws_;
     std::vector<std::uint8_t> metadata_,depth_;

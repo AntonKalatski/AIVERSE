@@ -1,6 +1,7 @@
 #pragma once
 // Stage 20P4a: bounded immutable face-page BVH. Geometry uses the dual
 // chart basis and outward-expanded metric halfplanes, not raw UV bounds.
+#include "engine/spatial/MedianSplitHierarchy.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -61,16 +62,30 @@ inline bool buildSurfaceRayVirtualBvh(std::span<const SurfaceRayVirtualBounds> f
     out={};if(faces.empty()||faces.size()>maxSurfaceRayVirtualFaces)return false;
     std::array<uint32_t,maxSurfaceRayVirtualFaces> ids{};
     for(uint32_t i=0;i<faces.size();++i){if(!validSurfaceRayVirtualBounds(faces[i]))return false;ids[i]=i;}
-    const auto emit=[&](auto&& self,uint32_t first,uint32_t last)->void{
-        const uint32_t at=out.count++;auto& node=out.nodes[at];node.bounds=faces[ids[first]];
-        for(uint32_t i=first+1;i<last;++i)for(uint32_t k=0;k<3;++k){node.bounds.lo[k]=std::min(node.bounds.lo[k],faces[ids[i]].lo[k]);node.bounds.hi[k]=std::max(node.bounds.hi[k],faces[ids[i]].hi[k]);}
-        if(last-first==1){node.face=ids[first]+1u;node.skip=out.count;return;}
-        uint32_t axis=0;
-        for(uint32_t k=1;k<3;++k)if(double(node.bounds.hi[k])-node.bounds.lo[k]>double(node.bounds.hi[axis])-node.bounds.lo[axis])axis=k;
-        std::sort(ids.begin()+first,ids.begin()+last,[&](uint32_t a,uint32_t b){const double x=double(faces[a].lo[axis])+faces[a].hi[axis],y=double(faces[b].lo[axis])+faces[b].hi[axis];return x==y?a<b:x<y;});
-        const uint32_t mid=first+(last-first)/2u;self(self,first,mid);self(self,mid,last);node.skip=out.count;
-    };
-    emit(emit,0,uint32_t(faces.size()));return out.count==2u*faces.size()-1u;
+    // SPATIUM median-split hierarchy: one face per leaf, longest-axis split by
+    // bounds centre (ties by face id), preorder nodes with skip links.
+    struct Ops{
+        std::span<const SurfaceRayVirtualBounds> faces;
+        std::array<uint32_t,maxSurfaceRayVirtualFaces>& ids;
+        SurfaceRayVirtualBvh& out;
+        uint32_t open(uint32_t first,uint32_t count,uint32_t)noexcept{
+            const uint32_t at=out.count++;auto& node=out.nodes[at];node.bounds=faces[ids[first]];
+            for(uint32_t i=first+1;i<first+count;++i)for(uint32_t k=0;k<3;++k){node.bounds.lo[k]=std::min(node.bounds.lo[k],faces[ids[i]].lo[k]);node.bounds.hi[k]=std::max(node.bounds.hi[k],faces[ids[i]].hi[k]);}
+            return at;
+        }
+        bool leaf(uint32_t at,uint32_t first,uint32_t count)noexcept{
+            if(count!=1)return false;
+            out.nodes[at].face=ids[first]+1u;out.nodes[at].skip=out.count;return true;
+        }
+        auto less(uint32_t at,uint32_t,uint32_t)const noexcept{
+            const auto& bounds=out.nodes[at].bounds;uint32_t axis=0;
+            for(uint32_t k=1;k<3;++k)if(double(bounds.hi[k])-bounds.lo[k]>double(bounds.hi[axis])-bounds.lo[axis])axis=k;
+            return [f=faces,axis](uint32_t a,uint32_t b){const double x=double(f[a].lo[axis])+f[a].hi[axis],y=double(f[b].lo[axis])+f[b].hi[axis];return x==y?a<b:x<y;};
+        }
+        void inner(uint32_t at,uint32_t,uint32_t)noexcept{out.nodes[at].skip=out.count;}
+    } ops{faces,ids,out};
+    spatial::buildMedianSplitHierarchy(std::span<uint32_t>(ids.data(),faces.size()),spatial::MedianPartition::Sort,ops);
+    return out.count==2u*faces.size()-1u;
 }
 // Infinite-line broad phase: if ANY cross-product component excludes the
 // expanded box, the line cannot hit it. No near-parallel division.

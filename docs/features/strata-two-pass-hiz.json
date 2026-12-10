@@ -107,7 +107,9 @@
     "tests/render/metal_hiz_scene.mm",
     "tests/render/metal_two_pass_hiz.mm",
     "tests/render/vulkan_two_pass_hiz.cpp",
-    "tools/strata/metal-hiz-scene.py"
+    "tools/strata/metal-hiz-scene.py",
+    "engine/spatial/HzbOcclusion.h",
+    "docs/agent-handoffs/spatium-stage41-hzb.md"
   ],
   "traits": {
     "editable": false,

@@ -1,0 +1,3 @@
+# Issue #332: Web shader payload trimming, stage 16 — native compute
+
+Exclude STRATA Metal and Vulkan culling/temporal/indirect kernels and the Vulkan complete-caster specialization on Emscripten. Exclude Vulkan GI caster scan/expand/refit and small-scene indirect compute. Exclude LumaWeave Vulkan direct lighting and denoising compute sources, preserving the explicitly GLSL ES-compatible raster compositor. All native sources are unchanged; CPU/portable routes and admission logic are unchanged. Static inspection only: C++ build, native GPU parity, WebGL tests and WASM sizes are unverified. Next audit remaining compute/renderer sources and implement safe shader literal compaction. #332 remains open.

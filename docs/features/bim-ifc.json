@@ -1,0 +1,273 @@
+{
+  "schema": 1,
+  "id": "bim-ifc",
+  "owner": "import",
+  "changed_paths": [
+    "docs/devlog/systems.json",
+    "docs/agents/feature-policy.json",
+    "docs/features/bim-ifc.json",
+    "docs/agent-handoffs/bim-ifc-initial.md",
+    "tools/importers/bim/ifc_extract.py",
+    "tools/importers/bim/test_ifc_extract.py",
+    "docs/bim-ifc.md",
+    "docs/agent-handoffs/bim-ifc-stage1.md",
+    "skills/visuals/aiverse-assets-import/SKILL.md",
+    "tools/importers/bim/test_ifc_integration.py",
+    "tools/importers/bim/test_ifc_boundaries.py",
+    "docs/agent-handoffs/bim-ifc-stage2.md",
+    "tools/importers/bim/test_ifc_vertical.py",
+    "docs/agent-handoffs/bim-ifc-stage3.md",
+    "tools/importers/bim/ifc_stair_dimensions.py",
+    "tools/importers/bim/test_ifc_stair_dimensions.py",
+    "docs/agent-handoffs/bim-ifc-stage4a.md",
+    "tools/importers/bim/ifc_stair_geometry.py",
+    "tools/importers/bim/test_ifc_stair_geometry.py",
+    "docs/agent-handoffs/bim-ifc-stage4b.md",
+    "tools/importers/bim/ifc_slab_openings.py",
+    "tools/importers/bim/test_ifc_slab_openings.py",
+    "docs/agent-handoffs/bim-ifc-stage4c.md",
+    "tools/importers/bim/ifc_stair_voids.py",
+    "tools/importers/bim/test_ifc_stair_voids.py",
+    "docs/agent-handoffs/bim-ifc-stage4d.md",
+    "tools/importers/bim/orthogonal_mesh.py",
+    "tools/importers/bim/test_orthogonal_mesh.py",
+    "docs/agent-handoffs/bim-ifc-stage4e.md",
+    "tools/importers/bim/test_orthogonal_collision.py",
+    "docs/agent-handoffs/bim-ifc-stage4f.md",
+    "engine/physics/StaticBoxBatch.h",
+    "engine/physics/StaticBoxScene.h",
+    "tests/physics/static_box_batch.cpp",
+    "tests/physics/static_box_scene.cpp",
+    "CMakeLists.txt",
+    "docs/agent-handoffs/bim-ifc-stage4g.md",
+    "engine/physics/StaticBoxBindings.h",
+    "engine/physics/StaticBoxEcs.h",
+    "tests/physics/static_box_bindings.cpp",
+    "tests/physics/static_box_ecs.cpp",
+    "docs/agent-handoffs/bim-ifc-stage4h.md",
+    "engine/physics/StaticBoxReference.h",
+    "engine/physics/StaticBoxPersistence.h",
+    "engine/physics/StaticBoxRestoreBarrier.h",
+    "engine/physics/StaticBoxSimulation.h",
+    "tests/physics/static_box_persistence.cpp",
+    "tests/physics/static_box_registry.cpp",
+    "docs/agent-handoffs/bim-ifc-stage4i.md",
+    "tests/physics/static_box_simulation.cpp",
+    "docs/agent-handoffs/bim-ifc-stage4j.md",
+    ".github/workflows/bim-static-physics.yml",
+    "tools/importers/bim/ifc_stair_parts.py",
+    "tools/importers/bim/test_ifc_stair_parts.py",
+    "docs/agent-handoffs/bim-ifc-stage5a.md",
+    "tools/importers/bim/ifc_oriented_box.py",
+    "tools/importers/bim/test_ifc_oriented_box.py",
+    "docs/agent-handoffs/bim-ifc-stage5b.md",
+    "tools/importers/bim/oriented_box_mesh.py",
+    "tools/importers/bim/test_oriented_box_mesh.py",
+    "docs/agent-handoffs/bim-ifc-stage5c.md",
+    "engine/physics/StaticBoxOrientation.h",
+    "tests/physics/static_box_orientation.cpp",
+    "tests/physics/static_box_oriented_scene.cpp",
+    "docs/agent-handoffs/bim-ifc-stage5d.md",
+    "tools/importers/bim/stair_assembly.py",
+    "tools/importers/bim/test_stair_assembly.py",
+    "docs/agent-handoffs/bim-ifc-stage5e.md",
+    "tools/importers/bim/lift_shaft.py",
+    "tools/importers/bim/test_lift_shaft.py",
+    "docs/agent-handoffs/bim-ifc-stage6a.md",
+    "tools/importers/bim/lift_cabin.py",
+    "tools/importers/bim/test_lift_cabin.py",
+    "docs/agent-handoffs/bim-ifc-stage6b.md",
+    "tools/importers/bim/lift_doors.py",
+    "tools/importers/bim/test_lift_doors.py",
+    "docs/agent-handoffs/bim-ifc-stage6c.md",
+    "engine/systems/BuildingCirculationRuntime.h",
+    "engine/buildings/BuildingLiftAuthoredPose.h",
+    "docs/agent-handoffs/bim-ifc-stage6d.md",
+    "engine/buildings/BuildingLiftPresentation.h",
+    "docs/building-runtime-circulation.md",
+    "tests/building_lift_authored.cpp",
+    "tools/importers/bim/lift_motion_layout.py",
+    "tools/importers/bim/test_lift_motion_layout.py",
+    "engine/buildings/BuildingLiftAuthoredCollision.h",
+    "tests/building_lift_authored_collision.cpp",
+    "docs/agent-handoffs/bim-ifc-stage6e.md",
+    "tools/importers/bim/test_lift_collision_fixture.py",
+    "engine/world/SpatialWorld.h",
+    "engine/world/SpatialWorld.cpp",
+    "engine/buildings/BuildingCirculationHost.h",
+    "engine/buildings/BuildingCirculationScene.h",
+    "engine/buildings/BuildingCirculationEcsScene.h",
+    "tests/building_lift_authored_ecs.cpp",
+    "tests/spatial_box_batch.cpp",
+    "docs/agent-handoffs/bim-ifc-stage6f.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "H15c.4f sparse generation-checked SpatialWorld box batch and opt-in vacant authored ECS scene mode; host adoption pending.",
+      "evidence": []
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "H15 offline import foundation planned; verification pending.",
+      "evidence": []
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Native sparse SpatialWorld and vacant authored ECS fixture verified at 2f0af92f, CI 47806365828; actual host and SDK adoption pending.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Skill updated; generated skill catalog check pending.",
+      "evidence": [
+        "skills/visuals/aiverse-assets-import/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "H15 offline import foundation planned; verification pending.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "H15 offline import foundation planned; verification pending.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "H15 offline import foundation planned; verification pending.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Actual static_box_registry and static_box_simulation passed in native run 47786753420; host adoption pending.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "H15 offline import foundation planned; verification pending.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "10000 unrelated colliders sparse batch and ECS regression passed in CI 47806365828; no throughput or update-latency benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "H15 offline import foundation planned; verification pending.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "External optional IfcOpenShell 0.8.5 and NumPy, not bundled; dependency approval, provenance and actual parser tests pending.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "H15 offline import foundation planned; verification pending.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "H15 offline import foundation planned; verification pending.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Native CI 47806365828 on 2f0af92f: 15/15 distinct CTest entries (14 native and fixture setup), 19/19 Python tests; logs verified. Full feature acceptance pending.",
+      "evidence": [
+        "tools/importers/bim/test_ifc_extract.py",
+        "tools/importers/bim/test_ifc_integration.py",
+        "tools/importers/bim/test_ifc_boundaries.py",
+        "tools/importers/bim/test_ifc_vertical.py",
+        "tools/importers/bim/test_ifc_stair_dimensions.py",
+        "tools/importers/bim/test_ifc_stair_geometry.py",
+        "tools/importers/bim/test_ifc_slab_openings.py",
+        "tools/importers/bim/test_ifc_stair_voids.py",
+        "tools/importers/bim/test_orthogonal_mesh.py",
+        "tools/importers/bim/test_orthogonal_collision.py",
+        "tests/physics/static_box_batch.cpp",
+        "tests/physics/static_box_scene.cpp",
+        "tests/physics/static_box_bindings.cpp",
+        "tests/physics/static_box_ecs.cpp",
+        "tests/physics/static_box_persistence.cpp",
+        "tests/physics/static_box_registry.cpp",
+        "tests/physics/static_box_simulation.cpp",
+        "tools/importers/bim/test_ifc_stair_parts.py",
+        "tools/importers/bim/test_ifc_oriented_box.py",
+        "tools/importers/bim/test_oriented_box_mesh.py",
+        "tests/physics/static_box_orientation.cpp",
+        "tests/physics/static_box_oriented_scene.cpp",
+        "tools/importers/bim/test_stair_assembly.py",
+        "tools/importers/bim/test_lift_shaft.py",
+        "tools/importers/bim/test_lift_cabin.py",
+        "tools/importers/bim/test_lift_doors.py",
+        "tests/building_lift_authored.cpp",
+        "tools/importers/bim/test_lift_motion_layout.py",
+        "tests/building_lift_authored_collision.cpp",
+        "tools/importers/bim/test_lift_collision_fixture.py",
+        "tests/building_lift_authored_ecs.cpp",
+        "tests/spatial_box_batch.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Stage 6f records implementation SHA, actual prior 13 CTests/19 Python tests, and current pending verification.",
+      "evidence": [
+        "docs/agent-handoffs/bim-ifc-stage1.md",
+        "docs/agent-handoffs/bim-ifc-stage2.md",
+        "docs/agent-handoffs/bim-ifc-stage3.md",
+        "docs/agent-handoffs/bim-ifc-stage4a.md",
+        "docs/agent-handoffs/bim-ifc-stage4b.md",
+        "docs/agent-handoffs/bim-ifc-stage4c.md",
+        "docs/agent-handoffs/bim-ifc-stage4d.md",
+        "docs/agent-handoffs/bim-ifc-stage4e.md",
+        "docs/agent-handoffs/bim-ifc-stage4f.md",
+        "docs/agent-handoffs/bim-ifc-stage4g.md",
+        "docs/agent-handoffs/bim-ifc-stage4h.md",
+        "docs/agent-handoffs/bim-ifc-stage4i.md",
+        "docs/agent-handoffs/bim-ifc-stage4j.md",
+        "docs/agent-handoffs/bim-ifc-stage5a.md",
+        "docs/agent-handoffs/bim-ifc-stage5b.md",
+        "docs/agent-handoffs/bim-ifc-stage5c.md",
+        "docs/agent-handoffs/bim-ifc-stage5d.md",
+        "docs/agent-handoffs/bim-ifc-stage5e.md",
+        "docs/agent-handoffs/bim-ifc-stage6a.md",
+        "docs/agent-handoffs/bim-ifc-stage6b.md",
+        "docs/agent-handoffs/bim-ifc-stage6c.md",
+        "docs/agent-handoffs/bim-ifc-stage6d.md",
+        "docs/agent-handoffs/bim-ifc-stage6e.md",
+        "docs/agent-handoffs/bim-ifc-stage6f.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "H15 offline import foundation planned; verification pending.",
+      "evidence": [
+        "docs/bim-ifc.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "H15 offline import foundation planned; verification pending.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-assets-import"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

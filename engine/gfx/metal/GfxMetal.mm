@@ -158,6 +158,9 @@ public:
         queue_ = [device_ newCommandQueue];
         frameSemaphore_ = dispatch_semaphore_create(kFramesInFlight);
         info_.backend = Backend::Metal;
+#if !TARGET_OS_SIMULATOR
+        info_.executionKind = device_ ? GpuExecutionKind::Physical : GpuExecutionKind::Unknown;
+#endif
         info_.clipDepthZeroToOne = true;
         info_.renderTargetFlipY = true;
         info_.name = std::string("Metal ") + device_.name.UTF8String;
