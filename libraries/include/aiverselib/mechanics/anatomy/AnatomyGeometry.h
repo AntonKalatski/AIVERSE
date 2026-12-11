@@ -16,6 +16,36 @@ struct AnatomyRayHitCandidate {
     Vec3 localPoint{};
 };
 
+// Optional 3D orthonormal basis for 6-DOF tilted box hitboxes (ragdolls, toppled mechs,
+// wall-climbing spiders). When enabled == false, AnatomyHitResolver falls back to the
+// canonical CombatShape::yaw rotation around +Y (100% backward-compatible).
+struct AnatomyOrientedBoxBasis {
+    Vec3 right{1_fx, Fixed{}, Fixed{}};
+    Vec3 up{Fixed{}, 1_fx, Fixed{}};
+    Vec3 forward{Fixed{}, Fixed{}, 1_fx};
+    bool enabled = false;
+
+    bool isValid() const noexcept {
+        if (!enabled) {
+            return true;
+        }
+        return policyBounded(right) && policyBounded(up) && policyBounded(forward) &&
+            right.lengthSq().raw > 0 && up.lengthSq().raw > 0 && forward.lengthSq().raw > 0;
+    }
+
+    AnatomyOrientedBoxBasis rotatedYaw(Fixed yaw) const noexcept {
+        if (!enabled || yaw.raw == 0) {
+            return *this;
+        }
+        AnatomyOrientedBoxBasis out;
+        out.right = rotateYaw(right, yaw);
+        out.up = rotateYaw(up, yaw);
+        out.forward = rotateYaw(forward, yaw);
+        out.enabled = true;
+        return out;
+    }
+};
+
 class AnatomyHitResolver final {
 public:
     // Returns |dot(normalize(direction), normalize(boneAxis))| scaled to 0..1000.
@@ -31,8 +61,56 @@ public:
             std::clamp<int64_t>((absDot.raw * kAnatomyMilliScale) / Fixed::kOne, 0, kAnatomyMilliScale));
     }
 
+    // Direct 6-DOF Fixed-point ray vs oriented box intersection helper.
+    // Returns entry fraction t in [0, 1] along [origin, origin + delta], or nullopt on miss.
+    static std::optional<Fixed> intersectRayOrientedBox(
+        Vec3 origin,
+        Vec3 delta,
+        Vec3 center,
+        Vec3 half,
+        const AnatomyOrientedBoxBasis& basis) noexcept {
+        if (!basis.isValid()) {
+            return std::nullopt;
+        }
+        const Vec3 r = fxNormalize(basis.right);
+        const Vec3 u = fxNormalize(basis.up);
+        const Vec3 f = fxNormalize(basis.forward);
+        const Vec3 rel = origin - center;
+        const Vec3 localOrigin{rel.dot(r), rel.dot(u), rel.dot(f)};
+        const Vec3 localDelta{delta.dot(r), delta.dot(u), delta.dot(f)};
+        return intersectLocalAabb(localOrigin, localDelta, half);
+    }
+
+    static Fixed pointOrientedBoxCoreSq(
+        Vec3 p,
+        Vec3 center,
+        Vec3 half,
+        const AnatomyOrientedBoxBasis& basis) noexcept {
+        if (!basis.enabled || !basis.isValid()) {
+            const Vec3 local = p - center;
+            const Vec3 clamped{
+                fxClamp(local.x, -half.x, half.x),
+                fxClamp(local.y, -half.y, half.y),
+                fxClamp(local.z, -half.z, half.z)
+            };
+            return (local - clamped).lengthSq();
+        }
+        const Vec3 r = fxNormalize(basis.right);
+        const Vec3 u = fxNormalize(basis.up);
+        const Vec3 f = fxNormalize(basis.forward);
+        const Vec3 rel = p - center;
+        const Vec3 local{rel.dot(r), rel.dot(u), rel.dot(f)};
+        const Vec3 clamped{
+            fxClamp(local.x, -half.x, half.x),
+            fxClamp(local.y, -half.y, half.y),
+            fxClamp(local.z, -half.z, half.z)
+        };
+        return (local - clamped).lengthSq();
+    }
+
     // Resolves ordered ray intersections against all alive zones with local CombatShape.
     // Supports through-penetration (e.g. sniper round passing through forearm into chest).
+    // Optional `zoneBoxBases` overrides yaw-only Box orientation per zoneId with a full 3D basis.
     static std::optional<std::vector<AnatomyHitInput>> resolveRayHits(
         const AnatomyProfileDef& profile,
         const AnatomyBodyState& state,
@@ -43,7 +121,8 @@ public:
         int32_t basePower,
         uint32_t maxPenetrations = 2,
         int32_t energyLossPerZoneMilli = 350,
-        int32_t impulseScaleMilli = 1000) {
+        int32_t impulseScaleMilli = 1000,
+        const std::map<int64_t, AnatomyOrientedBoxBasis>* zoneBoxBases = nullptr) {
         if (!AnatomyProfileValidator::validateState(profile, state) ||
             !valid(bodyPose) ||
             !policyBounded(rayOrigin) || !policyBounded(rayEnd) ||
@@ -53,6 +132,14 @@ public:
             energyLossPerZoneMilli < 0 || energyLossPerZoneMilli > kAnatomyMilliScale ||
             impulseScaleMilli < 0 || impulseScaleMilli > 100000) {
             return std::nullopt;
+        }
+        if (zoneBoxBases) {
+            for (const auto& [zid, basis] : *zoneBoxBases) {
+                (void)zid;
+                if (!basis.isValid()) {
+                    return std::nullopt;
+                }
+            }
         }
 
         const Vec3 delta = rayEnd - rayOrigin;
@@ -70,7 +157,16 @@ public:
                 continue;
             }
             const CombatShape worldShape = toWorld(zoneDef.localShape, bodyPose);
-            const auto hitFraction = intersectRayShape(rayOrigin, delta, worldShape);
+            const AnatomyOrientedBoxBasis* basisPtr = nullptr;
+            AnatomyOrientedBoxBasis worldBasis{};
+            if (zoneBoxBases && worldShape.kind == ShapeKind::Box) {
+                const auto bIt = zoneBoxBases->find(zoneId);
+                if (bIt != zoneBoxBases->end() && bIt->second.enabled) {
+                    worldBasis = bIt->second.rotatedYaw(bodyPose.yaw);
+                    basisPtr = &worldBasis;
+                }
+            }
+            const auto hitFraction = intersectRayShape(rayOrigin, delta, worldShape, basisPtr);
             if (!hitFraction) {
                 continue;
             }
@@ -118,7 +214,8 @@ public:
         Fixed radius,
         AnatomyDamageType damageType,
         int32_t maxPower,
-        int32_t maxImpulseScaleMilli = 1500) {
+        int32_t maxImpulseScaleMilli = 1500,
+        const std::map<int64_t, AnatomyOrientedBoxBasis>* zoneBoxBases = nullptr) {
         if (!AnatomyProfileValidator::validateState(profile, state) ||
             !valid(bodyPose) || !policyBounded(blastCenter) ||
             radius.raw <= 0 || radius > kCombatSizeLimit ||
@@ -126,6 +223,14 @@ public:
             maxPower <= 0 || maxPower > kAnatomyMaxLayerIntegrity ||
             maxImpulseScaleMilli < 0 || maxImpulseScaleMilli > 100000) {
             return std::nullopt;
+        }
+        if (zoneBoxBases) {
+            for (const auto& [zid, basis] : *zoneBoxBases) {
+                (void)zid;
+                if (!basis.isValid()) {
+                    return std::nullopt;
+                }
+            }
         }
 
         struct BlastTarget {
@@ -145,7 +250,16 @@ public:
                 continue;
             }
             const CombatShape worldShape = toWorld(zoneDef.localShape, bodyPose);
-            const Fixed coreDistSq = pointShapeCoreSq(blastCenter, worldShape);
+            const AnatomyOrientedBoxBasis* basisPtr = nullptr;
+            AnatomyOrientedBoxBasis worldBasis{};
+            if (zoneBoxBases && worldShape.kind == ShapeKind::Box) {
+                const auto bIt = zoneBoxBases->find(zoneId);
+                if (bIt != zoneBoxBases->end() && bIt->second.enabled) {
+                    worldBasis = bIt->second.rotatedYaw(bodyPose.yaw);
+                    basisPtr = &worldBasis;
+                }
+            }
+            const Fixed coreDistSq = pointShapeCoreSq(blastCenter, worldShape, basisPtr);
             const Fixed reach = radius + worldShape.radius;
             if (coreDistSq > reach * reach) {
                 continue;
@@ -208,12 +322,17 @@ private:
     }
 
     // Squared distance from a point to a CombatShape core using only public CombatActions APIs.
-    static Fixed pointShapeCoreSq(Vec3 p, const CombatShape& s) noexcept {
+    static Fixed pointShapeCoreSq(Vec3 p,
+                                  const CombatShape& s,
+                                  const AnatomyOrientedBoxBasis* boxBasis = nullptr) noexcept {
         if (s.kind == ShapeKind::Sphere) {
             return (p - s.a).lengthSq();
         }
         if (s.kind == ShapeKind::Capsule) {
             return pointSegmentDistSq(p, s.a, s.b);
+        }
+        if (boxBasis && boxBasis->enabled) {
+            return pointOrientedBoxCoreSq(p, s.a, s.half, *boxBasis);
         }
         const Vec3 local = rotateYaw(p - s.a, -s.yaw);
         const Vec3 clamped{
@@ -225,18 +344,20 @@ private:
     }
 
     // Deterministic Fixed-point ray [origin, origin + delta] vs CombatShape entry fraction in [0, 1].
-    static std::optional<Fixed> intersectRayShape(Vec3 origin,
-                                                  Vec3 delta,
-                                                  const CombatShape& shape) noexcept {
+    static std::optional<Fixed> intersectRayShape(
+        Vec3 origin,
+        Vec3 delta,
+        const CombatShape& shape,
+        const AnatomyOrientedBoxBasis* boxBasis = nullptr) noexcept {
         if (shape.kind == ShapeKind::Box) {
-            return intersectRayBox(origin, delta, shape);
+            return intersectRayBox(origin, delta, shape, boxBasis);
         }
 
         // For Sphere and Capsule, distance^2(ray(t), shapeCore) is convex in t in [0, 1].
         const Fixed radiusSq = shape.radius * shape.radius;
         auto distSqAt = [&](int64_t tRaw) -> Fixed {
             const Vec3 p = origin + delta * Fixed::fromRaw(tRaw);
-            return pointShapeCoreSq(p, shape);
+            return pointShapeCoreSq(p, shape, nullptr);
         };
 
         if (distSqAt(0) <= radiusSq) {
@@ -282,17 +403,14 @@ private:
         return Fixed::fromRaw(right);
     }
 
-    static std::optional<Fixed> intersectRayBox(Vec3 origin,
-                                                Vec3 delta,
-                                                const CombatShape& box) noexcept {
-        const Vec3 localOrigin = rotateYaw(origin - box.a, -box.yaw);
-        const Vec3 localDelta = rotateYaw(delta, -box.yaw);
-
+    static std::optional<Fixed> intersectLocalAabb(Vec3 localOrigin,
+                                                   Vec3 localDelta,
+                                                   Vec3 half) noexcept {
         Fixed tMin{};
         Fixed tMax = 1_fx;
         const Fixed o[3] = {localOrigin.x, localOrigin.y, localOrigin.z};
         const Fixed d[3] = {localDelta.x, localDelta.y, localDelta.z};
-        const Fixed h[3] = {box.half.x, box.half.y, box.half.z};
+        const Fixed h[3] = {half.x, half.y, half.z};
 
         for (int32_t axis = 0; axis < 3; ++axis) {
             if (d[axis].raw == 0) {
@@ -313,6 +431,19 @@ private:
             }
         }
         return tMin;
+    }
+
+    static std::optional<Fixed> intersectRayBox(
+        Vec3 origin,
+        Vec3 delta,
+        const CombatShape& box,
+        const AnatomyOrientedBoxBasis* boxBasis = nullptr) noexcept {
+        if (boxBasis && boxBasis->enabled) {
+            return intersectRayOrientedBox(origin, delta, box.a, box.half, *boxBasis);
+        }
+        const Vec3 localOrigin = rotateYaw(origin - box.a, -box.yaw);
+        const Vec3 localDelta = rotateYaw(delta, -box.yaw);
+        return intersectLocalAabb(localOrigin, localDelta, box.half);
     }
 };
 

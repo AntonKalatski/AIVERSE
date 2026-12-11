@@ -7,8 +7,8 @@
 
 <p align="center">
   <img alt="Release 3.1.0" src="https://img.shields.io/badge/release-3.1.0-2ea44f">
-  <img alt="317 agent skills" src="https://img.shields.io/badge/agent%20skills-317-d97757">
-  <img alt="166 libraries" src="https://img.shields.io/badge/libraries-166-6a3de8">
+  <img alt="318 agent skills" src="https://img.shields.io/badge/agent%20skills-318-d97757">
+  <img alt="167 libraries" src="https://img.shields.io/badge/libraries-167-6a3de8">
   <img alt="Deterministic" src="https://img.shields.io/badge/simulation-deterministic-111">
 </p>
 
@@ -19,7 +19,7 @@
 <h3 align="center">Eine Game-Engine für jedes Genre, in der ein KI-Agent das Spiel aus Daten baut, nicht aus Code</h3>
 
 <p align="center">
-  jedes Genre · vollständige RTS- und FPS-Module · 166 Mechanik-Bibliotheken · deterministische Simulation · ~190 MCP-Tools · 6 Plattformen
+  jedes Genre · vollständige RTS- und FPS-Module · 167 Mechanik-Bibliotheken · deterministische Simulation · ~190 MCP-Tools · 6 Plattformen
 </p>
 
 <p align="center">
@@ -95,12 +95,12 @@ AIVERSE liefert die Mechaniken selbst – und macht das Spiel zu etwas, an dem e
 
 | Problem | Wie AIVERSE es löst |
 |---|---|
-| **Universelle Engines liefern kein Gameplay.** Unity, Unreal und Godot bieten Rendering und Physik; Wegfindung für Massen, Kampf mit Kombos und Paraden, Gegner-KI, Zugreihenfolge, Kartenregeln, Wirtschaft – das schreibt jedes Studio monatelang selbst. | Mechaniken sind die Bausteine der Engine: vollständige RTS- und FPS-Module plus 166 deterministische Bibliotheken für andere Genres. Sie werden mit Daten konfiguriert und, wenn das nicht reicht, mit projekteigenen C++-Modulen erweitert; Lua ist für UI-Logik da. |
+| **Universelle Engines liefern kein Gameplay.** Unity, Unreal und Godot bieten Rendering und Physik; Wegfindung für Massen, Kampf mit Kombos und Paraden, Gegner-KI, Zugreihenfolge, Kartenregeln, Wirtschaft – das schreibt jedes Studio monatelang selbst. | Mechaniken sind die Bausteine der Engine: vollständige RTS- und FPS-Module plus 167 deterministische Bibliotheken für andere Genres. Sie werden mit Daten konfiguriert und, wenn das nicht reicht, mit projekteigenen C++-Modulen erweitert; Lua ist für UI-Logik da. |
 | **Klassische Engines sind für KI-Agenten unpraktisch.** Binäre Szenen, alles über eine GUI, kein schnelles Feedback – der Agent arbeitet blind. | Ein Projekt besteht aus lesbaren Textdateien. ~190 MCP-Tools decken Karten, Regeln, Terrain, UI, Effekte, Beleuchtung und Builds ab. Der Agent prüft seine Arbeit selbst: Bot-Matches, Szenarien mit Bestanden/Durchgefallen-Prüfungen, Balancing-Matrizen, ein Regel-Linter mit „did you mean…“-Hinweisen, Screenshots. |
 | **Multiplayer heißt endlose Desyncs.** Ein einziges `float` genügt, damit ein Match zwischen iPhone und Android auseinanderläuft. | Die Simulation ist überall bitgenau identisch: Festkomma statt Gleitkomma, eigener Zufallsgenerator, Prüfsummen. Die CI vergleicht bei jedem Push Matches auf Linux x64/ARM64, Windows und macOS. Über das Netz gehen nur Befehle; es gibt Lockstep mit Rollback und einen Server mit Matchmaking und Entscheidungen anhand von Replays. |
 | **Mobile GPUs sind schwach, das Spiel soll trotzdem gut aussehen.** | Jede teure Funktion – Schatten, Partikel, Terrain, Post-Effekte – hat Qualitätsstufen und passt sich der GPU an, von alten Mali- und Adreno-Chips bis Apple Silicon. |
 | **Die Veröffentlichung auf allen Plattformen ist ein eigenes Projekt.** Signaturen, Icons, Store- und Werbe-SDKs. | `aiversebuild` erzeugt mit einem Befehl eine .app, ein Xcode-Projekt, Gradle/APK, Web und .exe. Icons und Startbildschirme werden generiert. Plugins für App Store, Google Play, RuStore, Yandex Games, Steam, AdMob, AppLovin und mehr – ein Build enthält nur die, die das Spiel auswählt. |
-| **Jedes neue Spiel beginnt bei null.** | Über 30 spielbare Vorlagen, Genre-Kits mit Abnahme-Checklisten, 317 Skills für Agenten. Ein neues Spiel beginnt mit einem, das bereits funktioniert. |
+| **Jedes neue Spiel beginnt bei null.** | Über 30 spielbare Vorlagen, Genre-Kits mit Abnahme-Checklisten, 318 Skills für Agenten. Ein neues Spiel beginnt mit einem, das bereits funktioniert. |
 | **Meta und LiveOps werden in jedem Projekt neu geschrieben.** | `aiverse::meta`: Shop, Währungen, Quests, Pässe, tägliche Belohnungen, Energie, Clans, Turniere, Truhen mit Pity-System – in JSON konfiguriert. |
 
 ---
@@ -219,7 +219,7 @@ Vorlagen sind Pakete des [Katalogs](https://chromealex.github.io/AIVERSE/catalog
 **Gameplay**
 - ECS-Simulation in Festkomma, Replays, Snapshots für Rollback
 - Genre-Module: RTS (Wirtschaft, Bau, Armeen, KI) und FPS (autoritativer Server, große Welten)
-- 166 Bibliotheken: Bewegung, Kampf, Waffen, Sinne, Dialoge, Züge, Karten, Rätsel, Runs, Rhythmus, Produktion
+- 167 Bibliotheken: Bewegung, Kampf, Waffen, Sinne, Dialoge, Züge, Karten, Rätsel, Runs, Rhythmus, Produktion
 - Wegfindung: A\*, HPA\*, Flow Fields, Navmesh, ORCA/RVO2
 - Terrain mit Steigungen und Sichtlinie, Karten bis 2048², kugelförmige Planeten
 - Trigger, Lua 5.4, native C++-Module
@@ -244,7 +244,7 @@ Vorlagen sind Pakete des [Katalogs](https://chromealex.github.io/AIVERSE/catalog
 - Andockbarer Editor im Unity-Stil: Szene, Inspector, Terrain, Effekte, Beleuchtung, UI, Testspiel und Gerätesimulator
 - `aiversemcp` – MCP-Server für Agenten – PHYSIS-Kartenkonfiguration, Validierung und Undo/Redo
 - Assistent **Spiel erstellen**
-- 317 Skills für Agenten und Genre-Kits mit Abnahme-Checklisten
+- 318 Skills für Agenten und Genre-Kits mit Abnahme-Checklisten
 - Importer für Assets klassischer Spiele aus Ihrer eigenen Kopie
 
 </td>

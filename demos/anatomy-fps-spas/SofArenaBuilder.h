@@ -1,6 +1,8 @@
 #pragma once
-// Procedural courtyard geometry, RuntimeBuildingGenerator perimeter buildings,
+// Procedural 4-bay tactical showcase yard, RuntimeBuildingGenerator perimeter buildings,
 // and TerraWeaveArbor trees for SofArenaLevel.
+// Merges procedural box geometry per material (reducing primitive & draw-call count by ~6x)
+// and builds dedicated Bay B destructible-prop pedestals + Bay C Spider climbing blocks.
 
 #include "SofArenaTextures.h"
 #include "engine/buildings/BuildingMaterialAssets.h"
@@ -10,6 +12,7 @@
 #include "engine/world/TerraWeaveTreePresets.h"
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -66,39 +69,9 @@ struct SofArenaBuilder final {
                                  render::float3 size,
                                  float uvTile = 1.0f) {
         using namespace render;
-        const float hx = size.x * 0.5f;
-        const float hy = size.y * 0.5f;
-        const float hz = size.z * 0.5f;
         const uint32_t firstVertex = static_cast<uint32_t>(model.vertices.size());
         const uint32_t firstIndex = static_cast<uint32_t>(model.indices.size());
-
-        auto addFace = [&](float3 a, float3 b, float3 c, float3 d, float3 n, float uScale, float vScale) {
-            const uint32_t base = static_cast<uint32_t>(model.vertices.size());
-            const float3 pts[4] = {a, b, c, d};
-            const float2 uvs[4] = {{0, 0}, {uScale, 0}, {uScale, vScale}, {0, vScale}};
-            for (int i = 0; i < 4; ++i) {
-                ModelVertex v;
-                v.pos = center + pts[i];
-                v.nrm = n;
-                v.uv = uvs[i];
-                v.color = 0xffffffffu;
-                model.vertices.push_back(v);
-            }
-            model.indices.push_back(base + 0);
-            model.indices.push_back(base + 1);
-            model.indices.push_back(base + 2);
-            model.indices.push_back(base + 0);
-            model.indices.push_back(base + 2);
-            model.indices.push_back(base + 3);
-        };
-
-        addFace({-hx,  hy, -hz}, {-hx,  hy,  hz}, { hx,  hy,  hz}, { hx,  hy, -hz}, {0,  1, 0}, size.x * uvTile, size.z * uvTile);
-        addFace({-hx, -hy,  hz}, {-hx, -hy, -hz}, { hx, -hy, -hz}, { hx, -hy,  hz}, {0, -1, 0}, size.x * uvTile, size.z * uvTile);
-        addFace({-hx, -hy,  hz}, { hx, -hy,  hz}, { hx,  hy,  hz}, {-hx,  hy,  hz}, {0, 0,  1}, size.x * uvTile, size.y * uvTile);
-        addFace({ hx, -hy, -hz}, {-hx, -hy, -hz}, {-hx,  hy, -hz}, { hx,  hy, -hz}, {0, 0, -1}, size.x * uvTile, size.y * uvTile);
-        addFace({ hx, -hy,  hz}, { hx, -hy, -hz}, { hx,  hy, -hz}, { hx,  hy,  hz}, { 1, 0, 0}, size.z * uvTile, size.y * uvTile);
-        addFace({-hx, -hy, -hz}, {-hx, -hy,  hz}, {-hx,  hy,  hz}, {-hx,  hy, -hz}, {-1, 0, 0}, size.z * uvTile, size.y * uvTile);
-
+        emitBoxGeometry(model.vertices, model.indices, center, size, uvTile);
         Primitive prim;
         prim.material = materialIndex;
         prim.firstVertex = firstVertex;
@@ -109,15 +82,87 @@ struct SofArenaBuilder final {
     }
 
 private:
-    static void addSolidPropBox(SofArenaSceneData& out,
-                                render::Model& model,
-                                int matIdx,
+    struct StagedBox {
+        render::float3 center{};
+        render::float3 size{};
+        float uvTile = 1.0f;
+    };
+
+    // Groups boxes by materialIndex so each material emits exactly ONE merged Primitive.
+    struct MaterialBoxBatcher {
+        std::map<int, std::vector<StagedBox>> buckets;
+
+        void add(int matIdx, render::float3 center, render::float3 size, float uvTile) {
+            buckets[matIdx].push_back({center, size, uvTile});
+        }
+
+        void flushToModel(render::Model& model) const {
+            using namespace render;
+            for (const auto& [matIdx, boxes] : buckets) {
+                if (boxes.empty()) continue;
+                const uint32_t firstVertex = static_cast<uint32_t>(model.vertices.size());
+                const uint32_t firstIndex = static_cast<uint32_t>(model.indices.size());
+                for (const auto& b : boxes) {
+                    emitBoxGeometry(model.vertices, model.indices, b.center, b.size, b.uvTile);
+                }
+                Primitive prim;
+                prim.material = matIdx;
+                prim.firstVertex = firstVertex;
+                prim.vertexCount = static_cast<uint32_t>(model.vertices.size()) - firstVertex;
+                prim.firstIndex = firstIndex;
+                prim.indexCount = static_cast<uint32_t>(model.indices.size()) - firstIndex;
+                model.meshes[0].primitives.push_back(prim);
+            }
+        }
+    };
+
+    static void emitBoxGeometry(std::vector<render::ModelVertex>& verts,
+                                std::vector<uint32_t>& inds,
                                 render::float3 center,
                                 render::float3 size,
-                                float uvTile,
-                                bool metallic,
-                                bool collide = true) {
-        appendBoxToModel(model, matIdx, center, size, uvTile);
+                                float uvTile) {
+        using namespace render;
+        const float hx = size.x * 0.5f;
+        const float hy = size.y * 0.5f;
+        const float hz = size.z * 0.5f;
+
+        auto addFace = [&](float3 a, float3 b, float3 c, float3 d, float3 n, float uScale, float vScale) {
+            const uint32_t base = static_cast<uint32_t>(verts.size());
+            const float3 pts[4] = {a, b, c, d};
+            const float2 uvs[4] = {{0, 0}, {uScale, 0}, {uScale, vScale}, {0, vScale}};
+            for (int i = 0; i < 4; ++i) {
+                ModelVertex v;
+                v.pos = center + pts[i];
+                v.nrm = n;
+                v.uv = uvs[i];
+                v.color = 0xffffffffu;
+                verts.push_back(v);
+            }
+            inds.push_back(base + 0);
+            inds.push_back(base + 1);
+            inds.push_back(base + 2);
+            inds.push_back(base + 0);
+            inds.push_back(base + 2);
+            inds.push_back(base + 3);
+        };
+
+        addFace({-hx,  hy, -hz}, {-hx,  hy,  hz}, { hx,  hy,  hz}, { hx,  hy, -hz}, {0,  1, 0}, size.x * uvTile, size.z * uvTile);
+        addFace({-hx, -hy,  hz}, {-hx, -hy, -hz}, { hx, -hy, -hz}, { hx, -hy,  hz}, {0, -1, 0}, size.x * uvTile, size.z * uvTile);
+        addFace({-hx, -hy,  hz}, { hx, -hy,  hz}, { hx,  hy,  hz}, {-hx,  hy,  hz}, {0, 0,  1}, size.x * uvTile, size.y * uvTile);
+        addFace({ hx, -hy, -hz}, {-hx, -hy, -hz}, {-hx,  hy, -hz}, { hx,  hy, -hz}, {0, 0, -1}, size.x * uvTile, size.y * uvTile);
+        addFace({ hx, -hy,  hz}, { hx, -hy, -hz}, { hx,  hy, -hz}, { hx,  hy,  hz}, { 1, 0, 0}, size.z * uvTile, size.y * uvTile);
+        addFace({-hx, -hy, -hz}, {-hx, -hy,  hz}, {-hx,  hy,  hz}, {-hx,  hy, -hz}, {-1, 0, 0}, size.z * uvTile, size.y * uvTile);
+    }
+
+    static void addSolidBox(SofArenaSceneData& out,
+                            MaterialBoxBatcher& batcher,
+                            int matIdx,
+                            render::float3 center,
+                            render::float3 size,
+                            float uvTile,
+                            bool metallic,
+                            bool collide = true) {
+        batcher.add(matIdx, center, size, uvTile);
         if (collide) {
             const render::float3 half = size * 0.5f;
             out.solids.push_back({center - half, center + half, metallic});
@@ -150,19 +195,22 @@ private:
         grass.baseTex = 1;
         out.groundModel->materials.push_back(grass);
 
-        appendBoxToModel(*out.groundModel, 0, {0.0f, -0.10f, 1.0f}, {36.0f, 0.20f, 34.0f}, 0.22f);
-        appendBoxToModel(*out.groundModel, 1, {0.0f, -0.14f, 2.0f}, {120.0f, 0.20f, 120.0f}, 0.14f);
-        appendBoxToModel(*out.groundModel, 1, {-13.5f, 0.03f, 13.5f}, {4.2f, 0.06f, 4.2f}, 0.4f);
-        appendBoxToModel(*out.groundModel, 1, { 13.5f, 0.03f, 13.5f}, {4.2f, 0.06f, 4.2f}, 0.4f);
-        appendBoxToModel(*out.groundModel, 1, {-13.8f, 0.03f, -11.2f}, {3.8f, 0.06f, 4.0f}, 0.4f);
-        appendBoxToModel(*out.groundModel, 1, { 13.8f, 0.03f, -11.2f}, {3.8f, 0.06f, 4.0f}, 0.4f);
+        MaterialBoxBatcher batcher;
+        batcher.add(0, {0.0f, -0.10f, 1.0f}, {36.0f, 0.20f, 34.0f}, 0.22f);
+        batcher.add(1, {0.0f, -0.14f, 2.0f}, {120.0f, 0.20f, 120.0f}, 0.14f);
+        batcher.add(1, {-13.5f, 0.03f, 13.5f}, {4.2f, 0.06f, 4.2f}, 0.4f);
+        batcher.add(1, { 13.5f, 0.03f, 13.5f}, {4.2f, 0.06f, 4.2f}, 0.4f);
+        batcher.add(1, {-13.8f, 0.03f, -11.2f}, {3.8f, 0.06f, 4.0f}, 0.4f);
+        batcher.add(1, { 13.8f, 0.03f, -11.2f}, {3.8f, 0.06f, 4.0f}, 0.4f);
+        batcher.flushToModel(*out.groundModel);
 
         Node root;
         root.name = "ground";
         root.mesh = 0;
         out.groundModel->nodes.push_back(root);
-        generateTangents(out.groundModel->vertices, out.groundModel->indices, 0,
-                         static_cast<uint32_t>(out.groundModel->indices.size()));
+        for (const auto& p : out.groundModel->meshes[0].primitives) {
+            generateTangents(out.groundModel->vertices, out.groundModel->indices, p.firstIndex, p.indexCount);
+        }
         out.groundModel->finalize();
         (void)uploadModel(device, *out.groundModel);
     }
@@ -184,7 +232,7 @@ private:
         concrete.baseColor = {1.15f, 1.13f, 1.08f, 1.0f};
         concrete.roughness = 0.88f;
         concrete.baseTex = 0;
-        out.propsModel->materials.push_back(concrete);
+        out.propsModel->materials.push_back(concrete); // 0
 
         Material redContainer;
         redContainer.name = "sof.container.red";
@@ -192,7 +240,7 @@ private:
         redContainer.metallic = 0.45f;
         redContainer.roughness = 0.52f;
         redContainer.baseTex = 1;
-        out.propsModel->materials.push_back(redContainer);
+        out.propsModel->materials.push_back(redContainer); // 1
 
         Material blueContainer;
         blueContainer.name = "sof.container.blue";
@@ -200,68 +248,107 @@ private:
         blueContainer.metallic = 0.45f;
         blueContainer.roughness = 0.52f;
         blueContainer.baseTex = 2;
-        out.propsModel->materials.push_back(blueContainer);
+        out.propsModel->materials.push_back(blueContainer); // 2
 
         Material woodCrate;
         woodCrate.name = "sof.crate";
         woodCrate.baseColor = {1.0f, 1.0f, 1.0f, 1.0f};
         woodCrate.roughness = 0.82f;
         woodCrate.baseTex = 3;
-        out.propsModel->materials.push_back(woodCrate);
+        out.propsModel->materials.push_back(woodCrate); // 3
 
         Material darkSteel;
-        darkSteel.name = "sof.barrel";
-        darkSteel.baseColor = {0.22f, 0.30f, 0.24f, 1.0f};
-        darkSteel.metallic = 0.55f;
-        darkSteel.roughness = 0.42f;
-        out.propsModel->materials.push_back(darkSteel);
+        darkSteel.name = "sof.steel";
+        darkSteel.baseColor = {0.16f, 0.19f, 0.22f, 1.0f};
+        darkSteel.metallic = 0.72f;
+        darkSteel.roughness = 0.40f;
+        out.propsModel->materials.push_back(darkSteel); // 4
 
-        addSolidPropBox(out, *out.propsModel, 0, {0.0f, 1.25f, 16.2f}, {33.0f, 2.5f, 0.6f}, 0.35f, false);
-        addSolidPropBox(out, *out.propsModel, 0, {0.0f, 1.25f, -14.2f}, {33.0f, 2.5f, 0.6f}, 0.35f, false);
-        addSolidPropBox(out, *out.propsModel, 0, {-16.2f, 1.25f, 1.0f}, {0.6f, 2.5f, 30.8f}, 0.35f, false);
-        addSolidPropBox(out, *out.propsModel, 0, { 16.2f, 1.25f, 1.0f}, {0.6f, 2.5f, 30.8f}, 0.35f, false);
+        MaterialBoxBatcher batcher;
+
+        // Perimeter concrete walls & buttresses
+        addSolidBox(out, batcher, 0, {0.0f, 1.25f, 16.2f}, {33.0f, 2.5f, 0.6f}, 0.35f, false);
+        addSolidBox(out, batcher, 0, {0.0f, 1.25f, -14.2f}, {33.0f, 2.5f, 0.6f}, 0.35f, false);
+        addSolidBox(out, batcher, 0, {-16.2f, 1.25f, 1.0f}, {0.6f, 2.5f, 30.8f}, 0.35f, false);
+        addSolidBox(out, batcher, 0, { 16.2f, 1.25f, 1.0f}, {0.6f, 2.5f, 30.8f}, 0.35f, false);
         for (float px = -12.0f; px <= 12.0f; px += 6.0f) {
-            appendBoxToModel(*out.propsModel, 0, {px, 1.45f, 16.0f}, {0.7f, 2.9f, 0.9f}, 0.5f);
-            appendBoxToModel(*out.propsModel, 0, {px, 1.45f, -14.0f}, {0.7f, 2.9f, 0.9f}, 0.5f);
+            batcher.add(0, {px, 1.45f, 16.0f}, {0.7f, 2.9f, 0.9f}, 0.5f);
+            batcher.add(0, {px, 1.45f, -14.0f}, {0.7f, 2.9f, 0.9f}, 0.5f);
         }
 
-        addSolidPropBox(out, *out.propsModel, 1, {-8.6f, 1.35f, 6.2f}, {2.6f, 2.7f, 6.2f}, 0.5f, true);
-        addSolidPropBox(out, *out.propsModel, 2, { 8.8f, 1.35f, 4.4f}, {2.6f, 2.7f, 6.2f}, 0.5f, true);
+        // Flanking shipping containers framing the 4-bay range
+        addSolidBox(out, batcher, 1, {-9.2f, 1.35f, 6.2f}, {2.6f, 2.7f, 6.2f}, 0.5f, true);
+        addSolidBox(out, batcher, 2, { 9.2f, 1.35f, 4.4f}, {2.6f, 2.7f, 6.2f}, 0.5f, true);
 
-        addSolidPropBox(out, *out.propsModel, 0, {-4.8f, 0.52f, -2.0f}, {2.2f, 1.04f, 0.68f}, 0.5f, false);
-        addSolidPropBox(out, *out.propsModel, 0, { 4.8f, 0.52f, -1.2f}, {2.2f, 1.04f, 0.68f}, 0.5f, false);
-        addSolidPropBox(out, *out.propsModel, 0, { 0.0f, 0.52f, 11.4f}, {3.8f, 1.04f, 0.72f}, 0.5f, false);
+        // Tactical low cover shifted slightly outward so Bay B & Bay C stay cleanly visible from player start
+        addSolidBox(out, batcher, 0, {-7.6f, 0.52f, -2.4f}, {2.1f, 1.04f, 0.66f}, 0.5f, false);
+        addSolidBox(out, batcher, 0, { 7.6f, 0.52f, -2.0f}, {2.1f, 1.04f, 0.66f}, 0.5f, false);
+        // Bay D rear blast berm
+        addSolidBox(out, batcher, 0, { 0.0f, 0.52f, 11.8f}, {4.2f, 1.04f, 0.72f}, 0.5f, false);
 
-        addSolidPropBox(out, *out.propsModel, 3, {-6.2f, 0.55f, 3.0f}, {1.15f, 1.10f, 1.15f}, 0.9f, false);
-        addSolidPropBox(out, *out.propsModel, 3, { 6.4f, 0.58f, 1.4f}, {1.20f, 1.16f, 1.20f}, 0.9f, false);
-        addSolidPropBox(out, *out.propsModel, 3, { 6.3f, 1.56f, 1.3f}, {0.82f, 0.80f, 0.82f}, 1.0f, false);
-        addSolidPropBox(out, *out.propsModel, 3, {-7.2f, 0.50f, -6.5f}, {1.10f, 1.00f, 1.10f}, 0.9f, false);
-        addSolidPropBox(out, *out.propsModel, 4, {-6.4f, 0.48f, 1.5f}, {0.62f, 0.96f, 0.62f}, 1.0f, true);
-        addSolidPropBox(out, *out.propsModel, 4, { 6.5f, 0.48f, 2.8f}, {0.62f, 0.96f, 0.62f}, 1.0f, true);
+        // Bay B (Left Fracture Stand, X = -4.8):
+        //   1) Steel mounting gantry for Tempered Glass Pane (aperture center {-4.8, 1.55, 1.8}, 1.65m x 1.40m)
+        addSolidBox(out, batcher, 4, {-4.8f, 0.42f, 1.8f}, {1.90f, 0.84f, 0.34f}, 0.8f, true);  // base plinth
+        addSolidBox(out, batcher, 4, {-5.68f, 1.56f, 1.8f}, {0.11f, 1.46f, 0.14f}, 0.8f, true); // left post
+        addSolidBox(out, batcher, 4, {-3.92f, 1.56f, 1.8f}, {0.11f, 1.46f, 0.14f}, 0.8f, true); // right post
+        addSolidBox(out, batcher, 4, {-4.8f, 2.31f, 1.8f}, {1.88f, 0.10f, 0.14f}, 0.8f, true);  // top header
+        //   2) Concrete foundation curb for Destructible Concrete Wall slab (center {-4.8, 1.15, 4.4})
+        addSolidBox(out, batcher, 0, {-4.8f, 0.07f, 4.4f}, {2.02f, 0.14f, 0.46f}, 0.6f, false);
 
-        appendBoxToModel(*out.propsModel, 0, {-13.5f, 0.10f, 11.4f}, {4.4f, 0.20f, 0.25f}, 0.6f);
-        appendBoxToModel(*out.propsModel, 0, {-11.4f, 0.10f, 13.5f}, {0.25f, 0.20f, 4.4f}, 0.6f);
-        appendBoxToModel(*out.propsModel, 0, { 13.5f, 0.10f, 11.4f}, {4.4f, 0.20f, 0.25f}, 0.6f);
-        appendBoxToModel(*out.propsModel, 0, { 11.4f, 0.10f, 13.5f}, {0.25f, 0.20f, 4.4f}, 0.6f);
+        // Bay C (Right Heavy & Climbing Pad, X = +4.6):
+        //   Two-tier concrete climb block so 8-legged Spider SurfaceLocomotion climbs real arena solids!
+        addSolidBox(out, batcher, 0, {4.6f, 0.15f, 5.15f}, {2.40f, 0.30f, 0.60f}, 0.6f, false);
+        addSolidBox(out, batcher, 0, {4.6f, 0.30f, 6.20f}, {2.40f, 0.60f, 1.50f}, 0.6f, false);
+
+        // Side crates & steel drums outside the 4 active test bays
+        addSolidBox(out, batcher, 3, {-7.8f, 0.55f, 1.2f}, {1.15f, 1.10f, 1.15f}, 0.9f, false);
+        addSolidBox(out, batcher, 3, { 7.4f, 0.58f, 1.0f}, {1.20f, 1.16f, 1.20f}, 0.9f, false);
+        addSolidBox(out, batcher, 3, { 7.3f, 1.56f, 0.9f}, {0.82f, 0.80f, 0.82f}, 1.0f, false);
+        addSolidBox(out, batcher, 3, {-7.6f, 0.50f, -6.5f}, {1.10f, 1.00f, 1.10f}, 0.9f, false);
+        addSolidBox(out, batcher, 4, {-7.8f, 0.48f, -0.2f}, {0.62f, 0.96f, 0.62f}, 1.0f, true);
+        addSolidBox(out, batcher, 4, { 7.5f, 0.48f, 2.5f}, {0.62f, 0.96f, 0.62f}, 1.0f, true);
+
+        // Corner planter curbs
+        batcher.add(0, {-13.5f, 0.10f, 11.4f}, {4.4f, 0.20f, 0.25f}, 0.6f);
+        batcher.add(0, {-11.4f, 0.10f, 13.5f}, {0.25f, 0.20f, 4.4f}, 0.6f);
+        batcher.add(0, { 13.5f, 0.10f, 11.4f}, {4.4f, 0.20f, 0.25f}, 0.6f);
+        batcher.add(0, { 11.4f, 0.10f, 13.5f}, {0.25f, 0.20f, 4.4f}, 0.6f);
+
+        batcher.flushToModel(*out.propsModel);
 
         Node root;
         root.name = "props";
         root.mesh = 0;
         out.propsModel->nodes.push_back(root);
-        generateTangents(out.propsModel->vertices, out.propsModel->indices, 0,
-                         static_cast<uint32_t>(out.propsModel->indices.size()));
+        for (const auto& p : out.propsModel->meshes[0].primitives) {
+            generateTangents(out.propsModel->vertices, out.propsModel->indices, p.firstIndex, p.indexCount);
+        }
         out.propsModel->finalize();
         (void)uploadModel(device, *out.propsModel);
 
-        // Painted shooting-range lane markings & hazard stripes (below blood pools at y=0.014+).
+        // Painted 4-bay range markings & hazard stripes (y=0.008, safely below blood pools at y=0.014+).
         MeshBuilder marks;
         const uint32_t hazardYellow = rgba(212, 174, 58);
         const uint32_t fadedWhite = rgba(196, 200, 205);
-        marks.color(hazardYellow).box({0.0f, 0.008f, -3.5f}, {10.0f, 0.012f, 0.14f});
-        marks.color(hazardYellow).box({0.0f, 0.008f, 0.5f}, {8.0f, 0.012f, 0.10f});
-        marks.color(fadedWhite).box({0.0f, 0.008f, 5.5f}, {8.0f, 0.012f, 0.10f});
-        marks.color(fadedWhite).box({-4.0f, 0.008f, 3.0f}, {0.10f, 0.012f, 13.0f});
-        marks.color(fadedWhite).box({ 4.0f, 0.008f, 3.0f}, {0.10f, 0.012f, 13.0f});
+        const uint32_t bayCyan = rgba(68, 176, 208);
+        const uint32_t bayAmber = rgba(216, 128, 48);
+
+        // Firing line & Bay A (Center Humanoid Lane)
+        marks.color(hazardYellow).box({0.0f, 0.008f, -3.5f}, {12.8f, 0.012f, 0.14f});
+        marks.color(hazardYellow).box({0.0f, 0.008f,  0.8f}, { 6.8f, 0.012f, 0.10f});
+        marks.color(fadedWhite).box({-3.6f, 0.008f, 3.0f}, {0.10f, 0.012f, 13.0f});
+        marks.color(fadedWhite).box({ 3.6f, 0.008f, 3.0f}, {0.10f, 0.012f, 13.0f});
+        marks.color(fadedWhite).box({ 0.0f, 0.008f, 7.2f}, {12.0f, 0.012f, 0.10f}); // Bay D patrol boundary
+
+        // Bay B (Left Destructible Prop Bay outline in cyan)
+        marks.color(bayCyan).box({-4.8f, 0.008f, 0.6f}, {2.6f, 0.012f, 0.09f});
+        marks.color(bayCyan).box({-4.8f, 0.008f, 5.6f}, {2.6f, 0.012f, 0.09f});
+        marks.color(bayCyan).box({-6.1f, 0.008f, 3.1f}, {0.09f, 0.012f, 5.1f});
+
+        // Bay C (Right Heavy Mech / Spider Climbing Pad outline in amber)
+        marks.color(bayAmber).box({ 4.6f, 0.008f, 0.6f}, {2.8f, 0.012f, 0.09f});
+        marks.color(bayAmber).box({ 4.6f, 0.008f, 7.1f}, {2.8f, 0.012f, 0.09f});
+        marks.color(bayAmber).box({ 6.0f, 0.008f, 3.85f}, {0.09f, 0.012f, 6.6f});
         out.markingsMesh = marks.upload(device);
 
         MeshBuilder poles;

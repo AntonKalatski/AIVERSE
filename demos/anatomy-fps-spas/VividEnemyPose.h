@@ -269,18 +269,23 @@ private:
                                   (st.dead ? st.deathHeadRollSign * 0.42f : -side * 0.28f) * p2Ease);
         applyModelSpaceJointDelta(model, pose, rig.head, {0, 0, 1}, side * 0.18f * p2Ease);
 
-        // 4) Legs: buckled natural bend on the injured side; healthy leg bends realistically under load
-        //    and uses real solveTwoBoneIK during Phase 1 to keep the healthy foot planted on the asphalt!
-        if (st.lostLeftLeg || !st.lostRightLeg) {
-            applyModelSpaceJointDelta(model, pose, rig.thighL, {1, 0, 0}, -0.62f * p1Ease - 0.14f * p2Ease);
-            applyModelSpaceJointDelta(model, pose, rig.calfL, {1, 0, 0}, 1.05f * p1Ease + 0.18f * p2Ease);
-            applyModelSpaceJointDelta(model, pose, rig.thighL, {0, 0, 1}, 0.18f * p2Ease);
-        }
-        if (st.lostRightLeg || !st.lostLeftLeg) {
-            applyModelSpaceJointDelta(model, pose, rig.thighR, {1, 0, 0}, -0.46f * p1Ease - 0.10f * p2Ease);
-            applyModelSpaceJointDelta(model, pose, rig.calfR, {1, 0, 0}, 0.88f * p1Ease + 0.14f * p2Ease);
-            applyModelSpaceJointDelta(model, pose, rig.thighR, {0, 0, 1}, -0.16f * p2Ease);
-        }
+        // 4) Legs: rest any severed thigh/stump down onto the asphalt (cancelling pelvis lean-back
+        //    so severed stumps never stick skyward), while intact legs buckle naturally under load
+        //    and use solveTwoBoneIK during Phase 1 to keep a surviving foot planted.
+        auto poseCollapseLeg = [&](int thighIdx, int calfIdx, bool lostLeg, float sideSign) {
+            if (lostLeg) {
+                // Counter-pitch downward (+X) during ground settle so the severed thigh rests near the floor.
+                applyModelSpaceJointDelta(model, pose, thighIdx, {1, 0, 0}, -0.10f * p1Ease + 0.56f * p2Ease);
+                applyModelSpaceJointDelta(model, pose, thighIdx, {0, 0, 1}, sideSign * (0.08f * p1Ease + 0.20f * p2Ease));
+                applyModelSpaceJointDelta(model, pose, calfIdx, {1, 0, 0}, 0.28f * p1Ease + 0.24f * p2Ease);
+            } else {
+                applyModelSpaceJointDelta(model, pose, thighIdx, {1, 0, 0}, -0.36f * p1Ease + 0.22f * p2Ease);
+                applyModelSpaceJointDelta(model, pose, calfIdx, {1, 0, 0}, 0.84f * p1Ease + 0.22f * p2Ease);
+                applyModelSpaceJointDelta(model, pose, thighIdx, {0, 0, 1}, sideSign * 0.16f * p2Ease);
+            }
+        };
+        poseCollapseLeg(rig.thighL, rig.calfL, st.lostLeftLeg, 1.0f);
+        poseCollapseLeg(rig.thighR, rig.calfR, st.lostRightLeg, -1.0f);
 
         // Plant the surviving foot during the initial buckle via engine solveTwoBoneIK so it bends cleanly.
         const float ikW = (1.0f - p2Ease) * 0.88f;

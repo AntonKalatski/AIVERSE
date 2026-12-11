@@ -7,8 +7,8 @@
 
 <p align="center">
   <img alt="Release 3.1.0" src="https://img.shields.io/badge/release-3.1.0-2ea44f">
-  <img alt="317 agent skills" src="https://img.shields.io/badge/agent%20skills-317-d97757">
-  <img alt="166 libraries" src="https://img.shields.io/badge/libraries-166-6a3de8">
+  <img alt="318 agent skills" src="https://img.shields.io/badge/agent%20skills-318-d97757">
+  <img alt="167 libraries" src="https://img.shields.io/badge/libraries-167-6a3de8">
   <img alt="Deterministic" src="https://img.shields.io/badge/simulation-deterministic-111">
 </p>
 
@@ -19,7 +19,7 @@
 <h3 align="center">Un motor de juegos para cualquier género, donde un agente de IA construye el juego con datos, no con código</h3>
 
 <p align="center">
-  cualquier género · módulos completos de RTS y FPS · 166 bibliotecas de mecánicas · simulación determinista · ~190 herramientas MCP · 6 plataformas
+  cualquier género · módulos completos de RTS y FPS · 167 bibliotecas de mecánicas · simulación determinista · ~190 herramientas MCP · 6 plataformas
 </p>
 
 <p align="center">
@@ -95,12 +95,12 @@ AIVERSE ofrece las mecánicas en sí y hace que un agente pueda trabajar en el j
 
 | Problema | Cómo lo resuelve AIVERSE |
 |---|---|
-| **Los motores generalistas no traen jugabilidad.** Unity, Unreal y Godot ofrecen renderizado y física; la búsqueda de rutas para multitudes, el combate con combos y paradas, la IA enemiga, el orden de turnos, las reglas de cartas, la economía: cada estudio pasa meses escribiéndolos. | Las mecánicas son las piezas del motor: módulos completos de RTS y FPS más 166 bibliotecas deterministas para otros géneros. Se configuran con datos y, cuando no basta, se amplían con módulos C++ propios del proyecto; Lua es para la lógica de la interfaz. |
+| **Los motores generalistas no traen jugabilidad.** Unity, Unreal y Godot ofrecen renderizado y física; la búsqueda de rutas para multitudes, el combate con combos y paradas, la IA enemiga, el orden de turnos, las reglas de cartas, la economía: cada estudio pasa meses escribiéndolos. | Las mecánicas son las piezas del motor: módulos completos de RTS y FPS más 167 bibliotecas deterministas para otros géneros. Se configuran con datos y, cuando no basta, se amplían con módulos C++ propios del proyecto; Lua es para la lógica de la interfaz. |
 | **Los motores clásicos son incómodos para agentes de IA.** Escenas binarias, todo a través de una GUI, sin respuesta rápida: el agente trabaja a ciegas. | Un proyecto son archivos de texto legibles. ~190 herramientas MCP cubren mapas, reglas, terreno, UI, efectos, iluminación y builds. El agente verifica su propio trabajo: partidas entre bots, escenarios con comprobaciones de éxito/fallo, matrices de equilibrio, un linter de reglas con sugerencias «did you mean…», capturas de pantalla. |
 | **El multijugador implica desincronizaciones sin fin.** Basta un `float` para que una partida entre un iPhone y un Android se desvíe. | La simulación es idéntica bit a bit en todas partes: punto fijo en lugar de flotantes, generador aleatorio propio, sumas de verificación. La CI compara partidas en Linux x64/ARM64, Windows y macOS en cada push. Por la red solo viajan comandos; hay lockstep con rollback y un servidor con emparejamiento y veredictos basados en repeticiones. |
 | **Las GPU móviles son débiles, pero el juego debe verse bien.** | Cada función costosa —sombras, partículas, terreno, posprocesado— tiene niveles de calidad y se adapta a la GPU, desde viejas Mali y Adreno hasta Apple Silicon. |
 | **Publicar en todas las plataformas es un proyecto en sí mismo.** Firmas, iconos, SDK de tiendas y anuncios. | `aiversebuild` genera con un solo comando un .app, un proyecto de Xcode, Gradle/APK, web y .exe. Los iconos y pantallas de carga se generan solos. Plugins para App Store, Google Play, RuStore, Yandex Games, Steam, AdMob, AppLovin y más; cada build incluye solo los que el juego elige. |
-| **Cada juego nuevo empieza de cero.** | Más de 30 plantillas jugables, kits de género con listas de aceptación y 317 habilidades para agentes. Un juego nuevo parte de uno que ya funciona. |
+| **Cada juego nuevo empieza de cero.** | Más de 30 plantillas jugables, kits de género con listas de aceptación y 318 habilidades para agentes. Un juego nuevo parte de uno que ya funciona. |
 | **La meta y el LiveOps se reescriben en cada proyecto.** | `aiverse::meta`: tienda, monedas, misiones, pases, recompensas diarias, energía, clanes, torneos, cofres con garantía, todo configurado en JSON. |
 
 ---
@@ -219,7 +219,7 @@ Las plantillas son paquetes del [catálogo](https://chromealex.github.io/AIVERSE
 **Jugabilidad**
 - Simulación ECS en punto fijo, repeticiones, instantáneas para rollback
 - Módulos de género: RTS (economía, construcción, ejércitos, IA) y FPS (servidor autoritativo, mundos grandes)
-- 166 bibliotecas: movimiento, combate, armas, sentidos, diálogos, turnos, cartas, puzles, partidas, ritmo, producción
+- 167 bibliotecas: movimiento, combate, armas, sentidos, diálogos, turnos, cartas, puzles, partidas, ritmo, producción
 - Búsqueda de rutas: A\*, HPA\*, flow fields, navmesh, ORCA/RVO2
 - Terreno con pendientes y línea de visión, mapas de hasta 2048², planetas esféricos
 - Disparadores, Lua 5.4, módulos nativos en C++
@@ -244,7 +244,7 @@ Las plantillas son paquetes del [catálogo](https://chromealex.github.io/AIVERSE
 - Editor acoplable al estilo de Unity: escena, inspector, terreno, efectos, iluminación, UI, prueba de juego y simulador de dispositivos
 - `aiversemcp`: servidor MCP para agentes — configuración PHYSIS de mapas, validación y Undo/Redo
 - Asistente **Crear un juego**
-- 317 habilidades para agentes y kits de género con listas de aceptación
+- 318 habilidades para agentes y kits de género con listas de aceptación
 - Importadores de recursos de juegos clásicos desde tu propia copia
 
 </td>

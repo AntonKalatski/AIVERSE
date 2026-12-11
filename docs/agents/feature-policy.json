@@ -2055,7 +2055,8 @@
       },
       "api_paths": [
         "libraries/include/aiverselib/mechanics/anatomy/Anatomy.h",
-        "libraries/include/aiverselib/mechanics/anatomy/AnatomyEcs.h"
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyEcs.h",
+        "engine/geometry/fracture/MeshFracture.h"
       ]
     }
   },

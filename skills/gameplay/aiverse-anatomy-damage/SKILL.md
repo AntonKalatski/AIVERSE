@@ -13,24 +13,27 @@ Use this skill when entities need data-driven body-part hierarchies with tissue 
 - Component headers (Archon-style small classes):
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyTypes.h`
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyBuilder.h` (`AnatomyProfileBuilder`, `AnatomyProfileValidator`, `AnatomyLayerFactory`, `makeAnatomyBodyState`)
-  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyGeometry.h` (`AnatomyHitResolver`: ray penetration, radial blast, cut-angle alignment over `CombatShape`)
-  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPipeline.h` (`AnatomyDamagePipeline`, `IAnatomyLayerDamagePolicy`, `LayeredFleshDamagePolicy`, `IAnatomyOutcomePass`, `WoundEmissionPass`, `AnatomyRepairService`, `stepAnatomy`)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyGeometry.h` (`AnatomyHitResolver`: ray penetration, radial blast, cut-angle alignment over `CombatShape` with optional 6-DOF `AnatomyOrientedBoxBasis`)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomySpatialIndex.h` (`AnatomyZoneSpatialIndex`: per-tick derived SPATIUM `Bvh<3, uint64_t>` zone broadphase with exact parity)
+  - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPipeline.h` (umbrella over `AnatomyContext.h`, `AnatomyPasses.h`, `AnatomyRepair.h`: `AnatomyDamagePipeline`, `IAnatomyLayerDamagePolicy`, `LayeredFleshDamagePolicy`, `IAnatomyOutcomePass`, `WoundEmissionPass`, `AnatomyRepairService`, `stepAnatomy`)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyWoundAndSupport.h` (`AnatomyWoundHelper`, `AnatomySupportEvaluator`: persistent local entry/exit wound records and morphology-agnostic support/balance/limp/impact telemetry)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyData.h` (`AnatomyJsonReader`, `readAnatomyProfile`)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyPersistence.h` (`AnatomySerializer::store`/`restore`, `saveAnatomy`, `loadAnatomy`, `anatomyHash`, `storeAnatomy`, `restoreAnatomy`)
   - `libraries/include/aiverselib/mechanics/anatomy/AnatomyWoundsBridge.h` (`AnatomyWoundsBridge::buildRequests` for `engine/mechanics/WoundsDisease.h`)
 - Optional ECS adapter: `libraries/include/aiverselib/mechanics/anatomy/AnatomyEcs.h` (`AnatomyProfileRegistry`, `AnatomyBodyComponent`, `AnatomyCommandQueue`, `AnatomyTickEventLog`, `AnatomyEcsSystem`)
+- Companion geometry-slicing package (presentation/cooking only, zero `engine/render` dependency): `AIVERSE::lib_mesh_fracture` (`engine/geometry/fracture/MeshFracture.h`, skill `skills/core/aiverse-mesh-fracture/SKILL.md`) consumes deterministic `cutOrigin`/`cutNormal`/`fractureSeed`/`fractureStyle`/`capSurfaceTag` cues emitted by `AIVERSE::lib_anatomy_damage` for arbitrary plane cuts, 2D radial glass shatter, and 3D Voronoi fracturing.
 - Build selection: CMake target `AIVERSE::lib_anatomy_damage` (links `aiverse_engine`, depends on `combat-actions` and `wounds-disease`); native OBJECT modules call `aiverse_native_use_libraries(target anatomy-damage)`.
 
 ## Data first (presets and JSON schema)
 
-Start from the three validated example profiles under `examples/libraries/mechanics/anatomy/`:
+Start from the four validated example profiles under `examples/libraries/mechanics/anatomy/`:
 
 - `examples/libraries/mechanics/anatomy/humanoid_sof.json` — 14-zone single-layer zonal dismemberment aligned with canonical VIVID figure joints (`pelvis`, `spine_01`, `spine_03`, `head`, `upperarm_l/r`, `lowerarm_l/r`, `hand_l/r`, `thigh_l/r`, `calf_l/r`).
 - `examples/libraries/mechanics/anatomy/humanoid_flesh.json` — matching 14-zone multi-layer tissue model (`armor -> skin -> flesh -> bone`) aligned with the same VIVID joints, with damage-type multipliers, pass-through trauma, fractures, cross-cut severing and overkill gibs.
-- `examples/libraries/mechanics/anatomy/combat_mech.json` — modular vehicle hierarchy with `regrowable: true` weapon mounts and struts for hangar reattachment.
+- `examples/libraries/mechanics/anatomy/combat_mech.json` — modular vehicle hierarchy with `supportRole: "leg"` / `"arm"` and `regrowable: true` weapon mounts and struts for hangar reattachment.
+- `examples/libraries/mechanics/anatomy/spider_arachnid.json` — 10-zone 8-legged arachnid hierarchy (`cephalothorax`, `abdomen`, `leg_l1..l4`, `leg_r1..r4` with `supportRole: "leg"` and `crawlThresholdMilli: 500`) for `SurfaceLocomotion` leg-loss limping and collapse.
 - Headless executable example: `examples/libraries/mechanics/anatomy/AnatomyExample.cpp`.
-- Interactive 3D FPS reference demo (opt-in `AIVERSE_BUILD_ANATOMY_FPS_DEMO=ON`): `demos/anatomy-fps-spas/` — binds `AIVERSE::lib_anatomy_damage` to native VIVID 3D actors, localized per-actor `ModelDraw::vertexOverride` + `AlphaMode::Mask` bullet holes/cutout cavities (`VividWoundDeformer.h`), biomechanical limp/IK collapse (`VividEnemyPose.h`), articulated Box3D ragdoll via `blendPhysicalPose` (`VividRagdoll.h`), 3 realism presets (`Realistic Tactical`, `Deep Wounds / FLESH`, `Arcade SoF`), 4 weapons (`1-4`), 4 reaction modes, verbatim JSON fallback (`EmbeddedAnatomyPresets.h`), pause-only control menu and canonical `InputFlow` (`AIVERSE::InputFlow`).
+- Interactive 3D FPS showcase demo (opt-in `AIVERSE_BUILD_ANATOMY_FPS_DEMO=ON`): `demos/anatomy-fps-spas/` — 4-bay range (`SofArenaBuilder.h`, `SofArenaLevel.h`, `RangeTargetSpawner.h`) demonstrating Humanoid VIVID (`VividEnemyActor.h`, `VividWoundDeformer.h`), Combat Mech (`CombatMechActor.h`, `MechPoseController.h`), 8-Legged Spider (`SpiderArachnidActor.h`, `SpiderLocomotionAdapter.h` on `SurfaceLocomotion`), and destructible glass/concrete props (`DestructiblePropActor.h`, `FractureMeshAdapter.h` over `AIVERSE::lib_mesh_fracture`), unified Box3D physics & articulated ragdolls (`SchismPhysicsWorld.h`, `ArticulatedRagdoll.h`, `blendPhysicalPose`), 5 `InputFlow`-bound weapons (`1-5`: 5.56 Carbine, SPAS-12 Buckshot, SPAS-12 Slug, M67 Frag Grenade, Schism Plane-Cutter with `Q`/`E` cut-plane roll), 3 realism presets, 4 reaction modes, and verbatim embedded JSON fallback (`EmbeddedAnatomyPresets.h`).
 
 `AnatomyJsonReader::parse` rejects unknown keys, fractional numbers, invalid enums, out-of-range milli-units and hierarchy cycles with path-qualified `JsonError`.
 
@@ -56,7 +59,7 @@ Start from the three validated example profiles under `examples/libraries/mechan
 
 ## Validation and limits
 
-- Unit and preset suite: CTest `library_anatomy_damage` (`tests/libraries/anatomy_tests.cpp`) and `library_anatomy_example` (`examples/libraries/mechanics/anatomy/AnatomyExample.cpp`).
+- Unit and preset suite: CTest `library_anatomy_damage` (`tests/libraries/anatomy_tests.cpp`), `library_anatomy_example` (`examples/libraries/mechanics/anatomy/AnatomyExample.cpp`), and companion `library_mesh_fracture` (`tests/libraries/mesh_fracture_tests.cpp`).
 - Cross-genre ECS proof: CTest `ecs_cross_genre_anatomy_test` (`tests/ecs_cross_genre_anatomy_test.cpp`).
 - Catalog and layer checks: `python3 tools/libraries/catalog.py check`, `python3 tools/skills/catalog.py check`, `python3 tools/skills/audit.py --strict`, `python3 tools/layers/check_layers.py`.
-- Limits: this library is pure deterministic simulation; it does not slice arbitrary triangle meshes at runtime, own ragdoll physics or mutate renderer GPU buffers directly.
+- Limits: `AIVERSE::lib_anatomy_damage` is pure deterministic simulation; arbitrary triangle mesh plane slicing and Voronoi shattering live in companion `AIVERSE::lib_mesh_fracture` (`engine/geometry/fracture/MeshFracture.h`), while ragdoll physics and GPU rendering remain in their dedicated engine/host owners.

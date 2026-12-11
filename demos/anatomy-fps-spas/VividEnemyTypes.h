@@ -9,6 +9,7 @@
 #include "engine/render/Animation.h"
 #include "engine/render/BvhWalkCycle.h"
 #include "engine/render/Model.h"
+#include "engine/render/Renderer3D.h"
 #include <array>
 #include <cstdint>
 #include <filesystem>

@@ -104,6 +104,12 @@ public:
         if (!isValidSupportRole(zone.supportRole)) {
             return fail(error, "zone supportRole out of range");
         }
+        if (!isValidFractureStyle(zone.fractureStyle)) {
+            return fail(error, "zone fractureStyle out of range");
+        }
+        if (zone.capSurfaceTag < 0 || zone.capSurfaceTag > 1000000) {
+            return fail(error, "zone capSurfaceTag out of range");
+        }
         return true;
     }
 

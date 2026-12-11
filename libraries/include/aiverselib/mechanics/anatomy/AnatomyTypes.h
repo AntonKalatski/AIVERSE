@@ -91,6 +91,17 @@ enum class AnatomyCollapseReason : uint8_t {
     VitalFailure = 3
 };
 
+enum class AnatomyFractureStyle : uint8_t {
+    None = 0,
+    PlaneCut = 1,
+    Voronoi3D = 2,
+    RadialGlass = 3
+};
+
+inline constexpr bool isValidFractureStyle(AnatomyFractureStyle style) noexcept {
+    return static_cast<uint8_t>(style) <= static_cast<uint8_t>(AnatomyFractureStyle::RadialGlass);
+}
+
 inline constexpr bool isValidWoundKind(AnatomyWoundKind kind) noexcept {
     return static_cast<uint8_t>(kind) <= static_cast<uint8_t>(AnatomyWoundKind::Acid);
 }
@@ -191,6 +202,10 @@ struct AnatomyZoneDef {
 
     // Optional morphology-agnostic support role (Leg, Wheel, Wing, Thruster, Arm).
     AnatomySupportRole supportRole = AnatomySupportRole::None;
+
+    // Optional deterministic presentation fracture hints (never alters sim HP/integrity).
+    AnatomyFractureStyle fractureStyle = AnatomyFractureStyle::None;
+    int32_t capSurfaceTag = 0;
 };
 
 struct AnatomyCapabilityRules {
@@ -327,6 +342,10 @@ struct AnatomyStumpCapEvent {
     int32_t stumpCapId = 0;
     Vec3 localPoint{};
     Vec3 axis{};
+    Vec3 cutOrigin{};
+    Vec3 cutNormal{};
+    uint64_t fractureSeed = 0;
+    int32_t capSurfaceTag = 0;
 };
 
 struct AnatomySeveredFragmentEvent {
@@ -338,6 +357,11 @@ struct AnatomySeveredFragmentEvent {
     Vec3 linearImpulse{};
     Vec3 angularImpulse{};
     bool isGib = false;
+    Vec3 cutOrigin{};
+    Vec3 cutNormal{};
+    uint64_t fractureSeed = 0;
+    AnatomyFractureStyle fractureStyle = AnatomyFractureStyle::PlaneCut;
+    int32_t capSurfaceTag = 0;
 };
 
 struct AnatomyFragmentRetiredEvent {

@@ -37,7 +37,7 @@
     },
     {
       "id": 3, "parentId": 1, "name": "cannon_arm_l", "visualBoneId": 3, "stumpCapId": 303, "massMilli": 140000,
-      "vital": false, "severable": true, "gibable": true, "regrowable": true,
+      "vital": false, "severable": true, "gibable": true, "regrowable": true, "supportRole": "arm",
       "bodyDamageScaleMilli": 500, "fractureBoneRatioMilli": 400, "severIntegrityThresholdMilli": 100,
       "gibOverkillMultiplierMilli": 2200,
       "localBoneAxisMilli": [1000, 0, 0],
@@ -50,7 +50,7 @@
     },
     {
       "id": 4, "parentId": 1, "name": "missile_pod_r", "visualBoneId": 4, "stumpCapId": 304, "massMilli": 120000,
-      "vital": false, "severable": true, "gibable": true, "regrowable": true,
+      "vital": false, "severable": true, "gibable": true, "regrowable": true, "supportRole": "arm",
       "bodyDamageScaleMilli": 500, "fractureBoneRatioMilli": 400, "severIntegrityThresholdMilli": 100,
       "gibOverkillMultiplierMilli": 2000,
       "localBoneAxisMilli": [-1000, 0, 0],
@@ -63,7 +63,7 @@
     },
     {
       "id": 5, "parentId": 1, "name": "strut_leg_l", "visualBoneId": 5, "stumpCapId": 305, "massMilli": 210000,
-      "vital": false, "severable": true, "gibable": false, "regrowable": true,
+      "vital": false, "severable": true, "gibable": false, "regrowable": true, "supportRole": "leg",
       "bodyDamageScaleMilli": 600, "fractureBoneRatioMilli": 350, "severIntegrityThresholdMilli": 50,
       "gibOverkillMultiplierMilli": 0,
       "localBoneAxisMilli": [0, 1000, 0],
@@ -76,7 +76,7 @@
     },
     {
       "id": 6, "parentId": 1, "name": "strut_leg_r", "visualBoneId": 6, "stumpCapId": 306, "massMilli": 210000,
-      "vital": false, "severable": true, "gibable": false, "regrowable": true,
+      "vital": false, "severable": true, "gibable": false, "regrowable": true, "supportRole": "leg",
       "bodyDamageScaleMilli": 600, "fractureBoneRatioMilli": 350, "severIntegrityThresholdMilli": 50,
       "gibOverkillMultiplierMilli": 0,
       "localBoneAxisMilli": [0, 1000, 0],

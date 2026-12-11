@@ -208,6 +208,14 @@ private:
         throw JsonError(path + ": unknown support role '" + name + "'");
     }
 
+    static AnatomyFractureStyle parseFractureStyle(const std::string& name, const std::string& path) {
+        if (name == "none") return AnatomyFractureStyle::None;
+        if (name == "plane_cut") return AnatomyFractureStyle::PlaneCut;
+        if (name == "voronoi_3d") return AnatomyFractureStyle::Voronoi3D;
+        if (name == "radial_glass") return AnatomyFractureStyle::RadialGlass;
+        throw JsonError(path + ": unknown fracture style '" + name + "'");
+    }
+
     static AnatomyDamageConfig parseDamageConfig(const Json& node, const std::string& path) {
         if (!node.isObject()) {
             throw JsonError(path + ": expected object");
@@ -361,7 +369,7 @@ private:
             "localBoneAxisMilli", "cutAngleCosMaxMilli", "severAngleBonusMilli",
             "shape", "layers", "capabilities",
             "cutWoundType", "fractureWoundType", "severWoundType",
-            "supportRole"
+            "supportRole", "fractureStyle", "capSurfaceTag"
         });
 
         AnatomyZoneDef zone;
@@ -445,6 +453,12 @@ private:
             zone.supportRole = parseSupportRole(
                 readString(node, "supportRole", path, "none", true), path + ".supportRole");
         }
+        if (node.has("fractureStyle")) {
+            zone.fractureStyle = parseFractureStyle(
+                readString(node, "fractureStyle", path, "none", true), path + ".fractureStyle");
+        }
+        zone.capSurfaceTag = static_cast<int32_t>(
+            readInt(node, "capSurfaceTag", path, 0, 0, 1000000, false));
         return zone;
     }
 };

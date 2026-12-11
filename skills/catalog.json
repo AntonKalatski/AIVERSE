@@ -161,7 +161,8 @@
       "target": "AIVERSE::lib_anatomy_damage",
       "dependencies": [
         "aiverse-combat-actions",
-        "aiverse-wounds-disease"
+        "aiverse-wounds-disease",
+        "aiverse-spatial-queries"
       ],
       "backendDependencies": [
         "aiverse_engine"
@@ -4276,6 +4277,50 @@
       "requiresOwner": null,
       "source": "engine/mechanics/Melee.h",
       "keywords": [],
+      "contentPackages": []
+    },
+    {
+      "id": "aiverse-mesh-fracture",
+      "package": "mesh-fracture",
+      "path": "skills/core/aiverse-mesh-fracture/SKILL.md",
+      "domain": "gameplay",
+      "summary": "Engine-agnostic runtime mesh plane slicing, closed-loop cap triangulation with holes, connected island splitting, 2D radial glass shatter and 3D Voronoi fracture backed by SPATIUM",
+      "side": "presentation",
+      "runtime": "header",
+      "target": "AIVERSE::lib_mesh_fracture",
+      "dependencies": [
+        "aiverse-spatial-queries"
+      ],
+      "backendDependencies": [],
+      "requiresOwner": null,
+      "source": "engine/geometry/fracture/MeshFracture.h",
+      "keywords": [
+        "mesh",
+        "fracture",
+        "slice",
+        "cut",
+        "plane",
+        "voronoi",
+        "shatter",
+        "glass",
+        "concrete",
+        "cap",
+        "triangulation",
+        "island",
+        "split",
+        "obb",
+        "hull",
+        "разрушение",
+        "раскол",
+        "разрез",
+        "меша",
+        "плоскостью",
+        "вороной",
+        "стекло",
+        "осколки",
+        "триангуляция",
+        "крышки"
+      ],
       "contentPackages": []
     },
     {

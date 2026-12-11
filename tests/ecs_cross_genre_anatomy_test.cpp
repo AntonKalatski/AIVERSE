@@ -263,6 +263,160 @@ void verifyMechHost(const std::string& presetPath) {
     sim.step(); // Queued hit/repair for destroyed entity must be skipped cleanly without crash.
 }
 
+// Host 3: Multi-archetype 36-entity 100-tick ECS stress host mixing Humanoid, Combat Mech,
+// and 8-Legged Spider with mid-tick non-empty queue serialize/deserialize, COW rollback,
+// queue overflow cap, and corrupt archive rejection.
+class MultiArchetypeStressHost final : public GameModule {
+public:
+    explicit MultiArchetypeStressHost(std::string presetsDir)
+        : presetsDir_(std::move(presetsDir)) {}
+
+    std::vector<Entity> actors;
+
+    std::string name() const override { return "cross-genre-anatomy-stress-36"; }
+
+    void setup(Simulation& sim, const Json&, const Json&) override {
+        AnatomyEcsSystem::registerPersistence(sim);
+        sim.registerPersistentComponent<HostHealth>("test.hp", 1);
+
+        const auto flesh = AnatomyJsonReader::parseFile(presetsDir_ + "/humanoid_flesh.json");
+        const auto mech = AnatomyJsonReader::parseFile(presetsDir_ + "/combat_mech.json");
+        const auto spider = AnatomyJsonReader::parseFile(presetsDir_ + "/spider_arachnid.json");
+        const std::array<const AnatomyProfileDef*, 3> profs = {&flesh, &mech, &spider};
+
+        AnatomyProfileRegistry registry;
+        AIVERSE_TEST_CHECK(registry.registerProfile(flesh));
+        AIVERSE_TEST_CHECK(registry.registerProfile(mech));
+        AIVERSE_TEST_CHECK(registry.registerProfile(spider));
+
+        World& world = sim.world();
+        world.setResource<AnatomyProfileRegistry>(std::move(registry));
+        world.setResource<AnatomyCommandQueue>();
+        world.setResource<AnatomyTickEventLog>();
+
+        actors.clear();
+        actors.reserve(36);
+        for (std::size_t i = 0; i < 36; ++i) {
+            const Entity e = world.create();
+            auto body = makeAnatomyBodyState(*profs[i % 3], 1000u + i);
+            AIVERSE_TEST_CHECK(body.has_value());
+            world.add<AnatomyBodyComponent>(e, AnatomyBodyComponent{*body});
+            world.add<HostHealth>(e, HostHealth{8000, 8000});
+            actors.push_back(e);
+        }
+
+        AnatomyEcsSystem::addSystem(
+            sim, "anatomy.damage",
+            [](Simulation& current, Entity entity, const AnatomyStepResult& result) {
+                if (auto* hp = current.world().tryGet<HostHealth>(entity)) {
+                    (void)applyDamageClamped(hp->current, result.totalBodyDamage);
+                    if (result.fatal) {
+                        hp->current = 0;
+                    }
+                }
+            });
+    }
+
+    void applyCommand(Simulation&, const Command&) override {}
+    void hashState(Simulation&, Hasher&) override {}
+    int result(Simulation&) override { return 0; }
+    bool serializeState(Simulation&, Archive& a) override { return a.ok(); }
+
+private:
+    std::string presetsDir_;
+};
+
+void verifyMultiArchetype36Entities100Ticks(const std::string& presetsDir) {
+    auto module = std::make_unique<MultiArchetypeStressHost>(presetsDir);
+    auto* host = module.get();
+    Simulation sim(SimConfig{31, 20, 0, true}, std::move(module));
+    sim.setup(Json::object(), Json::object());
+    sim.world().enableCowSnapshots(true);
+
+    auto enqueueTickTraffic = [&](Simulation& s, const std::vector<Entity>& ents, uint32_t t) {
+        // Deliberately enqueue in reverse/mixed order to verify canonical ordering determinism.
+        for (std::size_t idx = ents.size(); idx-- > 0;) {
+            if (((idx + t) % 4u) != 0u) continue;
+            const Entity e = ents[idx];
+            if (!s.world().alive(e)) continue;
+            const auto* comp = s.world().tryGetConst<AnatomyBodyComponent>(e);
+            if (!comp) continue;
+            int64_t targetZone = 1;
+            if ((idx % 3u) == 0u) targetZone = (t % 2u == 0u) ? 5 : 11;       // Humanoid arm/thigh
+            else if ((idx % 3u) == 1u) targetZone = (t % 2u == 0u) ? 3 : 5;   // Mech cannon/strut
+            else targetZone = 3 + static_cast<int64_t>(t % 8u);               // Spider leg_l1..r4
+            const AnatomyHitInput hit{targetZone, AnatomyDamageType::Ballistic, 180,
+                                      {}, {Fixed{}, Fixed{}, -1_fx}};
+            AIVERSE_TEST_CHECK(AnatomyEcsSystem::enqueueHit(s.world(), e, hit));
+            if ((idx % 3u) == 1u && (t % 10u) == 0u) {
+                const AnatomyRepairCommand rep{AnatomyRepairKind::ReattachZone, 3, -1, 0};
+                AIVERSE_TEST_CHECK(AnatomyEcsSystem::enqueueRepair(s.world(), e, rep));
+            }
+        }
+    };
+
+    SimSnapshot midSnap;
+    std::string midTickSavedWithQueue;
+    for (uint32_t t = 1; t <= 100; ++t) {
+        enqueueTickTraffic(sim, host->actors, t);
+        if (t == 50) {
+            // Destroy one entity mid-run while it may have queued commands; verify clean skip.
+            sim.world().destroy(host->actors.back());
+            sim.saveState(midSnap);
+            // Serialize mid-tick WITH NON-EMPTY AnatomyCommandQueue!
+            AIVERSE_TEST_CHECK(!sim.world().resourceConst<AnatomyCommandQueue>()->hits.empty());
+            midTickSavedWithQueue = sim.serialize();
+        }
+        sim.step();
+    }
+    const uint64_t finalChecksum = sim.checksum();
+
+    // 1) Restore mid-tick non-empty queue save into a fresh Simulation and step ticks 50..100.
+    auto restoredMod = std::make_unique<MultiArchetypeStressHost>(presetsDir);
+    auto* restoredHost = restoredMod.get();
+    Simulation restoredSim(SimConfig{31, 20, 0, true}, std::move(restoredMod));
+    restoredSim.setup(Json::object(), Json::object());
+    std::string err;
+    AIVERSE_TEST_CHECK(restoredSim.deserialize(midTickSavedWithQueue, &err));
+    AIVERSE_TEST_CHECK(!restoredSim.world().resourceConst<AnatomyCommandQueue>()->hits.empty());
+    restoredSim.step(); // Drains the serialized tick-50 queue!
+    for (uint32_t t = 51; t <= 100; ++t) {
+        enqueueTickTraffic(restoredSim, restoredHost->actors, t);
+        restoredSim.step();
+    }
+    AIVERSE_TEST_CHECK(restoredSim.checksum() == finalChecksum);
+
+    // 2) COW rollback to tick 50 and replay 50..100 -> bit-identical checksum!
+    sim.loadState(midSnap);
+    sim.step();
+    for (uint32_t t = 51; t <= 100; ++t) {
+        enqueueTickTraffic(sim, host->actors, t);
+        sim.step();
+    }
+    AIVERSE_TEST_CHECK(sim.checksum() == finalChecksum);
+
+    // 3) Queue capacity overflow rejection (kAnatomyEcsMaxQueued = 4096) + corrupt archive rejection.
+    auto* q = sim.world().resource<AnatomyCommandQueue>();
+    AIVERSE_TEST_CHECK(q != nullptr);
+    q->hits.clear();
+    const AnatomyHitInput tinyHit{1, AnatomyDamageType::Blunt, 10, {}, {Fixed{}, 1_fx, Fixed{}}};
+    for (std::size_t i = 0; i < kAnatomyEcsMaxQueued; ++i) {
+        AIVERSE_TEST_CHECK(AnatomyEcsSystem::enqueueHit(sim.world(), host->actors[0], tinyHit));
+    }
+    AIVERSE_TEST_CHECK(!AnatomyEcsSystem::enqueueHit(sim.world(), host->actors[0], tinyHit));
+
+    // Craft corrupt AnatomyCommandQueue archive with hitCount > kAnatomyEcsMaxQueued -> must fail!
+    std::string badBytes;
+    Archive writer(&badBytes);
+    uint64_t nextSeq = 1;
+    uint32_t badCount = static_cast<uint32_t>(kAnatomyEcsMaxQueued + 1u);
+    writer(nextSeq, badCount);
+    Archive reader(badBytes);
+    AnatomyCommandQueue parsedQ;
+    io(reader, parsedQ);
+    AIVERSE_TEST_CHECK(!reader.ok());
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -272,6 +426,7 @@ int main(int argc, char** argv) {
 
     verifyHumanoidHost(dir + "/humanoid_flesh.json");
     verifyMechHost(dir + "/combat_mech.json");
+    verifyMultiArchetype36Entities100Ticks(dir);
     std::cout << "ecs_cross_genre_anatomy_test: ALL PASSED\n";
     return 0;
 }

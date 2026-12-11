@@ -3990,6 +3990,9 @@ if(AIVERSE_BUILD_TESTS)
     add_executable(aiverse_anatomy_example examples/libraries/mechanics/anatomy/AnatomyExample.cpp)
     target_link_libraries(aiverse_anatomy_example PRIVATE aiverse_engine AIVERSE::lib_anatomy_damage)
     add_test(NAME library_anatomy_example COMMAND aiverse_anatomy_example "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy")
+    add_executable(aiverse_mesh_fracture_tests tests/libraries/mesh_fracture_tests.cpp)
+    target_link_libraries(aiverse_mesh_fracture_tests PRIVATE AIVERSE::lib_mesh_fracture)
+    add_test(NAME library_mesh_fracture COMMAND aiverse_mesh_fracture_tests)
     add_executable(aiverse_library_genre_puzzles_tests tests/libraries/genre_puzzles_tests.cpp)
     add_executable(aiverse_puzzles_example examples/libraries/mechanics/puzzles/PuzzlesExample.cpp)
     add_executable(aiverse_library_cards_turns_tests tests/libraries/genre_cards_turns_tests.cpp)
@@ -4415,6 +4418,7 @@ if(AIVERSE_BUILD_ANATOMY_FPS_DEMO AND AIVERSE_DESKTOP)
         AIVERSE::vivid_render
         AIVERSE::InputFlow
         AIVERSE::lib_anatomy_damage
+        AIVERSE::lib_mesh_fracture
         box3d::box3d
         aiverse_zstd_dec)
     target_compile_features(aiverse_demo_anatomy_fps_spas PRIVATE cxx_std_20)
@@ -4425,6 +4429,7 @@ if(AIVERSE_BUILD_ANATOMY_FPS_DEMO AND AIVERSE_DESKTOP)
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy/humanoid_sof.json"
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy/humanoid_flesh.json"
             "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy/combat_mech.json"
+            "${CMAKE_CURRENT_SOURCE_DIR}/examples/libraries/mechanics/anatomy/spider_arachnid.json"
             "$<TARGET_FILE_DIR:aiverse_demo_anatomy_fps_spas>/presets"
         COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:aiverse_demo_anatomy_fps_spas>/styles"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

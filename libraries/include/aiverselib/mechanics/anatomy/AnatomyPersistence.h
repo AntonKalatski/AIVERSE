@@ -84,6 +84,22 @@ inline bool valid(const AnatomyBodyState& s) noexcept {
         }
         prevId = frag.fragmentId;
     }
+    uint64_t prevWoundId = 0;
+    for (const auto& w : s.wounds) {
+        if (w.woundId == 0 || w.woundId >= s.nextWoundId ||
+            w.woundId <= prevWoundId || w.zoneId <= 0 ||
+            !s.zones.contains(w.zoneId) ||
+            !isValidWoundKind(w.kind) || !isValidDamageType(w.damageType) ||
+            !isValidLayerKind(w.exposedKind) ||
+            !policyBounded(w.localPoint) || !policyBounded(w.localNormal) ||
+            !policyBounded(w.exitLocalPoint) ||
+            w.radiusMilli <= 0 || w.radiusMilli > 2000 ||
+            w.depthMilli < 0 || w.depthMilli > 2000 ||
+            w.severityMilli < 0 || w.severityMilli > kAnatomyMilliScale) {
+            return false;
+        }
+        prevWoundId = w.woundId;
+    }
     return true;
 }
 
@@ -138,7 +154,18 @@ public:
         if (!AnatomyProfileValidator::validateState(profile, copy)) {
             return false;
         }
-        if (save(profile, copy) != bytes) {
+        // Verify canonical byte encoding at the loaded wire version (allows clean v1 -> v2 upgrade).
+        std::string canonical;
+        Archive recheck(&canonical);
+        uint32_t ver = version;
+        uint16_t recKind = kAnatomyRecordKindBody;
+        recheck(ver, recKind);
+        if (version == kAnatomySaveVersion) {
+            ioV1(recheck, copy);
+        } else {
+            io(recheck, copy);
+        }
+        if (!recheck.ok() || canonical != bytes) {
             return false;
         }
         destination = std::move(copy);

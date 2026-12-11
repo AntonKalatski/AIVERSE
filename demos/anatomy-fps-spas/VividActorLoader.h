@@ -391,6 +391,81 @@ inline void appendAnatomyDamageMaterials(VividModelBundle& bundle) {
     bundle.materials.push_back(boneMat);
 }
 
+inline void fixShoeTrouserPokeThrough(render::Model& model) {
+    using namespace render;
+    if (model.vertices.empty() || model.indices.empty()) return;
+
+    std::vector<uint8_t> isShoeVert(model.vertices.size(), 0u);
+    std::vector<uint8_t> isOutfitVert(model.vertices.size(), 0u);
+    float shoeMinY = std::numeric_limits<float>::max();
+    float shoeMaxY = std::numeric_limits<float>::lowest();
+    bool hasShoe = false;
+    bool hasOutfit = false;
+
+    for (const auto& mesh : model.meshes) {
+        for (const auto& prim : mesh.primitives) {
+            if (prim.material < 0 || static_cast<std::size_t>(prim.material) >= model.materials.size()) continue;
+            const std::string& mName = model.materials[static_cast<std::size_t>(prim.material)].name;
+            const bool isShoe = (mName == "Shoes");
+            const bool isOutfit = (mName == "Outfit");
+            if (!isShoe && !isOutfit) continue;
+            if (prim.firstIndex + prim.indexCount > model.indices.size()) continue;
+            for (uint32_t i = 0; i < prim.indexCount; ++i) {
+                const uint32_t vi = model.indices[prim.firstIndex + i];
+                if (vi >= model.vertices.size()) continue;
+                if (isShoe) {
+                    isShoeVert[vi] = 1u;
+                    shoeMinY = std::min(shoeMinY, model.vertices[vi].pos.y);
+                    shoeMaxY = std::max(shoeMaxY, model.vertices[vi].pos.y);
+                    hasShoe = true;
+                } else {
+                    isOutfitVert[vi] = 1u;
+                    hasOutfit = true;
+                }
+            }
+        }
+    }
+    if (!hasShoe || !hasOutfit || (shoeMaxY - shoeMinY) < 0.04f) return;
+
+    const float cuffStartY = shoeMinY + (shoeMaxY - shoeMinY) * 0.50f;
+    // Compute ankle centerline (X, Z) per leg side from lower-calf Outfit vertices overlapping the shoe cuff.
+    float3 ankleCenter[2]{{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
+    uint32_t ankleCount[2]{0u, 0u};
+    for (std::size_t i = 0; i < model.vertices.size(); ++i) {
+        if (!isOutfitVert[i]) continue;
+        const float3 p = model.vertices[i].pos;
+        if (p.y < cuffStartY - 0.02f || p.y > shoeMaxY + 0.06f) continue;
+        const int side = (p.x >= 0.0f) ? 0 : 1;
+        ankleCenter[side] += p;
+        ++ankleCount[side];
+    }
+    for (int s = 0; s < 2; ++s) {
+        if (ankleCount[s] > 0u) {
+            ankleCenter[s] = ankleCenter[s] * (1.0f / static_cast<float>(ankleCount[s]));
+        }
+    }
+
+    // Gently inset hidden upper shoe-sock/collar vertices tucked inside long trousers so they
+    // never poke through the front of the trouser cuff (visible in MakeHuman casualsuit assets).
+    const float cuffSpan = std::max(0.02f, shoeMaxY - cuffStartY);
+    for (std::size_t i = 0; i < model.vertices.size(); ++i) {
+        if (!isShoeVert[i]) continue;
+        auto& v = model.vertices[i];
+        if (v.pos.y <= cuffStartY) continue;
+        const int side = (v.pos.x >= 0.0f) ? 0 : 1;
+        if (ankleCount[side] < 16u) continue; // Bare ankle / shorts — leave shoe collar untouched
+        const float t = std::clamp((v.pos.y - cuffStartY) / cuffSpan, 0.0f, 1.0f);
+        const float dx = v.pos.x - ankleCenter[side].x;
+        const float dz = v.pos.z - ankleCenter[side].z;
+        const float rad = std::hypot(dx, dz);
+        if (rad > 0.015f) {
+            const float inset = std::min(rad * 0.22f, 0.015f) * t;
+            v.pos.x -= (dx / rad) * inset;
+            v.pos.z -= (dz / rad) * inset;
+        }
+    }
+}
+
 inline std::shared_ptr<VividModelBundle> loadRealVividActorBundle(
     gfx::Device& device,
     const std::string& gltfPath,
@@ -488,6 +563,15 @@ inline std::shared_ptr<VividModelBundle> loadRealVividActorBundle(
         auto bundle = std::make_shared<VividModelBundle>();
         bundle->isSkinnedActor = true;
         bundle->sourceLabel = isVividActorsLibrary ? "VividActors (CC0)" : "Custom VIVID GLB/glTF";
+
+        // Prevent hidden upper shoe-lining cuffs from poking through MakeHuman trouser hems.
+        fixShoeTrouserPokeThrough(*model);
+
+        // Keep skinned woundable models on dedicated VB/IB so ModelDraw::vertexOverride
+        // is guaranteed never to collide with GlobalGeometryPool pages.
+        model->batching.autoLod = false;
+        model->batching.geometryPoolPolicy = Model::Batching::GeometryPoolPolicy::Dedicated;
+        model->batching.allowGeometryPool = false;
 
         sliceSkinnedModelByAnatomyZone(
             *model,

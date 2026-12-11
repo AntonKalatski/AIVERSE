@@ -1,13 +1,13 @@
 #pragma once
-// Soldier-of-Fortune style industrial tactical yard for the SPAS-12 anatomy demo.
-// Runtime lighting/atmosphere, rendering, solid AABB collision, and raycast queries;
-// procedural textures and yard/building/tree construction live in SofArenaTextures.h
-// and SofArenaBuilder.h.
+// 4-bay tactical showcase yard for the Schism anatomy & mesh-split FPS demo.
+// Runtime lighting/atmosphere, static-packet-cached rendering, pipeline-warmup model
+// collection, solid AABB collision, and raycast queries.
 
 #include "SofArenaBuilder.h"
 #include "engine/render/Prisma.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -67,6 +67,17 @@ public:
         scene_.solids.clear();
     }
 
+    void collectWarmupModels(std::vector<const render::Model*>& out) const {
+        if (scene_.groundModel) out.push_back(scene_.groundModel.get());
+        if (scene_.propsModel) out.push_back(scene_.propsModel.get());
+        for (const auto& b : scene_.buildings) {
+            if (b.model) out.push_back(b.model.get());
+        }
+        for (const auto& tm : scene_.treeModels) {
+            if (tm) out.push_back(tm.get());
+        }
+    }
+
     void applyLighting(render::Renderer3D& renderer,
                        render::Prisma* prisma,
                        YardAtmosphere atmosphere,
@@ -116,6 +127,7 @@ public:
             sky.coverage = 0.54f;
             sky.cloudBase = 1050.0f;
             sky.cloudThickness = 1500.0f;
+            sky.cloudScale = 2200.0f;
             sky.rayleigh = 1.35f;
             sky.mie = 1.6f;
             sky.sunRadiance = 22.0f;
@@ -168,7 +180,7 @@ public:
 
         PointLight targetFill;
         targetFill.pos = {0.0f, 4.8f, 1.5f};
-        targetFill.radius = 15.0f;
+        targetFill.radius = 16.0f;
         targetFill.color = {0.96f, 0.94f, 0.90f};
         targetFill.intensity = (atmosphere == YardAtmosphere::NightFloodlights) ? 2.4f : 0.75f;
         targetFill.key = 0xA110u;
@@ -185,42 +197,60 @@ public:
         }
     }
 
+    // Uses kDrawStatic + stable persistentId + staticPacketRevision so Renderer3D caches static packets.
     void draw(render::Renderer3D& renderer) const {
         using namespace render;
         if (scene_.groundModel) {
             ModelDraw md;
             md.model = scene_.groundModel.get();
             md.world = mat4::identity();
+            md.flags = kDrawStatic;
+            md.persistentId = 0x50F001ull;
+            md.staticPacketRevision = 1u;
             renderer.drawModel(md);
         }
         if (scene_.propsModel) {
             ModelDraw md;
             md.model = scene_.propsModel.get();
             md.world = mat4::identity();
+            md.flags = kDrawStatic;
+            md.persistentId = 0x50F002ull;
+            md.staticPacketRevision = 1u;
             renderer.drawModel(md);
         }
-        for (const auto& b : scene_.buildings) {
+        for (std::size_t i = 0; i < scene_.buildings.size(); ++i) {
+            const auto& b = scene_.buildings[i];
             if (!b.model) {
                 continue;
             }
             ModelDraw md;
             md.model = b.model.get();
             md.world = b.world;
+            md.flags = kDrawStatic;
+            md.persistentId = 0x50F100ull + static_cast<uint64_t>(i);
+            md.staticPacketRevision = 1u;
             renderer.drawModel(md);
         }
-        for (const auto& tp : scene_.treePlacements) {
+        for (std::size_t i = 0; i < scene_.treePlacements.size(); ++i) {
+            const auto& tp = scene_.treePlacements[i];
             if (tp.modelIndex >= scene_.treeModels.size() || !scene_.treeModels[tp.modelIndex]) {
                 continue;
             }
             ModelDraw md;
             md.model = scene_.treeModels[tp.modelIndex].get();
             md.world = tp.world;
+            md.flags = kDrawStatic;
+            md.persistentId = 0x50F200ull + static_cast<uint64_t>(i);
+            md.staticPacketRevision = 1u;
             renderer.drawModel(md);
         }
 
-        renderer.drawMesh(scene_.markingsMesh, mat4::identity(), {1, 1, 1, 1}, 0, 0.1f, 0.0f);
-        renderer.drawMesh(scene_.lampFixturesMesh, mat4::identity(), {1, 1, 1, 1}, 0, 0.45f, 0.0f);
-        renderer.drawMesh(scene_.lampBulbsMesh, mat4::identity(), {1.0f, 0.94f, 0.78f, 1.0f}, 0, 0.0f, 2.2f);
+        renderer.drawMesh(scene_.markingsMesh, mat4::identity(), {1, 1, 1, 1},
+                          kDrawStatic | kDrawNoCastShadow, 0.1f, 0.0f);
+        renderer.drawMesh(scene_.lampFixturesMesh, mat4::identity(), {1, 1, 1, 1},
+                          kDrawStatic, 0.45f, 0.0f);
+        renderer.drawMesh(scene_.lampBulbsMesh, mat4::identity(), {1.0f, 0.94f, 0.78f, 1.0f},
+                          kDrawStatic | kDrawUnlit | kDrawNoCastShadow, 0.0f, 2.2f);
     }
 
     render::float3 clampAndSlideXZ(render::float3 pos, float radius) const noexcept {

@@ -3462,7 +3462,12 @@
         "libraries/include/aiverselib/mechanics/anatomy/AnatomyTypes.h",
         "libraries/include/aiverselib/mechanics/anatomy/AnatomyBuilder.h",
         "libraries/include/aiverselib/mechanics/anatomy/AnatomyGeometry.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyWoundAndSupport.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyContext.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyPasses.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomyRepair.h",
         "libraries/include/aiverselib/mechanics/anatomy/AnatomyPipeline.h",
+        "libraries/include/aiverselib/mechanics/anatomy/AnatomySpatialIndex.h",
         "libraries/include/aiverselib/mechanics/anatomy/AnatomyPersistence.h",
         "libraries/include/aiverselib/mechanics/anatomy/AnatomyData.h",
         "libraries/include/aiverselib/mechanics/anatomy/AnatomyWoundsBridge.h",
@@ -3470,6 +3475,7 @@
         "examples/libraries/mechanics/anatomy/humanoid_sof.json",
         "examples/libraries/mechanics/anatomy/humanoid_flesh.json",
         "examples/libraries/mechanics/anatomy/combat_mech.json",
+        "examples/libraries/mechanics/anatomy/spider_arachnid.json",
         "examples/libraries/mechanics/anatomy/AnatomyExample.cpp",
         "tests/libraries/anatomy_tests.cpp",
         "tests/ecs_cross_genre_anatomy_test.cpp",
@@ -3480,7 +3486,34 @@
       ],
       "packageDependencies": [
         "combat-actions",
-        "wounds-disease"
+        "wounds-disease",
+        "spatial"
+      ]
+    },
+    {
+      "id": "mesh-fracture",
+      "version": "0.1.0",
+      "layer": "presentation",
+      "status": "cpp-foundation",
+      "source": "engine/geometry/fracture/MeshFracture.h",
+      "skill": "skills/core/aiverse-mesh-fracture/SKILL.md",
+      "summary": "Engine-agnostic runtime mesh plane slicing, closed-loop cap triangulation with holes, connected island splitting, 2D radial glass shatter and 3D Voronoi fracture backed by SPATIUM",
+      "notes": "Zero engine/render dependency; reuses SPATIUM FloatBoxHierarchy, Tetrahedralization, Delaunay2, OrientedBox, ConvexHull3 and ConvexDecomposition. Presentation/geometry cooking driven by deterministic simulation seeds and cut planes. Tests: tests/libraries/mesh_fracture_tests.cpp.",
+      "verifiedPlatforms": [],
+      "cmakeTarget": "AIVERSE::lib_mesh_fracture",
+      "runtime": "header",
+      "dependencies": [
+        "engine/geometry/fracture/MeshFractureTypes.h",
+        "engine/geometry/fracture/MeshConnectivity.h",
+        "engine/geometry/fracture/MeshCapTriangulator.h",
+        "engine/geometry/fracture/MeshPlaneSlicer.h",
+        "engine/geometry/fracture/ShardProperties.h",
+        "engine/geometry/fracture/VoronoiFracture.h",
+        "tests/libraries/mesh_fracture_tests.cpp"
+      ],
+      "linkDependencies": [],
+      "packageDependencies": [
+        "spatial"
       ]
     }
   ]

@@ -4,6 +4,8 @@
 #include "tests/AlwaysCheck.h"
 #include "demos/anatomy-fps-spas/EmbeddedAnatomyPresets.h"
 #include <aiverselib/mechanics/anatomy/Anatomy.h>
+#include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <iostream>
 #include <map>
@@ -1184,7 +1186,8 @@ void testPersistentWoundsExitHolesAndV2Persistence() {
     AIVERSE_TEST_CHECK(state.wounds.size() == 3);
     AIVERSE_TEST_CHECK(r4->retiredWoundIds.size() == 1 && r4->retiredWoundIds[0] == 1);
 
-    // 4) V2 persistence round-trip preserves persistent wounds and rejects truncated payload.
+    // 4) V2 persistence round-trip preserves persistent wounds, v1->v2 load compatibility,
+    //    corrupt v2 wound payload rejection, and deterministic v2 golden hash.
     const std::string bytesV2 = saveAnatomy(profile, state);
     AIVERSE_TEST_CHECK(!bytesV2.empty());
     AnatomyBodyState restored;
@@ -1192,6 +1195,33 @@ void testPersistentWoundsExitHolesAndV2Persistence() {
     AIVERSE_TEST_CHECK(restored == state);
     AIVERSE_TEST_CHECK(restored.wounds.size() == 3);
     AIVERSE_TEST_CHECK(!loadAnatomy(profile, bytesV2.substr(0, bytesV2.size() - 2), restored));
+
+    // Corrupt v2 wound payload (bad radiusMilli / trailing garbage / flipped bytes) rejected.
+    {
+        std::string corrupt = bytesV2;
+        corrupt[corrupt.size() - 1] ^= static_cast<char>(0xff);
+        AnatomyBodyState tmp = state;
+        AIVERSE_TEST_CHECK(!loadAnatomy(profile, corrupt, tmp));
+        AIVERSE_TEST_CHECK(tmp == state);
+        AIVERSE_TEST_CHECK(!loadAnatomy(profile, bytesV2 + "X", tmp));
+    }
+    // Cross-version v1 save loads cleanly into a v2-capable profile (wounds stay empty).
+    {
+        auto v1Profile = profile;
+        v1Profile.maxPersistentWounds = 0;
+        auto v1State = *makeAnatomyBodyState(v1Profile, 405);
+        const std::string bytesV1 = saveAnatomy(v1Profile, v1State);
+        AIVERSE_TEST_CHECK(!bytesV1.empty());
+        AnatomyBodyState migrated;
+        AIVERSE_TEST_CHECK(loadAnatomy(profile, bytesV1, migrated));
+        AIVERSE_TEST_CHECK(migrated.wounds.empty() && migrated.nextWoundId == 1);
+    }
+
+    constexpr uint64_t kExpectedV2GoldenHash = 993920601994720978ull;
+    const uint64_t v2Hash = anatomyHash(profile, state);
+    AIVERSE_TEST_CHECK(v2Hash == kExpectedV2GoldenHash);
+    AIVERSE_TEST_CHECK(anatomyHash(profile, restored) == v2Hash);
+    std::cout << "anatomy_tests v2_golden_hash=" << v2Hash << "\n";
 }
 
 void testDamageConfigRealismOverridesAndJsonSchema() {
@@ -1338,8 +1368,14 @@ void testMorphologyAgnosticSupportTelemetry(const std::string& presetsDir) {
     AIVERSE_TEST_CHECK(rs2->capabilities.support.disabledSupportZoneIds.size() == 4);
     AIVERSE_TEST_CHECK(rs2->capabilities.support.collapseReason == AnatomyCollapseReason::SupportLost);
 
-    // 2) Combat Mech JSON preset (2 mechanical struts): severing strut_leg_l reports +X balance shift & SupportLost.
+    // 2) Combat Mech JSON preset (2 mechanical struts): severing strut_leg_l reports +X balance shift & SupportLost,
+    //    and explicit supportRole tags + hangar reattach restore SupportLost -> None.
     const auto mech = AnatomyJsonReader::parseFile(presetsDir + "/combat_mech.json");
+    AIVERSE_TEST_CHECK(mech.zones.at(3).supportRole == AnatomySupportRole::Arm);
+    AIVERSE_TEST_CHECK(mech.zones.at(4).supportRole == AnatomySupportRole::Arm);
+    AIVERSE_TEST_CHECK(mech.zones.at(5).supportRole == AnatomySupportRole::Leg);
+    AIVERSE_TEST_CHECK(mech.zones.at(6).supportRole == AnatomySupportRole::Leg);
+
     auto mechSt = *makeAnatomyBodyState(mech, 8802);
     const AnatomyHitInput blowStrut{5, AnatomyDamageType::Explosive, 2200, {}, {Fixed{}, Fixed{}, -1_fx}};
     const auto rm = stepAnatomy(mech, mechSt, 1, std::span<const AnatomyHitInput>(&blowStrut, 1));
@@ -1348,6 +1384,320 @@ void testMorphologyAgnosticSupportTelemetry(const std::string& presetsDir) {
     AIVERSE_TEST_CHECK(rm->capabilities.support.severedSupportZones == 1);
     AIVERSE_TEST_CHECK(rm->capabilities.support.balanceShiftMilli.x > Fixed{});
     AIVERSE_TEST_CHECK(rm->capabilities.support.collapseReason == AnatomyCollapseReason::SupportLost);
+    AIVERSE_TEST_CHECK(!rm->severedFragments.empty());
+    AIVERSE_TEST_CHECK(rm->severedFragments[0].fractureSeed != 0);
+    AIVERSE_TEST_CHECK(rm->severedFragments[0].cutNormal.lengthSq().raw > 0);
+    AIVERSE_TEST_CHECK(!rm->stumpCaps.empty() && rm->stumpCaps[0].fractureSeed == rm->severedFragments[0].fractureSeed);
+
+    const AnatomyRepairCommand reattachStrut{AnatomyRepairKind::ReattachZone, 5, -1, 0};
+    const auto rmFixed = stepAnatomy(mech, mechSt, 2, {}, std::span<const AnatomyRepairCommand>(&reattachStrut, 1));
+    AIVERSE_TEST_CHECK(rmFixed.has_value());
+    AIVERSE_TEST_CHECK(rmFixed->capabilities.support.severedSupportZones == 0);
+    AIVERSE_TEST_CHECK(rmFixed->capabilities.support.disabledSupportZoneIds.empty());
+    AIVERSE_TEST_CHECK(rmFixed->capabilities.support.collapseReason == AnatomyCollapseReason::None);
+
+    // 3) 8-legged Spider JSON preset: 1-3 legs lost -> limp/tilt only; 4th leg lost -> SupportLost!
+    const auto spiderJson = AnatomyJsonReader::parseFile(presetsDir + "/spider_arachnid.json");
+    AIVERSE_TEST_CHECK(spiderJson.zones.size() == 10);
+    auto spSt = *makeAnatomyBodyState(spiderJson, 8803);
+    for (int i = 0; i < 3; ++i) {
+        const AnatomyHitInput cutLeg{3 + i, AnatomyDamageType::Ballistic, 750,
+                                     {policyMilli(500), policyMilli(250), Fixed{}},
+                                     {Fixed{}, -1_fx, Fixed{}}};
+        const auto rLeg = stepAnatomy(spiderJson, spSt, static_cast<uint32_t>(i + 1),
+                                      std::span<const AnatomyHitInput>(&cutLeg, 1));
+        AIVERSE_TEST_CHECK(rLeg.has_value());
+        AIVERSE_TEST_CHECK(rLeg->capabilities.support.totalSupportZones == 8);
+        AIVERSE_TEST_CHECK(rLeg->capabilities.support.severedSupportZones == static_cast<uint32_t>(i + 1));
+        AIVERSE_TEST_CHECK(rLeg->capabilities.support.limpFactorMilli > 0);
+        AIVERSE_TEST_CHECK(rLeg->capabilities.support.collapseReason == AnatomyCollapseReason::None);
+    }
+    const AnatomyHitInput cut4th{6, AnatomyDamageType::Ballistic, 750, {}, {Fixed{}, -1_fx, Fixed{}}};
+    const auto r4 = stepAnatomy(spiderJson, spSt, 4, std::span<const AnatomyHitInput>(&cut4th, 1));
+    AIVERSE_TEST_CHECK(r4.has_value());
+    AIVERSE_TEST_CHECK(r4->capabilities.support.severedSupportZones == 4);
+    AIVERSE_TEST_CHECK(r4->capabilities.support.disabledSupportZoneIds.size() == 4);
+    AIVERSE_TEST_CHECK(r4->capabilities.support.collapseReason == AnatomyCollapseReason::SupportLost);
+    AIVERSE_TEST_CHECK(r4->capabilities.crawling);
+
+    // 4) All AnatomySupportRole variants (Wheel, Wing, Thruster, Arm) + fracture-only limp & lastImpact determinism.
+    AnatomyProfileBuilder vb;
+    vb.withId(8804, 1);
+    AnatomyZoneDef hull;
+    hull.id = 1; hull.parentId = 0; hull.name = "hull"; hull.vital = true; hull.severable = false;
+    hull.layers = {AnatomyLayerFactory::makeMechanical(1, 1000)};
+    vb.addZone(hull);
+
+    const std::array<AnatomySupportRole, 4> roles = {
+        AnatomySupportRole::Wheel, AnatomySupportRole::Wing,
+        AnatomySupportRole::Thruster, AnatomySupportRole::Arm
+    };
+    for (int i = 0; i < 4; ++i) {
+        AnatomyZoneDef z;
+        z.id = 2 + i; z.parentId = 1; z.name = "mount_" + std::to_string(i);
+        z.supportRole = roles[size_t(i)];
+        z.severable = true; z.fractureBoneRatioMilli = 500;
+        z.hasLocalShape = true;
+        z.localShape = {ShapeKind::Sphere, {policyMilli((i - 1) * 500), policyMilli(300), Fixed{}}, {}, {}, policyMilli(150), Fixed{}};
+        z.layers = {AnatomyLayerFactory::makeMechanical(1, 400)};
+        vb.addZone(z);
+    }
+    const auto vehProf = *vb.build();
+    auto vehSt = *makeAnatomyBodyState(vehProf, 8804);
+    // Fracture wheel (id=2) without severing (damage 250 drops 400 -> 150 <= 50% threshold)
+    const AnatomyHitInput fracWheel{2, AnatomyDamageType::Blunt, 250,
+                                    {policyMilli(-500), policyMilli(300), Fixed{}},
+                                    {1_fx, Fixed{}, Fixed{}}, {}, 1800};
+    const auto rf = stepAnatomy(vehProf, vehSt, 1, std::span<const AnatomyHitInput>(&fracWheel, 1));
+    AIVERSE_TEST_CHECK(rf.has_value());
+    // Arm (id=5) is NOT a locomotion support role, so totalSupportZones == 3 (Wheel, Wing, Thruster).
+    AIVERSE_TEST_CHECK(rf->capabilities.support.totalSupportZones == 3);
+    AIVERSE_TEST_CHECK(rf->capabilities.support.fracturedSupportZones == 1);
+    AIVERSE_TEST_CHECK(rf->capabilities.support.intactSupportZones == 2);
+    AIVERSE_TEST_CHECK(rf->capabilities.support.limpFactorMilli > 0);
+    AIVERSE_TEST_CHECK(rf->capabilities.support.collapseReason == AnatomyCollapseReason::None);
+    AIVERSE_TEST_CHECK(rf->capabilities.support.lastImpactZoneId == 2);
+    AIVERSE_TEST_CHECK(rf->capabilities.support.lastImpactImpulseMilli == 1800);
+}
+
+void testOriented6DofBoxAndGeometryEdgeCases() {
+    AnatomyProfileBuilder b;
+    b.withId(9101, 1);
+    AnatomyZoneDef chassis;
+    chassis.id = 1; chassis.parentId = 0; chassis.name = "tilted_chassis";
+    chassis.hasLocalShape = true;
+    chassis.localShape = {ShapeKind::Box,
+                          {Fixed{}, 1_fx, Fixed{}}, {},
+                          {policyMilli(600), policyMilli(200), policyMilli(200)},
+                          Fixed{}, Fixed{}};
+    chassis.layers = {AnatomyLayerFactory::makeMechanical(1, 1000)};
+    b.addZone(chassis);
+    const auto prof = *b.build();
+    const auto st = *makeAnatomyBodyState(prof, 9101);
+    const CombatPose pose{{Fixed{}, Fixed{}, Fixed{}}, Fixed{}};
+
+    // Pitch + roll 90 degrees around Z so the long X half-extent (0.6m) now points along +Y!
+    std::map<int64_t, AnatomyOrientedBoxBasis> bases;
+    bases[1] = AnatomyOrientedBoxBasis{
+        {Fixed{}, 1_fx, Fixed{}},   // right -> world +Y
+        {-1_fx, Fixed{}, Fixed{}},  // up    -> world -X
+        {Fixed{}, Fixed{}, 1_fx},   // fwd   -> world +Z
+        true
+    };
+
+    // Ray at y = 1.45m (above upright halfY=0.2m, inside tilted halfX=0.6m):
+    // MUST MISS without basis, MUST HIT with 6-DOF basis!
+    const Vec3 hiOrig{Fixed{}, policyMilli(1450), -2_fx};
+    const Vec3 hiEnd{Fixed{}, policyMilli(1450), 2_fx};
+    const auto missYawOnly = AnatomyHitResolver::resolveRayHits(
+        prof, st, pose, hiOrig, hiEnd, AnatomyDamageType::Ballistic, 100);
+    AIVERSE_TEST_CHECK(missYawOnly.has_value() && missYawOnly->empty());
+
+    const auto hitTilted = AnatomyHitResolver::resolveRayHits(
+        prof, st, pose, hiOrig, hiEnd, AnatomyDamageType::Ballistic, 100, 2, 350, 1000, &bases);
+    AIVERSE_TEST_CHECK(hitTilted.has_value() && hitTilted->size() == 1 && (*hitTilted)[0].zoneId == 1);
+
+    // Ray at x = 0.45m, y = 1.0m (inside upright halfX=0.6m, outside tilted halfY=0.2m):
+    // MUST HIT without basis, MUST MISS with 6-DOF basis!
+    const Vec3 sideOrig{policyMilli(450), 1_fx, -2_fx};
+    const Vec3 sideEnd{policyMilli(450), 1_fx, 2_fx};
+    const auto hitYawOnly = AnatomyHitResolver::resolveRayHits(
+        prof, st, pose, sideOrig, sideEnd, AnatomyDamageType::Ballistic, 100);
+    AIVERSE_TEST_CHECK(hitYawOnly.has_value() && hitYawOnly->size() == 1);
+
+    const auto missTilted = AnatomyHitResolver::resolveRayHits(
+        prof, st, pose, sideOrig, sideEnd, AnatomyDamageType::Ballistic, 100, 2, 350, 1000, &bases);
+    AIVERSE_TEST_CHECK(missTilted.has_value() && missTilted->empty());
+
+    // Ray starting INSIDE box -> hits cleanly at t = 0
+    const auto insideHit = AnatomyHitResolver::resolveRayHits(
+        prof, st, pose, {Fixed{}, 1_fx, Fixed{}}, {Fixed{}, 1_fx, 2_fx},
+        AnatomyDamageType::Ballistic, 100, 2, 350, 1000, &bases);
+    AIVERSE_TEST_CHECK(insideHit.has_value() && insideHit->size() == 1);
+
+    // Grazing tangent ray on top face (y = 1.2m on upright box)
+    const auto tangentHit = AnatomyHitResolver::resolveRayHits(
+        prof, st, pose, {Fixed{}, policyMilli(1200), -2_fx}, {Fixed{}, policyMilli(1200), 2_fx},
+        AnatomyDamageType::Ballistic, 100);
+    AIVERSE_TEST_CHECK(tangentHit.has_value() && tangentHit->size() == 1);
+
+    // Blast with 6-DOF tilted basis hits upper tip at y = 1.65m (radius 0.15m)
+    const auto blastTilted = AnatomyHitResolver::resolveBlastHits(
+        prof, st, pose, {Fixed{}, policyMilli(1650), Fixed{}}, policyMilli(150),
+        AnatomyDamageType::Explosive, 200, 1500, &bases);
+    AIVERSE_TEST_CHECK(blastTilted.has_value() && blastTilted->size() == 1);
+}
+
+void testSpatiumSpatialIndexParity(const std::string& presetsDir) {
+    const auto flesh = AnatomyJsonReader::parseFile(presetsDir + "/humanoid_flesh.json");
+    const auto mech = AnatomyJsonReader::parseFile(presetsDir + "/combat_mech.json");
+    const auto spider = AnatomyJsonReader::parseFile(presetsDir + "/spider_arachnid.json");
+    const std::array<const AnatomyProfileDef*, 3> profs = {&flesh, &mech, &spider};
+
+    struct Actor {
+        uint64_t id = 0;
+        const AnatomyProfileDef* profile = nullptr;
+        AnatomyBodyState state;
+        CombatPose pose{};
+    };
+    constexpr std::size_t kActors = 64;
+    std::vector<Actor> actors;
+    actors.reserve(kActors);
+    for (std::size_t i = 0; i < kActors; ++i) {
+        Actor a;
+        a.id = 1000u + i;
+        a.profile = profs[i % 3];
+        a.state = *makeAnatomyBodyState(*a.profile, 5000u + i);
+        const int gx = static_cast<int>(i % 8) - 4;
+        const int gz = static_cast<int>(i / 8) - 4;
+        a.pose = {{Fixed::fromInt(gx * 3), Fixed{}, Fixed::fromInt(gz * 3)},
+                  policyMilli(static_cast<int64_t>((i * 73) % 1000))};
+        actors.push_back(std::move(a));
+    }
+
+    std::vector<AnatomySpatialBodyEntry> entries;
+    entries.reserve(kActors);
+    for (const auto& a : actors) {
+        entries.push_back({a.id, a.profile, &a.state, a.pose, nullptr});
+    }
+
+    AnatomySpatialIndex index;
+    AIVERSE_TEST_CHECK(index.rebuild(entries));
+    AIVERSE_TEST_CHECK(index.size() == kActors);
+
+    // Compare SPATIUM ray candidates + narrow-phase vs exhaustive linear scan across 16 rays!
+    for (int r = 0; r < 16; ++r) {
+        const Vec3 orig{Fixed::fromInt(-18), policyMilli(900 + (r % 4) * 200), Fixed::fromInt(-12 + r * 2)};
+        const Vec3 end{Fixed::fromInt(18), policyMilli(900 + ((r + 1) % 4) * 200), Fixed::fromInt(12 - r * 2)};
+
+        std::vector<uint64_t> broadIds;
+        index.queryRayCandidates(orig, end, broadIds);
+        std::vector<uint64_t> broadHitBodies;
+        for (uint64_t bid : broadIds) {
+            const auto& a = actors[static_cast<std::size_t>(bid - 1000u)];
+            const auto h = AnatomyHitResolver::resolveRayHits(
+                *a.profile, a.state, a.pose, orig, end, AnatomyDamageType::Ballistic, 200);
+            if (h && !h->empty()) broadHitBodies.push_back(bid);
+        }
+
+        std::vector<uint64_t> linearHitBodies;
+        for (const auto& a : actors) {
+            const auto h = AnatomyHitResolver::resolveRayHits(
+                *a.profile, a.state, a.pose, orig, end, AnatomyDamageType::Ballistic, 200);
+            if (h && !h->empty()) linearHitBodies.push_back(a.id);
+        }
+        AIVERSE_TEST_CHECK(broadHitBodies == linearHitBodies);
+    }
+
+    // Compare SPATIUM blast candidates + narrow-phase vs exhaustive linear scan!
+    const Vec3 blastCenter{Fixed::fromInt(3), 1_fx, Fixed::fromInt(-3)};
+    const Fixed blastRad = Fixed::fromInt(4);
+    std::vector<uint64_t> blastBroad;
+    index.queryBlastCandidates(blastCenter, blastRad, blastBroad);
+    std::vector<uint64_t> blastBroadHits, blastLinearHits;
+    for (uint64_t bid : blastBroad) {
+        const auto& a = actors[static_cast<std::size_t>(bid - 1000u)];
+        const auto h = AnatomyHitResolver::resolveBlastHits(
+            *a.profile, a.state, a.pose, blastCenter, blastRad, AnatomyDamageType::Explosive, 300);
+        if (h && !h->empty()) blastBroadHits.push_back(bid);
+    }
+    for (const auto& a : actors) {
+        const auto h = AnatomyHitResolver::resolveBlastHits(
+            *a.profile, a.state, a.pose, blastCenter, blastRad, AnatomyDamageType::Explosive, 300);
+        if (h && !h->empty()) blastLinearHits.push_back(a.id);
+    }
+    AIVERSE_TEST_CHECK(blastBroadHits == blastLinearHits);
+    AIVERSE_TEST_CHECK(!blastLinearHits.empty());
+
+    // Move actor 0 far away and verify incremental refitBody() updates queries cleanly.
+    actors[0].pose.position = {Fixed::fromInt(40), Fixed{}, Fixed::fromInt(40)};
+    AIVERSE_TEST_CHECK(index.refitBody({actors[0].id, actors[0].profile, &actors[0].state, actors[0].pose, nullptr}));
+    std::vector<uint64_t> movedIds;
+    index.queryBlastCandidates({Fixed::fromInt(40), 1_fx, Fixed::fromInt(40)}, Fixed::fromInt(2), movedIds);
+    AIVERSE_TEST_CHECK(movedIds.size() == 1 && movedIds[0] == actors[0].id);
+}
+
+void testPerformanceBenchmark256Bodies100Ticks(const std::string& presetsDir) {
+    const auto sof = AnatomyJsonReader::parseFile(presetsDir + "/humanoid_sof.json");
+    const auto flesh = AnatomyJsonReader::parseFile(presetsDir + "/humanoid_flesh.json");
+    const auto mech = AnatomyJsonReader::parseFile(presetsDir + "/combat_mech.json");
+    const auto spider = AnatomyJsonReader::parseFile(presetsDir + "/spider_arachnid.json");
+    const std::array<const AnatomyProfileDef*, 4> profs = {&sof, &flesh, &mech, &spider};
+
+    constexpr std::size_t kBodies = 256;
+    constexpr uint32_t kTicks = 100;
+    struct BenchBody {
+        uint64_t id = 0;
+        const AnatomyProfileDef* profile = nullptr;
+        AnatomyBodyState state;
+        CombatPose pose{};
+    };
+    std::vector<BenchBody> bodies;
+    bodies.reserve(kBodies);
+    for (std::size_t i = 0; i < kBodies; ++i) {
+        BenchBody b;
+        b.id = 1u + i;
+        b.profile = profs[i % 4];
+        b.state = *makeAnatomyBodyState(*b.profile, 70000u + i);
+        b.pose = {{Fixed::fromInt(static_cast<int>(i % 16) * 2), Fixed{},
+                   Fixed::fromInt(static_cast<int>(i / 16) * 2)}, Fixed{}};
+        bodies.push_back(std::move(b));
+    }
+
+    std::vector<AnatomySpatialBodyEntry> entries(kBodies);
+    for (std::size_t i = 0; i < kBodies; ++i) {
+        entries[i] = {bodies[i].id, bodies[i].profile, &bodies[i].state, bodies[i].pose, nullptr};
+    }
+    AnatomySpatialIndex index;
+    AIVERSE_TEST_CHECK(index.rebuild(entries));
+
+    AnatomyDamagePipeline pipeline;
+    std::vector<double> tickTimesMs;
+    tickTimesMs.reserve(kTicks);
+    std::vector<uint64_t> candidates;
+
+    for (uint32_t tick = 1; tick <= kTicks; ++tick) {
+        const auto t0 = std::chrono::steady_clock::now();
+        // Query a sweeping ray + periodic blast via SPATIUM broadphase, then step all 256 bodies.
+        const Vec3 rOrig{Fixed::fromInt(-2), policyMilli(1100), Fixed::fromInt(static_cast<int>((tick * 3) % 32))};
+        const Vec3 rEnd{Fixed::fromInt(34), policyMilli(1100), Fixed::fromInt(static_cast<int>((tick * 3) % 32))};
+        index.queryRayCandidates(rOrig, rEnd, candidates);
+
+        for (std::size_t i = 0; i < kBodies; ++i) {
+            auto& b = bodies[i];
+            std::vector<AnatomyHitInput> hits;
+            if (((i + tick) & 3u) == 0u) {
+                // Deterministic cyclic hit on an alive zone
+                for (const auto& [zid, zdef] : b.profile->zones) {
+                    (void)zdef;
+                    if (b.state.zones.at(zid).isAlive()) {
+                        hits.push_back({zid, AnatomyDamageType::Ballistic, 120,
+                                        {Fixed{}, 1_fx, Fixed{}}, {Fixed{}, Fixed{}, -1_fx}});
+                        break;
+                    }
+                }
+            }
+            const auto res = pipeline.step(*b.profile, b.state, tick, hits);
+            AIVERSE_TEST_CHECK(res.has_value());
+        }
+        const auto t1 = std::chrono::steady_clock::now();
+        tickTimesMs.push_back(std::chrono::duration<double, std::milli>(t1 - t0).count());
+    }
+
+    std::sort(tickTimesMs.begin(), tickTimesMs.end());
+    const double medianMs = tickTimesMs[kTicks / 2];
+
+    Hasher benchHash;
+    for (const auto& b : bodies) {
+        benchHash.u64(anatomyHash(*b.profile, b.state));
+    }
+    std::cout << "anatomy_bench: bodies=" << kBodies << " ticks=" << kTicks
+              << " median_ms_per_tick=" << medianMs
+              << " checksum=" << benchHash.value() << "\n";
+
+#ifdef NDEBUG
+    AIVERSE_TEST_CHECK(medianMs <= 2.0);
+#endif
 }
 
 } // namespace
@@ -1377,6 +1727,9 @@ int main(int argc, char** argv) {
         testPersistentWoundsExitHolesAndV2Persistence();
         testDamageConfigRealismOverridesAndJsonSchema();
         testMorphologyAgnosticSupportTelemetry(presetsDir);
+        testOriented6DofBoxAndGeometryEdgeCases();
+        testSpatiumSpatialIndexParity(presetsDir);
+        testPerformanceBenchmark256Bodies100Ticks(presetsDir);
 
         std::cout << "anatomy_tests: ALL PASSED\n";
         return 0;
