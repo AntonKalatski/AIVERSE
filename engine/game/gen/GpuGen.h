@@ -100,20 +100,19 @@ uvec2 genGrad2(uint h,uvec2 x,uvec2 y){
     if(k==6u)return genDiag(xSub(x,y));
     return genDiag(xSub(xNeg(x),y));
 }
+uvec2 genBlend(uvec2 a,uvec2 b,uint useB){uint m=0u-useB;return uvec2((a.x&~m)|(b.x&m),(a.y&~m)|(b.y&m));}
 uvec2 genGrad3(uint h,uvec2 x,uvec2 y,uvec2 z){
-    uint k=h%12u;
-    // CPU: k<4 -> (x, y), k<8 -> (x, z), else (y, z). Written without the nested select k<4u?x:(k<8u?x:y):
-    // Adreno (Galaxy A05s, Vulkan) picked y for k in 4..7 there (gen noise gradient3 debug dump).
-    uvec2 a=x,b=z;
-    if(k<4u)b=y;
-    if(k>=8u)a=y;
+    // CPU switch on h%12: k<4 -> (x, y), k<8 -> (x, z), else (y, z); s=k&3 picks the signs.
+    // Adreno (Galaxy A05s, Vulkan) got some corners wrong with selects / ifs here (gen noise gradient3), so
+    // k comes from a multiply-high (h/12 = (h*0xAAAAAAAB)>>35, exact for all uint) and the axes and signs from
+    // bit masks, with no data-dependent select.
+    uint q=mul32(h,0xAAAAAAABu).y>>3u;
+    uint k=h-q*12u;
+    uvec2 a=genBlend(x,y,uint(k>=8u)),b=genBlend(z,y,uint(k<4u));
     uint s=k&3u;
-    uvec2 r;
-    if(s==0u)r=xAdd(a,b);
-    else if(s==1u)r=xAdd(xNeg(a),b);
-    else if(s==2u)r=xSub(a,b);
-    else r=xSub(xNeg(a),b);
-    return genDiag(r);
+    uvec2 sa=genBlend(a,xNeg(a),s&1u);
+    uvec2 sb=genBlend(b,xNeg(b),s>>1);
+    return genDiag(xAdd(sa,sb));
 }
 uvec2 genFrac(uvec2 v){return uvec2(v.x&0xffffu,0u);}
 int genCell(uvec2 v){return int(lAsr(v,16u).x);}
