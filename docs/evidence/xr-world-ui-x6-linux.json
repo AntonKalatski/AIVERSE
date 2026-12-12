@@ -1,0 +1,11 @@
+{
+  "sha": "ad39e6e53be1a5fcf6b2aee5e87bb0dbbf264dc6",
+  "argv": [
+    "bash",
+    "-c",
+    "for f in '' -DAIVERSE_NUMERIC_FLOAT=1; do c++ -std=c++20 -Wall -Wextra -Werror -pedantic $f -I . -I libraries/include tests/xr/xr_world_ui_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/xr_ui && /tmp/xr_ui || exit 1; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-world-ui-x6-linux.log.txt",
+  "sha256": "e53adece1bb70cdf1d80d69de354fe068010780c9c4fe070faf52ec0d272093c"
+}

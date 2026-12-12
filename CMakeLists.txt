@@ -3520,6 +3520,11 @@ if(AIVERSE_BUILD_TESTS AND NOT AIVERSE_PLATFORM STREQUAL "web")
     target_include_directories(aiverse_xr_teleport_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)
     target_compile_features(aiverse_xr_teleport_tests PRIVATE cxx_std_20)
     add_test(NAME xr_teleport COMMAND aiverse_xr_teleport_tests)
+    # XR stage X6: in-world UI panels (hit tests, pointer events, XR.UI context, poke, persistence).
+    add_executable(aiverse_xr_world_ui_tests tests/xr/xr_world_ui_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp)
+    target_include_directories(aiverse_xr_world_ui_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)
+    target_compile_features(aiverse_xr_world_ui_tests PRIVATE cxx_std_20)
+    add_test(NAME xr_world_ui COMMAND aiverse_xr_world_ui_tests)
 endif()
 
 # The game client's core (GameClient: menus, script UI, view scripts, input, audio): AiverseGame's

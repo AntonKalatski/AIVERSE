@@ -2082,6 +2082,18 @@
         "engine/xr/XrTeleport.h"
       ]
     },
+    "xr-world-ui": {
+      "requires": [
+        "inputflow-xr"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/xr/XrWorldUi.h"
+      ]
+    },
     "macro-slab-shader-scope": {
       "requires": [],
       "roadmap": {

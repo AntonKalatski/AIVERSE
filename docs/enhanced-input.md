@@ -570,8 +570,11 @@ xr.focusLost();                     // headset off / XR focus lost: Canceled for
 - Teleport (stage X5, `engine/xr/XrTeleport.h`): `XrTeleportDriver` reads TeleportAim, draws a ballistic arc
   checked for slope, range and an optional navigation snap, fades out and emits an `XrTeleportCommand` that
   `applyXrTeleportCommands()` validates in the tick (range, cooldown, server check).
+- In-world UI (stage X6, `engine/xr/XrWorldUi.h`): `XrWorldPanel` entities; `XrWorldUiDriver` points with the aim
+  ray (UiSelectLeft/UiSelectRight in the XR.UI context, active only while pointing at a panel) or pokes with the
+  fingertip, and emits ordinary pointer events for the panel's `UiLayer`.
 - Not yet (next stages, see the 4.2.0 roadmap item `xr-ar` and `docs/agents/xr.md`): Android OpenXR host, WebXR
-  input sources, in-world UI and AR.
+  input sources, drawing in-world panels and AR.
 
 ## Canonical InputFlow native API
 
