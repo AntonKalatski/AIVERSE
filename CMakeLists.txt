@@ -890,13 +890,17 @@ endif()
 # undo, presence. Transport-agnostic, no Studio, game or library deps.
 add_library(aiverse_collab STATIC
     engine/collab/Document.cpp
-    engine/collab/Session.cpp)
-target_link_libraries(aiverse_collab PUBLIC aiverse_engine)
+    engine/collab/Session.cpp
+    engine/collab/Link.cpp)
+target_link_libraries(aiverse_collab PUBLIC aiverse_net)
 add_library(AIVERSE::collab ALIAS aiverse_collab)
 if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_executable(aiverse_collab_tests tests/collab/collab_tests.cpp)
     target_link_libraries(aiverse_collab_tests PRIVATE aiverse_collab)
     add_test(NAME collab_tests COMMAND aiverse_collab_tests)
+    add_executable(aiverse_collab_link_tests tests/collab/collab_link_tests.cpp)
+    target_link_libraries(aiverse_collab_link_tests PRIVATE aiverse_collab)
+    add_test(NAME collab_link_tests COMMAND aiverse_collab_link_tests)
 endif()
 
 # gRPC client + protobuf codegen (agent-grpc, docs/grpc.md). Libraries are opt-in (EXCLUDE_FROM_ALL);

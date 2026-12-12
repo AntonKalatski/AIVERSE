@@ -7,8 +7,11 @@
     "docs/collab.md",
     "engine/collab/Document.cpp",
     "engine/collab/Document.h",
+    "engine/collab/Link.cpp",
+    "engine/collab/Link.h",
     "engine/collab/Session.cpp",
     "engine/collab/Session.h",
+    "tests/collab/collab_link_tests.cpp",
     "tests/collab/collab_tests.cpp"
   ],
   "traits": {
@@ -34,10 +37,10 @@
     },
     "native_api": {
       "status": "not_run",
-      "note": "AIVERSE::collab Host/Client/Op API in engine/collab; transport (C2) pending.",
+      "note": "AIVERSE::collab: Op/Host/Client (Session.h), HostServer/ParticipantLink/Invite (Link.h). Studio wiring pending (C3).",
       "evidence": [
         "engine/collab/Session.h",
-        "engine/collab/Document.h"
+        "engine/collab/Link.h"
       ]
     },
     "skill": {
@@ -87,9 +90,10 @@
     },
     "headless": {
       "status": "not_run",
-      "note": "Core runs headless in aiverse_collab_tests; host server binary pending (C2).",
+      "note": "Host and participants run headless (tests drive HostServer + ParticipantLink over loopback and WebSocket).",
       "evidence": [
-        "docs/evidence/studio-collab-c1-linux.json"
+        "docs/evidence/studio-collab-c2-linux.json",
+        "docs/evidence/studio-collab-c2-core-linux.json"
       ]
     },
     "examples": {
@@ -99,9 +103,10 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "Linux: aiverse_collab_tests passed at 350cc131 (paths, ops/inverse, diff, merge/rebase, per-author undo, reconnect, hostile input, presence, 40 seeds x 1500 steps convergence with 4 participants). Also ASan/UBSan build passed 10 seeds. Mac not run.",
+      "note": "Linux at ec35395a: aiverse_collab_tests (core, 40 seeds x 1500 steps convergence) and aiverse_collab_link_tests (invite, sealed frames, loopback with latency/drop/reconnect/wrong key/raw tampering, 3 MiB welcome in frames, real WebSocket on 127.0.0.1) passed. Mac not run.",
       "evidence": [
-        "docs/evidence/studio-collab-c1-linux.json"
+        "docs/evidence/studio-collab-c2-linux.json",
+        "docs/evidence/studio-collab-c2-core-linux.json"
       ]
     },
     "handoff": {
@@ -127,6 +132,8 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/studio-collab-c1-linux.json"
+    "docs/evidence/studio-collab-c1-linux.json",
+    "docs/evidence/studio-collab-c2-linux.json",
+    "docs/evidence/studio-collab-c2-core-linux.json"
   ]
 }
