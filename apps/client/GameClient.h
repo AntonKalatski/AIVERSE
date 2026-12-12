@@ -58,6 +58,7 @@
 #include "engine/livepatch/ObjectPatch.h"
 #include "engine/livepatch/StudioObjectAuthority.h"
 #include "engine/livepatch/LogicPatch.h"
+#include "engine/livepatch/TypesPatch.h"
 #include "engine/livepatch/Relaunch.h"
 #include "engine/game/LiveRules.h"
 #include "engine/livepatch/AssetPatch.h"
@@ -342,6 +343,10 @@ private:
     std::unique_ptr<livepatch::PreparedPatch> prepareLivePatchPrismaHdr(const livepatch::PrismaHdrCandidate&);
     std::unique_ptr<livepatch::PreparedPatch> prepareLivePatchPrismaGraph(const livepatch::PrismaGraphCandidate&);
     std::unique_ptr<livepatch::PreparedPatch> prepareLivePatchPrismaStack(const livepatch::PrismaStackCandidate&);
+    // Stage 46: new types on a paused frame. Reopens the match at the same tick with `rules` (save-state path).
+    std::unique_ptr<livepatch::PreparedPatch> prepareLivePatchTypes(const livepatch::TypesCandidate&,std::string* why);
+    bool reopenPausedWithRules(const Json& rules,const MatchFile& paused,std::string* why);
+    bool livePatchTypesActive_=false;
     bool markupContextRequested_=false;
     std::uint64_t markupContextEpoch_=0,markupOpaqueOnlyEpoch_=0;
     markup::OpaqueMetadataReadback::Ptr markupOpaqueCapture_;

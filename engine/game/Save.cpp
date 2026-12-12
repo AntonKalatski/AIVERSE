@@ -321,6 +321,21 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
         });
     }
     ioState(a, gs);
+    if (!a.writing()) {
+        // LivePatch Stage 46: a save written before types were appended to the rules (same types first, new ones
+        // after). Pad the per-type player arrays to the rules; a save of the same rules is unchanged.
+        const size_t nt = rules_.types.size();
+        for (auto& e : gs.players) {
+            if (!e.typeCount.empty() && e.typeCount.size() < nt) e.typeCount.resize(nt, 0);
+            if (!e.typeCountAll.empty() && e.typeCountAll.size() < nt) e.typeCountAll.resize(nt, 0);
+            if (!e.typeDisabled.empty() && e.typeDisabled.size() < nt) e.typeDisabled.resize(nt, 0);
+            if (!e.mods.empty() && e.mods.size() < nt) {
+                TypeMods neutral;
+                for (size_t st = 0; st < size_t(Stat::Count); ++st) { neutral.add[st] = Fixed{}; neutral.mul[st] = Fixed::fromInt(1); }
+                e.mods.resize(nt, neutral);
+            }
+        }
+    }
     // v12 was selected only for edited spherical terrain. From v13, other
     // capabilities can require the same outer version, so tag this payload.
     // Read canonical corners before native consumers or path rebuilding.

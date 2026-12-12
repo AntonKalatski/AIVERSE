@@ -444,6 +444,25 @@ Agent loop: propose the edited twin as `lua:<id>`, owner previews/accepts on the
 
 Tests: `tests/agent_bridge/test_carry_over.py` (`test_lua_twin_edit_is_ported_to_cpp`: required/recorded/committed/in_build, the four refusals, seven bad parity reports, `static`), `tests/agent_bridge/test_native_module.py` (generated module with twin needs `--parity-cmd`; failing parity stays applied; parser). E2E (Linux, Vulkan, MARKUP + bridge + MCP agent, scratch project with the generated `reinforce` module): `lua:reinforce` with a twin that counts a reinforcement wave every `cfg.period` ticks, accepted on the paused frame (state `live_twin`, `cpp_port` required); a wrong C++ port (+2) diverged at tick 1 (`spawned` cpp 2, lua 1); the right port matched for 600 ticks; recorded (`recorded`), `carry_over.py` built `aiverse_headless` with the new C++, parity ok, state `in_build` with the build id and `twin_parity` 600 ticks.
 
+## Stage 46 — new types from scratch on a paused frame (target `types`)
+
+Owner rule (docs/markup.md "4.1.0 scope"): new types, meshes and components are added on the pause, without a rebuild. Kind Logic, target `types` (`engine/livepatch/TypesPatch.h`), payload ≤256 KiB:
+
+```json
+{"add": {"beacon": {"structure": {"footprint": [1, 1]}, "health": {"max": 200},
+                    "view": {"model": "models/tower.gltf", "scale": 1.3, "materials": {"*": "gold"}}}},
+ "spawn": [{"type": "beacon", "owner": 1, "x": 4, "z": 4}]}
+```
+
+- `add`: 1..16 new type ids (letters, digits, `_`), each a regular rules type block with its `view` block (shape or model, scale, materials, components...). Ids the rules already have are refused (existing types are edited with `look:`, `model:`, `entity-look:` and `rules`). The types are appended after the existing ones, so every type index, entity and saved value keeps its meaning.
+- Prepare (nothing changes yet): the composed rules plus the new types must parse with `loadRules`, keep the existing type order and add exactly these types; the paused match is saved for the publish and for the exact rollback.
+- Publish: the client reopens the match at the same tick with the extended rules through the save-state path of the Stage 36 relaunch, in process (`GameClient::reopenPausedWithRules`: display rules, `GameView::init`, effects, `startMatch` with the in-memory save, then the type assets load at once because MARKUP owns the frames). The restored `stateChecksum()` must equal the paused one, otherwise the previous rules are reopened and the patch is refused. Then each `spawn` entry is applied as a recorded object live edit (Stage 31 spawn). Rollback reopens the paused save with the previous rules.
+- Save load (`engine/game/Save.cpp`): a save of the same types first loads into rules with appended types; per-player per-type arrays (`typeCount`, `typeCountAll`, `typeDisabled`, `mods`) are padded to the rules (neutral modifiers). A save of the same rules is unchanged.
+- A new type's mesh: reference a project model in its `view`, or upload one afterwards with Kind Model `model:<new id>` (the type exists after the publish); materials come from materials.json or `look:`; components through the type block or Kind Object `add-component` on the spawned objects.
+- The MARKUP context lists the existing type ids under "New types"; the task text documents the payload.
+
+Tests: `tests/livepatch/types_patch.cpp` (`livepatch_types`): payload refusals (empty, bad id, non-object, id mismatch, unknown key, spawn shape, owner range, size), append order and existing/unknown ids, the mushrooms template saved at tick 200 loads into rules with an appended type at the same tick and state hash, padded per-type arrays, the new type spawns as a live edit and runs 300 ticks. E2E (Linux, Vulkan, MARKUP + bridge + MCP agent): `types` with `beacon` (tower model, gold) and `runner` (soldier shape, crimson, speed 5) and five spawns; the match reopened at the paused tick, preview verified, accepted, the new objects visible and the match continued after Resume; a second run rolled back and the original frame came back. Not run: Mac, phones, web, network matches (refused: local match only).
+
 ## Stage 36b — MARKUP read model: field values, local patches, carry-over and Logic state
 
 Requested by MARKUP (its Stage 4A). All of it is generic:

@@ -1,6 +1,9 @@
 // GameClient LivePatch / MARKUP debug hooks (Debug builds): markup scene context, relaunch bundles,
 // material / effect / PRISMA / shader / texture patch adapters. Split from GameClient.cpp (build memory).
 #include <algorithm>
+#include <chrono>
+#include <thread>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -215,7 +218,7 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeObjectPatchAdapter(bool stud
         }});
 }
 std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(livepatch::Kind kind) {
-    if(!canRenderPausedPresentation()||runtimeTextureTask_||livePatchAppearanceActive_||studioObjectAuthority_.locked())return {};
+    if(!canRenderPausedPresentation()||runtimeTextureTask_||livePatchAppearanceActive_||livePatchTypesActive_||studioObjectAuthority_.locked())return {};
     if(kind==livepatch::Kind::Object) {
         // Existing Stage 31 entry remains standalone-only. Studio has a
         // separate explicit native owner lease, never an ambient permission.
@@ -227,7 +230,11 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
         // as object edits; the display copy of the rules follows the simulation's tuning.
         auto* const owner=sim_.get();
         if(!hostCanDebug())return {};
-        return std::make_unique<livepatch::LogicPatchAdapter>(livepatch::LogicPatchHost{owner,
+        // Stage 46: target "types" (new types from scratch) beside the Stage 33 owners.
+        auto types=std::make_unique<livepatch::TypesPatchAdapter>(livepatch::TypesPatchHost{
+            [this](const livepatch::TypesCandidate& c,std::string* why){return prepareLivePatchTypes(c,why);}});
+        return std::make_unique<livepatch::EitherAdapter>(std::move(types),
+            std::make_unique<livepatch::LogicPatchAdapter>(livepatch::LogicPatchHost{owner,
             [this,owner]{return sim_.get()==owner&&hostCanDebug()&&hostPaused()&&pendingHostSteps_==0&&
                                 !pausedPresentation_&&!pausedPresentationFault_&&!hostColor_.valid();},
             [this,owner](std::uint64_t tick,std::uint64_t checksum,const std::string& target){
@@ -247,7 +254,7 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
 #else
                 (void)target;(void)owner;
 #endif
-            }});
+            }}));
     }
     if(kind==livepatch::Kind::Ui) {
         // Stage 38: UI documents, styles and UI Lua through the UiLayer file overlay; the simulation is untouched.
@@ -682,6 +689,105 @@ std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchPrismaStac
         },
         [this]{livePatchAppearanceActive_=false;});
     livePatchAppearanceActive_=true;
+    return transaction;
+}
+
+bool GameClient::reopenPausedWithRules(const Json& rules,const MatchFile& paused,std::string* why){
+    // The display copy, the view and the effects follow the rules first: startMatch builds the scene from them.
+    rulesJson_=rules;
+    rules_=loadRules(rulesJson_);
+    localizeRules(rules_,loc_);
+    view_->init(*dev_,rules_);
+#if !defined(AIVERSE_CLIENT_NO_FX)
+    fx_->init(*dev_,rules_);
+#endif
+    livePatchRelaunchRestoring_=true;
+    const bool ok=startMatch(mapIndex_,Json(),&paused,false);
+    livePatchRelaunchRestoring_=false;
+    if(!ok||!sim_){if(why)*why=error_.empty()?"match reopen failed":error_;return false;}
+    hostPaused_=true;pendingHostSteps_=0;
+    // MARKUP owns the frames while paused, so the frame-by-frame loading screen would never advance: load the
+    // types now (the same calls, without the splash). Pipelines not ready yet are warmed after the first frame.
+    const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(60);
+    while(mapLoading_&&loadingCursor_<loadingTypes_.size()) {
+        const auto type=loadingTypes_[loadingCursor_];
+        if(!view_->prepareType(type)) {
+            if(std::chrono::steady_clock::now()>deadline){if(why)*why="type assets did not load";return false;}
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            continue;
+        }
+        ++loadingCursor_;
+        view_->loadType(type);
+        if(typeAssetLoader_)typeAssetLoader_(type);
+    }
+    for(const auto type:warmingTypes_)postLoadWarmTypes_.push_back(type);
+    warmingTypes_.clear();
+    loadingPrimed_=true;
+    loadingSplash_.shutdown();
+    // Not a fresh map frame: the paused refresh renders the reopened scene at the same tick.
+    mapLoading_=false;mapJustLoaded_=false;
+    return true;
+}
+
+std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchTypes(const livepatch::TypesCandidate& c,std::string* why){
+    using namespace livepatch;
+    auto fail=[&](const char* r)->std::unique_ptr<PreparedPatch>{if(why)*why=r;return {};};
+    if(!sim_||netMatch_||city_||playback_||mapLoading_||mapIndex_>=maps_.size())return fail("a local paused match is required");
+    if(!hostCanDebug()||!hostPaused()||pendingHostSteps_||!canRenderPausedPresentation()||runtimeTextureTask_||
+       livePatchAppearanceActive_)return fail("not at the paused barrier");
+    Json next;
+    if(!appendTypes(rulesJson_,c,next,why))return {};
+    try{
+        const Rules check=loadRules(next);
+        if(check.types.size()!=rules_.types.size()+c.add.size())return fail("the rules parser did not add the types");
+        for(std::size_t i=0;i<rules_.types.size();++i)
+            if(check.types[i].id!=rules_.types[i].id)return fail("existing type order changed");
+    }catch(const std::exception& ex){if(why)*why=ex.what();return {};}
+    // The paused state, kept for the publish and the exact rollback.
+    MatchFile paused;
+    paused.map=maps_[mapIndex_].file;paused.setup=matchSetup_.dump();paused.contentHash=matchContentHash_;
+    paused.seed=sim_->config().seed;paused.simulation=sim_->serialize();
+    for(const auto& bot:bots_)paused.bots.emplace_back(bot.player(),bot.saveState());
+    if(paused.simulation.empty())return fail("this match cannot be saved");
+    const auto tick=sim_->tick();
+    const auto state=sim_->stateChecksum();
+    auto previous=std::make_shared<Json>(rulesJson_);
+    auto safe=[this,tick]{
+        return livePatchTypesActive_&&sim_&&sim_->tick()==tick&&hostPaused()&&!mapLoading_&&
+            canRenderPausedPresentation()&&dev_&&dev_->gpuHealthy();
+    };
+    auto transaction=std::make_unique<TexturePreparation>(
+        [safe]{return safe()?Preparation::Ready:Preparation::Failed;},
+        [this,c,next,paused,state,previous,safe]{
+            if(!safe()){std::fprintf(stderr,"[livepatch] types: not at the paused barrier\n");return Mutation::Unchanged;}
+            std::string why;
+            if(!reopenPausedWithRules(next,paused,&why)||sim_->stateChecksum()!=state) {
+                std::fprintf(stderr,"[livepatch] types: reopen refused (%s); restoring the paused match\n",
+                    why.empty()?"state differs after reopen":why.c_str());
+                return reopenPausedWithRules(*previous,paused,&why)?Mutation::Unchanged:Mutation::Indeterminate;
+            }
+            for(const auto& s:c.spawn) {
+                LiveEdit e;e.op=LiveEditOp::Spawn;e.component=s.type;e.value={int64_t(s.owner)};
+                e.point=Vec3{Fixed::fromRatio(int64_t(std::llround(s.x*256.0)),256),Fixed{},Fixed::fromRatio(int64_t(std::llround(s.z*256.0)),256)};
+                Entity made=kNullEntity;
+                const auto r=sim_->applyLiveEdit(e,&made);
+                if(made==kNullEntity)std::fprintf(stderr,"[livepatch] types: spawn of %s refused (%d)\n",s.type.c_str(),int(r));
+            }
+            std::fprintf(stderr,"[livepatch] types: match reopened at tick %llu with %zu types, %zu spawned\n",
+                (unsigned long long)sim_->tick(),rules_.types.size(),c.spawn.size());
+            livePatchObjectExpected_.emplace(sim_->tick(),sim_->checksum());livePatchObjectSceneDirty_=true;
+            return Mutation::Done;
+        },
+        [this,paused,previous,safe]{
+            if(!safe())return Mutation::Unchanged;
+            std::string why;
+            if(!reopenPausedWithRules(*previous,paused,&why))return Mutation::Indeterminate;
+            livePatchObjectExpected_.emplace(sim_->tick(),sim_->checksum());livePatchObjectSceneDirty_=true;
+            return Mutation::Done;
+        },
+        [this]{livePatchTypesActive_=false;});
+    livePatchTypesActive_=true;
+    (void)tick;
     return transaction;
 }
 
@@ -1199,6 +1305,12 @@ std::string GameClient::livePatchLogicContext() const {
         std::string last;
         if(const auto n=core->native().luaTwinErrors(id,&last))
             out+="\nLua twin "+id+": "+std::to_string(n)+" runtime error(s), last: "+last.substr(0,300);
+    }
+    // Stage 46: new types from scratch (appended after these ids, which stay as they are).
+    if(!netMatch_&&!city_&&!playback_) {
+        out+="\nNew types: Kind Logic target types. Existing type ids:";
+        std::size_t n=0;
+        for(const auto& t:rules_.types){if(++n>64){out+=" ...";break;}out+=" "+t.id;}
     }
     return out+"\n";
 }
