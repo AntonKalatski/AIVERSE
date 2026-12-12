@@ -122,16 +122,26 @@ low there and compare stills from the same GPU only.
 
 ## Texture memory
 
-Large textures can exhaust GPU memory on phones and small laptops. `textureBudgetMiB` (recipe) or
-`?texture-mib=N` sets a budget for the main model's textures, estimated as RGBA8 with a full mip chain.
-Over budget, the largest RGBA8 images are halved (2x2 box filter) before the first upload until the estimate
-fits, so no texture is ever bound before its mips exist and nothing is swapped mid-walk. KTX2 / DDS
-block-compressed images and HDR images are kept and counted. The console prints
-`[textures] budget N MiB: A -> B MiB, k of n images reduced to <= D px`, the report has `textureBudget`
-(before / after, max dimension, the largest images with source and resident size) and `?stats` shows the
-resident total. Additions (`models`) and streamed models are not budgeted yet. Compare stills with and without
-a budget from the same pose to see the detail you give up:
-`docs/evidence/web-walk-iteration/stats-texture-budget.png` (21.3 MiB checker texture, budget 1 MiB: 256 px).
+Large textures can exhaust GPU memory on phones and small laptops. One texture budget covers the main model,
+the additions (`models`) and the streamed models, estimated as RGBA8 with a full mip chain:
+
+- `?texture-mib=N` (native `--texture-mib N`; 0 turns it off), else
+- recipe `textureBudgetMiB`, else
+- on the web, automatic from `navigator.deviceMemory`: 2 GiB or less gets 128 MiB, 4 GiB or less 256 MiB, more
+  none. Browsers without it (Safari) get 256 MiB on touch devices and none on desktop.
+
+Models take their share in load order (main model, additions, streamed). Each one is first brought down to the
+size limit chosen so far, then its largest RGBA8 images are halved (2x2 box filter) until it fits what is left.
+This happens before the model's first upload, so no texture is bound before its mips exist and nothing resident
+is replaced mid-walk; earlier models can keep more detail than later ones. KTX2 / DDS block-compressed and HDR
+images are kept and counted. The console prints the budget and its source and one `[textures] <model>: A -> B MiB`
+line per reduced model. The report has `textureBudget` (source, before / after, size limit, per model). `?stats`
+shows the resident total.
+
+Example: a 21.3 MiB main texture and a 21.3 MiB addition with `?texture-mib=8` give 5.3 MiB (1024 px) +
+1.3 MiB (512 px) (`docs/evidence/web-walk-iteration/texture-budget-shared.png`); with an emulated
+`deviceMemory` of 2 the automatic budget is 128 MiB. `docs/evidence/web-walk-iteration/stats-texture-budget.png`
+compares a still with and without a budget from the same pose.
 
 ## Regression captures
 

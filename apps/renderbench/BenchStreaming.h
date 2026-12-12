@@ -116,6 +116,8 @@ struct BenchStreaming {
     FrameStalls* stalls = nullptr;                      // host profiler (FrameStalls.h), optional
     // CPU hook on the prepare worker, after a streamed model is read and before its upload is prepared.
     std::shared_ptr<std::function<void(render::Model&)>> beforeUpload = std::make_shared<std::function<void(render::Model&)>>();
+    // Texture budget (ModelTextureBudget.h) on the prepare worker, after beforeUpload; the ledger is thread-safe.
+    std::shared_ptr<std::function<void(render::Model&, const std::string&)>> textureBudget = std::make_shared<std::function<void(render::Model&, const std::string&)>>();
     uint64_t warmFallbacks = 0, slicedFrames = 0, releaseHoldsGpu = 0;
     uint64_t residentBytes = 0, peakBytes = 0, freedBytes = 0, eagerBytes = 0, fallbackIdleWaits = 0;
     double maxPublishMs = 0, maxOwnerStepMs = 0;
@@ -305,7 +307,7 @@ struct BenchStreaming {
         if(const char* refresh = std::getenv("AIVERSE_STRATA_COOK_REFRESH"); refresh && std::string(refresh) == "1" &&
            !geometryJson["strata"].getStr("cooked").empty())
             cookWrite = (std::filesystem::path(root) / geometryJson["strata"].getStr("cooked")).string();
-        hooks.prepare = [table, r = root, cookWrite, before = beforeUpload](const std::string& key, std::string& error) -> scene::ScenePreparedResource {
+        hooks.prepare = [table, r = root, cookWrite, before = beforeUpload, budget = textureBudget](const std::string& key, std::string& error) -> scene::ScenePreparedResource {
             const auto t0 = Clock::now();
             const auto it = table->find(key);
             if(it == table->end()) { error = "unknown streamed resource " + key; return {}; }
@@ -313,6 +315,7 @@ struct BenchStreaming {
             if(!it->second.geometry) {
                 out->model = render::loadModel(it->second.path, reader(r, it->second.textureRoot));
                 if(out->model && before && *before) (*before)(*out->model);   // e.g. streamed VT base colours -> small fallbacks
+                if(out->model && budget && *budget) (*budget)(*out->model, it->second.path);
                 render::prepareModelUpload(*out->model);       // CPU half of uploadModel, off the owner thread
             } else
                 {

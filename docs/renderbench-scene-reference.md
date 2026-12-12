@@ -91,7 +91,7 @@ Keys ending in `Note` or `Fingerprint`, and `id`, are free-form metadata.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `textureBudgetMiB` | number | Texture budget of the main model in MiB (RGBA8 with mips): larger images are halved before upload until the estimate fits; 0 = no budget. Also --texture-mib / ?texture-mib=. Report: textureBudget. |
+| `textureBudgetMiB` | number | Texture budget in MiB (RGBA8 with mips) shared by the main model, additions and streamed models: larger images are halved before their first upload until the estimate fits; 0 = no budget. Also --texture-mib / ?texture-mib=; without either, the web picks one from navigator.deviceMemory. Report: textureBudget. |
 
 ## Walk mode
 

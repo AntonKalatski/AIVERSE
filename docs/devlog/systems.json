@@ -6222,6 +6222,16 @@
           "titleEn": "Performance overlay, texture budget and browser startup check",
           "text": "?stats в веб-прогулке показывает темп кадров p50/p95, CPU-секции кадра и время GPU по проходам там, где устройство его даёт (на WebGL2 оверлей честно пишет, что нет). Бюджет памяти текстур (?texture-mib=, textureBudgetMiB) уменьшает крупные текстуры до первой загрузки и пишет в отчёт исходный и итоговый размер. tools/web/smoke.mjs проверяет холодный и повторный запуск в браузере и для известных сбоев (кучи Emscripten, изоляция, MIME wasm, шейдеры) сразу предлагает исправление.",
           "textEn": "?stats in the web walk shows frame pacing p50/p95, the CPU sections of the frame and GPU time per pass where the device has it (on WebGL2 the overlay says it is unavailable). A texture memory budget (?texture-mib=, textureBudgetMiB) reduces large textures before the first upload and reports source and resident sizes. tools/web/smoke.mjs checks a cold and a repeat browser start and gives the fix for known failures (Emscripten heap views, isolation, wasm MIME type, shaders)."
+        },
+        {
+          "id": "web-texture-budget-shared",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Общий бюджет текстур и автоопределение памяти в браузере",
+          "titleEn": "Shared texture budget and browser memory detection",
+          "text": "Один бюджет памяти текстур на основную, дополнительные и подгружаемые модели; каждая модель уменьшается до первой загрузки, ничего уже загруженного не подменяется. Без явного бюджета веб-сборка берёт его из navigator.deviceMemory: до 2 ГБ 128 MiB, до 4 ГБ 256 MiB. Отчёт textureBudget показывает источник и размеры по моделям.",
+          "textEn": "One texture memory budget for the main, additional and streamed models; each model is reduced before its first upload and nothing already resident is replaced. Without an explicit budget the web build derives one from navigator.deviceMemory: up to 2 GiB 128 MiB, up to 4 GiB 256 MiB. The textureBudget report shows the source and per-model sizes."
         }
       ]
     },

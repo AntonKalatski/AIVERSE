@@ -48,6 +48,31 @@ int main() {
     int w = 0, h = 0;
     const auto half = halveRgba8(std::vector<uint8_t>(3 * 3 * 4, 10), 3, 3, w, h);
     assert(w == 2 && h == 2 && half.size() == 16 && half[0] == 10);
+    // Shared ledger: main model first, then an addition; the cap only goes down and later models start from it.
+    Model main; main.images.push_back(rgba("hall.png", 2048, 2048, 50));
+    Model extra; extra.images.push_back(rgba("crate.png", 2048, 2048, 60)); extra.images.push_back(rgba("tiny.png", 32, 32, 1));
+    ModelTextureBudgetLedger ledger; ledger.budgetBytes = 12ull << 20;
+    const auto a = ledger.apply(main, "main");
+    assert(a.reduced == 1 && main.images[0].width == 1024);                 // 21.3 MiB -> 5.3 MiB fits 12
+    const auto b = ledger.apply(extra, "extra");
+    const auto totals = ledger.totals();
+    assert(totals.models.size() == 2 && totals.images == 3);
+    assert(b.reduced == 1 && extra.images[0].width <= 1024 && extra.images[1].width == 32);   // starts at the cap
+    assert(totals.used <= 12ull << 20 && !totals.overBudget && totals.cap <= 1024);
+    // A ledger whose budget fits after reduction: the cap carries to the next model.
+    Model m1; m1.images.push_back(rgba("a.png", 1024, 1024, 9));
+    Model m2; m2.images.push_back(rgba("b.png", 1024, 1024, 9));
+    ModelTextureBudgetLedger fair; fair.budgetBytes = 2ull << 20;
+    fair.apply(m1, "a"); fair.apply(m2, "b");
+    assert(m1.images[0].width <= 512 && m2.images[0].width <= m1.images[0].width);
+    assert(fair.totals().used <= 2ull << 20 && !fair.totals().overBudget);
+    // Measure-only ledger changes nothing.
+    Model m3; m3.images.push_back(rgba("c.png", 1024, 1024, 9));
+    ModelTextureBudgetLedger measure; measure.apply(m3, "c");
+    assert(m3.images[0].width == 1024 && measure.totals().reduced == 0);
+    // Automatic web budget.
+    assert(autoTextureBudgetMiB(2, false) == 128 && autoTextureBudgetMiB(4, true) == 256 && autoTextureBudgetMiB(8, false) == 0);
+    assert(autoTextureBudgetMiB(0, true) == 256 && autoTextureBudgetMiB(0, false) == 0);
     std::puts("model texture budget passed");
     return 0;
 }

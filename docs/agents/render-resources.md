@@ -1412,4 +1412,7 @@ images (2x2 box, same as the VT coarse fallback) in the CPU Model before `upload
 that already have a GPU texture, borrowed textures, `ModelTextureCache` leases, VT fallbacks, HDR or compressed
 images (reported as kept / not reducible). Renderbench applies it to the main model (`textureBudgetMiB`,
 `--texture-mib`, `?texture-mib=`; report `textureBudget`). `GPU-TWIN: exempt — load-time asset preparation`.
-CTest `model_texture_budget`. Additions and streamed models are not budgeted yet.
+CTest `model_texture_budget`.
+Update (same day): `ModelTextureBudgetLedger` (thread-safe; the size limit only goes down) shares one budget across the
+main model, additions (`SceneAssets::beforeUpload`) and streamed models (`BenchStreaming::textureBudget` on the
+prepare worker); `autoTextureBudgetMiB(deviceMemoryGiB, touch)` picks the web default when the project sets none.

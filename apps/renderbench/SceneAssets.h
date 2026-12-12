@@ -4,6 +4,7 @@
 #include "engine/render/Renderer3D.h"
 #include "engine/data/Json.h"
 #include "engine/render/graph/ShaderGraph.h"
+#include <functional>
 #include <map>
 #include "ShadowGeometry.h"
 #include "FocusRibbons.h"
@@ -106,6 +107,7 @@ struct SceneAssets {
     }
     // Loads config "models" [first, first + count) and, once the last model is in, the recipe point lights:
     // a loading screen calls it one model per frame (Bench::initStep), everything else in one call.
+    std::function<void(render::Model&,const std::string&)> beforeUpload;   // host hook after load, before upload
     void load(gfx::Device& d,const Json& config,Json& warnings,Json& notes,bool bakeShadows=false,size_t first=0,size_t count=size_t(-1)) {
         const size_t modelCount=config["models"].size(),stop=count>=modelCount-std::min(first,modelCount)?modelCount:first+count;
         for(size_t index=first;index<stop;++index) {
@@ -120,6 +122,7 @@ struct SceneAssets {
                 return !root.empty()&&platform::readContentFile(root+"/"+std::filesystem::path(file).filename().string(),bytes);
             };
             SceneAsset a;a.path=path;a.id=entry.getStr("id");a.model=loadModel(path,read,&problems);
+            if(a.model&&beforeUpload)beforeUpload(*a.model,path);   // texture budget (ModelTextureBudget.h), before the first upload
             // Optional uniform ("scale": 0.6) or per-axis ("scale": [x, y, z]) scale after the translation.
             const float3 scale=entry["scale"].isArray()?vector3(entry["scale"],{1,1,1}):
                 float3{float(entry["scale"].toDouble(1)),float(entry["scale"].toDouble(1)),float(entry["scale"].toDouble(1))};

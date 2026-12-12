@@ -529,7 +529,7 @@ struct Bench {
                                 ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoNav|ImGuiWindowFlags_NoInputs)) {
                     ImGui::Text("%s · profile %s",gpuName.c_str(),options.profile.c_str());
                     for(const auto& line:walkStats.lines(gpuPasses.enabled))ImGui::TextUnformatted(line.c_str());
-                    if(!textureSummary.empty())ImGui::TextUnformatted(textureSummary.c_str());
+                    ImGui::TextUnformatted(textureLine().c_str());
                 }
                 ImGui::End();
             };
@@ -599,8 +599,7 @@ struct Bench {
     int drawableCaptureWidth=0,drawableCaptureHeight=0; // mobile drawable may exceed internal HDR size
     int videoFrames=0; // --video: frames written
     std::vector<float> walkFrameMs; // --walk: wall-clock time between frames
-    bool textureBudgetDone=false;
-    std::string textureSummary;     // one line for the stats overlay   // initUpload: budget applied to the main model once
+    std::shared_ptr<render::ModelTextureBudgetLedger> textureLedger=std::make_shared<render::ModelTextureBudgetLedger>();   // main + additions + streamed
     WalkStats walkStats;            // --stats / walk.stats overlay
     Json lightCacheInputs;          // autoLightCache: geometry inputs of the bake being written (<cache>.inputs.json)
     GpuPassStats gpuPasses;         // AIVERSE_GPU_PASSES=1: per-encoder GPU timeline (GpuPassStats.h)
@@ -792,6 +791,7 @@ struct Bench {
         auto& st=*initState;
         if(!st.started) {
             st.started=true;
+            configureTextureBudget();   // before any model loads (main, additions, streamed)
             for(size_t i=0;i<config["cameras"].size();++i) {
                 if(!options.macroReview&&options.camera>=0&&int(i)!=options.camera)continue;
                 auto& j=config["cameras"][i];Camera c;c.target=v3(j["target"]);auto delta=v3(j["eye"])-c.target;
@@ -857,6 +857,7 @@ struct Bench {
         auto loaded=st.modelJob.get();model=std::move(loaded.first);
         if(!model)throw std::runtime_error("cannot load "+config.getStr("model"));
         if(vtArchive.valid())render::ModelVirtualTextureStreaming::applyFallbacks(*model,vtArchive,vtMaterials,vtSettings.fallbackMaxDimension);
+        logTextureBudget(config.getStr("model"),textureLedger->apply(*model,config.getStr("model")));   // first in the shared budget
         for(auto& w:loaded.second) {
             // Explicit benchmark cameras/lighting replace these imported nodes; keep the audit trail.
             const bool replaced=w.ends_with("cameras are ignored")||w.ends_with("cameras and lights are ignored")||w.ends_with("extension KHR_lights_punctual is ignored")||(st.unusedSecondaryUv&&w.ends_with("TEXCOORD_1 is ignored"));
@@ -1267,35 +1268,55 @@ struct Bench {
             walk.onKeyDown=[this](platform::Key k){if(k==platform::Key::L)lodExhibit.toggle();};
         }
     }
-    // Texture budget (issue #484): before the main model's first upload, lower its largest RGBA8 images until the
-    // estimate fits (--texture-mib, ?texture-mib=, recipe textureBudgetMiB). Always reports what is resident.
-    void applyTextureBudget() {
-        const int mib=options.textureMiB>=0?options.textureMiB:int(config["textureBudgetMiB"].toDouble(0));
-        const auto r=render::applyModelTextureBudget({model.get()},uint64_t(std::max(0,mib))<<20);
-        auto MiB=[](uint64_t b){return Json::number(double(b)/1048576.0,1);};
-        Json o=Json::object();o.set("budgetMiB",Json::number(int64_t(mib)));
-        o.set("estimatedMiBBefore",MiB(r.estimatedBytesBefore));o.set("estimatedMiBAfter",MiB(r.estimatedBytesAfter));
-        o.set("maxDimension",Json::number(int64_t(r.maxDimension)));o.set("images",Json::number(int64_t(r.images)));
-        o.set("reduced",Json::number(int64_t(r.reduced)));o.set("compressedKept",Json::number(int64_t(r.compressedKept)));
-        o.set("notReducible",Json::number(int64_t(r.notReducible)));o.set("reason",Json::string(r.reason));
-        o.set("scope",Json::string("main model; additions and streamed models are not budgeted"));
-        Json largest=Json::array();
-        for(const auto& e:r.largest){Json x=Json::object();x.set("name",Json::string(e.name));
-            x.set("size",Json::string(std::to_string(e.width)+"x"+std::to_string(e.height)));
-            if(e.width!=e.sourceWidth||e.height!=e.sourceHeight)x.set("source",Json::string(std::to_string(e.sourceWidth)+"x"+std::to_string(e.sourceHeight)));
-            x.set("MiB",MiB(e.bytes));x.set("compressed",Json::fromBool(e.compressed));x.set("mipmaps",Json::string("built with the texture at upload"));largest.push(x);}
-        o.set("largest",largest);report.set("textureBudget",o);
-        char line[160];std::snprintf(line,sizeof line,"textures (main model): %.1f MiB, %zu images%s",double(r.estimatedBytesAfter)/1048576.0,r.images,
-            mib>0?(", budget "+std::to_string(mib)+" MiB, "+std::to_string(r.reduced)+" reduced"+(r.maxDimension?" to <= "+std::to_string(r.maxDimension)+" px":"")).c_str():", no budget");
-        textureSummary=line;
-        if(mib>0)std::fprintf(stderr,"[textures] budget %d MiB: %.1f -> %.1f MiB, %zu of %zu images reduced%s%s\n",mib,
-            double(r.estimatedBytesBefore)/1048576.0,double(r.estimatedBytesAfter)/1048576.0,r.reduced,r.images,
-            r.maxDimension?(" to <= "+std::to_string(r.maxDimension)+" px").c_str():"",r.reason.empty()?"":(" ("+r.reason+")").c_str());
+    // Texture budget (issue #484): one ModelTextureBudgetLedger for the main model, the additions ("models") and the
+    // streamed models, applied before each model's first upload. Budget: --texture-mib / ?texture-mib= (0 = off),
+    // else recipe textureBudgetMiB, else on the web an automatic one from navigator.deviceMemory.
+    void configureTextureBudget() {
+        int mib=0;std::string source;
+        if(options.textureMiB>=0){mib=options.textureMiB;source=options.textureMiB?"option / URL":"off (option / URL)";}
+        else if(config.has("textureBudgetMiB")){mib=int(config["textureBudgetMiB"].toDouble(0));source="recipe textureBudgetMiB";}
+        else {
+#ifdef __EMSCRIPTEN__
+            const double gib=EM_ASM_DOUBLE({return (typeof navigator!=='undefined'&&navigator.deviceMemory)?navigator.deviceMemory:0;});
+            const bool touch=platform::isTouchDevice();
+            mib=int(render::autoTextureBudgetMiB(gib,touch));
+            char s[96];std::snprintf(s,sizeof s,"auto (deviceMemory %s, %s)",gib>0?(std::to_string(int(gib))+" GiB").c_str():"unknown",touch?"touch":"desktop");source=s;
+#else
+            source="none (native: set textureBudgetMiB or --texture-mib)";
+#endif
+        }
+        textureLedger->budgetBytes=uint64_t(std::max(0,mib))<<20;textureLedger->source=source;
+        if(mib>0)std::fprintf(stderr,"[textures] budget %d MiB (%s)\n",mib,source.c_str());
+        additions.beforeUpload=[l=textureLedger](render::Model& m,const std::string& name){logTextureBudget(name,l->apply(m,name));};
+        *streaming.textureBudget=[l=textureLedger](render::Model& m,const std::string& name){logTextureBudget(name,l->apply(m,name));};
+    }
+    static void logTextureBudget(const std::string& name,const render::ModelTextureBudgetReport& r){
+        if(r.reduced)std::fprintf(stderr,"[textures] %s: %.1f -> %.1f MiB, %zu of %zu images reduced to <= %d px\n",name.c_str(),
+            double(r.estimatedBytesBefore)/1048576.0,double(r.estimatedBytesAfter)/1048576.0,r.reduced,r.images,r.maxDimension);
+    }
+    std::string textureLine() const {
+        const auto t=textureLedger->totals();char line[200];
+        std::snprintf(line,sizeof line,"textures: %.1f MiB in %zu models%s%s",double(t.used)/1048576.0,t.models.size(),
+            t.budget?(", budget "+std::to_string(t.budget>>20)+" MiB ("+textureLedger->source+")").c_str():", no budget",
+            t.reduced?(", "+std::to_string(t.reduced)+" images reduced to <= "+std::to_string(t.cap)+" px").c_str():"");
+        return line;
+    }
+    Json textureBudgetReport() const {
+        const auto t=textureLedger->totals();auto MiB=[](uint64_t b){return Json::number(double(b)/1048576.0,1);};
+        Json o=Json::object();o.set("budgetMiB",Json::number(int64_t(t.budget>>20)));o.set("source",Json::string(textureLedger->source));
+        o.set("estimatedMiBBefore",MiB(t.before));o.set("estimatedMiBAfter",MiB(t.used));o.set("maxDimension",Json::number(int64_t(t.cap)));
+        o.set("images",Json::number(int64_t(t.images)));o.set("reduced",Json::number(int64_t(t.reduced)));
+        o.set("compressedKept",Json::number(int64_t(t.compressedKept)));o.set("overBudget",Json::fromBool(t.overBudget));
+        Json models=Json::array();
+        for(const auto& m:t.models){Json x=Json::object();x.set("name",Json::string(m.name));x.set("MiBBefore",MiB(m.before));x.set("MiBAfter",MiB(m.after));
+            x.set("images",Json::number(int64_t(m.images)));x.set("reduced",Json::number(int64_t(m.reduced)));x.set("cap",Json::number(int64_t(m.cap)));models.push(x);}
+        o.set("models",models);
+        o.set("note",Json::string("RGBA8 with mips, compressed blocks as stored; reduced before first upload, nothing resident is replaced"));
+        return o;
     }
     // Step 6: the main model's textures a slice per call (walk), then its buffers and the renderer settings.
     bool initUpload(gfx::Device& d) {
         auto& st=*initState;
-        if(!textureBudgetDone){textureBudgetDone=true;applyTextureBudget();}
         if(!st.uploaded) {
             if(splashWarmUp&&!st.slices.step(d,*model,uint64_t(96)<<20))return false;   // ~96 MB of textures per frame
             if(!uploadModel(d,*model))throw std::runtime_error("model upload failed: "+d.lastError());
@@ -2795,6 +2816,7 @@ struct Bench {
         if(!dynamicGi.shutdownAfterGpuIdle(d,renderer))fail("dynamicGI GPU idle teardown failed");
         if(hasGeometryScene){geometryScene.shutdown(d);hasGeometryScene=false;}
         streaming.shutdown(d);report.set("streaming",streaming.report());
+        report.set("textureBudget",textureBudgetReport());
         stalls.beginDraw();report.set("frameStalls",stalls.report());report.set("gpuPasses",gpuPasses.report());
         {const auto pb=d.pipelineBuildStats();Json b=Json::object();   // device-thread shader / pipeline creation of the whole run
          b.set("shaders",Json::number(int64_t(pb.shaders)));b.set("pipelines",Json::number(int64_t(pb.pipelines)));
