@@ -193,6 +193,23 @@ bool MapDoc::loadImpl(const std::string& file, std::string* err,bool restoreHist
 }
 
 bool MapDoc::loadJson(const Json& j, std::string* err) {
+    MapData d;
+    if (!parseJson(j, d, err)) return false;
+    data = std::move(d);
+    dirty = false;
+    savedFileHashes_.clear();savedFileBaselineValid_=false;
+    ++revision;
+    undo_.clear(); redo_.clear();historyEpoch_=newHistoryEpoch();historyPersistenceWarning_.clear();
+    return true;
+}
+
+void MapDoc::replaceData(MapData&& d) {
+    if (compoundBefore_) throw std::runtime_error("Cannot replace the map inside an active compound edit");
+    data = std::move(d);
+    touched();
+}
+
+bool MapDoc::parseJson(const Json& j, MapData& out, std::string* err) {
     try {
         MapData d;
         d.worldSpace = j["colliders"].isArray() && j["spawns"].isArray();   // a world-space scene: kept verbatim
@@ -300,11 +317,7 @@ bool MapDoc::loadJson(const Json& j, std::string* err) {
         if (d.worldSpace) d.extra = j;
         if (!d.worldSpace && j["world"].isObject()) loadWorld(j["world"], d);
         ensureDocumentLightIds(d.extra,true);
-        data = std::move(d);
-        dirty = false;
-        savedFileHashes_.clear();savedFileBaselineValid_=false;
-        ++revision;
-        undo_.clear(); redo_.clear();historyEpoch_=newHistoryEpoch();historyPersistenceWarning_.clear();
+        out = std::move(d);
         return true;
     } catch (const std::exception& e) {
         if (err) *err = e.what();
@@ -312,7 +325,7 @@ bool MapDoc::loadJson(const Json& j, std::string* err) {
     }
 }
 
-Json MapDoc::toJson() const {
+Json MapDoc::toJson(bool withGrids) const {
     const auto& d = data;
     if(d.worldSpace)return d.extra;
     Json j = Json::object();
@@ -342,9 +355,9 @@ Json MapDoc::toJson() const {
     Json terrain = Json::object();
     Json rows = Json::array();
     bool flat = std::all_of(d.cells.begin(), d.cells.end(), [](char c) { return c == '.'; });
-    if (!flat) for (int y = 0; y < d.h; ++y) rows.push(Json::string(std::string(d.cells.begin() + y * d.w, d.cells.begin() + (y + 1) * d.w)));
-    terrain.set("rows", rows);
-    if (std::any_of(d.levels.begin(), d.levels.end(), [](int8_t v) { return v != 0; })) {
+    if (withGrids && !flat) for (int y = 0; y < d.h; ++y) rows.push(Json::string(std::string(d.cells.begin() + y * d.w, d.cells.begin() + (y + 1) * d.w)));
+    if (withGrids) terrain.set("rows", rows);
+    if (withGrids && std::any_of(d.levels.begin(), d.levels.end(), [](int8_t v) { return v != 0; })) {
         Json lv = Json::array();
         for (int y = 0; y < d.h; ++y) {
             std::string r(size_t(d.w), '0');
@@ -353,12 +366,13 @@ Json MapDoc::toJson() const {
         }
         terrain.set("levels", lv);
     }
-    if (std::any_of(d.heights.begin(), d.heights.end(), [](int16_t v) { return v != 0; })) {
+    if (withGrids && std::any_of(d.heights.begin(), d.heights.end(), [](int16_t v) { return v != 0; })) {
         Json hs = Json::array();
         for (auto v : d.heights) hs.push(Json::number(int64_t(v)));
         terrain.set("heights", hs);
     }
-    if (d.corners.size() > kInlineCornersMax) {
+    if (!withGrids) {
+    } else if (d.corners.size() > kInlineCornersMax) {
         terrain.set("cornersFile", Json::string(cornersFileName()));
         terrain.set("cornersBlob", Json::string(game::encodeCorners(d.corners)));
     } else if (!d.corners.empty()) {
@@ -366,7 +380,7 @@ Json MapDoc::toJson() const {
         for (auto v : d.corners) cs.push(Json::number(int64_t(v)));
         terrain.set("corners", cs);
     }
-    if (!d.detail.empty() && d.detailScale > 0) {
+    if (withGrids && !d.detail.empty() && d.detailScale > 0) {
         Json dj = Json::object();
         dj.set("scale", Json::number(int64_t(d.detailScale)));
         dj.set("file", Json::string(detailFileName()));
@@ -399,11 +413,11 @@ Json MapDoc::toJson() const {
         f.set("rows", fr);
         fields.push(f);
     }
-    if (fields.size() && !d.planet()) j.set("fields", fields);
+    if (withGrids && fields.size() && !d.planet()) j.set("fields", fields);
     if (!d.regionNames.empty() || std::any_of(d.regions.begin(), d.regions.end(), [](char c) { return c != '.'; })) {
         Json rg = Json::object(), rr = Json::array();
         for (int y = 0; y < d.h; ++y) rr.push(Json::string(std::string(d.regions.begin() + y * d.w, d.regions.begin() + (y + 1) * d.w)));
-        rg.set("rows", rr);
+        if (withGrids) rg.set("rows", rr);
         Json names = Json::object();
         for (auto& [c, nm] : d.regionNames) names.set(std::string(1, c), Json::string(nm));
         rg.set("names", names);

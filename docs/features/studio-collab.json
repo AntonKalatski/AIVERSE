@@ -4,6 +4,15 @@
   "owner": "studio",
   "changed_paths": [
     "CMakeLists.txt",
+    "apps/editor/core/MapCollab.cpp",
+    "apps/editor/core/MapCollab.h",
+    "apps/editor/core/MapCollabSession.cpp",
+    "apps/editor/core/MapCollabSession.h",
+    "apps/editor/core/MapDoc.cpp",
+    "apps/editor/core/MapDoc.h",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioSession.h",
     "docs/collab.md",
     "engine/collab/Document.cpp",
     "engine/collab/Document.h",
@@ -13,6 +22,7 @@
     "engine/collab/Session.h",
     "engine/compute/ComputeTwinCatalog.h",
     "tests/collab/collab_link_tests.cpp",
+    "tests/collab/collab_studio_map_tests.cpp",
     "tests/collab/collab_tests.cpp"
   ],
   "traits": {
@@ -24,7 +34,7 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "C1 core (engine/collab) done; Studio integration C3-C6 pending.",
+      "note": "C1 core, C2 transport, C3 Studio map session (MapCollab codec, MapCollabSession, studio.collab* bridge, per-author undo) done; C4 project files, C5 presence UI, C6 agents/MCP pending.",
       "evidence": [
         "engine/collab/Session.h"
       ]
@@ -66,8 +76,10 @@
     },
     "persistence": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "Session edits land in the MapDoc and save through the normal Studio save; host journal/crash recovery is C7.",
+      "evidence": [
+        "docs/collab.md"
+      ]
     },
     "graphs": {
       "status": "not_run",
@@ -104,10 +116,11 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "Linux at ec35395a: aiverse_collab_tests (core, 40 seeds x 1500 steps convergence) and aiverse_collab_link_tests (invite, sealed frames, loopback with latency/drop/reconnect/wrong key/raw tampering, 3 MiB welcome in frames, real WebSocket on 127.0.0.1) passed. Mac not run.",
+      "note": "Linux at d894e194: core (40 seeds convergence), link (loopback + WebSocket), studio map (codec round trip of every grid layer, tile-scoped diffs, hostile documents, two MapCollabSessions over WebSocket: convergence, concurrent terrain + object edits, per-author undo, remote edits outside snapshot history, presence, leave). StudioSession.cpp/StudioHost.cpp compile (syntax check) on Linux; Studio app run and Mac quick gate not run.",
       "evidence": [
-        "docs/evidence/studio-collab-c2-linux.json",
-        "docs/evidence/studio-collab-c2-core-linux.json"
+        "docs/evidence/studio-collab-c3-core-linux.json",
+        "docs/evidence/studio-collab-c3-link-linux.json",
+        "docs/evidence/studio-collab-c3-studio-linux.json"
       ]
     },
     "handoff": {
@@ -133,8 +146,8 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/studio-collab-c1-linux.json",
-    "docs/evidence/studio-collab-c2-linux.json",
-    "docs/evidence/studio-collab-c2-core-linux.json"
+    "docs/evidence/studio-collab-c3-core-linux.json",
+    "docs/evidence/studio-collab-c3-link-linux.json",
+    "docs/evidence/studio-collab-c3-studio-linux.json"
   ]
 }

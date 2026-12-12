@@ -2254,6 +2254,10 @@ void StudioHost::tick() {
         sendEvent("document.changed", "");
         sendEvent("agent.changed", "");
     }
+    if (pendingProject_.empty() && session_->pollCollab()) {
+        sendEvent("document.changed", "");
+        sendEvent("collab.changed", "");
+    }
     // AgentLink can change map/history without any new pointer sample.
     reconcileSceneCapture();
     pollSceneMarkup();

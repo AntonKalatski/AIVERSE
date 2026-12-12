@@ -17,6 +17,7 @@
 #include "apps/editor/core/WorldInspect.h"
 #include "apps/studio-native/StudioWindPreview.h"
 #include "apps/editor/core/Net.h"
+#include "apps/editor/core/MapCollabSession.h"
 #include "apps/editor/core/WizardAgent.h"
 #include "apps/studio-native/StudioMarkupAgentJournal.h"
 #include "apps/studio-native/StudioLuaPanel.h"
@@ -80,6 +81,10 @@ public:
     // Agent link (docs/mcp-agent-link.md): serves MCP tool calls from aiversemcp; call every frame.
     // True when an agent edit changed the document (the host then refreshes the Scene and panels).
     bool pollAgentLink();
+    // Collaborative session (docs/collab.md): pumps the network and reconciles the map; call every frame.
+    // True when someone else's edit changed the document (the host then refreshes the Scene and panels).
+    bool pollCollab();
+    const editor::MapCollabSession& collab() const { return collab_; }
     // Native trusted host only: a journal is correlation evidence, not execution authority.
     Json startMarkupAgent(const Json& request,const std::filesystem::path& journalDir,const std::string& feedbackId);
     void pollMarkupAgentOutcome();
@@ -212,6 +217,8 @@ private:
     std::map<uint64_t,int> previewAgentConnections_;
     int indexFor(const std::string& id) const;
     editor::Workspace ws_;
+    editor::MapCollabSession collab_;
+    Json collabRequest(const std::string& method, const Json& params);
     std::string selected_;
     std::vector<std::string> selection_;          // extra selected ids (primary kept in selected_)
     std::set<std::string> hidden_, locked_;

@@ -41,6 +41,27 @@ the result is easy to reason about and every participant converges to the host's
 - Agents join through the existing agent link (`aiversemcp`) as named participants.
 - Input (follow participant, jump to cursor, invite) goes through InputFlow actions.
 
+## Studio scene (C3)
+
+`apps/editor/core/MapCollab.h` turns a map into the session document `{"map": ..., "grid": ...}`: the map
+JSON without grid layers (entities stay an id-keyed array, so different objects and different fields merge)
+and every flat-map grid layer (cells, levels, heights, corners, detail, detail splat, fields, regions) as
+32x32 tiles of base64 bytes; tiles equal to the layer's fill are left out and unchanged tiles are reused
+between encodes. Planet bodies and world-space scenes travel whole inside `map` (coarser merge for now).
+
+`apps/editor/core/MapCollabSession.h` binds a `MapDoc` to a session. Hosting first gives ids to entities that
+have none (one undoable edit), opens the WebSocket port (47390, or a free one) and returns the invite;
+joining replaces the open map with the session map at the first welcome. `sync()` runs after every Studio
+request and every frame: a changed map revision is diffed against the last shared document and sent as one
+change labelled like the History step; remote changes replace the map data through `MapDoc::replaceData`,
+outside the snapshot history. While a Scene stroke owns the map, both directions wait for the release.
+
+Studio bridge (`StudioSession`): `studio.collabHost {address?, port?, loopbackOnly?, name?, color?}`,
+`studio.collabJoin {invite, name?, kind?, color?}`, `studio.collabLeave`, `studio.collabStatus`,
+`studio.collabPresence {state}`. In a session `studio.undo` / `studio.redo` are per author; History jumps and
+opening another map or project are refused until the session is left. The host frame loop calls
+`pollCollab()` and emits `document.changed` + `collab.changed` when someone else's edit arrives.
+
 ## Stages
 
 | Stage | Content |
