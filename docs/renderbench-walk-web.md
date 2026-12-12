@@ -43,6 +43,12 @@ names as command-line options (`--start`, `--tier`, `--capture`, `--capture-fram
 
 ## Recipe keys
 
+All keys and their ranges: [renderbench-scene-reference.md](renderbench-scene-reference.md). Check a recipe
+offline, every problem in one pass: `aiverse_scene_check <scene.json> [--profile full]` (built with
+`AIVERSE_BUILD_TOOLS`). renderbench prints the same list as `[recipe] error|warning ...` at load.
+
+Added for walk demos:
+
 | Key | Effect |
 |---|---|
 | `webProfile` | Default render profile on the web. `volumetricLight` and the screen-space pass need `full`. |

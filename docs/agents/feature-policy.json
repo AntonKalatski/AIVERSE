@@ -2601,6 +2601,14 @@
         "id": "web-walk-iteration"
       },
       "api_paths": []
+    },
+    "renderbench-scene-check": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "renderbench-scene-check"
+      },
+      "api_paths": []
     }
   },
   "claims": []

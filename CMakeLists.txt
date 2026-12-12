@@ -1766,6 +1766,19 @@ add_library(aiverse_postfx_data STATIC engine/render/PrismaData.cpp engine/rende
 add_library(aiverse_prisma_data ALIAS aiverse_postfx_data)
 add_library(AIVERSE::prisma_data ALIAS aiverse_postfx_data)
 target_link_libraries(aiverse_postfx_data PUBLIC aiverse_engine aiverse_shader_graph)
+if(AIVERSE_BUILD_TOOLS AND NOT EMSCRIPTEN)
+    # Offline renderbench scene.json check and reference (apps/renderbench/RecipeCheck.h, #486).
+    add_executable(aiverse_scene_check tools/renderbench/scene_check.cpp)
+    target_include_directories(aiverse_scene_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(aiverse_scene_check PRIVATE aiverse_postfx_data)
+    if(AIVERSE_BUILD_TESTS)
+        find_package(Python3 COMPONENTS Interpreter)
+        if(Python3_FOUND)
+            add_test(NAME renderbench_scene_check COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/renderbench/scene_check_test.py $<TARGET_FILE:aiverse_scene_check> ${CMAKE_CURRENT_SOURCE_DIR})
+        endif()
+    endif()
+endif()
 
 if(AIVERSE_PLATFORM STREQUAL "macos")
     list(APPEND AIVERSE_RUNTIME_SRC engine/platform/macos/PlatformMac.mm engine/gfx/metal/GfxMetal.mm engine/platform/apple/PluginsApple.mm)

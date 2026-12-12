@@ -62,6 +62,7 @@
 #include "BenchTerra.h"
 #include "BenchWebExhibits.h"
 #include "WalkStart.h"
+#include "RecipeCheck.h"
 
 namespace aiverse::bench {
 using namespace render;
@@ -577,6 +578,15 @@ struct Bench {
     Clock::time_point lastProgress=Clock::now(), previewStart;
     explicit Bench(Options o):options(std::move(o)) {
         config=Json::parseFile(options.scene);
+        // Every recipe problem up front (RecipeCheck.h); the section parsers below still stop at the first error.
+        {   Json ignored=Json::array();size_t errors=0;
+            for(const auto& issue:checkRecipe(config,options.profile)){
+                std::fprintf(stderr,"[recipe] %s %s%s%s\n",issue.error?"error":"warning",issue.path.c_str(),issue.path.empty()?"":": ",issue.message.c_str());
+                if(issue.error)++errors;else ignored.push(Json::string(issue.path+": "+issue.message));
+            }
+            if(errors)std::fprintf(stderr,"[recipe] %zu error(s); check offline with aiverse_scene_check %s\n",errors,options.scene.c_str());
+            if(ignored.size())report.set("ignoredSettings",ignored);
+        }
         if(options.macroReview&&!config.has("macroMode"))throw std::runtime_error("--macro-review requires a MACRO recipe");
         if(!options.tourPath.empty()){
             auto track=Json::parseFile(options.tourPath);tour.load(track);
@@ -1545,19 +1555,13 @@ struct Bench {
         }
         return false;
     }
-    // Recipe keys the selected profile or environment switches off are reported, never dropped silently
-    // (#485, #486). The web entry picks the profile from ?profile=, else the recipe's "webProfile", else hdr.
+    // Environment-gated recipe settings (auto exposure). Keys the profile switches off, unknown keys and
+    // range errors are reported at load by checkRecipe (RecipeCheck.h, #485, #486).
     void warnIgnoredSettings() {
-        Json ignored=Json::array();
         const auto note=[&](const std::string& key,const std::string& why){
-            std::fprintf(stderr,"[recipe] %s %s; ignored\n",key.c_str(),why.c_str());ignored.push(Json::string(key+": "+why));};
-        const std::string how=" (web: \"webProfile\": \"full\" in scene.json or ?profile=full; native: --profile full)";
-        if(options.profile!="full"){
-            if(config.has("volumetricLight")&&config["volumetricLight"].getBool("enabled",true))note("volumetricLight","requires profile=full, running "+options.profile+how);
-        }
-        if(options.profile=="low")
-            for(const char* key:{"postfx","planarMirrors","virtualTextures","probeGI","staticPointShadows","staticPointBounce","terra"})
-                if(config.has(key))note(key,"is off in profile=low");
+            std::fprintf(stderr,"[recipe] warning %s: %s; ignored\n",key.c_str(),why.c_str());
+            Json list=report["ignoredSettings"].isArray()?report["ignoredSettings"]:Json::array();
+            list.push(Json::string(key+": "+why));report.set("ignoredSettings",list);};
         bool autoEffect=false;
         for(const auto& e:config["postfx"]["effects"].items())autoEffect|=e.getStr("type")=="autoExposure";
         // "autoExposureEnabled": true turns the PRISMA auto-exposure switch on for this scene (the web build
@@ -1575,7 +1579,6 @@ struct Bench {
         const char* ae=std::getenv("AIVERSE_PRISMA_AUTO_EXPOSURE");
         if(autoEffect&&!(ae&&std::strcmp(ae,"1")==0))note("postfx autoExposure","needs \"autoExposureEnabled\": true in the recipe or AIVERSE_PRISMA_AUTO_EXPOSURE=1");
         if(autoEffect&&options.profile=="low")note("postfx autoExposure","needs HDR (profile hdr or full)");
-        if(ignored.size())report.set("ignoredSettings",ignored);
     }
     void fail(std::string s) {failed=true;done=true;error=std::move(s);std::fprintf(stderr,"benchmark: %s\n",error.c_str());}
     // Moving Luma lights for this frame: a pure function of the frame clock
