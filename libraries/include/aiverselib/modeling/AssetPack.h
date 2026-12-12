@@ -42,7 +42,7 @@ AssetPack buildAssetPack(const Json &spec, const std::vector<AssetPackInput> &mo
 
 // Offline package thumbnail of a built model in its bind pose: flat-lit z-buffered triangles on a neutral
 // background, framed like the editor preview (previewCamera). Returns RGB8, width * height * 3 bytes.
-// GPU-TWIN: exempt — runs once per exported model when no engine frame is supplied (headless MCP/CLI); package
+// No GPU twin (exemption and reason in AssetPack.cpp, catalog row modeling.asset_pack): runs once per exported model when no engine frame is supplied (headless MCP/CLI); package
 // previews are offline I/O, not a simulation or per-frame workload.
 std::vector<uint8_t> renderThumbnail(const Model &model, int width, int height, float yaw, float pitch);
 
