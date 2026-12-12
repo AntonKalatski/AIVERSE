@@ -257,6 +257,14 @@ S latticeSample(P p,uvec2 seed,ivec4 period,uint basis){
 }
 uvec2 simplexNumerator(){return NDIM==2?uvec2(23988u,0u):uvec2(1u,0u);}
 uvec2 simplexInverseDenominator(){return NDIM==2?uvec2(65536u+2u*23988u,0u):uvec2(6u,0u);}
+// C++ (a * 48) / 2^14 (truncation toward zero), on the magnitude. Adreno (A05s, Vulkan) returned a wrong
+// high word for lMul(negative, L(48)) here (e.g. -4947265 -> -12335261 instead of -14493) while every
+// intermediate matched; multiplying the non-negative magnitude keeps the high word at zero.
+uvec2 simplexScale(uvec2 a){
+    bool n=xNegative(a);
+    uvec2 m=lAsr(lMul(xAbs(a),L(48)),14u);
+    return n?xNeg(m):m;
+}
 S simplexKernel(P skew,uvec2 seed,ivec4 period){
     uvec2 radiusSquared=uvec2(32760u*65536u,0u);
     uvec2 cell[3],fraction[3];
@@ -299,8 +307,8 @@ S simplexKernel(P skew,uvec2 seed,ivec4 period){
         }
         for(int j=0;j<NDIM;++j)if(order[j]==corner)offset[j]=1;
     }
-    acc.v=lDivP2(lMul(acc.v,L(48)),14u);
-    for(int j=0;j<NDIM;++j)acc.d[j]=lDivP2(lMul(acc.d[j],L(48)),14u);
+    acc.v=simplexScale(acc.v);
+    for(int j=0;j<NDIM;++j)acc.d[j]=simplexScale(acc.d[j]);
     acc.ok=true;
     return acc;
 }
