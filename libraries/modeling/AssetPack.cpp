@@ -7,9 +7,17 @@
 // fallback (renderThumbnail) used only when no engine preview frame is supplied. Nothing here runs per frame or
 // feeds the simulation.
 #include <aiverselib/modeling/AssetPack.h>
+// Static stb_image_write copy for JPEG only: the other writers stay unreferenced, keep -Werror builds quiet.
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
 #define STB_IMAGE_WRITE_STATIC
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
