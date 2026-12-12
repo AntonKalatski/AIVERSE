@@ -1,0 +1,59 @@
+# Pose performance regression on the own Mac (aiverse-mac): on every push to main, native renderbench
+# captures each named walk pose (recipes with walk.poses) and tools/perf/pose_regress.py compares the
+# frame pacing (p50 / p95) and the still with the stored baseline of that Mac. A noticeable slowdown or
+# image change fails the job. The baseline changes only on an explicit dispatch with update_baseline.
+name: Pose performance regression
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['site/**', '**/*.png', '**/*.jpg', '**/*.jpeg', '**/*.webp', '**/*.gif', '**/*.mp4']
+  workflow_dispatch:
+    inputs:
+      update_baseline:
+        description: Replace the stored baseline with this run (after an intended visual or performance change)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Like CI on main: a run always finishes, the newest push waits (no cancellation).
+concurrency:
+  group: perf-regress-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  poses:
+    name: Pose frame time and image vs baseline (own Mac)
+    if: vars.AIVERSE_MAC_RUNNER == '1' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, macOS, ARM64, aiverse-mac]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          clean: false   # keep build/perf between runs: incremental renderbench build
+      # arm64 explicitly: an x86_64 cmake on the Mac would otherwise build for Rosetta and skew frame times.
+      - name: Build renderbench (Release)
+        run: |
+          gen=()
+          command -v ninja >/dev/null && gen=(-G Ninja)
+          cmake -S . -B build/perf "${gen[@]}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DAIVERSE_BUILD_RENDERBENCH=ON \
+            -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TESTS=OFF
+          cmake --build build/perf --target aiverse_renderbench --parallel 6
+      - name: Capture poses and compare
+        env:
+          UPDATE_BASELINE: ${{ inputs.update_baseline }}
+        run: |
+          bin=$(find build/perf -name aiverse_renderbench -type f -perm -u+x | head -1)
+          [ -n "$bin" ] || { echo "::error::aiverse_renderbench not built"; exit 1; }
+          # The baseline lives next to the runner's work tree on the build volume, outside the checkout.
+          extra=()
+          [ "$UPDATE_BASELINE" = "true" ] && extra=(--update-baseline)
+          python3 tools/perf/pose_regress.py --renderbench "$bin" --out perf-current \
+            --baseline "$RUNNER_WORKSPACE/perf-baseline" "${extra[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pose-regress
+          path: perf-current/

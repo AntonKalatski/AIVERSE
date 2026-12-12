@@ -169,6 +169,21 @@ any WebGL or page errors; `summary.json` holds the same for agents. It exits 1 w
 from the same browser, window size and device. Needs Node and Playwright (`npm i playwright`). Symptom table
 and what each edit rebuilds: [web-lighting-troubleshooting.md](web-lighting-troubleshooting.md).
 
+### Pose regressions in CI (own Mac)
+
+On every push to `main`, `.github/workflows/perf-regress.yml` builds native renderbench (Release, arm64) on the
+own Mac runner and runs `tools/perf/pose_regress.py`: every recipe under `examples/` and `demos/` with
+`walk.poses` is captured once per pose (`--start <pose> --capture --freeze-time 0.5 --output`), then frame
+pacing and the still are compared with the baseline stored on that Mac. The job fails when a pose fails to
+capture, the image changes (PSNR below 40 dB or more than 0.5 % of pixels differ by more than 8) or frame
+pacing grows (p50 by more than 10 %, p95 by more than 20 %, and by more than 1 ms). After an intended change,
+dispatch the workflow with `update_baseline`; nothing else replaces the baseline. Run it locally the same way:
+
+```sh
+python3 tools/perf/pose_regress.py --renderbench "$BUILD_ROOT/aiverse_renderbench" --out perf/current \
+    --baseline perf/baseline [--update-baseline] [--scene examples/web-walk-project/scene/scene.json]
+```
+
 ### Stale baked light
 
 The automatic light cache (`staticPointLightGrid`) is keyed by the light recipe and the whole content of every

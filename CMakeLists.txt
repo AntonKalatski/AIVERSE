@@ -1781,6 +1781,9 @@ if(AIVERSE_BUILD_TOOLS AND NOT EMSCRIPTEN)
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/web/stage_static_test.py ${CMAKE_CURRENT_SOURCE_DIR})
             add_test(NAME renderbench_scene_check COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/renderbench/scene_check_test.py $<TARGET_FILE:aiverse_scene_check> ${CMAKE_CURRENT_SOURCE_DIR})
+            # Pose performance regression tool (tools/perf/pose_regress.py) against a fake renderbench.
+            add_test(NAME perf_pose_regress COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/perf/pose_regress_test.py)
+            set_tests_properties(perf_pose_regress PROPERTIES SKIP_RETURN_CODE 77)
         endif()
         find_program(AIVERSE_NODE_FOR_TESTS node)
         if(AIVERSE_NODE_FOR_TESTS)   # web smoke test failure hints (tools/web/smoke.mjs, #484); no browser needed

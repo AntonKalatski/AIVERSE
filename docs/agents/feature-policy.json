@@ -2647,6 +2647,16 @@
       },
       "api_paths": []
     },
+    "ci-perf-regress": {
+      "requires": [
+        "walk-regression-poses"
+      ],
+      "roadmap": {
+        "system": "build",
+        "id": "ci-perf-regress"
+      },
+      "api_paths": []
+    },
     "walk-regression-poses": {
       "requires": [],
       "roadmap": {
