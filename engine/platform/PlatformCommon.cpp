@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -410,7 +411,33 @@ void requestChunkFor(const std::string& rel) {
     }
 #endif
 }
+namespace {
+std::mutex& overlayMutex() { static std::mutex m; return m; }
+std::shared_ptr<const ContentOverlay>& overlaySlot() { static std::shared_ptr<const ContentOverlay> o; return o; }
+} // namespace
+
+bool overlayRead(const std::string& rel, std::string& out, const ContentBaseReader& base) {
+    std::shared_ptr<const ContentOverlay> overlay;
+    {
+        std::lock_guard<std::mutex> lock(overlayMutex());
+        overlay = overlaySlot();
+    }
+    if (!overlay || !*overlay) return false;
+    // Protected build: the game's own encrypted files are never replaced or patched (docs/protected-build.md).
+    if (pack::isProtectedBuild() && state().packs.state(rel) != pack::PackSet::State::Missing) return false;
+    return (*overlay)(rel, base, out);
+}
 } // namespace detail
+
+void setContentOverlay(ContentOverlay overlay) {
+    std::lock_guard<std::mutex> lock(detail::overlayMutex());
+    detail::overlaySlot() = overlay ? std::make_shared<const ContentOverlay>(std::move(overlay)) : nullptr;
+}
+
+bool hasContentOverlay() {
+    std::lock_guard<std::mutex> lock(detail::overlayMutex());
+    return detail::overlaySlot() != nullptr;
+}
 
 void setEngineAssetsDir(const std::string& dir) { state().engineAssets = dir; }
 const std::string& engineAssetsDir() { return state().engineAssets; }
@@ -426,8 +453,7 @@ bool mountPack(const std::string& path) {
     return detail::mountPackWith(openStdPack, full);
 }
 
-bool readContentFile(const std::string& rel, std::string& out) {
-    detail::ensurePacks(openStdPack);
+static bool readOwnContentFile(const std::string& rel, std::string& out) {
     if (!state().packs.empty()) {
         if (state().packs.read(rel, out)) return true;
         detail::requestChunkFor(rel);
@@ -441,6 +467,12 @@ bool readContentFile(const std::string& rel, std::string& out) {
     if (!state().engineAssets.empty() && rel.rfind("engine/", 0) == 0 &&
         detail::readFileStd(state().engineAssets + "/" + rel.substr(7), out)) return true;
     return detail::readFileStd(rel, out); // absolute path or relative to CWD (tools, editor)
+}
+
+bool readContentFile(const std::string& rel, std::string& out) {
+    detail::ensurePacks(openStdPack);
+    if (detail::overlayRead(rel, out, readOwnContentFile)) return true;
+    return readOwnContentFile(rel, out);
 }
 #endif
 

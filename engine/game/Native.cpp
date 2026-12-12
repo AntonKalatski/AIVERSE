@@ -1,4 +1,5 @@
 #include "Native.h"
+#include <cstdio>
 #include "GameCore.h"
 #include "NativeLua.h"
 #include <set>
@@ -218,6 +219,30 @@ void NativeModules::load(GameCore& rts, Simulation& sim, const Json& rules,
             throw std::runtime_error("native module '" + entries_[i].id + "': lua target is invalid");
     }
 #endif
+    // Player mods (docs/mods.md): the mod loader writes "modTwin" (a mod's Lua twin of this module) into the composed
+    // rules, so the twin is part of the game data that replays, saves and peers compare. A twin that does not compile
+    // or refuses the module's state is skipped and the C++ hooks run; the reason goes to the log.
+    for (const auto& item : rules["nativeModules"].items()) {
+        const std::string source = item["modTwin"].str();
+        if (source.empty()) continue;
+        const std::string id = item.getStr("id");
+        for (size_t i = 0; i < entries_.size(); ++i) {
+            if (entries_[i].id != id) continue;
+#if defined(AIVERSE_GAME_NO_USER_SCRIPTS)
+            std::fprintf(stderr, "[mods] native module '%s': this build has no simulation Lua, the mod's logic is ignored\n", id.c_str());
+#else
+            std::string why;
+            auto twin = luaTwinFor(i, source, &why);
+            NativeState probe = sim.world().resourceConst<NativeStore>()->modules[i];
+            if (twin && !twin->adoptState(rts, sim, probe)) { twin = nullptr; why = "the twin refuses the module's state"; }
+            if (!twin) { std::fprintf(stderr, "[mods] native module '%s': mod logic skipped: %s\n", id.c_str(), why.c_str()); break; }
+            entries_[i].luaSource = source;
+            relink(i);
+            std::fprintf(stderr, "[mods] native module '%s' runs the logic of a mod\n", id.c_str());
+#endif
+            break;
+        }
+    }
     sim.addSystem("nativeModules", [this, &rts](Simulation& s) { tick(rts, s); });
 }
 std::shared_ptr<NativeModule> NativeModules::luaTwinFor(size_t i, const std::string& source, std::string* why) {

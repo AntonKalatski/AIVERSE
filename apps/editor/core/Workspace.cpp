@@ -22,6 +22,7 @@ namespace aiverse::editor { void registerActorOps(Workspace& ws); void registerW
 #ifdef AIVERSE_BATTLE_OPS
 namespace aiverse::editor { void registerBattleNetOps(Workspace& ws); }   // agent-net-mobile
 namespace aiverse::editor { void registerLockstepOps(Workspace& ws); }    // lockstep-module
+namespace aiverse::editor { void registerModsOps(Workspace& ws); }        // player-mods
 #endif
 namespace aiverse::editor { void registerPlaytestOps(Workspace& ws); }    // agent playtest (docs/playtest.md)
 namespace aiverse::editor { void registerCampaignOps(Workspace& ws); }   // CampaignOps.cpp
@@ -448,6 +449,7 @@ Workspace::Workspace() { registerLensOps(*this); registerGeometryOps(*this); reg
     registerBattleNetOps(*this);
 #endif
     registerLockstepOps(*this);
+    registerModsOps(*this);
     registerPlaytestOps(*this);
     // Discoverable, genre-independent SpectraFX native Studio tools.
     // Headless MCP hosts retain the schemas but receive an explicit

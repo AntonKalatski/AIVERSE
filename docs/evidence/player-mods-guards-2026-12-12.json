@@ -1,0 +1,11 @@
+{
+  "sha": "ed8f7f51a80b66284414f936837d6ee8e50a068b",
+  "argv": [
+    "sh",
+    "-c",
+    "python3 tools/layers/check_layers.py && python3 tools/genre/check_engine_genre_free.py && python3 tools/skills/catalog.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/player-mods-guards-2026-12-12.log.txt",
+  "sha256": "8a0c16aebd91c19e45a3928d2a1e791ab4f0a0ae318dfeabbb671f7a5a7af5ad"
+}

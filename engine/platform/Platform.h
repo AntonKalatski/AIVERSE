@@ -156,6 +156,14 @@ const std::string& engineAssetsDir();
 bool mountPack(const std::string& path);
 // Content hash of the mounted packs (0 when running from loose files) — identifies the data set.
 uint64_t contentPacksHash();
+// Content overlay (player mods, engine/mods/Mods.h, docs/mods.md): readContentFile asks it first. It returns true
+// with the bytes when it provides `rel` (a mod's file, or the game's file with mod patches applied); `base` reads the
+// game's own content. In a protected build a file of the game's encrypted pack never reaches the overlay: mods can add
+// files there, never replace or patch the game's own. Pass {} to remove it. Set before content is loaded.
+using ContentBaseReader = std::function<bool(const std::string& rel, std::string& out)>;
+using ContentOverlay = std::function<bool(const std::string& rel, const ContentBaseReader& base, std::string& out)>;
+void setContentOverlay(ContentOverlay overlay);
+bool hasContentOverlay();
 
 // Split builds (aiversebuild --split): content not shipped with the app lives in pack chunks that are
 // downloaded on demand from the sources in game.json `packaging.sources` (mirrors tried in order),

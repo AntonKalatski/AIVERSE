@@ -5,6 +5,8 @@ description: Reuse AIVERSE C++ versioned dependency resolution, conflicts and de
 
 # content-mods
 
+For mods of a shipped AIVERSE game (players' mods, signatures and sandbox, load order, content overlay) use `skills/gameplay/aiverse-mods` and `engine/mods/Mods.h` instead: that is the runtime owner. This header library stays for external native host tools with integer versions and all-or-nothing resolution.
+
 Read `docs/application-packages.md`, `libraries/include/aiverselib/app/Content.h` and the matching catalog entry.
 
 1. Build ContentPackage records from trusted manifests, then resolveContent. Digest is required metadata, not computed or verified here; verify actual bytes through catalog pins/content tooling before mounting. Mount in returned order with explicit override rules. Never execute untrusted scripts or use manifest paths without validation.

@@ -1,0 +1,916 @@
+
+> @aiverse/studio-web@0.1.0 test:dock
+> node --experimental-strip-types --test tests/dock-layout.mjs tests/nested-dock.mjs tests/layoutPresets.test.mjs tests/workspaceTabs.test.mjs tests/pluginWindows.test.mjs tests/contributions.test.mjs tests/pluginCatalog.test.mjs tests/pluginRuntime.test.mjs tests/pluginSandbox.test.mjs tests/pluginOps.test.mjs tests/motionDirector.test.mjs
+
+TAP version 13
+# Subtest: plugins add items to menus and submenus in the requested place
+ok 1 - plugins add items to menus and submenus in the requested place
+  ---
+  duration_ms: 1.629676
+  type: 'test'
+  ...
+# Subtest: plugins rename, disable and hide built-in items but cannot enable them
+ok 2 - plugins rename, disable and hide built-in items but cannot enable them
+  ---
+  duration_ms: 0.322217
+  type: 'test'
+  ...
+# Subtest: slots keep order, and disposing an owner removes all of its contributions
+ok 3 - slots keep order, and disposing an owner removes all of its contributions
+  ---
+  duration_ms: 0.337957
+  type: 'test'
+  ...
+# Subtest: invalid owners, ids and duplicates are rejected
+ok 4 - invalid owners, ids and duplicates are rejected
+  ---
+  duration_ms: 0.370194
+  type: 'test'
+  ...
+# Subtest: parts: wraps compose inner-first by order, the last replace wins, hide wins over all
+ok 5 - parts: wraps compose inner-first by order, the last replace wins, hide wins over all
+  ---
+  duration_ms: 0.793076
+  type: 'test'
+  ...
+# Subtest: parts: unknown or protected parts, bad overrides and duplicates are refused
+ok 6 - parts: unknown or protected parts, bad overrides and duplicates are refused
+  ---
+  duration_ms: 0.324433
+  type: 'test'
+  ...
+# Subtest: every catalogued slot and part is placed in a built-in window
+ok 7 - every catalogued slot and part is placed in a built-in window
+  ---
+  duration_ms: 34.984501
+  type: 'test'
+  ...
+# Subtest: part changes and owner labels name the plugin behind a replaced or wrapped window
+ok 8 - part changes and owner labels name the plugin behind a replaced or wrapped window
+  ---
+  duration_ms: 6.795894
+  type: 'test'
+  ...
+# Subtest: defaults contain each panel once
+ok 9 - defaults contain each panel once
+  ---
+  duration_ms: 1.792561
+  type: 'test'
+  ...
+# Subtest: moving tab across zones preserves identity and updates active selection
+ok 10 - moving tab across zones preserves identity and updates active selection
+  ---
+  duration_ms: 0.368917
+  type: 'test'
+  ...
+# Subtest: reordering tabs within same area preserves other tabs
+ok 11 - reordering tabs within same area preserves other tabs
+  ---
+  duration_ms: 0.176228
+  type: 'test'
+  ...
+# Subtest: close/open and activation support empty groups
+ok 12 - close/open and activation support empty groups
+  ---
+  duration_ms: 0.241094
+  type: 'test'
+  ...
+# Subtest: invalid input ignores duplicate/unknown panel IDs and clamps dimensions
+ok 13 - invalid input ignores duplicate/unknown panel IDs and clamps dimensions
+  ---
+  duration_ms: 0.154745
+  type: 'test'
+  ...
+# Subtest: legacy v1 sidebar and tab selection migrates without game data
+ok 14 - legacy v1 sidebar and tab selection migrates without game data
+  ---
+  duration_ms: 0.167693
+  type: 'test'
+  ...
+# Subtest: unknown/missing layout returns safe defaults
+ok 15 - unknown/missing layout returns safe defaults
+  ---
+  duration_ms: 0.170991
+  type: 'test'
+  ...
+# Subtest: source layout is not mutated when dragging tabs
+ok 16 - source layout is not mutated when dragging tabs
+  ---
+  duration_ms: 0.137129
+  type: 'test'
+  ...
+# Subtest: Scene factory preset puts Assets in a full-height left column
+ok 17 - Scene factory preset puts Assets in a full-height left column
+  ---
+  duration_ms: 1.760134
+  type: 'test'
+  ...
+# Subtest: saved presets stay in this browser and can be deleted
+ok 18 - saved presets stay in this browser and can be deleted
+  ---
+  duration_ms: 0.681653
+  type: 'test'
+  ...
+# Subtest: reset puts every workspace back on its factory dock and keeps named presets
+ok 19 - reset puts every workspace back on its factory dock and keeps named presets
+  ---
+  duration_ms: 0.985169
+  type: 'test'
+  ...
+# Subtest: a layout file round-trips and rejects anything else
+ok 20 - a layout file round-trips and rejects anything else
+  ---
+  duration_ms: 1.868816
+  type: 'test'
+  ...
+# Subtest: empty sequence has no lanes; root path adds a timed lane
+ok 21 - empty sequence has no lanes; root path adds a timed lane
+  ---
+  duration_ms: 1.664663
+  type: 'test'
+  ...
+# Subtest: effector keys stay sorted, frame-snapped and reuse a key on the same frame
+ok 22 - effector keys stay sorted, frame-snapped and reuse a key on the same frame
+  ---
+  duration_ms: 0.498894
+  type: 'test'
+  ...
+# Subtest: moveItem keeps order and returns the new index; removeItem drops empty tracks
+ok 23 - moveItem keeps order and returns the new index; removeItem drops empty tracks
+  ---
+  duration_ms: 0.520614
+  type: 'test'
+  ...
+# Subtest: prompts keep their length when moved; key poses and prompts show as lanes and key times
+ok 24 - prompts keep their length when moved; key poses and prompts show as lanes and key times
+  ---
+  duration_ms: 0.411475
+  type: 'test'
+  ...
+# Subtest: path polyline passes through the control points and the top-down view fits the box
+ok 25 - path polyline passes through the control points and the top-down view fits the box
+  ---
+  duration_ms: 0.647488
+  type: 'test'
+  ...
+# Subtest: Motion Director panel is registered but hidden until the host reports its operations
+ok 26 - Motion Director panel is registered but hidden until the host reports its operations
+  ---
+  duration_ms: 0.188868
+  type: 'test'
+  ...
+# Subtest: default tree has 4 nested stacks and exactly one copy of each default panel
+ok 27 - default tree has 4 nested stacks and exactly one copy of each default panel
+  ---
+  duration_ms: 1.727669
+  type: 'test'
+  ...
+# Subtest: maximized stack stays expanded when switching sibling tabs and releases on layout changes
+ok 28 - maximized stack stays expanded when switching sibling tabs and releases on layout changes
+  ---
+  duration_ms: 0.89263
+  type: 'test'
+  ...
+# Subtest: on-demand tools reopen in their registered home exactly once
+ok 29 - on-demand tools reopen in their registered home exactly once
+  ---
+  duration_ms: 1.833452
+  type: 'test'
+  ...
+# Subtest: move reorders within a tab stack
+ok 30 - move reorders within a tab stack
+  ---
+  duration_ms: 0.159056
+  type: 'test'
+  ...
+# Subtest: dragging panels across stacks retains identity
+ok 31 - dragging panels across stacks retains identity
+  ---
+  duration_ms: 0.188152
+  type: 'test'
+  ...
+# Subtest: closing and reopening recreates a panel only once
+ok 32 - closing and reopening recreates a panel only once
+  ---
+  duration_ms: 0.280786
+  type: 'test'
+  ...
+# Subtest: nested split adds a stack to left edge and preserves panels
+ok 33 - nested split adds a stack to left edge and preserves panels
+  ---
+  duration_ms: 0.355761
+  type: 'test'
+  ...
+# Subtest: window edge dock lifts a bottom tab into a full-height column
+ok 34 - window edge dock lifts a bottom tab into a full-height column
+  ---
+  duration_ms: 0.24624
+  type: 'test'
+  ...
+# Subtest: window edge dock refuses the only remaining tab
+ok 35 - window edge dock refuses the only remaining tab
+  ---
+  duration_ms: 0.284549
+  type: 'test'
+  ...
+# Subtest: sole tab can still dock onto another stack
+ok 36 - sole tab can still dock onto another stack
+  ---
+  duration_ms: 0.407916
+  type: 'test'
+  ...
+# Subtest: cannot split away sole tab from its own stack
+ok 37 - cannot split away sole tab from its own stack
+  ---
+  duration_ms: 1.43763
+  type: 'test'
+  ...
+# Subtest: split every direction and preserve first stack
+ok 38 - split every direction and preserve first stack
+  ---
+  duration_ms: 0.344595
+  type: 'test'
+  ...
+# Subtest: resize ratio clamps and ignores nonfinite
+ok 39 - resize ratio clamps and ignores nonfinite
+  ---
+  duration_ms: 0.184921
+  type: 'test'
+  ...
+# Subtest: activate tab does not create a ghost panel
+ok 40 - activate tab does not create a ghost panel
+  ---
+  duration_ms: 0.086108
+  type: 'test'
+  ...
+# Subtest: normalization guards malformed nodes, dup tabs and invalid ratios
+ok 41 - normalization guards malformed nodes, dup tabs and invalid ratios
+  ---
+  duration_ms: 0.118512
+  type: 'test'
+  ...
+# Subtest: migration from v2 preserves tabs and active
+ok 42 - migration from v2 preserves tabs and active
+  ---
+  duration_ms: 0.219735
+  type: 'test'
+  ...
+# Subtest: AI panel registry metadata matches every registered panel
+ok 43 - AI panel registry metadata matches every registered panel
+  ---
+  duration_ms: 0.174366
+  type: 'test'
+  ...
+# Subtest: moving a last tab prunes the source split and expands its neighbor
+ok 44 - moving a last tab prunes the source split and expands its neighbor
+  ---
+  duration_ms: 0.119093
+  type: 'test'
+  ...
+# Subtest: closing last right panels removes their obsolete split
+ok 45 - closing last right panels removes their obsolete split
+  ---
+  duration_ms: 0.526079
+  type: 'test'
+  ...
+# Subtest: reopening Inspector restores pruned right-hand dock
+ok 46 - reopening Inspector restores pruned right-hand dock
+  ---
+  duration_ms: 0.791907
+  type: 'test'
+  ...
+# Subtest: reopening Assets restores pruned bottom dock
+ok 47 - reopening Assets restores pruned bottom dock
+  ---
+  duration_ms: 0.194416
+  type: 'test'
+  ...
+# Subtest: when all tabs closed a single empty center stack allows reopening
+ok 48 - when all tabs closed a single empty center stack allows reopening
+  ---
+  duration_ms: 0.996672
+  type: 'test'
+  ...
+# Subtest: old saved empty leaves are compacted upon restoration
+ok 49 - old saved empty leaves are compacted upon restoration
+  ---
+  duration_ms: 0.115362
+  type: 'test'
+  ...
+# Subtest: Add Tab drops a closed panel into the stack that was clicked
+ok 50 - Add Tab drops a closed panel into the stack that was clicked
+  ---
+  duration_ms: 0.420745
+  type: 'test'
+  ...
+# Subtest: saved layouts with the old built-in Human Creator windows open the plugin windows
+ok 51 - saved layouts with the old built-in Human Creator windows open the plugin windows
+  ---
+  duration_ms: 0.118322
+  type: 'test'
+  ...
+# Subtest: character studio opens Creator with embedded preview in the central stack
+ok 52 - character studio opens Creator with embedded preview in the central stack
+  ---
+  duration_ms: 0.215351
+  type: 'test'
+  ...
+# Subtest: search matches every word in title, id, summary and description, title matches first
+ok 53 - search matches every word in title, id, summary and description, title matches first
+  ---
+  duration_ms: 1.780236
+  type: 'test'
+  ...
+# Subtest: filters and their counts
+ok 54 - filters and their counts
+  ---
+  duration_ms: 0.28591
+  type: 'test'
+  ...
+# Subtest: requirements and dependents
+ok 55 - requirements and dependents
+  ---
+  duration_ms: 0.220604
+  type: 'test'
+  ...
+# Subtest: text, size, logo and progress formatting
+ok 56 - text, size, logo and progress formatting
+  ---
+  duration_ms: 0.285993
+  type: 'test'
+  ...
+# Subtest: description paragraphs and lists
+ok 57 - description paragraphs and lists
+  ---
+  duration_ms: 0.26404
+  type: 'test'
+  ...
+# Subtest: removal and disabling are blocked by installed and enabled dependents; search finds the author
+ok 58 - removal and disabling are blocked by installed and enabled dependents; search finds the author
+  ---
+  duration_ms: 0.321719
+  type: 'test'
+  ...
+# Subtest: only declared, unclaimed names register; dispose frees the name
+ok 59 - only declared, unclaimed names register; dispose frees the name
+  ---
+  duration_ms: 2.934204
+  type: 'test'
+  ...
+# Subtest: a slow or failing handler becomes an error
+ok 60 - a slow or failing handler becomes an error
+  ---
+  duration_ms: 22.205035
+  type: 'test'
+  ...
+# Subtest: a page answers a native call only for its own running plugin, after winning the claim
+ok 61 - a page answers a native call only for its own running plugin, after winning the claim
+  ---
+  duration_ms: 0.645403
+  type: 'test'
+  ...
+# Subtest: activate, contributions, styles and disposal on disable
+ok 62 - activate, contributions, styles and disposal on disable
+  ---
+  duration_ms: 3.04159
+  type: 'test'
+  ...
+# Subtest: an update reloads the plugin; reload restarts it on request
+ok 63 - an update reloads the plugin; reload restarts it on request
+  ---
+  duration_ms: 0.580076
+  type: 'test'
+  ...
+# Subtest: a failing or hanging activate is reported and leaves nothing behind
+ok 64 - a failing or hanging activate is reported and leaves nothing behind
+  ---
+  duration_ms: 0.470893
+  type: 'test'
+  ...
+# Subtest: not ready plugins stay off with the native reason; safe mode turns everything off
+ok 65 - not ready plugins stay off with the native reason; safe mode turns everything off
+  ---
+  duration_ms: 0.545214
+  type: 'test'
+  ...
+# Subtest: a start that never finished in an earlier page skips that version until tried again
+ok 66 - a start that never finished in an earlier page skips that version until tried again
+  ---
+  duration_ms: 1.436085
+  type: 'test'
+  ...
+# Subtest: permissions: methods by permission, ops by name or prefix, everything else refused
+ok 67 - permissions: methods by permission, ops by name or prefix, everything else refused
+  ---
+  duration_ms: 0.813607
+  type: 'test'
+  ...
+# Subtest: rpc: allowed invoke reaches the bridge, refused one never does
+ok 68 - rpc: allowed invoke reaches the bridge, refused one never does
+  ---
+  duration_ms: 0.977992
+  type: 'test'
+  ...
+# Subtest: rpc: menus run back in the frame, only plain fields pass, handles dispose
+ok 69 - rpc: menus run back in the frame, only plain fields pass, handles dispose
+  ---
+  duration_ms: 0.579502
+  type: 'test'
+  ...
+# Subtest: rpc: a window frame may read and call but not add menus; storage is per plugin
+ok 70 - rpc: a window frame may read and call but not add menus; storage is per plugin
+  ---
+  duration_ms: 0.173468
+  type: 'test'
+  ...
+# Subtest: rpc: slots only where frames are allowed, height bounded; parts hide; slot frames add nothing
+ok 71 - rpc: slots only where frames are allowed, height bounded; parts hide; slot frames add nothing
+  ---
+  duration_ms: 0.431497
+  type: 'test'
+  ...
+# Subtest: slot props cross into frames as plain JSON only
+ok 72 - slot props cross into frames as plain JSON only
+  ---
+  duration_ms: 0.203143
+  type: 'test'
+  ...
+# Subtest: rpc: JS operations register from activate and run in the frame
+ok 73 - rpc: JS operations register from activate and run in the frame
+  ---
+  duration_ms: 0.614923
+  type: 'test'
+  ...
+# Subtest: plugin window ids are strict
+ok 74 - plugin window ids are strict
+  ---
+  duration_ms: 1.246636
+  type: 'test'
+  ...
+# Subtest: installed plugin windows register titles and open in the center dock
+ok 75 - installed plugin windows register titles and open in the center dock
+  ---
+  duration_ms: 1.715148
+  type: 'test'
+  ...
+# Subtest: locale protocol messages and catalog texts
+ok 76 - locale protocol messages and catalog texts
+  ---
+  duration_ms: 0.187032
+  type: 'test'
+  ...
+# Subtest: every tab stays in the bar when the row is wide enough
+ok 77 - every tab stays in the bar when the row is wide enough
+  ---
+  duration_ms: 1.941281
+  type: 'test'
+  ...
+# Subtest: a narrow row keeps a prefix and leaves the rest for the menu
+ok 78 - a narrow row keeps a prefix and leaves the rest for the menu
+  ---
+  duration_ms: 0.198376
+  type: 'test'
+  ...
+# Subtest: the active tab stays visible when it would otherwise be clipped
+ok 79 - the active tab stays visible when it would otherwise be clipped
+  ---
+  duration_ms: 0.072559
+  type: 'test'
+  ...
+# Subtest: nothing is shown when there is no room at all
+ok 80 - nothing is shown when there is no room at all
+  ---
+  duration_ms: 0.061279
+  type: 'test'
+  ...
+1..80
+# tests 80
+# suites 0
+# pass 80
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 498.530312
+
+> @aiverse/studio-web@0.1.0 test:shell
+> node --experimental-strip-types --test tests/workspaces.test.mjs tests/inspectorActions.test.mjs tests/hierarchyFilter.test.mjs tests/rulesSchema.test.mjs tests/planetForestSchema.test.mjs tests/floating.test.mjs tests/buildLogic.test.mjs tests/buildProtection.test.mjs tests/consoleLogic.test.mjs tests/toolSchema.test.mjs tests/focusLoss.test.mjs
+
+TAP version 13
+# Subtest: native build progress follows the most recent valid generator output
+ok 1 - native build progress follows the most recent valid generator output
+  ---
+  duration_ms: 1.541338
+  type: 'test'
+  ...
+# Subtest: bytes
+ok 2 - bytes
+  ---
+  duration_ms: 0.15105
+  type: 'test'
+  ...
+# Subtest: steps, errors and missing toolchains from the aiversebuild log
+ok 3 - steps, errors and missing toolchains from the aiversebuild log
+  ---
+  duration_ms: 0.734226
+  type: 'test'
+  ...
+# Subtest: run label
+ok 4 - run label
+  ---
+  duration_ms: 0.182928
+  type: 'test'
+  ...
+# Subtest: buildTitle names the run and its result
+ok 5 - buildTitle names the run and its result
+  ---
+  duration_ms: 0.14852
+  type: 'test'
+  ...
+# Subtest: buildStatusShown: running and failures stay, success fades, estimates never show
+ok 6 - buildStatusShown: running and failures stay, success fades, estimates never show
+  ---
+  duration_ms: 0.260722
+  type: 'test'
+  ...
+# Subtest: lastLogLines keeps the last non-empty lines
+ok 7 - lastLogLines keeps the last non-empty lines
+  ---
+  duration_ms: 0.182612
+  type: 'test'
+  ...
+# Subtest: buildRunChange: start, end, and a short run that finished between two polls
+ok 8 - buildRunChange: start, end, and a short run that finished between two polls
+  ---
+  duration_ms: 0.127335
+  type: 'test'
+  ...
+# Subtest: protection defaults match the build tool: off, strip on, offline key, offline start allowed
+ok 9 - protection defaults match the build tool: off, strip on, offline key, offline start allowed
+  ---
+  duration_ms: 1.777586
+  type: 'test'
+  ...
+# Subtest: mode selector maps to game.json fields and back, keeping the other settings
+ok 10 - mode selector maps to game.json fields and back, keeping the other settings
+  ---
+  duration_ms: 0.295942
+  type: 'test'
+  ...
+# Subtest: key server rule mirrors validKeyServerUrl
+ok 11 - key server rule mirrors validKeyServerUrl
+  ---
+  duration_ms: 0.307607
+  type: 'test'
+  ...
+# Subtest: notes warn about Debug, Web online key and a missing server
+ok 12 - notes warn about Debug, Web online key and a missing server
+  ---
+  duration_ms: 0.138901
+  type: 'test'
+  ...
+# Subtest: only changed fields are sent
+ok 13 - only changed fields are sent
+  ---
+  duration_ms: 0.300714
+  type: 'test'
+  ...
+# Subtest: filters by level, source and text
+ok 14 - filters by level, source and text
+  ---
+  duration_ms: 1.18046
+  type: 'test'
+  ...
+# Subtest: entity ids and project files become links
+ok 15 - entity ids and project files become links
+  ---
+  duration_ms: 0.401577
+  type: 'test'
+  ...
+# Subtest: classifies native builder diagnostics in both output languages
+ok 16 - classifies native builder diagnostics in both output languages
+  ---
+  duration_ms: 0.867582
+  type: 'test'
+  ...
+# Subtest: Lua diagnostics link to the source line and retain adjacent punctuation
+ok 17 - Lua diagnostics link to the source line and retain adjacent punctuation
+  ---
+  duration_ms: 0.372518
+  type: 'test'
+  ...
+# Subtest: window query carries a key and known panels
+ok 18 - window query carries a key and known panels
+  ---
+  duration_ms: 1.488489
+  type: 'test'
+  ...
+# Subtest: floating list round-trips; junk, empty windows and duplicate panels are dropped
+ok 19 - floating list round-trips; junk, empty windows and duplicate panels are dropped
+  ---
+  duration_ms: 0.495268
+  type: 'test'
+  ...
+# Subtest: panels belong to exactly one floating window
+ok 20 - panels belong to exactly one floating window
+  ---
+  duration_ms: 0.328059
+  type: 'test'
+  ...
+# Subtest: a floating dock keeps its arrangement but holds exactly the given panels
+ok 21 - a floating dock keeps its arrangement but holds exactly the given panels
+  ---
+  duration_ms: 1.094445
+  type: 'test'
+  ...
+# Subtest: UIA Invoke order (blur, focus, click) keeps the menu item actionable (\#240)
+ok 22 - UIA Invoke order (blur, focus, click) keeps the menu item actionable (\#240)
+  ---
+  duration_ms: 2.212733
+  type: 'test'
+  ...
+# Subtest: click arriving after the grace period still runs when focus came back
+ok 23 - click arriving after the grace period still runs when focus came back
+  ---
+  duration_ms: 0.179416
+  type: 'test'
+  ...
+# Subtest: a real focus loss still closes the menu
+ok 24 - a real focus loss still closes the menu
+  ---
+  duration_ms: 0.197265
+  type: 'test'
+  ...
+# Subtest: repeated blurs keep one pending close; dispose removes listeners and the timer
+ok 25 - repeated blurs keep one pending close; dispose removes listeners and the timer
+  ---
+  duration_ms: 0.250598
+  type: 'test'
+  ...
+# Subtest: focusLossTimer: closes when focus is back on the page but not in the popover
+ok 26 - focusLossTimer: closes when focus is back on the page but not in the popover
+  ---
+  duration_ms: 0.165958
+  type: 'test'
+  ...
+# Subtest: filters by text, type, owner and flags
+ok 27 - filters by text, type, owner and flags
+  ---
+  duration_ms: 1.624075
+  type: 'test'
+  ...
+# Subtest: shift ranges keep the clicked row last
+ok 28 - shift ranges keep the clicked row last
+  ---
+  duration_ms: 0.307
+  type: 'test'
+  ...
+# Subtest: owner and type groups retain membership and display order after collapse and filtering
+ok 29 - owner and type groups retain membership and display order after collapse and filtering
+  ---
+  duration_ms: 0.869627
+  type: 'test'
+  ...
+# Subtest: project grouping uses native paths for filtered stable ids
+ok 30 - project grouping uses native paths for filtered stable ids
+  ---
+  duration_ms: 0.298702
+  type: 'test'
+  ...
+# Subtest: one object can belong to multiple component groups under the same parent
+ok 31 - one object can belong to multiple component groups under the same parent
+  ---
+  duration_ms: 0.462486
+  type: 'test'
+  ...
+# Subtest: nesting uses document identity and promotes filtered orphans
+ok 32 - nesting uses document identity and promotes filtered orphans
+  ---
+  duration_ms: 0.384876
+  type: 'test'
+  ...
+# Subtest: authored map ID and player filters work together independently of the displayed entity name
+ok 33 - authored map ID and player filters work together independently of the displayed entity name
+  ---
+  duration_ms: 0.357566
+  type: 'test'
+  ...
+# Subtest: reset keeps position, zeroes rotation, ones scale
+ok 34 - reset keeps position, zeroes rotation, ones scale
+  ---
+  duration_ms: 1.416982
+  type: 'test'
+  ...
+# Subtest: paste only writes editable keys that differ on the same component type
+ok 35 - paste only writes editable keys that differ on the same component type
+  ---
+  duration_ms: 0.304751
+  type: 'test'
+  ...
+# Subtest: missing material option detection
+ok 36 - missing material option detection
+  ---
+  duration_ms: 0.141368
+  type: 'test'
+  ...
+# Subtest: multi-selection keeps common components and marks differing values
+ok 37 - multi-selection keeps common components and marks differing values
+  ---
+  duration_ms: 0.285877
+  type: 'test'
+  ...
+# Subtest: forest draft changes preserve unknown fields and original records
+ok 38 - forest draft changes preserve unknown fields and original records
+  ---
+  duration_ms: 2.226179
+  type: 'test'
+  ...
+# Subtest: ARBOR and manual dimensions remain mutually exclusive
+ok 39 - ARBOR and manual dimensions remain mutually exclusive
+  ---
+  duration_ms: 0.629489
+  type: 'test'
+  ...
+# Subtest: own vs inherited values and weapon paths
+ok 40 - own vs inherited values and weapon paths
+  ---
+  duration_ms: 1.189645
+  type: 'test'
+  ...
+# Subtest: inputs: blank inherits, numbers validated
+ok 41 - inputs: blank inherits, numbers validated
+  ---
+  duration_ms: 0.601499
+  type: 'test'
+  ...
+# Subtest: selection flag defaults on and preserves inherited false
+ok 42 - selection flag defaults on and preserves inherited false
+  ---
+  duration_ms: 0.366092
+  type: 'test'
+  ...
+# Subtest: projectile impact height is editable on a new type, including zero
+ok 43 - projectile impact height is editable on a new type, including zero
+  ---
+  duration_ms: 0.139631
+  type: 'test'
+  ...
+# Subtest: upgrade appearance uses inherited structure settings and writes the local type
+ok 44 - upgrade appearance uses inherited structure settings and writes the local type
+  ---
+  duration_ms: 0.225354
+  type: 'test'
+  ...
+# Subtest: body fields expose loaded defaults only for types with movement
+ok 45 - body fields expose loaded defaults only for types with movement
+  ---
+  duration_ms: 0.297961
+  type: 'test'
+  ...
+# Subtest: schema fields: required first, kinds from the JSON schema
+ok 46 - schema fields: required first, kinds from the JSON schema
+  ---
+  duration_ms: 2.803233
+  type: 'test'
+  ...
+# Subtest: params: empty optional fields are left out, values typed and checked
+ok 47 - params: empty optional fields are left out, values typed and checked
+  ---
+  duration_ms: 0.450051
+  type: 'test'
+  ...
+# Subtest: labels
+ok 48 - labels
+  ---
+  duration_ms: 0.220011
+  type: 'test'
+  ...
+# Subtest: state ops: read-only and runnable without parameters
+ok 49 - state ops: read-only and runnable without parameters
+  ---
+  duration_ms: 0.40881
+  type: 'test'
+  ...
+# Subtest: every tool panel is a registered dock panel
+ok 50 - every tool panel is a registered dock panel
+  ---
+  duration_ms: 0.120675
+  type: 'test'
+  ...
+# Subtest: choice fields start on their first option
+ok 51 - choice fields start on their first option
+  ---
+  duration_ms: 0.147843
+  type: 'test'
+  ...
+# Subtest: agent transcript line kinds
+ok 52 - agent transcript line kinds
+  ---
+  duration_ms: 0.681062
+  type: 'test'
+  ...
+# Subtest: json diff: paths, kinds, float tolerance, limit
+ok 53 - json diff: paths, kinds, float tolerance, limit
+  ---
+  duration_ms: 0.468217
+  type: 'test'
+  ...
+# Subtest: frame summary and byte formatting
+ok 54 - frame summary and byte formatting
+  ---
+  duration_ms: 0.494157
+  type: 'test'
+  ...
+# Subtest: editing a socket offset or one basis component preserves the rest of a custom affine matrix
+ok 55 - editing a socket offset or one basis component preserves the rest of a custom affine matrix
+  ---
+  duration_ms: 0.292508
+  type: 'test'
+  ...
+# Subtest: attachment transforms: TRS round trip, custom matrices flagged
+ok 56 - attachment transforms: TRS round trip, custom matrices flagged
+  ---
+  duration_ms: 0.338881
+  type: 'test'
+  ...
+# Subtest: animation timeline: duration, keys, skeleton fit
+ok 57 - animation timeline: duration, keys, skeleton fit
+  ---
+  duration_ms: 0.34302
+  type: 'test'
+  ...
+# Subtest: project splash stages
+ok 58 - project splash stages
+  ---
+  duration_ms: 0.165364
+  type: 'test'
+  ...
+# Subtest: splash sky pick is stable and in range
+ok 59 - splash sky pick is stable and in range
+  ---
+  duration_ms: 0.108432
+  type: 'test'
+  ...
+# Subtest: Lua window names round-trip through the panel registry
+ok 60 - Lua window names round-trip through the panel registry
+  ---
+  duration_ms: 0.466294
+  type: 'test'
+  ...
+# Subtest: every workspace has Inspector and a center view; panels appear once
+ok 61 - every workspace has Inspector and a center view; panels appear once
+  ---
+  duration_ms: 1.900287
+  type: 'test'
+  ...
+# Subtest: every legacy window belongs to exactly one workspace
+ok 62 - every legacy window belongs to exactly one workspace
+  ---
+  duration_ms: 0.948257
+  type: 'test'
+  ...
+# Subtest: layouts are stored per workspace; scene inherits the old layout
+ok 63 - layouts are stored per workspace; scene inherits the old layout
+  ---
+  duration_ms: 1.2171
+  type: 'test'
+  ...
+# Subtest: fuzzy search ranks prefix and word starts first
+ok 64 - fuzzy search ranks prefix and word starts first
+  ---
+  duration_ms: 1.221612
+  type: 'test'
+  ...
+# Subtest: Ctrl+K, Enter on an empty query never runs a destructive command (\#236)
+ok 65 - Ctrl+K, Enter on an empty query never runs a destructive command (\#236)
+  ---
+  duration_ms: 7.401795
+  type: 'test'
+  ...
+# Subtest: the Windows filter lists every panel while general search stays compact
+ok 66 - the Windows filter lists every panel while general search stays compact
+  ---
+  duration_ms: 0.411106
+  type: 'test'
+  ...
+# Subtest: an exact window name wins over a recently used partial match
+ok 67 - an exact window name wins over a recently used partial match
+  ---
+  duration_ms: 0.155432
+  type: 'test'
+  ...
+# Subtest: Window groups contain every registered panel exactly once and use English Wind title
+ok 68 - Window groups contain every registered panel exactly once and use English Wind title
+  ---
+  duration_ms: 0.973328
+  type: 'test'
+  ...
+1..68
+# tests 68
+# suites 0
+# pass 68
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 425.677826

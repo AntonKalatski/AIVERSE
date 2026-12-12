@@ -1,0 +1,11 @@
+{
+  "sha": "ed8f7f51a80b66284414f936837d6ee8e50a068b",
+  "argv": [
+    "sh",
+    "-c",
+    "cd apps/studio-web && npx tsc --noEmit && npm run test:dock && npm run test:shell"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/player-mods-studio-web-2026-12-12.log.txt",
+  "sha256": "5b7631c00da9945e8067a20f000a5a1e37f09b1b86dd13c2513b64d95892c05d"
+}

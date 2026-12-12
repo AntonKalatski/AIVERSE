@@ -1,0 +1,9 @@
+{
+  "sha": "ed8f7f51a80b66284414f936837d6ee8e50a068b",
+  "argv": [
+    "build/mods/aiverse_mods_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/player-mods-unit-2026-12-12.log.txt",
+  "sha256": "f53fba6c3c5a7d9d5fa0be5ac9b4ca03c1d172d3121af10f8301e4b52835641b"
+}

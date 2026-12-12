@@ -23,6 +23,7 @@ extern "C" {
 #include <cmath>
 #include <sstream>
 
+#include "ClientMods.h"
 #include "GameClient.h"
 #include "engine/game/InitialVars.h"
 #include "engine/services/Ads.h"
@@ -532,6 +533,7 @@ void GameClient::initLua() {
     table("ads", {{"available", LuaApi::adsAvailable}, {"ready", LuaApi::adsReady}, {"preload", LuaApi::adsPreload},
                   {"show", LuaApi::adsShow}, {"banner", LuaApi::adsBanner}, {"enabled", LuaApi::adsEnabled}});
     services::openServicesLua(lua_, luaAlive_);   // analytics.* / privacy.* (engine/services/ServicesLua.h)
+    openPlayerModsLua(lua_);                      // mods.* (player mods, docs/mods.md)
     lua_pushlightuserdata(lua_, this);
     lua_pushcclosure(lua_, LuaApi::log, 1);
     lua_setglobal(lua_, "print");   // print -> the client log

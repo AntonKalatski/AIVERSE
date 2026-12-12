@@ -8,6 +8,7 @@
 
 #include "engine/platform/GraphicsSettings.h"
 #include "engine/platform/WindowSettings.h"
+#include "ClientMods.h"
 #include "ClientSplash.h"
 #include "HostBoot.h"
 #include "engine/platform/EngineDir.h"
@@ -254,6 +255,7 @@ int aiverseMain(int argc, char** argv) {
         } catch (const std::exception&) {}   // a broken game.json is reported by the game itself later
     };
     cb.init = [mode](gfx::Device& d) {
+        activatePlayerMods();   // game.json "mods": content overlay before any game content loads (docs/mods.md)
         boot.init(d, *g_client, mode, [] { if (autostartMap != size_t(-1)) g_client->autostart(autostartMap); });
     };
     return platform::run(cfg, cb);
