@@ -69,7 +69,6 @@ size_t utf8Length(const std::string &s) {
     for (unsigned char c : s) n += (c & 0xC0) != 0x80;
     return n;
 }
-std::string bytesOf(const std::vector<uint8_t> &v) { return std::string(v.begin(), v.end()); }
 
 struct Bounds {
     float3 lo{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
