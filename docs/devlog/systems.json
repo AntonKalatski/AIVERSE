@@ -4122,6 +4122,15 @@
           "text": "Планы и схемы в панелях Studio и пакетов получают выбор, перетаскивание, панорамирование, масштаб, поворот, удаление и отмену через общий InputFlow с переназначением клавиш.",
           "textEn": "Plans and schematics in Studio and package panels get select, drag, pan, zoom, rotate, delete and cancel through the shared InputFlow with rebindable keys.",
           "date": "2026-12-06"
+        },
+        {
+          "id": "xr-ar",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Полноценное XR и AR на телефонах",
+          "titleEn": "Full XR and phone AR",
+          "text": "Ввод контроллерами и руками через InputFlow, захват и бросок предметов, телепорт и интерфейс в пространстве для шлемов OpenXR и WebXR. На телефонах AR с плоскостями, якорями и перекрытием реальной глубиной через ARKit и ARCore. Симулятор XR позволяет проверять всё без шлема.",
+          "textEn": "Controller and hand input through InputFlow, grabbing and throwing objects, teleport and in-world UI for OpenXR and WebXR headsets. Phones get AR with planes, anchors and real-depth occlusion through ARKit and ARCore. An XR simulator lets you test everything without a headset."
         }
       ],
       "name": "InputFlow",
