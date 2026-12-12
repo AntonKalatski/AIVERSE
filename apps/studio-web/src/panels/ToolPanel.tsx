@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import ModelingWorkbench from './ModelingWorkbench';
+import ModelingPackExport from './ModelingPackExport';
 import { ChevronDown, ChevronRight, Play, RefreshCw, Search } from 'lucide-react';
 import { invoke } from '../bridge';
 import TerrainClipmapInspector, { type TerrainClipmapState } from './TerrainClipmapInspector';
@@ -164,6 +165,7 @@ export default function ToolPanel({ panel, snapshot, commitSnapshot, openAttachm
     {error && <div className="tool__error" role="alert">{error}</div>}
     <div className="tool__scroll">
       {panel==='modeling'&&<ModelingWorkbench key={'workbench:'+projectPath} projectPath={projectPath} onChanged={()=>done(true)}/>}
+      {panel==='modeling'&&<ModelingPackExport key={'packs:'+projectPath} projectPath={projectPath}/>}
       {panel==='model_anim'&&<ImportedClipPreview key={projectPath} project={projectPath}/>}
       {panel==='models'&&<SourceModelPreview key={'source:'+projectPath} project={projectPath}/>}
       {panel==='models'&&<ImpostorPanel key={'impostor-'+projectPath} projectPath={projectPath}/>}

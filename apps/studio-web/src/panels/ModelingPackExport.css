@@ -1,0 +1,12 @@
+/* Layout only: colours, type and controls come from the Studio UI tokens. */
+.modeling-pack{display:flex;flex-direction:column;gap:var(--au-space-3);margin:var(--au-space-3)}
+.modeling-pack__hint{color:var(--au-text-muted);font-size:var(--au-font-sm);margin:0}
+.modeling-pack__grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:var(--au-space-2)}
+.modeling-pack__models{display:flex;flex-wrap:wrap;gap:var(--au-space-2);border:1px solid var(--au-line);border-radius:var(--au-radius-md);padding:var(--au-space-2)}
+.modeling-pack__row{display:flex;flex-wrap:wrap;gap:var(--au-space-2);align-items:center}
+.modeling-pack__warnings,.modeling-pack__files{margin:var(--au-space-1) 0 0;padding-left:var(--au-space-4);font-size:var(--au-font-sm)}
+.au-dialog.modeling-pack__dialog{inset:0;margin:auto;width:min(560px,94vw);height:fit-content;background:transparent;border-radius:var(--au-radius-lg)}
+.modeling-pack__dialog::backdrop{background:#080d16aa}
+.modeling-pack__card{box-sizing:border-box;display:flex;flex-direction:column;gap:var(--au-space-3);padding:var(--au-space-4);max-height:min(640px,88vh);overflow:auto;border:1px solid var(--au-line-strong);border-radius:inherit;background:var(--au-panel)}
+.modeling-pack__card h3{margin:0;font-size:var(--au-font-title)}
+.modeling-pack__card p{margin:0}

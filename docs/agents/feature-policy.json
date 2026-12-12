@@ -1469,6 +1469,11 @@
       "roadmap": {"system": "studio", "id": "modeling-library"},
       "api_paths": ["libraries/include/aiverselib/modeling/Modeling.h", "libraries/include/aiverselib/modeling/Inspector.h"]
     },
+    "modeling-packages": {
+      "requires": ["modeling-library"],
+      "roadmap": {"system": "studio", "id": "modeling-packages"},
+      "api_paths": ["libraries/include/aiverselib/modeling/AssetPack.h", "tools/pkg/publish_package.py"]
+    },
     "forma-modeling": {
       "requires": [],
       "roadmap": {"system": "studio", "id": "forma-modeling"},

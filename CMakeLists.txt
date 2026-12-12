@@ -4695,6 +4695,22 @@ if(TARGET aiverse_modeling AND TARGET aiverse_xatlas)
     target_link_libraries(aiverse_modeling PRIVATE aiverse_xatlas)
     target_compile_definitions(aiverse_modeling PRIVATE AIVERSE_MODELING_XATLAS=1)
 endif()
+# Modeling asset packs (docs/modeling-packages.md): documents -> a "models" package of AIVERSE-PACKAGES; MCP
+# modeling_pack_* in the editor core, publication through tools/pkg/publish_package.py.
+if(TARGET aiverse_modeling)
+    target_sources(aiverse_modeling PRIVATE libraries/modeling/AssetPack.cpp)
+endif()
+if(TARGET aiverse_editor_core)
+    target_sources(aiverse_editor_core PRIVATE apps/editor/core/ModelingPackOps.cpp)
+endif()
+if(AIVERSE_BUILD_TESTS AND TARGET aiverse_editor_core)
+    add_executable(aiverse_modeling_pack_tests tests/modeling/asset_pack.cpp)
+    target_link_libraries(aiverse_modeling_pack_tests PRIVATE aiverse_editor_core aiverse_modeling aiverse_models aiverse_zstd_dec)
+    add_test(NAME modeling_asset_pack COMMAND aiverse_modeling_pack_tests ${CMAKE_CURRENT_SOURCE_DIR}/examples/modeling/scripts ${CMAKE_CURRENT_SOURCE_DIR})
+    if(Python3_EXECUTABLE)
+        add_test(NAME modeling_pack_publish COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/pkg/test_publish_package.py)
+    endif()
+endif()
 if(AIVERSE_BUILD_STRATA)
     add_library(aiverse_strata_builder STATIC
         engine/render/StrataBuilder.cpp

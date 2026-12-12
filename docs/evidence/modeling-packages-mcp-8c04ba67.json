@@ -1,0 +1,11 @@
+{
+  "sha": "8c04ba6784a5b709a54ac13e3847c08a46df0965",
+  "argv": [
+    "sh",
+    "-c",
+    "python3 tools/mcp/audit_registry.py \"$BUILD_ROOT/aiversemcp\" --engine . --feature-manifest docs/features/modeling-packages.json > /tmp/mpmcp.txt 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/mpmcp.txt; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-packages-mcp-8c04ba67.log.txt",
+  "sha256": "b22bedac87f7673494b89c7673d9fb4d065c6489bb6d8d47ab8a02119378df75"
+}

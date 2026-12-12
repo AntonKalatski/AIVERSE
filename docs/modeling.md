@@ -287,6 +287,13 @@ inset; a negative distance makes a pocket. Selection extrude, like weld and soli
   `fractureDocument`. Test `modeling_physics` (fits, bodies, and, when the build has `AIVERSE_ENABLE_PHYSICS`, balls
   dropped in a real Box3D scene on a table, a mesh body and a falling dynamic sphere; fracture volumes, bonds, seeds).
 
+## Asset packs for the package catalog (4.1.0)
+
+`modeling_pack_save` / `modeling_pack_export` turn a set of models into one `models` package of AIVERSE-PACKAGES
+(GLB with LODs, previews, metadata, licence, editable sources); `modeling_pack_publish` opens the catalog pull
+request only after the user confirmed a summary. Studio: Modeling panel → Package catalog. Details:
+[modeling-packages.md](modeling-packages.md).
+
 ## Rig and animation
 
 Bones use ordinary nodes. A skin is `{id,joints:[nodeId,...]}` (1–80 joints). A mesh

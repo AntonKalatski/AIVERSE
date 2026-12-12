@@ -120,3 +120,6 @@ In Studio the Modeling panel's Workbench does the same by hand (preview picking 
 extrude face, parameters, parts, Lua).
 To make a model from a text description follow `references/text-to-model.md` (plan sizes, Lua script,
 `modeling_describe` + previews, fix loop) and start from the closest script in `examples/modeling/scripts/`.
+To share finished models as a catalog asset pack follow `references/asset-packs.md`: `modeling_pack_save`,
+`modeling_pack_export`, then `modeling_pack_publish` without `confirm`, show the summary to the user and publish
+with the returned token only after the user agrees.

@@ -1,0 +1,11 @@
+{
+  "sha": "43ed69ac9da2ec9f565b9498eb283b3143d8df6b",
+  "argv": [
+    "sh",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"modeling|model_inspector\" --output-on-failure > /tmp/mpev.txt 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/mpev.txt; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-packages-43ed69ac.log.txt",
+  "sha256": "2a07e7d40ecd336aa181741d60de01e6b766e48ad6e82e2403e5768fcc133a04"
+}

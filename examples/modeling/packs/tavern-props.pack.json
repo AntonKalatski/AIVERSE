@@ -1,0 +1,20 @@
+{
+  "id": "tavern-props",
+  "version": "1.0.0",
+  "title": "Tavern props",
+  "title-ru": "Реквизит таверны",
+  "summary": "Crate, barrel, chair and lamp made in the AIVERSE modeling library, three LODs each.",
+  "summary-ru": "Ящик, бочка, стул и лампа из библиотеки моделирования AIVERSE, по три LOD.",
+  "license": "CC0-1.0",
+  "authors": ["Your Name"],
+  "tags": ["props", "wood", "interior"],
+  "models": [
+    {"name": "crate", "title": "Crate", "title-ru": "Ящик"},
+    {"name": "barrel", "title": "Barrel", "title-ru": "Бочка"},
+    {"name": "chair", "title": "Chair", "title-ru": "Стул"},
+    {"name": "lamp", "title": "Lamp", "title-ru": "Лампа"}
+  ],
+  "lod": {"levels": [{"ratio": 0.5, "maxPixels": 300}, {"ratio": 0.2, "maxPixels": 100}]},
+  "includeSources": true,
+  "thumbnails": true
+}
