@@ -18,7 +18,8 @@ using namespace aiverse::net::lockstep;
 
 fs::path inProject(const Workspace& ws, const std::string& relative) {
     if (ws.project.dir.empty()) throw std::runtime_error("open a project first");
-    if (relative.empty() || fs::path(relative).is_absolute()) throw std::runtime_error("expected a project-relative path");
+    const fs::path given(relative);   // rooted ("/x", "\\x") or drive-qualified ("C:x") paths are not project-relative on any OS
+    if (relative.empty() || given.is_absolute() || given.has_root_name() || given.has_root_directory() || relative[0] == '/' || relative[0] == '\\') throw std::runtime_error("expected a project-relative path");
     const auto root = fs::weakly_canonical(ws.project.dir), target = fs::weakly_canonical(root / relative);
     const auto rel = target.lexically_relative(root);
     if (rel.empty() || *rel.begin() == "..") throw std::runtime_error("path escapes the project");

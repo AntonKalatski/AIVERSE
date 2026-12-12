@@ -62,6 +62,7 @@ with tempfile.TemporaryDirectory() as tmp:
         call("lockstep_desync_diff", a="desync/a.desync", b="desync/b.desync"),
         call("lockstep_replay_verify", path="../outside.rpl"),
         call("lockstep_desync_report", replay="replays/m.rpl", out="/tmp/abs.desync"),
+        call("lockstep_desync_report", replay="replays/m.rpl", out="\\tmp\\abs.desync"),   # rooted on Windows
     ])
     first = payload(r[0])
     assert first["ok"] and first["mode"] == "none" and first["numericMode"] == "float" and not first["numericModeSet"], first
@@ -87,5 +88,5 @@ with tempfile.TemporaryDirectory() as tmp:
     detail = payload(r[11])   # same state, detail 2 vs detail 1: no checksum difference, only section layout
     assert detail["comparable"] and not detail["checksumsDiffer"], detail
     assert "escapes" in error(r[12])
-    assert "project-relative" in error(r[13])
+    assert "project-relative" in error(r[13]) and "project-relative" in error(r[14]), (error(r[13]), error(r[14]))
     print("lockstep_mcp: ok (verify %d ticks / %d checkpoints, %d sections at tick 400)" % (verified["ticks"], verified["checkpoints"], a["sections"]))
