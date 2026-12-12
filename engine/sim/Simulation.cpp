@@ -127,6 +127,16 @@ LiveEditResult Simulation::checkLiveEdit(const LiveEdit& e)const{
     case LiveEditOp::Remove:
         if(!liveEditRemove_)return LiveEditResult::UnknownField;
         return world_.alive(e.entity)?LiveEditResult::Ok:LiveEditResult::StaleEntity;
+    case LiveEditOp::AddComponent:
+    case LiveEditOp::RemoveComponent:
+    case LiveEditOp::SetComponent:{
+        if(!world_.alive(e.entity))return LiveEditResult::StaleEntity;
+        PersistentEcsRegistry::ComponentValue current;
+        const auto state=persistentEcs_.componentValue(world_,e.component,e.entity,current);
+        if(state==EntityComponent::Failed)return LiveEditResult::UnknownField;
+        if((e.op==LiveEditOp::AddComponent)!=(state==EntityComponent::Absent))return LiveEditResult::Refused;
+        return LiveEditResult::Ok;
+    }
     }
     return LiveEditResult::Malformed;
 }
@@ -143,6 +153,13 @@ bool Simulation::runLiveEdit(const Command& cmd,Entity* spawned){
     }
     case LiveEditOp::Remove:
         return liveEditRemove_(*this,e.entity);
+    case LiveEditOp::AddComponent:
+    case LiveEditOp::RemoveComponent:
+    case LiveEditOp::SetComponent:{
+        using Edit=PersistentEcsRegistry::ComponentEdit;
+        const Edit op=e.op==LiveEditOp::AddComponent?Edit::Add:e.op==LiveEditOp::SetComponent?Edit::Set:Edit::Remove;
+        return persistentEcs_.editComponent(world_,op,e.component,e.entity,e.bytes,&liveEditWhy_);
+    }
     }
     return false;
 }
@@ -233,6 +250,7 @@ void Simulation::runLiveDataChunk(const Command& cmd){
 }
 LiveEditResult Simulation::applyLiveEdit(const LiveEdit& edit,Entity* spawned){
     if(spawned)*spawned=kNullEntity;
+    liveEditWhy_.clear();
     if(!setupComplete_)return LiveEditResult::NotReady;
     if(sink_)return LiveEditResult::Hosted;
     if(const auto it=pending_.find(tick_);it!=pending_.end())

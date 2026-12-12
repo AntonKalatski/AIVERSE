@@ -8279,6 +8279,12 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     target_link_libraries(aiverse_livepatch_object_tests PRIVATE aiverse_game aiverse_actor aiverse_pack)
     add_test(NAME livepatch_object COMMAND aiverse_livepatch_object_tests)
     set_tests_properties(livepatch_object PROPERTIES LABELS "LIVEPATCH")
+    add_executable(aiverse_livepatch_component_tests tests/livepatch/component_patch.cpp)
+    target_include_directories(aiverse_livepatch_component_tests PRIVATE "${PROJECT_SOURCE_DIR}")
+    target_compile_features(aiverse_livepatch_component_tests PRIVATE cxx_std_20)
+    target_link_libraries(aiverse_livepatch_component_tests PRIVATE aiverse_game aiverse_actor aiverse_pack)
+    add_test(NAME livepatch_component COMMAND aiverse_livepatch_component_tests)
+    set_tests_properties(livepatch_component PROPERTIES LABELS "LIVEPATCH")
 endif()
 
 # LivePatch Stage 38: UI file overlay patches (Kind Ui): address rules, text validation, preview/rollback/accept.

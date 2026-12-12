@@ -212,6 +212,8 @@ public:
     // unchanged) before setup, with a network command sink, when a player-0 command is already pending for
     // the current tick, for malformed edits, unregistered fields, stale entities or a refusing owner.
     LiveEditResult applyLiveEdit(const LiveEdit& edit, Entity* spawned = nullptr);
+    // Reason of the last refused persistent component edit (Stage 41), for MARKUP/agent messages.
+    const std::string& liveEditWhy() const { return liveEditWhy_; }
     // LivePatch live data reload (LiveData.h, docs/livepatch.md Stage 33). Owners register during setup; a reload
     // folds the payload into the owner's state, installs it NOW (same boundary rules as applyLiveEdit, plus
     // recordCommands, since the command log is what save states and replays re-apply) and records the payload
@@ -357,6 +359,7 @@ private:
     std::vector<LiveEditField> liveEditFields_;
     LiveEditSpawn liveEditSpawn_;
     LiveEditRemove liveEditRemove_;
+    std::string liveEditWhy_;
     LiveEditResult checkLiveEdit(const LiveEdit& edit) const;
     bool runLiveEdit(const Command& cmd, Entity* spawned);
     struct LiveDataSlot { std::shared_ptr<const std::string> base, current; uint64_t hash = 0; };

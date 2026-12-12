@@ -12,6 +12,7 @@
 #include "engine/livepatch/NativeParity.h"
 #include "engine/livepatch/UiPatch.h"
 #include "engine/livepatch/LookPatch.h"
+#include "engine/livepatch/ObjectPatch.h"
 #include "engine/pack/Sha256.h"
 #include "engine/data/JsonCompose.h"
 #include "engine/render/Renderer3D.h"
@@ -911,12 +912,15 @@ std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchTexture(
 std::string GameClient::livePatchMaterialContext(const markup::Annotation& a,const markup::SceneContext* scene) const {
     if(!canRenderPausedPresentation()||runtimeTextureTask_)return {};
     std::vector<std::uint32_t> types;
+    std::vector<std::uint64_t> entities;
     if(scene&&markup::validSceneContext(*scene,a.frame))for(const auto& stroke:a.strokes) {
         const auto box=markup::bounds(stroke);
         if(!box)continue;
         for(const auto& entity:scene->candidates) {
             if(entity.screen.x<box->left||entity.screen.x>box->right||
                entity.screen.y<box->top||entity.screen.y>box->bottom)continue;
+            if(std::find(entities.begin(),entities.end(),entity.entity)==entities.end()&&entities.size()<8)
+                entities.push_back(entity.entity);
             if(std::find(types.begin(),types.end(),entity.type)==types.end()&&types.size()<8)
                 types.push_back(entity.type);
         }
@@ -1080,6 +1084,28 @@ std::string GameClient::livePatchMaterialContext(const markup::Annotation& a,con
             if(!names.empty()){
                 out+="Project materials (materials.json):";
                 for(size_t i=0;i<names.size()&&i<64;++i)out+=(i?", ":" ")+names[i];
+                out+="\n";
+            }
+        }
+    }
+    if(sim_){
+        // Stage 41: object fields and registered persistent components of the marked entities (Kind Object).
+        std::string rows;
+        for(auto packed:entities){
+            const Entity e{std::uint32_t(packed),std::uint32_t(packed>>32)};
+            if(!sim_->world().alive(e))continue;
+            Json row=Json::object();
+            row.set("fields",livepatch::objectFieldValues(*sim_,e));
+            row.set("components",livepatch::objectComponentValues(*sim_,e));
+            std::string dump=row.dump(-1);if(dump.size()>4096)dump=dump.substr(0,4096)+"...";
+            rows+=livepatch::entityAddress(e)+" "+dump+"\n";++count;
+        }
+        if(!rows.empty()){
+            out+="\nLivePatch Object targets (Kind Object; fields = registered set fields, components = persistent ECS slots):\n"+rows;
+            const auto ids=sim_->persistentEcs().componentIds();
+            if(!ids.empty()){
+                out+="Addable persistent components:";
+                for(size_t i=0;i<ids.size()&&i<96;++i)out+=(i?", ":" ")+ids[i];
                 out+="\n";
             }
         }
