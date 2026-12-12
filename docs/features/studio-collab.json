@@ -3,8 +3,13 @@
   "id": "studio-collab",
   "owner": "studio",
   "changed_paths": [
+    "CMakeLists.txt",
     "docs/collab.md",
-    "engine/collab"
+    "engine/collab/Document.cpp",
+    "engine/collab/Document.h",
+    "engine/collab/Session.cpp",
+    "engine/collab/Session.h",
+    "tests/collab/collab_tests.cpp"
   ],
   "traits": {
     "editable": true,
@@ -15,18 +20,25 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "C1 core (engine/collab) done; Studio integration C3-C6 pending.",
+      "evidence": [
+        "engine/collab/Session.h"
+      ]
     },
     "architecture": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "Core is genre-free, transport-agnostic, depends only on engine/data Json; GPU-TWIN exempt (control/I/O) stated in docs/collab.md. Studio wiring pending.",
+      "evidence": [
+        "docs/collab.md"
+      ]
     },
     "native_api": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "AIVERSE::collab Host/Client/Op API in engine/collab; transport (C2) pending.",
+      "evidence": [
+        "engine/collab/Session.h",
+        "engine/collab/Document.h"
+      ]
     },
     "skill": {
       "status": "not_run",
@@ -75,8 +87,10 @@
     },
     "headless": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "Core runs headless in aiverse_collab_tests; host server binary pending (C2).",
+      "evidence": [
+        "docs/evidence/studio-collab-c1-linux.json"
+      ]
     },
     "examples": {
       "status": "not_run",
@@ -85,8 +99,10 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "Linux: aiverse_collab_tests passed at 350cc131 (paths, ops/inverse, diff, merge/rebase, per-author undo, reconnect, hostile input, presence, 40 seeds x 1500 steps convergence with 4 participants). Also ASan/UBSan build passed 10 seeds. Mac not run.",
+      "evidence": [
+        "docs/evidence/studio-collab-c1-linux.json"
+      ]
     },
     "handoff": {
       "status": "not_run",
@@ -110,5 +126,7 @@
     "studio_panels": [],
     "studio_methods": []
   },
-  "test_reports": []
+  "test_reports": [
+    "docs/evidence/studio-collab-c1-linux.json"
+  ]
 }
