@@ -17,7 +17,10 @@ namespace aiverse::nav {
 //            path: 2 uint per vertex (key low, key high | kGpuSparseViaLink when entered over a link), keys as
 //            sparseVoxelKey. Status: 1 reached, 2 heap overflow, 4 path overflow, 8 node table full,
 //            16 partial (path to the nearest expanded voxel), 32 start or goal solid. A result with 2 / 4 / 8 is
-//            not a valid comparison; size the buffers with the helpers below.
+//            not a valid comparison; size the buffers with the helpers below. Resumable: with step.x pops per
+//            dispatch a search that is not finished writes status 64 (pending) and keeps its state in scratch; the
+//            host dispatches again with step.y = 0 until no result is pending (short submissions on mobile GPUs,
+//            where one long search lost the device on Adreno). Results are identical for any budget.
 // Every value is an integer: the line walk compares crossings with 32 x 32 -> 64-bit products (mul32 of
 // GpuFixedPoint.h) and divides 64 / 32 bits for the brick jumps; euclid is uIsqrt of 100 * d^2 in 64 bits. The
 // heap orders (f, h, key high, key low) like the CPU tuple (f, h, key), a strict total order, so the pop sequence
@@ -30,13 +33,15 @@ namespace aiverse::nav {
 //   then GridLinks::gpuSection() over endpoint indices.
 inline constexpr uint32_t kGpuSparseViaLink = 0x80000000u;
 inline constexpr uint32_t kGpuSparseReached = 1, kGpuSparseHeapOverflow = 2, kGpuSparsePathOverflow = 4, kGpuSparseTableFull = 8,
-                          kGpuSparsePartial = 16, kGpuSparseInvalid = 32;
+                          kGpuSparsePartial = 16, kGpuSparseInvalid = 32, kGpuSparsePending = 64;
 
 struct alignas(16) GpuSparseAnyParams {
     std::array<uint32_t, 4> info{};    // queries (or segments), mode (0 Theta*, 1 Lazy Theta*), table capacity, heap capacity
     std::array<uint32_t, 4> extra{};   // path capacity (vertices), link block offset, links (0 = none), scratch stride
+    std::array<uint32_t, 4> step{};    // search: heap pops per dispatch (0 = run to the end), 1 = first dispatch / 0 = resume
 };
-inline uint32_t gpuSparseAnyScratchStride(uint32_t tableCapacity, uint32_t edges) { return 4 * tableCapacity + 2 * edges; }
+// table, link weights, then 16 words of resumable search state
+inline uint32_t gpuSparseAnyScratchStride(uint32_t tableCapacity, uint32_t edges) { return 4 * tableCapacity + 2 * edges + 16; }
 
 namespace gpu_sparse_any_detail {
 inline constexpr char kGlslArgs[] = "#define VB\n#define VA\n#define SB\n#define SA\n#define HB\n#define HA\n";
@@ -290,22 +295,41 @@ inline constexpr char kSearchBody[] = R"S(
     uint mode=p.info.y,HC=p.info.z,cap=p.info.w,PC=p.extra.x,LB=p.extra.y;
     bool LK=p.extra.z!=0u;
     uint sb=i*p.extra.w,WB=sb+4u*HC,hb=i*cap,hn=0u,status=0u,expanded=0u;
+    uint ST=sb+p.extra.w-16u;   // resumable state: hn, status, expanded, nearest, nearestH, nearestK (2), ss, done
     uvec4 q0=queries[2u*i],q1=queries[2u*i+1u];
     int sx=int(q0.x),sy=int(q0.y),sz=int(q0.z),gx=int(q1.x),gy=int(q1.y),gz=int(q1.z);
     uint maxE=q0.w;
-    if(sSolid(VA sx,sy,sz)||sSolid(VA gx,gy,gz)){results[i]=uvec4(32u,0u,0u,INF);return;}
-    for(uint c=0u;c<HC;++c)scratch[sb+4u*c+1u]=INF;
     ivec3 goal=ivec3(gx,gy,gz);
-    if(LK)lkSolve(VA SA LB,WB,goal);
-    uvec2 skey=sKey(VA sx,sy,sz);
-    uint ss=tInsert(SA sb,HC,skey);
-    scratch[sb+4u*ss+2u]=0u;scratch[sb+4u*ss+3u]=ss;
-    uint hs=LK?lkH(VA SA LB,WB,goal,ivec3(sx,sy,sz)):eucl3(ivec3(sx,sy,sz),goal);
-    hPush(HA hb,cap,hn,uvec4(hs,hs,skey.y,skey.x));
-    uint nearest=ss,nearestH=hs,endSlot=ss;
-    uvec2 nearestK=skey;
+    uint ss=0u,nearest=0u,nearestH=0u;
+    uvec2 nearestK=uvec2(0u,0u);
+    if(p.step.y!=0u){
+        scratch[ST+8u]=1u;
+        if(sSolid(VA sx,sy,sz)||sSolid(VA gx,gy,gz)){results[i]=uvec4(32u,0u,0u,INF);return;}
+        for(uint c=0u;c<HC;++c)scratch[sb+4u*c+1u]=INF;
+        if(LK)lkSolve(VA SA LB,WB,goal);
+        uvec2 skey=sKey(VA sx,sy,sz);
+        ss=tInsert(SA sb,HC,skey);
+        scratch[sb+4u*ss+2u]=0u;scratch[sb+4u*ss+3u]=ss;
+        uint hs=eucl3(ivec3(sx,sy,sz),goal);
+        if(LK)hs=lkH(VA SA LB,WB,goal,ivec3(sx,sy,sz));
+        hPush(HA hb,cap,hn,uvec4(hs,hs,skey.y,skey.x));
+        nearest=ss;nearestH=hs;nearestK=skey;
+        scratch[ST+8u]=0u;
+    }else{
+        if(scratch[ST+8u]!=0u)return;   // finished in an earlier dispatch
+        hn=scratch[ST];status=scratch[ST+1u];expanded=scratch[ST+2u];nearest=scratch[ST+3u];nearestH=scratch[ST+4u];
+        nearestK=uvec2(scratch[ST+5u],scratch[ST+6u]);ss=scratch[ST+7u];
+    }
+    uint endSlot=ss,pops=0u;
     bool reached=false,full=false;
     while(hn>0u&&!full){
+        if(p.step.x!=0u&&pops>=p.step.x){
+            scratch[ST]=hn;scratch[ST+1u]=status;scratch[ST+2u]=expanded;scratch[ST+3u]=nearest;scratch[ST+4u]=nearestH;
+            scratch[ST+5u]=nearestK.x;scratch[ST+6u]=nearestK.y;scratch[ST+7u]=ss;
+            results[i]=uvec4(64u,expanded,0u,INF);
+            return;
+        }
+        pops=pops+1u;
         uvec4 e=hPop(HA hb,hn);
         uvec2 uk=uvec2(e.w,e.z);
         uint us=tFind(SA sb,HC,uk);
@@ -398,8 +422,10 @@ inline constexpr char kSearchBody[] = R"S(
             }
         }
     }
+    scratch[ST+8u]=1u;
     if(full){results[i]=uvec4(status,expanded,0u,INF);return;}
-    uint end=reached?endSlot:nearest,len=0u;
+    uint end=nearest,len=0u;
+    if(reached)end=endSlot;
     for(uint c=end;;){len=len+1u;if(c==ss)break;c=scratch[sb+4u*c+3u]&0x3fffffffu;}
     if(len>PC)status|=4u;
     else{
@@ -422,7 +448,7 @@ inline constexpr char kLineBody[] = R"S(
     outv[i]=sLine(VA int(a.x),int(a.y),int(a.z),int(b.x),int(b.y),int(b.z),a.w!=0u);
 )S";
 inline std::vector<GpuKernelSet::Source> sources() {
-    const std::string params = "uvec4 info; uvec4 extra;";
+    const std::string params = "uvec4 info; uvec4 extra; uvec4 step;";
     auto search = [&](bool metal) {
         const std::string fn = std::string(metal ? kMetalArgs : kGlslArgs) + "// @functions\n" + spatial::kGpuFixedFunctions + kVolume + kSearchFns;
         return gpuKernelSource(metal, {{"uint", "vox"}, {"uvec4", "queries"}, {"uint", "scratch", false}, {"uvec4", "heap", false}, {"uvec4", "results", false}, {"uint", "path", false}},
@@ -457,6 +483,7 @@ inline GpuSparseAnyParams gpuSparseAnyParams(uint32_t queries, SparseAnyAngleMod
     GpuSparseAnyParams p;
     p.info = {queries, uint32_t(mode), tableCapacity, heapCapacity};
     p.extra = {pathCapacity, linkOffset, L ? 1u : 0u, gpuSparseAnyScratchStride(tableCapacity, L ? uint32_t(links->links.edgeCount()) : 0u)};
+    p.step = {0, 1, 0, 0};
     return p;
 }
 
@@ -469,7 +496,8 @@ public:
     void shutdown(gfx::Device& d) { set_.shutdown(d); }
     bool encodeSearch(gfx::Device& d, gfx::BufferHandle vox, gfx::BufferHandle queries, gfx::BufferHandle scratch, gfx::BufferHandle heap,
                       gfx::BufferHandle results, gfx::BufferHandle path, const GpuSparseAnyParams& p) {
-        if (!p.info[0] || p.info[0] > kMaxGpuQueryEntries || !p.info[2] || p.info[2] > 0x3fffffffu || !gpuBuffersDistinct({vox, queries, scratch, heap, results, path}))
+        if (!p.info[0] || p.info[0] > kMaxGpuQueryEntries || !p.info[2] || p.info[2] > 0x3fffffffu || p.extra[3] < 4 * p.info[2] + 16 ||
+            !gpuBuffersDistinct({vox, queries, scratch, heap, results, path}))
             return false;
         return set_.encode(d, Search, {vox, queries, scratch, heap, results, path}, &p, sizeof p, p.info[0]);
     }
