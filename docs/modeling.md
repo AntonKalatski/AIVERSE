@@ -1,6 +1,7 @@
 # Model and animation authoring
 
-AIVERSE has a host-only authoring library (`tools/modeling`), shared Workspace/MCP
+AIVERSE has a modeling library (`AIVERSE::lib_modeling`: sources in `libraries/modeling`, header
+`<aiverselib/modeling/Modeling.h>`, in the libraries layer above the engine), shared Workspace/MCP
 operations, and **Графика → Моделирование / Создание анимации** windows. Game builds
 consume ordinary GLB models and the existing `view.animationGraph`. Authoring meshes,
 history, caches and background jobs never become simulation state.
@@ -129,10 +130,24 @@ Modifiers are applied in order in `geometry.modifiers`:
 | `normals` | area-weighted vertex normals (welding is not implicit) |
 | `uv` | `mode:box|planar|cylindrical`, `scale` |
 | `uvAtlas` | one nonoverlapping chart per triangle, `padding` as tile fraction |
+| `weld` | merges vertices closer than `distance` (default 0.00001, at most 1 m), drops collapsed triangles, recomputes normals |
+| `smooth` | Taubin smoothing on welded topology: `iterations` 1–200 (10), `lambda` (0.5), `mu` (−0.53; 0 gives plain Laplacian smoothing, which shrinks), `pinBoundary` (true) |
+| `displace` | moves welded vertices along their normals by integer value noise: `amplitude` (m), `frequency`, `seed`, `octaves` 1–8 (each octave doubles the frequency, halves the weight) |
+| `solidify` | thickens a surface inward by `thickness` (0–10 m): inner copy with reversed winding plus rim faces on open edges |
+| `decimate` | quadric simplification (meshoptimizer): `ratio` 0.01–1 of the triangles, `error` as a fraction of the mesh extent, `lockBorder` |
+| `extrude` | selection extrude / inset / pocket, see "Parts and instances" |
+| `unwrap` | seam-aware UV atlas (xatlas), see "Surface: UVs, materials and LOD" |
+| `remesh` | voxel remesh: closed input → mesh distance field (`dimension` 4–128) → even surface at `resolution` 8–256 over the bounds |
+
+Mesh operations (stage M2) weld by position first, so split UV and normal seams move together and stay closed.
+GPU twins: `GpuMeshOps.h` for `smooth` and for the per-vertex offsets of `displace` and `solidify` (catalog
+`modeling.mesh_smooth`, `modeling.mesh_displace`, Tolerance); `remesh` runs on the volume twins; `decimate` and `unwrap` are
+`GPU-TWIN: exempt` (meshoptimizer, the same simplifier AutoLOD and STRATA use, and xatlas, the light baker's; weld and solidify rims are topology
+construction).
 
 `uvAtlas` trades many seams and imperfect area utilization for predictable layout;
-it is not a seam-minimizing production unwrap. General concave edge bevel, sculpting,
-retopology and texture painting are not supplied by these operations. `bevel` rejects
+it is not a seam-minimizing production unwrap. General concave edge bevel, sculpting and texture painting
+are not supplied by these operations (selection-based edits arrive with parts in stage M3). `bevel` rejects
 unsupported topology rather than presenting a different operation as a bevel.
 
 The CPU geometry cache reuses unchanged geometry definitions, including resolved
@@ -147,6 +162,130 @@ and GLB with the same node/clip names. It rejects explicit vertex weights, which
 be regenerated after topology changes. Add resulting paths to the existing `view.lod`
 array with desired distances. Vertex clustering is a basic reduction method; verify
 silhouette, thin features, UV seams and skinning before shipping a LOD.
+
+## Parts and instances (4.1.0, stage M3)
+
+A **part** is a reusable node list with its own numeric parameters. A node with `instance` expands into the part's
+nodes before document parameters are resolved: ids become `<instance>.<node>` (with a pattern
+`<instance>.<copy>.<node>`), part nodes without a parent hang under the instance node, and references between part
+nodes (`parent`, boolean `a`/`b`/`operands`, `ref` `node`) are renamed with them. Expansion is limited to 512 nodes and
+8 nesting levels; a part that instances itself is rejected.
+
+```json
+{"id":"rim","translation":[0,0.4,0],
+ "instance":{"part":"bolt","material":"steel",
+             "parameters":{"length":{"param":"boltLength"},"headRadius":0.025},
+             "pattern":{"kind":"radial","count":6,"radius":0.15,"axis":"y"}}}
+```
+
+- `parameters` override the part defaults; a value may be a document parameter reference (`{"param":..,"scale":..,
+  "offset":..}`), so one document slider drives every copy. Unknown part parameters are errors.
+- `material` applies to part nodes that name none. Parts may declare `materials`; missing ones are added.
+- `pattern`: `linear` (`count` 1–256, `offset` per copy) or `radial` (`count`, `radius`, `axis` x/y/z, optional `angle`
+  sweep in radians; a full turn spaces copies evenly, a partial sweep includes both ends). Copies are group nodes.
+- Document parts live in `parts` (edit with the `parts` collection of `modeling_edit`); they shadow built-in parts with
+  the same id. `modeling_catalog` lists the built-in library: `panel`, `pipe`, `bolt`, `wheel`, `column`, `stairs`.
+
+Geometry graph additions: `{"kind":"ref","node":"x","modifiers":[...]}` reuses an earlier node's built mesh
+(node-local coordinates) with further modifiers; booleans accept `"operands":["a","b","c",...]` (2–32, folded left to
+right with one operation) instead of `a`/`b`.
+
+Selection edits: the `extrude` modifier picks triangles with `select` (`normal` + `angle` in degrees, and/or a centroid
+box `min`/`max`; omitted selects everything). Each connected selected region moves by `distance` along its mean normal
+(or `direction`) and scales by `scale` about its centroid; walls close the border. `distance` 0 with `scale` < 1 is an
+inset; a negative distance makes a pocket. Selection extrude, like weld and solidify rims, is topology construction
+(`GPU-TWIN: exempt`, MeshOps.cpp).
+
+## Surface: UVs, materials and LOD (4.1.0, stage M4)
+
+- `unwrap` modifier: seam-aware UV atlas with xatlas (the light baker's copy). Charts follow the welded surface and are
+  packed into [0,1]² at `resolution` 64–8192 texels (default 1024) with `padding` 0–32 texels (default 4). Hard-edge
+  normals and all other corner attributes stay; only `uv` changes. Use it before texturing or baking; the older `uv`
+  projections and `uvAtlas` (one chart per triangle) remain for quick previews.
+- Material presets: a material with `"preset":"steel"` gets the preset's color, metallic, roughness (and transmission);
+  keys written next to it win. `modeling_catalog` lists `materialPresets` (steel, aluminium, copper, gold, chrome, plastic,
+  rubber, wood, concrete, ceramic, fabric, paint, glass).
+- Part material slots: part nodes name slot materials (for example `body`, `trim`); an instance maps them with
+  `"materials":{"body":"red","trim":"gold"}` and fills nodes without a material from `material`.
+- LOD chain: a document-level `"lod":{"levels":[{"ratio":0.5,"maxPixels":300},{"ratio":0.15,"maxPixels":80}]}` (1–4
+  levels; `maxPixels` must decrease; `error` defaults to 0.02 × level) decimates every visible, unskinned node into
+  coarser meshes that runtime LOD selection uses. A node opts out with `"lod":false`. GLB export writes them as
+  `extras.aiverseLods` (the loader's preferred key; the older `rtsLods` key is still read). `modeling_lod` keeps making
+  a separate simplified asset.
+
+## Lua scripts and live edits on pause (4.1.0, stage M5)
+
+- `modeling_script {source, parameters?, name?, expectedRevision?}` runs a Lua 5.4 model script and returns the model
+  document it builds (with `name` it is saved as the next revision, or created; an existing model needs
+  `expectedRevision`). Functions: `node{...}`, `material{...}`, `part{...}`, `clip{...}`, `skin{...}` append one entry
+  (same keys as the document; a missing `id` becomes `node1`, `material2`, …) and return its id;
+  `instance(id, part, parameters?, nodeKeys?)` places a part; `parameter(name, default)` reads a caller parameter (or
+  the default) and records it under `parameters`, so `{param=name}` references keep working; `set(key, value)` sets a
+  document key such as `lod`; `print(...)` lines come back in `log`; `parts` is the built-in part library (read only).
+  A script may also `return {...}` document keys. Lists are Lua sequences, objects are string-keyed tables (written
+  in sorted key order, so the text is the same on every run).
+- Sandbox: base, string, table, math and utf8 only (no `load`, `dofile`, `require`, `os`, `io`, `string.dump`), 256 KiB
+  of source, 64 MiB of memory and 50 million VM instructions. Floats are allowed: a model script is authoring, not
+  simulation. The result is validated like any document (ids, references, parts, parameters) before it is returned.
+- `modeling_live_packet {name | document, target, parameters?}` builds the model, exports GLB and frames it as a
+  LivePatch Model packet (`LPMDL1`, see `docs/livepatch.md`) for `target` `model:TYPE[:INDEX]`. Pass the returned
+  `kind`, `target` and `payload_base64` to `livepatch_propose`: the paused game validates the GLB with the engine
+  importer and hot-reloads that type's model through the LivePatch preview/accept flow.
+  `parameters` override the document's own for this packet only, so an agent can try sizes on a paused game before
+  saving them with `modeling_edit`.
+- The game build never links the modeling library: the device receives an ordinary GLB, as with `pack_asset.py`.
+- Library API: `runModelingScript(source, parameters, &log)`, `livePatchModelPacket(glb)`, `liveModelTarget(target)`
+  in `<aiverselib/modeling/Modeling.h>`. Test: `aiverse_modeling_script_tests` (also checks that the engine's
+  `parseModelPacket` and model importer accept the packet).
+
+## Studio workbench, picking and gizmos (4.1.0, stage M6)
+
+- The Studio **Modeling** panel opens on the **Workbench** (the graph and the raw operation cards stay one click
+  away): pick a model, see its preview, select a face, drag with **Orbit**, **Move**, **Rotate** or **Scale**,
+  **Extrude face** (adds an `extrude` modifier with the picked face's selection), edit document parameters, add
+  built-in parts and run a Lua script (**Run and save**). Undo/redo/delete in the preview act on the model.
+- Pointer input on the preview goes through InputFlow (`studio.panelInput`, owner `modeling`, viewport
+  `modeling-preview`); the page only forwards samples and keeps the user's rebinding. Every change is an ordinary MCP
+  operation, so revisions, undo and validation are the same as for agents.
+- `modeling_pick {name | document, x, y, yaw?, pitch?}`: ray pick of the preview image (x, y in 0..1, y down; same
+  framing as `modeling_preview` in the bind pose) returning `node`, `triangle`, `position`, `normal` and `select`
+  (node-local normal cone ready for the `extrude` modifier).
+- `modeling_gizmo {name, expectedRevision, node, mode, dx, dy, yaw?, pitch?}`: `translate` moves in the view plane (a
+  full view of drag = the visible extent at the model centre), `rotate` turns half a turn per view around the view's
+  up (dx) and right (dy) axes, `scale` multiplies by e^(−2·dy). Parent transforms are respected; a value bound to a
+  parameter is refused. Saves the next revision.
+- Library API: `previewCamera`, `pickModel`, `pickJson`, `gizmoEdit` (`libraries/modeling/Viewport.cpp`); the Studio
+  preview renderer uses the same `previewCamera`. Picking and gizmos are interactive control code (one ray, one node),
+  so they have no GPU twin. Test: `aiverse_modeling_viewport_tests`.
+
+## Models from a description (4.1.0, stage M7)
+
+- Agent workflow: `skills/visuals/aiverse-modeling/references/text-to-model.md` (plan real sizes → Lua script →
+  `modeling_describe` and previews → fix loop → finish). Example scripts: `examples/modeling/scripts/` (chair, table,
+  lamp, crate, barrel, bookshelf, rocket, mug, cart from built-in parts).
+- `modeling_describe {name | document, parameters?}` returns the overall `size`/`min`/`max`, per-node world bounds,
+  material and triangles (bind pose), `floating` parts and `warnings`: parts not connected to the ground through
+  touching bounds, parts smaller than 0.2 % of the model, and a model bottom off y = 0. Library: `describeModel`.
+- Test `modeling_examples` runs every example script twice (same document), builds it and requires no describe
+  warnings.
+
+## Collisions and pre-fractured pieces (4.1.0, stage M8)
+
+- `modeling_collision {name | document, mode?, motion?, prefix?, origin?}` fits Box3D shapes for the physics wrapper
+  (`docs/physics.md`): per part the smallest of a box in the part's own frame, a sphere and a capsule along the
+  longest axis (`excess` = how much larger than the closed mesh), plus one `whole` shape; `mode:"mesh"` adds the
+  welded world mesh (≤ 65536 vertices) for static bodies. `bodies` are ready entries for a physics scene's `bodies`:
+  static scenery gets one body per part (or the mesh), a dynamic or kinematic object one body from `whole` (the
+  wrapper has one shape per body).
+- `modeling_fracture {name, expectedRevision, node, pieces 2..32, seed}` splits a node into Voronoi pieces that stay
+  editable: the node becomes a construction node, each cell a construction mesh node, each piece a boolean intersect
+  of the two (a child of the original, same material). Pieces the shape does not reach are dropped. `bonds` list
+  pieces whose cells share a face with the shared cell-face area: author FRACTURE `Member`s per piece and `Bond`s from
+  this list (`skills/world/aiverse-fracture`). Same seed, same cut.
+- Limits: booleans use the BSP CSG (convex operands up to ~250 faces, e.g. a sphere of 16×8 segments); fitting and
+  fracture are authoring-time and rare, so they have no GPU twin. Library: `collisionShapes`, `physicsBodies`,
+  `fractureDocument`. Test `modeling_physics` (fits, bodies, and, when the build has `AIVERSE_ENABLE_PHYSICS`, balls
+  dropped in a real Box3D scene on a table, a mesh body and a falling dynamic sphere; fracture volumes, bonds, seeds).
 
 ## Rig and animation
 
@@ -281,12 +420,48 @@ texture bindings and alpha-mask settings; the authoring document format is uncha
 
 Add a volume CSG part in Studio's Model source graph, then select the part in Geometry dependencies. Its field graph uses the same model draft, undo stack, native validation and revision-checked Save as other model parts. Pick a field to edit its parameters, connect a preceding field's output to an operand, or add a primitive or Boolean. A new primitive is combined with the current root by a union. Use Model parameters to change a numeric binding and Save to rebuild.
 
-The example in `examples/modeling/volume-csg.json` describes a clipped, weathered sphere with a cylindrical bore and a volume density inclusion. A `volumeCsg` geometry supplies optional `min`, `max` and integer `resolution` (4–24 cells per axis, default 16). Declare 1–48 named fields in dependency order. Its `root` names the last field. Fields are positive inside their solid. The extraction domain closes at its bounds.
+The example in `examples/modeling/volume-csg.json` describes a clipped, weathered sphere with a cylindrical bore and a volume density inclusion. A `volumeCsg` geometry supplies optional `min`, `max` and integer `resolution` (4–512 cells per axis, default 16). Declare 1–48 named fields in dependency order. Its `root` names the last field. Fields are positive inside their solid. The extraction domain closes at its bounds.
 
 - Sphere uses center and radius. Box uses center and full XYZ size. Cylinder is aligned to Y and uses radius and size.y as its full height.
 - Noise uses frequency, amplitude and seed. Its optional input adds noise to an existing field.
 - Union, subtract and intersect take earlier field IDs in a and b. Subtract removes b from a.
 - Density textures use a cubic R8 array in X-fastest order, dimension 2–64, a threshold in [0,1], center and full size. The model embeds its source texels. To bring in a binary texture, call modeling_volume_texture_import with a project-relative .spvt path and zero-based frame, then merge the returned op, dimension and texels into the field. Studio exposes this operation on a density texture node.
+
+Library additions (4.1.0, stage M1). Resolution goes up to 512 cells per axis. Up to 64 cells the volume is one dense
+lattice, exactly as before. Above 64 it is split into bricks of 16 cells; when every field is a true distance bound,
+bricks whose centre is farther from the surface than their half diagonal are skipped, and the result is the same as
+meshing every brick (`"skipEmpty":false` forces that for checks). Large volumes weld shared corners and must stay
+within the 500,000-vertex geometry budget.
+
+| op | Parameters | Notes |
+|---|---|---|
+| `roundedBox` | `center`, full `size`, `radius` (0 to half the smallest size) | exact distance |
+| `capsule` | `center`, `radius`, `size.y` = length of the straight part (along Y) | exact |
+| `torus` | `center`, `radius` (ring), `tube` | ring in the XZ plane |
+| `cone` | `center`, `radius` (bottom), `topRadius`, `size.y` = height | capped cone, exact |
+| `ellipsoid` | `center`, full `size` | distance bound only |
+| `plane` | `center` | solid below the local XZ plane; rotate it for other directions |
+| `mesh` | `geometry` (any closed non-volume geometry object), `dimension` 4–128 (default 48) | baked with the engine mesh distance baker; corners snapped to 10 µm first |
+| `smoothUnion`, `smoothSubtract`, `smoothIntersect` | `a`, `b`, `k` (blend radius, metres, 0 < k <= 100) | quadratic smooth minimum |
+| `shell` | `input`, `thickness` | hollow wall centred on the input surface |
+| `offset` | `input`, `amount` | grows (positive) or shrinks (negative) the input |
+
+Every primitive except `noise` and `densityTexture` also takes a frame: `rotation` (Euler XYZ radians, same order as
+the transform modifier), `mirror` (axes such as `"x"` or `"xz"`; reflects about the volume origin planes, so the
+primitive appears on both sides), `repeat` `{spacing:[x,y,z], count:[x,y,z]}` (centred copies, count 1–64 per axis,
+at most 4096 in total), `twist` (radians per metre around local Y) and `bend` (radians per metre in local XY).
+Ellipsoids, mesh fields, density textures, repeats, twists and bends are not exact distances, so volumes using them
+mesh every brick; keep their resolution moderate.
+
+GPU twin (stage M1): `libraries/include/aiverselib/modeling/GpuSdfField.h` (`GpuSdfField`) evaluates the compiled
+field program on a lattice on Vulkan, GLES 3.1 and Metal from one kernel body (catalog `modeling.sdf_field`,
+Tolerance). CPU reference: `sampleSdfLattice` in `SdfField.h`. Every operation kind, frame, density texture, baked
+mesh field and the integer value noise (GpuNoise's lattice, bit-identical) run on the GPU; the check allows
+`2e-4 + 2e-5 |value|` metres (measured on lavapipe and llvmpipe: 1.2e-6). Surface extraction has its own twin, `GpuVolumeMesh.h` (catalog `modeling.volume_mesh`, stage M2):
+it runs the Caverns GPU mesh pipeline (one thread per crossing edge, then emission) with this volume's lattice sampler,
+so chunk samples are bit-identical to the CPU mesher for the same lattice and the mesh measured identical on lavapipe
+and llvmpipe (tolerance kept for drivers whose float trilinear differs in the last bit); the whole GPU volume (GPU
+field, then GPU mesh) matches the CPU mesh area within 1e-3 (measured: up to 1.8e-6).
 
 Use modeling_create or modeling_edit to persist the document and modeling_export with expectedRevision to produce models/<name>.glb. Changing a native parameter binding updates the extracted mesh on the next build.
 
@@ -330,3 +505,20 @@ revision to refresh the game asset. MCP clients can use `modeling_list`,
 The offline test uses `tests/modeling/stand.glb`, generated by
 `forma eval --strict --scene --out tests/modeling/stand.glb < examples/modeling/stand.forma`.
 Set `AIVERSE_FORMA` to the executable path for live evaluation in `modeling_forma`.
+
+## Modeling library plan (4.1.0)
+
+The library grows in stages; each stage lands with its own tests and handoff (`docs/agent-handoffs/modeling-library-*.md`).
+The engine never depends on it (checked by `tools/layers/check_layers.py`).
+
+| Stage | Scope |
+|---|---|
+| M0 | Core moved from `tools/modeling` to `libraries/modeling` as `AIVERSE::lib_modeling`; behaviour unchanged. Surface proxies stay a host tool (`aiverse_surface_proxy`). |
+| M1 | SDF volumes: sparse bricks, smooth booleans, more primitives and domain operations, mesh to field; GPU twin for field evaluation. |
+| M2 | Mesh operations: face selection, extrude/inset/bevel, loft, sweep along splines, deformers, profiles with holes. |
+| M3 | Document v2: operation graph, subgraphs, selectors; part library with sockets, arrays, scattering, instances. |
+| M4 | UV unwrap (xatlas), triplanar and wear masks, AO/curvature bakes, meshoptimizer LODs, STRATA for heavy models. |
+| M5 | Live edits on pause: LivePatch model packets built from documents (`modeling_live_packet`), Lua model scripts (`modeling_script`). |
+| M6 | Studio workbench: InputFlow preview with ray face selection and drag gizmos (`modeling_pick`, `modeling_gizmo`), extrude face, parameters, parts, Lua scripts. |
+| M7 | Generation from a description: workflow reference in the modeling skill, `modeling_describe` checks, example scripts. |
+| M8 | Collision shapes for Box3D (`modeling_collision`) and pre-fractured pieces with bonds for FRACTURE (`modeling_fracture`). |

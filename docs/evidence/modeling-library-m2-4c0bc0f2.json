@@ -1,0 +1,11 @@
+{
+  "sha": "4c0bc0f2cced3523933580d2741c66510bd88d30",
+  "argv": [
+    "sh",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"modeling|model_inspector|surface_proxy|compute_twin_catalog|compute_gpu_vulkan|compute_gpu_gles\" --output-on-failure > /tmp/m2ev.txt 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/m2ev.txt; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-library-m2-4c0bc0f2.log.txt",
+  "sha256": "f6c622c7b6a2e1c04db67249178e727b56afed70ba948d5960ae4acc8bdc826d"
+}

@@ -1,4 +1,4 @@
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include "apps/editor/core/ModelingOps.h"
 #include "engine/render/AnimationGraph.h"
 #include "engine/render/AnimationRig.h"
@@ -225,6 +225,66 @@ int main() {
         auto imported = call("modeling_graph_import", p);
         check(imported.getInt("revision") == 5 && imported["document"]["graph"].isObject(),
               "graph roundtrip into model source");
+        // Stage M5: live packet for livepatch_propose and Lua model scripts through MCP.
+        auto live = Json::object();
+        live.set("name", Json::string("robot"));
+        live.set("target", Json::string("model:robot"));
+        auto packet = call("modeling_live_packet", live);
+        check(packet.getStr("kind") == "Model" && packet.getStr("target") == "model:robot" &&
+                  packet.getStr("payload_base64").rfind("TFBNREwxC", 0) == 0 && packet.getInt("revision") == 5,
+              "live packet is an LPMDL1 frame of the saved revision");
+        live.set("target", Json::string("robot"));
+        check(ws.call("modeling_live_packet", live).has("error"), "live packet needs a model: target");
+        auto script = Json::object();
+        script.set("source", Json::string("for i=0,parameter('n',3)-1 do node{id='c'..i,translation={i,0,0},"
+                                          "geometry={kind='box',size={0.5,0.5,0.5}}} end print('ok')"));
+        auto scripted = call("modeling_script", script);
+        check(scripted["document"]["nodes"].size() == 3 && scripted["log"][0].str() == "ok", "script returns document");
+        script.set("name", Json::string("crates"));
+        check(call("modeling_script", script).getInt("revision") == 1, "script creates a model source");
+        script.set("parameters", Json::parse(R"({"n":5})"));
+        check(ws.call("modeling_script", script).has("error"), "existing model needs expectedRevision");
+        script.set("expectedRevision", Json::number(int64_t(1)));
+        auto saved = call("modeling_script", script);
+        check(saved.getInt("revision") == 2 && saved["document"]["nodes"].size() == 5, "script saves next revision");
+        // Stage M6: pick and gizmo through MCP on the scripted crates (c0..c4 along X; c2 is in the view centre).
+        auto pick = Json::object();
+        pick.set("name", Json::string("crates"));
+        pick.set("yaw", Json::number(int64_t(0)));
+        pick.set("pitch", Json::number(int64_t(0)));
+        auto hit = call("modeling_pick", pick);
+        check(hit.getBool("hit") && hit.getStr("node") == "c2" && hit.getInt("revision") == 2, "pick centre crate");
+        pick.set("expectedRevision", Json::number(int64_t(2)));
+        pick.set("node", Json::string("c0"));
+        pick.set("mode", Json::string("translate"));
+        pick.set("dy", Json::number(-0.1, 3));
+        auto moved = call("modeling_gizmo", pick);
+        check(moved.getInt("revision") == 3 && moved["document"]["nodes"][0]["translation"][1].toDouble() > 0.1,
+              "gizmo saves the moved node");
+        check(ws.call("modeling_gizmo", pick).has("error"), "gizmo needs the current revision");
+        // Stage M7: describe reports bounds and flags the crates' bottom below y = 0.
+        auto describe = Json::object();
+        describe.set("name", Json::string("crates"));
+        auto described = call("modeling_describe", describe);
+        check(described["parts"].size() == 5 && described.getInt("revision") == 3 &&
+                  described["warnings"].dump(-1).find("y = ") != std::string::npos,
+              "describe lists parts and the ground warning");
+        // Stage M8: colliders and fracture through MCP.
+        auto collide = Json::object();
+        collide.set("name", Json::string("crates"));
+        collide.set("motion", Json::string("static"));
+        auto colliders = call("modeling_collision", collide);
+        check(colliders["shapes"].size() == 5 && colliders["bodies"].size() == 5 &&
+                  colliders["bodies"][0].getStr("id") == "crates.c0",
+              "collision bodies per crate");
+        auto fracture = Json::object();
+        fracture.set("name", Json::string("crates"));
+        fracture.set("expectedRevision", Json::number(int64_t(3)));
+        fracture.set("node", Json::string("c4"));
+        fracture.set("pieces", Json::number(int64_t(5)));
+        auto fractured = call("modeling_fracture", fracture);
+        check(fractured.getInt("revision") == 4 && fractured["pieces"].size() >= 2 && fractured["bonds"].size() >= 1,
+              "fracture saves pieces and bonds");
         auto list = ws.toolList().dump(-1);
         check(list.find("modeling_preview") != std::string::npos && list.find("animation_bake") != std::string::npos,
               "headless MCP discovery");

@@ -186,7 +186,10 @@ const modifierDefaults:Record<string,GraphObject>={
  transform:{translation:[0,0,0],scale:[1,1,1],rotation:[0,0,0]},
  mirror:{axis:'x'},array:{count:2,offset:[1,0,0]},bevel:{amount:.02},
  subdivide:{levels:1},smoothSubdivision:{levels:1},simplify:{cell:.05},
- normals:{},uv:{mode:'box',scale:1},uvAtlas:{padding:.01}
+ normals:{},uv:{mode:'box',scale:1},uvAtlas:{padding:.01},
+ weld:{distance:.00001},smooth:{iterations:10,lambda:.5,mu:-.53,pinBoundary:true},
+ displace:{amplitude:.05,frequency:4,seed:0,octaves:1},solidify:{thickness:.02},
+ decimate:{ratio:.5,error:.01,lockBorder:false},remesh:{resolution:64,dimension:64}
 };
 export const geometryModifierKinds=Object.keys(modifierDefaults);
 export function addGeometryModifier(doc:GraphObject,id:string,kind:string):GraphObject {

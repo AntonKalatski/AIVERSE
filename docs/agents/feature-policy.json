@@ -493,7 +493,7 @@
         "id": "measure"
       },
       "api_paths": [
-        "tools/modeling/Inspector.h"
+        "libraries/include/aiverselib/modeling/Inspector.h"
       ]
     },
     "section": {
@@ -506,7 +506,7 @@
         "id": "section"
       },
       "api_paths": [
-        "tools/modeling/Inspector.h"
+        "libraries/include/aiverselib/modeling/Inspector.h"
       ]
     },
     "xray": {
@@ -519,7 +519,7 @@
         "id": "xray"
       },
       "api_paths": [
-        "tools/modeling/Inspector.h"
+        "libraries/include/aiverselib/modeling/Inspector.h"
       ]
     },
     "annotate": {
@@ -532,7 +532,7 @@
         "id": "annotate"
       },
       "api_paths": [
-        "tools/modeling/Inspector.h"
+        "libraries/include/aiverselib/modeling/Inspector.h"
       ]
     },
     "time-series": {
@@ -1464,6 +1464,11 @@
         "engine/render/Model.h"
       ]
     },
+    "modeling-library": {
+      "requires": [],
+      "roadmap": {"system": "studio", "id": "modeling-library"},
+      "api_paths": ["libraries/include/aiverselib/modeling/Modeling.h", "libraries/include/aiverselib/modeling/Inspector.h"]
+    },
     "forma-modeling": {
       "requires": [],
       "roadmap": {"system": "studio", "id": "forma-modeling"},
@@ -1476,7 +1481,7 @@
         "id": "modeling-volume-csg"
       },
       "api_paths": [
-        "tools/modeling/Modeling.h"
+        "libraries/include/aiverselib/modeling/Modeling.h"
       ]
     },
     "prisma-authored-compositor": {

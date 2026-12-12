@@ -1,0 +1,42 @@
+Test project $BUILD_ROOT
+      Start 372: model_inspector
+ 1/16 Test #372: model_inspector ..................   Passed    0.05 sec
+      Start 374: model_inspector_mcp
+ 2/16 Test #374: model_inspector_mcp ..............   Passed    0.18 sec
+      Start 378: modeling_volume_fields
+ 3/16 Test #378: modeling_volume_fields ...........   Passed    7.27 sec
+      Start 379: modeling_mesh_ops
+ 4/16 Test #379: modeling_mesh_ops ................   Passed    0.44 sec
+      Start 380: modeling_parts
+ 5/16 Test #380: modeling_parts ...................   Passed    0.01 sec
+      Start 381: modeling_script
+ 6/16 Test #381: modeling_script ..................   Passed    0.44 sec
+      Start 382: modeling_viewport
+ 7/16 Test #382: modeling_viewport ................   Passed    0.00 sec
+      Start 383: modeling_physics
+ 8/16 Test #383: modeling_physics .................   Passed    0.08 sec
+      Start 384: modeling_examples
+ 9/16 Test #384: modeling_examples ................   Passed    0.02 sec
+      Start 385: modeling_surface
+10/16 Test #385: modeling_surface .................   Passed    0.05 sec
+      Start 386: modeling_authoring
+11/16 Test #386: modeling_authoring ...............   Passed    0.16 sec
+      Start 387: modeling_volume_csg
+12/16 Test #387: modeling_volume_csg ..............   Passed    0.23 sec
+      Start 388: modeling_forma
+13/16 Test #388: modeling_forma ...................   Passed    0.13 sec
+      Start 406: surface_proxy
+14/16 Test #406: surface_proxy ....................   Passed    0.07 sec
+      Start 732: compute_gpu_vulkan
+15/16 Test #732: compute_gpu_vulkan ...............   Passed   14.04 sec
+      Start 740: compute_gpu_gles
+16/16 Test #740: compute_gpu_gles .................   Passed    6.25 sec
+
+100% tests passed, 0 tests failed out of 16
+
+Label Time Summary:
+GLES      =   6.25 sec*proc (1 test)
+GPU       =  20.29 sec*proc (2 tests)
+Vulkan    =  14.04 sec*proc (1 test)
+
+Total Test time (real) =  29.46 sec

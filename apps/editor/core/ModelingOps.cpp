@@ -1,9 +1,10 @@
 #include "ModelingOps.h"
+#include "BrandingOps.h"
 #include "StudioPlugin.h"
 #include "engine/fx/SpectraParticleVolumeTexture.h"
 #include "engine/render/BspVisibility.h"
-#include "tools/modeling/Modeling.h"
-#include "tools/modeling/Inspector.h"
+#include <aiverselib/modeling/Modeling.h>
+#include <aiverselib/modeling/Inspector.h>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -123,7 +124,7 @@ void registerModelingOps(Workspace &ws) {
     registerStudioPlugins(ws);
     auto service = std::make_shared<Service>();
     auto schema = Json::parse(
-        R"({"type":"object","properties":{"name":{"type":"string"},"expectedRevision":{"type":"integer"},"document":{"type":"object"},"commands":{"type":"array"},"preset":{"type":"string","enum":["empty","robot"]},"clip":{"type":"string"},"time":{"type":"number"},"fps":{"type":"integer"},"duration":{"type":"number"},"graph":{"type":"object"},"parameters":{"type":"object"},"type":{"type":"string"},"async":{"type":"boolean"},"jobId":{"type":"string"},"yaw":{"type":"number"},"pitch":{"type":"number"},"wireframe":{"type":"boolean"},"skeleton":{"type":"boolean"},"node":{"type":"string"},"skin":{"type":"string"},"prefix":{"type":"string"},"translation":{"type":"array"},"tracks":{"type":"array"},"target":{"type":"string"},"cell":{"type":"number"},"replaceView":{"type":"boolean"},"tab":{"type":"string","enum":["clips","graph"]},"useGraph":{"type":"boolean"},"graphAsset":{"type":"string"},"expectedGraph":{"type":"object"}}})");
+        R"({"type":"object","properties":{"name":{"type":"string"},"expectedRevision":{"type":"integer"},"document":{"type":"object"},"commands":{"type":"array"},"preset":{"type":"string","enum":["empty","robot"]},"clip":{"type":"string"},"time":{"type":"number"},"fps":{"type":"integer"},"duration":{"type":"number"},"graph":{"type":"object"},"parameters":{"type":"object"},"type":{"type":"string"},"async":{"type":"boolean"},"jobId":{"type":"string"},"yaw":{"type":"number"},"pitch":{"type":"number"},"wireframe":{"type":"boolean"},"skeleton":{"type":"boolean"},"node":{"type":"string"},"skin":{"type":"string"},"prefix":{"type":"string"},"translation":{"type":"array"},"tracks":{"type":"array"},"target":{"type":"string"},"cell":{"type":"number"},"replaceView":{"type":"boolean"},"tab":{"type":"string","enum":["clips","graph"]},"useGraph":{"type":"boolean"},"graphAsset":{"type":"string"},"expectedGraph":{"type":"object"},"source":{"type":"string"},"x":{"type":"number"},"y":{"type":"number"},"dx":{"type":"number"},"dy":{"type":"number"},"mode":{"type":"string"},"motion":{"type":"string","enum":["static","dynamic","kinematic"]},"pieces":{"type":"integer"},"seed":{"type":"integer"},"origin":{"type":"array"}}})");
     auto add = [&](const char *name, const char *description, Workspace::OpFn fn) {
         ws.registerOp({name, description, schema, std::move(fn)});
     };
@@ -494,6 +495,173 @@ void registerModelingOps(Workspace &ws) {
         r.set("revision", state["revision"]);
         return r;
     };
+    // Stage M5: Lua model scripts. Without name the document is returned; with name it is saved as the next
+    // revision (expectedRevision required when the model exists) or created.
+    add("modeling_script",
+        "Run a sandboxed Lua model script (node/material/part/instance/parameter/set/print, loops and math) and "
+        "return the document; with name save it as a new revision (expectedRevision if it exists).",
+        [&ws](const Json &p) {
+            Json log;
+            auto doc = modeling::runModelingScript(p.getStr("source"), p["parameters"], &log);
+            Json r;
+            if (p.getStr("name").empty()) {
+                modeling::build(doc);
+                r = Json::object();
+                r.set("document", doc);
+                r.set("ok", Json::fromBool(true));
+            } else {
+                auto file = path(ws, p.getStr("name"));
+                Lock lock(file);
+                if (fs::exists(file)) {
+                    auto state = read(file);
+                    revision(state, p);
+                    r = commit(file, state, doc);
+                } else {
+                    modeling::build(doc);
+                    auto state = Json::object();
+                    state.set("revision", Json::number(int64_t(1)));
+                    state.set("document", doc);
+                    state.set("undo", Json::array());
+                    state.set("redo", Json::array());
+                    atomicWrite(file, state.dump(2));
+                    r = response(state);
+                }
+            }
+            r.set("log", log);
+            return r;
+        });
+    // Stage M5: live model on a paused game. Builds the saved model (or a given document; parameters override the
+    // document's), exports GLB and frames it as a LivePatch model packet for livepatch_propose.
+    add("modeling_live_packet",
+        "Build a model (name or document, optional parameters) as a LivePatch Model packet for target "
+        "model:TYPE[:INDEX]; pass kind/target/payload_base64 to livepatch_propose.",
+        [&ws, service](const Json &p) {
+            const auto target = p.getStr("target");
+            require(modeling::liveModelTarget(target), "target must be model:TYPE[:INDEX]");
+            Json doc;
+            Json revisionValue;
+            if (p["document"].isObject()) {
+                doc = p["document"];
+            } else {
+                auto state = read(path(ws, p.getStr("name")));
+                doc = state["document"];
+                revisionValue = state["revision"];
+            }
+            if (p["parameters"].isObject())
+                for (auto &[k, v] : p["parameters"].members())
+                    doc.member("parameters").set(k, v);
+            auto built = modeling::build(doc, nullptr, &service->cache);
+            require(!built.model->meshes.empty(), "cannot send an empty model");
+            const auto packet = modeling::livePatchModelPacket(modeling::exportGlb(*built.model));
+            auto r = Json::object();
+            r.set("kind", Json::string("Model"));
+            r.set("target", Json::string(target));
+            r.set("payload_base64", Json::string(base64Encode(packet)));
+            r.set("bytes", Json::number(int64_t(packet.size())));
+            if (!revisionValue.isNull())
+                r.set("revision", revisionValue);
+            r.set("report", built.report);
+            return r;
+        });
+    // Stage M6: authoring viewport. Both use the preview framing of modeling_preview (yaw/pitch, bind pose, clip "").
+    add("modeling_pick",
+        "Ray-pick the model preview at x,y (0..1, y down; same yaw/pitch as modeling_preview, bind pose): node, "
+        "triangle, point, normal and a ready extrude selection.",
+        [&ws, service](const Json &p) {
+            Json doc = p["document"];
+            Json revisionValue;
+            if (!doc.isObject()) {
+                auto state = read(path(ws, p.getStr("name")));
+                doc = state["document"];
+                revisionValue = state["revision"];
+            }
+            auto built = modeling::build(doc, nullptr, &service->cache);
+            const auto camera = modeling::previewCamera(*built.model, modeling::number(p["yaw"], .65f, "yaw"),
+                                                        modeling::number(p["pitch"], .4f, "pitch"));
+            auto r = modeling::pickJson(*built.model, modeling::pickModel(*built.model, camera,
+                                                                            modeling::number(p["x"], .5f, "x"),
+                                                                            modeling::number(p["y"], .5f, "y")));
+            if (!revisionValue.isNull())
+                r.set("revision", revisionValue);
+            return r;
+        });
+    // Stage M7: numbers an agent checks against its plan after generating a model from a description.
+    add("modeling_describe",
+        "Describe a built model (name or document): overall size, per-node world bounds, materials, triangles, and "
+        "warnings for floating parts, tiny parts and a bottom off y=0.",
+        [&ws, service](const Json &p) {
+            Json doc = p["document"];
+            Json revisionValue;
+            if (!doc.isObject()) {
+                auto state = read(path(ws, p.getStr("name")));
+                doc = state["document"];
+                revisionValue = state["revision"];
+            }
+            if (p["parameters"].isObject())
+                for (auto &[k, v] : p["parameters"].members())
+                    doc.member("parameters").set(k, v);
+            auto built = modeling::build(doc, nullptr, &service->cache);
+            auto r = modeling::describeModel(*built.model);
+            r.set("triangles", built.report["triangles"]);
+            if (!revisionValue.isNull())
+                r.set("revision", revisionValue);
+            return r;
+        });
+    // Stage M8: physics colliders and pre-fractured pieces.
+    add("modeling_collision",
+        "Fit Box3D collision shapes to a model (name or document): per-part and whole box/sphere/capsule, mode "
+        "\"mesh\" adds a welded static mesh; returns ready physics scene bodies for motion static|dynamic|kinematic.",
+        [&ws, service](const Json &p) {
+            Json doc = p["document"];
+            Json revisionValue;
+            if (!doc.isObject()) {
+                auto state = read(path(ws, p.getStr("name")));
+                doc = state["document"];
+                revisionValue = state["revision"];
+            }
+            auto built = modeling::build(doc, nullptr, &service->cache);
+            auto options = Json::object();
+            options.set("mode", Json::string(p.getStr("mode", "primitives")));
+            auto r = modeling::collisionShapes(*built.model, options);
+            render::float3 origin{};
+            if (p["origin"].isArray() && p["origin"].size() == 3)
+                origin = {modeling::number(p["origin"][0], 0, "origin"), modeling::number(p["origin"][1], 0, "origin"),
+                          modeling::number(p["origin"][2], 0, "origin")};
+            r.set("bodies", modeling::physicsBodies(r, p.getStr("prefix", p.getStr("name", "model")),
+                                                    p.getStr("motion", "static"), origin));
+            if (!revisionValue.isNull())
+                r.set("revision", revisionValue);
+            return r;
+        });
+    add("modeling_fracture",
+        "Split a node into 2..32 editable Voronoi pieces (seeded) and save the next revision; returns pieces and "
+        "bonds (shared face area) for FRACTURE members/bonds. Requires expectedRevision.",
+        [&ws](const Json &p) {
+            auto file = path(ws, p.getStr("name"));
+            Lock lock(file);
+            auto state = read(file);
+            revision(state, p);
+            auto result = modeling::fractureDocument(state["document"], p.getStr("node"), int(p.getInt("pieces", 8)),
+                                                     uint64_t(p.getInt("seed", 1)));
+            auto r = commit(file, state, result["document"]);
+            r.set("pieces", result["pieces"]);
+            r.set("bonds", result["bonds"]);
+            return r;
+        });
+    add("modeling_gizmo",
+        "Move, rotate or scale one document node by a drag dx,dy (fractions of the preview view, yaw/pitch as in "
+        "modeling_preview) and save the next revision; requires expectedRevision.",
+        [&ws](const Json &p) {
+            auto file = path(ws, p.getStr("name"));
+            Lock lock(file);
+            auto state = read(file);
+            revision(state, p);
+            auto doc = modeling::gizmoEdit(state["document"], p.getStr("node"), p.getStr("mode", "translate"),
+                                           modeling::number(p["dx"], 0, "dx"), modeling::number(p["dy"], 0, "dy"),
+                                           modeling::number(p["yaw"], .65f, "yaw"),
+                                           modeling::number(p["pitch"], .4f, "pitch"));
+            return commit(file, state, doc);
+        });
     add("modeling_export",
         "Export current model to models/<name>.glb with nodes, PBR, skins and clips; requires expectedRevision.",
         exportAsset);

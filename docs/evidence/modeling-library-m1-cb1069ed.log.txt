@@ -1,0 +1,31 @@
+Internal ctest changing into directory: $BUILD_ROOT
+Test project $BUILD_ROOT
+      Start 368: model_inspector
+ 1/10 Test #368: model_inspector ..................   Passed    0.06 sec
+      Start 370: model_inspector_mcp
+ 2/10 Test #370: model_inspector_mcp ..............   Passed    0.23 sec
+      Start 374: modeling_volume_fields
+ 3/10 Test #374: modeling_volume_fields ...........   Passed    9.79 sec
+      Start 375: modeling_authoring
+ 4/10 Test #375: modeling_authoring ...............   Passed    0.16 sec
+      Start 376: modeling_volume_csg
+ 5/10 Test #376: modeling_volume_csg ..............   Passed    0.27 sec
+      Start 377: modeling_forma
+ 6/10 Test #377: modeling_forma ...................   Passed    0.17 sec
+      Start 379: surface_proxy
+ 7/10 Test #379: surface_proxy ....................   Passed    0.11 sec
+      Start 406: compute_twin_catalog
+ 8/10 Test #406: compute_twin_catalog .............   Passed    0.11 sec
+      Start 698: compute_gpu_vulkan
+ 9/10 Test #698: compute_gpu_vulkan ...............   Passed  104.13 sec
+      Start 706: compute_gpu_gles
+10/10 Test #706: compute_gpu_gles .................   Passed   97.04 sec
+
+100% tests passed, 0 tests failed out of 10
+
+Label Time Summary:
+GLES      =  97.04 sec*proc (1 test)
+GPU       = 201.17 sec*proc (2 tests)
+Vulkan    = 104.13 sec*proc (1 test)
+
+Total Test time (real) = 212.11 sec

@@ -1,6 +1,6 @@
 #pragma once
 #include "StudioPanelModelTarget.h"
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 
 namespace aiverse::studio {
 class StudioModelingPreview final : public StudioPanelModelTarget {
@@ -51,15 +51,9 @@ public:
             }
         }
         setModel(std::move(built.model));
-        render::Camera camera;
-        camera.target = (low + high) * .5f;
-        const float radius = std::max(.01f, render::length(high - low) * .5f);
-        camera.distance = radius * 1.08f / std::sin(camera.fovY * .5f);
-        camera.zNear = camera.distance - radius * 1.05f;
-        camera.zFar = camera.distance + radius * 1.05f;
-        camera.minDistance = .001f;
-        camera.yaw = modeling::number(params["yaw"], .65f, "yaw");
-        camera.pitch = std::clamp(modeling::number(params["pitch"], .4f, "pitch"), -.9f, 1.4f);
+        // Same framing as modeling_pick / modeling_gizmo (libraries/modeling/Viewport.cpp).
+        const auto camera = modeling::previewCamera(low, high, modeling::number(params["yaw"], .65f, "yaw"),
+                                                    modeling::number(params["pitch"], .4f, "pitch"));
         return captureFrame(camera, [&](render::Renderer3D& renderer) {
             render::ModelDraw draw;
             draw.model = model_.get();

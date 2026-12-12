@@ -303,6 +303,39 @@ results, so it was not done.
 - Limits: r <= 4096, map side <= 32768. A line-of-sight eye must be on the map, as in the reference.
 - Planet vision (`visionSphereRef`) has no twin yet: its cube-sphere cell walk belongs to SPATIUM's `CubeSphere`.
 
+## Modeling volume fields
+
+`libraries/include/aiverselib/modeling/GpuSdfField.h` (`GpuSdfField`), twin of `sampleSdfLattice` /
+`evaluateSdf` in `libraries/include/aiverselib/modeling/SdfField.h` (catalog `modeling.sdf_field`, Tolerance: geometry
+input, not simulation state).
+
+- One thread per lattice node runs the whole field program: legacy sphere/box/cylinder/density/noise and hard booleans,
+  exact primitives, smooth booleans, shell, offset, and the primitive frames (rotation, mirror, repeat, twist, bend).
+- Operations are packed as 12 `uvec4` each (`gpuSdfPackProgram`); density texels and baked mesh distance grids share one
+  float buffer. Each thread keeps its operation values in a scratch buffer row, not in a dynamically indexed private
+  array (Adreno).
+- Noise reuses GpuNoise's `latticeSample` (bit-identical integer value noise); only the input coordinate is rounded from
+  a float product on the GPU. Nodes whose noise coordinate exceeds 32768 m report `ok = 0` (callers use the CPU).
+- Check: `|gpu - cpu| <= 2e-4 + 2e-5 |cpu|`, fixture `tests/render/compute_gpu_modeling_fixture.h` in
+  `compute_gpu_vulkan` / `compute_gpu_gles` / `compute_gpu_metal`; 16384 nodes per submission.
+
+`libraries/include/aiverselib/modeling/GpuVolumeMesh.h` (`GpuVolumeMesh`), twin of the surface extraction in
+`volumeCsgGeometry` (catalog `modeling.volume_mesh`, Tolerance). It runs the Caverns mesh pipeline below (counts and
+edge masks, CPU prefix and edge table, one thread per crossing edge, emission as edge references, `gpuCaveCompact`)
+with two modeling kernels: `quantize` turns the volume lattice into chunk samples `llround(double(v) * 1e6)` exactly
+in integers (float mantissa times 10^6, then a rounding shift), and `edgeVertices` probes the gradient on the volume's
+trilinear lattice sampler instead of the cave field. Edges with samples beyond +-2e7 um (20 lattice units, where the
+int32 crossing arithmetic would overflow) are flagged like ties, and `gpuVolumeMeshCompact` recomputes them and the
+ties with the CPU sampler. Same lattice: samples bit-identical; measured on lavapipe and llvmpipe the mesh is
+identical too (positions and normals 0 error). The check stays Tolerance because the GPU float trilinear may differ in
+the last bit on other drivers. Whole GPU volume vs CPU mesh: area within 1e-3, triangle count within 1%.
+
+`libraries/include/aiverselib/modeling/GpuMeshOps.h` (`GpuMeshOps`), twins of `MeshOps.h` (catalog
+`modeling.mesh_smooth`, `modeling.mesh_displace`, Tolerance `1e-5 + 1e-5 |p|`): one Jacobi step of Taubin smoothing per
+dispatch on the welded CSR topology (neighbours summed in the CPU order), and displacement along welded normals (noise
+octaves through GpuNoise's `latticeSample`, or a constant offset for solidify). Measured on lavapipe and llvmpipe: 0.
+Decimation (`modeling.mesh_decimate`) is exempt: meshoptimizer's simplifier, shared with AutoLOD and STRATA.
+
 ## Cave density and mesh
 
 `engine/render/TerraWeaveCavernsGpuMesh.h` (`GpuCaveMesh`), twins of `engine/world/TerraWeaveCavernsMesh.h`.

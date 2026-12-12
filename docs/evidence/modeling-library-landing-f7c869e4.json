@@ -1,0 +1,11 @@
+{
+  "sha": "f7c869e4ef99a8ba0afa2b1130167490ad5f4f0f",
+  "argv": [
+    "sh",
+    "-c",
+    "S=\"$PWD\"; cd \"$BUILD_ROOT\" && EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ctest -R \"modeling|model_inspector|surface_proxy|compute_gpu_vulkan$|compute_gpu_gles$\" --output-on-failure > /tmp/x 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$S|.|g\" /tmp/x | grep -v \"^ *[0-9]*: \" ; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-library-landing-f7c869e4.log.txt",
+  "sha256": "de7d431e87c7de6d9f4a6c774d700cd9aec19c3a3286df80c0100da073244049"
+}

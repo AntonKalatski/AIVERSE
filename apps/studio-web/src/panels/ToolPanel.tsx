@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import ModelingWorkbench from './ModelingWorkbench';
 import { ChevronDown, ChevronRight, Play, RefreshCw, Search } from 'lucide-react';
 import { invoke } from '../bridge';
 import TerrainClipmapInspector, { type TerrainClipmapState } from './TerrainClipmapInspector';
@@ -151,7 +152,7 @@ export default function ToolPanel({ panel, snapshot, commitSnapshot, openAttachm
       {shown.map(op => <OpCard key={op.name + projectPath} op={op} prefix={spec.prefix} initiallyOpen={spec.open.includes(op.name)} onDone={done}/>)}
   </>;
   return <div className="tool">
-    {hasGraph&&<div className="au-row"><StudioButton size="sm" disabled={graphMode} onClick={()=>setGraphMode(true)}>Graph</StudioButton><StudioButton size="sm" disabled={!graphMode} onClick={()=>setGraphMode(false)}>Native operations</StudioButton></div>}
+    {hasGraph&&<div className="au-row"><StudioButton size="sm" disabled={graphMode} onClick={()=>setGraphMode(true)}>Graph</StudioButton><StudioButton size="sm" disabled={!graphMode} onClick={()=>setGraphMode(false)}>{modelGraph?'Workbench':'Native operations'}</StudioButton></div>}
     {graphDomain&&<div hidden={!graphMode} style={{flex:1,minHeight:0,overflow:"auto"}}><NativeGraphPanel key={snapshot?.graphDocument?.epoch} documentEpoch={snapshot?.graphDocument?.epoch} domain={graphDomain} projectPath={projectPath}/></div>}
     {modelGraph&&<div hidden={!graphMode} style={{flex:1,minHeight:0,overflow:"auto"}}><ModelGraphPanel route={animationRoute} openAttachments={openAttachments} key={snapshot?.graphDocument?.epoch} documentEpoch={snapshot?.graphDocument?.epoch} projectPath={projectPath}/></div>}
     <div hidden={hasGraph&&graphMode} style={{flex:1,minHeight:0,overflow:"auto"}}>
@@ -162,6 +163,7 @@ export default function ToolPanel({ panel, snapshot, commitSnapshot, openAttachm
     </div>
     {error && <div className="tool__error" role="alert">{error}</div>}
     <div className="tool__scroll">
+      {panel==='modeling'&&<ModelingWorkbench key={'workbench:'+projectPath} projectPath={projectPath} onChanged={()=>done(true)}/>}
       {panel==='model_anim'&&<ImportedClipPreview key={projectPath} project={projectPath}/>}
       {panel==='models'&&<SourceModelPreview key={'source:'+projectPath} project={projectPath}/>}
       {panel==='models'&&<ImpostorPanel key={'impostor-'+projectPath} projectPath={projectPath}/>}

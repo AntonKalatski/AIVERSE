@@ -4987,12 +4987,94 @@
         },
         {
           "id": "modeling-library",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-12",
           "target": "4.1.0",
           "title": "Библиотека моделирования: от простых предметов до сложных объектов",
           "titleEn": "Modeling library: from simple props to complex objects",
-          "text": "Ядро моделирования переезжает в слой библиотек (AIVERSE::lib_modeling) и растёт по этапам M0–M8: SDF-объёмы с гладкими булевыми операциями и GPU-двойниками, операции над сеткой, процедурный граф и библиотека деталей с сокетами, UV, материалы и LOD, правка моделей на паузе через LivePatch, гизмо и граф в Studio, генерация по описанию агентом и коллизии для физики.",
-          "textEn": "The modeling core moves into the libraries layer (AIVERSE::lib_modeling) and grows in stages M0–M8: SDF volumes with smooth booleans and GPU twins, mesh operations, a procedural graph and a part library with sockets, UVs, materials and LODs, live model edits on pause through LivePatch, gizmos and a graph in Studio, agent generation from a description and collision shapes for physics."
+          "text": "Ядро моделирования переехало в слой библиотек (AIVERSE::lib_modeling): SDF-объёмы с гладкими булевыми операциями и GPU-двойниками, операции над сеткой, параметрические детали и узоры, развёртка UV, пресеты материалов и LOD, Lua-скрипты моделей и правка на паузе через LivePatch, рабочая панель в Studio с выбором грани и гизмо, модели по описанию с проверкой размеров и коллизии и заготовки разрушений для физики.",
+          "textEn": "The modeling core moved into the libraries layer (AIVERSE::lib_modeling): SDF volumes with smooth booleans and GPU twins, mesh operations, parametric parts and patterns, UV unwrap, material presets and LODs, Lua model scripts and live edits on pause through LivePatch, a Studio workbench with face picking and gizmos, models from a description with size checks, and collision shapes and pre-fractured pieces for physics."
+        },
+        {
+          "id": "modeling-curves",
+          "status": "planned",
+          "target": "4.1.0",
+          "title": "Моделирование: кривые, лофт и протяжка по сплайну",
+          "titleEn": "Modeling: curves, loft and spline sweeps",
+          "text": "Сплайны в документе модели, протяжка профиля по кривой, лофт между сечениями и тело вращения по кривой.",
+          "textEn": "Splines in the model document, profile sweeps along a curve, lofts between sections and lathes from a curve."
+        },
+        {
+          "id": "modeling-edges",
+          "status": "planned",
+          "target": "4.1.0",
+          "title": "Моделирование: фаски, скругления, симметрия и привязки",
+          "titleEn": "Modeling: bevels, fillets, symmetry and snapping",
+          "text": "Фаски и скругления выбранных рёбер, симметричное редактирование и привязки к сетке, граням и деталям.",
+          "textEn": "Bevels and fillets on selected edges, symmetric editing and snapping to a grid, faces and parts."
+        },
+        {
+          "id": "modeling-bake",
+          "status": "planned",
+          "target": "4.1.0",
+          "title": "Моделирование: запекание нормалей, AO и износа",
+          "titleEn": "Modeling: baking normals, AO and wear",
+          "text": "Запекание карт нормалей и AO с детальной модели на упрощённую, маски износа и грязи по кривизне.",
+          "textEn": "Normal and AO maps baked from a detailed model onto a simplified one, wear and dirt masks from curvature."
+        },
+        {
+          "id": "modeling-joints",
+          "status": "planned",
+          "target": "4.1.0",
+          "title": "Моделирование: подвижные части и шарниры",
+          "titleEn": "Modeling: moving parts and joints",
+          "text": "Шарниры и оси между деталями модели, их использование в анимации и физике.",
+          "textEn": "Hinges and axes between model parts, used by animation and physics."
+        },
+        {
+          "id": "modeling-generators",
+          "status": "planned",
+          "target": "4.1.0",
+          "title": "Моделирование: генераторы и варианты по seed",
+          "titleEn": "Modeling: generators and seeded variants",
+          "text": "Генераторы зданий и комнат, лестниц, заборов, растительности и камней с вариантами по seed.",
+          "textEn": "Generators for buildings and rooms, stairs, fences, plants and rocks with seeded variants."
+        },
+        {
+          "id": "modeling-sculpt",
+          "status": "planned",
+          "target": "4.1.0",
+          "title": "Моделирование: скульптинг кистями в Studio",
+          "titleEn": "Modeling: brush sculpting in Studio",
+          "text": "Кисти скульптинга по модели в Studio через InputFlow.",
+          "textEn": "Sculpting brushes on a model in Studio through InputFlow."
+        },
+        {
+          "id": "modeling-from-image",
+          "status": "planned",
+          "target": "4.1.0",
+          "title": "Моделирование: модель по картинке или скетчу",
+          "titleEn": "Modeling: models from an image or sketch",
+          "text": "Модель по фотографии, рисунку или скетчу: силуэты, пропорции и детали.",
+          "textEn": "A model from a photo, drawing or sketch: silhouettes, proportions and parts."
+        },
+        {
+          "id": "modeling-text-logos",
+          "status": "planned",
+          "target": "4.1.0",
+          "title": "Моделирование: объёмный текст и логотипы",
+          "titleEn": "Modeling: 3D text and logos",
+          "text": "Объёмный текст из шрифта и логотипы из SVG.",
+          "textEn": "3D text from a font and logos from SVG."
+        },
+        {
+          "id": "modeling-packages",
+          "status": "planned",
+          "target": "4.1.0",
+          "title": "Моделирование: экспорт наборами в AIVERSE-PACKAGES",
+          "titleEn": "Modeling: exporting sets to AIVERSE-PACKAGES",
+          "text": "Экспорт моделей наборами в пакеты AIVERSE-PACKAGES.",
+          "textEn": "Exporting models as sets into AIVERSE-PACKAGES packages."
         }
       ],
       "enablesEn": [

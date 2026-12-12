@@ -1,5 +1,5 @@
 #include "engine/character/vivid/HumanFaceShape.h"
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include <iostream>
 using namespace aiverse;
 void check(bool v,const char* why){if(!v)throw std::runtime_error(why);}

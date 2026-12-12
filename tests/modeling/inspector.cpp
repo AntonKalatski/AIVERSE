@@ -1,4 +1,4 @@
-#include "tools/modeling/Inspector.h"
+#include <aiverselib/modeling/Inspector.h>
 #include "tests/AlwaysCheck.h"
 #include <cmath>
 #include <iostream>

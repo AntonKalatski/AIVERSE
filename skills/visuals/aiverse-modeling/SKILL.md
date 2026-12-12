@@ -8,12 +8,15 @@ description: Author AIVERSE models and animations without external DCC tools - m
 Use when a game needs simple models or motions made inside the engine. Importing existing assets is
 `skills/visuals/aiverse-assets-import`; materials and look `skills/visuals/aiverse-look`.
 
-Authority: `docs/modeling.md`. Host-only library: `tools/modeling`. Game builds consume ordinary GLB models and
+Authority: `docs/modeling.md`. Library: `AIVERSE::lib_modeling` (`libraries/modeling`, header `<aiverselib/modeling/Modeling.h>`). Game builds consume ordinary GLB models and
 `view.animationGraph`; authoring data never becomes simulation state.
 
 1. Documents: `modeling_create`, `modeling_list`, `modeling_get`, `modeling_edit`, `modeling_duplicate`,
    `modeling_apply`, `modeling_build`, `modeling_lod`, `modeling_export`; node graphs `modeling_graph_import`,
-   `modeling_graph_set`, `modeling_graph_publish`; catalog `modeling_catalog`.
+   `modeling_graph_set`, `modeling_graph_publish`; catalog `modeling_catalog`; Lua `modeling_script`; live on a paused
+   game `modeling_live_packet` -> `livepatch_propose`; viewport `modeling_pick` (face under x,y of the preview, with
+   a ready `extrude` selection) and `modeling_gizmo` (move/rotate/scale a node by a drag); checks `modeling_describe`;
+   physics `modeling_collision` (Box3D bodies) and `modeling_fracture` (Voronoi pieces + bonds for FRACTURE).
 2. Rigs and motion: `rig_edit`, `rig_auto_weights`, `animation_generate`, `animation_edit`, `animation_sample`,
    `animation_bake`; graphs `animation_graph_set` / `animation_graph_validate`.
 3. Standalone: `aiverse_modeling <project-dir> [engine-dir]` reads JSON lines.
@@ -25,6 +28,19 @@ unrestricted rotations.
 Workflow recipe over existing tools and MCP operations; no runtime library.
 
 For editable solid models, start with `examples/modeling/volume-csg.json`. In Studio use **Add volume CSG part**, Geometry dependencies and **Volume CSG**. Wire earlier fields into Boolean or noise inputs. For a density source, call `modeling_volume_texture_import` with a project-relative SPVT path and frame. Merge its returned texels into an existing densityTexture field. Save the source with `modeling_edit` and pass its returned revision to `modeling_export`. See the field and sampling limits in `docs/modeling.md`.
+
+Volume fields (4.1.0): prefer exact primitives (`roundedBox`, `capsule`, `torus`, `cone`, `plane`) and smooth booleans
+(`smoothUnion`/`smoothSubtract`/`smoothIntersect` with blend radius `k`) for organic joins; `shell` hollows, `offset`
+inflates, `mesh` turns any closed geometry into a field. Per-primitive frames: `rotation`, `mirror`, `repeat`, `twist`,
+`bend`. Resolution goes to 512 (sparse bricks); keep non-exact fields (ellipsoid, mesh, repeat, twist, bend) moderate.
+Mesh modifiers after any geometry: `weld`, `smooth` (Taubin, keeps size), `displace` (noise along normals), `solidify`
+(thickness for open sheets), `decimate` (ratio), `remesh` (even closed surface). Limits and parameters: `docs/modeling.md`.
+For repeated or assembled objects use parts: `modeling_catalog` lists built-in parts (panel, pipe, bolt, wheel, column,
+stairs); add your own under `parts` and place nodes with `instance` (`part`, `parameters` that may bind document
+parameters, `material`, `pattern` linear/radial). Reuse meshes with geometry `ref`, fold many boolean operands with
+`operands`, and shape faces with `extrude` + `select` (normal cone or box; scale < 1 with distance 0 insets).
+Finish surfaces with `unwrap` (seam-aware UV atlas), material `preset`s (listed by `modeling_catalog`), part material
+slots via instance `materials`, and a document `lod` chain (`levels` with decreasing `maxPixels`).
 ## Capture an imported model
 
 Run `aiverse_modelview --headless-capture cpu model.obj preview.png` to render a 512 × 512 bind-pose thumbnail with base color, vertex colors and the base texture. Windows builds also accept `d3d9`, `d3d11` and `d3d11-warp`. The command writes the PNG at the supplied path. See `docs/cpu-renderer.md` and `docs/direct3d.md` for backend limits.
@@ -96,3 +112,11 @@ In Modeling → Graph choose Motion Lab. Call anatomy_atlas_preview with motion:
 ## Hospital Lab (optional Medical SDK 1.5)
 
 Use Modeling → Graph → Hospital Lab or anatomy_atlas_preview with hospital:{}. Reuse the returned document with action route, flow, compare (repeats) or capture (tick). The first three return projections of stable room IDs and synthetic arrival journals. Capture returns files as Base64 and metadata with COCO annotations. Check the source tick, viewProjectionRowMajor, ID image and depth before using joint visibility. Use synthetic examples only. Planning widths, scheduled transit, sampled tracks and VIVID reference figures are illustrative. See https://github.com/chromealex/AIVERSE-SDK-Medical/blob/main/docs/medical-hospital.md.
+For many similar nodes write a Lua script with `modeling_script` (`node`, `material`, `part`, `instance`, `parameter`,
+`set`, loops and math; sandboxed). To show a change on a paused game, call `modeling_live_packet {name, target:
+"model:TYPE"}` (optionally with `parameters`) and pass its `kind`, `target`, `payload_base64` to `livepatch_propose`;
+save the accepted values with `modeling_edit`.
+In Studio the Modeling panel's Workbench does the same by hand (preview picking and gizmos through InputFlow,
+extrude face, parameters, parts, Lua).
+To make a model from a text description follow `references/text-to-model.md` (plan sizes, Lua script,
+`modeling_describe` + previews, fix loop) and start from the closest script in `examples/modeling/scripts/`.

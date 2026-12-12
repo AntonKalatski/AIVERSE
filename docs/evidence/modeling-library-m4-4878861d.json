@@ -1,0 +1,11 @@
+{
+  "sha": "4878861d3318d760a04ffe912771197376eb6506",
+  "argv": [
+    "sh",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"modeling|model_inspector|surface_proxy|compute_twin_catalog\" --output-on-failure > /tmp/m4ev.txt 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/m4ev.txt; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-library-m4-4878861d.log.txt",
+  "sha256": "3ee08e6b37e32ab3c5a8c07c8101203999a7758634f9b005034b916a439c8744"
+}

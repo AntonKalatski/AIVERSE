@@ -10,7 +10,7 @@
 #include "libraries/include/aiverselib/animation/GenericRetarget.h"
 #include "libraries/include/aiverselib/animation/HumanoidProfile.h"
 #include "libraries/include/aiverselib/animation/HumanoidRetarget.h"
-#include "tools/modeling/Modeling.h"
+#include <aiverselib/modeling/Modeling.h>
 #include <filesystem>
 #include <fstream>
 #include <mutex>

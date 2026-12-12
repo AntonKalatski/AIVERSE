@@ -1,0 +1,10 @@
+/* Layout only: colours, type and controls come from the Studio UI tokens. */
+.modeling-workbench{display:flex;flex-direction:column;gap:var(--au-space-3);padding:var(--au-space-3);min-width:0}
+.modeling-workbench__preview{position:relative;width:100%;max-width:512px;aspect-ratio:1;border-radius:var(--au-radius-md);
+  background:var(--au-canvas);display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:none;outline-offset:2px}
+.modeling-workbench__preview img{width:100%;height:100%;object-fit:contain;user-select:none;pointer-events:none}
+.modeling-workbench__preview[aria-busy="true"]{opacity:.8}
+.modeling-workbench__hint,.modeling-workbench__revision{color:var(--au-text-muted);font-size:var(--au-font-sm);margin:0}
+.modeling-workbench__parts{display:flex;flex-wrap:wrap;gap:var(--au-space-2)}
+.modeling-workbench__log{margin:0;max-height:120px;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:var(--au-font-sm)}
+.modeling-workbench textarea{width:100%;font-family:ui-monospace,Menlo,monospace}
