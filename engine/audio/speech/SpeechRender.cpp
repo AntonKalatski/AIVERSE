@@ -1,5 +1,8 @@
 // VOCE back end: voices, phoneme acoustics, control track (formant envelope sampled on the harmonics, band-pass
 // noise kernels, F0 contour) and the closed-form per-sample renderer that the GPU twin mirrors. See Speech.h.
+// GPU twin of renderSample: GpuSpeechRender.h (catalog audio.speech_render, Tolerance).
+// GPU-TWIN: exempt — controls(): one sequential pass per 2.9 ms frame (phase accumulation, ~350 frames per second of
+// speech, well under a millisecond per line); catalog audio.speech_controls, reason in docs/compute-gpu.md.
 #include "Speech.h"
 
 #include <algorithm>

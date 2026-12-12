@@ -8,7 +8,12 @@
     "engine/audio/speech/SpeechRender.cpp",
     "tests/speech/speech_test.cpp",
     "CMakeLists.txt",
-    "docs/agents/feature-policy.json"
+    "docs/agents/feature-policy.json",
+    "engine/audio/speech/GpuSpeechRender.h",
+    "tests/render/compute_gpu_speech_fixture.h",
+    "tests/render/compute_gpu_fixture.h",
+    "engine/compute/ComputeTwinCatalog.h",
+    "docs/compute-gpu.md"
   ],
   "traits": {
     "editable": true,
@@ -26,9 +31,10 @@
     },
     "architecture": {
       "status": "not_run",
-      "note": "Presentation-only engine/audio/speech, no libraries/ includes, viseme order shared with vivid::Viseme; GPU twin audio.speech_render pending (S2).",
+      "note": "Presentation-only engine/audio/speech, no libraries/ includes, viseme order shared with vivid::Viseme. GPU twin audio.speech_render (Tolerance 2e-3 / 70 dB; lavapipe 5.3e-6 / 129 dB); text front end and control track exempt with reasons.",
       "evidence": [
-        "engine/audio/speech/Speech.h"
+        "engine/audio/speech/GpuSpeechRender.h",
+        "engine/compute/ComputeTwinCatalog.h"
       ]
     },
     "native_api": {
@@ -68,8 +74,10 @@
     },
     "performance": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "CPU: 9 listening lines (~30 s of speech) synthesize in 0.7 s on one x86 core; GPU twin parity on lavapipe. Device timings pending (twin bench).",
+      "evidence": [
+        "docs/compute-gpu.md"
+      ]
     },
     "platforms": {
       "status": "not_run",
@@ -103,7 +111,8 @@
       "status": "not_run",
       "note": "Stage handoffs per stage; S1 done.",
       "evidence": [
-        "docs/agent-handoffs/speech-synthesis-s1-2026-12-12.md"
+        "docs/agent-handoffs/speech-synthesis-s1-2026-12-12.md",
+        "docs/agent-handoffs/speech-synthesis-s2-2026-12-12.md"
       ]
     },
     "documentation": {
@@ -124,6 +133,7 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/speech-synthesis-s1-tests.json"
+    "docs/evidence/speech-synthesis-s1-tests.json",
+    "docs/evidence/speech-synthesis-s2-gpu-vulkan.json"
   ]
 }

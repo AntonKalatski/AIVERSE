@@ -1,5 +1,7 @@
 // VOCE text front end: UTF-8 tokens, numbers as words, Russian and English letter-to-phoneme rules with stress,
 // then prosody (durations, intonation, pauses) for plan(). See Speech.h.
+// GPU-TWIN: exempt — text front end: sequential, branchy rules over a few hundred characters per line (control path,
+// microseconds per line); catalog audio.speech_text, reason in docs/compute-gpu.md (Speech synthesis).
 #include "Speech.h"
 
 #include <algorithm>

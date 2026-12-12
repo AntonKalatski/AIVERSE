@@ -443,3 +443,13 @@ word of four samples; frames larger than one dispatch are sliced. Measured on la
 spaces, odd sizes with padded strides and a 2688x1600 frame (tests/render/compute_gpu_video_fixture.h). The container,
 the media clock and the built-in Motion-JPEG/PCM codec are exempt (`video.container`, `video.media_clock`,
 `video.builtin_codec`): control and I/O, and the platform hardware codecs do the production compression.
+
+## Speech synthesis
+
+`engine/audio/speech/GpuSpeechRender.h` (`GpuSpeechRender`), twin of `renderSample` in `engine/audio/speech/Speech.h`
+(VOCE, catalog `audio.speech_render`, Tolerance: max abs error 2e-3 and PSNR >= 70 dB per line). One invocation per
+output sample reads the control track (per-frame phase and linear F0, harmonic amplitudes, noise kernels); the noise
+hash is integer and identical, the harmonic phase is computed in cycles and wrapped per harmonic. Measured on lavapipe
+over seven presets: max error 5.3e-6, min PSNR 129 dB. The text front end (`audio.speech_text`) and the control track
+build (`audio.speech_controls`, one sequential pass per 2.9 ms frame) are exempt: control path, well under a millisecond
+per line. Fixture: `tests/render/compute_gpu_speech_fixture.h`.

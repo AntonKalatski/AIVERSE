@@ -7,8 +7,7 @@
 //
 // Columns of AIVERSE_COMPUTE_TWINS(X): X(id, area, cpu, gpu, check)
 //   id     stable dotted id, `<area>.<algorithm>`; used in profiles, saved policies and MCP. Never rename.
-//   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation, modeling, world, xr).
-//   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation, modeling, video).
+//   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation, modeling, world, video, xr, audio).
 //   cpu    repository-relative header of the CPU reference.
 //   gpu    repository-relative header of the GPU twin; "" when exempt.
 //   check  how the twin is verified against the CPU:
@@ -131,7 +130,10 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("xr.simulator", "xr", "engine/platform/XrSimulator.h", "", Exempt) \
     X("xr.openxr_bindings", "xr", "engine/xr/OpenXrBindings.h", "", Exempt) \
     X("xr.openxr_input", "xr", "engine/xr/OpenXrInput.h", "", Exempt) \
-    X("xr.rig", "xr", "engine/xr/XrRig.h", "", Exempt)
+    X("xr.rig", "xr", "engine/xr/XrRig.h", "", Exempt) \
+    X("audio.speech_render", "audio", "engine/audio/speech/Speech.h", "engine/audio/speech/GpuSpeechRender.h", Tolerance) \
+    X("audio.speech_text", "audio", "engine/audio/speech/SpeechText.cpp", "", Exempt) \
+    X("audio.speech_controls", "audio", "engine/audio/speech/SpeechRender.cpp", "", Exempt)
 
 struct TwinInfo {
     std::string_view id, area, cpu, gpu;
