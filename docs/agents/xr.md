@@ -158,3 +158,9 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   Fixed and float modes, Clang. NOT RUN: an Emscripten build, a real browser XR session, a headset or phone.
 - Next: X9b web host (session buttons for immersive-vr/ar, requestAnimationFrame loop, heap buffer, XRAnchor
   creation, WebGL layer), verified by the web build in CI.
+
+### X10a — skill aiverse-xr (2026-12-12)
+- `skills/ui/aiverse-xr/SKILL.md`: VR and phone AR recipes over the landed pieces (InputFlow XR, rig, grab,
+  teleport, world UI, AR session, WebXR), with do-nots; registered in `tools/skills/catalog.py` and regenerated
+  `skills/catalog.json` (`catalog.py check` passes; search "vr headset teleport" ranks it first).
+- Next: X10b MCP ops and Studio panels (rig/grabbable/teleporter/panel inspectors, AR recording playback).
