@@ -7,7 +7,7 @@
 //
 // Columns of AIVERSE_COMPUTE_TWINS(X): X(id, area, cpu, gpu, check)
 //   id     stable dotted id, `<area>.<algorithm>`; used in profiles, saved policies and MCP. Never rename.
-//   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation, modeling, world, video, xr, audio).
+//   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation, modeling, world, video, xr, audio, collab).
 //   cpu    repository-relative header of the CPU reference.
 //   gpu    repository-relative header of the GPU twin; "" when exempt.
 //   check  how the twin is verified against the CPU:
@@ -92,6 +92,9 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("video.yuv_to_rgb", "video", "engine/video/VideoColor.h", "engine/video/GpuVideoColor.h", BitExact) \
     X("video.rgb_to_nv12", "video", "engine/video/VideoColor.h", "engine/video/GpuVideoColor.h", BitExact) \
     X("video.container", "video", "engine/video/Mp4.h", "", Exempt) \
+    X("collab.document", "collab", "engine/collab/Document.h", "", Exempt) \
+    X("collab.session", "collab", "engine/collab/Session.h", "", Exempt) \
+    X("collab.link", "collab", "engine/collab/Link.h", "", Exempt) \
     X("video.builtin_codec", "video", "engine/video/VideoCodec.h", "", Exempt) \
     X("video.media_clock", "video", "engine/video/VideoClock.h", "", Exempt) \
     X("animation.landmark_json", "animation", "engine/animation/capture/LandmarkJson.h", "", Exempt) \

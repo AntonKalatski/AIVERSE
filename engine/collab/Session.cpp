@@ -1,4 +1,3 @@
-// GPU-TWIN: exempt — control and I/O (operation log and merge of authored documents), no bulk numeric work.
 #include "engine/collab/Session.h"
 #include <algorithm>
 #include <cstdio>

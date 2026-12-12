@@ -11,6 +11,7 @@
     "engine/collab/Link.h",
     "engine/collab/Session.cpp",
     "engine/collab/Session.h",
+    "engine/compute/ComputeTwinCatalog.h",
     "tests/collab/collab_link_tests.cpp",
     "tests/collab/collab_tests.cpp"
   ],

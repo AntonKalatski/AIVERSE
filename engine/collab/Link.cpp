@@ -1,4 +1,3 @@
-// GPU-TWIN: exempt — control and I/O (network transport), no bulk numeric work.
 #include "engine/collab/Link.h"
 #include <algorithm>
 #include "engine/net/WebSocket.h"
