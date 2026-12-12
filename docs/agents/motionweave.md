@@ -623,14 +623,29 @@ lifting; C5 face (52 channels in vivid::Channel order → VIVID FaceController T
 twin catalog/profiler; C7 `PoseEstimator` backends; C8 `mocap_*` ops/MCP + Motion Director reference clip; C9 Studio
 panel (video overlay, confidence, contacts, webcam live); C10 docs, skill, examples, captures, devlog, web demo.
 
-| Step | GPU twin | Tolerance |
+GPU twins live in `engine/animation/capture/GpuCapture.h` (one body per kernel, Vulkan / GLES 3.1 / Metal), checked by
+`tests/render/video_mocap_gpu_fixture.h` (CTest `video_mocap_gpu_vulkan` / `_gles` / `_metal`, label ANIMATION).
+Measured on Vulkan lavapipe (stage C6): LOESS 1.1e-5 m on a 162k-frame clip (4.4e-3 px on an image track), bones
+7e-7 m, lift scale exact, body solve 3.6e-5°, fingers 4.4e-5°, hips exact, face channels exact, face smoothing 1.2e-7,
+foot lock 1.3e-6 m.
+
+| Step (catalog id) | GPU twin | Stated tolerance |
 |---|---|---|
-| Cleanup + One Euro | per joint/track, sequential in time | ≤ 1e-5 m |
-| 2D→3D lifting | per frame | ≤ 1e-4 m |
-| Rotation solver | per frame | ≤ 1e-4 rad |
-| Contacts + foot lock | per frame, hysteresis second pass | equal flags, ≤ 1e-4 m |
-| Face mapping | per frame | ≤ 1e-5 |
+| Offline LOESS smoothing (`animation.capture_loess`) | frame × joint; fit in tau / h so float matches the CPU's double | ≤ 1e-4 m / 2e-2 px |
+| Bone-length normalisation (`animation.capture_bone_normalize`) | per frame | ≤ 1e-4 m |
+| Lifting frame scale (`animation.capture_lift_scale`) | per frame | relative ≤ 1e-5 |
+| Rotation solver (`animation.capture_pose_solve`) | per frame: roles, limbs, FK, hips translation | ≤ 0.01°, ≤ 1e-4 m |
+| Fingers (`animation.capture_fingers`) | per frame × hand, after the body solve | ≤ 0.01° |
+| Face channels from 68 points (`animation.capture_face_channels`) | per frame | ≤ 1e-4 |
+| Face smoothing (`animation.capture_face_smooth`) | per frame × 4 channels | ≤ 1e-4 |
+| Foot lock + knee IK (`animation.capture_foot_lock`) | per frame × foot (targets from the CPU) | ≤ 1e-4 m |
+| Live One Euro, outlier medians, gap runs (`animation.capture_one_euro`) | `GPU-TWIN: exempt` — per-joint recurrence over time / selection | — |
+| Lifting near/far search, limb calibration (`animation.capture_lift_search`) | `GPU-TWIN: exempt` — each frame depends on the previous one, discrete choice; percentiles | — |
+| Ground fit, contact hysteresis, root integration, lock targets (`animation.capture_contacts`) | `GPU-TWIN: exempt` — sequential in time, one point per frame | — |
 | JSON import (LandmarkJson.h, FaceJson.h), sidecar protocol, ops | `GPU-TWIN: exempt — I/O and control` (rows in ComputeTwinCatalog.h) | — |
-| Fingers (swing per bone) | per hand | ≤ 1e-4 rad |
+
+Rig and hand bind data are packed once per solve on the CPU (`gpuPackRig`, `gpuPackFingerRig`); rigs above 256 bones
+use the CPU path. Rotations are compared with the angle of `a * conj(b)` in double (a float `acos(dot)` bottoms out at
+0.04°). Container note: GLES needs EGL/GLESv2 (not in the cloud container), Metal needs the Mac gate.
 
 Plan document: https://claude.ai/artifact/7fuLCHDLoB74RPpXHTWDzq

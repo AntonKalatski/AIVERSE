@@ -13,7 +13,7 @@
 // HumanoidProfile names ("Hips", "LeftUpperArm", ...); the engine does not include libraries/, hosts plug role
 // suggestion in through `suggestRoles` (as director::MotionRequest does).
 //
-// Per frame the solve is independent (frame-parallel), which is the layout of the GPU twin (stage C6, tolerance).
+// Per frame the solve is independent (frame-parallel), GPU twin: GpuCapture.h poseSolve (tolerance).
 #include "CaptureSkeleton.h"
 #include "../director/ClipBake.h"
 #include "../../render/Animation.h"

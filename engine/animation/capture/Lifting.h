@@ -17,7 +17,10 @@
 // lengths, 8-12 cm with template lengths and 1.5 px noise. 3D estimators (RTMW3D, MediaPipe world) stay the
 // preferred input; lifting is the fallback for 2D-only formats.
 // Output: a World track in camera space (X right, Y up, Z toward the camera; the subject is at negative Z).
-// Per frame the lift is independent apart from the continuity term (sequential), the layout of the GPU twin (C6).
+// GPU twin: frameScale (GpuCapture.h, tolerance).
+// GPU-TWIN: exempt — liftFrame near/far search: each frame depends on the previous one (continuity) and the result is
+// a discrete choice per group (at most 8 candidates, 11 groups per frame); calibrateLimbLengths and the scale median are
+// percentile selections (catalog animation.capture_lift_search).
 #include "CaptureSkeleton.h"
 #include <algorithm>
 #include <array>

@@ -10,7 +10,9 @@
 //                  and the knee is re-solved with a two-bone IK that keeps thigh and shin lengths; nothing goes
 //                  below the ground.
 // Every step but the contact hysteresis is per frame (the hysteresis is a second, sequential pass per foot), which is
-// the layout of the GPU twin (stage C6, tolerance). Presentation data only.
+// the layout of the GPU twin (GpuCapture.h footLock, tolerance). Presentation data only.
+// GPU-TWIN: exempt — fitGround / detectContacts / reconstructRoot / footLockTargets: one robust fit over one point
+// per frame, hysteresis runs and root integration are sequential in time and tiny (catalog animation.capture_contacts).
 #include "TrackCleanup.h"
 #include <algorithm>
 #include <cmath>
@@ -269,55 +271,67 @@ inline void captureTwoBoneIK(float3 hip, float3& knee, float3& ankle, float3 tar
     ankle = hip + dir * d;
 }
 
-// Pins planted feet (eased) and keeps every foot point above the ground. Track must be ground-aligned.
-inline void lockFeet(CaptureTrack& t, const FootContacts& c, const ContactSettings& cs = {}) {
+// Per-frame lock target and weight of one foot: the mean ankle position of each contact, eased in before and out
+// after it (smoothstep over blendSeconds). Sequential over contact runs; the per-frame lock below is the GPU twin.
+inline void footLockTargets(const CaptureTrack& t, const FootContacts& c, int s, const ContactSettings& cs,
+                            std::vector<float3>& target, std::vector<float>& w) {
     using namespace foot_detail;
     const size_t n = t.frames.size();
-    for (int s = 0; s < 2; ++s) {
-        const FootJoints& F = kFeet[s];
-        const auto& on = c.side(s);
-        // Per frame target and weight.
-        std::vector<float3> target(n);
-        std::vector<float> w(n, 0.f);
-        size_t i = 0;
-        while (i < n) {
-            if (!on[i]) { ++i; continue; }
-            size_t e = i; while (e < n && on[e]) ++e;
-            float3 mean{};
-            for (size_t k = i; k < e; ++k) mean += footPoint(t.frames[k], s);
-            mean = mean * (1.f / float(e - i));
-            const float tStart = t.frames[i].time, tEnd = t.frames[e - 1].time;
-            // ease in before / out after the contact
-            for (size_t k = 0; k < n; ++k) {
-                const float tk = t.frames[k].time;
-                float wk = 0;
-                if (k >= i && k < e) wk = 1;
-                else if (tk < tStart && tStart - tk < cs.blendSeconds) wk = 1 - (tStart - tk) / cs.blendSeconds;
-                else if (tk > tEnd && tk - tEnd < cs.blendSeconds) wk = 1 - (tk - tEnd) / cs.blendSeconds;
-                wk = wk * wk * (3 - 2 * wk);
-                if (wk > w[k]) { w[k] = wk; target[k] = mean; }
-            }
-            i = e;
-        }
+    const auto& on = c.side(s);
+    target.assign(n, float3{});
+    w.assign(n, 0.f);
+    size_t i = 0;
+    while (i < n) {
+        if (!on[i]) { ++i; continue; }
+        size_t e = i; while (e < n && on[e]) ++e;
+        float3 mean{};
+        for (size_t k = i; k < e; ++k) mean += footPoint(t.frames[k], s);
+        mean = mean * (1.f / float(e - i));
+        const float tStart = t.frames[i].time, tEnd = t.frames[e - 1].time;
+        // ease in before / out after the contact
         for (size_t k = 0; k < n; ++k) {
-            CaptureFrame& f = t.frames[k];
-            if (!has(f, F.hip, cs.minConfidence) || !has(f, F.knee, cs.minConfidence) || !has(f, F.ankle, cs.minConfidence)) continue;
-            const float3 ankle0 = f.position[size_t(F.ankle)];
-            float3 goal = ankle0;
-            if (w[k] > 0) goal = ankle0 + (target[k] - ankle0) * w[k];
-            // keep the foot above ground
-            if (auto low = footLow(f, s, {0, 1, 0}, cs)) {
-                const float lowAfter = *low + (goal.y - ankle0.y);
-                if (lowAfter < 0) goal.y -= lowAfter;
-            }
-            if (render::length(goal - ankle0) < 1e-7f) continue;
-            float3 knee = f.position[size_t(F.knee)], ankle = ankle0;
-            captureTwoBoneIK(f.position[size_t(F.hip)], knee, ankle, goal);
-            const float3 shift = ankle - ankle0;
-            f.position[size_t(F.knee)] = knee;
-            f.position[size_t(F.ankle)] = ankle;
-            for (J j : {F.heel, F.toe}) if (has(f, j, cs.minConfidence)) f.position[size_t(j)] += shift;
+            const float tk = t.frames[k].time;
+            float wk = 0;
+            if (k >= i && k < e) wk = 1;
+            else if (tk < tStart && tStart - tk < cs.blendSeconds) wk = 1 - (tStart - tk) / cs.blendSeconds;
+            else if (tk > tEnd && tk - tEnd < cs.blendSeconds) wk = 1 - (tk - tEnd) / cs.blendSeconds;
+            wk = wk * wk * (3 - 2 * wk);
+            if (wk > w[k]) { w[k] = wk; target[k] = mean; }
         }
+        i = e;
+    }
+}
+
+// Locks one foot of one frame: pulls the ankle toward `target` by `w`, keeps the foot above the ground and re-solves
+// the knee (two-bone IK); heel and toe follow the ankle. Per frame and foot independent (GPU twin kernel).
+inline void lockFootFrame(CaptureFrame& f, int s, float3 target, float w, const ContactSettings& cs) {
+    using namespace foot_detail;
+    const FootJoints& F = kFeet[s];
+    if (!has(f, F.hip, cs.minConfidence) || !has(f, F.knee, cs.minConfidence) || !has(f, F.ankle, cs.minConfidence)) return;
+    const float3 ankle0 = f.position[size_t(F.ankle)];
+    float3 goal = ankle0;
+    if (w > 0) goal = ankle0 + (target - ankle0) * w;
+    // keep the foot above ground
+    if (auto low = footLow(f, s, {0, 1, 0}, cs)) {
+        const float lowAfter = *low + (goal.y - ankle0.y);
+        if (lowAfter < 0) goal.y -= lowAfter;
+    }
+    if (render::length(goal - ankle0) < 1e-7f) return;
+    float3 knee = f.position[size_t(F.knee)], ankle = ankle0;
+    captureTwoBoneIK(f.position[size_t(F.hip)], knee, ankle, goal);
+    const float3 shift = ankle - ankle0;
+    f.position[size_t(F.knee)] = knee;
+    f.position[size_t(F.ankle)] = ankle;
+    for (J j : {F.heel, F.toe}) if (has(f, j, cs.minConfidence)) f.position[size_t(j)] += shift;
+}
+
+// Pins planted feet (eased) and keeps every foot point above the ground. Track must be ground-aligned.
+inline void lockFeet(CaptureTrack& t, const FootContacts& c, const ContactSettings& cs = {}) {
+    std::vector<float3> target;
+    std::vector<float> w;
+    for (int s = 0; s < 2; ++s) {
+        footLockTargets(t, c, s, cs, target, w);
+        for (size_t k = 0; k < t.frames.size(); ++k) lockFootFrame(t.frames[k], s, target[k], w[k], cs);
     }
 }
 

@@ -7,7 +7,7 @@
 // hand's frame. Each finger bone is swung onto its captured segment direction (fingers are hinges; twist is kept from
 // the bind pose). A distal bone without a child node follows its captured tip direction with its parent's bind axis.
 // Finger chains come from the host or from suggestFingerChains (names: thumb/index/middle/ring/pinky|little, or the
-// hand's child chains in node order). Per hand and frame the solve is independent: GPU twin in stage C6.
+// hand's child chains in node order). Per hand and frame the solve is independent: GPU twin GpuCapture.h (fingers kernel, tolerance).
 #include "PoseSolver.h"
 #include <cctype>
 

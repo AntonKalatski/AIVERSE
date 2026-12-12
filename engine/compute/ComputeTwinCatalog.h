@@ -102,6 +102,17 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("video.media_clock", "video", "engine/video/VideoClock.h", "", Exempt) \
     X("animation.landmark_json", "animation", "engine/animation/capture/LandmarkJson.h", "", Exempt) \
     X("animation.face_json", "animation", "engine/animation/capture/FaceJson.h", "", Exempt) \
+    X("animation.capture_loess", "animation", "engine/animation/capture/TrackCleanup.h", "engine/animation/capture/GpuCapture.h", Tolerance) \
+    X("animation.capture_bone_normalize", "animation", "engine/animation/capture/TrackCleanup.h", "engine/animation/capture/GpuCapture.h", Tolerance) \
+    X("animation.capture_lift_scale", "animation", "engine/animation/capture/Lifting.h", "engine/animation/capture/GpuCapture.h", Tolerance) \
+    X("animation.capture_pose_solve", "animation", "engine/animation/capture/PoseSolver.h", "engine/animation/capture/GpuCapture.h", Tolerance) \
+    X("animation.capture_fingers", "animation", "engine/animation/capture/FingerSolver.h", "engine/animation/capture/GpuCapture.h", Tolerance) \
+    X("animation.capture_face_channels", "animation", "engine/animation/capture/FaceCapture.h", "engine/animation/capture/GpuCapture.h", Tolerance) \
+    X("animation.capture_face_smooth", "animation", "engine/animation/capture/FaceCapture.h", "engine/animation/capture/GpuCapture.h", Tolerance) \
+    X("animation.capture_foot_lock", "animation", "engine/animation/capture/FootContacts.h", "engine/animation/capture/GpuCapture.h", Tolerance) \
+    X("animation.capture_one_euro", "animation", "engine/animation/capture/TrackCleanup.h", "", Exempt) \
+    X("animation.capture_lift_search", "animation", "engine/animation/capture/Lifting.h", "", Exempt) \
+    X("animation.capture_contacts", "animation", "engine/animation/capture/FootContacts.h", "", Exempt) \
     X("vision.flat_line_of_sight", "vision", "engine/game/VisionLos.h", "engine/game/GpuVision.h", BitExact) \
     X("caverns.density", "caverns", "engine/world/TerraWeaveCavernsMesh.h", "engine/render/TerraWeaveCavernsGpuMesh.h", BitExact) \
     X("caverns.mesh", "caverns", "engine/world/TerraWeaveCavernsMesh.h", "engine/render/TerraWeaveCavernsGpuMesh.h", BitExact) \

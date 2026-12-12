@@ -11,7 +11,8 @@
 // Output: channel order and names equal vivid::Channel (engine/character/vivid/Face.h), so a frame feeds the VIVID
 // FaceController Tracking layer as is; speech from LipSync goes on its Speech layer, which overrides the mouth
 // channels it sets (no second mixer here). faceParameters() gives the names for FacialControlRig parameters.
-// Per frame and channel the work is independent (smoothing is per channel over time): GPU twin in stage C6.
+// Per frame and channel the work is independent (smoothing is per channel over time): GPU twin GpuCapture.h
+// (faceChannels, faceSmooth; tolerance). calibrateFace is a percentile over the clip (CPU, selection).
 #include "../../render/Math3D.h"
 #include <algorithm>
 #include <array>

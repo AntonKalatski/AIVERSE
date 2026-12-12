@@ -5,7 +5,9 @@
 // filter (low lag at speed, strong smoothing at rest).
 //
 // Each step is written as a per-joint kernel over the frame sequence (joints and tracks are independent, time is
-// sequential), which is the layout of the GPU twin (stage C6, compared by tolerance: presentation data, float).
+// sequential). GPU twins in GpuCapture.h (loess, boneNormalize; tolerance: presentation data, float).
+// GPU-TWIN: exempt — live One Euro (a per-joint recurrence over time, 26 joints per frame), outlier medians and gap
+// runs are sequential / selection work (catalog animation.capture_one_euro).
 #include "CaptureSkeleton.h"
 #include <algorithm>
 #include <cmath>
