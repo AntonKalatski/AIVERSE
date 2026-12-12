@@ -101,8 +101,8 @@
         {
           "title": "Известные проблемы",
           "titleEn": "Known issues",
-          "text": "На телефонах с GPU Adreno пещеры (SDF bake и меш) считаются на CPU: GPU-путь там пока медленный и отключён fallback'ом. На остальных GPU пещеры считаются на GPU как обычно. Исправление выйдет в 4.1.",
-          "textEn": "On phones with Adreno GPUs, caves (SDF bake and mesh) run on the CPU: the GPU path is still slow there and a fallback turns it off. Other GPUs run caves on the GPU as before. The fix ships in 4.1."
+          "text": "На телефонах с GPU Adreno меш пещер строится на CPU: GPU-путь там пока медленный и отключён fallback'ом. SDF bake на Adreno идёт на GPU по частям. На остальных GPU пещеры целиком считаются на GPU. Исправление выйдет в 4.1.",
+          "textEn": "On phones with Adreno GPUs, cave meshes are built on the CPU: the GPU path is still slow there and a fallback turns it off. The SDF bake runs on the GPU in passes on Adreno. Other GPUs run caves fully on the GPU. The fix ships in 4.1."
         }
       ]
     },
