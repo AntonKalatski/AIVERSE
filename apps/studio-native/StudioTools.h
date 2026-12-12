@@ -23,6 +23,7 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
     static const std::vector<StudioToolGroup> groups = {
         {"building_generator", {"building_graph_diagnostics", "building_module_simulate", "building_module_list"}},
         {"simulation_profiler", {"time_series_preview", "scenario_timeline_preview"}},
+        {"compute_profiler", {"studio_compute_profile"}},
         {"feature_readiness", {"feature_readiness_get", "feature_readiness_query", "feature_readiness_status_get", "feature_readiness_refresh"}},
         {"terrain", {"terraweave_clipmap_get", "terraweave_clipmap_set", "map_info", "planet_info", "terrain_sculpt", "terraweave_sparse_paint", "terrain_level", "terrain_height", "terrain_heights", "terrain_paint",
                      "terraweave_meadow_get", "terraweave_meadow_set", "terrain_paint_material", "terrain_material", "terrain_layer_tiling", "terrain_detail", "heightmap_import", "heightmap_export"}},

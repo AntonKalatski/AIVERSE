@@ -21,6 +21,7 @@
 
 namespace aiverse { class Simulation; class Json; }
 namespace aiverse::client { class GameClient; }
+namespace aiverse::compute { class ComputeRuntime; }
 namespace aiverse::render { enum class PrismaQuality; }
 namespace aiverse::game { class ViewScripts; }
 namespace aiverse::markup { class OpaqueMetadataReadback; }
@@ -70,6 +71,7 @@ public:
     bool quitRequested() const { return view_.quitRequested; }
     bool capturing() const { return captured_; }
     Simulation* simulation();
+    compute::ComputeRuntime* computeRuntime() const;   // the match's CPU/GPU selection (GameClient), null before
     const game::ViewScripts* viewScripts() const;
     Json assetResidencyReport() const;
     Json staticGeometryReport() const;

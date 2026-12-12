@@ -31,6 +31,9 @@
 #include <array>
 #include <cmath>
 #include <chrono>
+#if defined(AIVERSE_WITH_VULKAN) && !defined(__APPLE__)
+#include "engine/gfx/vulkan/Vulkan.h"
+#endif
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
@@ -1145,7 +1148,45 @@ bool GameClient::renderPausedPresentation(gfx::Device& dev) {
 }
 #endif
 
+// Runtime compute selection: a headless device of the render backend's kind (Vulkan / Metal) runs GPU twins next to
+// the render device; GL backends get none (no second context), so their algorithms stay on the CPU.
+// AIVERSE_COMPUTE=auto|cpu|gpu sets the starting mode of every algorithm (default auto: by device load).
+void GameClient::computeFrame(gfx::Device& dev, double cpuFrameMs) {
+    if (!sim_) return;
+    auto* core = dynamic_cast<GameCore*>(&sim_->module());
+    if (!core) return;
+    if (!computeRuntime_) {
+        const char* env = std::getenv("AIVERSE_COMPUTE");
+        const compute::ComputeMode mode = compute::parseComputeMode(env ? env : "auto");
+        const gfx::Backend backend = dev.info().backend;
+        compute::ComputeRuntime::DeviceFactory factory;
+        if (mode != compute::ComputeMode::Cpu) {
+#if defined(__APPLE__)
+            if (backend == gfx::Backend::Metal) factory = [] { return gfx::createMetalDevice(nullptr); };
+#elif defined(AIVERSE_WITH_VULKAN)
+            if (backend == gfx::Backend::Vulkan) factory = [] { std::string e; return gfx::createVulkanDevice(gfx::VulkanWindow{}, &e); };
+#endif
+        }
+        (void)backend;
+        computeRuntime_ = std::make_unique<compute::ComputeRuntime>(std::move(factory), mode);
+    }
+    if (core->computeContext().policy != &computeRuntime_->policy()) {
+        gfx::Device* device = computeRuntime_->device();
+        if (!computeRuntime_->frames())
+            std::fprintf(stderr, "[compute] runtime CPU/GPU selection: compute device %s\n", device ? device->info().name.c_str() : "none (CPU only)");
+        core->setCompute(computeRuntime_->context(), device);
+    }
+    computeRuntime_->frame(cpuFrameMs, dev.gpuFrameMs());
+}
+
 void GameClient::frame(gfx::Device& dev, double dt) {
+    // CPU frame time for the compute policy, closed however this frame returns
+    struct ComputeFrameGuard {
+        GameClient& c; gfx::Device& d; std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
+        ~ComputeFrameGuard() {
+            try { c.computeFrame(d, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()); } catch (...) {}
+        }
+    } computeFrameGuard{*this, dev};
     // Retry an exceptional previous-view CPU detachment before live reload
     // or a new primary submission. Empty ticket list is a no-op.
     const bool residentReplayReady=view_->finishSunVsmCheckedResidentReplay(*r3d_);

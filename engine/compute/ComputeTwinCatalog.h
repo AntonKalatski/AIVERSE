@@ -1,0 +1,159 @@
+// AIVERSE compute twins: one constant table of every engine/library compute algorithm that has a GPU twin, plus
+// the algorithms that are explicitly exempt (`GPU-TWIN: exempt`). The compute profiler, the CPU/GPU execution
+// policy, Studio, MCP and docs/compute-gpu.md read this table; tools/compute/check_twin_catalog.py keeps it in step
+// with the headers (CTest compute_twin_catalog).
+//
+// Constant data only: no registration at static-init time, no global mutable state, no allocation.
+//
+// Columns of AIVERSE_COMPUTE_TWINS(X): X(id, area, cpu, gpu, check)
+//   id     stable dotted id, `<area>.<algorithm>`; used in profiles, saved policies and MCP. Never rename.
+//   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation).
+//   cpu    repository-relative header of the CPU reference.
+//   gpu    repository-relative header of the GPU twin; "" when exempt.
+//   check  how the twin is verified against the CPU:
+//          BitExact      same bits for every input (integer / fixed point); safe to switch CPU<->GPU at any tick;
+//          Tolerance     within a stated max error / PSNR (float, presentation or baked output); switch only at a
+//                        safe point (new request, rebuild, load), never mid-sequence;
+//          Conservative  GPU result is a documented superset of the CPU result (culling); switch at a safe point;
+//          Exempt        no twin, reason in the area doc (and next to the CPU entry point).
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+namespace aiverse::compute {
+
+enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
+
+// Keep one entry per line: the catalog guard parses this list.
+#define AIVERSE_COMPUTE_TWINS(X) \
+    X("spatial.bvh_rotations", "spatial", "engine/spatial/BvhRotations.h", "engine/spatial/GpuBvhRotations.h", BitExact) \
+    X("spatial.candidate_mask", "spatial", "engine/spatial/GpuCandidateMaskTypes.h", "engine/spatial/GpuCandidateMask.h", BitExact) \
+    X("spatial.cascaded_shadow_cull", "spatial", "engine/spatial/CascadedShadowCulling.h", "engine/spatial/GpuCascadedShadowCull.h", Conservative) \
+    X("spatial.clustered_lights", "spatial", "engine/spatial/ClusteredLightGrid.h", "engine/spatial/GpuClusteredLights.h", Conservative) \
+    X("spatial.convex_hull", "spatial", "engine/spatial/ConvexHull3.h", "engine/spatial/GpuConvexHull.h", BitExact) \
+    X("spatial.convex_query", "spatial", "libraries/include/aiverselib/algorithms/GpuConvexReference.h", "engine/spatial/GpuConvexQuery.h", Tolerance) \
+    X("spatial.cube_sphere", "spatial", "engine/spatial/CubeSphere.h", "engine/spatial/GpuCubeSphere.h", BitExact) \
+    X("spatial.delaunay2", "spatial", "engine/spatial/Delaunay2.h", "engine/spatial/GpuDelaunay2.h", BitExact) \
+    X("spatial.geodesic_sphere", "spatial", "engine/spatial/SphereTopology.h", "engine/spatial/GpuGeodesicSphere.h", BitExact) \
+    X("spatial.grid_query", "spatial", "engine/spatial/GpuGridTypes.h", "engine/spatial/GpuGridQuery.h", Conservative) \
+    X("spatial.hierarchical_grid", "spatial", "engine/spatial/HierarchicalSpatial.h", "engine/spatial/GpuHierarchicalGrid.h", BitExact) \
+    X("spatial.hzb_occlusion", "spatial", "engine/spatial/HzbOcclusion.h", "engine/spatial/GpuHzbOcclusion.h", Conservative) \
+    X("spatial.jump_flood", "spatial", "engine/spatial/JumpFlood.h", "engine/spatial/GpuJumpFlood.h", BitExact) \
+    X("spatial.kd_tree_knn", "spatial", "engine/spatial/KdTree.h", "engine/spatial/GpuKdTreeKnn.h", BitExact) \
+    X("spatial.loose_octree", "spatial", "engine/spatial/SpatialTree.h", "engine/spatial/GpuLooseOctree.h", BitExact) \
+    X("spatial.mesh_sdf", "spatial", "engine/spatial/MeshSdf.h", "engine/spatial/GpuMeshSdf.h", Tolerance) \
+    X("spatial.mesh_voxelizer", "spatial", "engine/spatial/ConvexDecomposition.h", "engine/spatial/GpuMeshVoxelizer.h", BitExact) \
+    X("spatial.morton_bvh_build", "spatial", "engine/spatial/GpuMortonBvhTypes.h", "engine/spatial/GpuMortonBvhBuild.h", BitExact) \
+    X("spatial.morton_maintenance", "spatial", "engine/spatial/GpuMortonMaintenanceTypes.h", "engine/spatial/GpuMortonMaintenance.h", BitExact) \
+    X("spatial.neighbor_grid", "spatial", "engine/spatial/GpuNeighborGrid.h", "engine/spatial/GpuNeighborGrid.h", BitExact) \
+    X("spatial.occlusion_raster", "spatial", "engine/spatial/CpuOcclusionRaster.h", "engine/spatial/GpuOcclusionRaster.h", Conservative) \
+    X("spatial.ploc_build", "spatial", "engine/spatial/GpuPlocTypes.h", "engine/spatial/GpuPlocBuild.h", BitExact) \
+    X("spatial.portal_visibility", "spatial", "engine/spatial/PortalVisibility.h", "engine/spatial/GpuPortalVisibility.h", Conservative) \
+    X("spatial.box_query", "spatial", "engine/spatial/GpuQueryTypes.h", "engine/spatial/GpuQuery.h", Tolerance) \
+    X("spatial.radix_sort", "spatial", "engine/spatial/GpuMortonBvhTypes.h", "engine/spatial/GpuRadixSort.h", BitExact) \
+    X("spatial.ray_query", "spatial", "engine/spatial/GpuRayQuery.h", "engine/spatial/GpuRayQuery.h", Tolerance) \
+    X("spatial.rtree", "spatial", "engine/spatial/RTree.h", "engine/spatial/GpuRTree.h", BitExact) \
+    X("spatial.sdf_primitive_bvh", "spatial", "engine/spatial/SdfPrimitiveBvh.h", "engine/spatial/GpuSdfPrimitiveBvh.h", Tolerance) \
+    X("spatial.shape_cast", "spatial", "engine/spatial/ShapeCast.h", "engine/spatial/GpuShapeCast.h", Tolerance) \
+    X("spatial.sparse_voxel_octree", "spatial", "engine/spatial/SparseVoxelOctree.h", "engine/spatial/GpuSparseVoxelOctree.h", BitExact) \
+    X("spatial.sphere_index", "spatial", "engine/spatial/SphereIndex.h", "engine/spatial/GpuSphereIndex.h", BitExact) \
+    X("spatial.swept_contacts", "spatial", "engine/spatial/SweptBroadphase.h", "engine/spatial/GpuSweptContacts.h", BitExact) \
+    X("spatial.temporal_visibility", "spatial", "engine/spatial/TemporalVisibilityTypes.h", "engine/spatial/GpuTemporalVisibility.h", BitExact) \
+    X("spatial.wide_bvh_query", "spatial", "engine/spatial/CompressedWideBvh.h", "engine/spatial/GpuWideBvhQuery.h", Tolerance) \
+    X("nav.cell_search", "nav", "engine/nav/CellGridSearch.h", "engine/nav/GpuCellSearch.h", BitExact) \
+    X("nav.circle_navigation", "nav", "engine/nav/CircleNavigation.h", "engine/nav/GpuCircleNavigation.h", BitExact) \
+    X("nav.graph_search", "nav", "engine/nav/GraphSearch.h", "engine/nav/GpuGraphSearch.h", BitExact) \
+    X("nav.grid_pathfinding", "nav", "engine/nav/GridPathfinding.h", "engine/nav/GpuGridNavigation.h", BitExact) \
+    X("nav.grid_path_queries", "nav", "engine/nav/GridJumpPoint.h", "engine/nav/GpuGridPathQueries.h", BitExact) \
+    X("nav.corridor", "nav", "engine/nav/PathCorridor.h", "engine/nav/GpuNavCorridor.h", BitExact) \
+    X("nav.funnel", "nav", "engine/nav/NavMesh.h", "engine/nav/GpuNavFunnel.h", BitExact) \
+    X("nav.mesh_generation", "nav", "engine/nav/NavMeshGeneration.h", "engine/nav/GpuNavGeneration.h", BitExact) \
+    X("nav.groups", "nav", "engine/nav/MultiAgentPaths.h", "engine/nav/GpuNavGroups.h", BitExact) \
+    X("nav.orca", "nav", "engine/nav/Orca.h", "engine/nav/GpuOrca.h", BitExact) \
+    X("nav.sparse_volume_any_angle", "nav", "engine/nav/SparseVolumeAnyAngle.h", "engine/nav/GpuSparseVolumeAnyAngle.h", BitExact) \
+    X("nav.sparse_volume_flow_field", "nav", "engine/nav/SparseVolumeFlowField.h", "engine/nav/GpuSparseVolumeFlowField.h", BitExact) \
+    X("nav.sparse_volume_hierarchy", "nav", "engine/nav/SparseVolumeHierarchy.h", "engine/nav/GpuSparseVolumeHierarchy.h", BitExact) \
+    X("nav.sphere_navigation", "nav", "engine/nav/SphereNavigation.h", "engine/nav/GpuSphereNavigation.h", BitExact) \
+    X("nav.sphere_navigation_lod", "nav", "engine/nav/SphereNavigationLod.h", "engine/nav/GpuSphereNavigationLod.h", BitExact) \
+    X("nav.sphere_route", "nav", "engine/nav/SphereRoute.h", "engine/nav/GpuSphereRoute.h", BitExact) \
+    X("nav.volume_navigation", "nav", "engine/nav/VolumeNavigation.h", "engine/nav/GpuVolumeNavigation.h", BitExact) \
+    X("noise.integer_noise", "noise", "libraries/include/aiverselib/algorithms/Noise.h", "libraries/include/aiverselib/algorithms/GpuNoise.h", BitExact) \
+    X("grid.fields", "grid", "libraries/include/aiverselib/algorithms/GridFields.h", "libraries/include/aiverselib/algorithms/GpuGridFields.h", BitExact) \
+    X("grid.watershed", "grid", "libraries/include/aiverselib/algorithms/GridWatershed.h", "", Exempt) \
+    X("geometry.voronoi", "geometry", "libraries/include/aiverselib/algorithms/Voronoi.h", "", Exempt) \
+    X("texture.bc_encode", "texture", "engine/render/TextureBcEncode.h", "engine/render/TextureBcGpu.h", BitExact) \
+    X("texture.mip_downsample", "texture", "engine/render/TextureBcEncode.h", "engine/render/TextureBcGpu.h", Tolerance) \
+    X("gen.map_noise", "gen", "engine/game/gen/GenNoise.h", "engine/game/gen/GpuGen.h", BitExact) \
+    X("gen.water_distance", "gen", "engine/game/gen/GenDistance.h", "engine/game/gen/GpuGen.h", BitExact) \
+    X("bake.mesh_distance_grid", "bake", "engine/bake/MeshDistanceGrid.h", "engine/bake/GpuMeshDistanceGrid.h", Tolerance) \
+    X("bake.lightmap", "bake", "engine/bake/BakeScene.h", "engine/bake/GpuBaker.h", Tolerance) \
+    X("vision.flat_line_of_sight", "vision", "engine/game/VisionLos.h", "engine/game/GpuVision.h", BitExact) \
+    X("caverns.density", "caverns", "engine/world/TerraWeaveCavernsMesh.h", "engine/render/TerraWeaveCavernsGpuMesh.h", BitExact) \
+    X("caverns.mesh", "caverns", "engine/world/TerraWeaveCavernsMesh.h", "engine/render/TerraWeaveCavernsGpuMesh.h", Tolerance) \
+    X("cloth.solver", "cloth", "engine/cloth/Cloth.h", "engine/cloth/ClothGpu.h", Tolerance) \
+    X("fx.particles", "fx", "engine/fx/ParticleSystem.h", "engine/fx/SpectraGpuParticles.h", Tolerance) \
+    X("vivid.sparse_morph", "vivid", "engine/character/vivid/SparseMorph.h", "engine/character/vivid/GpuMorph.h", Tolerance) \
+    X("animation.motion_path", "animation", "engine/animation/director/MotionPath.h", "", Exempt) \
+    X("net.desync_report", "net", "engine/net/lockstep/Desync.h", "", Exempt) \
+    X("sim.replay_keyframes", "sim", "engine/sim/ReplayKeyframes.h", "", Exempt)
+
+struct TwinInfo {
+    std::string_view id, area, cpu, gpu;
+    TwinCheck check = TwinCheck::Exempt;
+    bool hasGpu() const { return !gpu.empty(); }
+    // A bit-exact twin returns the CPU's bits, so the path may change between any two calls, also in the
+    // deterministic numeric mode. Every other twin changes path only at a safe point chosen by its owner.
+    bool switchableLive() const { return check == TwinCheck::BitExact && hasGpu(); }
+};
+
+namespace detail {
+#define AIVERSE_COMPUTE_TWIN_ROW(id, area, cpu, gpu, check) TwinInfo{id, area, cpu, gpu, TwinCheck::check},
+inline constexpr TwinInfo kTwins[] = {AIVERSE_COMPUTE_TWINS(AIVERSE_COMPUTE_TWIN_ROW)};
+#undef AIVERSE_COMPUTE_TWIN_ROW
+}  // namespace detail
+
+inline constexpr std::span<const TwinInfo> computeTwins() { return detail::kTwins; }
+
+// Index of `id` in computeTwins(), or -1. Indices are stable within one build only; persist ids, never indices.
+inline constexpr int computeTwinIndex(std::string_view id) {
+    for (size_t i = 0; i < std::size(detail::kTwins); ++i)
+        if (detail::kTwins[i].id == id) return int(i);
+    return -1;
+}
+
+inline constexpr const TwinInfo* findComputeTwin(std::string_view id) {
+    const int i = computeTwinIndex(id);
+    return i < 0 ? nullptr : &detail::kTwins[size_t(i)];
+}
+
+inline constexpr std::string_view twinCheckName(TwinCheck c) {
+    switch (c) {
+        case TwinCheck::BitExact: return "bit-exact";
+        case TwinCheck::Tolerance: return "tolerance";
+        case TwinCheck::Conservative: return "conservative";
+        case TwinCheck::Exempt: return "exempt";
+    }
+    return "exempt";
+}
+
+namespace detail {
+inline constexpr bool catalogIdsUnique() {
+    for (size_t i = 0; i < std::size(kTwins); ++i)
+        for (size_t j = i + 1; j < std::size(kTwins); ++j)
+            if (kTwins[i].id == kTwins[j].id) return false;
+    return true;
+}
+inline constexpr bool catalogRowsConsistent() {
+    for (const auto& t : kTwins)
+        if ((t.check == TwinCheck::Exempt) != t.gpu.empty() || t.cpu.empty() || t.area.empty() ||
+            t.id.substr(0, t.area.size()) != t.area || t.id.size() <= t.area.size() || t.id[t.area.size()] != '.')
+            return false;
+    return true;
+}
+static_assert(catalogIdsUnique(), "compute twin ids must be unique");
+static_assert(catalogRowsConsistent(), "exempt rows have no GPU header, others have one; id starts with `<area>.`");
+}  // namespace detail
+
+}  // namespace aiverse::compute

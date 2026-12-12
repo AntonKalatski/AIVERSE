@@ -24,6 +24,12 @@ CMake: `AIVERSE_VULKAN` (ON for Windows, Linux, Android) builds `aiverse_gfx_vul
 the runtime. Nothing is linked against a Vulkan loader: `libvulkan.so.1` / `vulkan-1.dll` /
 `libvulkan.so` is opened at run time (`VkApi.cpp`), so builds start on machines without Vulkan.
 
+Several devices per process: the entry points are process-wide. The first device loads its own driver entries
+(`vkGetDeviceProcAddr`); any later device switches every entry to the loader's trampolines, which dispatch by
+handle and stay valid for all devices, and keeps entries it lacks (swapchain, surface on an offscreen device). The game
+client's offscreen compute device next to the window device relies on this (`docs/compute-gpu.md`, CTest
+`game_orca_gpu_vulkan` keeps a first device rendering after a second one loaded).
+
 ## Same conventions as GL
 
 The backend reproduces the GL behaviour of the RHI exactly, so the engine's GLSL and every renderer

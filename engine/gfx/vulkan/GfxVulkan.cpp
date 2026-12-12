@@ -280,7 +280,7 @@ bool VulkanDevice::pickDevice(std::string& error) {
         created = vkCreateDevice(gpu_, &di, nullptr, &device_);
     }
     if (created != VK_SUCCESS) { error = "Vulkan: vkCreateDevice failed"; return false; }
-    if (!loadDeviceFunctions(device_)) {
+    if (!loadDeviceFunctions(instance_, device_)) {
         if (vkDestroyDevice) vkDestroyDevice(device_, nullptr);
         device_ = VK_NULL_HANDLE;
         error = "Vulkan: device functions missing";

@@ -45,6 +45,9 @@ void registerStudioPlayTools(Workspace& workspace, const StudioPlayHandler& hand
     add("studio_runtime_profile", "studio.gameProfile",
         "Inspect, start or stop a bounded capture of local simulation ticks.",
         R"({"type":"object","properties":{"expectedProject":{"type":"string"},"action":{"type":"string","enum":["status","start","stop"]},"steps":{"type":"integer","minimum":1,"maximum":120}},"required":["expectedProject","action"],"additionalProperties":false})");
+    add("studio_compute_profile", "studio.computeProfile",
+        "Compute Profiler of the local match: where each catalogued algorithm runs now (CPU reference or GPU twin), its cost per frame, the CPU/GPU frame load and the automatic switch log. action mode sets auto/cpu/gpu for one algorithm id or '*'; capture records 1-600 frames; stop ends it.",
+        R"({"type":"object","properties":{"expectedProject":{"type":"string"},"action":{"type":"string","enum":["status","mode","capture","stop"]},"twin":{"type":"string"},"mode":{"type":"string","enum":["auto","cpu","gpu"]},"frames":{"type":"integer","minimum":1,"maximum":600}},"required":["expectedProject","action"],"additionalProperties":false})");
     add("studio_runtime_edit", "studio.gameEdit",
         "Edit one supported vital in a paused local match using the inspected tick and raw value.",
         R"({"type":"object","properties":{"expectedProject":{"type":"string"},"epoch":{"type":"string"},"ref":{"type":"string"},"expectedTick":{"type":"integer","minimum":0,"maximum":4294967295},"field":{"type":"string","enum":["hp","energy"]},"expectedRaw":{"type":"string"},"value":{"type":"string"}},"required":["expectedProject","epoch","ref","expectedTick","field","expectedRaw","value"],"additionalProperties":false})");

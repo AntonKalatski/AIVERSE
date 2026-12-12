@@ -53,19 +53,38 @@ bool loadInstanceFunctions(VkInstance instance) {
 #define AIVERSE_VK_LOAD(name) name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name)); ok = ok && name;
     AIVERSE_VK_INSTANCE_FUNCS(AIVERSE_VK_LOAD)
 #undef AIVERSE_VK_LOAD
-#define AIVERSE_VK_LOAD(name) name = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name));
-    AIVERSE_VK_SURFACE_FUNCS(AIVERSE_VK_LOAD)   // absent without VK_KHR_surface (offscreen devices)
+    // absent without VK_KHR_surface (offscreen devices); a later offscreen instance keeps a window instance's entries
+#define AIVERSE_VK_LOAD(name) if (auto f = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name))) name = f;
+    AIVERSE_VK_SURFACE_FUNCS(AIVERSE_VK_LOAD)
 #undef AIVERSE_VK_LOAD
     return ok;
 }
 
-bool loadDeviceFunctions(VkDevice device) {
+// The entry points are process-wide. The first device gets its own driver entries (vkGetDeviceProcAddr, no loader
+// hop). Any later device - a second device next to a live one, e.g. an offscreen compute device beside the window's
+// (engine/compute/ComputeRuntime.h) - switches every entry to the loader's trampolines, which dispatch by the handle
+// they are called with and so stay valid for every device of the process; device-specific entries of the new device
+// would break the first one. Each pointer flips from one valid value to another, so a device in use meanwhile on
+// another thread keeps working. Entries the new device lacks (swapchain on headless) keep their earlier value.
+static bool g_deviceLoaded = false;
+
+bool loadDeviceFunctions(VkInstance instance, VkDevice device) {
     bool ok = true;
+    if (!g_deviceLoaded) {
 #define AIVERSE_VK_LOAD(name) name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name)); ok = ok && name;
-    AIVERSE_VK_DEVICE_FUNCS(AIVERSE_VK_LOAD)
+        AIVERSE_VK_DEVICE_FUNCS(AIVERSE_VK_LOAD)
 #undef AIVERSE_VK_LOAD
 #define AIVERSE_VK_LOAD(name) name = reinterpret_cast<PFN_##name>(vkGetDeviceProcAddr(device, #name));
-    AIVERSE_VK_SWAPCHAIN_FUNCS(AIVERSE_VK_LOAD)   // absent on headless devices
+        AIVERSE_VK_SWAPCHAIN_FUNCS(AIVERSE_VK_LOAD)   // absent on headless devices
+#undef AIVERSE_VK_LOAD
+        g_deviceLoaded = ok;
+        return ok;
+    }
+#define AIVERSE_VK_LOAD(name) if (auto f = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name))) name = f; else ok = false;
+    AIVERSE_VK_DEVICE_FUNCS(AIVERSE_VK_LOAD)
+#undef AIVERSE_VK_LOAD
+#define AIVERSE_VK_LOAD(name) if (auto f = reinterpret_cast<PFN_##name>(vkGetInstanceProcAddr(instance, #name))) name = f;
+    AIVERSE_VK_SWAPCHAIN_FUNCS(AIVERSE_VK_LOAD)
 #undef AIVERSE_VK_LOAD
     return ok;
 }

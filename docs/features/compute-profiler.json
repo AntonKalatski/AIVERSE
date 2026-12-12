@@ -1,0 +1,228 @@
+{
+  "schema": 1,
+  "id": "compute-profiler",
+  "owner": "ecs",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/HostedClient.cpp",
+    "apps/client/HostedClient.h",
+    "apps/editor/core/StudioPlayTools.cpp",
+    "apps/studio-native/StudioAgentHistoryPolicy.h",
+    "apps/studio-native/StudioGameSurface.cpp",
+    "apps/studio-native/StudioGameSurface.h",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-native/tests/StudioSessionTests.cpp",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/generated/ComputeProfilerPanel.css",
+    "apps/studio-web/src/panels/generated/ComputeProfilerPanel.tsx",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "apps/twinbench/GlesHeadless.h",
+    "apps/twinbench/TwinBenchCases.h",
+    "apps/twinbench/TwinBenchReport.h",
+    "apps/twinbench/twin_bench_gles.cpp",
+    "apps/twinbench/twin_bench_metal.mm",
+    "apps/twinbench/twin_bench_vulkan.cpp",
+    "docs/agent-handoffs/compute-profiler-c0.md",
+    "docs/agent-handoffs/compute-profiler-c1.md",
+    "docs/agent-handoffs/compute-profiler-c2.md",
+    "docs/agent-handoffs/compute-profiler-c3.md",
+    "docs/agent-handoffs/compute-profiler-c4.md",
+    "docs/agent-handoffs/compute-profiler-c5a.md",
+    "docs/agent-handoffs/compute-profiler-initial.md",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/devlog/systems.json",
+    "docs/evidence/compute-profiler-linux-gpu.json",
+    "docs/evidence/compute-profiler-linux-gpu.log.txt",
+    "docs/evidence/compute-profiler-studio-web.json",
+    "docs/evidence/compute-profiler-studio-web.log.txt",
+    "docs/evidence/compute-profiler/README.md",
+    "docs/evidence/compute-profiler/game-orca-vulkan-report.json",
+    "docs/evidence/compute-profiler/studio-coverage.png",
+    "docs/evidence/compute-profiler/studio-live-narrow.png",
+    "docs/evidence/compute-profiler/studio-live.png",
+    "docs/evidence/compute-profiler/studio-switches.png",
+    "docs/features/compute-profiler.json",
+    "docs/vulkan.md",
+    "engine/compute/ComputePolicy.h",
+    "engine/compute/ComputeProfile.h",
+    "engine/compute/ComputeReport.h",
+    "engine/compute/ComputeRuntime.h",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/compute/TwinBench.h",
+    "engine/game/Avoidance.cpp",
+    "engine/game/GameCore.h",
+    "engine/gfx/vulkan/GfxVulkan.cpp",
+    "engine/gfx/vulkan/VkApi.cpp",
+    "engine/gfx/vulkan/VkApi.h",
+    "engine/nav/OrcaGpuBatch.h",
+    "skills/catalog.json",
+    "skills/core/aiverse-compute-profiler/SKILL.md",
+    "tests/compute/GameOrcaGpuCheck.h",
+    "tests/compute/compute_policy_test.cpp",
+    "tests/compute/compute_profile_test.cpp",
+    "tests/compute/game_orca_gpu_gles.cpp",
+    "tests/compute/game_orca_gpu_metal.mm",
+    "tests/compute/game_orca_gpu_vulkan.cpp",
+    "tools/compute/check_twin_catalog.py",
+    "tools/compute/gpu_support_headers.json",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "C0-C5 on the branch: catalog (70 rows) + guard, profiler, twin bench (Vulkan/GLES/Metal runners), load-adaptive policy, runtime owner (ComputeRuntime in GameClient), first live call site (GameCore ORCA), Studio window/RPC/MCP/skill.",
+      "evidence": [
+        "engine/compute/ComputeTwinCatalog.h",
+        "engine/compute/ComputeProfile.h",
+        "engine/compute/ComputePolicy.h",
+        "engine/compute/ComputeRuntime.h",
+        "engine/compute/ComputeReport.h",
+        "engine/nav/OrcaGpuBatch.h",
+        "engine/game/Avoidance.cpp"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Catalog is constexpr data; profiler/policy/compute device owned per host (GameClient), handed to GameCore via setCompute, never ECS state; bit-exact twin switches per call, results identical so checksums do not depend on the path; separate compute device (VkApi supports several Vulkan devices).",
+      "evidence": [
+        "docs/compute-gpu.md",
+        "docs/vulkan.md",
+        "docs/agent-handoffs/compute-profiler-c4.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "ComputeTwinCatalog/ComputeProfiler/ComputePolicy/ComputeRuntime/ComputeReport, GameCore::setCompute; exercised by compute_profile, compute_policy, game_orca_gpu_* CTests.",
+      "evidence": [
+        "docs/evidence/compute-profiler-linux-gpu.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/core/aiverse-compute-profiler registered; skill catalog check, routing test and audit --strict pass.",
+      "evidence": [
+        "skills/core/aiverse-compute-profiler/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "studio_compute_profile registered (StudioPlayTools, compiled in aiverse_editor_core); routing cases added to StudioSessionTests but the Studio test target was not built on Linux (no WebKitGTK). Mac gate requested.",
+      "evidence": [
+        "apps/editor/core/StudioPlayTools.cpp"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Window compute_profiler: typecheck, vite build, test:web pass; captures from a Chromium harness with the real report. Native Studio build and in-match capture pending (Mac gate).",
+      "evidence": [
+        "docs/evidence/compute-profiler-studio-web.json",
+        "docs/evidence/compute-profiler/README.md"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Profiler state is host-side and transient (no ECS components); the Studio Compute Profiler window is its inspector surface and awaits the Mac Studio check.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No ECS components, saved state or graph nodes: profiler data is host-side and transient.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No ECS components, saved state or graph nodes: profiler data is host-side and transient.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Only software GPUs measured (lavapipe/llvmpipe): not performance evidence. Real-GPU numbers come from the Mac/Android gates.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x64 only; Metal runners (twin bench, game ORCA) and Mac Studio, Android, Windows pending via the Mac/Android gates.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies; reuses gfx::GpuScopeTimingRouter for GPU time (C1).",
+      "evidence": [
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "All checks run headless: CTests on lavapipe/llvmpipe Vulkan and surfaceless GLES; client smoke under Xvfb.",
+      "evidence": [
+        "docs/evidence/compute-profiler-linux-gpu.json"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "tests/compute/GameOrcaGpuCheck.h is the worked call-site example; no sample project yet.",
+      "evidence": [
+        "tests/compute/GameOrcaGpuCheck.h"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "Linux GPU CTests 7/7 and Studio web tests 80/80 on recorded commits.",
+      "evidence": [
+        "docs/evidence/compute-profiler-linux-gpu.json",
+        "docs/evidence/compute-profiler-studio-web.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoffs c0, c1, c2, c5a, c4, c3 with SHAs and real test evidence.",
+      "evidence": [
+        "docs/agent-handoffs/compute-profiler-c3.md",
+        "docs/agent-handoffs/compute-profiler-c4.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/compute-gpu.md (catalog, profiler, bench, automatic selection, runtime owner and call sites, Studio/MCP), docs/vulkan.md (several devices).",
+      "evidence": [
+        "docs/compute-gpu.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Devlog entry with frames and roadmap done after squash into main (C6).",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-compute-profiler"
+    ],
+    "mcp_tools": [
+      "studio_compute_profile"
+    ],
+    "studio_panels": [
+      "compute_profiler"
+    ],
+    "studio_methods": [
+      "studio.computeProfile"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/compute-profiler-linux-gpu.json",
+    "docs/evidence/compute-profiler-studio-web.json"
+  ]
+}

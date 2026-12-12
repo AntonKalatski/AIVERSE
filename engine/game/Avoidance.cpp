@@ -10,7 +10,9 @@
 #include "Driving.h"
 #include "engine/core/SweptShapes.h"
 #include "engine/nav/Orca.h"
+#include "engine/nav/OrcaGpuBatch.h"
 #include <algorithm>
+#include <chrono>
 
 namespace aiverse::game {
 using namespace detail;
@@ -20,7 +22,17 @@ namespace {
 using Line = nav::OrcaLine;
 Fixed det(Vec2 a, Vec2 b) { return nav::orcaDet(a, b); }
 Vec2 normalize(Vec2 v) { return nav::orcaNormalize(v); }
+const int kOrcaTwin = compute::computeTwinIndex("nav.orca");
 } // namespace
+
+void GameCore::OrcaGpuDeleter::operator()(nav::OrcaGpuBatch* p) const { delete p; }
+
+void GameCore::setCompute(const compute::ComputeContext& ctx, gfx::Device* device) {
+    if (device != computeDevice_) orcaGpu_.reset();   // GPU buffers belong to the old device
+    compute_ = ctx;
+    computeDevice_ = device;
+    if (compute_.policy) compute_.policy->setGpuAvailable(kOrcaTwin, device && nav::GpuOrca::supported(*device));
+}
 
 void GameCore::moveAgents(Simulation& sim) {
     World& w = sim.world();
@@ -31,6 +43,15 @@ void GameCore::moveAgents(Simulation& sim) {
     const Fixed invTH = kOne / fxMax(rules_.movement.timeHorizon, Fixed::fromRatio(1, 10));
     const Fixed invDt = kOne / dt;
     const int K = rules_.movement.neighbors;
+    // ORCA solve path ("nav.orca"): the policy picks CPU or the GPU twin; both give bit-identical velocities. On the
+    // GPU each moving agent records its neighbour list (agents, then static colliders appended as zero-velocity
+    // pseudo agents) instead of solving, and one batch solves them all after the loop.
+    const uint32_t orcaK = uint32_t(std::max(0, 2 * K));
+    bool orcaOnGpu = computeDevice_ && compute_.policy && orcaK > 0 && orcaK <= nav::kGpuOrcaMaxNeighbours;
+    std::vector<uint32_t> orcaSolveList;                  // agents solved this tick, in loop order
+    std::vector<uint32_t> orcaNb;                         // per solved agent: count + orcaK entries
+    std::vector<std::pair<Vec2, Fixed>> orcaStatics;      // static colliders seen (position, radius)
+    uint64_t orcaCpuNs = 0;
 
     #include "PedestrianVehicles.inc"
     struct Agent { Entity e; Vec2 p, v, pref, nv; Fixed r, speed; uint8_t layer, owner; bool moving, idle; int32_t goal = -1, arrived = -1; };
@@ -105,6 +126,9 @@ void GameCore::moveAgents(Simulation& sim) {
         cells.build(gw, gh, agents.size(), [&](size_t i) {
             return spatial::DenseCellLists::clampedCell(agents[i].p.x.floorInt(), agents[i].p.y.floorInt(), gw, gh);
         });
+    if (compute_.policy)   // the policy also learns the batch size from this call
+        orcaOnGpu = compute_.choose(kOrcaTwin, {uint32_t(agents.size()), false, true}) == compute::ComputePath::Gpu && orcaOnGpu;
+    std::vector<uint32_t> orcaRow;   // neighbour entries of the agent being processed (GPU path)
     auto nearer = [&](const std::pair<Fixed, int32_t>& x, const std::pair<Fixed, int32_t>& y) {
         return x.first != y.first ? x.first < y.first : agents[size_t(x.second)].e.index < agents[size_t(y.second)].e.index;
     };
@@ -144,6 +168,7 @@ void GameCore::moveAgents(Simulation& sim) {
             sorted = nb.size();
         }
         lines.clear();
+        orcaRow.clear();
         Vec2 dir = normalize(a.pref);
         int used = 0;
         for (size_t ni = 0; ni < nb.size(); ++ni) {
@@ -157,7 +182,8 @@ void GameCore::moveAgents(Simulation& sim) {
             if (a.goal >= 0 && ally && b.goal == a.goal) continue;
             if (a.goal >= 0 && ally && b.arrived == a.goal) {   // settled part of the crowd: a static obstacle to go around
                 ++used;
-                lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, b.p, b.v, b.r, invTH, invDt, kOne));
+                if (orcaOnGpu) orcaRow.push_back(uint32_t(bi));
+                else lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, b.p, b.v, b.r, invTH, invDt, kOne));
                 continue;
             }
             if (ally && b.idle && !air) {
@@ -170,7 +196,8 @@ void GameCore::moveAgents(Simulation& sim) {
             }
             ++used;
             Fixed resp = b.moving ? kHalf : kOne;   // standing units don't dodge: take the whole avoidance
-            lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, b.p, b.v, b.r, invTH, invDt, resp));
+            if (orcaOnGpu) orcaRow.push_back(uint32_t(bi) | (b.moving ? 0x80000000u : 0u));
+            else lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, b.p, b.v, b.r, invTH, invDt, resp));
         }
         // static colliders (Colliders.h) on the swept path: obstacles that never move, so the walker takes the
         // whole avoidance. The sweep (the "ray" along the wish over the time horizon, widened by both radii) skips
@@ -189,7 +216,12 @@ void GameCore::moveAgents(Simulation& sim) {
                 const Vec2 off = rel - ray * along;
                 const Fixed clear = a.r + c.r + Fixed::fromRatio(1, 8);
                 if (off.lengthSq() > clear * clear) return;
-                lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, c.p, Vec2{}, c.r, invTH, invDt, kOne));
+                if (orcaOnGpu) {   // pseudo agent index resolved after the loop (statics follow the agents)
+                    orcaRow.push_back(uint32_t(orcaStatics.size()) | 0x40000000u);
+                    orcaStatics.push_back({c.p, c.r});
+                } else {
+                    lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, c.p, Vec2{}, c.r, invTH, invDt, kOne));
+                }
                 ++added;
                 // the nearest circle ahead decides the side to pass it on: away from its centre, the right-hand side
                 // when it is dead ahead (ORCA alone only slows a walker aimed at the centre of a static circle)
@@ -208,9 +240,63 @@ void GameCore::moveAgents(Simulation& sim) {
                 a.nv = a.pref;
             }
         }
-        if (lines.empty()) continue;
+        if (orcaOnGpu ? orcaRow.empty() : lines.empty()) continue;
+        if (orcaOnGpu) {
+            orcaSolveList.push_back(uint32_t(&a - agents.data()));
+            orcaNb.push_back(uint32_t(orcaRow.size()));
+            orcaNb.insert(orcaNb.end(), orcaRow.begin(), orcaRow.end());
+            orcaNb.resize(orcaNb.size() + (orcaK - orcaRow.size()), 0u);
+            continue;
+        }
+        const auto t0 = compute_.profiler ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
         a.nv = nav::orcaSolve(lines, a.speed, a.pref);
+        if (compute_.profiler)
+            orcaCpuNs += uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count());
     }
+    if (!orcaSolveList.empty()) {
+        // GPU batch: entries [0, S) are the solved agents with their lists, then every agent (S + i) and every static
+        // collider (S + N + j) as list-less neighbours; entry bit 0x80000000 = responsibility 1/2 as on the CPU.
+        const uint32_t S = uint32_t(orcaSolveList.size()), N = uint32_t(agents.size()), M = uint32_t(orcaStatics.size());
+        auto target = [&](uint32_t e) { return (e & 0x40000000u) ? S + N + (e & 0x3fffffffu) : S + (e & 0x3fffffffu); };
+        std::vector<nav::GpuOrcaAgent> packed;
+        packed.reserve(size_t(S) + N + M);
+        for (uint32_t i : orcaSolveList) { const Agent& a = agents[i]; packed.push_back(nav::packGpuOrcaAgent(a.p, a.v, a.r, a.speed, a.pref)); }
+        for (const Agent& a : agents) packed.push_back(nav::packGpuOrcaAgent(a.p, a.v, a.r, a.speed, a.pref));
+        for (const auto& [p, r] : orcaStatics) packed.push_back(nav::packGpuOrcaAgent(p, Vec2{}, r, Fixed{}, Vec2{}));
+        std::vector<uint32_t> table(packed.size() * (orcaK + 1), 0u);
+        for (uint32_t s = 0; s < S; ++s) {
+            const uint32_t* row = orcaNb.data() + size_t(s) * (orcaK + 1);
+            uint32_t* out = table.data() + size_t(s) * (orcaK + 1);
+            out[0] = row[0];
+            for (uint32_t j = 0; j < row[0]; ++j) out[1 + j] = target(row[1 + j] & 0x7fffffffu) | (row[1 + j] & 0x80000000u);
+        }
+        if (!orcaGpu_) orcaGpu_.reset(new nav::OrcaGpuBatch());
+        std::vector<Vec2> solved;
+        if (orcaGpu_->run(*computeDevice_, compute_.profiler, packed, table, orcaK, invTH, invDt, solved)) {
+            for (uint32_t s = 0; s < S; ++s) agents[orcaSolveList[s]].nv = solved[s];
+        } else {
+            // the device refused the batch: same lines on the CPU (identical result), and no GPU until the host says so
+            compute_.policy->setGpuAvailable(kOrcaTwin, false);
+            for (uint32_t s = 0; s < S; ++s) {
+                Agent& a = agents[orcaSolveList[s]];
+                const uint32_t* row = orcaNb.data() + size_t(s) * (orcaK + 1);
+                lines.clear();
+                for (uint32_t j = 0; j < row[0]; ++j) {
+                    const uint32_t e = row[1 + j] & 0x7fffffffu;
+                    const Fixed resp = (row[1 + j] & 0x80000000u) ? kHalf : Fixed::fromInt(1);
+                    if (e & 0x40000000u) {
+                        const auto& [p, r] = orcaStatics[e & 0x3fffffffu];
+                        lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, p, Vec2{}, r, invTH, invDt, resp));
+                    } else {
+                        const Agent& b = agents[e];
+                        lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, b.p, b.v, b.r, invTH, invDt, resp));
+                    }
+                }
+                a.nv = nav::orcaSolve(lines, a.speed, a.pref);
+            }
+        }
+    }
+    else if (orcaCpuNs && compute_.profiler) compute_.profiler->addCall(kOrcaTwin, compute::ComputePath::Cpu, orcaCpuNs);
 
     // integrate with the grid (slide along walls), advance waypoints, detect being stuck
     for (auto& a : agents) {

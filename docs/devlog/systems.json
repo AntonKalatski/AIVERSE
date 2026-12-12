@@ -3093,6 +3093,16 @@
           "titleEn": "GPU twins of compute algorithms outside SPATIUM and NAV",
           "text": "Целочисленный шум, точные сеточные поля, BC-сжатие текстур, генерация карт, туман войны и плотность пещер считаются на GPU (Vulkan, OpenGL ES, Metal) с результатом бит-в-бит как на CPU. Меш пещер, запекание лайтмапов и ткань (теперь и на Vulkan и OpenGL ES) сверяются с CPU по допуску.",
           "textEn": "Integer noise, exact grid fields, BC texture encoding, map generation, fog of war and cave density run on the GPU (Vulkan, OpenGL ES, Metal) with results bit-identical to the CPU. Cave meshes, lightmap baking and cloth (now also on Vulkan and OpenGL ES) are checked against the CPU within a tolerance."
+        },
+        {
+          "id": "compute-profiler",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Профайлер GPU-двойников и автоматический выбор CPU/GPU",
+          "titleEn": "GPU twin profiler and automatic CPU/GPU selection",
+          "text": "Окно Studio показывает, где каждый вычислительный алгоритм выполнился, на CPU или через GPU-двойник, и сколько это стоило по времени, а также сравнивает оба пути на одних данных. В режиме Auto движок сам переключает алгоритм между CPU и GPU по текущей нагрузке устройства.",
+          "textEn": "A Studio window shows where each compute algorithm ran, on the CPU or through its GPU twin, and what it cost in time, and compares both paths on the same data. In Auto mode the engine moves an algorithm between CPU and GPU by the device's current load."
         }
       ]
     },

@@ -3094,6 +3094,12 @@ static void localPlayToolContracts(aiverse::editor::Workspace& ws) {
     AIVERSE_TEST_CHECK(call("studio_play_review_apply",apply).has("error") && route.empty());
     apply.erase("entities");
     AIVERSE_TEST_CHECK(call("studio_play_review_apply",apply)==apply && route=="studio.keepPlayChanges");
+    route.clear();   // Compute Profiler: typed actions only, frames bounded, routed to the shared RPC
+    const auto mode=Json::parse(R"({"expectedProject":"/fixture","action":"mode","twin":"nav.orca","mode":"gpu"})");
+    AIVERSE_TEST_CHECK(call("studio_compute_profile",mode)==mode && route=="studio.computeProfile");
+    route.clear();
+    AIVERSE_TEST_CHECK(call("studio_compute_profile",Json::parse(R"({"expectedProject":"/fixture","action":"capture","frames":601})")).has("error") && route.empty());
+    AIVERSE_TEST_CHECK(call("studio_compute_profile",Json::parse(R"({"expectedProject":"/fixture","action":"mode","mode":"fast"})")).has("error") && route.empty());
     editor::registerStudioPlayTools(ws);
     AIVERSE_TEST_CHECK(call("studio_play_review_apply",apply).has("error"));
 }

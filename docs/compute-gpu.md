@@ -22,6 +22,152 @@ Tests: `compute_gpu_vulkan`, `compute_gpu_gles` (Linux; lavapipe / llvmpipe in C
 (macOS, with `AIVERSE_SPATIUM_METAL_GPU_TESTS=ON`). The runners link only the graphics backend (plus
 `engine/game/gen/GenNoise.cpp` for the map generator reference).
 
+## Twin catalog
+
+`engine/compute/ComputeTwinCatalog.h` is the one list of compute algorithms with a GPU twin and of explicit
+exemptions: SPATIUM, NAV and the twins on this page. Each row has a stable id (`<area>.<algorithm>`, for example
+`nav.orca`), the CPU reference header, the twin header and how the twin is checked:
+
+| check | meaning | CPU/GPU switch |
+|---|---|---|
+| `BitExact` | same bits for every input (integer / fixed point) | at any call, in both numeric modes |
+| `Tolerance` | within a stated max error / PSNR (float, presentation or baked output) | only at a safe point (new request, rebuild, load) |
+| `Conservative` | GPU result is a documented superset of the CPU result (culling) | only at a safe point |
+| `Exempt` | no twin; the reason is next to the CPU entry point and in the area doc | never |
+
+```cpp
+#include "engine/compute/ComputeTwinCatalog.h"
+using namespace aiverse::compute;
+for (const TwinInfo& t : computeTwins())
+    if (t.switchableLive()) { /* t.id, t.cpu, t.gpu */ }
+const TwinInfo* orca = findComputeTwin("nav.orca");
+```
+
+The table is constant data (no static registration, no global state). CTest `compute_twin_catalog`
+(`tools/compute/check_twin_catalog.py`) fails when a `Gpu*.h` header in `engine/` or `libraries/` is neither a
+catalog row nor listed with a reason in `tools/compute/gpu_support_headers.json` (shader helpers, buffer layouts,
+render pipeline, resource lifetime), when a row names a missing header, or when a `GPU-TWIN: exempt` marker sits in a
+file the catalog does not name. A new twin therefore adds one catalog row next to its fixture.
+`check_twin_catalog.py --json` prints the parsed table for tools.
+
+## Compute profiler
+
+`engine/compute/ComputeProfile.h` records, for a bounded capture window, which path every catalogued algorithm took
+(CPU reference or GPU twin) and what it cost. A host (game runtime, tool, bench) owns a `ComputeProfiler` and passes
+a pointer to its call sites; a null or idle profiler makes every scope a no-op without allocation.
+
+```cpp
+ComputeProfiler profiler;                       // owned by the host, not a global
+profiler.start(120);                            // capture 120 frames (1..600)
+static constexpr int kOrca = computeTwinIndex("nav.orca");
+{ ComputeScope s(&profiler, kOrca, ComputePath::Cpu); orcaStep(...); }
+{ GpuComputeScope g(&profiler, kOrca, device);    // host time + GPU timestamp scope, inside a GPU frame
+  g.transfer(uploadBytes, readbackBytes); gpuOrca.dispatch(device, ...); }
+profiler.endFrame(device, frameIndex, cpuFrameMs, gpuFrameMs);   // once per frame/tick
+for (const ComputeFrame& f : profiler.frames()) { /* f.twins[i]: cpuCalls, cpuNs, gpuCalls, gpuNs, bytes */ }
+```
+
+- CPU counters are relaxed atomics per catalog row, so worker threads are counted without locks.
+- GPU time comes from the device's own `gfx::GpuScopeTimingRouter` (Vulkan, GL/GLES, Metal timestamp scopes). It
+  arrives a few frames late and is written into the frame that issued it. A nested scope, which backends reject, is
+  counted as `gpuUntimed` instead of failing; `gpuHostNs` is the CPU time spent encoding the GPU path.
+- Profiles never enter ECS or simulation state. Test: CTest `compute_profile` (device double, no GPU).
+
+## Twin bench
+
+`engine/compute/TwinBench.h` runs an algorithm's CPU reference and its GPU twin on the same generated input at a few
+sizes and reports, per size: CPU time, GPU timeline time (timestamp scope through `GpuComputeScope`), what a CPU
+caller waits for on the GPU path (submit to completion, plus read back), the speed-up and the parity result (bit for
+bit for `BitExact` twins, the stated tolerance otherwise). Cases derive from `TwinBenchCase`; the set shared by the
+CLI and the Studio Compare view is `apps/twinbench/TwinBenchCases.h` (it lives in `apps/` because it uses engine and
+library twins).
+
+| case | twin | sizes |
+|---|---|---|
+| fractal 2D noise, 5 octaves | `noise.integer_noise` | 4,096 / 65,536 / 262,144 points |
+| squared distance transform | `grid.fields` | 64² / 256² / 512² cells (library grid limit) |
+| jump flood, 1 seed per 1,024 cells | `spatial.jump_flood` | 128² / 512² / 1024² cells |
+| ORCA step, 10 neighbours | `nav.orca` | 256 / 4,096 / 32,768 agents |
+
+```sh
+aiverse_twin_bench_vulkan [--only nav.] [--reps 7] [--sizes 3] [--json bench.json]   # also _gles; Metal runner on macOS
+```
+
+The run fails (exit 1) when a supported case breaks parity, so CTest `twin_bench_vulkan` / `twin_bench_gles` double
+as parity checks. On a software GPU (lavapipe, llvmpipe; `DeviceInfo::executionKind == Software`) the times are not
+representative and the report says so; real numbers come from Metal and Android devices. JSON (`schema 1`) carries the
+backend, the adapter name, and per row the catalog area and check kind. The automatic CPU/GPU policy uses these rows
+as its starting estimate on a device.
+
+## Automatic CPU/GPU selection
+
+`engine/compute/ComputePolicy.h` decides, per device and per catalogued algorithm, whether a call runs the CPU
+reference or the GPU twin. Modes: `Cpu`, `Gpu`, `Auto` (default). A host owns a `ComputePolicy` next to its
+`ComputeProfiler`, puts the profiler in monitoring mode and hands call sites a `ComputeContext`:
+
+```cpp
+ComputeProfiler profiler; ComputePolicy policy;
+profiler.setMonitoring(true);
+policy.setGpuAvailable(kOrca, gpuOrca.initialize(device));        // only twins that run on this device
+policy.seed(kOrca, row.elements, row.cpuMs.median, row.gpuWallMs.median + row.readbackMs.median);  // bench prior
+ComputeContext ctx{&profiler, &policy};
+// call site
+if (ctx.choose(kOrca, {agents, /*safePoint*/ false, /*feedsSimulation*/ true}) == ComputePath::Gpu) { /* twin */ }
+else { /* CPU reference */ }
+// once per frame, host thread
+profiler.endFrame(device, frame, cpuFrameMs, gpuFrameMs);
+policy.endFrame(profiler, {cpuFrameMs, gpuFrameMs, budgetMs, thermalThrottled});
+```
+
+How `Auto` decides: from measured costs per element on both paths (CPU wall time; GPU timeline from timestamp scopes;
+host time of the GPU path), it removes the algorithm's current share from the measured CPU and GPU frame times and
+keeps the path with the shorter resulting frame (`max(cpu, gpu)`). A GPU-bound frame therefore moves work to the CPU
+(reason `gpu-bound`), a CPU-bound frame moves it to the GPU (`cpu-bound`). Thermal throttling weights GPU cost by 1.5
+(`thermal`). A switch needs a gain above 0.25 ms and 5 % of the algorithm's cost for 8 frames in a row, and 60 frames
+on the current path. When one path was never measured, a bit-exact twin probes it for one frame every 600 frames.
+
+Switch safety:
+
+| twin check | switch |
+|---|---|
+| `BitExact` | at the next call, in both numeric modes; machines may differ, results do not |
+| `Tolerance`, `Conservative` | the policy decides, the call site applies it at a safe point (`ComputeCall::safePoint`: new request, rebuild, load) |
+| any non-bit-exact call with `feedsSimulation` in the deterministic numeric mode | always CPU |
+
+`policy.switches()` returns the last 64 decisions (frame, algorithm, from, to, reason, estimated costs) for Studio and
+MCP. Test: CTest `compute_policy`.
+
+### Runtime owner and wired call sites
+
+`engine/compute/ComputeRuntime.h` bundles the profiler, the policy and a dedicated compute device for one host. The
+device is separate from the window's render device (a twin opens and waits for its own GPU frame) and is created by a
+host-supplied factory: headless Vulkan on Vulkan builds, Metal on Apple; GL backends get none, so their algorithms stay
+on the CPU. `GameClient` (standalone client and Studio's Game window) owns one: every frame it attaches it to the
+match's `GameCore` (`GameCore::setCompute(ctx, device)`) and calls `runtime.frame(cpuFrameMs, device.gpuFrameMs())`.
+`AIVERSE_COMPUTE=auto|cpu|gpu` sets the starting mode of every algorithm (`cpu` also skips creating the device).
+
+| call site | twin | GPU path | evidence |
+|---|---|---|---|
+| `GameCore::moveAgents` (`engine/game/Avoidance.cpp`) ORCA solve | `nav.orca` (bit-exact) | neighbour lists recorded in the loop, one `nav::OrcaGpuBatch` (`engine/nav/OrcaGpuBatch.h`) solves all moving agents; static colliders go in as zero-velocity neighbours with full responsibility; if the device refuses, the same lines are solved on the CPU and the twin is marked unavailable | CTests `game_orca_gpu_vulkan`, `game_orca_gpu_gles`: per-tick checksums identical on CPU, GPU and alternating paths |
+
+Every other catalogued twin still runs only in tests and the twin bench; each new call site adds a row here.
+
+### Studio window, RPC and MCP
+
+`engine/compute/ComputeReport.h` turns a `ComputeRuntime` into JSON and applies actions. Studio window
+**Compute Profiler** (Runtime group; `apps/studio-web/src/panels/generated/ComputeProfilerPanel.tsx`) polls
+`studio.computeProfile` (`StudioGameSurface::computeProfile` over the Game window's `GameClient`):
+
+- Live: compute device, CPU/GPU frame time, the algorithms' share over the last 120 frames, each algorithm that ran
+  in the match with path, mode (auto/cpu/gpu), average cost, cost per element, and a capture of 1-600 frames
+  (calls, CPU, GPU host and GPU timeline per frame, transfer bytes).
+- Switches: the policy's last 64 decisions with reason and the estimated costs at that moment.
+- Coverage: all catalogued algorithms, their check kind, whether they ran here and whether a runtime call site uses
+  the twin.
+
+MCP: `studio_compute_profile {expectedProject, action: status|mode|capture|stop, twin, mode, frames}` routes to the
+same RPC. Modes and captures need a controllable local match. Skill: `skills/core/aiverse-compute-profiler`.
+
 ## Integer noise
 
 `libraries/include/aiverselib/algorithms/GpuNoise.h`, twin of `Noise.h` (package `noise`).

@@ -1,3 +1,4 @@
+#include "engine/compute/ComputeReport.h"
 #include "StudioMapBlocks.h"
 #include "apps/editor/core/StudioPlugin.h"
 #include "apps/editor/core/StudioInstalledPreviewPackage.h"
@@ -5256,6 +5257,24 @@ Json StudioHost::localPlayOperation(const std::string& method, const Json& param
         Json out=Json::object();out.set("available",Json::fromBool(false));
         out.set("epoch",Json::string("0"));out.set("reason",Json::string("No local match is running"));return out;
     }
+    if (method == "studio.computeProfile") {
+        const auto& project=session_->workspace().project.dir;
+        if(project.empty()||params.getStr("expectedProject")!=project)
+            throw std::runtime_error("Compute Profiler project changed");
+        const auto action=params.getStr("action");
+        if(action!="status"&&action!="mode"&&action!="capture"&&action!="stop")throw std::runtime_error("Invalid compute profiler action");
+        uint32_t frames=0;
+        if(action=="capture"){
+            const auto n=params["frames"].toDouble();
+            if(!params["frames"].isNumber()||!(n>=1&&n<=600)||double(int(n))!=n)throw std::runtime_error("Invalid compute capture size");
+            frames=uint32_t(n);
+        }
+        if(game_)return game_->computeProfile(action,params.getStr("twin"),params.getStr("mode"),frames);
+        if(action!="status")throw std::runtime_error("No local match is running");
+        Json out=compute::computeReportJson(nullptr);
+        out.set("epoch",Json::string("0"));out.set("controllable",Json::fromBool(false));
+        out.set("reason",Json::string("No local match is running"));return out;
+    }
     if (method == "studio.gameRegions") {
         const auto& project=session_->workspace().project.dir;
         if(project.empty()||params.getStr("expectedProject")!=project)
@@ -6314,7 +6333,7 @@ bool StudioHost::handleHostMethod(const Json& req,StudioPreviewWebOwners::View s
         return viewportInput(params);
     });
     if (method == "studio.gameSelectEntity" || method == "studio.gameEntities" || method == "studio.gameInspect" || method == "studio.gameRegions" ||
-        method == "studio.gameProfile" || method == "studio.gameEdit" || method == "studio.gameAiDataset" ||
+        method == "studio.gameProfile" || method == "studio.computeProfile" || method == "studio.gameEdit" || method == "studio.gameAiDataset" ||
         method == "studio.previewPlayChanges" || method == "studio.keepPlayChanges") {
         return answer([&] {
             auto result = localPlayOperation(method, params, playReview_);

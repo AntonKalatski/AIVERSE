@@ -1,0 +1,33 @@
+{
+  "id": "2026-12-12-compute-profiler",
+  "date": "2026-12-12",
+  "system": "ecs",
+  "title": "Профайлер GPU-двойников и автоматический выбор CPU/GPU",
+  "summary": "Окно Compute Profiler в Studio показывает, где идёт каждый вычислительный алгоритм, на CPU или через GPU-двойник, и сколько это стоит; в режиме Auto движок сам переключает алгоритм по нагрузке устройства.",
+  "body": [
+    "Каталог движка перечисляет 70 вычислительных алгоритмов с их GPU-двойниками и способом сверки: 45 бит-в-бит, 20 по допуску, 5 с обоснованным исключением. Проверка в CI не даёт добавить GPU-двойник мимо каталога. Профайлер замеряет время каждого алгоритма на CPU и на GPU (по таймерам GPU в Vulkan, OpenGL ES и Metal), а утилита twinbench гоняет оба пути на одних данных.",
+    "Политика Auto/CPU/GPU выбирает путь для каждого алгоритма по кадрам CPU и GPU: вычитает долю самого алгоритма, сравнивает, куда его выгоднее перенести, и переключает с гистерезисом и минимальной выдержкой, только на границе тика. В детерминированном режиме на лету переключаются лишь бит-в-бит двойники. Первым подключён обход юнитов (ORCA): клиент держит отдельное вычислительное устройство, режим задаёт AIVERSE_COMPUTE. Заодно исправлено падение Vulkan при втором устройстве в одном процессе.",
+    "В Studio окно Compute Profiler (группа Runtime) показывает живой график CPU/GPU, журнал переключений с причиной и покрытие каталога; режим алгоритма можно сменить прямо из окна. То же доступно через RPC studio.computeProfile, MCP studio_compute_profile и skill aiverse-compute-profiler."
+  ],
+  "status": "done",
+  "verified": "Linux x64 (lavapipe/llvmpipe): матч из 96 юнитов даёт одинаковую контрольную сумму на CPU, на GPU, с переключением посреди матча и под Auto (Vulkan и OpenGL ES); тесты политики, профайлера, каталога и twinbench; веб-Studio: tsc и 80 тестов дока; клиент на Vulkan в режимах auto и gpu выдаёт одинаковые кадры.",
+  "limits": "Кадры окна сняты в веб-оболочке Studio на настоящем отчёте матча, не в нативной Studio. Metal, нативная Studio на Mac, Windows и Android ещё не проверены: проверка на Mac пройдёт по main после тега 4.0. Пока на GPU переключается только ORCA; остальные алгоритмы подключаются к политике по мере работы над ними.",
+  "branch": "claude/project-thread-hippqu",
+  "commit": "ee1313f1",
+  "media": [
+    {"src": "docs/evidence/compute-profiler/studio-live.png", "caption": "Live: время CPU и GPU по алгоритмам", "captionEn": "Live: CPU and GPU time per algorithm"},
+    {"src": "docs/evidence/compute-profiler/studio-switches.png", "caption": "Журнал переключений с причиной", "captionEn": "Switch log with reasons"},
+    {"src": "docs/evidence/compute-profiler/studio-coverage.png", "caption": "Покрытие каталога GPU-двойников", "captionEn": "GPU twin catalogue coverage"}
+  ],
+  "links": [{"title": "Вычисления на GPU", "href": "docs/compute-gpu.md"}],
+  "author": "core",
+  "titleEn": "GPU twin profiler and automatic CPU/GPU selection",
+  "summaryEn": "The Compute Profiler window in Studio shows where each compute algorithm runs, on the CPU or through its GPU twin, and what it costs; in Auto mode the engine moves an algorithm by the device's load.",
+  "bodyEn": [
+    "An engine catalogue lists 70 compute algorithms with their GPU twins and how each is checked: 45 bit for bit, 20 within a tolerance, 5 with a stated exemption. A CI check keeps every GPU twin in the catalogue. The profiler times each algorithm on the CPU and on the GPU (GPU timers on Vulkan, OpenGL ES and Metal), and the twinbench tool runs both paths on the same data.",
+    "The Auto/CPU/GPU policy picks a path per algorithm from CPU and GPU frame times: it removes the algorithm's own share, compares where it is cheaper to run, and switches with hysteresis and a minimum dwell, only at a tick boundary. In the deterministic mode only bit-exact twins switch live. Unit avoidance (ORCA) is the first one wired: the client keeps a separate compute device and AIVERSE_COMPUTE sets the mode. A Vulkan crash with a second device in one process is fixed along the way.",
+    "In Studio the Compute Profiler window (Runtime group) shows a live CPU/GPU chart, a switch log with reasons and catalogue coverage; an algorithm's mode can be changed from the window. The same is available through the studio.computeProfile RPC, the studio_compute_profile MCP tool and the aiverse-compute-profiler skill."
+  ],
+  "verifiedEn": "Linux x64 (lavapipe/llvmpipe): a 96-unit match gives the same checksum on the CPU, on the GPU, with a mid-match switch and under Auto (Vulkan and OpenGL ES); policy, profiler, catalogue and twinbench tests; web Studio: tsc and 80 dock tests; the Vulkan client renders identical frames in auto and gpu modes.",
+  "limitsEn": "Window frames come from the web Studio shell fed with a real match report, not from native Studio. Metal, native Studio on Mac, Windows and Android are not checked yet: the Mac check runs on main after the 4.0 tag. Only ORCA switches to the GPU so far; other algorithms join the policy as they are worked on."
+}

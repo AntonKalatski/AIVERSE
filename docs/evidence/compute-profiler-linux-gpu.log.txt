@@ -1,0 +1,26 @@
+Internal ctest changing into directory: $BUILD_ROOT
+Test project $BUILD_ROOT
+    Start 398: compute_profile
+1/7 Test #398: compute_profile ..................   Passed    0.01 sec
+    Start 399: compute_policy
+2/7 Test #399: compute_policy ...................   Passed    0.01 sec
+    Start 405: compute_twin_catalog
+3/7 Test #405: compute_twin_catalog .............   Passed    0.70 sec
+    Start 699: twin_bench_vulkan
+4/7 Test #699: twin_bench_vulkan ................   Passed   11.54 sec
+    Start 700: game_orca_gpu_vulkan
+5/7 Test #700: game_orca_gpu_vulkan .............   Passed    4.64 sec
+    Start 701: twin_bench_gles
+6/7 Test #701: twin_bench_gles ..................   Passed    4.90 sec
+    Start 702: game_orca_gpu_gles
+7/7 Test #702: game_orca_gpu_gles ...............   Passed    1.95 sec
+
+100% tests passed, 0 tests failed out of 7
+
+Label Time Summary:
+GLES      =   6.85 sec*proc (2 tests)
+GPU       =  23.04 sec*proc (4 tests)
+NAV       =   6.59 sec*proc (2 tests)
+Vulkan    =  16.19 sec*proc (2 tests)
+
+Total Test time (real) =  23.78 sec
