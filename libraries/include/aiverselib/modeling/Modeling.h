@@ -31,6 +31,21 @@ Build build(const Json &document, const std::atomic<bool> *cancel = nullptr, Geo
 Mesh geometry(const Json &specification, const std::atomic<bool> *cancel = nullptr);
 Mesh volumeCsgGeometry(const Json &specification, const std::atomic<bool> *cancel = nullptr);
 Mesh cableGeometry(const Json &specification, const std::atomic<bool> *cancel = nullptr);
+// Stage M9 (Curves.cpp). A curve: a point list, or {"type": polyline|catmullRom|bezier|circle|rect, "points",
+// "closed", "samples", "round", "radius", "size", "angle", "center", "resample"}; dims 2 (profiles) or 3 (paths;
+// circle and rect lie in XZ). length[i] is the arclength at points[i] (one more entry when closed).
+struct CurveSamples {
+    std::vector<render::float3> points;
+    std::vector<float> length;
+    bool closed = false;
+};
+CurveSamples sampleCurve(const Json &specification, int dimensions, bool closedDefault = false);
+Json curveJson(const CurveSamples &curve);
+// sweep (profile along path: twist, scale, up, caps, smooth), loft (sections: profile/at/rotate/scale, samples,
+// smooth, steps, caps) and lathe (profile, segments, angle, caps, smooth). extrude is a sweep along a fixed path.
+Mesh sweepGeometry(const Json &specification, const std::vector<render::float3> *fixedPath = nullptr);
+Mesh loftGeometry(const Json &specification);
+Mesh latheGeometry(const Json &specification);
 Mesh booleanMesh(const Mesh &a, const Mesh &b, const std::string &operation);
 void bevelConvex(Mesh &mesh, float amount);
 void smoothSubdivision(Mesh &mesh, int levels);

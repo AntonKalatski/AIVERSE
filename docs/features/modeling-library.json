@@ -108,7 +108,15 @@
     "tools/terrain/rocks.cpp",
     "docs/devlog/entries/2026-12-12-modeling-library.json",
     "docs/agent-handoffs/modeling-library-landing.md",
-    "docs/devlog/media/2026-12-12-modeling-library/examples.png"
+    "docs/devlog/media/2026-12-12-modeling-library/examples.png",
+    "libraries/modeling/Curves.cpp",
+    "tests/modeling/curves.cpp",
+    "examples/modeling/scripts/vase.lua",
+    "examples/modeling/scripts/bottle.lua",
+    "examples/modeling/scripts/hook.lua",
+    "docs/agent-handoffs/modeling-library-m9.md",
+    "docs/devlog/entries/2026-12-12-modeling-curves.json",
+    "docs/devlog/media/2026-12-12-modeling-curves/curves.png"
   ],
   "traits": {
     "editable": true,
@@ -247,6 +255,7 @@
     "docs/evidence/modeling-library-m6-8a84ff25.json",
     "docs/evidence/modeling-library-m7-15019f37.json",
     "docs/evidence/modeling-library-m8-92565087.json",
-    "docs/evidence/modeling-library-landing-f7c869e4.json"
+    "docs/evidence/modeling-library-landing-f7c869e4.json",
+    "docs/evidence/modeling-library-m9-5b699abc.json"
   ]
 }

@@ -1,0 +1,31 @@
+{
+  "id": "2026-12-12-modeling-curves",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Моделирование: кривые, лофт и протяжка по сплайну",
+  "summary": "Профили и пути моделей теперь задаются кривыми: сплайны Catmull-Rom и Безье, окружности, дуги и прямоугольники со скруглёнными углами. Протяжка по кривой умеет закрутку, сужение и замкнутые пути, лофт проходит через сечения, вращение бывает частичным.",
+  "body": [
+    "Кривая в документе модели — это список точек или описание: сплайн Catmull-Rom, который проходит через каждую точку, кривая Безье с ручками, окружность или дуга, прямоугольник со скруглёнными углами, ломаная со скруглением углов. Любую кривую можно перевыбрать равномерно по длине.",
+    "Протяжка ведёт профиль вдоль пути с закруткой и сужением. Замкнутый путь даёт кольцо без шва, открытый профиль даёт ленту, а фиксированное направление вверх держит профиль ровно, как у дороги или рельса. Лофт соединяет несколько сечений, например квадратное основание с круглым горлышком, и проходит через средние сечения по гладкой кривой. Тело вращения может быть неполным, тогда срезы закрываются.",
+    "У поверхностей есть развёртка по длине и гладкие нормали. Новая операция MCP modeling_curve показывает точки кривой. Добавлены три примера на Lua: ваза, бутылка и крючок."
+  ],
+  "status": "done",
+  "verified": "Linux: 94 проверки кривых и поверхностей (замкнутость и ориентация, объёмы цилиндра, тора, сферы, четверти вращения, скруглённого прямоугольника) и 15 тестов моделирования с MCP; кадры сняты CPU-рендером моделей движка.",
+  "limits": "Кривые не правятся мышью в Studio, только в документе и в сценариях. Отверстия в профилях пока не поддерживаются.",
+  "branch": "claude/project-thread-c1zkqs",
+  "commit": null,
+  "media": [
+    {"src": "docs/devlog/media/2026-12-12-modeling-curves/curves.png", "caption": "Ваза (вращение сплайна), бутылка (лофт от квадрата к кругу) и крючок (протяжка круга по кривой Безье).", "captionEn": "Vase (lathe of a spline), bottle (loft from a square to a circle) and hook (circle swept along a Bezier curve)."}
+  ],
+  "links": [{"title": "Моделирование", "href": "docs/modeling.md"}],
+  "author": "studio",
+  "titleEn": "Modeling: curves, loft and spline sweeps",
+  "summaryEn": "Model profiles and paths are now curves: Catmull-Rom and Bezier splines, circles, arcs and rounded rectangles. Sweeps along a curve twist, taper and close into rings, lofts pass through sections, and lathes can be partial.",
+  "bodyEn": [
+    "A curve in a model document is a point list or a description: a Catmull-Rom spline through every point, a Bezier curve with handles, a circle or arc, a rounded rectangle, or a polyline with rounded corners. Any curve can be resampled evenly by length.",
+    "A sweep carries the profile along the path with twist and taper. A closed path makes a seamless ring, an open profile makes a ribbon, and a fixed up direction keeps the profile level, as for a road or rail. A loft joins several sections, such as a square base and a round neck, and passes smoothly through the middle ones. A lathe can be partial, with its cut faces capped.",
+    "Surfaces get UVs by length and smooth normals. The new MCP operation modeling_curve shows a curve's points. Three Lua examples were added: a vase, a bottle and a hook."
+  ],
+  "verifiedEn": "Linux: 94 checks of curves and surfaces (closed and consistently wound, volumes of a cylinder, torus, sphere, quarter lathe and rounded rectangle) and 15 modeling tests with MCP; frames captured with the engine's CPU model renderer.",
+  "limitsEn": "Curves are not edited with the mouse in Studio yet, only in documents and scripts. Profiles with holes are not supported yet."
+}

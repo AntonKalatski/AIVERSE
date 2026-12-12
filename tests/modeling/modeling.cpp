@@ -269,6 +269,13 @@ int main() {
         check(described["parts"].size() == 5 && described.getInt("revision") == 3 &&
                   described["warnings"].dump(-1).find("y = ") != std::string::npos,
               "describe lists parts and the ground warning");
+        // Stage M9: curve sampling through MCP.
+        auto curve = Json::parse(R"({"dimensions":2,"curve":{"type":"rect","size":[2,1],"radius":0.2,"samples":4}})");
+        auto sampled = call("modeling_curve", curve);
+        check(sampled.getInt("count") == 20 && sampled["closed"].boolean() && sampled["length"].toDouble() > 5.6 &&
+                  sampled["length"].toDouble() < 5.7,
+              "modeling_curve samples a rounded rect");
+        check(ws.call("modeling_curve", Json::parse(R"({"dimensions":4,"curve":[[0,0],[1,1]]})")).has("error"), "modeling_curve checks dimensions");
         // Stage M8: colliders and fracture through MCP.
         auto collide = Json::object();
         collide.set("name", Json::string("crates"));

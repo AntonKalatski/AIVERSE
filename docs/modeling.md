@@ -96,17 +96,53 @@ internal parent links with prefixed IDs. Skinned copies require explicit skin re
 | `bevelBox` | `size`, `bevel`, `steps` (2–16) |
 | `sphere` | `radius`, `segments`, `rings` |
 | `cylinder`, `cone` | `radius`, `height`, `segments`, cylinder `topRadius` |
-| `lathe` | `profile:[[radius,y],...]`, `segments` |
-| `extrude` | simple `profile:[[x,y],...]`, `height` along Z |
-| `sweep` | simple `profile:[[x,y],...]`, `path:[[x,y,z],...]` |
+| `lathe` | `profile` curve of `[radius,y]` (open by default), `segments` (3–256), `angle` (degrees, default 360), `caps`, `smooth` |
+| `extrude` | `profile` curve (closed), `height` along Z |
+| `sweep` | `profile` 2D curve, `path` 3D curve, `twist` (degrees), `scale`, `up`, `caps`, `smooth` |
+| `loft` | `sections:[{profile, at, rotate, scale}]` (2–64), `samples`, `smooth`, `steps`, `caps`, `smoothNormals` |
 | `cable` | `anchors:[[x,y,z],...]`, `sag`, `radius`, `segments`, `sides`, `strands`, `spacing`, `bundleAxis`, `down`, `uvRepeat`, `caps`; see [cables](cables.md) |
 | `mesh` | `vertices:[[x,y,z],...]`, triangle `indices:[...]` |
 | `boolean` | `a`, `b` preceding node IDs; `operation:union|subtract|intersect` |
 
-Profiles support concavity and are triangulated with ear clipping. Holes and
-self-intersections are not supported. Lathe profiles are open radius/height paths;
-include points on the axis to close the ends. Sweep uses transported local frames;
-it does not automatically resolve self-intersection at sharp bends.
+Profiles and paths are curves (see "Curves" below); a plain point list is a polyline. Closed profiles support
+concavity and are triangulated with ear clipping. Holes and self-intersections are not supported. Lathe profiles
+are open radius/height paths by default; include points on the axis to close the ends, or pass a closed curve
+(a ring revolves into a torus). Sweep uses transported local frames; it does not automatically resolve
+self-intersection at sharp bends.
+
+### Curves (4.1.0, stage M9)
+
+A curve is a point list (polyline) or an object with `type`:
+
+| type | Keys |
+|---|---|
+| `polyline` | `points`, `closed`, `round` (corner radius, arcs with `samples` steps) |
+| `catmullRom` | `points` (the curve passes through each), `closed`, `samples` per span (1–64, default 8); centripetal, no loops or cusps |
+| `bezier` | `points` = anchor, handle, handle, anchor, ... (3k+1 open, 3k closed), `samples` per segment (default 12) |
+| `circle` | `radius`, `samples` (default 32), `angle` (degrees; below 360 an open arc), `center` |
+| `rect` | `size:[w,h]`, `radius` (rounded corners), `samples` per corner, `center` |
+
+Every type takes `resample: N` (N points evenly spaced by arclength). Profiles are 2D, paths 3D (`circle` and
+`rect` paths lie in the XZ plane). A closed profile is made counter-clockwise. At most 4,096 path samples and 512
+profile samples. `modeling_curve {curve, dimensions: 2|3}` returns the sampled points, `closed` and `length`.
+
+- `sweep`: the profile's x and y follow the path's transported frame (`up:[x,y,z]` keeps the profile's +Y towards
+  `up` instead, e.g. roads and rails). `twist` turns the profile over the path length; `scale` is a number, `[start,
+  end]` or `[[sx,sy],[sx,sy]]`, linear in path length. A closed path (for example a `circle`) makes a ring without
+  caps and with a seamless join. An open profile (`closed: false`) makes a ribbon. `caps` (default true) closes the
+  ends of an open path.
+- `loft`: each section places its profile in its own plane: `at` (default `[0,0,index]`), `rotate` (degrees, XYZ;
+  the profile's +Z is its normal), `scale`. All profiles are resampled to `samples` points (default the largest
+  count) starting nearest +X of their centre, so a square can loft into a circle. With three or more sections and
+  `smooth` (default true) the surface passes through every section on Catmull-Rom curves with `steps` rings per span.
+- `lathe`: `angle` below 360 makes a partial revolution whose cut faces are capped (`caps`).
+- UVs run along the profile (0–1) and along the path in metres. `smooth` normals default to on when the profile or
+  path is a smooth curve type (`catmullRom`, `bezier`, `circle`, rounded `polyline`).
+
+GPU twin: none, by exemption (catalog `modeling.curves`): curves and the surfaces they drive are authoring-time
+construction from a bounded description, built once per document build and cached; the frame transport along a
+path is sequential. Bulk work on the result (smoothing, displacement, remeshing) runs through the twinned mesh
+operations.
 
 Boolean operands use their **local geometry**, including its modifiers. Node
 transforms are not applied to boolean operands; use a geometry `transform` for
@@ -529,3 +565,4 @@ The engine never depends on it (checked by `tools/layers/check_layers.py`).
 | M6 | Studio workbench: InputFlow preview with ray face selection and drag gizmos (`modeling_pick`, `modeling_gizmo`), extrude face, parameters, parts, Lua scripts. |
 | M7 | Generation from a description: workflow reference in the modeling skill, `modeling_describe` checks, example scripts. |
 | M8 | Collision shapes for Box3D (`modeling_collision`) and pre-fractured pieces with bonds for FRACTURE (`modeling_fracture`). |
+| M9 | Curves: Catmull-Rom, Bezier, circles and rounded rectangles; sweep along a spline with twist, taper and closed paths, loft through sections, partial lathe (`modeling_curve`). |

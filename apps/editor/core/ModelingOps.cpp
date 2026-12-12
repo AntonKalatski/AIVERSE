@@ -587,6 +587,16 @@ void registerModelingOps(Workspace &ws) {
                 r.set("revision", revisionValue);
             return r;
         });
+    // Stage M9: sample a curve description (what sweep / loft / lathe will use), for previews and checks.
+    add("modeling_curve",
+        "Sample a curve (point list or {type: polyline|catmullRom|bezier|circle|rect, points, closed, samples, round, "
+        "radius, size, angle, center, resample}) in 2 or 3 dimensions; returns points, closed, length and count.",
+        [](const Json &p) {
+            const auto dims = p.getInt("dimensions", 3);
+            if (dims != 2 && dims != 3)
+                throw std::invalid_argument("dimensions must be 2 or 3");
+            return modeling::curveJson(modeling::sampleCurve(p["curve"], int(dims), p.getBool("closed", false)));
+        });
     // Stage M7: numbers an agent checks against its plan after generating a model from a description.
     add("modeling_describe",
         "Describe a built model (name or document): overall size, per-node world bounds, materials, triangles, and "

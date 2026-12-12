@@ -5006,7 +5006,8 @@
         },
         {
           "id": "modeling-curves",
-          "status": "planned",
+          "status": "done",
+          "date": "2026-12-12",
           "target": "4.1.0",
           "title": "Моделирование: кривые, лофт и протяжка по сплайну",
           "titleEn": "Modeling: curves, loft and spline sweeps",
