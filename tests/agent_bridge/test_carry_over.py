@@ -89,6 +89,44 @@ class CarryOverTests(unittest.TestCase):
         root=[entry("native/Income.cpp"),entry("native/income.twin.lua")]   # single module at the native/ root
         self.assertEqual(self.store.record_project_patch(self.agent,pid2,root,DIFF)["status"],"proposed")
 
+    def test_lua_twin_edit_is_ported_to_cpp(self):
+        # LivePatch Stage 45: an accepted lua:<id> edit is owed a C++ port carrying exactly the accepted twin,
+        # and it counts as carried only with a passing --lua-twin-parity report of that build.
+        twin=b"function tick(s) s.v['gold']=s.v['gold']+50 end\n"
+        pid="5"*32
+        self.store.propose_patch(self.agent,self.fb,pid,"Logic","lua:pulse",base64.b64encode(twin).decode())
+        self.store.report_patch(self.device,pid,"accepted","receipt")
+        logic=self.store.patch_state(self.agent,pid)["logic"]
+        self.assertEqual((logic["state"],logic["cpp_port"]),("live_twin","required"))
+        cpp=entry("native/pulse/PulseModule.cpp")
+        for bad,why in (([cpp],"twin.lua"),
+                        ([cpp,entry("native/pulse/pulse.twin.lua",b"function tick(s) end\n")],"differs"),
+                        ([entry("native/pulse/pulse.twin.lua",twin)],"C\\+\\+"),
+                        ([entry("native/pulse/pulse.twin.lua",twin),entry("native/other/Other.cpp")],"C\\+\\+")):
+            with self.subTest(why=why), self.assertRaisesRegex(BridgeError,why):
+                self.store.record_project_patch(self.agent,pid,bad,DIFF)
+        files=[cpp,entry("native/pulse/pulse.twin.lua",twin)]
+        self.assertEqual(self.store.record_project_patch(self.agent,pid,files,DIFF)["status"],"proposed")
+        self.assertEqual(self.store.patch_state(self.agent,pid)["logic"]["cpp_port"],"recorded")
+        self.store.mark_project_patch(self.agent,pid,"applied","c"*40)
+        self.assertEqual(self.store.patch_state(self.agent,pid)["logic"]["cpp_port"],"committed")
+        good={"ok":True,"ticks":1200,"twinned":["pulse"],"missing":[],"refused":[],"firstDivergence":-1,"seed":1}
+        for bad in (None,dict(good,ok=False),dict(good,ticks=10),dict(good,twinned=["other"]),
+                    dict(good,firstDivergence=7),dict(good,refused=["pulse"]),dict(good,ticks="1200")):
+            with self.subTest(parity=bad), self.assertRaisesRegex(BridgeError,"lua-twin-parity"):
+                self.store.mark_project_patch(self.agent,pid,"carried_over","c"*40,"build-1",bad)
+        self.store.mark_project_patch(self.agent,pid,"carried_over","c"*40,"build-1",good)
+        logic=self.store.patch_state(self.agent,pid)["logic"]
+        self.assertEqual((logic["cpp_port"],logic["in_build"],logic["twin_parity"]["ticks"]),("in_build","build-1",1200))
+        # "static" returns to the C++ hooks: nothing to port, no parity needed.
+        sid="6"*32
+        self.store.propose_patch(self.agent,self.fb,sid,"Logic","lua:pulse",base64.b64encode(b"static").decode())
+        self.store.report_patch(self.device,sid,"accepted","receipt")
+        self.assertEqual(self.store.patch_state(self.agent,sid)["logic"]["state"],"live_twin_static")
+        self.store.record_project_patch(self.agent,sid,[cpp],DIFF)
+        self.store.mark_project_patch(self.agent,sid,"applied","e"*40)
+        self.assertEqual(self.store.mark_project_patch(self.agent,sid,"carried_over","e"*40,"build-2")["status"],"carried_over")
+
     def test_lua_policy_twin_note(self):
         root=pathlib.Path(self.tmp.name)/"twins"
         (root/"native"/"pulse").mkdir(parents=True)

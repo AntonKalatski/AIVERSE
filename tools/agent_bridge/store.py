@@ -68,6 +68,30 @@ def target_id(value):
 
 
 MAX_PROJECT_FILES = 256
+# LivePatch Stage 45: an accepted lua:<id> twin edit is ported to C++ and proven equal before it counts as carried.
+MIN_TWIN_PARITY_TICKS = 300
+
+
+def lua_twin_module(target):
+    """Module id of a Kind Logic lua:<id> target, else None."""
+    if not isinstance(target, str) or not target.startswith("lua:"):
+        return None
+    module = target[4:]
+    return module if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", module) else None
+
+
+def twin_payload(payload):
+    """The accepted twin source bytes, or None for "static" (back to the C++ hooks: nothing to port)."""
+    data = bytes(payload)
+    return None if data.strip() == b"static" else data
+
+
+def twin_parity_ok(report, module):
+    """The aiverse_headless --lua-twin-parity report proves the ported C++ equals the accepted twin."""
+    return (isinstance(report, dict) and report.get("ok") is True and type(report.get("ticks")) is int
+            and report["ticks"] >= MIN_TWIN_PARITY_TICKS and isinstance(report.get("twinned"), list)
+            and module in report["twinned"] and module not in (report.get("refused") or [])
+            and report.get("firstDivergence", -1) == -1)
 
 
 def project_path(value):
@@ -232,6 +256,9 @@ class Store:
             for column, default in (("options", "''"), ("choice", "''"), ("origin", "'agent'"), ("note", "''")):
                 if column not in columns:
                     db.execute("ALTER TABLE bridge_patches ADD COLUMN " + column + " TEXT NOT NULL DEFAULT " + default)
+            columns = {r[1] for r in db.execute("PRAGMA table_info(bridge_project_patches)")}
+            if "parity" not in columns:
+                db.execute("ALTER TABLE bridge_project_patches ADD COLUMN parity TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def transaction(self):
@@ -514,7 +541,7 @@ class Store:
         with self.transaction() as db:
             sid = self._scope(db,token)["id"]
             row = db.execute("""SELECT p.id,p.feedback,p.envelope,p.payload,p.status,p.receipt,p.options,p.choice,
-                p.origin,p.created,pp.status AS project_status,pp.manifest,pp.commit_sha,pp.build,
+                p.origin,p.created,pp.status AS project_status,pp.manifest,pp.commit_sha,pp.build,pp.parity AS twin_parity,
                 r.status AS relaunch_status,r.build AS relaunch_build,r.report AS relaunch_report,r.tick AS relaunch_tick
                 FROM bridge_patches p
                 LEFT JOIN bridge_project_patches pp ON pp.session=p.session AND pp.patch=p.id
@@ -573,6 +600,16 @@ class Store:
                 state = "live_module"
                 result["version"] = earlier + 1
                 result["code"] = code
+        elif status == "accepted" and lua_twin_module(target):
+            if twin_payload(row["payload"]) is None:
+                state = "live_twin_static"
+            else:
+                # Stage 45: the twin runs now; the C++ port is owed until a build proves parity.
+                state = "live_twin"
+                result["cpp_port"] = {"none":"required","proposed":"recorded","applied":"committed",
+                                      "carried_over":"in_build","refused":"refused"}.get(carry["state"],"required")
+                if row["twin_parity"]:
+                    result["twin_parity"] = json.loads(row["twin_parity"])
         elif status == "accepted":
             state = "live_data"
         result["state"] = state
@@ -674,10 +711,12 @@ class Store:
         manifest=json.dumps(sorted(files,key=lambda f:f["path"]),sort_keys=True,separators=(",",":"))
         with self.transaction() as db:
             sid=self._scope(db,token,"agent")["id"]
-            row=db.execute("SELECT status FROM bridge_patches WHERE session=? AND id=?",(sid,patch_id)).fetchone()
+            row=db.execute("SELECT status,envelope,payload FROM bridge_patches WHERE session=? AND id=?",
+                           (sid,patch_id)).fetchone()
             require(row is not None,"patch not found")
             require(row["status"] in ("accepted","relaunch"),
                     "only an accepted (or relaunch-chosen) live patch yields a project patch")
+            self._require_twin_port(row,files)
             prior=db.execute("SELECT manifest,diff,status FROM bridge_project_patches WHERE session=? AND patch=?",
                              (sid,patch_id)).fetchone()
             if prior:
@@ -688,25 +727,56 @@ class Store:
                        VALUES(?,?,?,?,?)""",(sid,patch_id,manifest,data,int(time.time())))
             return {"patch_id":patch_id,"status":"proposed"}
 
-    def mark_project_patch(self, token, patch_id, status, commit_sha="", build=""):
+    @staticmethod
+    def _require_twin_port(row, files):
+        """Stage 45: the project patch of an accepted lua:<id> edit is its C++ port. It must carry the exact twin
+        the owner accepted (same bytes) next to that module's C++ change, so the C++ is the source again."""
+        module = lua_twin_module(json.loads(row["envelope"]).get("target"))
+        twin = twin_payload(row["payload"]) if module else None
+        if twin is None:
+            return
+        digest = hashlib.sha256(twin).hexdigest()
+        names = [f["path"] for f in files if f["path"].split("/")[0] == "native"
+                 and f["path"].split("/")[-1] == module + ".twin.lua"]
+        require(names, f"port the accepted lua:{module} edit to C++: record native/<module>/{module}.twin.lua "
+                       "with the accepted bytes together with the module's C++ change")
+        ok = [f for f in files if f["path"] in names and f["sha256"] == digest and f["bytes"] == len(twin)]
+        require(ok, f"native/.../{module}.twin.lua differs from the twin accepted on the device; "
+                    "carry the accepted source and make the same change in C++")
+        require(twin_with_cpp(ok[0]["path"], files), f"lua:{module}: the C++ port of the twin edit is missing "
+                "(change the module's .cpp/.h in the same folder)")
+
+    def mark_project_patch(self, token, patch_id, status, commit_sha="", build="", parity=None):
         """applied = committed to the project branch; carried_over = the next build/test of
-        that commit passed (commit and build id required); refused = developer declined."""
+        that commit passed (commit and build id required); refused = developer declined.
+        For an accepted lua:<id> twin edit, carried_over also needs the --lua-twin-parity report of that build
+        proving the ported C++ equals the twin every tick (Stage 45)."""
         require(status in ("applied","carried_over","refused"),"invalid project patch status")
         require(status=="refused" or hex_id(commit_sha,40),"commit SHA required")
         require(status!="carried_over" or target_id(build),"build id required")
         order={"proposed":0,"applied":1,"carried_over":2,"refused":2}
         with self.transaction() as db:
             sid=self._scope(db,token,"agent")["id"]
-            row=db.execute("SELECT status,commit_sha FROM bridge_project_patches WHERE session=? AND patch=?",
-                           (sid,patch_id)).fetchone()
+            row=db.execute("""SELECT pp.status,pp.commit_sha,p.envelope,p.payload FROM bridge_project_patches pp
+                JOIN bridge_patches p ON p.session=pp.session AND p.id=pp.patch
+                WHERE pp.session=? AND pp.patch=?""",(sid,patch_id)).fetchone()
             require(row is not None,"project patch not found")
             if row["status"]==status:
                 return {"patch_id":patch_id,"status":status}
             require(order[status]>order[row["status"]] and row["status"] not in ("refused","carried_over"),
                     "invalid project patch transition")
             require(status!="carried_over" or row["commit_sha"]==commit_sha,"carried-over build must use the applied commit")
-            db.execute("UPDATE bridge_project_patches SET status=?,commit_sha=?,build=? WHERE session=? AND patch=?",
-                       (status,commit_sha,build,sid,patch_id))
+            module = lua_twin_module(json.loads(row["envelope"]).get("target"))
+            stored = ""
+            if status=="carried_over" and module and twin_payload(row["payload"]) is not None:
+                require(twin_parity_ok(parity,module),
+                        f"lua:{module}: carried_over needs a passing aiverse_headless --lua-twin-parity report of this "
+                        f"build (ok, >= {MIN_TWIN_PARITY_TICKS} ticks, {module} twinned, no divergence)")
+                stored = json.dumps({k:parity[k] for k in ("ok","ticks","twinned","seed") if k in parity},
+                                    sort_keys=True,separators=(",",":"))
+                require(len(stored)<=MAX_PARITY_REPORT,"parity report too large")
+            db.execute("UPDATE bridge_project_patches SET status=?,commit_sha=?,build=?,parity=? WHERE session=? AND patch=?",
+                       (status,commit_sha,build,stored,sid,patch_id))
             return {"patch_id":patch_id,"status":status}
 
     def get_project_patch(self, token, patch_id):

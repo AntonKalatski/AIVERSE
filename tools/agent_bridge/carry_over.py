@@ -10,10 +10,15 @@ the project's git working copy:
   5. commits (reviewable branch; never pushes, never touches main);
   6. optionally runs the build/test command (--build-cmd, argv form, run in the project folder) and reports
      carried_over with a build id only when it exits 0; otherwise the patch stays applied.
-Prints {"patch_id","status","commit_sha","build","branch"}. With --store and --token (a local bridge store) it also
+  7. when the bundle carries a native/<module>/<id>.twin.lua (the C++ port of an accepted lua:<id> edit, Stage 45),
+     a passing build also needs --parity-cmd (argv, run in the project folder after the build, normally
+     `aiverse_headless --project . --lua-twin-parity --twin-ticks 600`): its "LUA TWIN PARITY {json}" line must
+     report ok, and that report is recorded with carried_over.
+Prints {"patch_id","status","commit_sha","build","branch"[,"parity"]}. With --store and --token (a local bridge store) it also
 records the result with mark_project_patch; otherwise report it with livepatch_mark_project_patch.
 
   carry_over.py --project DIR --patch-id HEX32 --bundle bundle.json [--build-cmd "cmake --build b --target x"]
+                [--parity-cmd "build/aiverse_headless --project . --lua-twin-parity --twin-ticks 600"]
 """
 import argparse
 import base64
@@ -76,7 +81,32 @@ def matches_manifest(entry, indexed, working):
             and working == indexed.replace(b"\n", b"\r\n"))
 
 
-def carry(project, patch_id, bundle, build_cmd=None, build_id=None, run=subprocess.run):
+PARITY_PREFIX = "LUA TWIN PARITY "
+
+
+def bundle_twins(files):
+    """Module ids of the Lua twins this bundle carries (native/.../<id>.twin.lua)."""
+    out = []
+    for f in files:
+        name = f["path"].split("/")[-1]
+        if f["path"].startswith("native/") and name.endswith(".twin.lua"):
+            out.append(name[:-len(".twin.lua")])
+    return out
+
+
+def parse_parity(stdout):
+    """The last LUA TWIN PARITY {json} line of aiverse_headless output, or None."""
+    report = None
+    for line in stdout.splitlines():
+        if line.startswith(PARITY_PREFIX):
+            try:
+                report = json.loads(line[len(PARITY_PREFIX):])
+            except ValueError:
+                report = None
+    return report if isinstance(report, dict) else None
+
+
+def carry(project, patch_id, bundle, build_cmd=None, build_id=None, run=subprocess.run, parity_cmd=None):
     if not hex_id(patch_id, 32):
         raise CarryError("patch id: 32 lowercase hex digits")
     project = pathlib.Path(project).resolve()
@@ -136,6 +166,21 @@ def carry(project, patch_id, bundle, build_cmd=None, build_id=None, run=subproce
         argv = shlex.split(build_cmd) if isinstance(build_cmd, str) else list(build_cmd)
         rc = run(argv, cwd=project).returncode
         result["build_exit"] = rc
+        twins = bundle_twins(files)
+        if rc == 0 and twins:
+            # The ported C++ must equal the accepted twin every tick before the edit counts as carried.
+            if not parity_cmd:
+                raise CarryError("this patch ports a Lua twin edit to C++: pass --parity-cmd "
+                                 "(aiverse_headless --project . --lua-twin-parity) to prove the C++ equals the twin")
+            pargv = shlex.split(parity_cmd) if isinstance(parity_cmd, str) else list(parity_cmd)
+            pr = run(pargv, cwd=project, capture_output=True, text=True)
+            report = parse_parity(pr.stdout or "")
+            result["parity"] = report
+            ok = pr.returncode == 0 and report is not None and report.get("ok") is True and \
+                all(t in (report.get("twinned") or []) for t in twins)
+            result["parity_exit"] = pr.returncode
+            if not ok:
+                rc = 1
         if rc == 0:
             bid = build_id or f"{sha[:12]}-{int(time.time())}"
             if not target_id(bid):
@@ -151,6 +196,7 @@ def main(argv=None):
     ap.add_argument("--bundle", help="bundle JSON (files, diff_base64); default: read from --store")
     ap.add_argument("--build-cmd")
     ap.add_argument("--build-id")
+    ap.add_argument("--parity-cmd", help="Lua twin ports: aiverse_headless --project . --lua-twin-parity ...")
     ap.add_argument("--store", help="local bridge SQLite store (records the result)")
     ap.add_argument("--token", help="agent token for --store")
     a = ap.parse_args(argv)
@@ -164,11 +210,12 @@ def main(argv=None):
             bundle = store.get_project_patch(a.token, a.patch_id)
         else:
             raise CarryError("--bundle or --store is required")
-        result = carry(a.project, a.patch_id, bundle, a.build_cmd, a.build_id)
+        result = carry(a.project, a.patch_id, bundle, a.build_cmd, a.build_id, parity_cmd=a.parity_cmd)
         if store:
             store.mark_project_patch(a.token, a.patch_id, "applied", result["commit_sha"])
             if result["status"] == "carried_over":
-                store.mark_project_patch(a.token, a.patch_id, "carried_over", result["commit_sha"], result["build"])
+                store.mark_project_patch(a.token, a.patch_id, "carried_over", result["commit_sha"], result["build"],
+                                         result.get("parity"))
     except (CarryError, BridgeError, OSError, ValueError) as e:
         print(f"carry_over: {e}", file=sys.stderr)
         return 2

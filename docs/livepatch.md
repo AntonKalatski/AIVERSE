@@ -431,6 +431,19 @@ Kind PresentationSettings, target `prisma-stack:PUBLICATION` (same view publicat
 
 Tests: `tests/render/prisma_volume.cpp` (`prisma_volume`): address, payload refusals (unknown id, empty edit, graph add, wrong value types, strict values), stale revision, disable/remove/add-with-values/add-with-defaults, catalog order, base profile and other view untouched, unencoded pass reported, rollback, all disabled (inactive receipt), empty profile gets an effect, external upscaler refused. E2E (Linux, Vulkan, MARKUP + bridge + MCP agent): empty profile, `{"colorGrade":{"saturation":0.1,"contrast":1.3},"vignette":{...},"grain":{...}}` turned the paused frame noir, accepted; profile with colorGrade (saturation 0) and vignette, `{"colorGrade":false,"vignette":null}` returned the colour and removed the vignette, accepted. Metal/GLES/web: not run.
 
+## Stage 45 — the C++ port of an accepted Lua twin edit, proven by parity
+
+Owner rule (docs/markup.md "4.1.0 scope"): after the agent fixes logic in the Lua twin, it ports the same change to C++. The bridge now treats an accepted `lua:<id>` edit (not `static`) as owing that port:
+
+- `livepatch_patch_state` / MARKUP history: Logic state `live_twin` with `cpp_port` = `required` (nothing recorded) → `recorded` → `committed` → `in_build` (with `twin_parity`), or `refused`; `live_twin_static` for `static`. MARKUP's Edit history shows "C++ port: ..." and "Lua twin = C++ for N ticks".
+- `livepatch_record_project_patch` for that patch must carry `native/[<module>/]<id>.twin.lua` with exactly the accepted bytes (sha256 and size) and a C++ change of the same module folder; a missing twin, a different twin or a twin without C++ is refused with the reason.
+- `livepatch_mark_project_patch(..., "carried_over", ..., parity)` needs the `LUA TWIN PARITY` JSON of that build: `ok`, at least 300 ticks, the module in `twinned`, not refused, `firstDivergence` −1. The kept summary (ok, ticks, twinned, seed) is shown in the state.
+- `tools/agent_bridge/carry_over.py --parity-cmd "<aiverse_headless> --project . --lua-twin-parity --twin-ticks 600"`: when the bundle carries a twin, a passing build counts as carried only when the parity command reports ok for every carried twin; the report is printed and recorded. Without `--parity-cmd` such a bundle is refused after the commit (branch left for review); a failing parity leaves it `applied`.
+
+Agent loop: propose the edited twin as `lua:<id>`, owner previews/accepts on the paused frame → edit the module's C++ the same way and copy the accepted twin into the project → build the headless target and run `--lua-twin-parity` until it reports ok → record the project patch (C++ + twin) → `carry_over.py` with `--build-cmd` and `--parity-cmd`.
+
+Tests: `tests/agent_bridge/test_carry_over.py` (`test_lua_twin_edit_is_ported_to_cpp`: required/recorded/committed/in_build, the four refusals, seven bad parity reports, `static`), `tests/agent_bridge/test_native_module.py` (generated module with twin needs `--parity-cmd`; failing parity stays applied; parser). E2E (Linux, Vulkan, MARKUP + bridge + MCP agent, scratch project with the generated `reinforce` module): `lua:reinforce` with a twin that counts a reinforcement wave every `cfg.period` ticks, accepted on the paused frame (state `live_twin`, `cpp_port` required); a wrong C++ port (+2) diverged at tick 1 (`spawned` cpp 2, lua 1); the right port matched for 600 ticks; recorded (`recorded`), `carry_over.py` built `aiverse_headless` with the new C++, parity ok, state `in_build` with the build id and `twin_parity` 600 ticks.
+
 ## Stage 36b — MARKUP read model: field values, local patches, carry-over and Logic state
 
 Requested by MARKUP (its Stage 4A). All of it is generic:
