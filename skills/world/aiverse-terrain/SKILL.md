@@ -24,6 +24,16 @@ Authority: `docs/terrain.md` (contract and branches), `docs/game-format.md` (key
    (game.json / rules.json `terrain.layers[i].stochastic`; High tier). TerraWeave clipmap palettes set
    `TerrainMaterialSlot::stochasticTiling`. Shared kernel `engine/render/StochasticTileSampling.h`; leave it off for
    structured maps (tiles, bricks) and use the control `noDetile` bit where a cell must repeat exactly.
+   Studio terrain editor (docs/terrain-editor.md): the Terrain panel's Scene brush (Sculpt, Paint, Vegetation,
+   Objects; InputFlow scene contexts, one History step per stroke). Brush kernels are shared
+   (`engine/world/TerrainBrush.h`, GPU twin `GpuTerrainBrush.h`), so an MCP dab equals a Studio dab.
+   Vegetation / props / rocks: `terrain_scatter {x, z, radius, types[], density, spacing, maxSlope, minHeight,
+   maxHeight, scaleMin, scaleMax, randomYaw, seed, mode: add|erase}` (objects of rules types with
+   components.Transform yaw / scale; deterministic per seed). Trees and rocks from the modeling generators are
+   ordinary types here.
+   On pause in MARKUP (no rebuild): LivePatch Kind Logic target `terrain` with `{"strokes":[{tool: sculpt|paint,
+   op, layer, points: [[x,z]...], radius, strength, hardness}]}` (`engine/livepatch/TerrainPatch.h`); objects on
+   pause go through Kind Object / target `types` spawn. Heightfield-simulation maps: paint only on pause.
 4. Heightmaps: `heightmap_export` / `heightmap_import` (16-bit PNG; `detail: true` for the detail grid).
 5. Planets: the same tools with `body` and `face` (`apps/editor/core/PlanetDetailOps.cpp`,
    `engine/view/game/GamePlanetDetail.cpp`); planet bodies themselves - `skills/world/aiverse-planets`.

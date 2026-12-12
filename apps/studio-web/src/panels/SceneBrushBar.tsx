@@ -7,7 +7,7 @@ import type { StudioSceneBrush, EvolveLayer, EvolveLiveState, AetherLayer } from
 
 export type BrushKind = StudioSceneBrush['kind'];
 const KIND_LABEL: Record<BrushKind, string> = {
-  terrain: 'Sculpt', sparse: 'Open world', paint: 'Paint', objects: 'Objects', tiles: 'Tiles', region: 'Regions', field: 'Field', road: 'Draw road', river: 'Draw river', caverns: 'Caverns',
+  terrain: 'Sculpt', sparse: 'Open world', paint: 'Paint', scatter: 'Vegetation', objects: 'Objects', tiles: 'Tiles', region: 'Regions', field: 'Field', road: 'Draw road', river: 'Draw river', caverns: 'Caverns',
 };
 const OPS: Array<[StudioSceneBrush['op'], string]> = [['raise', 'Raise'], ['lower', 'Lower'], ['smooth', 'Smooth'], ['flatten', 'Flatten'], ['set','Set height'], ['noise', 'Noise'], ['erode', 'Erode'], ['stamp','Stamp']];
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -30,6 +30,35 @@ function Slider({ label, value, min, max, step, onCommit }: { label: string; val
   return <label className="ptp__row"><span>{label}</span>
     <input type="range" min={min} max={max} step={step} value={v} onChange={e => setV(Number(e.target.value))}
       onPointerUp={() => v !== value && onCommit(v)} onKeyUp={() => v !== value && onCommit(v)}/><output>{v}</output></label>;
+}
+
+/** Vegetation & objects brush (terrain_scatter): several types mixed per dab, density, spacing, slope and height rules, random yaw and scale. */
+function ScatterControls({ brush, types, set }: { brush: StudioSceneBrush; types: string[]; set: (patch: Partial<StudioSceneBrush>) => void }) {
+  const [filter, setFilter] = useState('');
+  const chosen = brush.scatterTypes ?? [];
+  const toggle = (t: string) => set({ scatterTypes: chosen.includes(t) ? chosen.filter(x => x !== t) : [...chosen, t].slice(0, 32) });
+  const shown = types.filter(t => !filter || t.toLowerCase().includes(filter.toLowerCase())).slice(0, 80);
+  return <fieldset className="tbrush__stamp"><legend>Vegetation &amp; objects</legend>
+    <div className="tbrush__choice"><span>Types ({chosen.length})</span>
+      {types.length > 12 && <input className="au-input tbrush__filter" placeholder="Filter (tree, bush, rock…)" value={filter} onChange={e => setFilter(e.target.value)}/>}
+      <div className="tbrush__chips" role="group" aria-label="Scatter types">
+        {shown.map(t => <button key={t} type="button" aria-pressed={chosen.includes(t)} className={chosen.includes(t) ? 'is-on' : ''} onClick={() => toggle(t)}>{t}</button>)}
+        {!types.length && <em>none in this project</em>}
+      </div></div>
+    <div className="ptp__seg" role="radiogroup" aria-label="Scatter mode">
+      <button type="button" role="radio" aria-checked={!brush.scatterErase} className={!brush.scatterErase ? 'is-on' : ''} onClick={() => set({ scatterErase: false })}>Add</button>
+      <button type="button" role="radio" aria-checked={!!brush.scatterErase} className={brush.scatterErase ? 'is-on' : ''} onClick={() => set({ scatterErase: true })}>Erase</button>
+    </div>
+    <Slider label="Density / 100 m²" value={brush.density ?? 8} min={0.5} max={100} step={0.5} onCommit={v => set({ density: v })}/>
+    <Slider label="Min spacing" value={brush.spacing ?? 1.5} min={0} max={20} step={0.25} onCommit={v => set({ spacing: v })}/>
+    <Slider label="Max slope, °" value={brush.maxSlope ?? 35} min={0} max={90} step={1} onCommit={v => set({ maxSlope: v })}/>
+    <Slider label="Min height" value={brush.minHeight ?? -10000} min={-200} max={200} step={0.5} onCommit={v => set({ minHeight: v })}/>
+    <Slider label="Max height" value={brush.maxHeight ?? 10000} min={-200} max={200} step={0.5} onCommit={v => set({ maxHeight: v })}/>
+    <Slider label="Scale min" value={brush.scaleMin ?? 0.85} min={0.1} max={4} step={0.05} onCommit={v => set({ scaleMin: v })}/>
+    <Slider label="Scale max" value={brush.scaleMax ?? 1.15} min={0.1} max={4} step={0.05} onCommit={v => set({ scaleMax: v })}/>
+    <label className="ptp__row"><span>Random rotation</span><input type="checkbox" checked={brush.randomYaw ?? true} onChange={e => set({ randomYaw: e.target.checked })}/></label>
+    <small>Shift while painting switches Add and Erase. Erase with no type chosen removes every object under the brush.</small>
+  </fieldset>;
 }
 
 /**
@@ -219,7 +248,7 @@ export default function SceneBrushBar({ kinds, fields=EMPTY_FIELDS, tileCatalog,
   useEffect(() => {
     // Choices for the active tool, from the same ops the panels use.
     if (kind === 'road') void op('road_types').then(r => setOptions(o => ({ ...o, roads: (r.types ?? []).map((t: any) => t.id ?? t.name).filter(Boolean) }))).catch(() => {});
-    if (kind === 'objects') void invoke('studio.rules', {}).then((r: any) => setOptions(o => ({ ...o, types: Object.keys(r.types ?? {}).sort() }))).catch(() => {});
+    if (kind === 'objects' || kind === 'scatter') void invoke('studio.rules', {}).then((r: any) => setOptions(o => ({ ...o, types: Object.keys(r.types ?? {}).sort() }))).catch(() => {});
   }, [kind]);
   const tileset = tileCatalog?.tilesets?.find(t => t.path === tileCatalog.mapTileset);
   // A tool with nothing chosen yet takes the first choice, so a stroke never fails on an empty setting.
@@ -239,7 +268,7 @@ export default function SceneBrushBar({ kinds, fields=EMPTY_FIELDS, tileCatalog,
   const stamping = kind==='terrain' && brush.op==='stamp';
   const detailOnly = (op:StudioSceneBrush['op']) => op==='erode' || op==='stamp';
   const usesDetail = !(brush.planet && kind==='paint') && (brush.terrainGrid==='detail' || (brush.terrainGrid==='auto' && (kind==='paint' || brush.detailScale>0 || detailOnly(brush.op))));
-  const continuous = kind === 'terrain' || kind === 'sparse' || kind === 'paint' || kind === 'tiles' || kind === 'region' || kind === 'field' || kind === 'objects';
+  const continuous = kind === 'terrain' || kind === 'sparse' || kind === 'paint' || kind === 'tiles' || kind === 'region' || kind === 'field' || kind === 'objects' || kind === 'scatter';
   return <div className={'tbrush' + (brush.armed ? ' is-armed' : '')}>
     {kinds.includes('terrain') && <h3 className="terrain-brush-heading">Terrain brush</h3>}
     {kind !== 'field' && kind !== 'river' && !kinds.includes('region') && !kinds.includes('terrain') && <EcologyLayerPicker/>}
@@ -339,6 +368,7 @@ export default function SceneBrushBar({ kinds, fields=EMPTY_FIELDS, tileCatalog,
       <Slider label="Owner" value={brush.owner} min={-1} max={8} step={1} onCommit={v => set({ owner: v })}/>
       <Slider label="Per dab" value={brush.count} min={1} max={10} step={1} onCommit={v => set({ count: v })}/>
       <Slider label="Spread" value={brush.spread} min={0} max={8} step={0.5} onCommit={v => set({ spread: v })}/></>}
+    {kind === 'scatter' && <ScatterControls brush={brush} types={options.types} set={set}/>}
     {kind === 'road' && <Choice label="Road type" value={brush.roadType} options={options.roads} onChange={v => set({ roadType: v })}/>}
     {kind === 'river' && <Slider label="Width, m" value={brush.width} min={2} max={80} step={1} onCommit={v => set({ width: v })}/>}
     {kind === 'region' && <Slider label="Radius (cells)" value={Math.floor(brush.radius)} min={0} max={24} step={1} onCommit={v => set({ radius: v || 0.5 })}/>}

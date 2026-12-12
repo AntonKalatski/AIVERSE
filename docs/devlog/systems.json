@@ -413,6 +413,16 @@
           "titleEn": "GPU caves on mobile GPUs (Adreno), release 4.1.0",
           "text": "На Adreno 610 сетка и треугольники пещер пока строятся на CPU: длинные вычислительные проходы упираются в сторожевой таймер GPU. Новые ядра считают каждую вершину ребра в своём потоке, удешевляют расчёт плотности и дают меш, бит в бит совпадающий с CPU.",
           "textEn": "On Adreno 610 the cave grid and triangles are still built on the CPU: long compute dispatches hit the GPU watchdog. New kernels compute each edge vertex in its own thread, make the density cheaper and give a mesh bit-identical to the CPU."
+        },
+        {
+          "id": "terrain-editor",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Редактор ландшафта в Studio: кисти высоты, материалы, растительность, правка на паузе",
+          "titleEn": "Studio terrain editor: height brushes, materials, vegetation, edits on pause",
+          "text": "Общее ядро кистей рельефа и материалов в движке с GPU-двойником, кисть растительности и объектов (плотность, интервал, уклон, высота, поворот и масштаб, стирание), те же операции для агента через MCP и правка рельефа на паузе в MARKUP без пересборки.",
+          "textEn": "One terrain and material brush kernel in the engine with a GPU twin, a vegetation and objects brush (density, spacing, slope, height, rotation and scale, erase), the same operations for agents through MCP, and terrain edits on pause in MARKUP without a rebuild."
         }
       ],
       "taglineEn": "Procedural terrain and nature",

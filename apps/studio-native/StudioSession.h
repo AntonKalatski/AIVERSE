@@ -102,6 +102,9 @@ public:
         std::string type; int owner=0, count=1; double spread=1;
         std::string roadType; double width=6;
         std::string caveMode="carve",caveRegionId; double caveY=-5,caveDepth=2; bool caveSurface=true;
+        // "scatter" (terrain editor, Vegetation & objects): terrain_scatter per dab; Shift erases the chosen types.
+        std::vector<std::string> scatterTypes; double density=8, spacing=1.5, maxSlope=35, minHeight=-10000, maxHeight=10000,
+            scaleMin=.85, scaleMax=1.15; bool randomYaw=true, scatterErase=false;
     };
     const SceneBrush& sceneBrush() const noexcept { return brush_; }
     // Spline editing (Roads / Water panels): "road" or "river" shows the network's handles in the Scene;

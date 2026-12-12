@@ -22,6 +22,8 @@
 #include "engine/render/Prisma.h"
 #include "engine/render/graph/TextureGraphGpuOwner.h"
 #include "engine/view/game/GameView.h"
+#include "engine/view/game/GameTerrainDetail.h"
+#include "engine/platform/ContentReader.h"
 #if AIVERSE_NATIVE_HOT_RELOAD
 #include "engine/game/NativeHotReload.h"
 #endif
@@ -231,8 +233,15 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
         auto* const owner=sim_.get();
         if(!hostCanDebug())return {};
         // Stage 46: target "types" (new types from scratch) beside the Stage 33 owners.
-        auto types=std::make_unique<livepatch::TypesPatchAdapter>(livepatch::TypesPatchHost{
+        std::unique_ptr<livepatch::Adapter> types=std::make_unique<livepatch::TypesPatchAdapter>(livepatch::TypesPatchHost{
             [this](const livepatch::TypesCandidate& c,std::string* why){return prepareLivePatchTypes(c,why);}});
+        // Terrain editor on pause: target "terrain" (sculpt / paint strokes through the shared brush kernel).
+        auto terrain=std::make_unique<livepatch::TerrainPatchAdapter>(livepatch::TerrainPatchHost{
+            [this,owner]{return sim_.get()==owner&&hostCanDebug()&&hostPaused()&&pendingHostSteps_==0&&!netMatch_&&!playback_&&
+                                !pausedPresentation_&&!pausedPresentationFault_&&!hostColor_.valid();},
+            [this](livepatch::TerrainState& out,std::string* why){return currentLivePatchTerrain(out,why);},
+            [this](const livepatch::TerrainState& state){return installLivePatchTerrain(state);}});
+        types=std::make_unique<livepatch::EitherAdapter>(std::move(types),std::move(terrain));
         return std::make_unique<livepatch::EitherAdapter>(std::move(types),
             std::make_unique<livepatch::LogicPatchAdapter>(livepatch::LogicPatchHost{owner,
             [this,owner]{return sim_.get()==owner&&hostCanDebug()&&hostPaused()&&pendingHostSteps_==0&&
@@ -737,6 +746,48 @@ bool GameClient::reopenPausedWithRules(const Json& rules,const MatchFile& paused
     return true;
 }
 
+// Terrain editor on pause: the live detail heights and splat (the last installed patch, else the map's files, else a
+// detail surface synthesised from the cell grid the player sees, like Studio's first detail sculpt).
+bool GameClient::currentLivePatchTerrain(livepatch::TerrainState& out,std::string* why){
+    auto fail=[&](const char* r){if(why)*why=r;return false;};
+    if(!sim_||netMatch_||city_||playback_||mapLoading_||!view_.get())return fail("a local paused match is required");
+    if(view_->planetMode())return fail("terrain edits on pause work on flat maps");
+    if(livePatchTerrain_){out=*livePatchTerrain_;return true;}
+    const auto& grid=mod().state(*sim_).grid;
+    game::terrain::DetailSurface d;std::vector<uint8_t> splat;std::string err;
+    if(!game::terrain::loadMapDetail(livePatchTerrainMap_,platform::makeContentReader(platform::contentRoot()),d,splat,&err)){
+        if(grid.w<=0||grid.h<=0)return fail("this map has no terrain grid");
+        game::terrain::DetailParams p;p.scale=4;p.bevel=0.12f;p.wobble=0;p.noise=0;   // classic look: keep the cliffs, only sample them
+        d.init(grid.w,grid.h,4);
+        if(grid.hasCorners())game::terrain::synthCorners(grid,p,d);
+        else game::terrain::synthLevels(grid,float(rules_.levelHeight.toDouble()),false,p,d);
+        splat.clear();
+    }
+    out.w=d.w;out.h=d.h;out.k=d.k;out.heights=game::terrain::detailToInt16(d);out.splat=std::move(splat);
+    if(!out.valid())return fail("the map's detail surface has an unexpected size");
+    return true;
+}
+bool GameClient::installLivePatchTerrain(const livepatch::TerrainState& state){
+    if(!state.valid()||!view_.get()||!dev_)return false;
+    // Heightfield simulation: units stand on the corners, so a paused height edit would leave them floating or buried.
+    // Material paint is presentation and always allowed; heights there are authored in Studio.
+    const auto& grid=mod().state(*sim_).grid;
+    if(rules_.terrain.heightfield()&&grid.hasCorners()){
+        livepatch::TerrainState base;std::string why;
+        if(livePatchTerrain_)base=*livePatchTerrain_;
+        else if(!currentLivePatchTerrain(base,&why))return false;
+        if(base.heights!=state.heights){
+            std::fputs("[livepatch] terrain: heights on a heightfield-simulation map are edited in Studio; paint only on pause\n",stderr);
+            return false;
+        }
+    }
+    game::terrain::DetailSurface d;
+    game::terrain::detailFromInt16(state.w,state.h,state.k,state.heights,d);
+    view_->setTerrainDetail(&d,state.splat.empty()?nullptr:&state.splat);
+    view_->buildTerrain(*dev_,grid);
+    livePatchTerrain_=state;livePatchObjectSceneDirty_=true;
+    return true;
+}
 std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchTypes(const livepatch::TypesCandidate& c,std::string* why){
     using namespace livepatch;
     auto fail=[&](const char* r)->std::unique_ptr<PreparedPatch>{if(why)*why=r;return {};};
@@ -1319,6 +1370,14 @@ std::string GameClient::livePatchLogicContext() const {
         out+="\nNew types: Kind Logic target types. Existing type ids:";
         std::size_t n=0;
         for(const auto& t:rules_.types){if(++n>64){out+=" ...";break;}out+=" "+t.id;}
+    }
+    // Terrain editor on pause: sculpt / paint strokes (engine/livepatch/TerrainPatch.h payload).
+    if(!netMatch_&&!city_&&!playback_&&view_.get()&&!view_->planetMode()&&sim_) {
+        const auto& grid=core->state(*sim_).grid;
+        out+="\nTerrain: Kind Logic target terrain, {\"strokes\":[{\"tool\":\"sculpt\",\"op\":\"raise|lower|smooth|flatten|noise|set|erode|stamp\","
+             "\"points\":[[x,z],...],\"radius\":R,\"strength\":S,\"hardness\":0..1},{\"tool\":\"paint\",\"layer\":0..3,...}]}; map "+
+             std::to_string(grid.w)+" x "+std::to_string(grid.h)+" cells (x, z in cells)";
+        if(rules_.terrain.heightfield()&&grid.hasCorners())out+="; heightfield simulation: paint only on pause, heights in Studio";
     }
     return out+"\n";
 }

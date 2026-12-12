@@ -1472,6 +1472,11 @@
       "roadmap": {"system": "studio", "id": "modeling-library"},
       "api_paths": ["libraries/include/aiverselib/modeling/Modeling.h", "libraries/include/aiverselib/modeling/Inspector.h"]
     },
+    "terrain-editor": {
+      "requires": [],
+      "roadmap": {"system": "terraweave", "id": "terrain-editor"},
+      "api_paths": ["engine/world/TerrainBrush.h", "engine/world/GpuTerrainBrush.h", "engine/world/TerrainScatter.h", "engine/livepatch/TerrainPatch.h"]
+    },
     "modeling-from-image": {
       "requires": ["modeling-library"],
       "roadmap": {"system": "studio", "id": "modeling-from-image"},

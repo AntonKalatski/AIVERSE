@@ -13,6 +13,7 @@ namespace aiverse::editor {
 
 void registerTerrainOps(Workspace& ws);
 void registerTerrainDetailOps(Workspace& ws);   // TerrainDetailOps.cpp (called by registerTerrainOps)
+void registerTerrainScatterOps(Workspace& ws);  // TerrainScatterOps.cpp: terrain_scatter (called by registerTerrainOps)
 
 enum class Sculpt { Raise, Lower, Smooth, Flatten, Noise, Set, Erode, Stamp };
 bool parseSculpt(const std::string& s, Sculpt& out);

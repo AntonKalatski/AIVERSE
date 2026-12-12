@@ -1927,7 +1927,7 @@ namespace {
 bool brushPathKind(const std::string& k){return k=="road"||k=="river";}
 const char* brushLabel(const std::string& k){
     return k=="sparse"?"Sparse terrain brush":k=="terrain"?"Terrain brush":k=="paint"?"Paint terrain":k=="region"?"Paint region":k=="tiles"?"Paint tiles":k=="field"?"Paint field":
-           k=="objects"?"Scatter objects":k=="road"?"Draw road":k=="river"?"Draw river":k=="caverns"?"Caverns brush":"Brush";
+           k=="objects"?"Scatter objects":k=="scatter"?"Vegetation & objects":k=="road"?"Draw road":k=="river"?"Draw river":k=="caverns"?"Caverns brush":"Brush";
 }
 }
 StudioLuaContext StudioSession::luaContext() const {
@@ -2061,6 +2061,11 @@ Json StudioSession::sceneBrushJson() const {
     o.set("value",Json::number(b.value,3));o.set("type",str(b.type));o.set("owner",num(int64_t(b.owner)));
     o.set("count",num(int64_t(b.count)));o.set("spread",Json::number(b.spread,3));
     o.set("roadType",str(b.roadType));o.set("width",Json::number(b.width,3));
+    {Json types=Json::array();for(const auto& t:b.scatterTypes)types.push(str(t));o.set("scatterTypes",std::move(types));}
+    o.set("density",Json::number(b.density,3));o.set("spacing",Json::number(b.spacing,3));o.set("maxSlope",Json::number(b.maxSlope,2));
+    o.set("minHeight",Json::number(b.minHeight,3));o.set("maxHeight",Json::number(b.maxHeight,3));
+    o.set("scaleMin",Json::number(b.scaleMin,3));o.set("scaleMax",Json::number(b.scaleMax,3));
+    o.set("randomYaw",Json::fromBool(b.randomYaw));o.set("scatterErase",Json::fromBool(b.scatterErase));
     o.set("caveMode",str(b.caveMode));o.set("caveY",Json::number(b.caveY,3));o.set("caveSurface",Json::fromBool(b.caveSurface));o.set("caveDepth",Json::number(b.caveDepth,3));
     return o;
 }
@@ -2138,7 +2143,7 @@ bool StudioSession::strokeDabImpl(double x, double z, std::string* error,double 
         return true;
     }
     // Dabs closer than about a third of the radius add little but cost a full map snapshot each.
-    const double spacing=b.kind=="objects"?std::max(1.0,b.radius):b.kind=="tiles"||b.kind=="field"?std::max(1.0,b.radius*0.5):b.radius*0.33;
+    const double spacing=b.kind=="objects"?std::max(1.0,b.radius):b.kind=="scatter"?std::max(0.5,b.radius*0.5):b.kind=="tiles"||b.kind=="field"?std::max(1.0,b.radius*0.5):b.radius*0.33;
     if(strokeDabs_>0 && (d<spacing || (b.kind=="terrain" && b.op=="stamp")))return true;
     Json p=Json::object();std::string op;
     if(b.kind=="terrain"){
@@ -2204,6 +2209,19 @@ bool StudioSession::strokeDabImpl(double x, double z, std::string* error,double 
         p.set("xCm",num(std::llround(x*100)));p.set("yCm",num(std::llround(y*100)));
         p.set("zCm",num(std::llround(z*100)));p.set("radiusCm",num(std::llround(b.radius*100)));
     }
+    else if(b.kind=="scatter"){
+        // Vegetation & objects: one terrain_scatter per dab (seed advances per dab so neighbouring dabs differ).
+        op="terrain_scatter";
+        const bool erase=shift!=b.scatterErase;
+        Json types=Json::array();for(const auto& t:b.scatterTypes)types.push(str(t));
+        p.set("types",std::move(types));p.set("mode",str(erase?"erase":"add"));
+        p.set("x",Json::number(x,3));p.set("z",Json::number(z,3));p.set("radius",Json::number(b.radius,3));
+        p.set("density",Json::number(b.density,3));p.set("spacing",Json::number(b.spacing,3));p.set("maxSlope",Json::number(b.maxSlope,2));
+        p.set("minHeight",Json::number(b.minHeight,3));p.set("maxHeight",Json::number(b.maxHeight,3));
+        p.set("scaleMin",Json::number(b.scaleMin,3));p.set("scaleMax",Json::number(b.scaleMax,3));
+        p.set("randomYaw",Json::fromBool(b.randomYaw));p.set("owner",num(int64_t(b.owner)));
+        p.set("seed",num(int64_t(uint32_t(b.seed+uint32_t(strokeDabs_)*7919u+uint32_t(ws_.map.historyMark())*104729u))));
+    }
     else if(b.kind=="objects"){op="entity_place";p.set("type",str(b.type));p.set("owner",num(int64_t(b.owner)));
         p.set("x",Json::number(x,3));p.set("z",Json::number(z,3));
         if(b.count>1){p.set("count",num(int64_t(b.count)));p.set("spread",Json::number(b.spread,3));}}
@@ -2220,8 +2238,9 @@ bool StudioSession::strokeDabImpl(double x, double z, std::string* error,double 
 bool StudioSession::strokeBegin(double x, double z, std::string* error,double y,bool shift,const std::string& body) {
     if(!brush_.armed||brush_.pickHeight||ws_.project.dir.empty()||stroking_)return false;
     const auto& b=brush_;
-    if((b.kind=="tiles"&&b.tile.empty())||(b.kind=="field"&&b.field.empty())||(b.kind=="objects"&&b.type.empty())||(b.kind=="road"&&b.roadType.empty())){
-        if(error)*error=std::string("choose a ")+(b.kind=="tiles"?"tile terrain":b.kind=="field"?"field":b.kind=="objects"?"type":"road type")+" first";
+    if((b.kind=="tiles"&&b.tile.empty())||(b.kind=="field"&&b.field.empty())||(b.kind=="objects"&&b.type.empty())||(b.kind=="road"&&b.roadType.empty())||
+       (b.kind=="scatter"&&b.scatterTypes.empty()&&!b.scatterErase&&!shift)){
+        if(error)*error=std::string("choose a ")+(b.kind=="tiles"?"tile terrain":b.kind=="field"?"field":b.kind=="objects"||b.kind=="scatter"?"type":"road type")+" first";
         return false;
     }
     syncHistoryLabels();
@@ -5426,7 +5445,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             if(params.has("scope") && !sameDocumentScope(params["scope"],graphDocumentScope()))
                 throw std::runtime_error("Map changed. Reload the region before painting.");
             auto next=brush_;auto& b=next;
-            static const std::set<std::string> kinds={"sparse","terrain","paint","tiles","region","field","objects","road","river","caverns"};
+            static const std::set<std::string> kinds={"sparse","terrain","paint","tiles","region","field","objects","scatter","road","river","caverns"};
             static const std::set<std::string> ops={"set","raise","lower","smooth","flatten","noise","erode","stamp"};
             static const std::set<std::string> modes={"set","add","max","erase"};
             auto number=[&](const char* k,double lo,double hi){const double v=params[k].toDouble();
@@ -5508,6 +5527,27 @@ Json StudioSession::dispatchImplCore(const Json& request) {
             if (params.has("spread")) b.spread=number("spread",0,32);
             if (params.has("roadType")) b.roadType=text("roadType");
             if (params.has("width")) b.width=number("width",1,200);
+            if(params.has("scatterTypes")){
+                const auto& list=params["scatterTypes"];
+                if(!list.isArray()||list.size()>32)throw std::runtime_error("scatterTypes: at most 32 object types");
+                b.scatterTypes.clear();
+                for(const auto& t:list.items()){
+                    if(!t.isString()||t.str().empty()||t.str().size()>128)throw std::runtime_error("scatterTypes: type names");
+                    if(ws_.project.rules.findType(t.str())<0)throw std::runtime_error("Unknown type '"+t.str()+"'");
+                    b.scatterTypes.push_back(t.str());
+                }
+            }
+            if(params.has("density"))b.density=number("density",0,400);
+            if(params.has("spacing"))b.spacing=number("spacing",0,100);
+            if(params.has("maxSlope"))b.maxSlope=number("maxSlope",0,90);
+            if(params.has("minHeight"))b.minHeight=number("minHeight",-100000,100000);
+            if(params.has("maxHeight"))b.maxHeight=number("maxHeight",-100000,100000);
+            if(params.has("scaleMin"))b.scaleMin=number("scaleMin",.01,100);
+            if(params.has("scaleMax"))b.scaleMax=number("scaleMax",.01,100);
+            if(params.has("randomYaw")){if(params["randomYaw"].type()!=Json::Type::Bool)throw std::runtime_error("randomYaw is a flag");b.randomYaw=params.getBool("randomYaw");}
+            if(params.has("scatterErase")){if(params["scatterErase"].type()!=Json::Type::Bool)throw std::runtime_error("scatterErase is a flag");b.scatterErase=params.getBool("scatterErase");}
+            if(b.armed&&b.kind=="scatter"&&(ws_.map.data.worldSpace||ws_.map.data.planet()))
+                throw std::runtime_error("The vegetation & objects brush requires a flat map");
             if(params.has("caveMode")){const auto mode=params.getStr("caveMode");if(mode!="carve"&&mode!="fill"&&mode!="shaft")throw std::runtime_error("Unknown cave brush mode");b.caveMode=mode;}
             if(params.has("caveY"))b.caveY=number("caveY",-10000000,10000000);
             if(params.has("caveSurface"))b.caveSurface=params.getBool("caveSurface");

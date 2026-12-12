@@ -488,3 +488,14 @@ WorldScene qualifies an opt-in finite manifest forest only when every authored w
 
 ### VSM integration — Stage 44.5f9 (lighting integration branch)
 Explicit world.sunVsmPartialWorld=true (with finite forest, no Horizon) builds a bounded immutable authored landscape and rigid source box catalog from the existing hash-verified CPU loader before streaming; does not retain models or upload missing chunks. WorldScene refreshes the forest using complete heights/footprints independently of residency. The existing native envelope/submission route checks current rigid bounds and emits omitted chunk boxes through Renderer3D::excludeSunVsmCasterSource. Ordinary world GPU streaming unchanged, ordinary forest uses complete terrain in this opt-in mode. Native fixtures NOT RUN; GameClient/Studio automatic admission and dynamic terrain remain pending.
+
+## Terrain editor 4.1.0 (2026-12-12, branch claude/project-thread-pw5q8w)
+
+- Brush kernels live in `engine/world/TerrainBrush.h` (moved verbatim from the editor; CTest `terrain_brush` keeps a
+  frozen copy and checks bit identity). Do not fork a second sculpt / splat implementation: Studio, MCP and LivePatch
+  all call it. GPU twin `engine/world/GpuTerrainBrush.h` (Tolerance, one height / splat step).
+- Vegetation brush `terrain_scatter` places ordinary map entities (components.Transform yaw / scale); placement
+  rules `engine/world/TerrainScatter.h` (GPU-TWIN exempt, reason in the header and docs/compute-gpu.md).
+- LivePatch target `terrain` (Kind Logic) swaps the view's detail surface at the paused barrier; heightfield-simulation
+  maps accept paint only (the simulation corners are not moved on pause).
+- User guide: docs/terrain-editor.md.

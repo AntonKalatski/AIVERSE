@@ -86,6 +86,8 @@ Without a `terrain` block and without `corners` everything behaves and looks exa
   LOD on 41k / 112 ms; gameplay zoom 32k triangles / ~20 ms on 512² and 1024² alike; full build 1024² ~100 ms.
 
 ## Detail surface (agent-terrain, sub-cell terrain)
+Brushes, the Studio terrain editor, vegetation scatter and terrain edits on pause in MARKUP: [terrain-editor.md](terrain-editor.md).
+
 The gameplay grid stays one height per cell corner (or one level per cell); what is *drawn* can carry much more
 detail. The detail surface is a visual heightmap with `k` samples per cell, decoupled from the simulation.
 

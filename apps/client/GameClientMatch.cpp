@@ -342,6 +342,9 @@ bool GameClient::startMatch(size_t idx, const Json& initialVars, const MatchFile
         else view_->setWorld(vm);
         view_->setTerrainMaterial(vm["terrainMaterial"], mod().state(*sim_).grid.w, mod().state(*sim_).grid.h);
         view_->setTerrainDetail(vm);
+#if !defined(NDEBUG)
+        livePatchTerrainMap_=vm;livePatchTerrain_.reset();   // terrain edits on pause start from this map
+#endif
     }
     view_->buildTerrain(*dev_, mod().state(*sim_).grid);
     if (std::getenv("AIVERSE_SCRIPT_LOG") && mod().scripts())   // testing (screenshots, captures): script log lines on stdout
