@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "id": "gaussian-splat-scenes",
+  "owner": "render",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/splats.md",
+    "engine/render/splat/SplatCloud.h",
+    "engine/render/splat/SplatImport.cpp",
+    "engine/render/splat/SplatImport.h",
+    "engine/render/splat/SplatSpz.cpp",
+    "tests/render/splat_import.cpp"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "G1 of G0-G8 done: SplatCloud data model and .ply/.splat/.spz importers (engine/render/splat). Projection, sorting, rendering, LOD, Studio pending (docs/splats.md).",
+      "evidence": []
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Presentation-only render module aiverse_splat; no ECS, no libraries/, no aiverse_models dependency; float in both numeric modes. Final review after G5.",
+      "evidence": []
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "G1 public API: SplatCloud.h, SplatImport.h (importSplats, detectSplatFormat, decode*). Render/scene API pending.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "Splat scenes are assets placed as entities; no authoring graph domain applies.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "aiverse_splat links aiverse_zstd_dec (existing) and a static stb_image zlib copy; no new third-party code.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "splat_import (CTest, label SPLAT) covers all decoders, hostile/truncated files and axis conversion; GPU parity tests come with G2.",
+      "evidence": [
+        "docs/evidence/gaussian-splat-scenes-g1-import.json"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/gaussian-splat-scenes-g1-import.json"
+  ]
+}

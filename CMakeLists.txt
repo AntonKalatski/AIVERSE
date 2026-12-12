@@ -1061,6 +1061,20 @@ endif()
 # TextureCodec reads KTX2 with the same decoder target used by resource packs.
 target_link_libraries(aiverse_models PUBLIC aiverse_engine aiverse_pack PRIVATE aiverse_zstd_dec)   # aiverse_pack: protected-build wipe after upload
 
+# Gaussian splat scenes (4.2.0, docs/splats.md): importers for .ply / .splat / .spz and the
+# SplatCloud data model. Presentation only; no dependency on aiverse_models or ECS.
+add_library(aiverse_splat STATIC engine/render/splat/SplatImport.cpp engine/render/splat/SplatSpz.cpp)
+add_library(AIVERSE::splat ALIAS aiverse_splat)
+target_include_directories(aiverse_splat PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(aiverse_splat PUBLIC cxx_std_20)
+target_link_libraries(aiverse_splat PRIVATE aiverse_zstd_dec)
+if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
+    add_executable(aiverse_splat_import_tests tests/render/splat_import.cpp)
+    target_link_libraries(aiverse_splat_import_tests PRIVATE aiverse_splat)
+    add_test(NAME splat_import COMMAND aiverse_splat_import_tests)
+    set_tests_properties(splat_import PROPERTIES LABELS "SPLAT;Renderer3D;CPU")
+endif()
+
 # MACRO virtual microgeometry: isolated portable presentation reference.
 # No runtime render path until the RHI integration and parity gates land.
 add_library(aiverse_macro STATIC engine/render/Macro.cpp engine/render/MacroNormal.cpp engine/render/MacroSurface.cpp engine/render/MacroVirtualPoints.cpp engine/render/MacroScreen.cpp engine/render/MacroAppearance.cpp)
