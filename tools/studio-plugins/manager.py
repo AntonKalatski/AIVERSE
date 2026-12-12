@@ -417,7 +417,7 @@ class Progress:
         self.state = dict(id=plugin_id, phase=phase, received=int(received), total=int(total), time=now)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temp = self.path.with_name(PROGRESS_FILE + ".tmp")
-        temp.write_text(json.dumps(self.state))
+        temp.write_text(json.dumps(self.state), encoding="utf-8")
         temp.replace(self.path)
 
     def clear(self):
@@ -613,7 +613,7 @@ def write_state(root, state):
     if path.is_symlink():
         raise ValueError("Unexpected link in plugin state")
     temp = root / "state.json.tmp"
-    temp.write_text(json.dumps(state, indent=1, sort_keys=True))
+    temp.write_text(json.dumps(state, indent=1, sort_keys=True), encoding="utf-8")
     temp.replace(path)
 
 

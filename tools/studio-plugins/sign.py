@@ -30,7 +30,7 @@ import manager  # noqa: E402
 
 
 def read_key(path):
-    seed = signing.unb64(Path(path).read_text().strip(), 32)
+    seed = signing.unb64(Path(path).read_text(encoding="ascii").strip(), 32)
     if seed is None:
         raise SystemExit("Not a private key file")
     return seed
@@ -51,7 +51,7 @@ def keygen(path):
         raise SystemExit("Refusing to overwrite an existing key file")
     seed = os.urandom(32)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w") as f:
+    with os.fdopen(fd, "w", encoding="ascii") as f:
         f.write(base64.b64encode(seed).decode() + "\n")
     return signing.b64(signing.public_key(seed))
 
@@ -89,7 +89,7 @@ def write_signatures(path, builds):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     builds = sorted(builds, key=lambda b: (str(b.get("version")), str(b.get("target"))))
-    path.write_text(json.dumps({"schema": 1, "builds": builds}, indent=2, ensure_ascii=False) + "\n")
+    path.write_text(json.dumps({"schema": 1, "builds": builds}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def same_build(a, b):
@@ -115,7 +115,7 @@ def sign_builds(index_path, author, seed, into=None):
         kept = [b for b in files[target] if (b.get("version"), b.get("target")) != (build["version"], build["target"])]
         files[target] = kept + [dict({k: build[k] for k in BUILD_FIELDS}, signature=signature)]
     if into is None:
-        path.write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n")
+        path.write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     for target, builds in files.items():
         write_signatures(target, builds)
     return count
@@ -138,7 +138,7 @@ def apply_signatures(index_path, root):
             if match:
                 build["signature"] = match["signature"]
                 count += 1
-    path.write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n")
+    path.write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return count
 
 

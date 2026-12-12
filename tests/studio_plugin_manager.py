@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as tmp:
     entries = {}
 
     def write_index():
-        index_file.write_text(json.dumps({"schema": 2, "plugins": list(entries.values())}))
+        index_file.write_text(json.dumps({"schema": 2, "plugins": list(entries.values())}), encoding="utf-8")
 
     def publish_panel(pid, version, html=b"<p>panel</p>", inner=None, extra=None):
         archive = base / f"{pid}-{version}.zip"
@@ -154,7 +154,7 @@ with tempfile.TemporaryDirectory() as tmp:
         slow.report("x", "connect", 0, len(payload), force=True)
         m.fetch("https://example.org/x.zip", home / "slow.zip", hashlib.sha256(payload).hexdigest(), len(payload),
                 lambda got, total: (slow.report("x", "download", got, total),
-                                    seen.append(json.loads((home / ".downloads" / "progress.json").read_text())["received"])))
+                                    seen.append(json.loads((home / ".downloads" / "progress.json").read_text(encoding="utf-8"))["received"])))
     finally:
         m.urllib.request.urlopen, m.time.time, m.pkg.offline = saved
         slow.clear()
@@ -208,7 +208,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (home / "vision/panel.html").read_bytes() == b"<p>new</p>" and not (home / "vision.previous").exists()
 
     # Foreign files block removal; removal deletes only the package's own files.
-    (home / "vision/notes.txt").write_text("mine")
+    (home / "vision/notes.txt").write_text("mine", encoding="utf-8")
     fails("remove", "vision", text="Unrecognized")
     (home / "vision/notes.txt").unlink()
     m.manage("remove", "hospital")
@@ -306,7 +306,7 @@ with tempfile.TemporaryDirectory() as tmp:
     trust_file = base / "trust.json"
     def write_trust(author_keys=()):
         trust_file.write_text(json.dumps({"schema": 3,
-                                          "authors": [{"github": "chromealex", "name": "AIVERSE", "keys": list(author_keys)}]}))
+                                          "authors": [{"github": "chromealex", "name": "AIVERSE", "keys": list(author_keys)}]}), encoding="utf-8")
     os.environ["AIVERSE_STUDIO_TRUST_FILE"] = str(trust_file)
     write_trust()
     publish_plugin("signed-pro", "1.0.0", trust="trusted")
@@ -331,7 +331,7 @@ with tempfile.TemporaryDirectory() as tmp:
     fails("install", "signed-pro", text="not signed by a verified author")
     assert signer.sign_builds(index_file, "someone-else", author_seed, into=folder) == 0
     assert signer.sign_builds(index_file, "chromealex", author_seed, into=folder) == 1
-    saved = json.loads((folder / "signed-pro" / "signatures.json").read_text())
+    saved = json.loads((folder / "signed-pro" / "signatures.json").read_text(encoding="utf-8"))
     assert len(saved["builds"]) == 1 and saved["builds"][0]["version"] == "1.0.0", saved  # replaced, not appended
     write_index()  # the catalog regenerates its index: signatures are gone until applied again
     assert by()["signed-pro"]["signed"] is False
@@ -340,14 +340,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert {p["id"]: p for p in m.manage("install", "signed-pro")["plugins"]}["signed-pro"]["installed"] == "1.0.0"
     m.manage("remove", "signed-pro")
     # A new archive of the same version keeps no signature: apply skips it, and a copied one does not verify.
-    stale = json.loads(index_file.read_text())
+    stale = json.loads(index_file.read_text(encoding="utf-8"))
     stale_build = [e for e in stale["plugins"] if e["id"] == "signed-pro"][0]["builds"][0]
     stale_build["sha256"] = "1" * 64
     stale_build.pop("signature")
-    index_file.write_text(json.dumps(stale))
+    index_file.write_text(json.dumps(stale), encoding="utf-8")
     assert signer.apply_signatures(index_file, folder) == 0
     stale_build["signature"] = saved["builds"][0]["signature"]
-    index_file.write_text(json.dumps(stale))
+    index_file.write_text(json.dumps(stale), encoding="utf-8")
     assert by()["signed-pro"]["verified"] is False
     write_index()
     # The catalog must show every permission the archive asks for: a hidden one refuses the install.
@@ -369,7 +369,7 @@ with tempfile.TemporaryDirectory() as tmp:
     del os.environ["AIVERSE_STUDIO_TRUST_FILE"]
 
     # A damaged state file reads as empty instead of blocking Studio.
-    (home / "state.json").write_text("{broken")
+    (home / "state.json").write_text("{broken", encoding="utf-8")
     assert m.read_state(home) == {"schema": 1, "disabled": [], "permissions": {}}
 
     # A relative catalog path is refused.
