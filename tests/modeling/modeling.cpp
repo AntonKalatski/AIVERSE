@@ -292,8 +292,26 @@ int main() {
         auto fractured = call("modeling_fracture", fracture);
         check(fractured.getInt("revision") == 4 && fractured["pieces"].size() >= 2 && fractured["bonds"].size() >= 1,
               "fracture saves pieces and bonds");
+        // 4.1.0 texture baking through MCP: preview without saving, then save the bake key as the next revision.
+        auto bake = Json::object();
+        bake.set("name", Json::string("crates"));
+        bake.set("node", Json::string("c0"));
+        bake.set("bake", Json::parse(R"({"resolution":32,"maps":["normal","occlusion"],"aoSamples":8,"wear":"oldMetal"})"));
+        bake.set("thumbnail", Json::number(int64_t(16)));
+        auto bakedMaps = call("modeling_texture_bake", bake);
+        check(bakedMaps.getInt("revision") == 4 && bakedMaps["textureBakes"].size() == 1 &&
+                  bakedMaps["textureBakes"][0]["targets"][0]["images"].size() == 3 &&
+                  bakedMaps["textureBakes"][0]["targets"][0]["images"][0].getStr("thumbnail").rfind("data:image/png;base64,", 0) == 0,
+              "texture bake preview with thumbnails");
+        bake.set("save", Json::fromBool(true));
+        check(ws.call("modeling_texture_bake", bake).has("error"), "saving a bake needs the current revision");
+        bake.set("expectedRevision", Json::number(int64_t(4)));
+        auto savedBake = call("modeling_texture_bake", bake);
+        check(savedBake.getInt("revision") == 5 && savedBake["document"]["nodes"][0]["bake"]["resolution"].integer(0) == 32,
+              "texture bake saved as the next revision");
         auto list = ws.toolList().dump(-1);
-        check(list.find("modeling_preview") != std::string::npos && list.find("animation_bake") != std::string::npos,
+        check(list.find("modeling_preview") != std::string::npos && list.find("animation_bake") != std::string::npos &&
+                  list.find("modeling_texture_bake") != std::string::npos,
               "headless MCP discovery");
         fs::remove_all(root);
         std::cout << checks << " modeling checks passed\n";

@@ -1,6 +1,7 @@
 #include "ModelingOps.h"
 #include "ModelingPackOps.h"
 #include "BrandingOps.h"
+#include "PrismaOps.h"
 #include "StudioPlugin.h"
 #include "engine/fx/SpectraParticleVolumeTexture.h"
 #include "engine/render/BspVisibility.h"
@@ -660,6 +661,84 @@ void registerModelingOps(Workspace &ws) {
             auto r = commit(file, state, result["document"]);
             r.set("pieces", result["pieces"]);
             r.set("bonds", result["bonds"]);
+            return r;
+        });
+    // 4.1.0 texture baking: normal / occlusion / curvature / wear maps from a detailed source node (docs/modeling.md).
+    add("modeling_texture_bake",
+        "Bake textures of a model (name or document): every node with a \"bake\" key, or set one with node + bake "
+        "{source,resolution,maps,distance,aoSamples,aoDistance,padding,lods,wear}. Returns per-node reports and PNG "
+        "thumbnails (thumbnail 0..512 px, default 128). save:true with name and expectedRevision stores the bake key.",
+        [&ws, service](const Json &p) {
+            Json doc = p["document"];
+            Json state;
+            fs::path file;
+            std::unique_ptr<Lock> lock;
+            if (!doc.isObject()) {
+                file = path(ws, p.getStr("name"));
+                if (p.getBool("save")) lock = std::make_unique<Lock>(file);
+                state = read(file);
+                doc = state["document"];
+            }
+            require(!p.getBool("save") || !file.empty(), "save requires a named model");
+            if (p.has("node")) {
+                require(p["bake"].isObject() || p["bake"].isNull(), "bake must be an object (or null to remove it)");
+                bool found = false;
+                Json nodes = Json::array();
+                for (auto node : doc["nodes"].items()) {
+                    if (node.getStr("id") == p.getStr("node")) {
+                        found = true;
+                        if (p["bake"].isNull()) {
+                            auto copy = Json::object();
+                            for (auto &[k, v] : node.members())
+                                if (k != "bake") copy.set(k, v);
+                            node = copy;
+                        } else
+                            node.set("bake", p["bake"]);
+                    }
+                    nodes.push(node);
+                }
+                require(found, "unknown node '" + p.getStr("node") + "'");
+                doc.set("nodes", nodes);
+            }
+            auto built = modeling::build(doc, nullptr, &service->cache);
+            Json bakes = built.report.has("textureBakes") ? built.report["textureBakes"] : Json::array();
+            const int thumb = int(p.getInt("thumbnail", 128));
+            require(thumb >= 0 && thumb <= 512, "thumbnail must be 0..512");
+            if (thumb > 0) {
+                Json out = Json::array();
+                for (auto bake : bakes.items()) {
+                    Json targets = Json::array();
+                    for (auto target : bake["targets"].items()) {
+                        Json images = Json::array();
+                        for (auto image : target["images"].items()) {
+                            const auto &im = built.model->images.at(size_t(image.getInt("image")));
+                            const int w = std::min(thumb, im.width), h = std::min(thumb, im.height);
+                            std::vector<uint8_t> rgba(size_t(w) * size_t(h) * 4);
+                            for (int y = 0; y < h; ++y)
+                                for (int x = 0; x < w; ++x) {
+                                    const size_t sx = size_t(x) * size_t(im.width) / size_t(w), sy = size_t(y) * size_t(im.height) / size_t(h);
+                                    for (int c = 0; c < 4; ++c)
+                                        rgba[(size_t(y) * size_t(w) + size_t(x)) * 4 + size_t(c)] =
+                                            c == 3 ? 255 : im.rgba[(sy * size_t(im.width) + sx) * 4 + size_t(c)];
+                                }
+                            image.set("thumbnail", Json::string("data:image/png;base64," + base64Encode(encodePngRgba(w, h, rgba))));
+                            images.push(image);
+                        }
+                        target.set("images", images);
+                        targets.push(target);
+                    }
+                    bake.set("targets", targets);
+                    out.push(bake);
+                }
+                bakes = out;
+            }
+            Json r = Json::object();
+            if (p.getBool("save")) {
+                revision(state, p);
+                r = commit(file, state, doc);
+            } else if (state.isObject())
+                r.set("revision", state["revision"]);
+            r.set("textureBakes", bakes);
             return r;
         });
     // SHATTER D2: fracture a node and write a destruction asset next to the model's GLB.

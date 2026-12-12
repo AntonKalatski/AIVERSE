@@ -1,0 +1,33 @@
+{
+  "id": "2026-12-12-modeling-texture-bake",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "Моделирование: запекание нормалей, AO и износа",
+  "summary": "Детали с подробной модели теперь переносятся на простую: канавки, болты и вмятины запекаются в карту нормалей, затенение в углах — в AO, а по кривизне рисуются потёртые кромки, грязь в углублениях и сколы. Результат сразу попадает в материал модели, её LOD и экспорт GLB.",
+  "body": [
+    "Простой видимый узел модели получает ключ bake и ссылку на подробный узел-источник, например объёмную CSG-деталь с канавками и болтами. Для каждого текселя развёртки из точки над поверхностью бросается луч к источнику: из попадания берутся нормаль в касательном пространстве, затенение по полусфере и кривизна. Без источника узел запекает затенение, кривизну и износ сам с себя.",
+    "Износ задаётся пресетом (крашеный металл, старый металл, пыльный камень) или своими слоями: краска стирается на выпуклых кромках, грязь копится в углублениях и местах с сильным затенением, сколы ложатся по шуму на рёбрах. Получаются цветовая карта и ORM-карта glTF: затенение, шероховатость и металличность в одной текстуре.",
+    "С ключом lods запекается и каждый уровень цепочки LOD, поэтому упрощённый уровень сохраняет детали в карте нормалей. Трассировка и износ считаются на GPU так же, как на CPU (Vulkan, GLES и Metal из одного тела шейдера). Есть операция MCP modeling_texture_bake с миниатюрами карт и панель «Запекание текстур» в Studio."
+  ],
+  "status": "done",
+  "verified": "Linux: 848 проверок запекания (нормали сферы против аналитических, затенение и кривизна чаши, износ, документ с LOD, экспорт GLB, повторяемость) и 21 тест моделирования; GPU-двойники на lavapipe и llvmpipe дают нулевую ошибку на 24 000 текселей. Mac: тесты моделирования и Metal-двойник запекания пройдены. Кадры сняты Vulkan-рендером движка (просмотрщик моделей).",
+  "limits": "Студия запекает на CPU всех ядер; GPU-путь доступен хосту с устройством. Нет запекания цвета и высоты источника в отдельные карты, нет ручной клетки (cage) — только расстояние луча. На телефонах и в вебе не прогонялось.",
+  "branch": "claude/project-thread-pgamx1",
+  "commit": null,
+  "media": [
+    {"src": "docs/devlog/media/2026-12-12-modeling-texture-bake/low-baked-detail.png", "caption": "Слева простой ящик без запекания, в центре он же с запечёнными нормалями, AO и износом, справа подробный источник.", "captionEn": "Left: the plain low-poly crate; middle: the same crate with baked normals, AO and wear; right: the detailed source."},
+    {"src": "docs/devlog/media/2026-12-12-modeling-texture-bake/baked-close.png", "caption": "Вблизи: канавки, болты и потёртые кромки на простом ящике с фасками.", "captionEn": "Close up: grooves, bolts and worn edges on a simple bevelled box."},
+    {"src": "docs/devlog/media/2026-12-12-modeling-texture-bake/maps.png", "caption": "Запечённые карты: нормали, ORM и цвет с износом.", "captionEn": "Baked maps: normals, ORM and colour with wear."}
+  ],
+  "links": [{"title": "Моделирование", "href": "docs/modeling.md"}],
+  "author": "studio",
+  "titleEn": "Modeling: baking normals, AO and wear",
+  "summaryEn": "Detail from a detailed model now moves onto a simple one: grooves, bolts and dents bake into a normal map, corner shading into AO, and curvature paints worn edges, dirt in cavities and chips. The result goes straight into the model's material, its LODs and GLB export.",
+  "bodyEn": [
+    "A simple visible model node gets a bake key that names a detailed source node, for example a volume CSG part with grooves and bolts. For every texel of the unwrap a ray goes from a point above the surface to the source; the hit gives a tangent-space normal, hemisphere occlusion and curvature. Without a source the node bakes occlusion, curvature and wear from itself.",
+    "Wear comes from a preset (painted metal, old metal, dusty stone) or custom layers: paint rubs off convex edges, dirt gathers in cavities and heavily occluded spots, chips follow noise along edges. The output is a colour map and a glTF ORM map with occlusion, roughness and metalness in one texture.",
+    "With the lods key every level of the LOD chain is baked too, so a simplified level keeps the detail in its normal map. Tracing and wear run on the GPU the same way as on the CPU (Vulkan, GLES and Metal from one shader body). The MCP operation modeling_texture_bake returns map thumbnails, and Studio has a Texture baking panel."
+  ],
+  "verifiedEn": "Linux: 848 bake checks (sphere normals against analytic ones, cup occlusion and curvature, wear, a document with LODs, GLB export, determinism) and 21 modeling tests; the GPU twins on lavapipe and llvmpipe show zero error on 24,000 texels. Mac: modeling tests and the Metal bake twin pass. Frames are real engine Vulkan renders from the model viewer.",
+  "limitsEn": "Studio bakes on all CPU cores; the GPU path is available to a host with a device. No baking of source colour or height into separate maps, no hand-made cage, only a ray distance. Not run on phones or the web."
+}

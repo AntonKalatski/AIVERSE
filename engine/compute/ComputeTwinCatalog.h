@@ -125,6 +125,9 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("modeling.mesh_smooth", "modeling", "libraries/include/aiverselib/modeling/MeshOps.h", "libraries/include/aiverselib/modeling/GpuMeshOps.h", Tolerance) \
     X("modeling.mesh_displace", "modeling", "libraries/include/aiverselib/modeling/MeshOps.h", "libraries/include/aiverselib/modeling/GpuMeshOps.h", Tolerance) \
     X("modeling.mesh_decimate", "modeling", "libraries/modeling/MeshOps.cpp", "", Exempt) \
+    X("modeling.texture_bake_trace", "modeling", "libraries/include/aiverselib/modeling/TextureBake.h", "libraries/include/aiverselib/modeling/GpuTextureBake.h", Tolerance) \
+    X("modeling.texture_bake_wear", "modeling", "libraries/include/aiverselib/modeling/TextureBake.h", "libraries/include/aiverselib/modeling/GpuTextureBake.h", Tolerance) \
+    X("modeling.texture_bake_setup", "modeling", "libraries/modeling/TextureBake.cpp", "", Exempt) \
     X("modeling.view_raster", "modeling", "libraries/include/aiverselib/modeling/ImageMatch.h", "libraries/include/aiverselib/modeling/GpuImageMatch.h", Tolerance) \
     X("modeling.silhouette_match", "modeling", "libraries/include/aiverselib/modeling/ImageMatch.h", "libraries/include/aiverselib/modeling/GpuImageMatch.h", BitExact) \
     X("modeling.image_contour", "modeling", "libraries/modeling/ImageMatch.cpp", "", Exempt) \

@@ -115,6 +115,7 @@ Json catalog() {
     auto presets = Json::array();
     for (auto &[k, v] : materialPresets().members()) presets.push(Json::string(k));
     out.set("materialPresets", presets);
+    out.set("textureBake", textureBakeCatalog());
     return out;
 }
 Json edit(const Json &doc, const Json &commands) {
@@ -545,6 +546,8 @@ Build build(const Json &input, const std::atomic<bool> *cancel, GeometryCache *c
     }
     if (degenerates)
         warnings.push(Json::string(std::to_string(degenerates) + " degenerate triangles"));
+    // Texture baking (TextureBake.cpp): nodes with a "bake" key get baked maps in a material copy.
+    const Json textureBakes = applyTextureBakes(*m, doc, built, cancel);
     Json report = Json::object();
     report.set("bounds", bounds);
     report.set("degenerateTriangles", Json::number(int64_t(degenerates)));
@@ -554,6 +557,7 @@ Build build(const Json &input, const std::atomic<bool> *cancel, GeometryCache *c
     report.set("triangles", Json::number(int64_t(m->indices.size() / 3)));
     report.set("nodes", Json::number(int64_t(m->nodes.size())));
     report.set("clips", Json::number(int64_t(m->clips.size())));
+    if (textureBakes.size()) report.set("textureBakes", textureBakes);
     report.set("warnings", warnings);
     report.set("ok", Json::fromBool(true));
     return {std::move(m), report};

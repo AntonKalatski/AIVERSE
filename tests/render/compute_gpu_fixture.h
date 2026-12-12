@@ -7,6 +7,7 @@
 #include "compute_gpu_vision_fixture.h"
 #include "compute_gpu_cave_fixture.h"
 #include "compute_gpu_modeling_fixture.h"
+#include "compute_gpu_modeling_bake_fixture.h"
 #include "compute_gpu_terrain_brush_fixture.h"
 #include "compute_gpu_modeling_image_fixture.h"
 #include "compute_gpu_fx_fixture.h"
@@ -18,7 +19,7 @@
 
 // GPU twins of engine/library compute algorithms outside SPATIUM and NAV.
 // Each fixture compares bit for bit with the CPU reference, except the named
-// tolerance-verified exemptions (baked output: BC mips, SDF bake; cave mesh geometry; modeling volume field; terrain brushes;
+// tolerance-verified exemptions (baked output: BC mips, SDF bake; cave mesh geometry; modeling volume field, texture bake; terrain brushes;
 // SpectraFX particle evolution, presentation-only float; VOCE speech renderer, presentation audio; audio note render; SYNAPSE float neural kernels).
 namespace aiverse::computegpu::test {
 inline int run(gfx::Device& d){
@@ -31,6 +32,7 @@ inline int run(gfx::Device& d){
         runVision(d);
         runCaves(d);
         runModelingSdf(d);
+        runModelingBake(d);
         runTerrainBrush(d);
         runModelingImage(d);
         runFxEvolution(d);

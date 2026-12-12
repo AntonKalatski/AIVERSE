@@ -1,0 +1,11 @@
+{
+  "sha": "0c0b343989ddb7f65b1c415f3f6d40b87935106d",
+  "argv": [
+    "sh",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"modeling|model_inspector|surface_proxy|compute_twin_catalog\" --output-on-failure > /tmp/tbev.txt 2>&1; r=$?; \"$BUILD_ROOT/aiverse_compute_gpu_vulkan\" >> /tmp/tbev.txt 2>&1; v=$?; \"$BUILD_ROOT/aiverse_compute_gpu_gles\" >> /tmp/tbev.txt 2>&1; g=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/tbev.txt; echo \"ctest=$r vulkan=$v gles=$g\"; [ $r -eq 0 ] && [ $v -eq 0 ] && [ $g -eq 0 ]"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-texture-bake-0c0b3439.log.txt",
+  "sha256": "038e212863dac4e0a3d1959284433068530b6673b06301eaf0f716a3116f42d2"
+}

@@ -1502,6 +1502,11 @@
         "engine/render/Model.h"
       ]
     },
+    "modeling-texture-bake": {
+      "requires": ["modeling-library"],
+      "roadmap": {"system": "studio", "id": "modeling-bake"},
+      "api_paths": ["libraries/include/aiverselib/modeling/TextureBake.h", "libraries/include/aiverselib/modeling/GpuTextureBake.h"]
+    },
     "modeling-library": {
       "requires": [],
       "roadmap": {"system": "studio", "id": "modeling-library"},

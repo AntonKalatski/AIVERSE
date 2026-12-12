@@ -5159,7 +5159,8 @@
         },
         {
           "id": "modeling-bake",
-          "status": "planned",
+          "status": "done",
+          "date": "2026-12-12",
           "target": "4.1.0",
           "title": "Моделирование: запекание нормалей, AO и износа",
           "titleEn": "Modeling: baking normals, AO and wear",

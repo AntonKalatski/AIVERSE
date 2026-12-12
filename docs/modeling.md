@@ -393,6 +393,67 @@ and fixes what differs. Agent workflow: `skills/visuals/aiverse-modeling/referen
   `fractureDocument`. Test `modeling_physics` (fits, bodies, and, when the build has `AIVERSE_ENABLE_PHYSICS`, balls
   dropped in a real Box3D scene on a table, a mesh body and a falling dynamic sphere; fracture volumes, bonds, seeds).
 
+## Texture baking (4.1.0)
+
+A visible node with a `"bake"` key gets textures baked from a detailed **source** node into its own UVs (unwrap it
+first, for example with the `unwrap` modifier). The source is usually a construction node (a volume CSG with grooves,
+bolts and dents, a subdivided or sculpted mesh); without `source` the node bakes from itself (occlusion, curvature,
+wear on its own surface). With `"lods":true` every level of the document `lod` chain is baked too, from the same source
+into the level's own geometry, so a decimated level keeps the detail in its normal map.
+
+```json
+"bake": {"source": "detail", "resolution": 1024, "distance": 0.04, "aoSamples": 32, "aoDistance": 0.12,
+         "maps": ["normal", "occlusion", "curvature"], "lods": true, "wear": {"preset": "paintedMetal", "seed": 7}}
+```
+
+| key | meaning |
+|---|---|
+| `source` | node id of the detailed surface (must precede the node; construction nodes are fine); default the node itself |
+| `resolution` | 16–2048 texels per side (default 512) |
+| `maps` | any of `normal`, `occlusion`, `curvature` (default `normal`, `occlusion`) |
+| `distance` | cage: how far outside and inside the target to look for the source along the target normal (default 2% of the source size) |
+| `aoSamples`, `aoDistance` | occlusion rays per texel 0–256 (24) and their length (default 15% of the source size) |
+| `padding` | texels grown past UV chart borders against seams (0–64, default 4) |
+| `lods` | also bake every LOD level with its own material |
+| `wear` | a preset name or `{preset, seed, curvatureRadius, noiseFrequency, chipFrequency, edge, dirt, chips}`; each layer `{amount, color, roughness, metallic, width}` |
+
+How it works. Each texel of the target casts one cage ray from `distance` outside along its normal back through the
+surface and takes the first source triangle that faces the ray; the source normal is written in the target's tangent
+frame (tangents of the model, the convention the renderer reads). Occlusion is cosine-weighted hemisphere rays from
+the source point. Curvature is the welded vertex mean curvature of the source (positive convex, negative concave).
+Wear paints over the material colour: edge wear where the surface is convex (`curvatureRadius` is the bend radius that
+counts as a full edge), chips where convex edges meet lattice noise, dirt in occluded and concave places. Presets
+`paintedMetal`, `oldMetal`, `dustyStone` (listed by `modeling_catalog` under `textureBake`).
+
+Results. The node gets a material copy `<material>.<node>` (and `<material>.<node>_lod<k>` per level): `normalTexture`;
+`occlusionTexture` (an occlusion-only bake keeps the material factors); with wear an ORM texture (R occlusion,
+G roughness, B metallic) as both `occlusionTexture` and `metallicRoughnessTexture` with the factors set to 1, and a
+base colour texture (sRGB) with the colour factor set to white. `curvature` adds a mask image (R convexity, 0.5 flat;
+G cavity; B edge wear; A dirt) for further texturing; it is exported but not bound. The textures go into `build()`,
+GLB export (`modeling_export`) and LivePatch packets. The build report lists `textureBakes` per node and level:
+coverage of the UV square, `hitRatio` (texels that found the source; raise `distance` when it is low), mean occlusion
+and time. Texels with no source keep a flat normal and full occlusion.
+
+MCP `modeling_texture_bake {name | document, node?, bake?, thumbnail?, save?, expectedRevision?}` bakes and returns the
+reports with PNG thumbnails (0–512 px); `node` + `bake` set or (with `bake:null`) remove a node's key, `save:true`
+stores it as the next revision. Studio: Modeling → Workbench → **Texture baking** (node, detailed source, resolution,
+wear preset, maps, LOD levels; **Bake** previews, **Bake and save** stores). Example: `examples/modeling/texture-bake.json`
+(volume CSG crate with grooves, bolts and dents baked onto a chamfered box and its LOD). Library:
+`applyTextureBakes`, `textureBakeCatalog` in `Modeling.h`; kernels `TextureBake.h`.
+
+Limits: one UV set; overlapping UV charts keep the first triangle per texel; UVs outside 0..1 are skipped (counted as
+`uvOutsideTriangles`); non-uniform node scale bends the tangent frame slightly; at most 16 Mi texels per document and
+2 million source triangles. Skinned nodes bake in the bind pose.
+
+GPU twins: `libraries/include/aiverselib/modeling/GpuTextureBake.h` (`GpuTextureBake`) runs the per-texel trace (cage
+ray, tangent-space normal, curvature, occlusion) and the wear pass on Vulkan, GLES 3.1 and Metal from one kernel body
+(catalog `modeling.texture_bake_trace`, `modeling.texture_bake_wear`, Tolerance). The CPU references in `TextureBake.h`
+are the same formulas over the same object-median hierarchy, direction table and integer hash; see `docs/compute-gpu.md`
+for the bounds. `GPU-TWIN: exempt` (`modeling.texture_bake_setup`): rasterizing target triangles into texels, welded
+source curvature, seam dilation and 8-bit encoding are linear setup and post passes in `TextureBake.cpp`; the per-texel
+search runs in the twinned kernels. `build()` runs the CPU path on all cores (no device in the library); a host with a
+device can run the texels through `GpuTextureBake`.
+
 ## Asset packs for the package catalog (4.1.0)
 
 `modeling_pack_save` / `modeling_pack_export` turn a set of models into one `models` package of AIVERSE-PACKAGES
