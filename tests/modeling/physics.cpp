@@ -166,6 +166,29 @@ int main() {
         check(std::abs(volumeOf(*build(f2["document"]).model, "ball.piece") - ballVolume) < 2e-3, "sphere pieces add up");
         check(throws([&] { fractureDocument(block, "wall", 1, 0); }), "too few pieces");
         check(throws([&] { fractureDocument(block, "nope", 4, 0); }), "unknown node");
+        // SHATTER D2: the fractured wall as a destruction asset that the engine parser accepts.
+        {
+            const auto asset = destructionAsset(f1, "wall", Json::parse(R"({"interiorMaterial":"stone-inner"})"));
+            check(asset.getStr("format") == "aiverse.destruction" && asset.getInt("version") == 1, "asset format");
+            const auto &chunks = asset["chunks"];
+            check(chunks.size() == f1["pieces"].size() + 1, "intact chunk + one chunk per piece");
+            check(chunks[0].getInt("parent") == -1 && chunks[0].getBool("anchored"), "intact chunk is the anchored root");
+            int anchoredPieces = 0;
+            for (size_t i = 1; i < chunks.size(); ++i) {
+                check(chunks[i].getInt("parent") == 0 && chunks[i].getInt("health") >= 1, "pieces are children of the root");
+                anchoredPieces += chunks[i].getBool("anchored") ? 1 : 0;
+                check(chunks[i]["box"][1].toDouble() > -1e-4, "piece boxes sit on or above the ground");
+            }
+            check(anchoredPieces >= 1 && anchoredPieces < int(chunks.size()) - 1, "bottom pieces anchored, top ones not");
+            check(asset["bonds"].size() == f1["bonds"].size(), "one bond per shared face");
+            for (auto &bnd : asset["bonds"].items())
+                check(bnd.getInt("a") >= 1 && bnd.getInt("b") >= 1 && bnd.getInt("strength") >= 1, "bonds join pieces");
+            const auto loose = destructionAsset(f1, "wall", Json::parse(R"({"intact":false,"healthPerCubicMeter":10})"));
+            check(loose["chunks"].size() == f1["pieces"].size() && loose["chunks"][0].getInt("parent") == -1,
+                  "intact:false gives top-level pieces");
+            check(destructionAsset(f1, "wall").dump(-1) == destructionAsset(f1, "wall").dump(-1), "export is deterministic");
+            check(throws([&] { destructionAsset(Json::object(), "wall"); }), "rejects a non-fracture input");
+        }
         std::cout << "modeling physics: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

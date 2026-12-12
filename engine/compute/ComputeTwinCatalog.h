@@ -7,7 +7,8 @@
 //
 // Columns of AIVERSE_COMPUTE_TWINS(X): X(id, area, cpu, gpu, check)
 //   id     stable dotted id, `<area>.<algorithm>`; used in profiles, saved policies and MCP. Never rename.
-//   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation, modeling, world, video, xr, audio, collab, neural).
+//   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation, modeling,
+//          world, video, xr, audio, collab, neural, destruction).
 //   cpu    repository-relative header of the CPU reference.
 //   gpu    repository-relative header of the GPU twin; "" when exempt.
 //   check  how the twin is verified against the CPU:
@@ -143,6 +144,13 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("render.splat_project", "render", "engine/render/splat/SplatProject.h", "engine/render/splat/GpuSplatProject.h", Tolerance) \
     X("render.texture_budget", "render", "engine/render/ModelTextureBudget.h", "", Exempt) \
     X("modeling.asset_pack", "modeling", "libraries/modeling/AssetPack.cpp", "", Exempt) \
+    X("destruction.area_damage", "destruction", "engine/destruction/Load.h", "engine/destruction/GpuDestructionLoad.h", BitExact) \
+    X("destruction.load_paths", "destruction", "engine/destruction/Load.h", "engine/destruction/GpuDestructionLoad.h", BitExact) \
+    X("destruction.debris", "destruction", "engine/destruction/Debris.h", "engine/destruction/GpuDestructionDebris.h", BitExact) \
+    X("destruction.core", "destruction", "engine/destruction/Destruction.h", "", Exempt) \
+    X("destruction.asset", "destruction", "engine/destruction/Asset.h", "", Exempt) \
+    X("destruction.asset_export", "destruction", "libraries/modeling/Destruction.cpp", "", Exempt) \
+    X("destruction.debris_box3d", "destruction", "engine/physics/DestructionDebris.h", "", Exempt) \
     X("xr.hand_gestures", "xr", "engine/platform/input/XrInput.h", "", Exempt) \
     X("xr.simulator", "xr", "engine/platform/XrSimulator.h", "", Exempt) \
     X("xr.openxr_bindings", "xr", "engine/xr/OpenXrBindings.h", "", Exempt) \

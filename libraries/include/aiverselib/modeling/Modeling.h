@@ -88,6 +88,12 @@ Json physicsBodies(const Json &collision, const std::string &prefix, const std::
 // Stage M8. Split a node into 2..32 editable Voronoi pieces (boolean intersect of the node and a cell each) and report
 // bonds between pieces whose cells share a face (for FRACTURE members/bonds). Returns {document, pieces, bonds}.
 Json fractureDocument(const Json &document, const std::string &node, int pieces, uint64_t seed);
+// SHATTER D2. Turn a fractureDocument result into a destruction asset (engine/destruction/Asset.h, format
+// "aiverse.destruction" v1): one chunk per piece with world bounds, an intact level-0 chunk (options.intact, default
+// true), health from volume (healthPerCubicMeter, default 1000), bond strength from shared area
+// (strengthPerSquareMeter, default 2000), mass from volume (massPerCubicMeter, default 1000), chunks at the model
+// bottom anchored (or below options.anchorBelow).
+Json destructionAsset(const Json &fractured, const std::string &node, const Json &options = Json());
 Json gizmoEdit(const Json &document, const std::string &node, const std::string &mode, float dx, float dy, float yaw,
                float pitch);
 std::string exportGlb(const Model &model);

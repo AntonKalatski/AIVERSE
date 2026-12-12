@@ -1,0 +1,9 @@
+{
+  "sha": "1a8aeb3330bbd0d7bdb192f776a26f8ad6f55d6b",
+  "argv": [
+    "build/linux-release/aiverse_compute_gpu_vulkan"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/shatter-destruction-d3-gpu-vulkan-2026-12-13.log.txt",
+  "sha256": "707684f55f2687963216216a05f9423aa76573a71a2c88c0e86fff648026e2b7"
+}

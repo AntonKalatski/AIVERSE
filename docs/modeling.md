@@ -384,6 +384,10 @@ and fixes what differs. Agent workflow: `skills/visuals/aiverse-modeling/referen
   of the two (a child of the original, same material). Pieces the shape does not reach are dropped. `bonds` list
   pieces whose cells share a face with the shared cell-face area: author FRACTURE `Member`s per piece and `Bond`s from
   this list (`skills/world/aiverse-fracture`). Same seed, same cut.
+- `destruction_bake {name, expectedRevision, node, pieces, seed, options}` does the same fracture and writes
+  `models/<name>.destruction.json`, a SHATTER destruction asset (`docs/agents/destruction.md`, engine loader
+  `engine/destruction/Asset.h`): an intact root chunk with the pieces as children, per-piece bounds, health from
+  volume, bond strength from shared area, bottom pieces anchored. Library: `destructionAsset`.
 - Limits: booleans use the BSP CSG (convex operands up to ~250 faces, e.g. a sphere of 16×8 segments); fitting and
   fracture are authoring-time and rare, so they have no GPU twin. Library: `collisionShapes`, `physicsBodies`,
   `fractureDocument`. Test `modeling_physics` (fits, bodies, and, when the build has `AIVERSE_ENABLE_PHYSICS`, balls

@@ -17,7 +17,7 @@ Authority: `docs/modeling.md`. Library: `AIVERSE::lib_modeling` (`libraries/mode
    game `modeling_live_packet` -> `livepatch_propose`; viewport `modeling_pick` (face under x,y of the preview, with
    a ready `extrude` selection) and `modeling_gizmo` (move/rotate/scale a node by a drag); checks `modeling_describe`; CPU renders and picture comparison `modeling_view`, picture silhouettes
    `modeling_reference`, text/SVG checks `modeling_outline`;
-   physics `modeling_collision` (Box3D bodies) and `modeling_fracture` (Voronoi pieces + bonds for FRACTURE).
+   physics `modeling_collision` (Box3D bodies) and `modeling_fracture` (Voronoi pieces + bonds for FRACTURE) and `destruction_bake` (a SHATTER destruction asset).
    Curves (M9): profiles/paths may be `{type: catmullRom|bezier|circle|rect|polyline, ...}`; `sweep` (twist, scale,
    up, closed paths), `loft` (sections at/rotate/scale), partial `lathe` (angle, caps); `modeling_curve` samples one.
    Examples: examples/modeling/scripts/vase.lua, bottle.lua, hook.lua.

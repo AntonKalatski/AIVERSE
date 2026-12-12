@@ -662,6 +662,35 @@ void registerModelingOps(Workspace &ws) {
             r.set("bonds", result["bonds"]);
             return r;
         });
+    // SHATTER D2: fracture a node and write a destruction asset next to the model's GLB.
+    add("destruction_bake",
+        "Fracture a model node into 2..32 Voronoi pieces (seeded), save the next revision and write "
+        "models/<name>.destruction.json (format aiverse.destruction v1: intact root chunk, pieces, bonds, health, "
+        "anchors). Options: intact, healthPerCubicMeter, strengthPerSquareMeter, massPerCubicMeter, anchorBelow, material, "
+        "interiorMaterial. Requires expectedRevision.",
+        [&ws](const Json &p) {
+            auto file = path(ws, p.getStr("name"));
+            Lock lock(file);
+            auto state = read(file);
+            revision(state, p);
+            const auto node = p.getStr("node");
+            auto fractured = modeling::fractureDocument(state["document"], node, int(p.getInt("pieces", 8)),
+                                                        uint64_t(p.getInt("seed", 1)));
+            auto options = p["options"].isObject() ? p["options"] : Json::object();
+            if (!options.has("id")) options.set("id", Json::string(p.getStr("name")));
+            if (!options.has("model")) options.set("model", Json::string("models/" + p.getStr("name") + ".glb"));
+            auto asset = modeling::destructionAsset(fractured, node, options);
+            auto root = fs::weakly_canonical(ws.project.dir);
+            auto dest = fs::weakly_canonical(file.parent_path().parent_path() / (p.getStr("name") + ".destruction.json"));
+            auto rel = dest.lexically_relative(root);
+            require(!rel.empty() && *rel.begin() != "..", "asset path escapes project");
+            auto r = commit(file, state, fractured["document"]);
+            atomicWrite(dest, asset.dump(2));
+            r.set("path", Json::string(ws.relative(dest.string())));
+            r.set("chunks", Json::number(int64_t(asset["chunks"].size())));
+            r.set("bonds", Json::number(int64_t(asset["bonds"].size())));
+            return r;
+        });
     add("modeling_gizmo",
         "Move, rotate or scale one document node by a drag dx,dy (fractions of the preview view, yaw/pitch as in "
         "modeling_preview) and save the next revision; requires expectedRevision.",

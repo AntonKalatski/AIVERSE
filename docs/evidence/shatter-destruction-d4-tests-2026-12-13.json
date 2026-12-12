@@ -1,0 +1,11 @@
+{
+  "sha": "84228a154b829abd1633a0ba3aacbc7f42aceaed",
+  "argv": [
+    "sh",
+    "-c",
+    "build/linux-release/aiverse_destruction_core_test && build/linux-release/aiverse_destruction_load_test && build/linux-release/aiverse_destruction_debris_test && build/linux-release/aiverse_destruction_box3d_test && build/linux-release/aiverse_ecs_fracture_structure_test && python3 tools/layers/check_layers.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/shatter-destruction-d4-tests-2026-12-13.log.txt",
+  "sha256": "4505c2fcd73b6b9f47d61494218838cc735b61653e7a482a744b1fa79b33cfac"
+}

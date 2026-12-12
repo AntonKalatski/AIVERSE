@@ -2976,7 +2976,7 @@
         },
         {
           "id": "shatter-destruction",
-          "status": "planned",
+          "status": "in-progress",
           "target": "4.2.0",
           "title": "Полная разрушаемость: отдельная система SHATTER",
           "titleEn": "Full destructibility: the SHATTER system",

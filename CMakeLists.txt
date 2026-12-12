@@ -4030,6 +4030,25 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_executable(aiverse_ecs_fracture_structure_test tests/ecs_fracture_structure_test.cpp)
     target_link_libraries(aiverse_ecs_fracture_structure_test PRIVATE aiverse_engine AIVERSE::libraries)
     add_test(NAME ecs_fracture_structure_test COMMAND aiverse_ecs_fracture_structure_test)
+    # SHATTER destruction core (D1): engine only, no libraries/.
+    add_executable(aiverse_destruction_core_test tests/destruction_core_test.cpp)
+    target_link_libraries(aiverse_destruction_core_test PRIVATE aiverse_engine)
+    add_test(NAME destruction_core COMMAND aiverse_destruction_core_test)
+    set_tests_properties(destruction_core PROPERTIES LABELS "DESTRUCTION;ECS;PERSISTENCE")
+    add_executable(aiverse_destruction_load_test tests/destruction_load_test.cpp)
+    target_link_libraries(aiverse_destruction_load_test PRIVATE aiverse_engine)
+    add_test(NAME destruction_load COMMAND aiverse_destruction_load_test)
+    set_tests_properties(destruction_load PROPERTIES LABELS "DESTRUCTION;ECS")
+    add_executable(aiverse_destruction_debris_test tests/destruction_debris_test.cpp)
+    target_link_libraries(aiverse_destruction_debris_test PRIVATE aiverse_engine)
+    add_test(NAME destruction_debris COMMAND aiverse_destruction_debris_test)
+    set_tests_properties(destruction_debris PROPERTIES LABELS "DESTRUCTION;ECS")
+    if(TARGET AIVERSE::physics)   # float-mode debris bridge to Box3D
+        add_executable(aiverse_destruction_box3d_test tests/destruction_box3d_test.cpp)
+        target_link_libraries(aiverse_destruction_box3d_test PRIVATE AIVERSE::physics)
+        add_test(NAME destruction_box3d COMMAND aiverse_destruction_box3d_test)
+        set_tests_properties(destruction_box3d PROPERTIES LABELS "DESTRUCTION;PHYSICS")
+    endif()
     # AETHER persistent ECS gas species / PHYSIS bridge acceptance.
     add_executable(aiverse_ecs_aether_gas_test tests/ecs_aether_gas_test.cpp)
     target_link_libraries(aiverse_ecs_aether_gas_test PRIVATE aiverse_engine AIVERSE::libraries)
@@ -4514,7 +4533,7 @@ if(AIVERSE_DESKTOP AND (TARGET aiverse_editor_core OR AIVERSE_BUILD_TESTS))
         libraries/modeling/Clips.cpp libraries/modeling/Recipes.cpp libraries/modeling/MeshOps.cpp
         libraries/modeling/Parts.cpp libraries/modeling/Script.cpp
         libraries/modeling/Viewport.cpp libraries/modeling/Describe.cpp
-        libraries/modeling/Collision.cpp libraries/modeling/Fracture.cpp
+        libraries/modeling/Collision.cpp libraries/modeling/Fracture.cpp libraries/modeling/Destruction.cpp
         libraries/modeling/Curves.cpp)
     # 3D text and logos, model from a picture (docs/modeling.md); built-in fonts embedded at configure time.
     include(cmake/ModelingEmbedFonts.cmake)
@@ -4631,6 +4650,8 @@ if(TARGET aiverse_editor_core AND AIVERSE_BUILD_TOOLS)
     add_executable(aiverse_modeling_cli tools/modeling/main.cpp)
     set_target_properties(aiverse_modeling_cli PROPERTIES OUTPUT_NAME aiverse_modeling)
     if(AIVERSE_BUILD_TESTS AND Python3_Interpreter_FOUND)
+        add_test(NAME destruction_bake COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/destruction_bake.py $<TARGET_FILE:aiverse_modeling_cli>)
+        set_tests_properties(destruction_bake PROPERTIES LABELS "DESTRUCTION;MODELING")
         add_test(NAME modeling_volume_csg COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/modeling/volume_csg.py $<TARGET_FILE:aiverse_modeling_cli>)
         add_test(NAME modeling_forma COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/modeling/forma_import.py $<TARGET_FILE:aiverse_modeling_cli> $<TARGET_FILE:aiversemcp>)
         if(NOT AIVERSE_MOTION_DIRECTOR AND TARGET aiversemcp)

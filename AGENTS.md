@@ -63,6 +63,7 @@ back into AGENTS.md: this file holds only rules that apply to every agent.
 | terrain, foliage, shoreline, erosion, ecology | [docs/agents/terraweave.md](docs/agents/terraweave.md) — TerraWeave terrain/foliage/ecology stages 53-65, cosmetic rocks |
 | animation, VIVID digital humans, View model lifetime, LOD retarget | [docs/agents/motionweave.md](docs/agents/motionweave.md) — MotionWeave / Universal View stages 117-161, VIVID digital humans, animation reporting rule |
 | climbing, legged locomotion | [docs/agents/surface-locomotion.md](docs/agents/surface-locomotion.md) — Procedural climbing, spider gaits and surface locomotion |
+| destruction, fracture, debris, breakables | [docs/agents/destruction.md](docs/agents/destruction.md) — SHATTER destruction owner: ownership, determinism, GPU twins, stage log |
 | XR headsets and phone AR: OpenXR/WebXR input, XR rig, grab, teleport, in-world UI, ARKit/ARCore | [docs/agents/xr.md](docs/agents/xr.md) — XR and AR owner rules, GPU-twin exemptions, stage log (roadmap xr-ar) |
 
 
