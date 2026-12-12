@@ -13,7 +13,16 @@ namespace aiverse {
 inline constexpr char kGpuInt64Functions[] = R"S(
 uvec2 L(int v){return uvec2(uint(v),v<0?0xffffffffu:0u);}
 uvec2 LU(uint v){return uvec2(v,0u);}
-uvec2 lMul(uvec2 a,uvec2 b){uvec2 q=mul32(a.x,b.x);return uvec2(q.x,q.y+a.x*b.y+a.y*b.x);}
+// Low 64 bits of a * b, formed on the magnitudes and negated back (the same bits modulo 2^64 for every input).
+// Adreno (Galaxy A05s, Vulkan) returned a wrong high word for the direct form q.y + a.x*b.y + a.y*b.x when an
+// operand was negative (noise simplex scale, gen noise gradient3); the cross terms also go through mul32.
+uvec2 lMul(uvec2 a,uvec2 b){
+    bool n=xNegative(a)!=xNegative(b);
+    uvec2 ua=xNegative(a)?xNeg(a):a,ub=xNegative(b)?xNeg(b):b;
+    uvec2 q=mul32(ua.x,ub.x);
+    uvec2 m=uvec2(q.x,q.y+mul32(ua.x,ub.y).x+mul32(ua.y,ub.x).x);
+    return n?xNeg(m):m;
+}
 uvec2 lXor(uvec2 a,uvec2 b){return uvec2(a.x^b.x,a.y^b.y);}
 bool lEq(uvec2 a,uvec2 b){return a.x==b.x&&a.y==b.y;}
 uvec2 lShr(uvec2 a,uint k){
