@@ -161,7 +161,11 @@ public:
             !host_.reload)
             return nullptr;
         const auto path = host_.source(*address);
-        if (!path || extensionOf(*path) != candidate->format) return nullptr;   // the importer is chosen by extension
+        // The importer is chosen by extension. A .gltf source also takes a self-contained GLB (Stage 41b: the
+        // packer embeds the .bin buffers and textures; the glTF importer detects the GLB magic).
+        if (!path) return nullptr;
+        const auto ext = extensionOf(*path);
+        if (ext != candidate->format && !(ext == "gltf" && candidate->format == "glb")) return nullptr;
         if (!host_.validate(*path, *candidate->bytes)) return nullptr;
         return std::make_unique<PreparedModelPatch>(host_, *path, std::move(candidate->bytes));
     }

@@ -42,6 +42,24 @@ struct Allow final : Verifier {
 
 const std::string kObj = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
 
+// Minimal GLB 2.0: one triangle, positions in the BIN chunk.
+std::string triangleGlb() {
+    const float pos[9] = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    std::string bin(reinterpret_cast<const char*>(pos), sizeof pos);
+    std::string json = R"({"asset":{"version":"2.0"},"buffers":[{"byteLength":36}],)"
+                       R"("bufferViews":[{"buffer":0,"byteLength":36}],)"
+                       R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}],)"
+                       R"("meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],"nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0})";
+    while (json.size() % 4) json.push_back(' ');
+    auto u32 = [](std::string& o, uint32_t v) { for (int i = 0; i < 4; ++i) o.push_back(char((v >> (8 * i)) & 0xff)); };
+    std::string out = "glTF";
+    u32(out, 2);
+    u32(out, uint32_t(12 + 8 + json.size() + 8 + bin.size()));
+    u32(out, uint32_t(json.size())); u32(out, 0x4E4F534Au); out += json;
+    u32(out, uint32_t(bin.size())); u32(out, 0x004E4942u); out += bin;
+    return out;
+}
+
 void modelTests() {
     check(parseModelAddress("model:marine").has_value() && parseModelAddress("model:marine:2")->index == 2, "model address");
     check(!parseModelAddress("model:") && !parseModelAddress("model:a:01") && !parseModelAddress("model:a:x") &&
@@ -95,6 +113,30 @@ void modelTests() {
     const std::string ply = "ply\nformat ascii 1.0\nend_header\n";
     check(s.stage(b, e2, packet(ModelPacketMagic, R"({"format":"ply","bytes":)" + std::to_string(ply.size()) + "}", ply),
                   allow, adapter) == Result::PrepareFailed, "format must match the authored source");
+    // Stage 41b: a .gltf source takes a self-contained GLB (what pack_asset.py builds from .gltf + .bin + textures).
+    {
+        std::map<std::string, std::shared_ptr<const std::string>> gOverrides;
+        ModelPatchHost gltfHost = host;
+        gltfHost.source = [](const ModelAddress& a) -> std::optional<std::string> {
+            return a.type == "hero" ? std::optional<std::string>("models/hero.gltf") : std::nullopt;
+        };
+        gltfHost.current = [&](const std::string& p) { auto it = gOverrides.find(p); return it == gOverrides.end() ? nullptr : it->second; };
+        gltfHost.setOverride = [&](const std::string& p, std::shared_ptr<const std::string> v) {
+            if (v) gOverrides[p] = std::move(v); else gOverrides.erase(p);
+            return true;
+        };
+        gltfHost.reload = [](const std::string&) -> size_t { return 1; };
+        ModelPatchAdapter gltfAdapter(gltfHost);
+        const std::string glb = triangleGlb();
+        Envelope g = e; g.patchId = std::string(32, '5'); g.baseRevision = s.revision(); g.target = "model:hero";
+        check(s.stage(b, g, packet(ModelPacketMagic, R"({"format":"glb","bytes":)" + std::to_string(glb.size()) + "}", glb),
+                      allow, gltfAdapter) == Result::Ok, "glb accepted for a .gltf source");
+        check(s.preview(b, g.patchId) == Result::Ok && gOverrides.count("models/hero.gltf") == 1, "glb override of the .gltf path");
+        check(s.rollback(b, g.patchId) == Result::Ok && gOverrides.empty(), "glb rollback");
+        Envelope g2 = g; g2.patchId = std::string(32, '6'); g2.baseRevision = s.revision();
+        check(s.stage(b, g2, ok, allow, gltfAdapter) == Result::PrepareFailed, "obj still refused for a .gltf source");
+        e2.baseRevision = s.revision();
+    }
     // Not resident: reload invalidates nothing -> Unchanged, override restored.
     check(s.stage(b, e2, ok, allow, adapter) == Result::Ok, "stage again");
     resident = false;

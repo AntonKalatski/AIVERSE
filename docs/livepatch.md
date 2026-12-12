@@ -391,7 +391,7 @@ Owner rule (docs/markup.md, 2026-12-12): objects change on the pause without a r
 - **One object's look** — Kind Material, target `entity-look:INDEX:GENERATION`. Payload `{"type": TYPE_ID|null, "variant": N|null, "scale": [x,y,z]|null}`: show the object with another rules type's model (unit ↔ structure refused), pin one of the shown type's model choices, scale it (0.05..20). Absent keys keep their value, null clears. The owner is the view's per-entity look table (`GameView::setEntityLook`, applied after every scene extraction); the simulation (stats, footprint, collision) is untouched. Rollback restores the previous entry. Not saved with the match: it is presentation; the accepted change reaches the project through the carry-over record.
 - **Type and owner of an object** — Kind Object fields `Unit.type` (rules index, through `GameCore::transformUnit`, the path of game.transform; unit ↔ structure refused) and `Owner.player` (0 = neutral .. last slot, through `GameCore::setUnitOwner`, the path of game.set_owner). Recorded like every object edit (save, replay, exact rollback).
 
-Not yet: a different material on one object only, .gltf model upload, custom shader code, PRISMA stack topology (planned next, docs/markup.md owner rule). Adding/removing components: Stage 41.
+Not yet: a different material on one object only, custom shader code, PRISMA stack topology (planned next, docs/markup.md owner rule). Adding/removing components: Stage 41.
 
 Tests: `tests/livepatch/look_patch.cpp` (CMake `livepatch_look`): address grammar, key allow-list, set/remove, Preparing while pipelines compile then preview, rollback, refused reload keeps the old look, entity look values/nulls/refusals, stale generation, preview and rollback; `tests/livepatch/object_patch.cpp` adds Owner.player and Unit.type on the mushrooms template.
 
@@ -410,6 +410,10 @@ Owner rule (docs/markup.md, 2026-12-12): an object can be changed completely on 
 Core GameCore components (Unit, Transform, Owner, Footprint, ...) are not persistent-registry components: they change through their owners (Stage 31/40 fields, spawn, remove, `Unit.type`, `Owner.player`), because their derived state (grid footprints, pathing, indices) must follow. Module components whose systems cache derived state must enforce it with a load validator.
 
 Tests: `tests/livepatch/component_patch.cpp` (CMake `livepatch_component`): wire round trip and canonical decoding, slot widths and values, add with default / slots / hex, partial slot edits, container growth through hex, refusals (present/absent, unknown id, non-canonical bool, truncated, slot range, validator, stale entity) with the World unchanged, preview/rollback exactness through the Session, replay of the recorded commands and save/load.
+
+## Stage 41b — .gltf with its .bin and textures as one model upload
+
+`tools/agent_bridge/pack_asset.py model --target model:TYPE hero.gltf` packs a .gltf with every buffer (.bin or data: URI) and image it references into one self-contained GLB (relative files at or below the .gltf only; no absolute paths, schemes or `..`). The device accepts a GLB for a `.gltf` model source (the glTF importer detects the GLB magic), so nothing else is read from disk. Fix: `model:TYPE` (index 0) is now always the type's own `view.model`, also when a portrait, LOD or stage model comes first in the authoring JSON; before, such a type replaced its portrait instead and the change did not show. Tests: `tests/agent_bridge/test_asset_patch.py` (gltf_to_glb: buffers, data URIs, images, URI escapes refused), `tests/livepatch/asset_patch.cpp` (GLB for a .gltf source, rollback, OBJ still refused). E2E (Linux, Vulkan, MARKUP + bridge + MCP agent): `model:tower` from a textured .gltf + .bin + .png, visible on the paused frame, accepted.
 
 ## Stage 36b — MARKUP read model: field values, local patches, carry-over and Logic state
 

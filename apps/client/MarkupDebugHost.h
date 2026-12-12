@@ -1574,7 +1574,14 @@ private:
         if(!showPreview_) {
             const auto& strokes=session_.strokes();
             noteBuf_.resize(strokes.size());
+            // x beside each mark's note deletes that one mark (desktop and touch alike); applied after the loop.
+            std::optional<std::size_t> removeMark;
             const auto noteField=[&](std::size_t i,float width) {
+                char del[40];std::snprintf(del,sizeof del,"\xC3\x97##markup-del%zu",i);
+                if(ImGui::Button(del,ImVec2(ImGui::GetFrameHeight(),ImGui::GetFrameHeight())))removeMark=i;
+                if(ImGui::IsItemHovered())ImGui::SetTooltip("Delete mark %zu",i+1);
+                ImGui::SameLine(0,em*.25f);
+                if(width>0)width=std::max(em*4,width-ImGui::GetFrameHeight()-em*.25f);
                 auto& buf=noteBuf_[i];
                 char id[40];std::snprintf(id,sizeof id,"##note%zu",i);
                 char hint[40];std::snprintf(hint,sizeof hint,"What to change at %zu?",i+1);
@@ -1622,6 +1629,10 @@ private:
                     Glass g(id,ImVec2(x,y),ImVec2(0,1),occluders,ImVec2(0,0),.82f);
                     noteField(i,w);
                 }
+            }
+            if(removeMark&&session_.removeStroke(key_,*removeMark)) {
+                noteBuf_.erase(noteBuf_.begin()+std::ptrdiff_t(*removeMark));
+                status_="Mark "+std::to_string(*removeMark+1)+" deleted.";
             }
         }
         // Frame zoom level; tapping it fits the frame again. Narrow screens show it on the frame corner.

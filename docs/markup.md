@@ -344,3 +344,7 @@ Verified on Linux (Debug, software Vulkan, Xvfb): desktop 1280x760 drag and whee
 ## Touch entry button
 
 On touch devices a Debug build shows a translucent round glass button with a pencil on the right edge, a little above the middle of the screen (clear of top HUD buttons, inside safe-area insets). Tapping it pauses the game and opens MARKUP; F9 does the same on desktop. Release builds never show it.
+
+## Deleting one mark (2026-12-12)
+
+Every mark's note field has a × button: it deletes that mark and its note; the other marks keep their order and are renumbered. Undo still removes the last mark. Works the same with mouse and touch (`markup::Session::removeStroke`, tested in `tests/markup/markup_session.cpp`).

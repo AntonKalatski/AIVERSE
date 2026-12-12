@@ -664,6 +664,11 @@ std::vector<std::string> GameView::modelSourcesOf(size_t type) const {
         [&](const std::string& path, const std::string&) {
             if (std::find(out.begin(), out.end(), path) == out.end()) out.push_back(path);
         });
+    // model:TYPE (index 0) is the type's own model whatever the authoring key order: a portrait, LOD or
+    // stage model listed before it in the JSON must not take index 0.
+    const std::string main = rules_->types[type].view.getStr("model");
+    if (const auto it = std::find(out.begin(), out.end(), main); !main.empty() && it != out.end())
+        std::rotate(out.begin(), it, it + 1);
     return out;
 }
 

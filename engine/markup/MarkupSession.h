@@ -141,6 +141,11 @@ public:
         if (!matches(frame) || active_ || strokes_.empty()) return false;
         strokes_.pop_back(); return true;
     }
+    // Deletes one completed mark (0-based) with its note; later marks keep their order (numbers shift down).
+    bool removeStroke(FrameKey frame, std::size_t index) noexcept {
+        if (!matches(frame) || active_ || index >= strokes_.size()) return false;
+        strokes_.erase(strokes_.begin() + std::ptrdiff_t(index)); return true;
+    }
     bool setComment(FrameKey frame, std::string value) {
         if (!matches(frame) || value.size() > MaxCommentBytes ||
             value.find('\0') != std::string::npos) return false;

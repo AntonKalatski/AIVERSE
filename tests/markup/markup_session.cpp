@@ -90,6 +90,16 @@ int main() {
     check(s.beginFrame(a) && s.strokes().size() == 1);
     check(s.undo(a) && !s.snapshot(a));
     check(packet->strokes.size() == 1);
+    // Deleting one selected mark: the others keep their order and notes.
+    for (float x : {.1f, .4f, .7f}) {
+        check(s.beginStroke(a, Tool::Rectangle, {x, .1f}) && s.appendPoint(a, {x + .1f, .3f}) && s.finishStroke(a));
+    }
+    check(s.setNote(a, 0, "first") && s.setNote(a, 1, "second") && s.setNote(a, 2, "third"));
+    check(!s.removeStroke(a, 3) && !s.removeStroke(b, 1));
+    check(s.removeStroke(a, 1) && s.strokes().size() == 2 && s.strokes()[0].note == "first" &&
+          s.strokes()[1].note == "third");
+    check(s.beginStroke(a, Tool::Pen, {0, 0}) && !s.removeStroke(a, 0) && s.cancelStroke(a));
+    check(s.removeStroke(a, 0) && s.removeStroke(a, 0) && s.strokes().empty());
     check(s.beginStroke(a, Tool::Pen, {0, 0}));
     check(!s.finishStroke(a));
     check(s.beginStroke(a, Tool::Arrow, {0, 0}));
