@@ -18,6 +18,7 @@
     "engine/animation/capture/LandmarkSets.h",
     "engine/animation/capture/PoseSolver.h",
     "engine/animation/capture/TrackCleanup.h",
+    "engine/compute/ComputeTwinCatalog.h",
     "tests/animation/video_mocap_core.cpp",
     "tests/animation/video_mocap_feet.cpp",
     "tests/animation/video_mocap_solve.cpp"
