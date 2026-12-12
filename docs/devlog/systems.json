@@ -3116,8 +3116,8 @@
         },
         {
           "id": "spatium-spherical",
-          "status": "planned",
-          "date": null,
+          "status": "done",
+          "date": "2026-12-12",
           "target": null,
           "title": "SPATIUM: сферические структуры и икосфера",
           "titleEn": "SPATIUM: spherical structures and icosphere",
@@ -5969,7 +5969,8 @@
         },
         {
           "id": "engine-release-400",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-12",
           "title": "Версия 4.0.0 в системе сборки",
           "titleEn": "Version 4.0.0 in the build system"
         },
@@ -7073,8 +7074,8 @@
         },
         {
           "id": "lua-mobile-twins",
-          "status": "planned",
-          "date": null,
+          "status": "done",
+          "date": "2026-12-12",
           "target": null,
           "title": "Lua-версия игровой логики для мобильных",
           "titleEn": "Lua version of game logic for mobile",
