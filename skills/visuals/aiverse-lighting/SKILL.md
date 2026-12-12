@@ -265,7 +265,10 @@ across `reset`) plus 10 % jitter, 36.7 ms; a steady 30 fps cap never steps. Pass
 `reset(shadows, lights, materials)` to include it; a manual menu choice calls `lock()`. Testing: `AIVERSE_ADAPTIVE=off`,
 `AIVERSE_ADAPTIVE_FAKE_MS=<ms>`, `AIVERSE_ADAPTIVE_MIN_FPS=<fps>` (0 = relative bound only), `AIVERSE_MATERIALS=low|medium|high`; the client logs `[quality] down|up:` with the
 window mean and the previous step's gain. #319: above the minimum FPS, restore an exhausted ladder after 70 s
-without at least 5% overall gain; suppress relative-only reductions until a 15% workload change or minimum FPS miss.
+without at least 5% overall gain (the mean of those 70 s decides, against the mean of the slow windows that started
+the ladder, without the run's first); suppress relative-only reductions until a 15% workload change or minimum FPS miss. Every one-window
+trigger of this rule (clear 10% gain, missed minimum, workload change) must last 3 windows (6 s) in a row: on a
+vsync-quantized display one 2 s window is noise.
 After a failed recovery, require 10% extra headroom at that rung. Absolute overload keeps the ladder active.
 Tests: `aiverse_tests lighting_quality_governor` (CPU only).
 window mean and the previous step's gain. Tests: `aiverse_tests lighting_quality_governor` (CPU only).

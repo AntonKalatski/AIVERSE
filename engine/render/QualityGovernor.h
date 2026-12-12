@@ -107,8 +107,11 @@ private:
     float bestMs_ = 1e9f, fakeMs_ = 0, windowMeanMs_ = 0, beforeStepMs_ = 0, gainPct_ = 0;
     bool locked_ = false, disabled_ = false, gainPending_ = false, gainMeasured_ = false, lastDown_ = false;
     float ladderBaselineMs_ = 0, relativeHoldMs_ = 0, recoveryBeforeMs_ = 0;
-    double noGainTime_ = 0;
+    double noGainTime_ = 0, noGainSumMs_ = 0;   // settle period length and its frame time integral (ms*s)
     bool restoringNoGain_ = false;
+    int missWindows_ = 0;           // windows in a row under the minimum or off the held workload
+    int gainWindows_ = 0;           // windows in a row clearly faster than the ladder baseline
+    float slowRunMs_[3] = {};       // means of the last kSustainedWindows windows of the current slow run
     // At most six quality and two resolution rungs. Each failed recovery
     // records the lower-tier cost at that depth; reset clears it per match.
     float failedRecoveryMs_[9]{};

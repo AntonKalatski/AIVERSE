@@ -6242,6 +6242,16 @@
           "textEn": "A frame slower than 30 fps (over 36.7 ms) counts as slow on any device (a steady 30 fps cap is left alone), and the material tier (also the terrain shader tier) joined the ladder after the top shadow and light tiers. Issue #312."
         },
         {
+          "id": "quality-governor-noisy-no-gain",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Регулятор качества возвращает бесполезно сниженные уровни и на телефоне с квантованными кадрами",
+          "titleEn": "The quality governor gives back useless steps on a phone with quantized frames too",
+          "text": "На телефоне 90 Гц кадры идут по 22 и 33 мс, и среднее окна в 2 с прыгает примерно на 5 %. Правило #319 (вернуть лестницу, если она ничего не дала за 70 с) почти никогда не срабатывало: каждое отдельное окно сбрасывало ожидание. Теперь решает среднее за 70 с, а промах по минимуму, явный выигрыш или смена нагрузки учитываются только после трёх окон подряд.",
+          "textEn": "On a 90 Hz phone frames come at 22 and 33 ms, so the 2 s window mean moves by about 5%. The #319 rule (give the ladder back when 70 s at the floor gained nothing) almost never fired: single windows restarted the wait. The 70 s mean now decides, and a missed minimum, a clear gain or a workload change counts only after three windows in a row."
+        },
+        {
           "id": "gles-light-grid-out-of-programs",
           "status": "done",
           "date": "2026-12-05",
