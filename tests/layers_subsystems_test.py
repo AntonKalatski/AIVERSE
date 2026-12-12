@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/layers/check_layers.py subsystem check: inner layers (VIVID core < asset < runtime < authoring) and the facade.
+"""tools/layers/check_layers.py subsystem and engine-tier checks: inner layers (VIVID core < asset < runtime < authoring) and the facade.
 
 Builds small source trees in a temporary folder and checks that each rule reports what it should, then checks the
 real repository is clean. Run: python3 tests/layers_subsystems_test.py"""
@@ -64,6 +64,33 @@ class SubsystemLayers(unittest.TestCase):
 
     def test_repository_is_clean(self):
         self.assertEqual(check.subsystem_violations(), [])
+
+
+class EngineTiers(unittest.TestCase):
+    def make(self, files, tiers):
+        top = Path(tempfile.mkdtemp())
+        for rel, text in files.items():
+            (top / rel).parent.mkdir(parents=True, exist_ok=True)
+            (top / rel).write_text(text)
+        (top / "tools/layers").mkdir(parents=True)
+        (top / "tools/layers/engine_tiers.json").write_text(json.dumps(
+            {"tiers": [{"name": n, "dirs": d} for n, d in tiers], "debt": {}}))
+        return top
+
+    def test_inversion_and_unassigned(self):
+        top = self.make({"engine/low/A.h": '#include "engine/high/B.h"\n', "engine/high/B.h": '#include "engine/low/A.h"\n',
+                         "engine/loose/C.h": ""}, [("low", ["low"]), ("high", ["high", "gone"])])
+        edges, problems = check.engine_tier_edges(top)
+        self.assertEqual(edges, {"engine/low/A.h (low) -> engine/high/B.h (high)"})
+        text = "\n".join(problems)
+        self.assertIn("engine/loose: not assigned", text)
+        self.assertIn("engine/gone: listed", text)
+
+    def test_repository_matches_debt(self):
+        edges, problems = check.engine_tier_edges()
+        debt = json.loads((ROOT / "tools/layers/engine_tiers.json").read_text())["debt"]
+        self.assertEqual(problems, [])
+        self.assertEqual(edges, set(debt))
 
 
 if __name__ == "__main__":

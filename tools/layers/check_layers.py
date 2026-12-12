@@ -16,6 +16,11 @@ too, without an allowlist: every source file of the subsystem belongs to exactly
 or a lower layer, an "engine_free" layer includes no repository file outside the subsystem, and inside the facade
 "scopes" (minus "exempt" test folders) only the listed facade files may include headers of the facade layer or above.
 
+Inside engine/ the top-level folders are ordered in tiers (tools/layers/engine_tiers.json, foundation < formats < device <
+simulation-core < simulation < presentation < host): a folder includes only its own tier or a lower one. Every engine
+folder must be assigned to a tier. Existing inversions are listed under "debt" in the same file (ratchet: a new inversion
+fails, a fixed one must be removed with --update).
+
 The build is checked too: an engine target (a library whose sources are all under engine/) never links a library
 package (AIVERSE::lib_*, AIVERSE::libraries, ...) and never adds libraries/include to its include path; no allowlist.
 
@@ -75,6 +80,46 @@ def edges():
                 if bad:
                     out.add(f"{rel.as_posix()} -> {t.as_posix()}")
     return out
+
+
+TIERS_PATH = root / "tools/layers/engine_tiers.json"
+
+
+def engine_tier_edges(top=None):
+    """(inverted file edges, problems): includes from an engine folder to a folder of a higher tier."""
+    top = top or ROOT
+    path = top / "tools/layers/engine_tiers.json"
+    if not path.exists():
+        return set(), []
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    rank, problems = {}, []
+    for i, tier in enumerate(spec["tiers"]):
+        for d in tier["dirs"]:
+            if d in rank:
+                problems.append(f"engine/{d}: listed in two tiers")
+            rank[d] = i
+    names = [t["name"] for t in spec["tiers"]]
+    for d in sorted(x.name for x in (top / "engine").iterdir() if x.is_dir()):
+        if d not in rank and any(f.suffix in EXT for f in (top / "engine" / d).rglob("*") if f.is_file()):
+            problems.append(f"engine/{d}: not assigned to a tier in tools/layers/engine_tiers.json")
+    for d in sorted(rank):
+        if not (top / "engine" / d).is_dir():
+            problems.append(f"engine/{d}: listed in tools/layers/engine_tiers.json but missing")
+    out = set()
+    for f in (top / "engine").rglob("*"):
+        if f.suffix not in EXT or not f.is_file() or "third_party" in f.parts:
+            continue
+        rel = f.relative_to(top)
+        if len(rel.parts) < 3 or rel.parts[1] not in rank:
+            continue
+        a = rank[rel.parts[1]]
+        for inc in INC.findall(f.read_text(encoding="utf-8", errors="replace")):
+            t = resolve(f, inc, top)
+            if t is None or t.parts[0] != "engine" or len(t.parts) < 3 or t.parts[1] not in rank:
+                continue
+            if rank[t.parts[1]] > a:
+                out.add(f"{rel.as_posix()} ({names[a]}) -> {t.as_posix()} ({names[rank[t.parts[1]]]})")
+    return out, problems
 
 
 def debt_id(edge):
@@ -198,10 +243,16 @@ def subsystem_violations(top=None):
 def main():
     current = edges()
     allow = json.loads(allow_path.read_text(encoding="utf-8")) if allow_path.exists() else {}
+    tier_edges, tier_problems = engine_tier_edges()
     if "--update" in sys.argv:
         data = {e: allow.get(e, debt_id(e)) for e in sorted(current)}
         allow_path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"layers allowlist: {len(data)} edges written")
+        spec = json.loads(TIERS_PATH.read_text(encoding="utf-8"))
+        old = spec.get("debt", {})
+        spec["debt"] = {e: old.get(e, "T0") for e in sorted(tier_edges)}
+        TIERS_PATH.write_text(json.dumps(spec, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        print(f"engine tier debt: {len(spec['debt'])} edges written")
         sys.exit(0)
 
     new = sorted(current - allow.keys())
@@ -225,6 +276,19 @@ def main():
         print("SUBSYSTEM LAYER VIOLATION:", v)
     if inner:
         print("Subsystem layers and facades: tools/layers/subsystems.json (VIVID: docs/vivid.md).")
+        sys.exit(1)
+    for v in tier_problems:
+        print("ENGINE TIER PROBLEM:", v)
+    tier_debt = json.loads(TIERS_PATH.read_text(encoding="utf-8")).get("debt", {}) if TIERS_PATH.exists() else {}
+    tier_new = sorted(tier_edges - tier_debt.keys())
+    tier_gone = sorted(tier_debt.keys() - tier_edges)
+    for e in tier_new:
+        print("NEW engine tier inversion:", e)
+    for e in tier_gone:
+        print("FIXED engine tier inversion, remove from debt:", e)
+    print(f"engine tier inversions: {len(tier_edges)} (debt {len(tier_debt)})")
+    if tier_problems or tier_new or tier_gone:
+        print("Engine tiers: tools/layers/engine_tiers.json (docs/architecture-layers.md#tiers-inside-the-engine).")
         sys.exit(1)
     if new or gone:
         print("See docs/architecture-layers.md. Fix the include, or (debt only) run tools/layers/check_layers.py --update.")
