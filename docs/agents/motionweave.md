@@ -619,7 +619,7 @@ Rules:
 
 Stages: C0 plan/roadmap/manifest; C1 landmark sets, `LandmarkTrack`, JSON import, cleanup + One Euro, bone lengths;
 C2 rotation solver + canonical clip bake + retarget hook; C3 foot contacts, ground, root path, foot lock; C4 2D→3D
-lifting; C5 face (blendshapes → FacialControlRig, LipSync blend) and fingers; C6 GPU twins (Vulkan/GLES/Metal) +
+lifting; C5 face (52 channels in vivid::Channel order → VIVID FaceController Tracking layer / FacialControlRig parameters; LipSync stays on the FaceController Speech layer) and fingers (21-point hands → rig finger chains); C6 GPU twins (Vulkan/GLES/Metal) +
 twin catalog/profiler; C7 `PoseEstimator` backends; C8 `mocap_*` ops/MCP + Motion Director reference clip; C9 Studio
 panel (video overlay, confidence, contacts, webcam live); C10 docs, skill, examples, captures, devlog, web demo.
 
@@ -630,6 +630,7 @@ panel (video overlay, confidence, contacts, webcam live); C10 docs, skill, examp
 | Rotation solver | per frame | ≤ 1e-4 rad |
 | Contacts + foot lock | per frame, hysteresis second pass | equal flags, ≤ 1e-4 m |
 | Face mapping | per frame | ≤ 1e-5 |
-| JSON import, sidecar protocol, ops | `GPU-TWIN: exempt — I/O and control` | — |
+| JSON import (LandmarkJson.h, FaceJson.h), sidecar protocol, ops | `GPU-TWIN: exempt — I/O and control` (rows in ComputeTwinCatalog.h) | — |
+| Fingers (swing per bone) | per hand | ≤ 1e-4 rad |
 
 Plan document: https://claude.ai/artifact/7fuLCHDLoB74RPpXHTWDzq

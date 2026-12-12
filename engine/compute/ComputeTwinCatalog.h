@@ -101,6 +101,7 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("video.builtin_codec", "video", "engine/video/VideoCodec.h", "", Exempt) \
     X("video.media_clock", "video", "engine/video/VideoClock.h", "", Exempt) \
     X("animation.landmark_json", "animation", "engine/animation/capture/LandmarkJson.h", "", Exempt) \
+    X("animation.face_json", "animation", "engine/animation/capture/FaceJson.h", "", Exempt) \
     X("vision.flat_line_of_sight", "vision", "engine/game/VisionLos.h", "engine/game/GpuVision.h", BitExact) \
     X("caverns.density", "caverns", "engine/world/TerraWeaveCavernsMesh.h", "engine/render/TerraWeaveCavernsGpuMesh.h", BitExact) \
     X("caverns.mesh", "caverns", "engine/world/TerraWeaveCavernsMesh.h", "engine/render/TerraWeaveCavernsGpuMesh.h", BitExact) \

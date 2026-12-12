@@ -8,12 +8,16 @@
     "docs/agent-handoffs/video-mocap-c2.md",
     "docs/agent-handoffs/video-mocap-c3.md",
     "docs/agent-handoffs/video-mocap-c4.md",
+    "docs/agent-handoffs/video-mocap-c5.md",
     "docs/agent-handoffs/video-mocap-initial.md",
     "docs/agents/feature-policy.json",
     "docs/agents/motionweave.md",
     "docs/devlog/systems.json",
     "docs/features/video-mocap.json",
     "engine/animation/capture/CaptureSkeleton.h",
+    "engine/animation/capture/FaceCapture.h",
+    "engine/animation/capture/FaceJson.h",
+    "engine/animation/capture/FingerSolver.h",
     "engine/animation/capture/FootContacts.h",
     "engine/animation/capture/LandmarkJson.h",
     "engine/animation/capture/LandmarkSets.h",
@@ -22,7 +26,9 @@
     "engine/animation/capture/TrackCleanup.h",
     "engine/compute/ComputeTwinCatalog.h",
     "tests/animation/video_mocap_core.cpp",
+    "tests/animation/video_mocap_face.cpp",
     "tests/animation/video_mocap_feet.cpp",
+    "tests/animation/video_mocap_fingers.cpp",
     "tests/animation/video_mocap_lift.cpp",
     "tests/animation/video_mocap_solve.cpp"
   ],
@@ -35,7 +41,7 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "Stages C1-C4: capture joints, five keypoint formats, JSON import, cleanup (LOESS / One Euro, bone lengths); rotation solver onto any humanoid rig with clip bake; ground plane fit (tilted camera), foot contacts with hysteresis, root trajectory for hip-centred estimators, foot lock with knee IK and ground clamp; perspective 2D->3D lifting with calibrated proportions and walking-direction yaw. Face,  GPU twins, estimators, ops, Studio are stages C5-C10.",
+      "note": "Stages C1-C5: capture joints, five keypoint formats, JSON import, cleanup (LOESS / One Euro, bone lengths); rotation solver onto any humanoid rig with clip bake; ground plane fit (tilted camera), foot contacts with hysteresis, root trajectory for hip-centred estimators, foot lock with knee IK and ground clamp; perspective 2D->3D lifting with calibrated proportions and walking-direction yaw. Face,  GPU twins, estimators, ops, Studio are stages C6-C10.",
       "evidence": []
     },
     "architecture": {
@@ -108,9 +114,9 @@
     },
     "tests": {
       "status": "pass",
-      "note": "animation_video_mocap_core (C1: mapping exact, cleanup RMS 0.0236->0.0138 m, jitter /5, gaps, outliers, bone lengths, 4 JSON formats) and animation_video_mocap_solve (C2: procedural Walk/TurnLeft solved back on the source rig within 1 cm, on a 1.2x T-pose rig with random bone axes limb directions within 0.04 deg and knee planes within 0.04 deg; noisy end to end mean hand/foot error 1.8 cm; sparse COCO-like input; error paths). Plus layers, numeric-mode, genre guards. C3 animation_video_mocap_feet: tilted camera ground normal within 1.22 deg, contacts agree 98.4 % with the clean clip, slide 0.217 -> 0.000 m/s, no penetration, bone lengths kept; hip-centred track root distance 3.578 m vs 3.600 m, direction error 0.44 deg. C4 animation_video_mocap_lift: pinhole camera, perspective lifting: side view 1.8 cm MPJPE, angled 3.6 cm with exact lengths; template lengths 8.2 cm clean, 12.0 cm with 1.5 px noise; root from scale within 0.2-11.8 % of distance; lifted track yields planted feet.",
+      "note": "animation_video_mocap_core (C1: mapping exact, cleanup RMS 0.0236->0.0138 m, jitter /5, gaps, outliers, bone lengths, 4 JSON formats) and animation_video_mocap_solve (C2: procedural Walk/TurnLeft solved back on the source rig within 1 cm, on a 1.2x T-pose rig with random bone axes limb directions within 0.04 deg and knee planes within 0.04 deg; noisy end to end mean hand/foot error 1.8 cm; sparse COCO-like input; error paths). Plus layers, numeric-mode, genre guards. C3 animation_video_mocap_feet: tilted camera ground normal within 1.22 deg, contacts agree 98.4 % with the clean clip, slide 0.217 -> 0.000 m/s, no penetration, bone lengths kept; hip-centred track root distance 3.578 m vs 3.600 m, direction error 0.44 deg. C4 animation_video_mocap_lift: pinhole camera, perspective lifting: side view 1.8 cm MPJPE, angled 3.6 cm with exact lengths; template lengths 8.2 cm clean, 12.0 cm with 1.5 px noise; root from scale within 0.2-11.8 % of distance; lifted track yields planted feet. C5 animation_video_mocap_face: 68-point fallback mean abs error blink 0.016-0.021, jaw 0.005, smile 0.002, brow 0.010 under roll/scale/translation, blink peak kept, wink on one eye, MediaPipe blendshape and native JSON; animation_video_mocap_fingers: finger bone directions within 0.04 deg over 6 hand poses, partial hands skipped, names recognised.",
       "evidence": [
-        "docs/evidence/video-mocap-c4-merged-linux.json"
+        "docs/evidence/video-mocap-c5-merged-linux.json"
       ]
     },
     "handoff": {
@@ -140,6 +146,7 @@
     "docs/evidence/video-mocap-c2-linux.json",
     "docs/evidence/video-mocap-c2-merged2-linux.json",
     "docs/evidence/video-mocap-c3-linux.json",
-    "docs/evidence/video-mocap-c4-merged-linux.json"
+    "docs/evidence/video-mocap-c4-merged-linux.json",
+    "docs/evidence/video-mocap-c5-merged-linux.json"
   ]
 }
