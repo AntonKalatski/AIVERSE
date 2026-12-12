@@ -114,7 +114,17 @@ from live matches or from replays re-simulated with a recorder. `tools/neural/tr
 int8 weights, int32 bias and ReLU fused through the output range, DequantizeLinear). Test `neural_policy_test`: a
 genre-free seek world, teacher 128 targets in 300 ticks, quantized policy 111 (deterministic, two runs and save/load
 in the middle give the same checksum), float policy 119 with `deterministic = false`, float model refused in the
-deterministic mode. Next: N5 consumers.
+deterministic mode.
+N5 done on the branch: (a) Motion Director provider `neural.locomotion` (`engine/neural/NeuralMotion.h`, CMake
+`aiverse_neural_motion`): phase-conditioned MLP (speed, sin/cos phase) -> joint rotations, hips translation and gait
+rate; sidecar `<model>.onnx.json` names the joints; `locomotionDataset()` samples in-place clips into SYNDS1;
+trained with `train_policy.py`. On the procedural humanoid, trained on 7 gaits, at the unseen 2.0 m/s the phase-aligned
+mean joint error to the authored gait is 0.027 rad (nearest trained gait 0.18 rad); root path following exact.
+(b) `NeuralImageFilter` (`engine/neural/NeuralImage.h`): tiled image-to-image networks (halo, clamped edges, any
+size, CPU or GPU backend); `tools/neural/train_upscaler.py` trains an x2 residual ESPCN-like upscaler in numpy. On a
+held-out foliage frame: 28.10 dB vs bilinear 27.49 dB (+0.6 dB; +2..3 dB on training batches of renders); tiled and
+single-tile outputs identical. Not yet: a render-graph pass that keeps the frame on the GPU (needs texture <->
+buffer copies in the render owner), learned denoiser model. Next: N6 MCP / Studio / skill.
 
 ### Accuracy against onnxruntime
 

@@ -1,0 +1,5 @@
+teacher: 128 targets in 300 ticks, 4800 rows
+quantized policy (deterministic): 111 targets, 300 model runs, 4800 decisions
+deterministic mode refuses the float model: SYNAPSE: deterministic mode accepts only bit-exact operators; quantize the model (tools/ne...
+float policy: 119 targets
+SYNAPSE neural policy test PASS

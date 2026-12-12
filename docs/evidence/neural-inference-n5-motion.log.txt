@@ -1,0 +1,4 @@
+2.0 m/s vs authored gait: network 0.0272 rad, nearest trained gait (2.2 m/s) 0.1837 rad, 0.8 m/s gait 0.1726 rad
+root at 2 s: (1.000, 3.000), expected (1.000, 3.000)
+root path at 2.0 m/s: 0.0272 rad
+SYNAPSE neural motion test PASS

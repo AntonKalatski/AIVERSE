@@ -51,7 +51,21 @@
     "tools/neural/train_policy.py",
     "tests/neural/fixtures/seek_policy.onnx",
     "tests/neural/fixtures/seek_policy_q.onnx",
-    "docs/agent-handoffs/neural-inference-n4.md"
+    "docs/agent-handoffs/neural-inference-n4.md",
+    "engine/neural/NeuralMotion.h",
+    "engine/neural/NeuralMotion.cpp",
+    "engine/neural/NeuralImage.h",
+    "engine/neural/NeuralImage.cpp",
+    "engine/neural/NeuralDataset.h",
+    "engine/neural/NeuralDataset.cpp",
+    "tests/neural/neural_motion_test.cpp",
+    "tests/neural/neural_image_test.cpp",
+    "tools/neural/train_upscaler.py",
+    "tests/neural/fixtures/humanoid_locomotion.onnx",
+    "tests/neural/fixtures/humanoid_locomotion.onnx.json",
+    "tests/neural/fixtures/upscale_x2.onnx",
+    "tests/neural/fixtures/meadow_192x128.ppm",
+    "docs/agent-handoffs/neural-inference-n5.md"
   ],
   "traits": {
     "editable": true,
@@ -186,6 +200,9 @@
     "docs/evidence/neural-inference-n3-vulkan.json",
     "docs/evidence/neural-inference-n3-gles.json",
     "docs/evidence/neural-inference-n4-cpu.json",
-    "docs/evidence/neural-inference-n4-policy.json"
+    "docs/evidence/neural-inference-n4-policy.json",
+    "docs/evidence/neural-inference-n5-motion.json",
+    "docs/evidence/neural-inference-n5-image.json",
+    "docs/evidence/neural-inference-n5-policy.json"
   ]
 }
