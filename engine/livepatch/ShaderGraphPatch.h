@@ -41,11 +41,11 @@ inline std::optional<ShaderCandidate> parseShaderCandidate(
             const auto op=n.getStr("op");
             if(op=="sampleTexture"||op=="sampleTextureLod"||op=="sampleRadiance"||
                op=="sampleRadianceLod"||op=="sampleVirtualTexture"||op=="sceneColor")return {};
-            // Existing compiler resolves only fixed built-in operations.
+            // Existing compiler resolves only fixed built-in operations and the parsed expression node.
             for(const auto& [key,value]:n.members()) {
                 (void)value;
                 if(key!="id"&&key!="op"&&key!="inputs"&&key!="value"&&key!="name"&&
-                   key!="mask"&&key!="position")return {};
+                   key!="mask"&&key!="position"&&key!="expr")return {};
             }
         }
         auto p=render::graph::compile(g,"material");

@@ -43,7 +43,9 @@ const std::vector<Op>& catalog() {
         {"luminance",1},{"desaturate",2},{"contrast",2},{"saturation",2},
         {"linearToSrgb",1},{"srgbToLinear",1},{"normalUnpack",1},{"normalStrength",2},{"normalFromHeight",3,1,false},
         {"lessThan",2},{"greaterThan",2},{"equal",2},{"branch",3},
-        {"ddx",1,7,false},{"ddy",1,7,false},{"fwidth",1,7,false}
+        {"ddx",1,7,false},{"ddy",1,7,false},{"fwidth",1,7,false},
+        // Custom code: bounded expression over up to four inputs (ShaderGraphExpression.h), every domain/stage.
+        {"expression",4}
     };
     return ops;
 }
@@ -124,7 +126,15 @@ Program compile(const Json& g, const std::string& expected, SourceTarget target)
             if(!pos.isArray() || pos.size()!=2) fail("position must be [x,y]");
             number(pos[0]); number(pos[1]);
         }
-        if ((!n["inputs"].isArray() && it->inputs) || n["inputs"].size()!=size_t(it->inputs)) fail("node '"+id+"': wrong input count");
+        if(n.getStr("op")=="expression") {
+            if((n.has("inputs")&&!n["inputs"].isArray())||n["inputs"].size()>4)fail("node '"+id+"': expression takes 0..4 inputs");
+            // Validate now, also when the node is disconnected from every output.
+            std::vector<std::string> names;
+            for(size_t k=0;k<n["inputs"].size();++k)names.push_back("sg_check"+std::to_string(k));
+            std::string scratch;
+            if(n.has("expr")&&!n["expr"].isString())fail("node '"+id+"': expr must be a string");
+            ShaderExpression::compile(expressionSource(n.has("expr"),n.getStr("expr"),names.size()),names,false,"sg_check",scratch);
+        } else if ((!n["inputs"].isArray() && it->inputs) || n["inputs"].size()!=size_t(it->inputs)) fail("node '"+id+"': wrong input count");
     }
     // Shader Graph remains backend-agnostic. The renderer resolves an
     // explicit VT node against the actual RHI slot budget: Metal may use

@@ -1,5 +1,6 @@
 #pragma once
 #include "ShaderGraph.h"
+#include "ShaderGraphExpression.h"
 #include <functional>
 #include <stdexcept>
 
@@ -11,6 +12,11 @@ inline std::string nodeExpression(const Json& n,const std::function<std::string(
     auto wrap=[&](const std::string& x){return v+"("+x+")";};
     auto safe=[&](const std::string& x){return "(mix("+v+"(-1.0),"+v+"(1.0),step("+v+"(0.0),"+x+"))*max(abs("+x+"),"+v+"(0.00001)))";};
     auto norm=[&](const std::string& x){return "("+x+"/max(length("+x+"),0.00001))";};
+    if(op=="expression") {
+        std::vector<std::string> ins;
+        for(size_t k=0;k<n["inputs"].size();++k)ins.push_back(a(k));
+        return ShaderExpression::compile(expressionSource(n.has("expr"),n.getStr("expr"),ins.size()),ins,metal,id,code);
+    }
     if(op=="uv")return wrap("sg_uv,0.0,1.0");
     if(op=="input")return "sg_input";
     if(op=="time")return wrap("sg_time");
