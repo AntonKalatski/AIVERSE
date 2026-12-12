@@ -192,7 +192,7 @@
       "human_validate"
     ],
     "studio_panels": [
-      "human_creator"
+      "plugin:human-creator/creator"
     ],
     "studio_methods": [
       "studio.humanCreatorInfo",

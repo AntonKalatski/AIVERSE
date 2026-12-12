@@ -66,9 +66,7 @@ import { useLivePlay } from './livePlay';
 import NereidFlowPanel from './generated/NereidFlowPanel';
 
 import WindPanel from './generated/WindPanel';
-import HumanAppearancePanel from './generated/HumanAppearancePanel';
 
-import HumanCreatorPanel from './generated/HumanCreatorPanel';
 
 import WorldPersistencePanel from './WorldPersistencePanel';
 import WorldExplorerPanel from './generated/WorldExplorerPanel';
@@ -291,8 +289,6 @@ function renderBuiltinPanel(panel: StudioPanel, ctx: StudioPanelContext): ReactN
       case 'runtime': return <RuntimePanel snapshot={snapshot}/>;
       case 'nereid_flow': return <NereidFlowPanel snapshot={snapshot}/>;
       case 'wind': return <WindPanel snapshot={snapshot}/>;
-      case 'human_appearance': return <HumanAppearancePanel snapshot={snapshot}/>;
-      case 'human_creator': return <HumanCreatorPanel snapshot={snapshot}/>;
       case 'caverns': return <CavernsPanel snapshot={snapshot} commitSnapshot={ctx.commitSnapshot}/>;
       case 'terraweave_generator': return <TerraweaveGeneratorPanel snapshot={snapshot} commitSnapshot={ctx.commitSnapshot}/>;
       case 'building_generator': return <BuildingGeneratorPanel snapshot={snapshot} showPanel={ctx.showPanel} commitSnapshot={ctx.commitSnapshot}/>;

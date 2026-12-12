@@ -113,7 +113,7 @@ test('parts: unknown or protected parts, bad overrides and duplicates are refuse
   const d = overridePart('vision-sdk', 'window.console', { id: 'x', hidden: true });
   assert.throws(() => overridePart('vision-sdk', 'window.console', { id: 'x', hidden: true }), /Duplicate/);
   d.dispose();
-  assert.ok(knownPart('window.human_creator') && knownPart('hierarchy.toolbar') && !knownPart('window.'));
+  assert.ok(knownPart('window.facial_rig') && knownPart('hierarchy.toolbar') && !knownPart('window.'));
   assert.ok(knownSlot('inspector.sections').frames && !knownSlot('hierarchy.row').frames);
   assert.equal(new Set(STUDIO_SLOTS.map(s => s.id)).size, STUDIO_SLOTS.length);
 });

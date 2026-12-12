@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   STUDIO_PANELS, STUDIO_PANEL_TITLES, STUDIO_PANEL_HOME, defaultDockTree, dockStacks, findDockStack, panelStack,
   retainsExpandedStack, normalizeDockTree, moveTab, closeTab, reopenTab, activateTab,
-  resizeDockSplit, splitDockRoot, splitDockStack, migrateDockV2
+  resizeDockSplit, splitDockRoot, splitDockStack, migrateDockV2, isPluginPanel
 } from '../src/nestedDock.ts';
 
 const onDemandPanels=['plugin_manager','catalog','terraweave_generator','texture_graph','project_data','ai_graph','motion_director','compute_profiler'];
@@ -39,7 +39,7 @@ test('on-demand tools reopen in their registered home exactly once',()=>{
 });
 test('move reorders within a tab stack',()=>{
   const t=moveTab(defaultDockTree(),'animation','dock-center','scene');
-  assert.deepEqual(findDockStack(t,'dock-center').tabs,['animation','scene','game','materials','facial_rig','shader_graph','anim_graph','anim_rig','human_creator','human_appearance','rules','build','scripts','snapshot_diff','feature_readiness','overlays','markup_history']);
+  assert.deepEqual(findDockStack(t,'dock-center').tabs,['animation','scene','game','materials','facial_rig','shader_graph','anim_graph','anim_rig','rules','build','scripts','snapshot_diff','feature_readiness','overlays','markup_history']);
   assert.equal(findDockStack(t,'dock-center').active,'animation');
 });
 test('dragging panels across stacks retains identity',()=>{
@@ -123,8 +123,9 @@ test('migration from v2 preserves tabs and active',()=>{
 });
 
 test('AI panel registry metadata matches every registered panel',()=>{
-  assert.deepEqual(Object.keys(STUDIO_PANEL_TITLES).sort(),[...STUDIO_PANELS].sort());
+  assert.deepEqual(Object.keys(STUDIO_PANEL_TITLES).filter(k=>!isPluginPanel(k)).sort(),[...STUDIO_PANELS].sort());
   assert.deepEqual(Object.keys(STUDIO_PANEL_HOME).sort(),[...STUDIO_PANELS].sort());
+  assert.equal(STUDIO_PANEL_TITLES['plugin:human-creator/creator'],'Character Creator');
   assert.equal(STUDIO_PANEL_HOME.scene,'dock-center');
 });
 
@@ -139,7 +140,7 @@ test('closing last right panels removes their obsolete split',()=>{
   assert.ok(findDockStack(t,'dock-right'));
   t=closeTab(closeTab(closeTab(t,'lighting'),'runtime'),'nereid_flow');
   assert.ok(findDockStack(t,'dock-right'));
-  t=closeTab(closeTab(closeTab(closeTab(t,'human_appearance'),'wind'),'human_creator'),'history');
+  t=closeTab(closeTab(t,'wind'),'history');
   for(const tool of [...findDockStack(t,'dock-right').tabs]) t=closeTab(t,tool);
   assert.equal(findDockStack(t,'dock-right'),null);
   assert.equal(dockStacks(t).length,3);
@@ -183,20 +184,22 @@ test('Add Tab drops a closed panel into the stack that was clicked',()=>{
   assert.equal(findDockStack(added,'dock-left')?.active,'assets');
 });
 
-test('character authoring panels share the central workspace and can be split for comparison',()=>{
-  const tree=defaultDockTree();
-  assert.equal(panelStack(tree,'human_creator'),'dock-center');
-  assert.equal(panelStack(tree,'human_appearance'),'dock-center');
-  const split=moveTab(tree,'human_appearance','dock-right');
-  assert.equal(panelStack(normalizeDockTree(split),'human_appearance'),'dock-right');
+test('saved layouts with the old built-in Human Creator windows open the plugin windows',()=>{
+  const legacy={version:3,root:{kind:'split',id:'root',axis:'horizontal',ratio:.5,
+    first:{kind:'stack',id:'dock-center',tabs:['human_creator','human_appearance','scene'],active:'human_appearance'},
+    second:{kind:'stack',id:'dock-right',tabs:['inspector'],active:'inspector'}}};
+  const t=normalizeDockTree(legacy);
+  assert.deepEqual(findDockStack(t,'dock-center').tabs,['plugin:human-creator/creator','plugin:human-creator/appearance','scene']);
+  assert.equal(findDockStack(t,'dock-center').active,'plugin:human-creator/appearance');
+  assert.ok(!STUDIO_PANELS.includes('human_creator') && !STUDIO_PANELS.includes('human_appearance'));
 });
 
 test('character studio opens Creator with embedded preview in the central stack',async()=>{
   const {characterDockTree}=await import('../src/nestedDock.ts');
   const t=normalizeDockTree(characterDockTree());
-  assert.equal(panelStack(t,'human_creator'),'dock-center');
+  assert.equal(panelStack(t,'plugin:human-creator/creator'),'dock-center');
   assert.equal(findDockStack(t,'dock-left').active,'hierarchy');
-  assert.equal(findDockStack(t,'dock-center').active,'human_creator');
+  assert.equal(findDockStack(t,'dock-center').active,'plugin:human-creator/creator');
   assert.equal(findDockStack(t,'dock-bottom'),null);
   assert.equal(panelStack(t,'assets'),null);
 });

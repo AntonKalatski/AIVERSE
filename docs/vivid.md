@@ -26,18 +26,22 @@ A game that only plays VIVID characters links `AIVERSE::vivid_runtime`; Studio, 
   (`StudioHumanCreatorState`: workbench, wardrobe cache, character build and MetaHuman jobs). `StudioSession.h/.cpp`
   include no VIVID header. In `apps/studio-native` and `apps/editor/core` only the facade files listed in
   `tools/layers/subsystems.json` may include authoring headers (tests are exempt);
-- web: panels call `invokeHuman` from `apps/studio-web/src/humanCreatorApi.ts` (`HUMAN_CREATOR_API_VERSION`), never a
-  bare `invoke('studio.human…')`; `tests/humanCreatorFacade.test.mjs` checks that and that every typed
-  `studio.human*` method has a native handler.
+- web: Studio keeps the typed `studio.human*` methods (`apps/studio-web/src/types.ts`); the windows that call them live
+  in the plugin below. `apps/studio-web/tests/humanCreatorNative.test.mjs` checks that every typed method has a native
+  handler and that StudioSession routes them only to the facade.
 
 The MCP `human_*` tools (`apps/editor/core/HumanCreatorOps.cpp`) and the runtime stay in the engine.
 
-**Human Creator plugin.** The catalog plugin [AIVERSE-SDK-HumanCreator](https://github.com/chromealex/AIVERSE-SDK-HumanCreator)
-(trusted, Studio `>=4.1.0 <5.0.0`) replaces `window.human_creator` and `window.human_appearance` through
-`studio.parts.replace`. It bundles these panels from an engine revision pinned in its `engine.lock.json` (SHA-256 per
-file, plus the facade files as a contract) and takes React, the UI kit, the bridge and `studio.components`
-(`NativeViewport`, `AssetReferencePicker`) from Studio. Disabling it restores the built-in windows. When you change the
-facade or these panels, re-lock and release the plugin (`AIVERSE_ROOT=<checkout> python3 tools/engine.py lock`).
+**Human Creator plugin.** Since 4.1.0 the Character Creator and VIVID Appearance windows live only in the catalog
+plugin [AIVERSE-SDK-HumanCreator](https://github.com/chromealex/AIVERSE-SDK-HumanCreator) (trusted, Studio
+`>=4.1.0 <5.0.0`, sources in its `src/web`). It contributes the windows `plugin:human-creator/creator` and
+`plugin:human-creator/appearance`; the Character workspace opens them, and saved layouts that named the old built-in
+`human_creator` / `human_appearance` open them in their place (`HUMAN_CREATOR_PANELS` in `nestedDock.ts`). Without the
+plugin those tabs say the plugin is missing; install it from Plugins. The plugin takes React, the UI kit, the bridge
+and `studio.components` (`NativeViewport`, `AssetReferencePicker`) from Studio, and pins one engine revision in its
+`engine.lock.json` for the few Studio helpers it bundles and for the contract files its tests check (plugin API, typed
+methods, native facade). When you add or change a `studio.human*` method, change the window code in the plugin, then
+re-lock it (`AIVERSE_ROOT=<checkout> python3 tools/engine.py lock`) and release.
 
 **GPU twin and numeric mode.** The layer split moves no algorithm. Sparse-morph evaluation keeps its GPU path
 (`GpuMorph`, Metal/Vulkan/GLES from one shader body) and CPU reference (`CpuActorStream`). VIVID is presentation in the
@@ -2061,7 +2065,7 @@ The `tools/vivid-creator` authoring sections are available in the HTML5 Studio a
   every accepted edit rebinds with a new revision. `StudioFacialGpuPreview` regenerates on the Metal owner thread,
   publishes head + hair under fresh generation keys (last-good stays drawable until publication), applies rig
   corrections to node world matrices at submit and draws the hair cards with the head framing.
-- Studio web: `apps/studio-web/src/panels/generated/HumanCreatorPanel.tsx`, helpers `panels/humanCreatorSchema.ts`.
+- Studio web: Human Creator plugin (AIVERSE-SDK-HumanCreator) `src/web/panels/generated/HumanCreatorPanel.tsx`, helpers `src/web/panels/humanCreatorSchema.ts`.
 - MCP: `human_schema`, `human_list`, `human_get`, `human_create`, `human_edit`, `human_validate`
   (`apps/editor/core/HumanCreatorOps.cpp`, GPU-free). Recipe: `skills/editor/aiverse-human-creator`.
 

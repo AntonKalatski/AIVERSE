@@ -28,3 +28,24 @@ Risks: the plugin bundles engine panel sources at a pinned revision; when the fa
 Next: squash this branch to main, re-lock the plugin to that main commit, release v0.1.0, add the catalog entry
 in AIVERSE-PACKAGES, Mac check in desktop Studio. Stage S2 (after the Mac check): move panel sources into the plugin
 repository and drop the built-in windows from Studio.
+
+## S1 result
+
+PR #456 squashed to main 4790eb45. Plugin 0.1.0 released (AIVERSE-SDK-HumanCreator v0.1.0, asset 64166 bytes);
+Mac 2026-12-12: built-in Creator and plugin load a MakeHuman-built character, the Age edit applies. Catalog listing
+AIVERSE-PACKAGES PR #13 (released, unsigned) merges after per-plugin signatures (PACKAGES PR #14) and Mac signing.
+
+## S2 — windows only in the plugin (user decision 2026-12-12: "Plugin only")
+
+- Moved to the plugin repository `src/web` (same layout as apps/studio-web/src): panels/generated/HumanCreatorPanel and
+  HumanAppearancePanel (+css), the Human* controls, CharacterViewport, schemas, stores, hooks, humanCreatorApi.ts;
+  tests humanCreatorSchema/humanLookSchema/facade; native capture harnesses vivid*.tsx + vividReference.mjs
+  (now `tests/native`, AIVERSE_ROOT serves Studio's page through Vite).
+- Studio: window kinds human_creator/human_appearance removed (STUDIO_PANELS, titles, homes, default layouts, groups,
+  renderer). `HUMAN_CREATOR_PANELS` maps them to `plugin:human-creator/creator` / `/appearance` in normalizeDockTree,
+  so saved layouts keep their tabs; the Character workspace opens the plugin windows; their titles are seeded so tabs
+  keep names before install. Missing-plugin tab text now says "not installed". Colour helpers for Lighting moved to
+  `src/colorHex.ts`; the page CSS of the windows moved into the plugin.
+- Native side unchanged; `tests/humanCreatorNative.test.mjs` keeps the typed-method/native-handler check in Studio.
+- Plugin 0.2.0: contributes.windows creator/appearance via `studio.windows.register` (no more parts.replace).
+Next: re-lock plugin to the squashed main commit, release 0.2.0, update catalog PR #13 to 0.2.0, Mac check.

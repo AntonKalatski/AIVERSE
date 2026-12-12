@@ -1545,8 +1545,8 @@
           "status": "in-progress",
           "title": "Редактор персонажей как плагин Studio",
           "titleEn": "Human Creator as a Studio plugin",
-          "text": "Редактор персонажей ставится из каталога как доверенный плагин и заменяет встроенные окна; рантайм VIVID и MCP остаются в движке.",
-          "textEn": "Human Creator installs from the catalog as a trusted plugin and replaces the built-in windows; the VIVID runtime and MCP stay in the engine.",
+          "text": "Редактор персонажей ставится из каталога как доверенный плагин, а его окна живут только в репозитории плагина; рантайм VIVID, MCP и нативный фасад остаются в движке.",
+          "textEn": "Human Creator installs from the catalog as a trusted plugin, and its windows live only in the plugin repository; the VIVID runtime, MCP and the native facade stay in the engine.",
           "target": "4.1.0"
         }
       ],

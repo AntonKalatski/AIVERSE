@@ -16,8 +16,9 @@ Current feature branch: `feature/vivid-digital-humans`. Other agents edit models
 - Four layers, core < asset < runtime < authoring (docs/vivid.md § Layers and the Human Creator facade). Assign every
   new file in `tools/layers/subsystems.json`; `python3 tools/layers/check_layers.py` must pass. Core includes nothing
   outside this folder; a lower layer never includes a higher one.
-- Studio reaches authoring only through the Human Creator facade (`apps/studio-native/StudioHumanCreator.cpp`,
-  `apps/studio-web/src/humanCreatorApi.ts`). Add new `studio.human*` methods there, not in StudioSession.
+- Studio reaches authoring only through the native Human Creator facade (`apps/studio-native/StudioHumanCreator.cpp`).
+  Add new `studio.human*` methods there and to `apps/studio-web/src/types.ts`, not in StudioSession. The windows live in
+  the catalog plugin AIVERSE-SDK-HumanCreator (`src/web/humanCreatorApi.ts`); update and re-lock it in the same change.
 
 ## Every-stage protocol
 1. Implement one bounded stage and commit changes. Keep public API and compatibility documented.

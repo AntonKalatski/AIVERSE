@@ -352,7 +352,7 @@
       "human_look_get"
     ],
     "studio_panels": [
-      "human_creator",
+      "plugin:human-creator/creator",
       "modeling"
     ],
     "studio_methods": [

@@ -1,31 +1,14 @@
-// Human Creator facade (docs/vivid.md § Layers and the Human Creator facade): panels reach studio.human*
-// only through src/humanCreatorApi.ts, and every typed studio.human* method has a native handler in the
-// native facade (StudioHumanCreator.cpp) or in the host (StudioHost.cpp, GPU capture paths).
+// Native side of the Human Creator facade (docs/vivid.md § Layers and the Human Creator facade). The windows live in
+// the catalog plugin AIVERSE-SDK-HumanCreator; Studio keeps the typed studio.human* methods (src/types.ts) and their
+// native handlers. The plugin repository checks its windows against these same files at its pinned revision.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const web = fileURLToPath(new URL('..', import.meta.url));
 const native = join(web, '..', 'studio-native');
-
-function sources(dir) {
-  return readdirSync(dir).flatMap(name => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sources(path);
-    return /\.(ts|tsx)$/.test(name) ? [path] : [];
-  });
-}
-
-test('panels call studio.human* only through invokeHuman', () => {
-  const bare = /(?<![\w.])invoke\s*\(\s*(?:[^,()]*\?\s*)?['"`]studio\.human/;
-  const offenders = sources(join(web, 'src'))
-    .filter(path => !path.endsWith('humanCreatorApi.ts'))
-    .filter(path => readFileSync(path, 'utf8').split('\n').some(line => bare.test(line) && !line.trim().startsWith('//')))
-    .map(path => relative(web, path));
-  assert.deepEqual(offenders, []);
-});
 
 test('every typed studio.human* method has a native handler', () => {
   const types = readFileSync(join(web, 'src', 'types.ts'), 'utf8');
@@ -45,4 +28,11 @@ test('the native session routes studio.human* to the facade only', () => {
   assert.deepEqual([...session.matchAll(/"(studio\.human\w+)"/g)].map(m => m[1]), []);
   assert.ok(!/#include "engine\/character\/vivid\//.test(session));
   assert.ok(!/#include "engine\/character\/vivid\//.test(readFileSync(join(native, 'StudioSession.h'), 'utf8')));
+});
+
+test('Studio ships no Human Creator window code', () => {
+  const renderer = readFileSync(join(web, 'src', 'panels', 'StudioPanelRenderer.tsx'), 'utf8');
+  assert.ok(!/HumanCreatorPanel|HumanAppearancePanel/.test(renderer));
+  const dock = readFileSync(join(web, 'src', 'nestedDock.ts'), 'utf8');
+  assert.ok(dock.includes("'plugin:human-creator/creator'"));
 });

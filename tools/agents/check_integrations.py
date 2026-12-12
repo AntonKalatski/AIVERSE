@@ -42,6 +42,9 @@ def validate_integrations(data, root, ready=False):
             panels = set(re.findall(r"['\"]([^'\"]+)['\"]", match.group(1))) if match else set()
             rendered = set(re.findall(r"\bcase\s+['\"]([^'\"]+)['\"]\s*:", renderer))
             for panel in links["studio_panels"]:
+                # Windows of catalog plugins (plugin:<id>/<window>) are registered by the plugin, not by Studio.
+                if re.fullmatch(r"plugin:[a-z0-9][a-z0-9-]{1,62}/[a-z0-9][a-z0-9_-]{0,31}", panel):
+                    continue
                 if panel not in panels or panel not in rendered:
                     errors.append(f"Studio panel missing registration or render case: {panel}")
         if links["studio_methods"]:

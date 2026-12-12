@@ -20,9 +20,10 @@ One document, two editors:
   Saves are atomic and never truncate the last-good file.
 - Code layout (docs/vivid.md § Layers and the Human Creator facade): VIVID layers core < asset < runtime < authoring,
   files listed in `tools/layers/subsystems.json`. In Studio, native `studio.human*` handling lives only in
-  `apps/studio-native/StudioHumanCreator.cpp`, and web panels call `invokeHuman` from `src/humanCreatorApi.ts`.
-- Installable version: the catalog plugin chromealex/AIVERSE-SDK-HumanCreator bundles these panels at a pinned engine
-  revision; after changing the facade or the panels, re-lock and release it (docs/vivid.md § Human Creator plugin).
+  `apps/studio-native/StudioHumanCreator.cpp`.
+- Studio windows: since 4.1.0 only in the catalog plugin chromealex/AIVERSE-SDK-HumanCreator (windows
+  `plugin:human-creator/creator` and `/appearance`; its `src/web` calls `invokeHuman` from `humanCreatorApi.ts`). After
+  changing a `studio.human*` method, update the plugin, re-lock and release it (docs/vivid.md § Human Creator plugin).
 
 ## Workflow (MCP)
 1. `human_schema` once: section ids, field `key`s (DNA paths), `min`/`max`, presets, 52 channel names,

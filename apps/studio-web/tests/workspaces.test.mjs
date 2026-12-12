@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WORKSPACES, WORKSPACE_INFO, workspaceDockTree, legacyWorkspace, readWorkspaceDock, saveWorkspaceDock, readActiveWorkspace, saveActiveWorkspace } from '../src/workspaces.ts';
-import { dockStacks, panelStack, STUDIO_PANELS, STUDIO_PANEL_TITLES } from '../src/nestedDock.ts';
+import { dockStacks, panelStack, STUDIO_PANELS, STUDIO_PANEL_TITLES, isPluginPanel } from '../src/nestedDock.ts';
 import { windowPanelGroups, PANEL_WINDOW_GROUP } from '../src/windowGroups.ts';
 import { LEGACY_WINDOWS_NOT_MIGRATED } from '../src/legacyWindows.ts';
 import { defaultActiveIndex, enterTarget, fuzzyScore, parseQuery, searchCommands } from '../src/commandSearch.ts';
@@ -14,11 +14,13 @@ test('every workspace has Inspector and a center view; panels appear once', () =
     const tabs = dockStacks(tree).flatMap(s => s.tabs);
     assert.equal(new Set(tabs).size, tabs.length, id);
     assert.ok(panelStack(tree, 'inspector'), id + ' inspector');
-    assert.ok(tabs.every(t => STUDIO_PANELS.includes(t)));
+    assert.ok(tabs.every(t => STUDIO_PANELS.includes(t) || isPluginPanel(t)), id + ' panels');
   }
   assert.equal(panelStack(workspaceDockTree('scene'), 'markup_history'), 'dock-center');
   assert.ok(panelStack(workspaceDockTree('look'), 'materials'));
   assert.ok(panelStack(workspaceDockTree('world'), 'nereid_flow'));
+  // Character opens the catalog Human Creator plugin's windows (AIVERSE-SDK-HumanCreator) in the centre.
+  assert.equal(panelStack(workspaceDockTree('character'), 'plugin:human-creator/creator'), 'dock-center');
 });
 test('every legacy window belongs to exactly one workspace', () => {
   for (const w of LEGACY_WINDOWS_NOT_MIGRATED) assert.ok(legacyWorkspace(w.id), w.id);

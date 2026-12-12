@@ -40,7 +40,7 @@ function MissingWindow({ plugin, panel }: { plugin: string; panel: string }) {
   }, [plugin]);
   const ru = locale === 'ru';
   const text = why === 'off' ? (ru ? 'Плагин выключен. Включите его в менеджере плагинов.' : 'The plugin is off. Turn it on in Plugin Manager.')
-    : why === 'removed' ? (ru ? 'Плагин удалён. Установите его снова в менеджере плагинов.' : 'The plugin was removed. Install it again in Plugin Manager.')
+    : why === 'removed' ? (ru ? 'Плагин не установлен. Установите его в менеджере плагинов.' : 'The plugin is not installed. Install it in Plugin Manager.')
     : (ru ? 'Плагин сейчас не добавляет это окно. Проверьте его в менеджере плагинов.' : 'The plugin does not add this window now. Check it in Plugin Manager.');
   return <StudioPanel title={knownPluginWindowTitle(panel) || pluginTitle || plugin}>
     {why === undefined ? <div className="plugin-window__loading" role="status">{tr(locale, 'Loading plugin…')}</div>

@@ -1,0 +1,11 @@
+{
+  "sha": "631c54daec123643febae9f6f8fb140c5973f030",
+  "argv": [
+    "bash",
+    "-c",
+    "tests/vivid/human_creator_plugin_check.sh \"$HUMAN_CREATOR_SDK\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/human-creator-plugin-s2-linux.log.txt",
+  "sha256": "fd4b33c7c3f1ef1ea0cf63dcc1fc7cfa27841c0e67eb3d747c770cb4326c79ef"
+}

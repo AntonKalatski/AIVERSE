@@ -4,7 +4,7 @@ import { invoke, nativeConnected, onNativeEvent } from '../bridge';
 import PropertyField from '../components/PropertyField';
 import { LIGHTING_KEYS, SUN_VSM_MODES, LIGHT_EDITABLE_KEYS, lightingProperties, lightColor, lightProperties } from './lightingSchema';
 import type { LightEditableKey, LightingScalarKey, LightingState, SunVsmMode } from './lightingSchema';
-import {hexToRgb,rgbToHex} from './humanCreatorSchema';
+import {hexToRgb,rgbToHex} from '../colorHex';
 import './LightingPanel.css';
 import LightingWeatherPreview from './LightingWeatherPreview';
 import RenderLightingControls from './RenderLightingControls';

@@ -3,9 +3,23 @@
   "id": "human-creator-plugin",
   "owner": "vivid",
   "changed_paths": [
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/colorHex.ts",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/LightingPanel.tsx",
+    "apps/studio-web/src/panels/PluginWindowPanel.tsx",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
     "apps/studio-web/src/pluginHost.ts",
+    "apps/studio-web/src/ui/studio-page.css",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/workspaces.ts",
+    "apps/studio-web/tests/contributions.test.mjs",
+    "apps/studio-web/tests/humanCreatorNative.test.mjs",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "apps/studio-web/tests/workspaces.test.mjs",
     "docs/handoff/studio-html5/plugin-extensions.md",
     "docs/vivid.md",
+    "engine/character/vivid/AGENTS.md",
     "skills/editor/aiverse-human-creator/SKILL.md",
     "tests/vivid/human_creator_plugin_check.sh"
   ],
@@ -18,14 +32,15 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Plugin API gains components {NativeViewport, AssetReferencePicker} and nativeConnected(); the plugin itself lives in chromealex/AIVERSE-SDK-HumanCreator (bundles the pinned Human panels, replaces window.human_creator and window.human_appearance via studio.parts).",
+      "note": "S1: plugin API components + nativeConnected. S2 (user chose 'Plugin only'): Character Creator / VIVID Appearance window sources moved to AIVERSE-SDK-HumanCreator src/web; Studio no longer ships them. Character workspace and saved layouts open plugin:human-creator/creator and /appearance (HUMAN_CREATOR_PANELS).",
       "evidence": [
-        "apps/studio-web/src/pluginHost.ts"
+        "apps/studio-web/src/pluginHost.ts",
+        "apps/studio-web/src/nestedDock.ts"
       ]
     },
     "architecture": {
       "status": "pass",
-      "note": "VIVID runtime, MCP and the native session stay in the engine; the plugin uses only the Human Creator facade (studio.human*, API 1) and Studio's shared React/UI/bridge/components, so there is no second copy of them. Engine sources are pinned by engine.lock.json with SHA-256, never copied.",
+      "note": "One copy of the window code, in the plugin repository (Hospital/Simulation SDK model). VIVID runtime, MCP human_* and the native facade (StudioHumanCreator.cpp, typed studio.human* methods) stay in the engine; the plugin pins one engine revision for three Studio helpers and the contract files its tests check.",
       "evidence": [
         "docs/vivid.md",
         "docs/handoff/studio-html5/plugin-extensions.md"
@@ -52,7 +67,7 @@
     },
     "studio": {
       "status": "not_run",
-      "note": "Linux: studio-web typecheck, build and test:dock pass with the new API; the plugin package passes Studio's manager.verify. Desktop Studio with the plugin installed not run yet (Mac check pending).",
+      "note": "Mac (2026-12-12, plugin 0.1.0 on main 04fad0a4): built-in Creator and plugin both load a MakeHuman-built character and apply an Age edit. S2 Linux: studio-web typecheck, build, test:web 13 suites pass; desktop check of plugin 0.2.0 without built-in windows pending.",
       "evidence": [
         "apps/studio-web/src/pluginHost.ts"
       ]
@@ -105,7 +120,7 @@
     },
     "tests": {
       "status": "pass",
-      "note": "tests/vivid/human_creator_plugin_check.sh with a plugin checkout: studio-web typecheck, test:dock 75/75, test:human 30/30, plugin built against this engine tree, plugin tests, package, Studio manager.verify.",
+      "note": "tests/vivid/human_creator_plugin_check.sh with a plugin checkout: studio-web typecheck, test:dock, test:human (native facade), plugin built against this tree, plugin tests (bundle + facade + schema), package, Studio manager.verify.",
       "evidence": [
         "tests/vivid/human_creator_plugin_check.sh"
       ]
@@ -137,12 +152,13 @@
     ],
     "mcp_tools": [],
     "studio_panels": [
-      "human_creator",
-      "human_appearance"
+      "plugin:human-creator/creator",
+      "plugin:human-creator/appearance"
     ],
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/human-creator-plugin-linux.json"
+    "docs/evidence/human-creator-plugin-linux.json",
+    "docs/evidence/human-creator-plugin-s2-linux.json"
   ]
 }

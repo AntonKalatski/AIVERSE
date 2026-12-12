@@ -26,7 +26,7 @@ export const PANEL_WINDOW_GROUP: Record<StudioPanel, WindowGroup> = {
   effects: 'fx', fx_graph: 'fx', fx_library: 'fx', fx_functions: 'fx', wind: 'fx',
   animation: 'animation', anim_assets: 'animation', anim_graph: 'animation',
   anim_rig: 'animation', motion_director: 'animation', model_anim: 'animation', attachments: 'animation',
-  facial_rig: 'character', human_creator: 'character', human_appearance: 'character',
+  facial_rig: 'character',
   assets: 'assets', static_geometry: 'assets', models: 'assets', modeling: 'assets', asset_audit: 'assets', catalog: 'assets',
   rules: 'gameplay', scripts: 'gameplay', input: 'gameplay', overlays: 'gameplay',
   physis: 'gameplay', actor: 'gameplay', raid: 'gameplay', balance: 'gameplay', haptics: 'gameplay', lockstep: 'gameplay', ai_graph: 'gameplay',
