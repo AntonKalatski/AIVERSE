@@ -1,6 +1,6 @@
 /** Tool panels migrated from the legacy editor windows: their op group (native StudioTools.h) and what they show first. */
 export const TOOL_PANEL_IDS = ['terrain', 'water', 'roads', 'tiles', 'generate', 'postfx', 'effects', 'lightbake', 'models', 'overlays', 'branding',
-  'fields', 'physis', 'actor', 'raid', 'balance', 'haptics', 'fx_graph', 'fx_functions', 'modeling', 'anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'project_import'] as const;
+  'fields', 'physis', 'actor', 'raid', 'balance', 'haptics', 'lockstep', 'fx_graph', 'fx_functions', 'modeling', 'anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'project_import'] as const;
 export type ToolPanelId = typeof TOOL_PANEL_IDS[number];
 export interface ToolPanelSpec {
   /** Op name prefix dropped from card titles ("terrain_sculpt" -> "Sculpt"). */
@@ -46,6 +46,8 @@ export const TOOL_PANELS: Record<ToolPanelId, ToolPanelSpec> = {
     intro: 'Balance checks: duels, matrices, batch matches, scenario runs, huge-number formatting and prestige layer previews (headless, nothing is changed).' },
   haptics: { prefix: 'haptics', state: ['haptics_get'], open: ['haptics_preview'],
     intro: 'Haptic feedback: effects (intensity and sharpness envelopes) and the rules that play them from physics, vehicles, quakes, damage and game events. Preview shows the gamepad motor curves and the phone waveform.' },
+  lockstep: { prefix: 'lockstep', state: ['lockstep_project_get'], open: ['lockstep_project_set', 'lockstep_desync_diff'],
+    intro: 'Lockstep multiplayer: the project\'s network mode (lockstep needs the deterministic numeric mode), replay verification and desync reports that name the part of the world that diverged.' },
   fx_graph: { prefix: 'fx_graph', state: ['fx_graph_list'], open: ['fx_graph_get'],
     intro: 'SpectraFX graphs: spawn, initialize, update and output stages; drafts and bake.' },
   fx_functions: { prefix: 'fx_function', state: ['fx_function_list'], open: ['fx_function_get'],

@@ -569,14 +569,23 @@ bool Simulation::deserializeArchive(Archive& a, uint32_t version, std::string* e
 
 Hasher Simulation::checksumHeader(bool liveDataMarks) const {
     Hasher h;
+    hashHeader(h, liveDataMarks);
+    return h;
+}
+
+void Simulation::hashHeader(Hasher& h, bool liveDataMarks) const {
+    h.section("sim.tick");
     h.u32(tick_);
+    h.section("sim.rng");
     h.u64(rng_.state());
+    h.section("sim.players");
     for (auto& p : players_) { h.u32(p.slot); h.u32(p.team); h.u32(p.alive ? 1 : 0); }
+    h.section("sim.controllers");
     hashControllers(h, players_);
     // Reloaded live data (Stage 33) that differs from the setup state; nothing for games that never reloaded.
+    h.section("sim.liveData");
     if (liveDataMarks) for (const auto& [target, slot] : liveData_)
         if (slot.current != slot.base) { h.u32(0x4c444154); h.str(target); h.u64(slot.hash); }
-    return h;
 }
 
 // Save-state load: the World and module state already match the end of the log; the owners' non-World data is
@@ -621,6 +630,19 @@ uint64_t Simulation::checksum() {
     module_->hashState(*this, h);
     persistentEcs_.hash(world_,h);
     return h.value();
+}
+
+HashSections Simulation::checksumSections(int detail) {
+    HashSections out;
+    out.detail = detail;
+    Hasher h(out);
+    hashHeader(h, true);
+    h.section("module");
+    module_->hashState(*this, h);
+    h.section("ecs.persistent");
+    persistentEcs_.hash(world_, h);
+    h.finishSections();
+    return out;
 }
 
 uint64_t Simulation::stateChecksum() {

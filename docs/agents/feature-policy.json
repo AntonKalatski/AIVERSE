@@ -4,6 +4,7 @@
     "vivid-layers-facade": {"requires": [], "roadmap": {"system": "vivid", "id": "vivid-layers-facade"}, "api_paths": ["apps/studio-web/src/humanCreatorApi.ts", "apps/studio-native/StudioHumanCreator.h"]},
     "human-creator-plugin": {"requires": ["vivid-layers-facade", "studio-plugin-extensions"], "roadmap": {"system": "vivid", "id": "human-creator-plugin"}, "api_paths": ["apps/studio-web/src/pluginHost.ts"]},
     "motion-director": {"requires": [], "roadmap": {"system": "motionweave", "id": "motion-director"}, "api_paths": ["engine/animation/director/MotionSequence.h", "engine/animation/director/MotionPath.h", "engine/animation/director/MotionProvider.h", "engine/animation/director/StubMotionProvider.h", "engine/core/CurveKernels.h"]},
+    "lockstep-module": {"requires": ["numeric-mode"], "roadmap": {"system": "network", "id": "lockstep-module"}, "api_paths": ["engine/net/Rollback.h", "engine/sim/Replay.h"]},
     "numeric-mode": {"requires": [], "roadmap": {"system": "ecs", "id": "fixed-point-optional"}, "api_paths": ["engine/core/Fixed.h", "engine/core/NumericMode.h", "engine/core/FixedMath.h"]},
     "compute-gpu-twins": {"requires": [], "roadmap": {"system": "ecs", "id": "compute-gpu-twins"}, "api_paths": []},
     "pack-bcrypt-link": {"requires": [], "roadmap": {"system": "build", "id": "pack-bcrypt-link"}, "api_paths": []},

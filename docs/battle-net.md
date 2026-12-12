@@ -6,6 +6,9 @@ protocol is kept; the behaviour it needs is reproduced: input rollback with hash
 server time, interpolation of corrections, reconnect / late join with a world catch-up, a startup
 payload per player (SpawnWanderData) and a compatibility key that splits incompatible builds.
 
+The lockstep module (`docs/lockstep.md`, `engine/net/lockstep/Lockstep.h`) packages this stack for any game:
+numeric-mode guard, replays, desync reports and the project setting `multiplayer.mode`.
+
 | Piece | Where | What |
 |---|---|---|
 | Crypto | `engine/net/Crypto.*`, `third_party/monocypher` (4.0.2, BSD-2/CC0) | XChaCha20-Poly1305, keyed BLAKE2b, OS entropy |

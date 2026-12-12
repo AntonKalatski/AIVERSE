@@ -41,7 +41,8 @@ results until the areas are migrated; a whole-engine `float` build does not comp
 |---|---|
 | engine/core (Fixed, FixedMath) | both modes |
 | engine/core (FixedMatrix, FixedQuaternion, FixedLinear, FixedQR, FixedNumerical, FixedCurves, FixedInterpolation) | Fixed only |
-| protocols (Replay, saves, network handshake, Rollback refusal) | planned (stage 3) |
+| protocols: Replay v2 mode + build id, network handshake, Rollback refusal | done in lockstep-module (`docs/lockstep.md`) |
+| saves and persistence mode marks | planned (stage 3) |
 | mechanics, buildings, vehicles, actor, physis, world, game adapters | planned (stage 4) |
 | NAV (engine/nav), SPATIUM (engine/spatial) | planned with their owners (stage 5) |
 | Studio / MCP project setting, aiversebuild `--numeric-mode` | planned (stage 7) |

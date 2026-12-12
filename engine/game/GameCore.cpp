@@ -1734,50 +1734,70 @@ void GameCore::hashState(Simulation& sim, Hasher& h) {
 }
 
 void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
-    if (systems_) { systems_->hashState(sim, h); return; }
+    if (systems_) { h.section("game.hostSystems"); systems_->hashState(sim, h); return; }
     World& w = sim.world();
     GameState& gs = state(sim);
+    h.section("game.players");
     for (auto& p : gs.players) {
         for (auto& s : p.stock) h.fx(s);
         h.fx(p.supplyUsed); h.fx(p.supplyCap);
         for (auto r : p.researched) h.u32(r);
     }
+    h.section("game.regions");
     for (auto o : gs.regionOwner) h.u32(o);
     for (auto t : gs.tickets) h.fx(t);
     for (auto t : gs.score) h.fx(t);
+    h.section("game.variables");
     for (auto& [k, v] : gs.trig.vars) { h.str(k); h.fx(v); }
+    h.section("game.dungeon");
     if (rules_.dungeon) hashDungeon(sim, h);
+    h.section("game.routes");
     hashRoutes(sim, h);   // authored routes / row groups / screen (only on maps / rules that use them)
+    h.section("game.settlers");
     if (rules_.settlers) hashSettlers(sim, h);
+    h.section("game.effects");
     if (rules_.advancedEffects) hashEffects(sim, h);
+    h.section("game.originals");
     if (rules_.originals) hashOriginals(sim, h);
+    h.section("game.fidelity");
     if (rules_.fidelity) hashFidelity(sim, h);
+    h.section("game.modes");
     if (modes_.any) hashModes(sim, h);   // match modes only (Modes.cpp)
+    h.section("game.lanes");
     if (rules_.lanes.enabled) {
         h.u32(gs.laneSignature); h.u32(uint32_t(gs.lanes.size()));
         for (auto& l : gs.lanes) { h.u32(uint32_t(l.points.size())); if (!l.points.empty()) h.v3(l.points[l.points.size() / 2]); }
         w.each<LaneWalker>([&](Entity e, LaneWalker& lw) { h.u64(e.packed()); h.i32(lw.lane); h.u32(lw.pos); h.u32(lw.reverse); });
         for (auto rr : gs.laneRoundRobin) h.u32(rr);
     }
+    h.section("game.triggers");
     for (auto e : gs.trig.enabled) h.u32(e);
     h.u32(gs.nextWaveTick);
+    h.section("game.paths");
     if (rules_.movement.asyncPaths) {   // async unit paths only: every other game keeps its exact checksums
         h.u32(gs.pathSeq);
         w.each<Mobile>([&](Entity e, Mobile& m) { if (m.pathWait) { h.u64(e.packed()); h.u32(m.pathWait); h.u32(m.pathWaitTick); } });
     }
+    h.section("game.native");
     if (script_) script_->flush(sim);                         // lazily persisted Lua state (ScriptEngine.cpp)
     native_.hash(sim, h);
+    h.section("game.scripts");
     if (auto* ss = w.resource<ScriptStore>()) ss->hash(h);   // only games with scripts
     if (w.count<ScriptData>()) w.each<ScriptData>([&](Entity e, ScriptData& d) { h.u64(e.packed()); h.u64(d.hash); });
     if (w.count<ScriptStats>()) w.each<ScriptStats>([&](Entity e, ScriptStats& d) { h.u64(e.packed()); for (auto& x : d.list) { h.u32(x.stat); h.fx(x.base); } });   // game.data
+    h.section("game.terrain");
     if (gs.grid.hf) { // only heightfield games: every other game keeps its exact checksums
         h.u32(uint32_t(rules_.terrain.model)); h.u32(uint32_t(gs.grid.corner.size()));
         for (size_t i = 0; i < gs.grid.corner.size(); i += 13) h.i32(gs.grid.corner[i]);
     }
+    h.section("game.surface");
     if (gs.surface) hashWorld(sim, h);   // planet maps only: flat games keep their checksums
+    h.section("game.fieldAmounts");
     for (size_t i = 0; i < gs.grid.fieldAmt.size(); i += 7) h.fx(gs.grid.fieldAmt[i]);
+    h.section("game.units");
     h.u32(uint32_t(w.count<Unit>()));
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
+        h.section("game.unit", e.packed(), 2);
         h.u64(e.packed()); h.u32(u.type); h.fx(u.hp); h.u32(u.flags); h.u32(o.player); h.v3(t.pos); h.fx(u.energy);
         if (auto* ord = w.tryGet<Orders>(e)) { h.u32(uint32_t(ord->queue.size())); if (!ord->queue.empty()) { h.u32(uint32_t(ord->queue.front().type)); h.u32(ord->queue.front().state); } }
         if (auto* c = w.tryGet<Combat>(e)) {
@@ -1801,6 +1821,7 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
         if (auto* cp = w.tryGet<Capture>(e)) { h.fx(cp->progress); h.u32(cp->team); }
         if (mechOn(sim)) hashMech(sim, h, e);
     });
+    h.section("game.modifiers");
     if (!rules_.modifierGroups.empty()) {
         h.u32(0x47525031u);
         w.each<Buffs>([&](Entity e, Buffs& buffs) {
@@ -1811,7 +1832,9 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
             }
         });
     }
+    h.section("game.mechanics");
     if (mechOn(sim)) hashMechGlobal(sim, h);
+    h.section("game.projectiles");
     h.u32(uint32_t(w.count<Projectile>()));
     w.each<Projectile, Transform>([&](Entity e, Projectile&, Transform& t) { h.u64(e.packed()); h.v3(t.pos); });
     w.each<Projectile>([&](Entity e, Projectile& p) {
@@ -1841,18 +1864,31 @@ void GameCore::hashArchivedState(Simulation& sim, Hasher& h, uint32_t layout) {
         h.u32(uint32_t(s.remaining.size())); for (auto n : s.remaining) h.u32(n);
         h.u32(uint32_t(s.hit.size())); for (auto hit : s.hit) h.u64(hit.packed());
     });
+    h.section("game.raid");
     if (raid_ && raid_->active()) raid_->hash(sim, h);   // extraction raids only
+    h.section("game.fields");
     if (fields_ && fields_->active()) fields_->hash(sim, h);   // games with grid fields only (per-chunk cached hashes)
+    h.section("game.directControl");
     if (directControl_ && directControl_->active()) directControl_->hash(sim, h);   // games with rules "topDown" only
+    h.section("game.progression");
     if (progression_ && progression_->active()) progression_->hash(sim, h);   // games with rules "progression" only
+    h.section("game.encounters");
     if (encounters_ && encounters_->active()) encounters_->hash(sim, h);   // games with rules "encounters" only
+    h.section("game.env");
     if (env_ && env_->active()) env_->hash(sim, h);            // games with an environment only
+    h.section("game.driving");
     if (driving_ && driving_->active()) driving_->hash(sim, h);   // games with rules "driving" only
+    h.section("game.commerce");
     if (commerce_ && commerce_->active()) commerce_->hash(sim, h);   // games with rules "commerce" only
+    h.section("game.career");
     if (career_ && career_->active()) career_->hash(sim, h);         // games with rules "careers" only
+    h.section("game.prompts");
     if (prompts_ && prompts_->active()) prompts_->hash(sim, h);      // games with rules "prompts" only
+    h.section("game.fieldOps");
     if (fieldOps_ && fieldOps_->active()) fieldOps_->hash(sim, h);   // games with field operations only
+    h.section("game.arsenal");
     if (arsenal_ && arsenal_->active()) arsenal_->hash(sim, h, layout != 0);   // games with rules "arsenal" only
+    h.section("game.traffic");
     if (traffic_ && traffic_->active()) traffic_->hash(sim, h);   // games with rules "traffic" only
 }
 

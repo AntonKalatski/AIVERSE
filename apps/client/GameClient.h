@@ -8,6 +8,7 @@
 #include "engine/view/MapProjection.h"
 #include "ProjectCursors.h"
 #include "MatchFiles.h"
+#include "engine/sim/ReplayKeyframes.h"
 #ifndef __EMSCRIPTEN__
 #include "engine/net/LanDiscovery.h"
 #include "engine/net/server/Server.h"
@@ -358,6 +359,8 @@ private:
     Json matchSetup_;
     uint64_t matchContentHash_ = 0;
     std::optional<Replay> playback_;
+    ReplayKeyframes playbackKeys_{200, 48};   // replay seeking (engine/sim/ReplayKeyframes.h)
+    bool seekPlayback(uint32_t tick);
     double playbackSpeed_ = 1;
     bool playbackPaused_ = false;
     bool slotsDirty_ = true;
@@ -546,6 +549,9 @@ private:
     std::vector<std::string> startRuleSets_;   // game.start {ruleSets}: map "ruleSets" of the next local match
     Json startPlayers_, startDeck_;              // game.start {players, deck}: per-seat start data (StartPlayers.h)
     void startNetMatch();
+    bool netMatchData(Json& rules, Json& map, std::string& mapText, std::string& error);
+    void saveDesyncDiagnosis(uint32_t tick);   // lockstep-module: replay + desync report on a server desync
+    bool desyncSaved_ = false;
     void leaveNetMatch();
     void buildLobby(UiState& s);
     std::string mapTitle(const std::string& file, const std::string& serverTitle) const;

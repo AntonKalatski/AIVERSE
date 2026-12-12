@@ -49,6 +49,7 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         {"actor", {"actor_get", "actor_set", "lens_scene_get", "lens_camera_presets", "lens_scene_validate", "lens_scene_set", "lens_camera_set", "lens_camera_delete"}},
         {"raid", {"raid_info", "raid_set", "raid_point", "raid_run"}},
         {"haptics", {"haptics_get", "haptics_validate", "haptics_preview", "haptics_set"}},
+        {"lockstep", {"lockstep_project_get", "lockstep_project_set", "lockstep_replay_verify", "lockstep_desync_report", "lockstep_desync_diff"}},
         {"balance", {"balance_stats", "balance_duel", "balance_matrix", "balance_batch", "match_run", "scenario_run", "rules_lint", "number_format_preview", "prestige_preview"}},
         {"fx_graph", {"fx_graph_list", "fx_graph_node_catalog", "fx_graph_get", "fx_graph_validate", "fx_graph_set", "fx_graph_edit",
                       "fx_graph_bake", "fx_graph_delete", "fx_graph_draft_list", "fx_graph_draft_get", "fx_graph_draft_set", "fx_graph_draft_publish", "fx_graph_preview", "fx_asset_check", "fx_replay_prepare", "fx_replay_status", "fx_replay_capture", "fx_checkpoint_timeline", "fx_checkpoint_file", "fx_replay_preset_list", "fx_replay_preset_get", "fx_replay_preset_save", "fx_replay_preset_check", "fx_replay_preset_relocate_preview", "fx_replay_preset_relocate_apply", "fx_replay_preset_portable_export", "fx_replay_preset_portable_preview", "fx_replay_preset_portable_apply", "fx_replay_package_list", "fx_replay_package_export", "fx_replay_package_preview", "fx_replay_package_apply"}},
@@ -104,6 +105,7 @@ inline bool studioToolReadOnly(const std::string& op) {
     if(op=="motion_providers")return true;
     if(op=="building_graph_diagnostics" || op=="view_postfx")return true;
     if(op=="building_module_simulate")return true; // headless sandbox, writes nothing
+    if(op=="lockstep_replay_verify"||op=="lockstep_desync_diff")return true; // lockstep: re-simulation / comparison, no project change
     if (op == "feature_readiness_query" || op == "feature_readiness_refresh") return true; // engine report only, no project mutation
     if (op == "texture_graph_preview" || op == "texture_graph_image_asset" || op == "texture_graph_catalog" || op == "texture_graph_templates" || op == "texture_graph_cache") return true;
     if (op == "strata_capabilities" || op == "graph_diagnostics" || op == "graph_dependencies" || op == "graph_property_schema" || op == "graph_asset_dependencies" || op == "graph_runtime_capabilities" || op == "graph_runtime_probe" || op == "graph_live_snapshot" || op == "graph_live_watch" || op == "graph_live_profile" || op == "graph_gpu_profile" || op == "graph_debug_session") return true;

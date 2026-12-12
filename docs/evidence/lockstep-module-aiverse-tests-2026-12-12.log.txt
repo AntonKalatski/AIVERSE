@@ -1,0 +1,32 @@
+audio: sound 'boom': file not found 'sfx/boom.ogg'
+audio: sound 'beep': unknown key 'volum'
+audio: unknown section 'sound' (volume, spatial, groups, sounds, music, events, types, weapons, abilities, build, scripted)
+audio: music 'broken': file not found 'm/none.ogg'
+texture: cannot load 'nope.png'
+audio: sound 'x': unknown far sound 'nope'
+audio: group 'g': unknown key 'maxx' (max, cooldown, steal, bus)
+audio: group 'g': neither max nor cooldown: it limits nothing
+audio: sound 'x': unknown group 'nope'
+[rts-road-merge] group=2 source-chunks=3 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=4 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=4 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=3 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=4 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=4 merged-chunks=2 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[rts-road-merge] group=2 source-chunks=2 merged-chunks=1 success=1
+[terrain] staged tier 2 shader: fragment shader: ERROR: 0:1: 'patch' : Illegal use of reserved word
+[terrain] staged tier 1 shader: fragment shader: ERROR: 0:1: 'patch' : Illegal use of reserved word
+[terrain] staged tier 2 shader: fragment shader: 
+[terrain] staged tier 1 shader: fragment shader: 
+[terrain] staged tier 2 shader: fragment shader: 
+[terrain] staged tier 1 shader: fragment shader: 
+    [plugins] att: bad SKAdNetwork id "bad id" skipped
+[ OK ] materials_additive_authoring_validation
+
+279648 checks, 0 failed

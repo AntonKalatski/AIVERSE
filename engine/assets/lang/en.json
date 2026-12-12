@@ -346,6 +346,7 @@
       "bad_request": "Invalid request",
       "no_such_room": "Room not found",
       "data_mismatch": "Different version of the game or map",
+      "numeric_mode": "This build cannot play lockstep multiplayer: it needs the deterministic numeric mode",
       "in_game": "The match has already started — you can only watch",
       "no_spectators": "Spectators are not allowed",
       "not_host": "Only the room host can do that",

@@ -1,0 +1,11 @@
+{
+  "sha": "41483eb97341c8682ecaa6844315b424b13cd24f",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; cd apps/studio-web; npx tsc --noEmit -p .; npm run test:web"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/lockstep-module-studio-web-2026-12-12.log.txt",
+  "sha256": "aac088bcc143a948f7e3c3349abb7bc35267ab244d9e15748b6e5ef22a45b785"
+}

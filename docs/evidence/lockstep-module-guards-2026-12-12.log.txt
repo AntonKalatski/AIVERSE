@@ -1,0 +1,5 @@
+numeric mode debt: ok (421 files, 3584 uses of the fixed-point representation left)
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+Validated 318 skills and isolated library mappings
+0 error(s), 0 warning(s)
+Agent contract routing: 0 error(s)

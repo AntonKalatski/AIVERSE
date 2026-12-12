@@ -1332,6 +1332,7 @@ void GameClient::frame(gfx::Device& dev, double dt) {
             if (!playbackPaused_ && sim_->tick() < playback_->endTick) {
                 const auto remaining = playback_->endTick - sim_->tick();
                 sim_->advance(dt * playbackSpeed_,int(std::min<uint32_t>(remaining,64)));
+                playbackKeys_.observe(*sim_);   // seeking (match_files.seek)
                 alpha = float(sim_->alpha());
                 processEvents();
             }

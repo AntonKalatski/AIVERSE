@@ -1,6 +1,7 @@
 // Headless runner: bot-vs-bot matches, replay recording and verification for any game project.
 //   aiverse_headless --project templates/skirmish [--map maps/valley.json] --seed 7 --record m.rpl
 //   aiverse_headless --replay m.rpl
+#include "engine/net/lockstep/Desync.h"
 #include "engine/platform/TemplatesDir.h"
 #include <algorithm>
 #include "engine/data/JsonCompose.h"
@@ -75,6 +76,7 @@ static void attachScriptLog(Simulation& sim, bool quiet) {
 
 struct Args {
     std::string project = aiverse::platform::templatesDir(".") + "/skirmish", map, replay, record;
+    std::string desyncReport, desyncDiffA, desyncDiffB; uint32_t desyncAt = UINT32_MAX; int desyncDetail = 2; bool desyncState = false;   // lockstep-module L2
     std::string generate, symmetry = "auto", genOut, genParams;   // --generate PRESET: a generated map (template = the map)
     int players = 0;
     uint64_t seed = 1;
@@ -657,19 +659,53 @@ static int play(const Args& a) {
     return 0;
 }
 
+static std::unique_ptr<Simulation> replaySimulation(const Replay& rep) {
+    SimConfig cfg;
+    cfg.seed = rep.seed; cfg.tickRate = rep.tickRate; cfg.inputDelayTicks = rep.inputDelay;
+    auto sim = std::make_unique<Simulation>(cfg, makeModule(rep.module));
+    const std::string dir = fs::path(rep.rulesPath).parent_path().string();
+    Json map = loadMap(rep.mapPath, dir);
+    sim->setup(loadRules(rep.rulesPath, map, dir), map);
+    return sim;
+}
+
+// --replay F --desync-report OUT [--at TICK] [--detail 1|2] [--with-state]: this machine's state sections at TICK
+// (default: the end of the replay) for desync diagnosis (engine/net/lockstep/Desync.h).
+static int desyncReport(const Args& a, const Replay& rep) {
+    net::lockstep::DesyncReport r;
+    std::string err;
+    if (!net::lockstep::captureDesyncFromReplay(rep, a.desyncAt, replaySimulation, r, a.desyncDetail, a.desyncState, &err)) {
+        std::fprintf(stderr, "desync report: %s\n", err.c_str()); return 2;
+    }
+    r.label = fs::path(a.replay).filename().string();
+    if (!r.save(a.desyncReport)) { std::fprintf(stderr, "desync report: cannot write %s\n", a.desyncReport.c_str()); return 2; }
+    std::printf("Desync report: tick %u, checksum %016llx, %zu sections -> %s\n", r.tick, static_cast<unsigned long long>(r.checksum),
+                r.sections.entries.size(), a.desyncReport.c_str());
+    return 0;
+}
+
+// --desync-diff A B: which state sections differ between two reports (exit 1 when they do).
+static int desyncDiff(const Args& a) {
+    net::lockstep::DesyncReport ra, rb;
+    std::string err;
+    if (!ra.load(a.desyncDiffA, &err) || !rb.load(a.desyncDiffB, &err)) { std::fprintf(stderr, "desync diff: %s\n", err.c_str()); return 2; }
+    const auto d = net::lockstep::diffDesync(ra, rb);
+    std::printf("A: %s (tick %u, %016llx)\nB: %s (tick %u, %016llx)\n%s", ra.label.c_str(), ra.tick,
+                static_cast<unsigned long long>(ra.checksum), rb.label.c_str(), rb.tick, static_cast<unsigned long long>(rb.checksum),
+                net::lockstep::formatDesyncDiff(d).c_str());
+    if (!d.comparable) return 2;
+    return d.sections.empty() && !d.checksumsDiffer ? 0 : 1;
+}
+
 static int replay(const Args& a) {
     Replay rep;
     std::string err;
     if (!rep.load(a.replay, &err)) { std::fprintf(stderr, "replay: %s\n", err.c_str()); return 2; }
     if (hashGameData(rep.rulesPath, rep.mapPath) != rep.dataHash) { std::fprintf(stderr, "replay: data files changed\n"); return 2; }
-    SimConfig cfg;
-    cfg.seed = rep.seed; cfg.tickRate = rep.tickRate; cfg.inputDelayTicks = rep.inputDelay;
-    Simulation sim(cfg, makeModule(rep.module));
-    {
-        const std::string dir = fs::path(rep.rulesPath).parent_path().string();
-        Json map = loadMap(rep.mapPath, dir);
-        sim.setup(loadRules(rep.rulesPath, map, dir), map);
-    }
+    if (!rep.playableHere(&err)) { std::fprintf(stderr, "replay: %s\n", err.c_str()); return 2; }
+    if (!a.desyncReport.empty()) return desyncReport(a, rep);
+    auto simPtr = replaySimulation(rep);
+    Simulation& sim = *simPtr;
     for (auto& c : rep.commands) sim.submit(c);
     size_t ci = 0;
     while (sim.tick() < rep.endTick) {
@@ -741,6 +777,11 @@ int main(int argc, char** argv) {
         else if (k == "--verify-restore-at") { a.verifyRestore=true;a.restoreAt=uint32_t(std::stoul(next())); }
         else if (k == "--verify-restore-ticks") { a.verifyRestore=true;a.restoreTicks=uint32_t(std::stoul(next())); }
         else if (k == "--replay") a.replay = next();
+        else if (k == "--desync-report") a.desyncReport = next();
+        else if (k == "--at") a.desyncAt = uint32_t(std::stoul(next()));
+        else if (k == "--detail") a.desyncDetail = std::stoi(next()) >= 2 ? 2 : 1;
+        else if (k == "--with-state") a.desyncState = true;
+        else if (k == "--desync-diff") { a.desyncDiffA = next(); a.desyncDiffB = next(); }
         else if (k == "--quiet") a.quiet = true;
         else if (k == "--lua-twin-parity") a.luaTwinParity = true;
         else if (k == "--twin-ticks") a.twinTicks = std::stoull(next());
@@ -768,9 +809,10 @@ int main(int argc, char** argv) {
         else if (k == "--symmetry") a.symmetry = next();
         else if (k == "--gen-params") a.genParams = next();
         else if (k == "--gen-out") a.genOut = next();
-        else { std::printf("usage: aiverse_headless --project DIR [--map FILE] [--seed N] [--record F] [--save F --save-at S] [--load F] [--tick-times F] [--checksum-log F] [--verify-restore-at S --verify-restore-ticks N] [--generate PRESET [--players N] [--symmetry S] [--gen-params JSON] [--gen-out F]] [--lua-twin-parity [--twin-ticks N] [--require-twins]] | --replay F\n"); return 2; }
+        else { std::printf("usage: aiverse_headless --project DIR [--map FILE] [--seed N] [--record F] [--save F --save-at S] [--load F] [--tick-times F] [--checksum-log F] [--verify-restore-at S --verify-restore-ticks N] [--generate PRESET [--players N] [--symmetry S] [--gen-params JSON] [--gen-out F]] [--lua-twin-parity [--twin-ticks N] [--require-twins]] | --replay F [--desync-report OUT [--at TICK] [--detail 1|2] [--with-state]] | --desync-diff A B\n"); return 2; }
     }
     if (a.verifyRestore && (!a.replay.empty() || a.benchPaths>0 || a.benchNav>0 || a.benchGroup>0 || a.maxSeconds==0)) { std::fprintf(stderr,"restore verification requires a normal match\n");return 2; }
+    if (!a.desyncDiffA.empty()) return desyncDiff(a);
     try {
         if(a.replay.empty()&&Json::parseFile(a.project+"/game.json").getStr("module","game")=="actor")return playFps(a);
         if(a.luaTwinParity)return luaTwinParity(a);

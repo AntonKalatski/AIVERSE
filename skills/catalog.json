@@ -3826,6 +3826,38 @@
       "contentPackages": []
     },
     {
+      "id": "aiverse-lockstep",
+      "package": null,
+      "path": "skills/network/aiverse-lockstep/SKILL.md",
+      "domain": "workflow",
+      "summary": "Lockstep multiplayer module: deterministic numeric mode, rollback session, replays, desync reports and diff",
+      "side": "tools",
+      "runtime": "none",
+      "target": null,
+      "dependencies": [],
+      "backendDependencies": [],
+      "source": "docs/lockstep.md",
+      "keywords": [
+        "lockstep",
+        "multiplayer",
+        "deterministic",
+        "replay",
+        "checksum",
+        "desync",
+        "rollback",
+        "numeric",
+        "mode",
+        "fixed",
+        "point",
+        "детерминизм",
+        "реплей",
+        "рассинхрон",
+        "чексумма",
+        "мультиплеер"
+      ],
+      "contentPackages": []
+    },
+    {
       "id": "aiverse-logistics",
       "package": "logistics",
       "path": "skills/gameplay/aiverse-logistics/SKILL.md",

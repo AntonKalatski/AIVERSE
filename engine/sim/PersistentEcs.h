@@ -333,6 +333,7 @@ public:
         h.str("aiverse.native.ecs.v1");
         h.u32(uint32_t(entries_.size()));
         for(const Entry& e:entries_) {
+            if(h.sectioning())h.section("ecs.persistent."+e.id);   // desync diagnosis only (engine/core/Hash.h); no bytes
             h.str(e.id);h.u32(uint32_t(e.kind));h.u32(e.version);
             Archive a(h);a.formatVersion=e.version;
             e.write(a,world);

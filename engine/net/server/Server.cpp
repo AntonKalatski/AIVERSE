@@ -1,4 +1,5 @@
 #include "ServerInternal.h"
+#include "../LockstepMode.h"
 #include <algorithm>
 #include <set>
 #include "../../data/Json.h"
@@ -299,6 +300,12 @@ void Server::Impl::onHello(Client& c, ByteReader& r) {
     HelloMsg h;
     if (!decode(r, h) || h.protocol != kProtocolVersion) {
         sendError(c, ErrorCode::Version, NetText("net.error.version"));
+        c.conn->update(now);
+        c.conn->close();
+        return;
+    }
+    if (!lockstepSupported()) {   // a float-built server cannot confirm or verify lockstep input (LockstepMode.h)
+        sendError(c, ErrorCode::NumericMode, NetText("net.error.numeric_mode"));
         c.conn->update(now);
         c.conn->close();
         return;

@@ -27,6 +27,7 @@ enum class Msg : uint8_t {
 
 enum class ErrorCode : uint16_t {
     None = 0, Version, BadRequest, NoSuchRoom, RoomFull, DataMismatch, NotHost, NotReady, InGame, NoSuchQueue, ServerFull,
+    NumericMode,   // this side was built in the float numeric mode: lockstep needs deterministic (LockstepMode.h)
 };
 
 // A playable map as both sides see it. dataHash = hashFileContents({rules, map}): players can only

@@ -15,6 +15,13 @@
 #include "engine/net/NetLocalize.h"
 #include "engine/net/server/Server.h"
 #include "engine/sim/Replay.h"
+#include "engine/net/LockstepMode.h"
+#include "engine/net/lockstep/Lockstep.h"
+#include "engine/net/lockstep/Desync.h"
+#include "engine/net/lockstep/MatchRecord.h"
+#include "engine/sim/ReplayKeyframes.h"
+#include "engine/game/Components.h"
+#include "engine/net/MatchTicket.h"
 #include <filesystem>
 #include <map>
 #include <set>
@@ -175,6 +182,7 @@ struct NetPlayer {
     std::unique_ptr<net::NetClient> net;
     std::vector<game::ComputerPlayer> bots;
     bool ended = false, desync = false;
+    uint32_t desyncTick = 0;
     int endResult = 0;
     std::vector<std::string> log;
     bool paused = false;
@@ -198,7 +206,7 @@ static void pump(NetPlayer& p, uint64_t now, double dt) {
         p.log.push_back(e.text.key);
         if (!e.text.empty()) g_seenKeys.insert(e.text.key);
         if (e.kind == net::NetEvent::Kind::MatchEnded && !p.ended) { p.ended = true; p.endResult = e.value; }
-        if (e.kind == net::NetEvent::Kind::Desync) p.desync = true;
+        if (e.kind == net::NetEvent::Kind::Desync) { p.desync = true; p.desyncTick = uint32_t(e.value); }
         if (e.kind == net::NetEvent::Kind::MatchStarted) ++p.matchStarts;
         if (e.kind == net::NetEvent::Kind::Error) std::printf("    [%s] error: %s\n", p.name.c_str(), e.text.key.c_str());
     }
@@ -299,6 +307,39 @@ static bool verifyLatestReplay(uint64_t expectHash, std::string* name = nullptr,
     return sim.checksum() == rep.finalChecksum && (expectHash == 0 || rep.finalChecksum == expectHash) && ci == rep.checksums.size();
 }
 
+// A client's own recording (lockstep-module L3): replays bit for bit, and keyframes seek back and forth in it.
+static bool verifyClientRecording(NetPlayer& p, const std::string& game, const std::string& mapFile) {
+    auto* s = p.net->session();
+    if (!s || !p.sim) return false;
+    net::lockstep::ReplaySource src{"game", game + "/rules.json", game + "/" + mapFile, 0};
+    src.dataHash = hashFileContents({src.rulesPath, src.mapPath});
+    const Replay rep = net::lockstep::recordMatch(*p.sim, *s, src, p.net->match().settings.checksumInterval);
+    if (rep.endTick == 0 || rep.checksums.size() < 3 || rep.endTick > p.sim->tick()) { std::printf("    empty client recording\n"); return false; }
+    Replay back;
+    if (!back.decode(rep.encode()) || !back.playableHere()) return false;
+    SimConfig cfg; cfg.seed = back.seed; cfg.tickRate = back.tickRate; cfg.inputDelayTicks = back.inputDelay;
+    Simulation sim(cfg, std::make_unique<game::GameCore>());
+    sim.setup(Json::parseFile(back.rulesPath), Json::parseFile(back.mapPath));
+    for (auto& c : back.commands) sim.inject(c);
+    ReplayKeyframes keys(back.checksumInterval * 4, 16);
+    keys.observe(sim);
+    size_t ci = 0;
+    while (sim.tick() < back.endTick) {
+        sim.step(); keys.observe(sim);
+        if (ci < back.checksums.size() && back.checksums[ci].first == sim.tick()) { if (sim.checksum() != back.checksums[ci].second) return false; ++ci; }
+    }
+    if (ci != back.checksums.size() || sim.checksum() != back.finalChecksum) return false;
+    // Seek back to a checksum tick in the middle, then forward to another: both states match the recording.
+    const auto mid = back.checksums[back.checksums.size() / 2], early = back.checksums[1], late = back.checksums[back.checksums.size() - 2];
+    if (!keys.seek(sim, mid.first) || sim.tick() != mid.first || sim.checksum() != mid.second) return false;
+    if (!keys.seek(sim, early.first) || sim.checksum() != early.second) return false;
+    if (!keys.seek(sim, late.first) || sim.checksum() != late.second) return false;
+    if (keys.size() > 16) return false;
+    std::printf("    %s client recording: %u ticks, %zu commands, %zu checkpoints, %zu keyframes (every %u)\n", p.name.c_str(),
+                back.endTick, back.commands.size(), back.checksums.size(), keys.size(), keys.interval());
+    return true;
+}
+
 static void printSession(NetPlayer& p) {
     auto* s = p.net->session();
     if (!s) return;
@@ -360,6 +401,8 @@ TEST(net_room_match_with_rollback_and_spectator) {
     for (int i = 0; i < 2000 && !ss->confirmedResult(); ++i) { now += 5; srv.update(now); pump(spec, now, .005); }
     CHECK(ss->confirmedResult() == sa->confirmedResult() && ss->resultHash() == sa->resultHash());
     CHECK(verifyLatestReplay(sa->resultHash()));
+    CHECK(verifyClientRecording(a, kMushrooms, maps[0].file));   // rolled back during the match
+    CHECK(verifyClientRecording(b, kMushrooms, maps[0].file));
 }
 
 TEST(net_matchmaking_lockstep_reconnect_skirmish) {
@@ -436,6 +479,28 @@ TEST(net_desync_is_detected) {
         if (!tampered && b.sim && b.sim->tick() > 100) { b.sim->rng().next(); tampered = true; } // a "bug" on one machine
     }
     CHECK(tampered && a.desync && b.desync);
+    // lockstep-module L3: A's own confirmed recording, replayed on this machine, reproduces the exact state A sent
+    // for the desync tick: the in-client desync report describes the state the server compared.
+    auto* sa = a.net->session();
+    CHECK(sa && a.desyncTick > 0);
+    if (!sa) return;
+    net::lockstep::ReplaySource src{"game", kMushrooms + "/rules.json", kMushrooms + "/" + maps[0].file, 0};
+    src.dataHash = hashFileContents({src.rulesPath, src.mapPath});
+    const Replay rep = net::lockstep::recordMatch(*a.sim, *sa, src, a.net->match().settings.checksumInterval);
+    CHECK(rep.endTick >= a.desyncTick);
+    uint64_t sent = 0;
+    for (auto& [t, h] : sa->confirmedChecksums()) if (t == a.desyncTick) sent = h;
+    CHECK(sent != 0);
+    net::lockstep::DesyncReport report;
+    std::string err;
+    auto make = [](const Replay& r) {
+        SimConfig cfg; cfg.seed = r.seed; cfg.tickRate = r.tickRate; cfg.inputDelayTicks = r.inputDelay;
+        auto sim = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
+        sim->setup(Json::parseFile(r.rulesPath), Json::parseFile(r.mapPath));
+        return sim;
+    };
+    CHECK(net::lockstep::captureDesyncFromReplay(rep, a.desyncTick, make, report, 2, false, &err));
+    CHECK(report.tick == a.desyncTick && report.checksum == sent && !report.sections.entries.empty());
 }
 
 TEST(net_real_sockets_udp_and_websocket) {
@@ -790,6 +855,137 @@ TEST(net_clock_rate_messages_are_optional) {
     uint64_t now = 0;
     for (int i = 0; i < 2600; ++i, now += 5) ses.update(0.005, now);   // 13 s, no server clock: speed 2 asked, rate stays 1
     CHECK(sent == 1 && ses.clockRate() == 1.0 && sim->tick() > 250 && sim->tick() < 270);
+}
+
+// ---------------- desync diagnosis (lockstep-module L2) ----------------
+TEST(desync_sections_keep_the_checksum_and_name_the_diverged_entity) {
+    auto a = makeSim(kSkirmish, "maps/valley.json", 9);
+    auto b = makeSim(kSkirmish, "maps/valley.json", 9);
+    std::vector<game::ComputerPlayer> botsA, botsB;
+    for (auto& p : a->players()) { botsA.emplace_back(p.slot, 9); botsB.emplace_back(p.slot, 9); }
+    for (int i = 0; i < 300; ++i) {
+        for (auto& bot : botsA) bot.update(*a);
+        for (auto& bot : botsB) bot.update(*b);
+        a->step(); b->step();
+    }
+    const uint64_t before = a->checksum();
+    const auto coarse = a->checksumSections(1);
+    CHECK(a->checksum() == before);   // a sectioned pass changes nothing
+    CHECK(coarse.entries.size() > 5);
+    CHECK(!coarse.entries.empty() && coarse.entries.front().name == "sim.tick");
+    auto names = [](const HashSections& s) { std::set<std::string> n; for (auto& e : s.entries) n.insert(e.name); return n; };
+    CHECK(names(coarse).count("game.units") == 1 && names(coarse).count("game.unit") == 0);
+    const auto fine = a->checksumSections(2);
+    CHECK(names(fine).count("game.unit") == 1);
+
+    auto ra = net::lockstep::captureDesync(*a), rb = net::lockstep::captureDesync(*b);
+    CHECK(ra.checksum == rb.checksum);
+    auto same = net::lockstep::diffDesync(ra, rb);
+    CHECK(same.comparable && !same.checksumsDiffer && same.sections.empty());
+
+    // Diverge one unit's hit points on B only.
+    Entity victim = kNullEntity;
+    b->world().each<game::Unit>([&](Entity e, game::Unit& u) { if (victim == kNullEntity) { victim = e; u.hp = u.hp + Fixed::fromInt(1); } });
+    CHECK(victim != kNullEntity);
+    rb = net::lockstep::captureDesync(*b, 2, true);
+    CHECK(!rb.state.empty());
+    auto diff = net::lockstep::diffDesync(ra, rb);
+    CHECK(diff.comparable && diff.checksumsDiffer);
+    // Detail 2 moves each unit's bytes into its own section, so exactly that unit differs.
+    if (diff.sections.size() != 1) std::printf("%s", net::lockstep::formatDesyncDiff(diff).c_str());
+    CHECK(diff.sections.size() == 1);
+    CHECK(!diff.sections.empty() && diff.sections[0].name == "game.unit" && diff.sections[0].id == victim.packed() &&
+          diff.sections[0].kind == net::lockstep::SectionDiff::Kind::Changed);
+    // Detail 1 names the unit list.
+    auto ca = net::lockstep::captureDesync(*a, 1), cb = net::lockstep::captureDesync(*b, 1);
+    auto coarseDiff = net::lockstep::diffDesync(ca, cb);
+    CHECK(coarseDiff.sections.size() == 1 && coarseDiff.sections[0].name == "game.units");
+    CHECK(net::lockstep::formatDesyncDiff(diff).find("game.unit") != std::string::npos);
+
+    // Reports survive a file round trip.
+    net::lockstep::DesyncReport back; std::string err;
+    CHECK(back.decode(rb.encode(), &err));
+    CHECK(back.tick == rb.tick && back.checksum == rb.checksum && back.state == rb.state &&
+          back.sections.entries.size() == rb.sections.entries.size() && back.buildId == rb.buildId);
+    CHECK(net::lockstep::diffDesync(ra, back).sections.size() == 1);
+    rb.tick += 1;
+    CHECK(!net::lockstep::diffDesync(ra, rb).comparable);
+}
+
+// ---------------- lockstep numeric mode (lockstep-module L1) ----------------
+TEST(lockstep_refuses_the_float_numeric_mode) {
+    CHECK(net::lockstepSupported(NumericMode::Deterministic));
+    CHECK(!net::lockstepSupported(NumericMode::Float));
+    CHECK(net::lockstepRefusal(NumericMode::Deterministic).empty());
+    CHECK(net::lockstepRefusal(NumericMode::Float).find("deterministic") != std::string::npos);
+    bool threw = false;
+    try { net::requireLockstepMode(NumericMode::Float); } catch (const net::LockstepModeError&) { threw = true; }
+    CHECK(threw);
+    net::requireLockstepMode(NumericMode::Deterministic);   // no throw
+    // This test binary is a deterministic build: sessions and the key keep their original behaviour.
+    CHECK(net::lockstepSupported());
+    CHECK(net::compatibilityKey("1.0", 3, "valley") == "1.0|protocol:3|map:valley");
+    const auto keys = net::netTextKeys();
+    CHECK(std::find(keys.begin(), keys.end(), "net.error.numeric_mode") != keys.end());
+}
+
+TEST(lockstep_project_setting_requires_explicit_deterministic_mode) {
+    using net::lockstep::checkProjectMultiplayer; using net::lockstep::MultiplayerMode;
+    auto check = [](const char* text) { return checkProjectMultiplayer(Json::parse(text)); };
+    auto none = check("{}");
+    CHECK(none.ok() && none.mode == MultiplayerMode::None && !none.numericModeSet && none.numericMode == NumericMode::Float);
+    auto lockstep = check(R"({"multiplayer":{"mode":"lockstep"},"simulation":{"numericMode":"deterministic"}})");
+    CHECK(lockstep.ok() && lockstep.mode == MultiplayerMode::Lockstep && lockstep.numericMode == NumericMode::Deterministic);
+    auto implicit = check(R"({"multiplayer":{"mode":"lockstep"}})");   // default is float: missing is an error
+    CHECK(!implicit.ok() && implicit.error.find("explicitly") != std::string::npos);
+    auto floaty = check(R"({"multiplayer":{"mode":"lockstep"},"simulation":{"numericMode":"float"}})");
+    CHECK(!floaty.ok() && floaty.mode == MultiplayerMode::Lockstep);
+    auto server = check(R"({"multiplayer":{"mode":"authoritative"}})");
+    CHECK(server.ok() && server.mode == MultiplayerMode::Authoritative);
+    CHECK(check(R"({"multiplayer":{"mode":"authoritative"},"simulation":{"numericMode":"float"}})").ok());
+    CHECK(!check(R"({"multiplayer":{"mode":"p2p"}})").ok());
+    CHECK(!check(R"({"multiplayer":"lockstep"})").ok());
+    CHECK(!check(R"({"simulation":{"numericMode":"fixed"}})").ok());
+    CHECK(std::string(net::lockstep::multiplayerModeName(MultiplayerMode::Lockstep)) == "lockstep");
+}
+
+TEST(replay_v2_records_numeric_mode_and_build) {
+    Replay rep;
+    rep.module = "game"; rep.rulesPath = "rules.json"; rep.mapPath = "maps/a.json"; rep.dataHash = 7; rep.seed = 3;
+    rep.endTick = 40; rep.finalChecksum = 99; rep.checksums = {{20, 5}, {40, 99}};
+    Command c; c.tick = 4; c.player = 1; c.seq = 1; rep.commands.push_back(c);
+    CHECK(rep.version == Replay::kVersion && Replay::kVersion == 2);
+    CHECK(rep.numericMode == kNumericMode);
+    CHECK(rep.buildId == Replay::currentBuildId());
+    CHECK(Replay::currentBuildId().find(numericModeName(kNumericMode)) != std::string::npos);
+    CHECK(Replay::currentBuildId().find(' ') == std::string::npos);
+    const std::string bytes = rep.encode();
+    Replay back; std::string err;
+    CHECK(back.decode(bytes, &err));
+    CHECK(back.version == 2 && back.numericMode == rep.numericMode && back.buildId == rep.buildId);
+    CHECK(back.encode() == bytes);
+    CHECK(back.playableHere(&err));
+
+    // A version 1 file (before numeric modes) is deterministic and re-encodes byte for byte.
+    Replay v1 = rep; v1.version = 1;
+    const std::string old = v1.encode();
+    CHECK(old.size() < bytes.size());
+    Replay v1back;
+    CHECK(v1back.decode(old, &err));
+    CHECK(v1back.version == 1 && v1back.numericMode == NumericMode::Deterministic && v1back.buildId.empty());
+    CHECK(v1back.encode() == old);
+    CHECK(v1back.playableHere() == kDeterministicSimulation);
+
+    // Mode and build refusals.
+    Replay other = rep;
+    other.numericMode = kDeterministicSimulation ? NumericMode::Float : NumericMode::Deterministic;
+    CHECK(!other.playableHere(&err));
+    CHECK(err.find("numeric mode") != std::string::npos);
+    Replay floatRep = rep; floatRep.numericMode = NumericMode::Float; floatRep.buildId = "aiverse-0.0.1|cc|other-other|float";
+    CHECK(!floatRep.playableHere());
+    Replay bad = rep; std::string broken = bad.encode();
+    broken[broken.size() - bad.buildId.size() - 4 - 1] = char(9);   // numeric mode byte
+    CHECK(!Replay().decode(broken, &err));
 }
 
 #ifndef __EMSCRIPTEN__

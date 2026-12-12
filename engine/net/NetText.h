@@ -34,7 +34,7 @@ inline const std::vector<std::string>& netTextKeys() {
         "net.error.version", "net.error.bad_request", "net.error.no_such_room", "net.error.data_mismatch",
         "net.error.in_game", "net.error.no_spectators", "net.error.not_host", "net.error.slot_taken",
         "net.error.not_ready", "net.error.no_such_queue", "net.error.no_maps_for_queue",
-        "net.queue.default",
+        "net.error.numeric_mode", "net.queue.default",
     };
     return keys;
 }

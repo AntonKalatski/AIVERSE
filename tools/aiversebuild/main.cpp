@@ -47,6 +47,7 @@
 #endif
 #include "UiSpriteSheets.h"
 #include "engine/data/JsonCompose.h"
+#include "engine/net/lockstep/ProjectMultiplayer.h"
 #include "Notices.h"
 #include "engine/platform/EngineDir.h"
 #include <algorithm>
@@ -1748,6 +1749,8 @@ int main(int argc, char** argv) {
     } catch (const std::exception& e) {
         die(std::string("game.json: ") + e.what());
     }
+    // Lockstep multiplayer needs the deterministic numeric mode, named explicitly (engine/net/lockstep/Lockstep.h).
+    if (const auto mp = aiverse::net::lockstep::checkProjectMultiplayer(o.gameJson); !mp.ok()) die("game.json: " + mp.error);
 
     // Protected build: generate the key material up front so the pack seal and the native build
     // (protectVar / cmakeVars) use the same one. Release only.

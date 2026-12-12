@@ -3,6 +3,9 @@
 // the UI keeps submitting Commands as the local slot. Layout: engine/assets/ui/lobby.rml.
 #include "engine/net/NetLocalize.h"
 #include "engine/net/BattleJoin.h"
+#include "engine/net/lockstep/Desync.h"
+#include "engine/net/lockstep/MatchRecord.h"
+#include <filesystem>
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
@@ -185,7 +188,10 @@ void GameClient::updateNet(double dt, bool& advanced) {
             if (chat_.size() > 50) chat_.erase(chat_.begin());
             if (netMatch_) notice(text);
             break;
-        case K::PlayerStatus: case K::Desync: case K::Reconnecting: case K::RatingChanged:
+        case K::Desync:
+            if (netMatch_) { notice(text); saveDesyncDiagnosis(uint32_t(e.value)); }
+            break;
+        case K::PlayerStatus: case K::Reconnecting: case K::RatingChanged:
             if (netMatch_) notice(text);
             break;
         case K::MatchEnded:
@@ -267,8 +273,57 @@ void GameClient::joinServer(const std::string& address, const std::string& queue
     chat_.clear();
 }
 
+// Rules and map exactly as a network match builds its simulation (startNetMatch and the desync diagnosis replay).
+bool GameClient::netMatchData(Json& rules, Json& map, std::string& mapText, std::string& error) {
+    const net::MatchStartMsg& m = net_->match();
+    if (!platform::readContentFile(m.map.file, mapText)) { error = "map missing: " + m.map.file; return false; }
+    map = Json::parse(mapText);
+    std::string terr; // 2D tile maps: same as offline, or the match desyncs from the server's replay
+    if (!applyTilesToMap(map, [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); }, &terr)) { error = terr; return false; }
+    if (const net::MatchPayloadMsg* pl = net_->matchPayload()) net::applyBattlePayload(map, *pl);   // hosted: per-seat loadouts
+    rules = readComposedJson(manifest_.getStr("rules", "rules.json"), [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); });
+    if (!embedScripts(rules, map, [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); }, &terr)) { error = terr; return false; }
+    return true;
+}
+
+// The server reported a desync at `tick`: keep this machine's confirmed recording and its state sections at that
+// tick (engine/net/lockstep), so the reports of two players name the part of the world that diverged
+// (aiverse_headless --desync-diff a.desync b.desync). Replays the match from the start once, on the desync only.
+void GameClient::saveDesyncDiagnosis(uint32_t tick) {
+    if (!net_ || !net_->session() || !sim_ || desyncSaved_) return;
+    desyncSaved_ = true;
+    const net::MatchStartMsg& m = net_->match();
+    net::lockstep::ReplaySource src{sim_->module().name(), manifest_.getStr("rules", "rules.json"), m.map.file, m.map.dataHash};
+    const Replay rep = net::lockstep::recordMatch(*sim_, *net_->session(), src, m.settings.checksumInterval);
+    auto make = [this](const Replay& r) {
+        Json rules, map; std::string mapText, err;
+        if (!netMatchData(rules, map, mapText, err)) throw std::runtime_error(err);
+        SimConfig cfg = net_->simConfig();
+        cfg.seed = r.seed; cfg.tickRate = r.tickRate; cfg.inputDelayTicks = r.inputDelay;
+        auto sim = std::make_unique<Simulation>(cfg, std::make_unique<GameCore>());
+        sim->setup(rules, map);
+        return sim;
+    };
+    net::lockstep::DesyncReport report;
+    std::string err;
+    const auto dir = std::filesystem::path(saveDir()) / "desync";
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    const std::string stem = "tick" + std::to_string(tick) + "-slot" + std::to_string(m.localSlot);
+    rep.save((dir / (stem + ".rpl")).string());
+    if (net::lockstep::captureDesyncFromReplay(rep, tick, make, report, 2, false, &err)) {
+        report.label = netName_ + " (slot " + std::to_string(m.localSlot) + ")";
+        report.save((dir / (stem + ".desync")).string());
+        std::fprintf(stderr, "[lockstep] desync at tick %u: report and replay saved in the game's desync folder\n", tick);
+    } else {
+        std::fprintf(stderr, "[lockstep] desync at tick %u: replay saved, report failed: %s\n", tick, err.c_str());
+    }
+    platform::syncUserData();
+}
+
 void GameClient::startNetMatch() {
     const net::MatchStartMsg& m = net_->match();
+    desyncSaved_ = false;
     std::string rulesText, mapText;
     if (!platform::readContentFile(manifest_.getStr("rules", "rules.json"), rulesText) || !platform::readContentFile(m.map.file, mapText)) {
         netError_ = tr("lobby.map_missing", Args().str("map", m.map.file));
@@ -280,14 +335,11 @@ void GameClient::startNetMatch() {
         selection_.clear();
         for (auto& g : groups_) g.clear();
         city_.reset(); sim_.reset(); // MatchStart already dropped the previous session
-        map = Json::parse(mapText);
+        Json rules;
+        std::string terr;
+        if (!netMatchData(rules, map, mapText, terr)) throw std::runtime_error(terr);   // the same data the desync replay uses
         mapCamera_ = map["camera"];   // per-map top-down framing (directControlConfigure)
-        std::string terr; // 2D tile maps: same as offline, or the match desyncs from the server's replay
-        if (!applyTilesToMap(map, [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); }, &terr)) throw std::runtime_error(terr);
-        if (const net::MatchPayloadMsg* pl = net_->matchPayload()) net::applyBattlePayload(map, *pl);   // hosted: per-seat loadouts
         sim_ = std::make_unique<Simulation>(net_->simConfig(), std::make_unique<GameCore>());
-        Json rules = readComposedJson(manifest_.getStr("rules", "rules.json"), [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); });
-        if (!embedScripts(rules, map, [](const std::string& p, std::string& o) { return platform::readContentFile(p, o); }, &terr)) throw std::runtime_error(terr);
         sim_->setup(rules, map);
         attachNoticeEvents(true);
         configurePrisma(map);

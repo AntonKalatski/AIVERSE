@@ -2657,6 +2657,16 @@
           "titleEn": "Server Docker image builds again",
           "text": "apps/server/Dockerfile копировал папку templates/, которой нет в репозитории с тех пор, как образцовые игры перешли в каталог пакетов, поэтому docker build останавливался с ошибкой \"/templates\": not found. Теперь стадия сборки устанавливает skirmish и mushrooms через tools/pkg/fetch_templates.py, и образ берёт их оттуда с правами на чтение для пользователя сервера.",
           "textEn": "apps/server/Dockerfile copied the templates/ folder, which left the repository when the sample games moved to the package catalog, so docker build stopped with \"/templates\": not found. The build stage now installs skirmish and mushrooms with tools/pkg/fetch_templates.py and the image takes them from there, readable by the server user."
+        },
+        {
+          "id": "lockstep-module",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Lockstep-мультиплеер как готовый модуль",
+          "titleEn": "Lockstep multiplayer as a ready module",
+          "text": "Для релиза 4.1.0: существующие откат по вводу, сверка чексумм, детектор рассинхрона и реплеи собираются в один модуль. Он работает только в детерминированном числовом режиме и отказывается стартовать во float-сборке; рассинхрон показывает, какая часть мира разошлась; клиент записывает свои реплеи с перемоткой; есть настройка проекта, MCP, панель Studio и skill.",
+          "textEn": "For release 4.1.0: the existing input rollback, checksum comparison, desync detector and replays become one module. It runs only in the deterministic numeric mode and refuses to start in a float build; a desync shows which part of the world diverged; the client records its own replays with seeking; there is a project setting, MCP, a Studio panel and a skill."
         }
       ],
       "name": "Сеть и сервер",

@@ -1,0 +1,11 @@
+{
+  "sha": "820660440adb159081524a81904a87c89afc7805",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; python3 tests/lockstep_mcp.py \"$BUILD_ROOT\"/aiversemcp . \"$BUILD_ROOT\"/aiverse_headless; python3 tools/mcp/audit_registry.py \"$BUILD_ROOT\"/aiversemcp --engine . | grep -E \"lockstep|tools/list\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/lockstep-module-mcp-2026-12-12.log.txt",
+  "sha256": "ffc8fd0c934296dc1892184be5859f9f0e6dc540972d3ce4b7e7c862c09686f8"
+}

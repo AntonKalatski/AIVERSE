@@ -43,6 +43,15 @@ std::vector<std::string> GameClient::matchFileList(bool replay) const {
     return MatchFiles::list(std::filesystem::path(saveDir())/"matches", replay);
 }
 
+// Replay seeking: back from the nearest keyframe, forward by stepping; the view is rebuilt at the new tick.
+bool GameClient::seekPlayback(uint32_t tick) {
+    if (!playback_ || !sim_) return false;
+    tick = std::min(tick, playback_->endTick);
+    if (!playbackKeys_.seek(*sim_, tick)) return false;
+    sceneFromSim(*sim_, *scene_, 0, spectator_ ? 0 : human_);
+    return true;
+}
+
 bool GameClient::writeMatchFile(const std::string& slot, bool replay) {
     if (!sim_ || netMatch_ || city_ || playback_ || mapLoading_ || mapIndex_ >= maps_.size()) {
         error_ = "A local match is required";
@@ -233,6 +242,8 @@ bool GameClient::startMatch(size_t idx, const Json& initialVars, const MatchFile
         if (!city_) { human_ = uint8_t(human); spectator_ = setup.getBool("spectator"); }
         difficulty_ = int(setup.getInt("difficulty",1));
         playback_ = playback ? std::optional<Replay>(file->replay) : std::nullopt;
+        playbackKeys_.clear();
+        if (playback) playbackKeys_.observe(*sim_);   // tick 0: every later tick stays reachable by seeking
         playbackSpeed_ = 1; playbackPaused_ = false;
         bots_ = std::move(restoredBots);
         matchSetup_ = std::move(setup); matchContentHash_ = content.value();

@@ -1,0 +1,3 @@
+lockstep_mcp: ok (verify 1200 ticks / 60 checkpoints, 579 sections at tick 400)
+PASS lockstep: lockstep_project_get, lockstep_project_set, lockstep_replay_verify, lockstep_desync_report, lockstep_desync_diff
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)

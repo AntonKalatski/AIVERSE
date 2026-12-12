@@ -267,6 +267,10 @@ public:
     // tick). Compares a data/Lua preview with a rebuilt C++ build from the same snapshot (the preview's reload is a
     // live data mark the rebuilt build never has).
     uint64_t stateChecksum();
+    // Desync diagnosis (engine/net/lockstep): the same pass as checksum(), split into named sections (header parts,
+    // module systems / pools, persistent ECS entries; detail 2 adds one section per entity where the module marks
+    // them). Comparing two machines' lists names the parts of the state that diverged.
+    HashSections checksumSections(int detail = 1);
 
     // Rollback support. loadState() also drops executed commands recorded after the snapshot.
     void saveState(SimSnapshot& out);
@@ -339,6 +343,7 @@ public:
 private:
     bool deserializeArchive(Archive& archive, uint32_t version, std::string* err);
     Hasher checksumHeader(bool liveDataMarks = true) const;
+    void hashHeader(Hasher& h, bool liveDataMarks) const;
     struct System { std::string name; SystemFn fn; };
 
     SimConfig cfg_;

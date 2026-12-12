@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-12-lockstep-module",
+  "date": "2026-12-12",
+  "system": "network",
+  "title": "Lockstep-мультиплеер стал готовым модулем",
+  "summary": "Откат по вводу, сверка чексумм, детектор рассинхрона и реплеи собраны в модуль AIVERSE::lockstep. Он работает только в детерминированном числовом режиме, а при рассинхроне показывает, какая часть мира разошлась.",
+  "body": [
+    "Во float-сборке lockstep-сессия, клиент и сервер отказываются стартовать с понятной ошибкой, а ключ совместимости матча и заголовок реплея (версия 2) хранят числовой режим и идентификатор сборки. В game.json появилась настройка multiplayer.mode: для lockstep нужен явно указанный simulation.numericMode \"deterministic\", иначе сборка проекта остановится.",
+    "Хэш состояния теперь делится на именованные секции, не меняя самих чексумм. Отчёт о рассинхроне и сравнение двух отчётов (aiverse_headless --desync-report и --desync-diff) называют первую разошедшуюся секцию, вплоть до конкретного юнита. Клиент записывает подтверждённую часть матча, при рассинхроне сохраняет реплей и отчёт, а при просмотре реплея можно перематывать по ключевым кадрам. Всё это доступно через MCP-инструменты lockstep_*, панель Lockstep в Studio и skill aiverse-lockstep."
+  ],
+  "status": "done",
+  "verified": "Linux x64: aiverse_tests 279 655 проверок без ошибок; сетевые тесты отказа во float, Replay v2, секций хэша, записи матча клиентом с перемоткой и обнаружения рассинхрона; MCP-тест lockstep_mcp; тесты и сборка веб-Studio.",
+  "limits": "На Mac проверится общим гейтом после всех слияний 4.0. Отчёт в клиенте переигрывает матч целиком один раз; воспроизведение сетевого матча прямо в клиенте пока не подключено.",
+  "branch": "claude/project-thread-pe2gdo",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "Lockstep",
+      "href": "docs/lockstep.md"
+    }
+  ],
+  "author": "network",
+  "titleEn": "Lockstep multiplayer is now a ready module",
+  "summaryEn": "Input rollback, checksum comparison, the desync detector and replays are packaged as the AIVERSE::lockstep module. It runs only in the deterministic numeric mode and, on a desync, shows which part of the world diverged.",
+  "bodyEn": [
+    "In a float build the lockstep session, client and server refuse to start with a clear error, and the match compatibility key and the replay header (version 2) carry the numeric mode and build id. game.json gains multiplayer.mode: lockstep needs an explicit simulation.numericMode \"deterministic\", otherwise the project build stops.",
+    "The state hash is now split into named sections without changing the checksums. A desync report and a diff of two reports (aiverse_headless --desync-report and --desync-diff) name the first diverged section, down to a single unit. Clients record the confirmed part of a match, save a replay and a report on a desync, and replay playback can seek by keyframes. All of it is available through the lockstep_* MCP tools, the Studio Lockstep panel and the aiverse-lockstep skill."
+  ],
+  "verifiedEn": "Linux x64: aiverse_tests 279,655 checks with no failures; net tests for the float refusal, Replay v2, hash sections, client match recording with seeking and desync detection; the lockstep_mcp MCP test; Studio web tests and build.",
+  "limitsEn": "Mac is covered by the shared gate after all 4.0 merges. The in-client report replays the whole match once; playing a network match back inside the client is not wired yet."
+}

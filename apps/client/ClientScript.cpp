@@ -339,6 +339,14 @@ struct LuaApi {
         return 1;
     }
 
+    // match_files.seek(tick): jump in the replay being watched; returns false when no replay is playing.
+    static int replaySeek(lua_State* L) {
+        auto& c = client(L);
+        const lua_Integer tick = luaL_checkinteger(L,1);
+        lua_pushboolean(L, tick >= 0 && tick <= lua_Integer(UINT32_MAX) && c.seekPlayback(uint32_t(tick)));
+        return 1;
+    }
+
     // ------------------------------------------------------------------ storage.*
     static std::filesystem::path saveFile(GameClient& c, const std::string& name) {
         return std::filesystem::path(c.saveDir()) / (name + ".json");
@@ -517,7 +525,7 @@ void GameClient::initLua() {
     table("match_files", {{"saves",LuaApi::matchFiles<false>},{"replays",LuaApi::matchFiles<true>},
         {"save",LuaApi::matchFile<false,true>},{"load",LuaApi::matchFile<false,false>},
         {"record",LuaApi::matchFile<true,true>},{"watch",LuaApi::matchFile<true,false>},
-        {"control",LuaApi::replayControl}});
+        {"control",LuaApi::replayControl},{"seek",LuaApi::replaySeek}});
     table("storage", {{"load", LuaApi::load}, {"save", LuaApi::save}, {"erase", LuaApi::erase}});
     table("store", {{"available", LuaApi::storeAvailable}, {"provider", LuaApi::storeProvider}, {"products", LuaApi::storeProducts},
                     {"buy", LuaApi::storeBuy}, {"finish", LuaApi::storeFinish}, {"restore", LuaApi::storeRestore}});

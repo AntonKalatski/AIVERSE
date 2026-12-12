@@ -1,4 +1,5 @@
 #include "NetClient.h"
+#include "LockstepMode.h"
 #include <algorithm>
 #include "../data/Json.h"
 #include "../sim/Replay.h"
@@ -226,6 +227,11 @@ SimConfig NetClient::simConfig() const {
 
 void NetClient::attach(Simulation& sim) {
     if (!match_) return;
+    if (!lockstepSupported()) {   // float build: no session, a clear error instead of a later desync
+        event(NetEvent::Kind::Error, NetText("net.error.numeric_mode"), int32_t(ErrorCode::NumericMode));
+        pendingMatch_ = false;
+        return;
+    }
     // Humans' own names replace the map's; bots ("@net.bot") and unnamed players keep the map's names.
     for (auto& p : match_->players)
         if (auto* pi = sim.player(p.slot); pi && !p.name.empty() && p.name != "@net.bot") pi->name = p.name.rfind("@@", 0) == 0 ? p.name.substr(1) : p.name;

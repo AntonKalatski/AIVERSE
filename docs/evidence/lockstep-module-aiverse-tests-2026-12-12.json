@@ -1,0 +1,11 @@
+{
+  "sha": "b28fb99f8925d3a08fbb495db2db56ede1abb45a",
+  "argv": [
+    "bash",
+    "-c",
+    "set -o pipefail; \"$BUILD_ROOT\"/aiverse_tests | tail -3"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/lockstep-module-aiverse-tests-2026-12-12.log.txt",
+  "sha256": "bf5e56bc0b6a14a6e75858a0b38ea34df16df83c793458085a5a1a48b5712326"
+}
