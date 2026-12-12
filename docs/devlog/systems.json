@@ -4365,6 +4365,36 @@
           "date": "2026-12-10"
         },
         {
+          "id": "markup-change-everything",
+          "status": "planned",
+          "target": null,
+          "title": "MARKUP: на паузе меняется абсолютно всё, вплоть до новой игры (4.1.0)",
+          "titleEn": "MARKUP: on pause everything can change, up to a whole new game (4.1.0)",
+          "text": "В режиме MARKUP на паузе можно заливать новые меши, текстуры, материалы и шейдеры и как угодно менять логику игры, без пересборки, на всех платформах. Условно в этом режиме можно написать новую игру целиком.",
+          "textEn": "In MARKUP, while paused, you can upload new meshes, textures, materials and shaders and change the game logic in any way, without a rebuild, on every platform. In principle you could write a whole new game in this mode.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "markup-lua-to-cpp",
+          "status": "planned",
+          "target": null,
+          "title": "MARKUP: правка логики в Lua сама переносится в C++ (4.1.0)",
+          "titleEn": "MARKUP: a Lua logic edit is carried over to C++ (4.1.0)",
+          "text": "После того как агент исправил логику в Lua-близнеце на паузе, он переносит те же правки в C++-модуль, и тест сверяет их по тикам.",
+          "textEn": "After the agent fixes the logic in the Lua twin on pause, it ports the same change to the C++ module, and a test compares them tick by tick.",
+          "date": "2026-12-12"
+        },
+        {
+          "id": "markup-multiplayer-pause",
+          "status": "planned",
+          "target": null,
+          "title": "MARKUP в сетевой игре: пауза у всех игроков (4.1.0)",
+          "titleEn": "MARKUP in multiplayer: everyone pauses (4.1.0)",
+          "text": "Когда любой игрок открывает MARKUP, игра встаёт на паузу у всех, и на экране у остальных написано, кто поставил паузу. Снять паузу может только тот, кто открыл MARKUP.",
+          "textEn": "When any player opens MARKUP, the game pauses for everyone and the others see on screen who paused it. Only the player who opened MARKUP can resume.",
+          "date": "2026-12-12"
+        },
+        {
           "id": "livepatch-lua-twins",
           "status": "in-progress",
           "target": null,

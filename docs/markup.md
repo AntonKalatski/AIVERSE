@@ -348,3 +348,13 @@ On touch devices a Debug build shows a translucent round glass button with a pen
 ## Deleting one mark (2026-12-12)
 
 Every mark's note field has a × button: it deletes that mark and its note; the other marks keep their order and are renumbered. Undo still removes the last mark. Works the same with mouse and touch (`markup::Session::removeStroke`, tested in `tests/markup/markup_session.cpp`).
+
+## 4.1.0 scope (user, 2026-12-12)
+
+- **Change everything on pause.** Meshes, textures, materials and shaders are uploaded, and game logic is rewritten arbitrarily, with no rebuild, on every platform. In principle a whole new game can be written in this mode.
+- **Lua to C++.** After the agent fixes logic in the Lua twin, it ports the same change to the C++ module; the per-tick parity test must pass.
+- **Multiplayer.** When any client enters MARKUP, every client pauses and shows a notice naming who paused. Only that client can resume (and leave MARKUP). Disconnect of the pausing client needs a rule (host takes over).
+
+Landed toward it in 4.0: look, entity look, type and owner (#457), any persistent component add/set/remove (#465), .gltf upload (#467), custom shader code (#468), Lua twins (#440).
+
+Order for the remaining work: (1) per-object material, (2) PRISMA stack enable/disable/reorder, (3) Lua to C++ porting step in the agent loop with the parity gate, (4) new types, meshes and components from scratch on pause (new rules type + view + model in one patch), (5) multiplayer pause owned by the MARKUP client, (6) a "new game" end-to-end check that builds a small game from an empty project on pause.
