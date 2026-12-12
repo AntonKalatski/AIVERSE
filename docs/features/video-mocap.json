@@ -6,17 +6,20 @@
     "CMakeLists.txt",
     "docs/agent-handoffs/video-mocap-c1.md",
     "docs/agent-handoffs/video-mocap-c2.md",
+    "docs/agent-handoffs/video-mocap-c3.md",
     "docs/agent-handoffs/video-mocap-initial.md",
     "docs/agents/feature-policy.json",
     "docs/agents/motionweave.md",
     "docs/devlog/systems.json",
     "docs/features/video-mocap.json",
     "engine/animation/capture/CaptureSkeleton.h",
+    "engine/animation/capture/FootContacts.h",
     "engine/animation/capture/LandmarkJson.h",
     "engine/animation/capture/LandmarkSets.h",
     "engine/animation/capture/PoseSolver.h",
     "engine/animation/capture/TrackCleanup.h",
     "tests/animation/video_mocap_core.cpp",
+    "tests/animation/video_mocap_feet.cpp",
     "tests/animation/video_mocap_solve.cpp"
   ],
   "traits": {
@@ -28,7 +31,7 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "Stages C1-C2: canonical capture joints, five keypoint formats, JSON import, cleanup (outliers, gap fill, offline LOESS / live One Euro, bone lengths); rotation solver that writes straight onto any humanoid rig by role (body frames, limb hinge planes, hands/feet, root motion Full/InPlace/None, automatic leg-length scale) and bakes an AnimClip. Feet/ground, 2D lifting, face, GPU twins, estimators, ops, Studio are stages C3-C10.",
+      "note": "Stages C1-C3: capture joints, five keypoint formats, JSON import, cleanup (LOESS / One Euro, bone lengths); rotation solver onto any humanoid rig with clip bake; ground plane fit (tilted camera), foot contacts with hysteresis, root trajectory for hip-centred estimators, foot lock with knee IK and ground clamp. 2D lifting, face, GPU twins, estimators, ops, Studio are stages C4-C10.",
       "evidence": []
     },
     "architecture": {
@@ -101,10 +104,9 @@
     },
     "tests": {
       "status": "pass",
-      "note": "animation_video_mocap_core (C1: mapping exact, cleanup RMS 0.0236->0.0138 m, jitter /5, gaps, outliers, bone lengths, 4 JSON formats) and animation_video_mocap_solve (C2: procedural Walk/TurnLeft solved back on the source rig within 1 cm, on a 1.2x T-pose rig with random bone axes limb directions within 0.04 deg and knee planes within 0.04 deg; noisy end to end mean hand/foot error 1.8 cm; sparse COCO-like input; error paths). Plus layers, numeric-mode, genre guards.",
+      "note": "animation_video_mocap_core (C1: mapping exact, cleanup RMS 0.0236->0.0138 m, jitter /5, gaps, outliers, bone lengths, 4 JSON formats) and animation_video_mocap_solve (C2: procedural Walk/TurnLeft solved back on the source rig within 1 cm, on a 1.2x T-pose rig with random bone axes limb directions within 0.04 deg and knee planes within 0.04 deg; noisy end to end mean hand/foot error 1.8 cm; sparse COCO-like input; error paths). Plus layers, numeric-mode, genre guards. C3 animation_video_mocap_feet: tilted camera ground normal within 1.22 deg, contacts agree 98.4 % with the clean clip, slide 0.217 -> 0.000 m/s, no penetration, bone lengths kept; hip-centred track root distance 3.578 m vs 3.600 m, direction error 0.44 deg.",
       "evidence": [
-        "docs/evidence/video-mocap-c2-merged2-linux.json",
-        "docs/evidence/video-mocap-c2-linux.json"
+        "docs/evidence/video-mocap-c3-linux.json"
       ]
     },
     "handoff": {
@@ -132,6 +134,7 @@
   "test_reports": [
     "docs/evidence/video-mocap-c1-linux.json",
     "docs/evidence/video-mocap-c2-linux.json",
-    "docs/evidence/video-mocap-c2-merged2-linux.json"
+    "docs/evidence/video-mocap-c2-merged2-linux.json",
+    "docs/evidence/video-mocap-c3-linux.json"
   ]
 }
