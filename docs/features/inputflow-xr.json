@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "id": "inputflow-xr",
+  "owner": "inputflow",
+  "changed_paths": [
+    "apps/editor/windows/InputWindow.cpp",
+    "apps/studio-native/StudioSession.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/panels/ProjectToolPanels.tsx",
+    "apps/studio-web/src/types.ts",
+    "docs/agent-handoffs/inputflow-xr-initial.md",
+    "docs/enhanced-input-agent-handoff.md",
+    "docs/enhanced-input.md",
+    "engine/platform/EnhancedInputConfig.h",
+    "engine/platform/EnhancedInputPresets.h",
+    "engine/platform/InputFlow.h",
+    "engine/platform/XrSimulator.h",
+    "engine/platform/input/EnhancedInputCore.h",
+    "engine/platform/input/InputFlowCore.h",
+    "engine/platform/input/XrInput.h",
+    "skills/ui/aiverse-input/SKILL.md",
+    "tests/libraries/CMakeLists.txt",
+    "tests/libraries/inputflow_xr_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage X1 (InputFlow Stage 69): XR devices, gestures, preset, simulator. OpenXR/WebXR hosts, rig, grab, teleport, UI and AR are later stages of roadmap xr-ar.",
+      "evidence": [
+        "engine/platform/input/XrInput.h",
+        "engine/platform/XrSimulator.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "XR controllers and hands are Devices of the canonical InputFlow; hosts only sample and submit; poses stay presentation tracking; no second dispatcher; simulator owns its own owner-scoped InputFlow context. GPU-TWIN exempt comments in both headers (control code).",
+      "evidence": [
+        "engine/platform/input/XrInput.h",
+        "docs/enhanced-input.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "XrInput, XrFrame, evaluateHandGestures, xrReference, XrSimulator public; no runtime host consumer yet (X2).",
+      "evidence": [
+        "engine/platform/input/InputFlowCore.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-input skill documents Stage 69; tools/skills/catalog.py check passed.",
+      "evidence": [
+        "skills/ui/aiverse-input/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "XR controls are edited in input/actions.json through the existing input tools; XR MCP tools come in stage X10.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Studio Web Input panel lists xrButton/xrAxis codes, hand selector and 'Use XR defaults'; tsc --noEmit passed; native Studio build not run.",
+      "evidence": [
+        "apps/studio-web/src/panels/ProjectToolPanels.tsx"
+      ]
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "No ECS components in this stage.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "input/actions.json XR controls and the XR preset round-trip (tests/libraries/inputflow_xr_tests.cpp).",
+      "evidence": [
+        "tests/libraries/inputflow_xr_tests.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Per frame: 2 \u00d7 26 joint distances and 46 setControl calls; no benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC/Clang only; no headset runtime; macOS, Windows, Android, iOS, HTML5 not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Header-only, standard library only (simulator also uses platform::Key).",
+      "evidence": [
+        "engine/platform/input/XrInput.h"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Presentation input; headless servers do not process XR devices.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Docs example and xrReference preset; sample scene in stage X11.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "library_inputflow_xr on Linux GCC -Werror -pedantic recorded by tools/agents/evidence.py at 312d7e74; full tests/libraries ctest for InputFlow (6 tests), Clang 18 and GCC ASan/UBSan run manually; macOS not run.",
+      "evidence": [
+        "docs/evidence/inputflow-xr-stage69-linux.json",
+        "tests/libraries/inputflow_xr_tests.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage 69 entry in docs/enhanced-input-agent-handoff.md.",
+      "evidence": [
+        "docs/enhanced-input-agent-handoff.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/enhanced-input.md section 'XR controllers and hands'.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not visible in this stage; simulator captures and devlog come with X3-X11.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/inputflow-xr-stage69-linux.json"
+  ]
+}

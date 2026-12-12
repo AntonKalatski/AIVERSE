@@ -382,15 +382,16 @@ export function InputPanel(ctx: Ctx) {
     setStatus({ ok: true, text: 'Bound ' + code + ' to ' + mappings[mi].action + '.' });
   };
   const codes = (device: string): string[] => device === 'keyboard' ? info?.keys ?? [] : device === 'gamepadButton' ? info?.padButtons ?? []
-    : device === 'gamepadAxis' ? info?.padAxes ?? [] : device === 'mouseButton' ? ['left', 'right', 'middle', 'x1', 'x2']
+    : device === 'gamepadAxis' ? info?.padAxes ?? [] : device === 'xrButton' ? info?.xrButtons ?? []
+    : device === 'xrAxis' ? info?.xrAxes ?? [] : device === 'mouseButton' ? ['left', 'right', 'middle', 'x1', 'x2']
     : device === 'mouseAxis' || device === 'mouseWheel' ? ['x', 'y'] : [];
   const unique = (base: string, taken: string[]) => { let n = base, i = 2; while (taken.includes(n)) n = base + i++; return n; };
   const nextId = () => 1 + Math.max(0, ...asset.contexts.flatMap(c => c.mappings.map(m => m.id ?? 0)));
   return <div className="ptp">
     <div className="ptp__edhead">
-      {info?.presets && (['fps', 'rts'] as const).map(key =>
+      {info?.presets && (['fps', 'rts', 'xr'] as const).filter(key => info.presets![key]).map(key =>
         <button type="button" key={key} className="au-button au-button--sm" title="Replace the draft bindings. Save to write them to the project."
-          onClick={() => { edit(info.presets![key]); setStatus({ ok: true, text: key.toUpperCase() + ' defaults loaded into the draft.' }); }}>
+          onClick={() => { edit(info.presets![key]!); setStatus({ ok: true, text: key.toUpperCase() + ' defaults loaded into the draft.' }); }}>
           Use {key.toUpperCase()} defaults
         </button>)}
       <button type="button" className="au-button au-button--sm" onClick={() => {
@@ -451,11 +452,11 @@ export function InputPanel(ctx: Ctx) {
               ? <select className="au-input" value={String(m.control.code)} onChange={e => setMapping(ci, mi, { control: { ...m.control, code: e.target.value } })}>
                   {codes(m.control.device).map(k => <option key={k}>{k}</option>)}</select>
               : <input className="au-input ptp__narrow" type="number" value={Number(m.control.code) || 0} onChange={e => setMapping(ci, mi, { control: { ...m.control, code: Math.round(Number(e.target.value) || 0) } })}/>}</td>
-            <td>{(m.control.device === 'touch' || m.control.device === 'gamepadAxis' || m.control.device === 'gamepadButton' || m.control.device === 'voice') &&
+            <td>{(m.control.device === 'touch' || m.control.device === 'gamepadAxis' || m.control.device === 'gamepadButton' || m.control.device === 'voice' || m.control.device === 'xrButton' || m.control.device === 'xrAxis') &&
               <label>Device index <select className="au-input ptp__narrow" value={m.control.deviceIndex ?? 0}
                 onChange={e => setMapping(ci, mi, { control: { ...m.control, deviceIndex: Number(e.target.value) } })}>
-                {Array.from({ length: m.control.device === 'touch' ? 32 : 4 }, (_, index) =>
-                  <option key={index} value={index}>{index}</option>)}
+                {Array.from({ length: m.control.device === 'touch' ? 32 : m.control.device.startsWith('xr') ? 2 : 4 }, (_, index) =>
+                  <option key={index} value={index}>{m.control.device.startsWith('xr') ? (index ? 'right hand' : 'left hand') : index}</option>)}
               </select></label>}</td>
             <td><InputModifiers items={m.modifiers} onChange={modifiers => setMapping(ci, mi, { modifiers })}/></td>
             <td><InputTriggers items={m.triggers} actions={asset.actions} onChange={triggers => setMapping(ci, mi, { triggers })}/></td>

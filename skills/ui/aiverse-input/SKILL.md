@@ -152,3 +152,11 @@ call `unavailable()` / `canceled()` on microphone failure or abort. Read slots w
 Action triggers. Never build a separate voice dispatcher, never record audio in InputFlow, and confirm risky actions
 before sending Commands. JSON: `{"device":"voice","code":8}`. Test: `library_inputflow_voice`.
 
+**Stage 69 XR:** headset controllers and tracked hands are `Device::XrButton` / `Device::XrAxis` controls (code =
+`XrButton`/`XrAxis`, deviceIndex = hand 0 left / 1 right) from `engine/platform/input/XrInput.h`. Hosts fill an
+`XrFrame` and call `XrInput::submit()` before `update()`; call `focusLost()` when XR focus goes. Bind with
+`xrButton(XrButton::Grab, XrHand::Right)`; pinch/grab/point work for hands and controllers alike. Poses come from
+`XrInput::tracking()` / `pointer()`, never as actions or ECS state. Start from `inputflow_presets::xrReference()`;
+test without a headset through `platform::XrSimulator`. JSON: `{"device":"xrButton","code":"grab","deviceIndex":1}`.
+Test: `library_inputflow_xr`.
+

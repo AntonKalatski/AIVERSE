@@ -336,6 +336,18 @@ else()
 endif()
 add_test(NAME library_inputflow_voice COMMAND aiverse_inputflow_voice_tests)
 
+# XR: controllers and tracked hands as Device::XrButton/XrAxis controls, gestures, preset, simulator.
+add_executable(aiverse_inputflow_xr_tests inputflow_xr_tests.cpp
+    ../../engine/data/Json.cpp ../../engine/core/Fixed.cpp)
+target_link_libraries(aiverse_inputflow_xr_tests PRIVATE AIVERSE::gameplay_native)
+target_compile_features(aiverse_inputflow_xr_tests PRIVATE cxx_std_20)
+if(MSVC)
+    target_compile_options(aiverse_inputflow_xr_tests PRIVATE /W4 /WX)
+else()
+    target_compile_options(aiverse_inputflow_xr_tests PRIVATE -Wall -Wextra -Werror -pedantic)
+endif()
+add_test(NAME library_inputflow_xr COMMAND aiverse_inputflow_xr_tests)
+
 # Native RTS client shortcut bridge uses the same action/context core, without simulation.
 add_executable(aiverse_enhanced_units_input_tests enhanced_units_input_tests.cpp)
 target_link_libraries(aiverse_enhanced_units_input_tests PRIVATE AIVERSE::InputFlow)

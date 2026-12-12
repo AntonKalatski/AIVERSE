@@ -1151,3 +1151,42 @@ Checks (Linux): `library_enhanced_input`, `library_enhanced_input_adapter`, `lib
 name case) and `library_enhanced_rts_input` PASS. NOT RUN: client / editor / Studio builds, Mac quick gate.
 
 Next: none for this rename; rename `tests/libraries/enhanced_rts_input_tests.cpp` with the remaining test names.
+
+
+## Stage 69 — XR controllers and tracked hands as InputFlow controls (2026-12-12, roadmap xr-ar stage X1)
+
+Goal: full XR input for 4.2.0 starts in the canonical InputFlow, not a second resolver. Status: implemented.
+
+- `engine/platform/input/XrInput.h` (new): `Device::XrButton` / `Device::XrAxis` codes (`XrButton`, `XrAxis`,
+  `kXrButtonNames`, `kXrAxisNames`), deviceIndex = hand. Tracking types `XrPose`, `XrHandSkeleton` (26 joints in
+  `XR_EXT_hand_tracking` order), `XrControllerSample`, `XrFrame`. `evaluateHandGestures()` (pinch, grab, point,
+  per-finger curl, hysteresis; fist is grab not pinch, point is not grab). `XrInput` bridge: `submit()` writes every
+  XR control of both hands each frame, hands drive trigger/grip when no controller is active (option), controllers
+  mirror trigger/grip into pinch/grab; `focusLost()` cancels; `tracking()`, `gesture()`, `pointer()`.
+  `GPU-TWIN: exempt` — control code over ≤ 52 joints per frame.
+- `engine/platform/input/EnhancedInputCore.h`: enum `Device` gains `XrButton, XrAxis` after `Voice` (ordinals of
+  older devices unchanged). `InputFlowCore.h` exports the XR names.
+- `engine/platform/EnhancedInputConfig.h`: device names `xrButton` / `xrAxis`, string codes, code range, deviceIndex
+  0..1, writer emits names.
+- `engine/platform/EnhancedInputPresets.h`: `xrReference()` (contexts `XR.Locomotion`, `XR.Interaction`, inactive
+  `XR.UI` priority 10).
+- `engine/platform/XrSimulator.h` (new, exported by `engine/platform/InputFlow.h`): keyboard/mouse headset,
+  controllers and synthetic hands through its own rebindable `XR.Simulator` context; `syntheticHand()` for tests.
+- Editor `InputWindow.cpp` and Studio (`StudioTools.h` names `xrButtons`/`xrAxes`, `StudioSession.cpp` preset `xr`,
+  Studio Web Input panel codes, hand selector, "Use XR defaults").
+- Tests: `tests/libraries/inputflow_xr_tests.cpp`, CTest `library_inputflow_xr`.
+- Docs: `docs/enhanced-input.md` section "XR controllers and hands", `skills/ui/aiverse-input/SKILL.md`.
+- Feature manifest `docs/features/inputflow-xr.json`, policy entry `inputflow-xr` → roadmap `inputflow/xr-ar`.
+
+Checks (Linux container): standalone `tests/libraries` CMake + Ninja, `ctest -R "library_enhanced|library_inputflow"`
+— 6/6 PASS (enhanced_input, adapter, config, voice, xr, units_input). `inputflow_xr_tests.cpp` also built and run
+with Clang 18 `-Wall -Wextra -Werror -pedantic` and GCC ASan/UBSan: PASS. Studio Web `tsc --noEmit` PASS.
+`StudioTools.h` `-fsyntax-only` with GCC clean. NOT RUN: editor and native Studio builds, macOS quick gate,
+any headset or OpenXR runtime.
+
+Risks: gesture thresholds are tuned on synthetic skeletons only; tune on a real hand-tracking runtime in X2.
+Next (X2): `engine/xr/OpenXrInput.{h,cpp}` — action set with suggested bindings for khr/simple, oculus/touch,
+valve/index, htc/vive, microsoft/motion, bytedance/pico4, ext/hand_interaction; `XR_EXT_hand_tracking` joints into
+`XrFrame::hands`; `XrInput::submit` from `OpenXrStereo::frame`; session focus state → `focusLost()`; vibration
+through `XrHapticVibration`; Android GLES host. Acceptance: a fake OpenXR runtime test (or loader-less unit test of
+the binding table) plus a headset run by the user.

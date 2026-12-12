@@ -2014,6 +2014,17 @@
         "engine/platform/input/InputFlowCore.h"
       ]
     },
+    "inputflow-xr": {
+      "requires": [],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/platform/input/XrInput.h",
+        "engine/platform/XrSimulator.h"
+      ]
+    },
     "macro-slab-shader-scope": {
       "requires": [],
       "roadmap": {

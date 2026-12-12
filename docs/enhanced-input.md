@@ -519,6 +519,46 @@ voice.canceled();                         // user aborted: a pending voice pulse
   (`name`, `amount` = number slot, `slots`). Focus loss or another owner cancels. Not yet: Android/iOS/Windows
   recognizers and a push-to-talk key preset.
 
+## XR controllers and hands (Stage 69, 4.2.0)
+
+Headset controllers and tracked hands are ordinary InputFlow controls. `engine/platform/input/XrInput.h` (exported
+from `InputFlowCore.h`) adds `Device::XrButton` and `Device::XrAxis` with canonical codes and `deviceIndex` = hand
+(0 left, 1 right). An XR host (OpenXR, WebXR or the simulator) samples devices once per frame and calls
+`XrInput::submit(frame)` before `InputFlow::update()`.
+
+```cpp
+namespace ei = aiverse::lib::gameplay::inputflow;
+context.bind("GrabRight", ei::xrButton(ei::XrButton::Grab, ei::XrHand::Right));
+context.bind("Move", ei::xrAxis(ei::XrAxis::ThumbstickY, ei::XrHand::Left), {ei::Modifier::deadZone(0.15f), ei::Modifier::swapXY()});
+ei::XrInput xr(input);              // options: gesture thresholds, handsDriveControllerControls
+xr.submit(frame);                   // XrFrame: head pose, 2 controllers (grip/aim poses, buttons, axes), 2 hand skeletons
+input.update(dt);
+xr.tracking().head;                 // poses stay tracking data for the rig, hand meshes and pointers
+xr.pointer(ei::XrHand::Right);      // controller aim, or a ray from the tracked hand
+xr.focusLost();                     // headset off / XR focus lost: Canceled for every held XR action
+```
+
+- Buttons: `trigger`, `grip`, `primary` (A/X), `secondary` (B/Y), `menu`, `thumbstick`, `trackpad`, touch sensors
+  (`triggerTouch`, `thumbstickTouch`, `primaryTouch`, `secondaryTouch`, `thumbrestTouch`) and hand gestures `pinch`,
+  `grab`, `point`. Axes: `trigger`, `grip`, `thumbstickX/Y` (+1 = right/forward), `trackpadX/Y`, `pinch`, `grab`.
+- Hands: 26 joints in OpenXR `XR_EXT_hand_tracking` order (`XrHandJoint`). `evaluateHandGestures()` derives pinch
+  (thumb tip ↔ index tip), grab (middle, ring, little curl) and point (index straight, others curled) with hysteresis;
+  a fist is grab, not pinch, and pointing is not grab. With no active controller, pinch also drives `trigger` and
+  grab drives `grip`, so controller bindings work with bare hands. Controllers report their trigger and grip as
+  `pinch` and `grab`, so hand bindings work with pads.
+- Poses never become actions and never reach authoritative ECS: interactions send validated Commands.
+- JSON assets: `{"device": "xrButton", "code": "grab", "deviceIndex": 1}`, `{"device": "xrAxis", "code": "thumbstickY"}`.
+- Preset `inputflow_presets::xrReference()`: contexts `XR.Locomotion` (Move, Turn, TeleportAim), `XR.Interaction`
+  (GrabLeft/Right, UseLeft/Right, amounts, Menu, primary/secondary) and inactive `XR.UI` (non-consuming pinch, priority
+  10). Studio's Input panel offers it as "Use XR defaults".
+- Simulator (`engine/platform/XrSimulator.h`): its own InputFlow and rebindable `XR.Simulator` context. WASD/QE move
+  the head, right mouse + drag looks, IJKL/UO move the active hand, Tab switches left → right → both, H toggles
+  controllers ↔ tracked hands, left mouse = trigger/pinch, middle mouse or G = grip/grab, P = point, Z/X = primary/
+  secondary, M = menu, arrows = thumbstick. `step(dt)` returns an `XrFrame` for `XrInput::submit`.
+  `XrSimulator::syntheticHand()` builds test skeletons.
+- Not yet (next stages, see the 4.2.0 roadmap item `xr-ar`): OpenXR action sets and profiles, WebXR input sources,
+  haptics output, the ECS rig, grab/throw, teleport, in-world UI and AR.
+
 ## Canonical InputFlow native API
 
 New game code uses the branded API; old EnhancedInput* includes remain available.

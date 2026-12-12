@@ -7,6 +7,7 @@
 
 #include "EnhancedInputCore.h"
 #include "VoiceInput.h"
+#include "XrInput.h"
 
 namespace aiverse::lib::gameplay::inputflow {
 using enhanced::Action;
@@ -34,6 +35,28 @@ using enhanced::VoiceInput;
 using enhanced::VoiceMatch;
 using enhanced::VoiceStatus;
 using enhanced::normalizeSpeech;
+using enhanced::XrAxis;
+using enhanced::XrButton;
+using enhanced::XrControllerSample;
+using enhanced::XrFrame;
+using enhanced::XrGestureConfig;
+using enhanced::XrGestureState;
+using enhanced::XrHand;
+using enhanced::XrHandJoint;
+using enhanced::XrHandSkeleton;
+using enhanced::XrInput;
+using enhanced::XrInputOptions;
+using enhanced::XrJoint;
+using enhanced::XrPose;
+using enhanced::XrQuat;
+using enhanced::XrVec3;
+using enhanced::evaluateHandGestures;
+using enhanced::kXrAxisNames;
+using enhanced::kXrButtonNames;
+using enhanced::xrAxis;
+using enhanced::xrButton;
+using enhanced::xrDistance;
+using enhanced::xrRotate;
 
 // More descriptive type names for newly generated game and tool code.
 using InputAction = enhanced::Action;

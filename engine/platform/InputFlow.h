@@ -12,6 +12,7 @@
 #include "EnhancedInputPresets.h"
 #include "EnhancedInputUserProfiles.h"
 #include "EnhancedInputUsers.h"
+#include "XrSimulator.h"
 
 namespace aiverse::platform {
 // InputFlowAdapter and InputFlowUsers are the concrete implementations.

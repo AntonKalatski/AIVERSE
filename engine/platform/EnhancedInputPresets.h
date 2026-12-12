@@ -222,4 +222,57 @@ inline ecfg::Asset unitsReference() {
     result.contexts.push_back({std::move(possessed),100,false});
     return result;
 }
+// XR reference layout (InputFlow Stage 68): controller and bare-hand bindings share the same actions. Pinch and
+// grab come from tracked hands or from trigger/grip, so every binding works with both.
+inline ecfg::Asset xrReference() {
+    ecfg::Asset result;
+    using namespace ei;
+    const auto button=[](XrButton b,XrHand h){return xrButton(b,h);};
+    const auto axis=[](XrAxis a,XrHand h){return xrAxis(a,h);};
+    constexpr XrHand L=XrHand::Left, R=XrHand::Right;
+    result.actions.push_back({"Move",ValueType::Axis2D});
+    result.actions.push_back({"Turn",ValueType::Axis1D});
+    result.actions.push_back({"TeleportAim",ValueType::Boolean});
+    MappingContext locomotion{"XR.Locomotion"};
+    locomotion.bind("Move",axis(XrAxis::ThumbstickX,L),{Modifier::deadZone(0.15f)});
+    locomotion.bind("Move",axis(XrAxis::ThumbstickY,L),{Modifier::deadZone(0.15f),Modifier::swapXY()});
+    locomotion.bind("Turn",axis(XrAxis::ThumbstickX,R),{Modifier::deadZone(0.5f)});
+    locomotion.bind("TeleportAim",axis(XrAxis::ThumbstickY,R),{Modifier::deadZone(0.6f)});
+    locomotion.bind("TeleportAim",button(XrButton::Point,R));
+    std::uint64_t id=1;
+    for(auto& mapping:locomotion.mappings) mapping.id=id++;
+    result.contexts.push_back({std::move(locomotion),0,true});
+
+    for(const char* name : {"GrabLeft","GrabRight","UseLeft","UseRight","Menu","PrimaryRight","SecondaryRight","PrimaryLeft","SecondaryLeft"})
+        result.actions.push_back({name,ValueType::Boolean});
+    result.actions.push_back({"UseLeftAmount",ValueType::Axis1D});
+    result.actions.push_back({"UseRightAmount",ValueType::Axis1D});
+    MappingContext interaction{"XR.Interaction"};
+    interaction.bind("GrabLeft",button(XrButton::Grab,L));
+    interaction.bind("GrabRight",button(XrButton::Grab,R));
+    interaction.bind("UseLeft",button(XrButton::Trigger,L),{},{Trigger::pressed()});
+    interaction.bind("UseRight",button(XrButton::Trigger,R),{},{Trigger::pressed()});
+    interaction.bind("UseLeftAmount",axis(XrAxis::Trigger,L),{},{},false);
+    interaction.bind("UseRightAmount",axis(XrAxis::Trigger,R),{},{},false);
+    interaction.bind("Menu",button(XrButton::Menu,L),{},{Trigger::pressed()});
+    interaction.bind("PrimaryRight",button(XrButton::Primary,R),{},{Trigger::pressed()});
+    interaction.bind("SecondaryRight",button(XrButton::Secondary,R),{},{Trigger::pressed()});
+    interaction.bind("PrimaryLeft",button(XrButton::Primary,L),{},{Trigger::pressed()});
+    interaction.bind("SecondaryLeft",button(XrButton::Secondary,L),{},{Trigger::pressed()});
+    id=1;
+    for(auto& mapping:interaction.mappings) mapping.id=id++;
+    result.contexts.push_back({std::move(interaction),0,true});
+
+    // In-world UI: higher priority while a panel is pointed at; non-consuming pinch keeps grab/use readable.
+    result.actions.push_back({"UiSelectLeft",ValueType::Boolean});
+    result.actions.push_back({"UiSelectRight",ValueType::Boolean});
+    MappingContext ui{"XR.UI"};
+    ui.bind("UiSelectLeft",button(XrButton::Pinch,L),{},{},false);
+    ui.bind("UiSelectRight",button(XrButton::Pinch,R),{},{},false);
+    id=1;
+    for(auto& mapping:ui.mappings) mapping.id=id++;
+    result.contexts.push_back({std::move(ui),10,false});
+    return result;
+}
+
 } // namespace aiverse::platform::enhanced_presets
