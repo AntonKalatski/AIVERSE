@@ -143,7 +143,7 @@ public:
             if (!inexact.empty()) {
                 std::string list;
                 for (const std::string& s : inexact) list += (list.empty() ? "" : ", ") + s;
-                fail("deterministic mode accepts only bit-exact operators; quantize the model (quantizeModel) or remove: " + list);
+                fail("deterministic mode accepts only bit-exact operators; quantize the model (tools/neural/train_policy.py --quantize) or remove: " + list);
             }
         }
         consumers_.clear();

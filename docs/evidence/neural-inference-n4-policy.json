@@ -1,0 +1,10 @@
+{
+  "sha": "fb15d79398c5d84f9725293f407aba3ca47b9e91",
+  "argv": [
+    "/tmp/bn/aiverse_neural_policy_test",
+    "tests/neural/fixtures"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/neural-inference-n4-policy.log.txt",
+  "sha256": "511f7a744546b8785d09c531edec3df07dee52689319ea4f10e84e0651a8df73"
+}

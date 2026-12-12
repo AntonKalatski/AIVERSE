@@ -44,7 +44,14 @@
     "engine/neural/NeuralQuant.h",
     "tests/neural/fixtures/quant_policy.onnx",
     "tests/neural/fixtures/quant_policy.ref",
-    "docs/agent-handoffs/neural-inference-n3.md"
+    "docs/agent-handoffs/neural-inference-n3.md",
+    "engine/neural/NeuralPolicy.h",
+    "engine/neural/NeuralPolicy.cpp",
+    "tests/neural/neural_policy_test.cpp",
+    "tools/neural/train_policy.py",
+    "tests/neural/fixtures/seek_policy.onnx",
+    "tests/neural/fixtures/seek_policy_q.onnx",
+    "docs/agent-handoffs/neural-inference-n4.md"
   ],
   "traits": {
     "editable": true,
@@ -177,6 +184,8 @@
     "docs/evidence/neural-inference-n2-gles.json",
     "docs/evidence/neural-inference-n3-cpu.json",
     "docs/evidence/neural-inference-n3-vulkan.json",
-    "docs/evidence/neural-inference-n3-gles.json"
+    "docs/evidence/neural-inference-n3-gles.json",
+    "docs/evidence/neural-inference-n4-cpu.json",
+    "docs/evidence/neural-inference-n4-policy.json"
   ]
 }

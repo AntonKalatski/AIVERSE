@@ -102,7 +102,19 @@ derived once from the float scale ratio (`quantizeMultiplier`), GLSL via `imulEx
 of integers) and refuses float math such as Gemm or Softmax with an error naming the node. Fixture `quant_policy`: CPU
 equals onnxruntime bit for bit; GPU equals CPU bit for bit on lavapipe and llvmpipe, also with split dispatch. Float models
 are quantized offline (onnxruntime static quantization, QOperator format, with a calibration set); the training/export
-script in `tools/neural/` (N4) wraps that step. Next: N4 ECS policies.
+script in `tools/neural/` (N4) wraps that step.
+N4 done on the branch: `engine/neural/NeuralPolicy.h` (CMake `aiverse_neural_policy`). Component `NeuralPolicy`
+(persistent `neural.policy` v1: model path, observation and action as `Real`, `choice`, `period` / `phase`, mode
+Infer / Teacher / Off, dataset fields), `installNeuralPolicy(sim, config)` adds the batched system `neural.policy`
+(entities grouped by model, entity index order, power-of-two batch sessions up to `maxBatch`, CPU by default, GPU
+backend optional) and, with a recorder, `neural.record`. The deterministic mode (default in a deterministic build)
+runs only quantized models. `NeuralDataset` writes SYNDS1 rows (tick, entity, episode, reward, observation, action),
+from live matches or from replays re-simulated with a recorder. `tools/neural/train_policy.py`: behaviour cloning MLP
+(numpy), float ONNX export and a calibrated integer export (QuantizeLinear, 1x1 QLinearConv layers with per-channel
+int8 weights, int32 bias and ReLU fused through the output range, DequantizeLinear). Test `neural_policy_test`: a
+genre-free seek world, teacher 128 targets in 300 ticks, quantized policy 111 (deterministic, two runs and save/load
+in the middle give the same checksum), float policy 119 with `deterministic = false`, float model refused in the
+deterministic mode. Next: N5 consumers.
 
 ### Accuracy against onnxruntime
 
