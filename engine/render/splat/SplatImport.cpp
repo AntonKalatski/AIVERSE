@@ -5,7 +5,10 @@
 #include <charconv>
 #include <cmath>
 #include <cstring>
+#include <locale>
 #include <optional>
+#include <sstream>
+#include <string>
 
 namespace aiverse::render::splat {
 namespace {
@@ -183,8 +186,12 @@ private:
         const char* t = s;
         while (t < e && *t != ' ' && *t != '\t' && *t != '\r' && *t != '\n') ++t;
         if (t == s) return false;
-        const auto r = std::from_chars(s, t, out);
-        if (r.ec != std::errc() || r.ptr != t) return false;
+        // Not std::from_chars: its floating-point overloads need macOS 26 in Apple's libc++. A stream
+        // with the classic locale is locale-independent (strtod would follow a global LC_NUMERIC).
+        std::istringstream in(std::string(s, t));
+        in.imbue(std::locale::classic());
+        in >> out;
+        if (in.fail() || in.peek() != std::char_traits<char>::eof()) return false;
         pos_ += size_t(t - s);
         return true;
     }
