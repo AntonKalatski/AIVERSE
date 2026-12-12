@@ -10,6 +10,7 @@
 // cameras. Light descriptions (KHR_lights_punctual) are preserved for scene consumers. Compressed geometry / textures (Draco, meshopt, KTX2, WebP) are an error when
 // required and skipped otherwise.
 #include "Model.h"
+#include "engine/core/WorkerPool.h"
 #include "../data/Base64.h"
 #include "LightmapUv.h"
 #include "Subsurface.h"
@@ -286,10 +287,7 @@ private:
         std::atomic<size_t> next{0};
         const unsigned workers = std::max(1u, std::min<unsigned>(unsigned(sources.size()), std::min(8u, std::thread::hardware_concurrency())));
         auto run = [&] { for (size_t i; (i = next.fetch_add(1)) < slots.size();) if (slots[i].bytesOk) slots[i].ok = decodeImage(slots[i].bytes, slots[i].img); };
-        std::vector<std::thread> pool;
-        for (unsigned w = 1; w < workers; ++w) pool.emplace_back(run);
-        run();
-        for (auto& t : pool) t.join();
+        runOnThreads(workers, [&](size_t) { run(); });
         for (size_t i = 0; i < sources.size(); ++i) {
             if (slots[i].ok) decoded.emplace(sources[i], std::move(slots[i].img));
             // failures fall through to the sequential path, which reports them exactly as before

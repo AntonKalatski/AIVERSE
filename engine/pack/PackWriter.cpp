@@ -1,4 +1,5 @@
 #include "PackWriter.h"
+#include "engine/core/WorkerPool.h"
 
 #include <algorithm>
 #include <atomic>
@@ -292,10 +293,7 @@ bool PackWriter::build(std::string& out, std::vector<std::string>& chunkData, co
     };
     unsigned nt = opt.threads ? opt.threads : std::max(1u, std::thread::hardware_concurrency());
     nt = unsigned(std::min<size_t>(nt, std::max<size_t>(1, blobs.size())));
-    std::vector<std::thread> pool;
-    for (unsigned i = 1; i < nt; ++i) pool.emplace_back(worker);
-    worker();
-    for (auto& t : pool) t.join();
+    runOnThreads(nt, [&](size_t) { worker(); });
     if (failed) return fail(error, "compression failed");
     auto storedOf = [&](const Blob& b) -> const std::string& { return b.codec == Codec::Zstd ? b.stored : b.raw; };
 
