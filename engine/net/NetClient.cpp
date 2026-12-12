@@ -128,6 +128,7 @@ void NetClient::handle(const Bytes& b) {
         session_.reset();
         sim_ = nullptr;
         early_.clear();
+        pause_.reset();   // a paused match sends its pause right after MatchStart
         haveEarlyRate_ = false;
         resultSent_ = false;
         match_ = std::move(m);
@@ -191,9 +192,30 @@ void NetClient::handle(const Bytes& b) {
         else { earlyRate_ = m; haveEarlyRate_ = true; }   // before the session exists (resume / late spectator)
         break;
     }
+    case Msg::MatchPause: {   // a player's MARKUP paused the match (or it resumed)
+        MatchPauseMsg m;
+        if (!decode(r, m) || !match_) break;
+        const bool was = bool(pause_);
+        if (m.paused) pause_ = m; else pause_.reset();
+        if (session_) session_->setStopTick(m.paused ? m.tick : UINT32_MAX);
+        std::string name = m.byName.empty() ? std::string("@net.player.unnamed") : m.byName;
+        if (m.paused)
+            event(NetEvent::Kind::MatchPaused, NetText(m.orphaned ? "net.markup.paused_orphaned" : "net.markup.paused").str("name", name).num("slot", m.bySlot), 1);
+        else if (was)
+            event(NetEvent::Kind::MatchPaused, NetText("net.markup.resumed").str("name", name).num("slot", m.bySlot), 0);
+        break;
+    }
     case Msg::Pong: break;
     default: break;
     }
+}
+
+void NetClient::requestMarkupPause(bool on) {
+    if (!match_ || !match_->localSlot) return;     // spectators never pause
+    if (!on && !canResumePause()) return;          // only the pausing client (or anyone once it is gone)
+    if (on && pause_ && (!pause_->orphaned || pausedByMe())) return;   // already paused (an orphaned pause can be taken over)
+    MarkupPauseMsg m; m.on = on ? 1 : 0;
+    send(encode(m));
 }
 
 void NetClient::refreshRooms() { Writer w(Msg::ListRooms); w.str(id_.gameId); send(w.buf); }
@@ -251,6 +273,7 @@ void NetClient::attach(Simulation& sim) {
     }
     early_.clear();
     if (haveEarlyRate_) { session_->clockRate(earlyRate_.tick, earlyRate_.rate, conn_ ? conn_->rttMs() : 0, now_); haveEarlyRate_ = false; }
+    if (pause_) session_->setStopTick(pause_->tick);
     pendingMatch_ = false;
 }
 
@@ -291,6 +314,7 @@ void NetClient::resume(uint64_t now, uint32_t reconnectAfterMs) {
 
 void NetClient::leaveMatch() {
     payload_.reset();
+    pause_.reset();
     session_.reset();
     sim_ = nullptr;
     match_.reset();

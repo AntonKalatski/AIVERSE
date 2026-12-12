@@ -178,6 +178,17 @@ bool decode(ByteReader& r, ChecksumMsg& m) { m.tick = r.u32(); m.hash = r.u64();
 Bytes encode(const ClockRateMsg& m, bool fromServer) { Writer w(fromServer ? Msg::ClockRateSet : Msg::ClockRate); w.u32(m.tick); w.u32(m.rate); return w.buf; }
 bool decode(ByteReader& r, ClockRateMsg& m) { m.tick = r.u32(); m.rate = r.u32(); return r.ok() && m.rate >= kClockRateMin && m.rate <= kClockRateMax; }
 
+Bytes encode(const MarkupPauseMsg& m) { Writer w(Msg::MarkupPause); w.u8(m.on ? 1 : 0); return w.buf; }
+bool decode(ByteReader& r, MarkupPauseMsg& m) { m.on = r.u8(); return r.ok() && m.on <= 1; }
+Bytes encode(const MatchPauseMsg& m) {
+    Writer w(Msg::MatchPause); w.u8(m.paused); w.u8(m.bySlot); w.u8(m.orphaned); w.u32(m.tick); w.u32(m.byClient); w.str(m.byName);
+    return w.buf;
+}
+bool decode(ByteReader& r, MatchPauseMsg& m) {
+    m.paused = r.u8(); m.bySlot = r.u8(); m.orphaned = r.u8(); m.tick = r.u32(); m.byClient = r.u32(); m.byName = r.str();
+    return r.ok() && m.paused <= 1 && m.orphaned <= 1 && m.byName.size() <= 64;
+}
+
 Bytes encode(const MatchResultMsg& m) { Writer w(Msg::MatchResult); w.u32(m.tick); w.u32(uint32_t(m.result)); w.u64(m.hash); return w.buf; }
 bool decode(ByteReader& r, MatchResultMsg& m) { m.tick = r.u32(); m.result = int32_t(r.u32()); m.hash = r.u64(); return r.ok(); }
 

@@ -18,11 +18,13 @@ enum class Msg : uint8_t {
     SetReady, StartMatch, Chat, QueueJoin, QueueLeave, InputFrame, Checksum, MatchResult, Ping,
     ResultReport, Away,   // hosted battles (BattleProtocol.h); older servers ignore them
     ClockRate,            // game speed the client's simulation asks for (match modes); older servers ignore it
+    MarkupPause,          // MARKUP on a player's client: pause (1) / resume (0) the match for everyone; older servers ignore it
     // server -> client
     Welcome = 64, Error, RoomList, RoomState, QueueStatus, MatchStart, TickBatch, SlotControl,
     PlayerStatus, Desync, MatchEnd, ChatMsg, Pong,
     MatchPayload,         // hosted battles: start payload before MatchStart (BattleProtocol.h)
     ClockRateSet,         // the match clock now runs at this rate from this tick; older clients ignore it
+    MatchPause,           // the match is paused at a tick by a player's MARKUP (or resumed); older clients ignore it
 };
 
 enum class ErrorCode : uint16_t {
@@ -113,6 +115,16 @@ struct ChecksumMsg { uint32_t tick = 0; uint64_t hash = 0; };
 // (Msg::ClockRateSet): every player asked for this rate, the match clock runs at it from nominal tick `tick`.
 constexpr uint32_t kClockRateOne = 65536, kClockRateMin = 65536 / 4, kClockRateMax = 65536 * 4;
 struct ClockRateMsg { uint32_t tick = 0; uint32_t rate = kClockRateOne; };
+// MARKUP in a network match (LivePatch Stage 47, docs/markup.md "Multiplayer"): a player's client asks the server to
+// pause (MarkupPauseMsg on=1). The server picks the stop tick past every client's reach (its horizon), confirms input
+// up to it, then freezes the match clock; every client stops at exactly that tick and shows who paused. Only that
+// client may resume; when it disconnects or leaves the pause becomes "orphaned" and any remaining player may resume.
+struct MarkupPauseMsg { uint8_t on = 0; };
+struct MatchPauseMsg {
+    uint8_t paused = 0, bySlot = 0, orphaned = 0;
+    uint32_t tick = 0, byClient = 0;
+    std::string byName;
+};
 struct MatchResultMsg { uint32_t tick = 0; int32_t result = 0; uint64_t hash = 0; };
 struct PlayerStatusMsg { uint8_t slot = 0; uint8_t status = 0; }; // 0 connected, 1 disconnected, 2 left
 struct DesyncMsg { uint32_t tick = 0; std::vector<std::pair<uint8_t, uint64_t>> hashes; };
@@ -147,6 +159,8 @@ Bytes encode(const InputFrameMsg&);   bool decode(ByteReader&, InputFrameMsg&);
 Bytes encode(const ChecksumMsg&);     bool decode(ByteReader&, ChecksumMsg&);
 Bytes encode(const ClockRateMsg&, bool fromServer);   bool decode(ByteReader&, ClockRateMsg&);
 Bytes encode(const MatchResultMsg&);  bool decode(ByteReader&, MatchResultMsg&);
+Bytes encode(const MarkupPauseMsg&);  bool decode(ByteReader&, MarkupPauseMsg&);
+Bytes encode(const MatchPauseMsg&);   bool decode(ByteReader&, MatchPauseMsg&);
 Bytes encode(const PlayerStatusMsg&); bool decode(ByteReader&, PlayerStatusMsg&);
 Bytes encode(const DesyncMsg&);       bool decode(ByteReader&, DesyncMsg&);
 Bytes encode(const MatchEndMsg&);     bool decode(ByteReader&, MatchEndMsg&);

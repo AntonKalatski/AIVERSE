@@ -73,6 +73,16 @@ Exempt (control / IO): hashing passes on demand, report comparison and snapshot 
 (`GPU-TWIN: exempt` comments in `Desync.h` and `ReplayKeyframes.h`). The simulation the module drives keeps its
 own twins.
 
+## MARKUP pause
+
+A player's MARKUP pauses the whole match (LivePatch Stage 47, docs/markup.md "Multiplayer"). The client sends
+`Msg::MarkupPause`; the server picks a stop tick past every client's reach (its horizon), confirms input up to it and
+then freezes the match clock (`Match::frozen`). Every `RollbackSession` stops at that tick (`setStopTick`,
+`atStop()`), so every player sees the same state, and every client shows "<name> opened MARKUP". Only the pausing
+client resumes (`Msg::MarkupPause` 0); the server re-bases the clock at the stop tick. If the pausing client drops,
+the pause becomes orphaned and any remaining player may take it over through its own MARKUP and resume. A client
+that reconnects gets the current pause state with the resume delta. Older peers ignore both messages.
+
 ## Limits
 
 - The in-client desync report replays the match from tick 0 synchronously, once, on the desync frame.

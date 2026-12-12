@@ -191,6 +191,9 @@ void GameClient::updateNet(double dt, bool& advanced) {
         case K::Desync:
             if (netMatch_) { notice(text); saveDesyncDiagnosis(uint32_t(e.value)); }
             break;
+        case K::MatchPaused:
+            if (netMatch_) netPauseChanged(e.value != 0, text);
+            break;
         case K::PlayerStatus: case K::Reconnecting: case K::RatingChanged:
             if (netMatch_) notice(text);
             break;
@@ -219,6 +222,42 @@ void GameClient::updateNet(double dt, bool& advanced) {
         for (auto& b : bots_) b.update(*sim_);
     net_->advance(dt);   // instead of sim_->advance(): predicted ticks, rollbacks, confirmed input
     advanced = true;
+}
+
+// ---------------------------------------------------------- MARKUP pause in a network match
+
+bool GameClient::markupNetMatch() const {
+    return netMatch_ && net_ && net_->inMatch() && net_->session() && sim_ && !mapLoading_ && !city_ &&
+        net_->match().localSlot && (screen_ == Screen::Playing || screen_ == Screen::Paused);
+}
+bool GameClient::markupCanControl() const { return hostCanControl() || markupNetMatch(); }
+bool GameClient::markupPaused() const {
+    if (!netMatch_) return hostPaused();
+    if (!markupNetMatch()) return false;
+    const auto& p = net_->matchPause();
+    // An orphaned pause (its client left) is nobody's: MARKUP takes it over before it draws.
+    return p && net_->pauseReached() && (!p->orphaned || net_->pausedByMe());
+}
+bool GameClient::setMarkupPaused(bool paused) {
+    if (!netMatch_) return setHostPaused(paused);
+    if (!markupNetMatch()) return false;
+    markupWantsNetPause_ = paused;
+    if (paused) net_->requestMarkupPause(true);          // or takes over an orphaned pause
+    else if (net_->pausedByMe()) net_->requestMarkupPause(false);
+    return true;
+}
+void GameClient::netPauseChanged(bool paused, const std::string& text) {
+    if (netPauseNotice_ < notices_.size()) notices_[netPauseNotice_].until = time_;   // replace the previous one
+    netPauseNotice_ = SIZE_MAX;
+    if (paused) {
+        notice(text, 1e9, "markup-pause");             // stays on screen until the match resumes
+        netPauseNotice_ = notices_.size() - 1;
+        // MARKUP was closed before the pause arrived: give the match back right away.
+        if (net_->pausedByMe() && !markupWantsNetPause_) net_->requestMarkupPause(false);
+    } else {
+        markupWantsNetPause_ = false;
+        notice(text);
+    }
 }
 
 // game.joinBattle: the game's matchmaker allocated a hosted battle and handed this player a sealed ticket
@@ -390,6 +429,9 @@ void GameClient::leaveNetMatch() {
     bots_.clear();
     selection_.clear();
     netMatch_ = false;
+    markupWantsNetPause_ = false;
+    if (netPauseNotice_ < notices_.size()) notices_[netPauseNotice_].until = time_;
+    netPauseNotice_ = SIZE_MAX;
     spectator_ = prevSpectator_;
     human_ = 1;
     setScreen(net_ ? Screen::Lobby : Screen::Menu);

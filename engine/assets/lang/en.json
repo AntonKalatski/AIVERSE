@@ -327,6 +327,11 @@
     "rating_up": "Rating +{delta}",
     "rating_down": "Rating −{delta}",
     "bot": "Bot {slot}",
+    "markup": {
+      "paused": "{name} opened MARKUP: the game is paused for everyone",
+      "paused_orphaned": "{name} left during MARKUP: any player can resume the game",
+      "resumed": "{name} resumed the game"
+    },
     "player": {
       "back": "{name} is back",
       "dropped": "{name} lost connection",

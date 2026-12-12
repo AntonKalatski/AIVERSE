@@ -85,6 +85,9 @@ public:
         e2e_.on=std::getenv("AIVERSE_MARKUP_E2E")!=nullptr;
 #endif
     }
+    // Network match (docs/markup.md "Multiplayer"): the pause is asynchronous. The host asks the server, every
+    // client runs on to one stop tick, and only then does paused() turn true; MARKUP waits for it before capturing.
+    void setPauseAsync(std::function<bool()> async) {pauseAsync_=std::move(async);}
     // Optional real renderer evidence, delivered on the UI/render owner.
     // Native opaque replay results remain explicitly limited to opaque depth.
     bool acceptPixelOwnership(markup::PixelOwnership map) {
@@ -172,6 +175,7 @@ public:
             }
             return false;
         }
+        if (pauseWaiting_) {pollPauseWait();if(pauseWaiting_||gate_.phase()!=markup::PauseGate::Phase::AwaitFrame)return false;}
         ContextScope scope;
         if (!authority_.controllable() || !authority_.paused()) {
             leave();
@@ -443,10 +447,36 @@ private:
         auto action=gate_.enter(epoch_,true,authority_.paused());
         if (action==markup::PauseGate::Action::Pause) {
             if (!authority_.setPaused(true)) {gate_.pauseRejected(epoch_);return;}
+            if (!authority_.paused()&&pauseAsync_&&pauseAsync_()) {
+                // Every player's match runs on to the server's stop tick; frame() finishes entering.
+                pauseWaitStarted_=std::chrono::steady_clock::now();pauseWaiting_=true;
+                authority_.clearInput();
+                return;
+            }
             if (gate_.pauseConfirmed(epoch_,authority_.paused())!=markup::PauseGate::Action::Capture) {
                 authority_.setPaused(false);gate_.runtimeReplaced();return;
             }
         }
+        finishEnter();
+    }
+    // Waiting for an asynchronous (network) pause: false while the game keeps rendering normally.
+    void pollPauseWait() {
+        if(!pauseWaiting_)return;
+        if(authority_.controllable()&&authority_.paused()) {
+            pauseWaiting_=false;
+            if(gate_.pauseConfirmed(epoch_,true)!=markup::PauseGate::Action::Capture){authority_.setPaused(false);gate_.runtimeReplaced();return;}
+            finishEnter();
+            return;
+        }
+        if(!authority_.controllable()||std::chrono::steady_clock::now()-pauseWaitStarted_>std::chrono::seconds(10)) cancelPauseWait();
+    }
+    void cancelPauseWait() {
+        pauseWaiting_=false;
+        authority_.setPaused(false);
+        if(!gate_.pauseRejected(epoch_))gate_.runtimeReplaced();
+        if(authority_.restoreInput)authority_.restoreInput();
+    }
+    void finishEnter() {
         focused_=true;
         applyDrawing(drawing_.clear());
         authority_.clearInput();
@@ -459,6 +489,7 @@ private:
     }
     void leave() {
         if (!gate_.blocksGameplayInput()) return;
+        if (pauseWaiting_) {cancelPauseWait();return;}   // closed before every player reached the stop tick
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         if(!patchSession_.resumeAllowed()||patchAction_!=PatchAction::None) {
             status_="Resolve the LivePatch preview before resuming.";
@@ -2048,6 +2079,9 @@ private:
     std::array<char,markup::Session::MaxCommentBytes+1> comment_{};
     std::vector<std::array<char,markup::MaxNoteBytes+1>> noteBuf_;
     std::string status_,toastText_;
+    std::function<bool()> pauseAsync_;
+    bool pauseWaiting_=false;
+    std::chrono::steady_clock::time_point pauseWaitStarted_{};
     std::chrono::steady_clock::time_point toastAt_{};
 };
 } // namespace aiverse::client

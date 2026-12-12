@@ -101,9 +101,9 @@ int aiverseMain(int argc, char** argv) {
     static MarkupDebugHost markup;
     static gfx::Device* markupDevice=nullptr;
     markup.bind({
-        [] {return !boot.booting() && g_client->hostCanControl();},
-        [] {return g_client->hostPaused();},
-        [](bool paused) {return g_client->setHostPaused(paused);},
+        [] {return !boot.booting() && g_client->markupCanControl();},
+        [] {return g_client->markupPaused();},
+        [](bool paused) {return g_client->setMarkupPaused(paused);},
         []() -> std::optional<std::uint64_t> {
             if (const auto* sim=g_client->simulation()) return std::uint64_t(sim->tick());
             return {};
@@ -165,12 +165,15 @@ int aiverseMain(int argc, char** argv) {
         }
         ,[] { return g_client->livePatchLogicContext(); }
     });
+    markup.setPauseAsync([] { return g_client && g_client->markupPauseAsync(); });   // network match: pause for everyone
     cb.frame = [](gfx::Device& d,double dt) {
         markupDevice=&d;
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         if(g_client)g_client->setLivePatchBuild(AIVERSE_BRIDGE_BUILD);
 #endif
-        if (!markup.frame(d,dt)) {
+        if (markup.frame(d,dt)) {
+            if (g_client) g_client->markupNetKeepAlive();   // network match: pings and pause messages go on
+        } else {
             if(markup.refreshRequested()) {
                 const bool verified=g_client->renderPausedPresentation(d);
                 markup.afterRefreshFrame(d,verified);

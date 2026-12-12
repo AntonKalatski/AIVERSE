@@ -733,6 +733,92 @@ TEST(net_network_drop_resumes_with_a_delta) {
     if (sa) CHECK(verifyLatestReplay(sa->resultHash()));
 }
 
+// ---------------- MARKUP pause in multiplayer (LivePatch Stage 47) ----------------
+TEST(net_markup_pause_stops_everyone_at_one_tick) {
+    net::MatchPauseMsg pm; pm.paused = 1; pm.bySlot = 2; pm.orphaned = 1; pm.tick = 1234; pm.byClient = 9; pm.byName = "Ann";
+    {
+        net::Bytes bytes = net::encode(pm);
+        ByteReader r(bytes.data(), bytes.size());
+        CHECK(net::Msg(r.u8()) == net::Msg::MatchPause);
+        net::MatchPauseMsg d;
+        CHECK(net::decode(r, d) && d.paused == 1 && d.bySlot == 2 && d.orphaned == 1 && d.tick == 1234 && d.byClient == 9 && d.byName == "Ann");
+        net::MarkupPauseMsg on; on.on = 1;
+        net::Bytes ob = net::encode(on);
+        ByteReader r2(ob.data(), ob.size());
+        net::MarkupPauseMsg od;
+        CHECK(net::Msg(r2.u8()) == net::Msg::MarkupPause && net::decode(r2, od) && od.on == 1);
+    }
+    CHECK(uint8_t(net::Msg::MarkupPause) == 22 && uint8_t(net::Msg::MatchPause) == 79);   // appended: older peers skip them
+
+    net::Server srv(testServerConfig());
+    NetPlayer a{"Painter", kMushrooms}, b{"Watcher", kMushrooms};
+    uint64_t now = 1000, outageEnd = 0;
+    auto cut = std::make_shared<bool>(false);
+    auto open = [&](net::LoopbackOptions link) -> std::unique_ptr<net::Conn> {
+        auto [c, sv] = net::makeLoopbackPair(link);
+        srv.addConnection(std::move(sv));
+        *cut = false;
+        return std::make_unique<CuttableConn>(std::move(c), cut);
+    };
+    connectPlayer(srv, a, {30, 15, 41}, 801);
+    b.net = std::make_unique<net::NetClient>(open({40, 15, 42}), net::ClientIdentity{"Watcher", gameIdOf(kMushrooms), 802});
+    b.net->setReconnect([&]() -> std::unique_ptr<net::Conn> { return now < outageEnd ? nullptr : open({40, 15, 43}); });
+    net::RoomSettings rs; rs.rollbackWindow = 8;
+    CHECK(startRoomMatch(srv, a, b, now, rs));
+    auto step = [&](int ms) { for (int i = 0; i < ms; i += 5, now += 5) { srv.update(now); pump(a, now, .005); pump(b, now, .005); } };
+    auto count = [](NetPlayer& p, const char* key) { return std::count(p.log.begin(), p.log.end(), std::string(key)); };
+    step(3000);
+    CHECK(a.sim && b.sim && a.net->session() && b.net->session());
+    if (!a.sim || !b.sim || !a.net->session() || !b.net->session()) return;
+    const uint32_t before = a.sim->tick();
+
+    // A opens MARKUP: both stop at the same tick, with the same state, and both are told who paused.
+    a.net->requestMarkupPause(true);
+    step(2000);
+    CHECK(a.net->matchPause() && b.net->matchPause());
+    CHECK(a.net->pauseReached() && b.net->pauseReached());
+    const uint32_t stopAt = a.net->matchPause() ? a.net->matchPause()->tick : 0;
+    std::printf("    paused at tick %u (A was at %u when it asked)\n", stopAt, before);
+    CHECK(stopAt > before && a.sim->tick() == stopAt && b.sim->tick() == stopAt);
+    CHECK(a.sim->checksum() == b.sim->checksum());
+    CHECK(count(a, "net.markup.paused") == 1 && count(b, "net.markup.paused") == 1);
+    CHECK(a.net->pausedByMe() && a.net->canResumePause() && !b.net->pausedByMe() && !b.net->canResumePause());
+    CHECK(b.net->matchPause() && b.net->matchPause()->byName == "Painter");
+    step(3000);                                          // the match stays where it is
+    CHECK(a.sim->tick() == stopAt && b.sim->tick() == stopAt);
+    b.net->requestMarkupPause(false);                    // B may not lift A's pause
+    step(1000);
+    CHECK(a.sim->tick() == stopAt && b.sim->tick() == stopAt && b.net->matchPause());
+
+    // A resumes: everyone runs again.
+    a.net->requestMarkupPause(false);
+    step(2000);
+    CHECK(!a.net->matchPause() && !b.net->matchPause());
+    CHECK(a.sim->tick() > stopAt + 20 && b.sim->tick() > stopAt + 20);
+    CHECK(count(a, "net.markup.resumed") == 1 && count(b, "net.markup.resumed") == 1);
+
+    // B pauses, then its link dies: the pause is orphaned and A may lift it; B comes back running.
+    b.net->requestMarkupPause(true);
+    step(1500);
+    CHECK(a.net->pauseReached() && b.net->pauseReached() && !a.net->canResumePause());
+    const uint32_t stop2 = a.sim->tick();
+    *cut = true; outageEnd = now + 2000;
+    step(1500);
+    CHECK(count(a, "net.markup.paused_orphaned") == 1 && a.net->canResumePause());
+    a.net->requestMarkupPause(true);                     // A's MARKUP takes the orphaned pause over
+    step(500);
+    CHECK(a.net->pausedByMe() && a.net->matchPause() && !a.net->matchPause()->orphaned && a.sim->tick() == stop2);
+    a.net->requestMarkupPause(false);
+    step(4000);
+    CHECK(!a.net->matchPause() && !b.net->matchPause());
+    CHECK(a.sim->tick() > stop2 + 20 && b.sim->tick() > stop2 + 20);
+    runUntilEnd(srv, {&a, &b}, now, 400000);
+    CHECK(a.ended && b.ended && a.endResult == b.endResult && !a.desync && !b.desync);
+    auto* sa = a.net->session(); auto* sb = b.net->session();
+    CHECK(sa && sb && sa->resultHash() == sb->resultHash());
+    if (sa) CHECK(verifyLatestReplay(sa->resultHash()));
+}
+
 // ---------------- localization of network texts ----------------
 TEST(net_texts_are_localization_keys) {
     auto readTable = [](const std::string& lang) {
@@ -760,6 +846,7 @@ TEST(net_texts_are_localization_keys) {
     CHECK(net::translate(ru, net::NetText("net.player.dropped").str("name", "@net.player.unnamed").num("slot", 2)) == "Игрок 2 потерял соединение");
     CHECK(net::translate(en, net::NetText("net.player.left").str("name", "@@root").num("slot", 1)) == "@root left the game");
     CHECK(net::translate(ru, net::NetText("net.rating_down").num("delta", 18)) == "Рейтинг −18");
+    CHECK(net::translate(ru, net::NetText("net.markup.paused").str("name", "Ann").num("slot", 1)) == "Ann открыл MARKUP: игра на паузе у всех");
     CHECK(net::displayName(ru, "@net.bot", 2) == "Бот 2");
     CHECK(net::displayName(en, "", 3) == "Player 3");
     CHECK(net::displayName(ru, "@net.queue.2v2", 0) == "2 на 2");     // titles from server.json

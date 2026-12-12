@@ -39,7 +39,8 @@ struct ClientIdentity {
 // NetLocalize.h); it is empty when the event needs no message.
 struct NetEvent {
     enum class Kind { Connected, Disconnected, Reconnecting, Error, Chat, RoomChanged, QueueChanged, MatchStarted, PlayerStatus, Desync,
-                      MatchEnded, RatingChanged, ControlChanged };
+                      MatchEnded, RatingChanged, ControlChanged,
+                      MatchPaused };   // value: 1 paused, 0 resumed (matchPause() has who and at which tick)
     Kind kind;
     NetText text;
     int32_t value = 0;   // error code, result (MatchEnded), player slot, rating delta ...
@@ -99,6 +100,14 @@ public:
     int advance(double seconds);
     void leaveMatch();                               // also detaches
     RollbackSession* session() { return session_.get(); }
+    // ---- MARKUP pause (docs/markup.md "Multiplayer"): a player pauses the match for everyone; every client stops
+    // at the same tick. Only the pausing client may resume, or any player once it has left (orphaned()).
+    void requestMarkupPause(bool on);
+    const std::optional<MatchPauseMsg>& matchPause() const { return pause_; }
+    bool pausedByMe() const { return pause_ && pause_->byClient == clientId_; }
+    bool canResumePause() const { return pause_ && (pausedByMe() || (pause_->orphaned && match_ && match_->localSlot)); }
+    // Every client is at the stop tick: the shown frame is the same for all players.
+    bool pauseReached() const { return pause_ && session_ && session_->atStop(); }
     // SimConfig matching the match (seed, tick rate, input delay).
     SimConfig simConfig() const;
 
@@ -147,6 +156,7 @@ private:
     bool resultSent_ = false;
     uint64_t now_ = 0, lastPing_ = 0;
     std::optional<MatchPayloadMsg> payload_;
+    std::optional<MatchPauseMsg> pause_;            // the match is paused (Msg::MatchPause)
     std::function<Bytes()> reporter_;
     uint64_t suspendedAt_ = 0;
 };

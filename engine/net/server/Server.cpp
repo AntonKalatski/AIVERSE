@@ -275,6 +275,11 @@ void Server::Impl::handle(Client& c, const Bytes& msg) {
         if (Member* m = member(*room, c.id); m && m->slot) m->clockRate = cr.rate;
         break;
     }
+    case Msg::MarkupPause: {   // a player's MARKUP pauses / resumes the match for everyone (Stage 47)
+        MarkupPauseMsg mp;
+        if (room && room->match && decode(r, mp)) onMarkupPause(c, *room, mp.on != 0);
+        break;
+    }
     case Msg::Away: {   // the app went to the background: stop waiting for its input (frames resume it)
         const bool away = r.u8() != 0;
         if (Member* m = room && room->match ? member(*room, c.id) : nullptr; m && m->slot && away) m->synced = false;

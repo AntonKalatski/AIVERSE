@@ -86,6 +86,12 @@ void Server::Impl::sendMatchStart(Room& r, Member& m, bool resumed) {
         ClockRateMsg cr; cr.tick = r.match->nominal(now, r.settings.tickRate); cr.rate = r.match->clockRate;
         send(*c, encode(cr, true));
     }
+    if (r.match->paused) {   // joining a paused match: stop at the same tick
+        MatchPauseMsg p;
+        p.paused = 1; p.tick = r.match->pauseAt; p.byClient = r.match->pausedBy; p.bySlot = r.match->pausedSlot;
+        p.byName = r.match->pausedName; p.orphaned = r.match->pauserGone ? 1 : 0;
+        send(*c, encode(p));
+    }
     m.sent = 0;
 }
 
@@ -144,6 +150,10 @@ void Server::Impl::matchUpdate(Room& r) {
                 if (Client* c = client(m.clientId); c && c->conn && !m.left && c->roomId == r.id) send(*c, out);
         }
     }
+    // MARKUP pause: the clock runs on to the stop tick, then stays there until the pausing client resumes.
+    if (M.paused && !M.frozen && M.nominal(now, s.tickRate) >= M.pauseAt) {
+        M.clockTick = M.pauseAt; M.clockMs = now; M.frozen = true;
+    }
     const uint32_t nominal = M.nominal(now, s.tickRate);
     const uint32_t horizon = nominal + s.inputDelay + s.rollbackWindow + 2; // nobody can legitimately be further ahead
 
@@ -151,7 +161,7 @@ void Server::Impl::matchUpdate(Room& r) {
     // A reference simulation is real CPU work. Bound its catch-up burst per
     // relay update without changing confirmed tick order or deadlines.
     std::uint32_t systemSteps=0;
-    while (M.confirmedNext <= horizon) {
+    while (M.confirmedNext <= horizon && (!M.paused || M.confirmedNext < M.pauseAt)) {
         if(M.systemInput&&systemSteps++>=8)break;
         const uint32_t T = M.confirmedNext;
         bool all = true;
@@ -294,11 +304,17 @@ void Server::Impl::memberResumed(Room& r, Client& c, uint64_t resumeSeed, uint32
     if (m->slot && !m->connected)
         r.match->carry.push_back(seatControllerCommand(m->slot, SeatController::Human));
     m->connected = true; m->synced = false;
+    if (r.match->paused && r.match->pausedBy == c.id && r.match->pauserGone) r.match->pauserGone = false;
     if (resumeSeed == r.match->seed && resumeTick <= r.match->confirmedNext && !r.match->concluding) {
         // The client still runs this match: continue from its last confirmed tick. Frames it already
         // sent stay; the ones lost with the old connection come again (duplicates are dropped).
         m->sent = resumeTick;
         log("room #%u: slot %u resumed at tick %u (server at %u)", r.id, m->slot, resumeTick, r.match->confirmedNext);
+        // The MARKUP pause may have started or ended while the link was down: send where it stands now.
+        MatchPauseMsg p;
+        p.paused = r.match->paused ? 1 : 0; p.tick = r.match->pauseAt; p.byClient = r.match->pausedBy; p.bySlot = r.match->pausedSlot;
+        p.byName = r.match->pausedName; p.orphaned = r.match->pauserGone ? 1 : 0;
+        send(c, encode(p));
     } else {
         // Restarted game: everything from the start, the client re-simulates.
         m->frames.clear();
@@ -310,9 +326,58 @@ void Server::Impl::memberResumed(Room& r, Client& c, uint64_t resumeSeed, uint32
     broadcastRoom(r);
 }
 
+void Server::Impl::broadcastPause(Room& r) {
+    const Match& M = *r.match;
+    MatchPauseMsg p;
+    p.paused = M.paused ? 1 : 0; p.tick = M.pauseAt; p.byClient = M.pausedBy; p.bySlot = M.pausedSlot;
+    p.byName = M.pausedName; p.orphaned = M.pauserGone ? 1 : 0;
+    const Bytes out = encode(p);
+    for (auto& m : r.match->members)
+        if (Client* c = client(m.clientId); c && c->conn && !m.left && c->roomId == r.id) send(*c, out);
+}
+
+void Server::Impl::onMarkupPause(Client& c, Room& r, bool on) {
+    Match& M = *r.match;
+    Member* m = member(r, c.id);
+    if (!m || !m->slot || m->left || M.concluding) return;   // players only; spectators never pause
+    const RoomSettings& s = r.settings;
+    if (on) {
+        if (M.paused && !M.pauserGone) return;   // one pause at a time: the first MARKUP owns it
+        if (M.paused) {   // orphaned: this player's MARKUP takes the pause over, the match stays where it is
+            M.pauserGone = false; M.pausedBy = c.id; M.pausedSlot = m->slot; M.pausedName.clear();
+            for (auto& p : M.players) if (p.slot == m->slot) M.pausedName = p.name.substr(0, 64);
+            log("room #%u: slot %u took over the MARKUP pause at tick %u", r.id, m->slot, M.pauseAt);
+            broadcastPause(r);
+            return;
+        }
+        // Past every client's reach: nobody has simulated (or predicted) beyond this tick yet.
+        const uint32_t horizon = M.nominal(now, s.tickRate) + s.inputDelay + s.rollbackWindow + 2;
+        M.paused = true; M.frozen = false; M.pauserGone = false;
+        M.pauseAt = std::max(horizon, M.confirmedNext);
+        M.pausedBy = c.id; M.pausedSlot = m->slot;
+        M.pausedName.clear();
+        for (auto& p : M.players) if (p.slot == m->slot) M.pausedName = p.name.substr(0, 64);
+        log("room #%u: slot %u paused the match for MARKUP at tick %u", r.id, m->slot, M.pauseAt);
+    } else {
+        if (!M.paused) return;
+        // Only the client that paused; any player once it is gone.
+        if (c.id != M.pausedBy && !M.pauserGone) return;
+        const uint32_t at = M.frozen ? M.clockTick : M.nominal(now, s.tickRate);
+        M.clockTick = at; M.clockMs = now; M.frozen = false; M.paused = false;
+        M.pausedBy = c.id; M.pausedSlot = m->slot; M.pausedName.clear();   // the resume message names who resumed
+        for (auto& p : M.players) if (p.slot == m->slot) M.pausedName = p.name.substr(0, 64);
+        log("room #%u: slot %u resumed the match at tick %u", r.id, m->slot, at);
+    }
+    broadcastPause(r);
+}
+
 void Server::Impl::memberDropped(Room& r, uint32_t clientId, bool left) {
     Member* m = member(r, clientId);
     if (!m || m->left) return;
+    if (r.match->paused && r.match->pausedBy == clientId && !r.match->pauserGone) {
+        r.match->pauserGone = true;   // any remaining player may resume now
+        broadcastPause(r);
+    }
     if (m->slot && m->connected)
         r.match->carry.push_back(seatControllerCommand(m->slot, SeatController::Empty));
     if (left) m->left = true; else m->connected = false;

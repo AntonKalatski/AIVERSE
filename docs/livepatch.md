@@ -463,6 +463,10 @@ Owner rule (docs/markup.md "4.1.0 scope"): new types, meshes and components are 
 
 Tests: `tests/livepatch/types_patch.cpp` (`livepatch_types`): payload refusals (empty, bad id, non-object, id mismatch, unknown key, spawn shape, owner range, size), append order and existing/unknown ids, the mushrooms template saved at tick 200 loads into rules with an appended type at the same tick and state hash, padded per-type arrays, the new type spawns as a live edit and runs 300 ticks. E2E (Linux, Vulkan, MARKUP + bridge + MCP agent): `types` with `beacon` (tower model, gold) and `runner` (soldier shape, crimson, speed 5) and five spawns; the match reopened at the paused tick, preview verified, accepted, the new objects visible and the match continued after Resume; a second run rolled back and the original frame came back. Not run: Mac, phones, web, network matches (refused: local match only).
 
+## Stage 47 — MARKUP pause in a network match
+
+Owner rule (docs/markup.md "4.1.0 scope"): when any client enters MARKUP, every client pauses and is told who paused; only that client resumes. Protocol `Msg::MarkupPause` (client) and `Msg::MatchPause` (server), appended so older peers ignore them; the server picks the stop tick at its horizon, confirms input up to it and freezes the match clock; `RollbackSession::setStopTick` holds every simulation at that tick. An orphaned pause (the pauser dropped) can be taken over by another player's MARKUP. `MarkupDebugHost` waits for the asynchronous pause before capturing, and the client keeps its network session alive while MARKUP holds the frame. LivePatch edits stay refused in a network match (command sink): marking up and sending to the agent work. Details and evidence: docs/markup.md "Multiplayer", docs/lockstep.md "MARKUP pause".
+
 ## Stage 36b — MARKUP read model: field values, local patches, carry-over and Logic state
 
 Requested by MARKUP (its Stage 4A). All of it is generic:

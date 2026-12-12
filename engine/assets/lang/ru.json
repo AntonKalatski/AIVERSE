@@ -327,6 +327,11 @@
     "rating_up": "Рейтинг +{delta}",
     "rating_down": "Рейтинг −{delta}",
     "bot": "Бот {slot}",
+    "markup": {
+      "paused": "{name} открыл MARKUP: игра на паузе у всех",
+      "paused_orphaned": "{name} вышел из MARKUP-паузы: продолжить игру может любой игрок",
+      "resumed": "{name} продолжил игру"
+    },
     "player": {
       "back": "{name} вернулся в игру",
       "dropped": "{name} потерял соединение",
