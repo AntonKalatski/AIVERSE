@@ -1,0 +1,11 @@
+{
+  "sha": "91bdf461668ca2dadf22f9f74106107045ef28a5",
+  "argv": [
+    "sh",
+    "-c",
+    "cd apps/studio-web && npx tsc --noEmit && npm run --silent test:dock"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/device-telemetry-studio-web.log.txt",
+  "sha256": "13e91a57869c6c6740fc7bd5e49534dd54b07e3298162ad679214a4d3989738e"
+}

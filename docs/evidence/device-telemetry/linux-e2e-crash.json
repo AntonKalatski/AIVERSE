@@ -1,0 +1,41 @@
+{
+    "signature": "10cc3e3ec7fca1cc",
+    "type": "signal",
+    "name": "SIGSEGV",
+    "message": "",
+    "count": 2,
+    "sessions": 2,
+    "frames": [
+        "AiverseGame+0x743cf8",
+        "AiverseGame+0x76b8ff",
+        "AiverseGame+0xb414d0",
+        "AiverseGame+0xa75355",
+        "AiverseGame+0x3b4276",
+        "AiverseGame+0xd927fd",
+        "AiverseGame+0x935de3",
+        "AiverseGame+0x1f71fd",
+        "libc.so.6+0x2a1ca",
+        "libc.so.6+0x2a28b __libc_start_main",
+        "AiverseGame+0x1f44d5"
+    ],
+    "versions": [
+        "1.0"
+    ],
+    "builds": [
+        "loose"
+    ],
+    "os": [
+        "6.18.44-fc-v1607"
+    ],
+    "devices": [
+        {
+            "device": "linux unknown",
+            "count": 2
+        }
+    ],
+    "uptimeSec": [
+        0.1,
+        0.9
+    ],
+    "lastSeen": 1797115439
+}

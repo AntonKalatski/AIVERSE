@@ -1,0 +1,18 @@
+[telemetry-server] "POST /v1/report HTTP/1.1" 204 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 204 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 204 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 204 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 204 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 204 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 204 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 401 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 400 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 400 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 400 -
+[telemetry-server] "POST /v1/report HTTP/1.1" 400 -
+[telemetry-server] "GET /v1/summary?game=org.test HTTP/1.1" 200 -
+[telemetry-server] "GET /v1/summary HTTP/1.1" 401 -
+[telemetry-server] "GET /v1/crash/380c46fe185a03ca HTTP/1.1" 200 -
+[telemetry-server] "GET /v1/crash/zz HTTP/1.1" 400 -
+[telemetry-server] "GET /v1/health HTTP/1.1" 200 -
+telemetry server: OK

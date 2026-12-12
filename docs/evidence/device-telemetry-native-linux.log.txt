@@ -1,0 +1,9 @@
+[telemetry] endpoint refused (use https://, http:// only for localhost)
+[telemetry] server rejected a report (HTTP 400); dropped
+[telemetry] server rejected a report (HTTP 400); dropped
+terminate called after throwing an instance of 'std::runtime_error'
+  what():  level data missing
+vitals: rss 4.19531 MiB, available 15510.2 MiB, cores 4, ram 16087 MiB, thermal 0
+captured crash, 6 frames, top: aiverse_device_telemetry_test+0xacd0
+device telemetry: OK
+studio telemetry: OK

@@ -157,6 +157,7 @@ void GameClient::initStep(gfx::Device& dev, int step) {
             gpuDeviceLease_=ownedGpuLifetime_->lease();
         }
         dev_ = &dev;
+        telemetry_.prepare();   // consent storage before UI Lua can ask for it
         { // settings (language, online name) are saved here; platforms do not create it
             std::error_code ec;
             std::filesystem::create_directories(platform::userDataDir(), ec);
@@ -613,6 +614,7 @@ void GameClient::tickRuntimeTextureMaterial(gfx::Device& dev){
 }
 
 void GameClient::shutdown() {
+    telemetry_.flush();
     if(view_->modelMutationBlocked())
         throw std::logic_error("GameClient shutdown: live Model read or graph transaction");
     if (campaignCamera_) {
@@ -1187,7 +1189,7 @@ void GameClient::computeFrame(gfx::Device& dev, double cpuFrameMs) {
             std::printf("[compute] runtime CPU/GPU selection: compute device %s\n", device ? device->info().name.c_str() : "none (CPU only)");
         core->setCompute(computeRuntime_->context(), device);
     }
-    computeRuntime_->frame(cpuFrameMs, dev.gpuFrameMs());
+    computeRuntime_->frame(cpuFrameMs, dev.gpuFrameMs(), telemetry_.thermalThrottled());
 }
 
 void GameClient::frame(gfx::Device& dev, double dt) {
@@ -1198,6 +1200,7 @@ void GameClient::frame(gfx::Device& dev, double dt) {
             try { c.computeFrame(d, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()); } catch (...) {}
         }
     } computeFrameGuard{*this, dev};
+    try { telemetry_.frame(dev, dt); } catch (...) {}   // diagnostics never stop a frame
     // Retry an exceptional previous-view CPU detachment before live reload
     // or a new primary submission. Empty ticket list is a no-op.
     const bool residentReplayReady=view_->finishSunVsmCheckedResidentReplay(*r3d_);

@@ -2,6 +2,7 @@
 
 #include "Analytics.h"
 #include "Privacy.h"
+#include "Telemetry.h"
 #include "engine/platform/PluginJson.h"
 
 extern "C" {
@@ -169,6 +170,16 @@ int pConsent(lua_State* L) {
     return 1;
 }
 
+// telemetry.* (docs/device-telemetry.md): the game's own consent dialog asks once and stores the answer
+int tAvailable(lua_State* L) { lua_pushboolean(L, telemetry::available()); return 1; }
+int tOptedIn(lua_State* L) { lua_pushboolean(L, telemetry::optedIn()); return 1; }
+int tAsked(lua_State* L) { lua_pushboolean(L, telemetry::asked()); return 1; }
+int tOptIn(lua_State* L) {
+    if (!lua_isnoneornil(L, 1)) telemetry::setOptIn(lua_toboolean(L, 1) != 0);
+    lua_pushboolean(L, telemetry::optedIn());
+    return 1;
+}
+
 int ctxGc(lua_State* L) { static_cast<Ctx*>(lua_touserdata(L, 1))->~Ctx(); return 0; }
 
 void registerTable(lua_State* L, int ctxIndex, const char* global, std::initializer_list<luaL_Reg> fns) {
@@ -196,6 +207,7 @@ void openServicesLua(lua_State* L, std::shared_ptr<bool> alive) {
                                       {"user", aUser}, {"property", aProperty}, {"flush", aFlush}, {"deferredLink", aDeferredLink}});
     registerTable(L, c, "privacy", {{"provider", pProvider}, {"tracking", pTracking}, {"trackingAllowed", pTrackingAllowed},
                                     {"requestTracking", pRequest}, {"refreshTracking", pRefresh}, {"consent", pConsent}});
+    registerTable(L, c, "telemetry", {{"available", tAvailable}, {"optedIn", tOptedIn}, {"asked", tAsked}, {"optIn", tOptIn}});
     lua_pop(L, 1);
 }
 

@@ -226,6 +226,7 @@ void GameClient::event(const Event& incoming) {
     if (encounterPointer && e.type == EventType::MouseWheel) return;
     bool uiWants = !encounterPointer && ui_.handleEvent(e);
     if (e.type == EventType::FocusLost) {
+        telemetry_.flush();   // the OS may kill a backgrounded app: send / store what was measured
         std::fill_n(keys_,int(platform::Key::Count),false);
         mouseX_ = mouseY_ = -1;
         edgePointer_.reset();

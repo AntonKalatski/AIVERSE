@@ -6537,6 +6537,16 @@
           "titleEn": "Cloud builds from Studio without your own Mac or SDKs",
           "text": "Кнопка «Собрать в облаке» в Studio собирает игру под iOS, Android, Windows, macOS, Linux и веб на GitHub Actions в репозитории самого разработчика или на его раннере, показывает прогресс по платформам и скачивает готовые .ipa, .apk, .aab, .exe, .app и веб-билд. Движок даёт общий workflow, заготовку для репозитория игры и мастер секретов подписи; своих серверов у AIVERSE нет, минуты идут из аккаунта разработчика.",
           "textEn": "A Build in the cloud button in Studio builds the game for iOS, Android, Windows, macOS, Linux and web on GitHub Actions in the developer's own repository or on their own runner, shows progress per platform and downloads the finished .ipa, .apk, .aab, .exe, .app and web build. The engine ships a shared workflow, a starter file for the game repository and a signing secrets wizard; AIVERSE runs no servers, the minutes come from the developer's account."
+        },
+        {
+          "id": "device-telemetry",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Телеметрия с устройств игроков",
+          "titleEn": "Telemetry from players' devices",
+          "text": "С согласия игрока игра собирает темп кадров p50/p95, память, падения со стеками, нагрев и троттлинг на реальных телефонах и компьютерах. Без личных данных и путей файловой системы. Эталонный сервер сбора, панель «Телеметрия устройств» в Studio и MCP-операция, чтобы агент видел самые частые падения и устройства, где игра тормозит.",
+          "textEn": "With the player's consent the game collects frame pacing p50/p95, memory, crashes with stacks, heat and throttling on real phones and computers. No personal data and no file system paths. A reference collection server, a Device Telemetry window in Studio and an MCP operation so an agent sees the most frequent crashes and the devices where the game is slow."
         }
       ]
     },

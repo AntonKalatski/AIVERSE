@@ -18,6 +18,7 @@
     "time-travel-debugger": {"requires": ["lockstep-module"], "roadmap": {"system": "network", "id": "time-travel-debugger"}, "api_paths": ["engine/net/lockstep/TimeTravel.h"]},
     "numeric-mode": {"requires": [], "roadmap": {"system": "ecs", "id": "fixed-point-optional"}, "api_paths": ["engine/core/Fixed.h", "engine/core/NumericMode.h", "engine/core/FixedMath.h"]},
     "compute-gpu-twins": {"requires": [], "roadmap": {"system": "ecs", "id": "compute-gpu-twins"}, "api_paths": []},
+    "device-telemetry": {"requires": [], "roadmap": {"system": "build", "id": "device-telemetry"}, "api_paths": ["engine/services/Telemetry.h", "engine/platform/DeviceVitals.h", "engine/platform/CrashCapture.h"]},
     "game-localization": {"requires": [], "roadmap": {"system": "ui", "id": "game-localization"}, "api_paths": ["engine/i18n/Translation.h", "engine/i18n/ProjectLocalization.h", "engine/i18n/TextDirection.h", "engine/i18n/FontSet.h", "engine/ui/UiLanguage.h"]},
     "compute-profiler": {"requires": ["compute-gpu-twins"], "roadmap": {"system": "ecs", "id": "compute-profiler"}, "api_paths": ["engine/compute/ComputeTwinCatalog.h"]},
     "pack-bcrypt-link": {"requires": [], "roadmap": {"system": "build", "id": "pack-bcrypt-link"}, "api_paths": []},

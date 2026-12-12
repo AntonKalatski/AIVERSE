@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-12-device-telemetry",
+  "date": "2026-12-12",
+  "system": "build",
+  "title": "Телеметрия с устройств игроков",
+  "summary": "С согласия игрока игра отправляет темп кадров p50/p95, память, нагрев, троттлинг и падения со стеками; эталонный сервер собирает отчёты, а окно Device Telemetry в Studio и MCP-операция показывают самые частые падения и устройства, где игра тормозит.",
+  "body": [
+    "Телеметрия выключена, пока игрок явно не согласится: согласие хранится отдельно для каждой игры, игра спрашивает его через Lua (telemetry.optIn). Отчёт содержит только модель устройства, ОС, версию игры, гистограмму времени кадра без выделений памяти, пик памяти и тепловое состояние. Пути файловой системы вырезаются на устройстве, а сервер отклоняет любой отчёт, где путь всё же остался. IP-адреса не хранятся.",
+    "Падения ловятся обработчиками сигналов и необработанных исключений: стек записывается как модуль+смещение, без абсолютных путей, и уходит на сервер при следующем запуске. Одинаковые падения группируются по сигнатуре, а утилита symbolize.py превращает смещения в имена функций по своей сборке. Троттлинг определяется по тепловому состоянию ОС и по росту времени кадра; этот же сигнал теперь получает автоматический выбор CPU/GPU.",
+    "Эталонный сервер tools/telemetry/telemetry_server.py написан на стандартной библиотеке Python с SQLite: ключ приёма, токен чтения, срок хранения. В Studio окно Device Telemetry (группа Runtime) показывает устройства, группы падений со стеком и версии с фильтрами по версии, платформе и периоду. То же доступно агенту через MCP studio_device_telemetry и skill aiverse-device-telemetry."
+  ],
+  "status": "done",
+  "verified": "Linux x64 (lavapipe): настоящий клиент на Vulkan отправлял интервалы и падения на эталонный сервер, сводка показала сессии, устройство, p50/p95 и сгруппированные падения; тесты сессии, гистограммы, очистки путей, сигнатур, захвата падений, сервера и Studio-модуля; веб-Studio: tsc и 80 тестов дока.",
+  "limits": "Кадры окна сняты в веб-оболочке Studio на настоящих данных сервера, не в нативной Studio. Mac, Windows, Android, iOS и веб ещё не проверены на устройствах. Сервер эталонный: для большой нагрузки его нужно заменить своим.",
+  "branch": "claude/project-thread-td59n9",
+  "commit": "5ead1906",
+  "media": [
+    {"src": "docs/evidence/device-telemetry/studio-devices.png", "caption": "Устройства: темп кадров, память, троттлинг", "captionEn": "Devices: frame pacing, memory, throttling"},
+    {"src": "docs/evidence/device-telemetry/studio-crashes.png", "caption": "Падения, сгруппированные по сигнатуре, со стеком", "captionEn": "Crashes grouped by signature, with a stack"}
+  ],
+  "links": [{"title": "Телеметрия устройств", "href": "docs/device-telemetry.md"}],
+  "author": "core",
+  "titleEn": "Telemetry from players' devices",
+  "summaryEn": "With the player's consent the game sends frame pacing p50/p95, memory, heat, throttling and crashes with stacks; a reference server collects the reports, and the Device Telemetry window in Studio and an MCP operation show the most frequent crashes and the devices where the game is slow.",
+  "bodyEn": [
+    "Telemetry stays off until the player explicitly agrees: consent is stored per game, and the game asks for it through Lua (telemetry.optIn). A report holds only the device model, OS, game version, an allocation-free frame time histogram, peak memory and thermal state. File system paths are stripped on the device, and the server rejects any report where a path is still present. IP addresses are not stored.",
+    "Crashes are caught by signal and unhandled exception handlers: the stack is written as module+offset without absolute paths and is sent on the next launch. Identical crashes are grouped by signature, and symbolize.py turns offsets into function names using your own build. Throttling is detected from the OS thermal state and from rising frame time; the automatic CPU/GPU selection now gets the same signal.",
+    "The reference server tools/telemetry/telemetry_server.py uses only the Python standard library and SQLite: an ingest key, a read token, a retention period. In Studio the Device Telemetry window (Runtime group) shows devices, crash groups with stacks and versions, filtered by version, platform and period. Agents get the same through the studio_device_telemetry MCP tool and the aiverse-device-telemetry skill."
+  ],
+  "verifiedEn": "Linux x64 (lavapipe): a real Vulkan client sent intervals and crashes to the reference server, and the summary showed sessions, the device, p50/p95 and grouped crashes; tests for the session, histogram, path scrubbing, signatures, crash capture, the server and the Studio module; web Studio: tsc and 80 dock tests.",
+  "limitsEn": "Window frames come from the web Studio shell fed with real server data, not from native Studio. Mac, Windows, Android, iOS and web are not checked on devices yet. The server is a reference: replace it with your own for heavy load."
+}

@@ -6,7 +6,8 @@
 # Shared terrain preview headers expose Caverns collision value types.
 include_directories("${PROJECT_SOURCE_DIR}/third_party/box3d/include")
 set(AIVERSE_STUDIO_SOURCES StudioHost.cpp StudioScene.cpp StudioGameSurface.cpp StudioFacialGpuPreview.cpp
-    StudioSession.cpp StudioHumanCreator.cpp StudioAssetCatalog.cpp StudioAssetTransfers.cpp StudioPreviewRenderer.cpp)
+    StudioSession.cpp StudioHumanCreator.cpp StudioAssetCatalog.cpp StudioAssetTransfers.cpp StudioPreviewRenderer.cpp
+    StudioTelemetry.cpp)   # Device Telemetry window: collection server reader
 # GCC's Release optimizer can exceed the memory available for a single
 # translation unit in the project Studio build. Keep these large dispatch
 # and preview files buildable on an 8 GiB Linux host.

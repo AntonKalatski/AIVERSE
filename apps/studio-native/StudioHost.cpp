@@ -5257,6 +5257,17 @@ Json StudioHost::localPlayOperation(const std::string& method, const Json& param
         Json out=Json::object();out.set("available",Json::fromBool(false));
         out.set("epoch",Json::string("0"));out.set("reason",Json::string("No local match is running"));return out;
     }
+    if (method == "studio.deviceTelemetry") {   // Device Telemetry window / studio_device_telemetry (docs/device-telemetry.md)
+        const auto& project=session_->workspace().project.dir;
+        if(project.empty()||params.getStr("expectedProject")!=project)
+            throw std::runtime_error("Device Telemetry project changed");
+        std::string gameJson;
+        {
+            std::ifstream in(std::filesystem::path(project)/"game.json",std::ios::binary);
+            if(in)gameJson.assign(std::istreambuf_iterator<char>(in),std::istreambuf_iterator<char>());
+        }
+        return deviceTelemetry_.handle(params,gameJson);
+    }
     if (method == "studio.computeProfile") {
         const auto& project=session_->workspace().project.dir;
         if(project.empty()||params.getStr("expectedProject")!=project)
@@ -6333,7 +6344,7 @@ bool StudioHost::handleHostMethod(const Json& req,StudioPreviewWebOwners::View s
         return viewportInput(params);
     });
     if (method == "studio.gameSelectEntity" || method == "studio.gameEntities" || method == "studio.gameInspect" || method == "studio.gameRegions" ||
-        method == "studio.gameProfile" || method == "studio.computeProfile" || method == "studio.gameEdit" || method == "studio.gameAiDataset" ||
+        method == "studio.gameProfile" || method == "studio.computeProfile" || method == "studio.deviceTelemetry" || method == "studio.gameEdit" || method == "studio.gameAiDataset" ||
         method == "studio.previewPlayChanges" || method == "studio.keepPlayChanges") {
         return answer([&] {
             auto result = localPlayOperation(method, params, playReview_);

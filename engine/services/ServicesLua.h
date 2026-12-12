@@ -11,6 +11,7 @@
 //   privacy.provider()  privacy.tracking() -> "unavailable"|"notDetermined"|"restricted"|"denied"|"authorized"
 //   privacy.trackingAllowed()  privacy.requestTracking([fn(status)])  privacy.refreshTracking([fn(status)])
 //   privacy.consent([{analytics=, personalizedAds=, ageRestricted=}]) -> current consent table
+//   telemetry.available()  telemetry.optedIn()  telemetry.asked()  telemetry.optIn(bool) -> optedIn   (opt-in device telemetry)
 //
 // Callbacks run on the game thread from plugins::pump(); `alive` turning false (state closed) drops them.
 #pragma once

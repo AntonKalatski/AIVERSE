@@ -2102,12 +2102,35 @@ add_library(aiverse_plugins STATIC
     engine/services/Analytics.cpp      # analytics / privacy (ATT, consent) services + their Lua tables
     engine/services/Privacy.cpp
     engine/services/ServicesLua.cpp
-    engine/services/Social.cpp engine/services/Push.cpp engine/services/Links.cpp engine/services/Consent.cpp)   # social / push / links / consent services
+    engine/services/Social.cpp engine/services/Push.cpp engine/services/Links.cpp engine/services/Consent.cpp   # social / push / links / consent services
+    # device telemetry (docs/device-telemetry.md): opt-in session/upload queue + platform vitals and crash capture
+    engine/services/Telemetry.cpp engine/platform/DeviceVitals.cpp engine/platform/CrashCapture.cpp)
+set_property(SOURCE engine/services/Telemetry.cpp APPEND PROPERTY COMPILE_DEFINITIONS "AIVERSE_ENGINE_VERSION=\"${PROJECT_VERSION}\"")
 target_include_directories(aiverse_plugins PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(aiverse_plugins PUBLIC aiverse_lua)   # ServicesLua (analytics.* / privacy.* for the UI Lua)
+target_link_libraries(aiverse_plugins PUBLIC aiverse_lua ${CMAKE_DL_LIBS})   # ServicesLua (analytics.* / privacy.* for the UI Lua); dladdr (CrashCapture)
+if(APPLE)
+    target_link_libraries(aiverse_plugins PUBLIC objc)   # DeviceVitals: NSProcessInfo.thermalState through the ObjC runtime
+endif()
 if(AIVERSE_MOCK_PLUGINS)
     target_sources(aiverse_plugins PRIVATE engine/services/MockPlugins.cpp engine/services/MockClientPlugins.cpp)
     target_compile_definitions(aiverse_plugins PUBLIC AIVERSE_WITH_MOCK_PLUGINS=1)
+endif()
+if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
+    # Device telemetry: histogram, scrubbing, opt-in, queue/retry, vitals, a real crash in a child process.
+    add_executable(aiverse_device_telemetry_test tests/services/DeviceTelemetry.cpp)
+    target_link_libraries(aiverse_device_telemetry_test PRIVATE aiverse_plugins)
+    target_compile_features(aiverse_device_telemetry_test PRIVATE cxx_std_20)
+    aiverse_keep_test_asserts(aiverse_device_telemetry_test)
+    add_test(NAME device_telemetry COMMAND aiverse_device_telemetry_test)
+    # Studio Device Telemetry reader without a window (the Studio app itself needs WebKitGTK / Cocoa / WebView2)
+    add_executable(aiverse_studio_telemetry_test apps/studio-native/tests/StudioTelemetryTests.cpp apps/studio-native/StudioTelemetry.cpp)
+    target_include_directories(aiverse_studio_telemetry_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    target_link_libraries(aiverse_studio_telemetry_test PRIVATE aiverse_engine aiverse_pack)
+    aiverse_keep_test_asserts(aiverse_studio_telemetry_test)
+    add_test(NAME studio_telemetry COMMAND aiverse_studio_telemetry_test)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME telemetry_server COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/telemetry_server_test.py)
+    endif()
 endif()
 
 # NVIDIA DLSS for the PRISMA "dlss" effect (engine/render/PrismaDlss.h): only with the user's
@@ -3482,7 +3505,8 @@ endif()
 # GameClient is split by responsibility (build memory): GameClient.cpp (members, init, frame, render
 # services), input, match lifecycle and the Debug LivePatch / MARKUP hooks.
 set(AIVERSE_GAME_CLIENT_SOURCES apps/client/GameClient.cpp apps/client/GameClientInput.cpp
-    apps/client/GameClientMatch.cpp apps/client/GameClientLivePatch.cpp)
+    apps/client/GameClientMatch.cpp apps/client/GameClientLivePatch.cpp
+    apps/client/ClientTelemetry.cpp)   # opt-in device telemetry host (docs/device-telemetry.md)
 set(AIVERSE_CLIENT_CORE_SOURCES apps/client/ClientLoading.cpp ${AIVERSE_GAME_CLIENT_SOURCES} apps/client/ClientUi.cpp apps/client/ClientActions.cpp apps/client/ClientScript.cpp apps/client/ClientMods.cpp
     apps/client/ClientScriptCmd.cpp apps/client/ClientScriptUi.cpp apps/client/Minimap.cpp apps/client/Lobby.cpp apps/client/ClientFx.cpp
     apps/client/ClientPlanet.cpp apps/client/MinimapPlanet.cpp apps/client/ClientRegionInput.cpp

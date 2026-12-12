@@ -1,0 +1,11 @@
+{
+  "sha": "91bdf461668ca2dadf22f9f74106107045ef28a5",
+  "argv": [
+    "sh",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_device_telemetry_test && \"$BUILD_ROOT\"/aiverse_studio_telemetry_test"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/device-telemetry-native-linux.log.txt",
+  "sha256": "e91d234fe2e4cbbe00745545f730e263c94613f4bd63ae8b01d338faa59682b4"
+}

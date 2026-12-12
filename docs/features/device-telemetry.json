@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "id": "device-telemetry",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/ClientTelemetry.cpp",
+    "apps/client/ClientTelemetry.h",
+    "apps/client/GameClient.cpp",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientInput.cpp",
+    "apps/editor/core/StudioPlayTools.cpp",
+    "apps/studio-native/CMakeLists.txt",
+    "apps/studio-native/StudioAgentHistoryPolicy.h",
+    "apps/studio-native/StudioHost.cpp",
+    "apps/studio-native/StudioHost.h",
+    "apps/studio-native/StudioTelemetry.cpp",
+    "apps/studio-native/StudioTelemetry.h",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-native/tests/StudioTelemetryTests.cpp",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/generated/DeviceTelemetryPanel.css",
+    "apps/studio-web/src/panels/generated/DeviceTelemetryPanel.tsx",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "docs/agents/feature-policy.json",
+    "docs/device-telemetry.md",
+    "docs/devlog/systems.json",
+    "engine/platform/CrashCapture.cpp",
+    "engine/platform/CrashCapture.h",
+    "engine/platform/DeviceVitals.cpp",
+    "engine/platform/DeviceVitals.h",
+    "engine/services/ServicesLua.cpp",
+    "engine/services/ServicesLua.h",
+    "engine/services/Telemetry.cpp",
+    "engine/services/Telemetry.h",
+    "engine/services/TelemetryReport.h",
+    "skills/catalog.json",
+    "skills/core/aiverse-device-telemetry/SKILL.md",
+    "tests/services/DeviceTelemetry.cpp",
+    "tests/telemetry_server_test.py",
+    "tools/skills/catalog.py",
+    "tools/telemetry/symbolize.py",
+    "tools/telemetry/telemetry_server.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Session, vitals, crash capture, client host, reference server, Studio reader/window and MCP op implemented; real AiverseGame runs on Linux sent interval and crash reports to the reference server.",
+      "evidence": [
+        "docs/evidence/device-telemetry-native-linux.json",
+        "docs/evidence/device-telemetry-server.json",
+        "docs/evidence/device-telemetry/linux-e2e-summary.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No genre code; services layer (like analytics) plus platform vitals/crash capture; client owns the session; tools/layers/check_layers.py OK. Not simulation state: no Real/fixed point needed. GPU-TWIN: not applicable (diagnostics I/O, no bulk computation).",
+      "evidence": [
+        "docs/evidence/device-telemetry-native-linux.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "engine/services/Telemetry.h, engine/platform/DeviceVitals.h, engine/platform/CrashCapture.h; UI Lua telemetry.*.",
+      "evidence": [
+        "docs/evidence/device-telemetry-native-linux.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/core/aiverse-device-telemetry/SKILL.md registered in skills/catalog.json (catalog.py check OK).",
+      "evidence": [
+        "docs/evidence/device-telemetry-native-linux.json"
+      ]
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "studio_device_telemetry registered with StudioPlayTools (aiverse_editor_core); live aiversemcp audit not run on Linux (Studio needs WebKitGTK). Host logic covered by aiverse_studio_telemetry_test.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Device Telemetry window (Runtime group), typed studio.deviceTelemetry; tsc and dock tests pass; rendered at 860/320 px in Chromium with real server answers (not native Studio capture).",
+      "evidence": [
+        "docs/evidence/device-telemetry-studio-web.json",
+        "docs/evidence/device-telemetry/studio-devices.png",
+        "docs/evidence/device-telemetry/studio-crashes-narrow.png"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "No scene component; per-device and per-crash-group details are inspected in the Device Telemetry window (Details shows the stack, devices, OS, builds, uptimes).",
+      "evidence": [
+        "docs/evidence/device-telemetry/studio-crashes.png"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Consent and queue in userDataDir()/telemetry/<game id>; opt-out deletes queue and crash record; tested (consentGate, reportsAndQueue).",
+      "evidence": [
+        "docs/evidence/device-telemetry-native-linux.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph domain involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Frame recording is a fixed-array histogram (no allocation, 10^6 frames test); vitals sampled once per second; one HTTP request in flight. No device performance numbers claimed (software Vulkan).",
+      "evidence": [
+        "docs/evidence/device-telemetry-native-linux.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x64 run end to end. Android (AThermal, /proc), iOS/macOS (thermalState, task_info, signals), Windows (exception filter, K32GetProcessMemoryInfo) and web compile paths written but not built here; Mac/Android/Windows gates pending.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party dependency; links ${CMAKE_DL_LIBS} (dladdr) and objc on Apple.",
+      "evidence": [
+        "docs/evidence/device-telemetry-native-linux.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Session, scrubber, queue and server tested without a window.",
+      "evidence": [
+        "docs/evidence/device-telemetry-native-linux.json",
+        "docs/evidence/device-telemetry-server.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/device-telemetry.md: game.json section, Lua consent dialog, server command, schema examples.",
+      "evidence": [
+        "docs/device-telemetry.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "device_telemetry, studio_telemetry, telemetry_server and studio-web tsc + dock tests (80/80) on the recorded commit.",
+      "evidence": [
+        "docs/evidence/device-telemetry-native-linux.json",
+        "docs/evidence/device-telemetry-server.json",
+        "docs/evidence/device-telemetry-studio-web.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/device-telemetry-stage1.md",
+      "evidence": [
+        "docs/agent-handoffs/device-telemetry-stage1.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/device-telemetry.md",
+      "evidence": [
+        "docs/device-telemetry.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-12-device-telemetry with Studio frames, roadmap item device-telemetry done, live feed regenerated; site published from main.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-12-device-telemetry.json"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-device-telemetry"
+    ],
+    "mcp_tools": [
+      "studio_device_telemetry"
+    ],
+    "studio_panels": [
+      "device_telemetry"
+    ],
+    "studio_methods": [
+      "studio.deviceTelemetry"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/device-telemetry-native-linux.json",
+    "docs/evidence/device-telemetry-server.json",
+    "docs/evidence/device-telemetry-studio-web.json"
+  ]
+}
