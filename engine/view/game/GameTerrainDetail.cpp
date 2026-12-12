@@ -1,5 +1,6 @@
 // Visual detail surface (see GameTerrainDetail.h).
 #include "GameTerrainDetail.h"
+#include "engine/core/CurveKernels.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -133,9 +134,7 @@ void synthCorners(const MapGrid& g, const DetailParams& p, DetailSurface& out, i
     const int k = out.k, SW = out.sw(), SH = out.sh();
     if (i1 <= i0 || j1 <= j0) { i0 = 0; j0 = 0; i1 = SW; j1 = SH; }
     auto C = [&](int X, int Y) { return cornerHeight(g, X, Y); };
-    auto cr = [](float a, float b, float c, float d, float t) {
-        return b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
-    };
+    auto cr = [](float a, float b, float c, float d, float t) { return curveCatmullRomHorner(a, b, c, d, t, 0.5f); };
     for (int j = j0; j < j1; ++j)
         for (int i = i0; i < i1; ++i) {
             const int X = std::min(i / k, g.w - 1), Y = std::min(j / k, g.h - 1);

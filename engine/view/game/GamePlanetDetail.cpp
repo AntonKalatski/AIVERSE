@@ -11,6 +11,7 @@
 // field on moons. Everything is a function of the direction except the Catmull-Rom basis, and the seam
 // average removes that last difference.
 #include "GamePlanet.h"
+#include "engine/core/CurveKernels.h"
 #include <algorithm>
 #include <cmath>
 #include "../../game/MapGrid.h"
@@ -83,7 +84,7 @@ float kindRoughness(uint8_t f) {
 }
 
 float catmull(float a, float b, float c, float d, float t) {
-    return b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+    return curveCatmullRomHorner(a, b, c, d, t, 0.5f);
 }
 
 } // namespace

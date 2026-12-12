@@ -52,6 +52,21 @@ template<class V, class S> inline V curveCatmullRomDerivative(V a, V b, V c, V d
     return curveHermiteDerivative(b, c, (c - a) * half, (d - b) * half, t);
 }
 
+// Uniform Catmull-Rom in the expanded polynomial form, TIMES TWO:
+//   2b + (c - a) t + (2a - 5b + 4c - d) t^2 + (3b - a - 3c + d) t^3
+// Callers apply the final halving their own way (Fixed `/ 2`, `half *`, float `0.5f *`) so every existing result
+// keeps its exact rounding; t2 = t * t and t3 = t2 * t are passed in because callers already hold them.
+template<class V, class S> inline V curveCatmullRomPoly2(V a, V b, V c, V d, S t, S t2, S t3) {
+    return b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t2 + (b * 3 - a - c * 3 + d) * t3;
+}
+
+// Uniform Catmull-Rom in Horner form: b + half t (c - a + t (2a - 5b + 4c - d + t (3 (b - c) + d - a))).
+// Same curve as curveCatmullRom; a separate body because float callers (bicubic height synthesis) depend on this
+// exact operation order.
+template<class V, class S> inline V curveCatmullRomHorner(V a, V b, V c, V d, S t, S half) {
+    return b + half * t * (c - a + t * (a * 2 - b * 5 + c * 4 - d + t * ((b - c) * 3 + d - a)));
+}
+
 // Uniform cubic B-spline segment with control points a..d.
 template<class V, class S> inline V curveUniformBSpline(V a, V b, V c, V d, S t) {
     const S one = CurveScalar<S>::fromInt(1);

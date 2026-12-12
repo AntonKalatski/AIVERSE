@@ -4,6 +4,7 @@
 // obstacle). Units sent between buildings are spread over the lanes round-robin and follow their
 // lane strictly. Lanes regenerate when buildings or obstacles change.
 #include "Internal.h"
+#include "engine/core/CurveKernels.h"
 #include "engine/core/HashPrimitives.h"
 #include <algorithm>
 
@@ -14,7 +15,7 @@ namespace {
 Vec3 catmullRom(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, Fixed t) {
     Fixed t2 = t * t, t3 = t2 * t;
     auto axis = [&](Fixed a, Fixed b, Fixed c, Fixed d) {
-        return (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t2 + (b * 3 - a - c * 3 + d) * t3) / 2;
+        return curveCatmullRomPoly2(a, b, c, d, t, t2, t3) / 2;
     };
     return {axis(p0.x, p1.x, p2.x, p3.x), Fixed{}, axis(p0.z, p1.z, p2.z, p3.z)};
 }
@@ -23,7 +24,7 @@ Vec3 catmullRom(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, Fixed t) {
 Vec3 catmullRom3(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, Fixed t) {
     Fixed t2 = t * t, t3 = t2 * t;
     auto axis = [&](Fixed a, Fixed b, Fixed c, Fixed d) {
-        return (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t2 + (b * 3 - a - c * 3 + d) * t3) / 2;
+        return curveCatmullRomPoly2(a, b, c, d, t, t2, t3) / 2;
     };
     return {axis(p0.x, p1.x, p2.x, p3.x), axis(p0.y, p1.y, p2.y, p3.y), axis(p0.z, p1.z, p2.z, p3.z)};
 }
