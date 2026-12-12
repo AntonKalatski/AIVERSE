@@ -102,8 +102,11 @@ uvec2 genGrad2(uint h,uvec2 x,uvec2 y){
 }
 uvec2 genGrad3(uint h,uvec2 x,uvec2 y,uvec2 z){
     uint k=h%12u;
-    uvec2 a=k<4u?x:(k<8u?x:y);
-    uvec2 b=k<4u?y:z;
+    // CPU: k<4 -> (x, y), k<8 -> (x, z), else (y, z). Written without the nested select k<4u?x:(k<8u?x:y):
+    // Adreno (Galaxy A05s, Vulkan) picked y for k in 4..7 there (gen noise gradient3 debug dump).
+    uvec2 a=x,b=z;
+    if(k<4u)b=y;
+    if(k>=8u)a=y;
     uint s=k&3u;
     uvec2 r;
     if(s==0u)r=xAdd(a,b);
