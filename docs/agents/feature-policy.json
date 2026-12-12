@@ -2117,6 +2117,20 @@
         "engine/xr/ArSession.h"
       ]
     },
+    "xr-webxr-protocol": {
+      "requires": [
+        "inputflow-xr",
+        "xr-ar-session"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/xr/WebXrProtocol.h",
+        "engine/platform/web/webxr.js"
+      ]
+    },
     "macro-slab-shader-scope": {
       "requires": [],
       "roadmap": {

@@ -1,0 +1,11 @@
+{
+  "sha": "0c3aefaa2009af8c82e61a236055bdaef9b8a991",
+  "argv": [
+    "bash",
+    "-c",
+    "node tests/xr/webxr_pack.mjs && for f in '' -DAIVERSE_NUMERIC_FLOAT=1; do c++ -std=c++20 -Wall -Wextra -Werror -pedantic $f -I . -I libraries/include tests/xr/webxr_protocol_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/wx && /tmp/wx tests/xr/fixtures/webxr_frames.json || exit 1; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-webxr-protocol-x9a-linux.log.txt",
+  "sha256": "529c944004549bb0079a07191924ef5f6aa5b7f5429f3e9cb7b060355bbb2b33"
+}

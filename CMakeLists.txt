@@ -3544,6 +3544,15 @@ if(AIVERSE_BUILD_TESTS AND NOT AIVERSE_PLATFORM STREQUAL "web")
     target_include_directories(aiverse_xr_ar_session_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)
     target_compile_features(aiverse_xr_ar_session_tests PRIVATE cxx_std_20)
     add_test(NAME xr_ar_session COMMAND aiverse_xr_ar_session_tests)
+    # XR stage X9a: WebXR frame protocol (decoder against frames packed by engine/platform/web/webxr.js).
+    add_executable(aiverse_xr_webxr_protocol_tests tests/xr/webxr_protocol_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp)
+    target_include_directories(aiverse_xr_webxr_protocol_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)
+    target_compile_features(aiverse_xr_webxr_protocol_tests PRIVATE cxx_std_20)
+    add_test(NAME xr_webxr_protocol COMMAND aiverse_xr_webxr_protocol_tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/xr/fixtures/webxr_frames.json)
+    find_program(AIVERSE_XR_NODE node)
+    if(AIVERSE_XR_NODE)
+        add_test(NAME xr_webxr_pack COMMAND ${AIVERSE_XR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/xr/webxr_pack.mjs)
+    endif()
 endif()
 
 # The game client's core (GameClient: menus, script UI, view scripts, input, audio): AiverseGame's

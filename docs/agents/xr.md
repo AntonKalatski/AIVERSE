@@ -31,6 +31,7 @@ or `engine/render/OpenXrStereo.*`. InputFlow rules (`docs/agents/inputflow.md`) 
 | `engine/xr/XrTeleport.h` | one arc per local player per frame, ≤ 120 ray segments by default |
 | `engine/xr/XrWorldUi.h` | a handful of panels × two hands of ray/plane tests per frame |
 | `engine/xr/ArSession.h` | tens of planes with ≤ 64-vertex convex outlines (fan triangulation), a few updates per second |
+| `engine/xr/WebXrProtocol.h` | decodes one small buffer per frame (I/O) |
 
 Planned and to be recorded here when they land: AR plane triangulation (convex ≤ 64 vertices, a few times per second). AR depth
 occlusion and the camera background are render passes and are compared to reference frames by PSNR.
@@ -142,3 +143,18 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   never authoritative simulation, and is not persisted (tracking restarts each session).
 - Checks: `xr_ar_session` PASS (GCC -Werror -pedantic in Fixed and float modes, Clang). NOT RUN: real phones.
 - Next: X8 ARCore/ARKit backends (device checks go through the coordinator), X9 WebXR, X6b panel drawing.
+
+### X9a — WebXR frame protocol (2026-12-12)
+- `engine/platform/web/webxr.js`: captures each XRFrame (viewer pose, ≤ 8 input sources with xr-standard gamepad,
+  grip/aim poses, select/squeeze state from session events, 25 WebXR hand joints; in immersive-ar the tracking
+  state, light estimate and detected planes with stable ids) into one Float32Array. Capture only, no actions.
+- `engine/xr/WebXrProtocol.h`: `decodeWebXrFrame()` → `XrFrame` (controllers in xr-standard mapping, gamepad Y
+  flipped to +up, hand joints shifted to OpenXR order with a synthesized palm; hand-only sources stay hands so
+  XrInput derives pinch/grab) and `ArFrame` (planes with CCW outlines, horizontal up/down from the normal), plus
+  gaze/screen/transient pointers for phone AR taps. `WebXrArBackend` feeds `ArSession`; anchors are requested from
+  the host with `takeAnchorRequests()` and refined with `pushAnchorPose()`.
+- Checks: `xr_webxr_pack` (Node packs mock frames, checks layout, compares with the committed fixture) and
+  `xr_webxr_protocol` (C++ decodes that fixture, drives InputFlow and ArSession) PASS; GCC -Werror -pedantic in
+  Fixed and float modes, Clang. NOT RUN: an Emscripten build, a real browser XR session, a headset or phone.
+- Next: X9b web host (session buttons for immersive-vr/ar, requestAnimationFrame loop, heap buffer, XRAnchor
+  creation, WebGL layer), verified by the web build in CI.
