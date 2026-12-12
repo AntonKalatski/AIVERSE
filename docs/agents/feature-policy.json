@@ -1469,6 +1469,16 @@
       "roadmap": {"system": "studio", "id": "modeling-library"},
       "api_paths": ["libraries/include/aiverselib/modeling/Modeling.h", "libraries/include/aiverselib/modeling/Inspector.h"]
     },
+    "modeling-from-image": {
+      "requires": ["modeling-library"],
+      "roadmap": {"system": "studio", "id": "modeling-from-image"},
+      "api_paths": ["libraries/include/aiverselib/modeling/ImageMatch.h", "libraries/include/aiverselib/modeling/GpuImageMatch.h"]
+    },
+    "modeling-text-logos": {
+      "requires": ["modeling-library"],
+      "roadmap": {"system": "studio", "id": "modeling-text-logos"},
+      "api_paths": ["libraries/include/aiverselib/modeling/Outline.h", "libraries/include/aiverselib/modeling/GpuOutline.h"]
+    },
     "modeling-packages": {
       "requires": ["modeling-library"],
       "roadmap": {"system": "studio", "id": "modeling-packages"},

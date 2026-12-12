@@ -1,5 +1,6 @@
 #include "TimeSeriesPreview.h"
 #include "ModelingOps.h"
+#include "ModelingImageOps.h"
 #include "ShellCommand.h"
 #include "Workspace.h"
 #include "PhysisNatureCommandSchema.h"
@@ -436,7 +437,7 @@ bool Project::historyStep(bool redo,const std::string& expectedVersion,std::stri
 // ================================================================= workspace
 
 void registerLensOps(Workspace& ws);
-Workspace::Workspace() { registerLensOps(*this); registerGeometryOps(*this); registerModelingOps(*this); registerAnimationOps(*this);
+Workspace::Workspace() { registerLensOps(*this); registerGeometryOps(*this); registerModelingOps(*this); registerModelingImageOps(*this); registerAnimationOps(*this);
 #if AIVERSE_MOTION_DIRECTOR
     registerMotionDirectorOps(*this);   // 4.1.0 preview, off by default
 #endif

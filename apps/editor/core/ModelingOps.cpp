@@ -6,6 +6,7 @@
 #include "engine/render/BspVisibility.h"
 #include <aiverselib/modeling/Modeling.h>
 #include <aiverselib/modeling/Inspector.h>
+#include <aiverselib/modeling/Outline.h>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -43,6 +44,7 @@ fs::path path(const Workspace &ws, const std::string &name) {
                     std::string::npos,
             "name must contain 1..64 letters, digits, _ or -");
     auto root = fs::weakly_canonical(ws.project.dir);
+    modeling::setModelingProjectRoot(root.string());   // project fonts / SVG files of text and logo geometry
     auto p = fs::weakly_canonical(root / "models" / "source" / (name + ".model.json"));
     auto rel = p.lexically_relative(root);
     require(!rel.empty() && *rel.begin() != "..", "model path escapes project");

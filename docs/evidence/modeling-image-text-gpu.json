@@ -1,0 +1,11 @@
+{
+  "sha": "45ac2f65dd7d1e229d22f0dd0888863959b97c03",
+  "argv": [
+    "sh",
+    "-c",
+    "cd \"$BUILD_ROOT\" && (./aiverse_compute_gpu_vulkan; r1=$?; EGL_PLATFORM=surfaceless ./aiverse_compute_gpu_gles; r2=$?; exit $((r1|r2))) > /tmp/mgev.txt 2>&1; r=$?; grep -iE \"modeling|twins|device|renderer|lavapipe|llvmpipe\" /tmp/mgev.txt | sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$HOME|~|g\"; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-image-text-gpu.log.txt",
+  "sha256": "6a75d0ab7173a4e3b3ef432b2473fdc496aca355eb98531903665eabc4ab966e"
+}

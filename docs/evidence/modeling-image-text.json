@@ -1,0 +1,11 @@
+{
+  "sha": "45ac2f65dd7d1e229d22f0dd0888863959b97c03",
+  "argv": [
+    "sh",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"modeling|model_inspector|surface_proxy\" --output-on-failure > /tmp/miev.txt 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/miev.txt; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-image-text.log.txt",
+  "sha256": "998ba8678082e850941f582f86d5576491b79ec625eefd80f9c5a22c2f78dac1"
+}

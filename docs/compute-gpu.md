@@ -337,6 +337,23 @@ dispatch on the welded CSR topology (neighbours summed in the CPU order), and di
 octaves through GpuNoise's `latticeSample`, or a constant offset for solidify). Measured on lavapipe and llvmpipe: 0.
 Decimation (`modeling.mesh_decimate`) is exempt: meshoptimizer's simplifier, shared with AutoLOD and STRATA.
 
+`libraries/include/aiverselib/modeling/GpuImageMatch.h` (`GpuImageMatch`), twins of `ImageMatch.h` (model from a
+picture): `raster` (catalog `modeling.view_raster`, Tolerance) draws the screen triangles of `renderView` one thread per
+pixel with the same bounds test, edge functions and depth rule as `rasterizeView` (nearest z, ties keep the lower
+index). Check: triangle ids differ on at most 0.5% of the covered pixels and only next to coverage edges, depth error
+1e-5; measured on lavapipe and llvmpipe: 0 differing pixels, depth error 0. `classify` and `compare` (catalog
+`modeling.silhouette_match`, BitExact) are integer only: picture pixel classification (alpha or squared RGB distance) and
+per model pixel class, atomic class counts and per-row / per-column extents, equal to `classifySilhouettePixel` /
+`compareMasks`. Mask cleanup, boundary tracing and simplification are exempt (`modeling.image_contour`: sequential
+flood fill and boundary chaining, once per request).
+
+`libraries/include/aiverselib/modeling/GpuOutline.h` (`GpuOutline`), twin of `outlineRingVertex` in `Outline.h` (3D
+text and logos, catalog `modeling.outline_extrude`, Tolerance `1e-6 + 1e-6 |p|` for positions, `1e-5` for normals): one
+thread per (profile ring, contour vertex) computes `point (1 - t) + target t` and the profile normals; full-bevel rings
+(t = 1) hit the shared target exactly on both sides, so collapsed corners weld. Measured on lavapipe and llvmpipe: 0.
+Font decoding, SVG parsing, curve flattening, nesting and ear clipping are exempt (`modeling.outline_triangulate`:
+sequential per contour, once per authoring edit).
+
 ## Cave density and mesh
 
 `engine/render/TerraWeaveCavernsGpuMesh.h` (`GpuCaveMesh`), twins of `engine/world/TerraWeaveCavernsMesh.h`.

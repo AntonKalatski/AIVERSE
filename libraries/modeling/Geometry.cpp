@@ -1,4 +1,5 @@
 #include <aiverselib/modeling/Modeling.h>
+#include <aiverselib/modeling/Outline.h>
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -150,6 +151,8 @@ Mesh geometry(const Json &s, const std::atomic<bool> *cancel) {
             m.indices.push_back(uint32_t(i));
         }
         modifier(m, Json::parse(R"({"kind":"normals"})"));
+    } else if (kind == "text" || kind == "svg" || kind == "outline") {
+        m = outlineGeometry(s, cancel); // 3D text and logos (Outline.cpp)
     } else
         throw std::runtime_error("unknown geometry kind '" + kind + "'");
     require(!m.indices.empty(), "geometry is empty");

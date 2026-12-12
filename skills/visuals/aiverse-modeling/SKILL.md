@@ -15,7 +15,8 @@ Authority: `docs/modeling.md`. Library: `AIVERSE::lib_modeling` (`libraries/mode
    `modeling_apply`, `modeling_build`, `modeling_lod`, `modeling_export`; node graphs `modeling_graph_import`,
    `modeling_graph_set`, `modeling_graph_publish`; catalog `modeling_catalog`; Lua `modeling_script`; live on a paused
    game `modeling_live_packet` -> `livepatch_propose`; viewport `modeling_pick` (face under x,y of the preview, with
-   a ready `extrude` selection) and `modeling_gizmo` (move/rotate/scale a node by a drag); checks `modeling_describe`;
+   a ready `extrude` selection) and `modeling_gizmo` (move/rotate/scale a node by a drag); checks `modeling_describe`; CPU renders and picture comparison `modeling_view`, picture silhouettes
+   `modeling_reference`, text/SVG checks `modeling_outline`;
    physics `modeling_collision` (Box3D bodies) and `modeling_fracture` (Voronoi pieces + bonds for FRACTURE).
    Curves (M9): profiles/paths may be `{type: catmullRom|bezier|circle|rect|polyline, ...}`; `sweep` (twist, scale,
    up, closed paths), `loft` (sections at/rotate/scale), partial `lathe` (angle, caps); `modeling_curve` samples one.
@@ -123,6 +124,11 @@ In Studio the Modeling panel's Workbench does the same by hand (preview picking 
 extrude face, parameters, parts, Lua).
 To make a model from a text description follow `references/text-to-model.md` (plan sizes, Lua script,
 `modeling_describe` + previews, fix loop) and start from the closest script in `examples/modeling/scripts/`.
+To make a model from a photo, drawing or sketch follow `references/image-to-model.md`: `modeling_reference`
+(silhouette, proportions, ready `lathe`/`outline` geometry), build as usual, then `modeling_view` from the picture's view
+with the picture (IoU, hints in metres, overlay) and fix until it matches. 3D text and logos are geometry kinds
+`text` (TTF/OTF, built-in Inter), `svg` and `outline` with chamfer or round bevel: `references/text-and-logos.md`,
+check a spec with `modeling_outline`.
 To share finished models as a catalog asset pack follow `references/asset-packs.md`: `modeling_pack_save`,
 `modeling_pack_export`, then `modeling_pack_publish` without `confirm`, show the summary to the user and publish
 with the returned token only after the user agrees.

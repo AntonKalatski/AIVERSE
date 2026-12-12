@@ -5061,7 +5061,8 @@
         },
         {
           "id": "modeling-from-image",
-          "status": "planned",
+          "status": "done",
+          "date": "2026-12-12",
           "target": "4.1.0",
           "title": "Моделирование: модель по картинке или скетчу",
           "titleEn": "Modeling: models from an image or sketch",
@@ -5070,7 +5071,8 @@
         },
         {
           "id": "modeling-text-logos",
-          "status": "planned",
+          "status": "done",
+          "date": "2026-12-12",
           "target": "4.1.0",
           "title": "Моделирование: объёмный текст и логотипы",
           "titleEn": "Modeling: 3D text and logos",
