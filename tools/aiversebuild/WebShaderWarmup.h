@@ -5,8 +5,9 @@
 
 namespace aiverse::build {
 // game.json packaging.targets.web.shaderWarmup, or aiversebuild --shader-warmup (wins), as a CMake variable.
-// Default since 4.1.0: after-first-frame (#427). Projects that want every program linked on the loading screen set "all".
-inline constexpr const char* kWebShaderWarmupDefault="after-first-frame";
+// Default: all (#427). Device measurements: after-first-frame shows the map sooner on phones without
+// KHR_parallel_shader_compile but hitches for seconds while programs link; projects that accept that set it.
+inline constexpr const char* kWebShaderWarmupDefault="all";
 inline std::string webShaderWarmupMode(const Json& game, const std::string& override) {
     std::string mode=kWebShaderWarmupDefault;
     const auto& web=game["packaging"]["targets"]["web"];

@@ -228,17 +228,18 @@ first map frame:
 
 | `packaging.targets.web.shaderWarmup` | before the first map frame | after it |
 |---|---|---|
-| `all` | every required type | nothing left |
+| `all` (default) | every required type | nothing left |
 | `visible` | types with an object within the first camera footprint, unit types, `loading.warmTypes` | the other types, one program per frame |
-| `after-first-frame` (default since 4.1.0) | nothing | all types, one program per frame |
+| `after-first-frame` | nothing | all types, one program per frame |
 
 Set it in game.json, pass `aiversebuild --shader-warmup <mode>` (wins over game.json) or MCP
 `build_start {shaderWarmup}`. The build turns it into the CMake cache variable
 `AIVERSE_WEB_SHADER_WARMUP` (`platform/cmake/WebShaderWarmup.cmake`). A web build can be tried with
 another mode without rebuilding through the URL `?shader-warmup=<mode>` (client `--shader-warmup`). A model that draws
 before its program is linked still links at that draw (a short hitch). Browsers with the extension
-always use the deferred path and ignore the option. Until 4.1.0 the default was `all`; a project that
-prefers a longer loading screen without early hitches sets `"shaderWarmup": "all"`. The log prints `[loading] shader warmup after first
+always use the deferred path and ignore the option. The default stays `all`: on a Nord 2 (#427) `after-first-frame`
+showed the map 2.8 s sooner but ran at 2-3 FPS for the next 3.3 s, and both modes became smooth at about the same
+time. A game that is happy to show a static view first sets `"shaderWarmup": "after-first-frame"`. The log prints `[loading] shader warmup after first
 frame: N types` and `... done`.
 
 ## Build-time Metal compilation (macOS)
