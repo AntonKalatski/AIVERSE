@@ -37,7 +37,7 @@ if(AIVERSE_DESKTOP)
     target_link_libraries(aiverse_cloth_bench PRIVATE AIVERSE::cloth)
     add_executable(aiverse_cloth_demo ${PROJECT_SOURCE_DIR}/examples/cloth/main.cpp $<TARGET_OBJECTS:aiverse_runtime>)
     target_link_libraries(aiverse_cloth_demo PRIVATE aiverse_cloth_render aiverse_runtime aiverse_i18n)
-    target_compile_definitions(aiverse_cloth_demo PRIVATE AIVERSE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_cloth_demo PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
 endif()
 # GPU cloth vs the colour-ordered CPU solver on a real device (tolerance; presentation-only float simulation).
 if(AIVERSE_BUILD_TESTS)

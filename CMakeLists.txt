@@ -29,6 +29,7 @@ if(CMAKE_HOST_APPLE AND CMAKE_GENERATOR STREQUAL "Xcode" AND CMAKE_OSX_DEPLOYMEN
     endif()
 endif()
 project(AIVERSE VERSION 4.0.0 LANGUAGES C CXX)
+include(platform/cmake/PortablePaths.cmake)
 include(platform/cmake/WebToolchain.cmake)
 include(platform/cmake/WebExceptions.cmake)
 include(platform/cmake/WebShaderWarmup.cmake)
@@ -247,7 +248,9 @@ if(AIVERSE_FETCH_TEMPLATES AND NOT EXISTS "${AIVERSE_TEMPLATES_DIR}/skirmish/gam
         endif()
     endif()
 endif()
-add_compile_definitions(AIVERSE_TEMPLATES_DIR="${AIVERSE_TEMPLATES_DIR}")
+if(NOT AIVERSE_PORTABLE_PATHS)   # packages resolve it at run time (engine/platform/TemplatesDir.h)
+    add_compile_definitions(AIVERSE_TEMPLATES_DIR="${AIVERSE_TEMPLATES_DIR}")
+endif()
 add_custom_target(aiverse_fetch_templates
     COMMAND "$<IF:$<BOOL:${Python3_EXECUTABLE}>,${Python3_EXECUTABLE},python3>" "${CMAKE_CURRENT_SOURCE_DIR}/tools/pkg/fetch_templates.py" --out "${AIVERSE_TEMPLATES_DIR}"
     COMMENT "Installing / updating the template packages" VERBATIM)
@@ -1322,7 +1325,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_executable(aiverse_animation_scene_preview_assets_tests
         tests/animation/scene_preview_assets.cpp)
     target_compile_definitions(aiverse_animation_scene_preview_assets_tests
-        PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     target_link_libraries(aiverse_animation_scene_preview_assets_tests
         PRIVATE aiverse_engine)
     add_test(NAME animation_scene_preview_assets
@@ -2321,7 +2324,7 @@ if(AIVERSE_BUILD_CLIENT)
         aiverse_package_app(aiverse_client)
         set(AIVERSE_CLIENT_TARGET aiverse_client)
         if(NOT EMSCRIPTEN)   # web builds ship to the site: never embed the local source path in index.wasm
-                target_compile_definitions(aiverse_client PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")   # actor / voxel hosts: engine dir in a dev build
+                target_compile_definitions(aiverse_client PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")   # actor / voxel hosts: engine dir in a dev build
         endif()
         # actor (first / third person) and voxel projects run in the same client (apps/client/main.cpp dispatches
         # on game.json "module"); their hosts are added in engine/actor and engine/voxel (aiverse_client_hosts)
@@ -2402,7 +2405,7 @@ endif()
 if(AIVERSE_BUILD_TESTS)
     add_executable(aiverse_bake_tests tests/bake/bake_tests.cpp)
     target_link_libraries(aiverse_bake_tests PRIVATE aiverse_bake aiverse_models aiverse_zstd_dec)
-    target_compile_definitions(aiverse_bake_tests PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_bake_tests PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     add_test(NAME bake_tests COMMAND aiverse_bake_tests)
     if(APPLE AND NOT CMAKE_CROSSCOMPILING AND CMAKE_OBJCXX_COMPILER)
         add_executable(aiverse_bake_metal_variants tests/bake/metal_variants.mm)
@@ -2464,7 +2467,7 @@ if(AIVERSE_BUILD_EDITOR)
     target_include_directories(aiverse_editor PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
     target_link_libraries(aiverse_editor PRIVATE aiverse_runtime aiverse_game_view aiverse_editor_core)
     target_link_libraries(aiverse_editor PRIVATE aiverse_game_fx AIVERSE::InputFlow)
-    target_compile_definitions(aiverse_editor PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_editor PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     if(WIN32)
         target_sources(aiverse_editor PRIVATE apps/editor/branding/editor.rc)   # exe + window icon
     endif()
@@ -2515,8 +2518,8 @@ if(AIVERSE_BUILD_TOOLS)
     target_link_libraries(aiversebuild PRIVATE aiverse_engine aiverse_pack_writer aiverse_audiopack aiverse_plugins)
     add_executable(assetpipe tools/assetpipe/main.cpp)
     target_link_libraries(assetpipe PRIVATE aiverse_pack_writer)
-    target_compile_definitions(assetpipe PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
-    target_compile_definitions(aiversebuild PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(assetpipe PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
+    target_compile_definitions(aiversebuild PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     # Building just the editor must also produce its packager. Native editors may disable tools.
     if(TARGET aiverse_editor)
         add_dependencies(aiverse_editor aiversebuild)
@@ -2527,7 +2530,7 @@ if(AIVERSE_BUILD_TOOLS OR AIVERSE_BUILD_STUDIO_HTML5)
     # MCP server for AI agents: drives the running editor live, or edits project files directly.
     add_executable(aiversemcp tools/mcp/main.cpp)
     target_link_libraries(aiversemcp PRIVATE aiverse_editor_core)
-    target_compile_definitions(aiversemcp PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiversemcp PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
 endif()
 
 # Model converter (models agent): formats the runtime does not read -> glTF sidecars (assimp, BSD-3).
@@ -2655,7 +2658,7 @@ if(AIVERSE_BUILD_TOOLS)
     add_executable(aiverse_i18n_tool tools/i18n/main.cpp)
     set_target_properties(aiverse_i18n_tool PROPERTIES OUTPUT_NAME aiverse_i18n)
     target_link_libraries(aiverse_i18n_tool PRIVATE aiverse_i18n)
-    target_compile_definitions(aiverse_i18n_tool PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_i18n_tool PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
 endif()
 
 # A narrow acceptance executable may link the packaged archive without
@@ -2707,19 +2710,19 @@ if(AIVERSE_BUILD_TESTS)
     enable_testing()
     add_executable(aiverse_net_tests tests/net_tests.cpp)
     target_link_libraries(aiverse_net_tests PRIVATE aiverse_net_game aiverse_i18n)
-    target_compile_definitions(aiverse_net_tests PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_net_tests PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     add_test(NAME aiverse_net_tests COMMAND aiverse_net_tests)
     if(TARGET aiverse_battle_load)
         add_executable(aiverse_battle_tests tests/net_mobile/battle_tests.cpp)
         target_link_libraries(aiverse_battle_tests PRIVATE aiverse_battle_load aiverse_battle_units)
-        target_compile_definitions(aiverse_battle_tests PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        target_compile_definitions(aiverse_battle_tests PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
         add_test(NAME aiverse_battle_tests COMMAND aiverse_battle_tests)
     endif()
     # Remote backend hooks: MessagePack / encodings, request-response HTTP, plain HTTP server, external
     # matches (Server::reserve, tickets, spectators, ExternalMatchEnd), server extensions.
     add_executable(aiverse_remote_tests tests/remote_tests.cpp)
     target_link_libraries(aiverse_remote_tests PRIVATE aiverse_meta_codec aiverse_net_game aiverse_pack)
-    target_compile_definitions(aiverse_remote_tests PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_remote_tests PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     add_test(NAME aiverse_remote_tests COMMAND aiverse_remote_tests)
     # One suite in ordered parts (build memory; run order = part order, see tests/UnitTests.h).
     add_subdirectory(games/bunker-wars/tests)   # a game's own module tests, outside the engine suite
@@ -2755,7 +2758,7 @@ if(AIVERSE_BUILD_TESTS)
         target_link_libraries(aiverse_tests PRIVATE aiverse_editor_core)
         target_compile_definitions(aiverse_tests PRIVATE AIVERSE_TESTS_EDITOR_CORE=1)
     endif()
-    target_compile_definitions(aiverse_tests PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_tests PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     # aiverse_models compiles out FBX privately when AIVERSE_FBX=OFF.
     # Expose the same selection to its test runner, so a disabled loader
     # checks its rejection path instead of trying to parse cube.fbx.
@@ -3553,7 +3556,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     target_link_libraries(aiverse_ecs_real_host_replay_test PRIVATE
         aiverse_game aiverse_actor)
     target_compile_definitions(aiverse_ecs_real_host_replay_test PRIVATE
-        AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     add_test(NAME ecs_real_host_replay_test COMMAND aiverse_ecs_real_host_replay_test)
 endif()
 # Demonstrate that one ECS projectile/impact mechanic can serve unrelated
@@ -3786,7 +3789,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     # Real NativeModule instantiated by GameCore, exercising GameSave and COW.
     add_executable(aiverse_ecs_native_unit_integration_test tests/ecs_native_unit_integration_test.cpp)
     target_link_libraries(aiverse_ecs_native_unit_integration_test PRIVATE aiverse_game)
-    target_compile_definitions(aiverse_ecs_native_unit_integration_test PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_ecs_native_unit_integration_test PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     add_test(NAME ecs_native_unit_integration_test COMMAND aiverse_ecs_native_unit_integration_test)
     add_executable(aiverse_ecs_ai_waypoints_gamecore_test tests/ecs_ai_waypoints_gamecore_test.cpp
         examples/native/universal_ai/native/WaypointModule.cpp)
@@ -3816,7 +3819,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
 
     add_executable(aiverse_unit_authored_pose_test tests/unit_authored_pose_test.cpp)
     target_link_libraries(aiverse_unit_authored_pose_test PRIVATE aiverse_runtime aiverse_game aiverse_game_view)
-    target_compile_definitions(aiverse_unit_authored_pose_test PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_unit_authored_pose_test PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     add_test(NAME unit_authored_pose_test COMMAND aiverse_unit_authored_pose_test)
     # V1 visuals: vehicle body pitch / roll / drop and wheel lifts reach the host view's draw transform (CPU only).
     add_executable(aiverse_vehicle_body_presentation_test tests/view/vehicle_body_presentation.cpp)
@@ -3868,7 +3871,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
         target_link_libraries(aiverse_world_processes_gamecore_native_test PRIVATE AIVERSE::physics)
         target_compile_definitions(aiverse_world_processes_gamecore_native_test PRIVATE AIVERSE_PLANET_FOREST_PHYSICS_HOST=1)
     endif()
-    target_compile_definitions(aiverse_world_processes_gamecore_native_test PRIVATE AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_world_processes_gamecore_native_test PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     add_test(NAME world_processes_gamecore_native_test COMMAND aiverse_world_processes_gamecore_native_test)
     add_executable(aiverse_terraweave_caverns_planet_authority_test
         tests/terraweave_caverns_planet_authority_test.cpp)
@@ -3910,7 +3913,7 @@ if(AIVERSE_BUILD_LIBRARY_SHOWCASE)
         add_subdirectory(engine/meta)
     endif()
     add_executable(aiverse_library_showcase examples/libraries/showcase/main.cpp $<TARGET_OBJECTS:aiverse_runtime>)
-    target_compile_definitions(aiverse_library_showcase PRIVATE AIVERSE_LIBRARY_ENGINE_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_library_showcase PRIVATE AIVERSE_LIBRARY_ENGINE_ROOT="${AIVERSE_BAKED_SOURCE_DIR}")
     target_link_libraries(aiverse_library_showcase PRIVATE aiverse_runtime aiverse_game_view aiverse_ui aiverse_i18n aiverse::meta AIVERSE::gameplay_native)
 endif()
 if(AIVERSE_BUILD_TESTS)
@@ -4494,7 +4497,7 @@ if(AIVERSE_ENABLE_PHYSICS)
     if(AIVERSE_BUILD_PHYSICS_DEMO AND AIVERSE_DESKTOP)
         add_executable(aiverse_physics_demo examples/physics/main.cpp $<TARGET_OBJECTS:aiverse_runtime>)
         target_link_libraries(aiverse_physics_demo PRIVATE AIVERSE::physics aiverse_runtime aiverse_i18n)
-        target_compile_definitions(aiverse_physics_demo PRIVATE AIVERSE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        target_compile_definitions(aiverse_physics_demo PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     endif()
 endif()
 
@@ -4534,7 +4537,7 @@ if(AIVERSE_ENABLE_PHYSICS AND NOT EMSCRIPTEN)
     if(AIVERSE_BUILD_PLACE_CLIENT AND AIVERSE_DESKTOP)
         add_executable(aiverse_place_app apps/place/main.cpp apps/place/PlaceView.cpp $<TARGET_OBJECTS:aiverse_runtime>)
         target_link_libraries(aiverse_place_app PRIVATE aiverse_place aiverse_runtime aiverse_i18n)
-        target_compile_definitions(aiverse_place_app PRIVATE AIVERSE_PLACE_CLIENT=1 AIVERSE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+        target_compile_definitions(aiverse_place_app PRIVATE AIVERSE_PLACE_CLIENT=1 AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     else()
         add_executable(aiverse_place_app apps/place/main.cpp)
         target_link_libraries(aiverse_place_app PRIVATE aiverse_place)
@@ -4585,7 +4588,7 @@ if(AIVERSE_DESKTOP AND (AIVERSE_BUILD_TOOLS OR AIVERSE_BUILD_TESTS))
         aiverse_runtime AIVERSE::vivid_human AIVERSE::vivid_actor
         AIVERSE::MotionWeave aiverse_zstd_dec)
     target_compile_features(aiverse_vivid_creator PRIVATE cxx_std_20)
-    target_compile_definitions(aiverse_vivid_creator PRIVATE AIVERSE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    target_compile_definitions(aiverse_vivid_creator PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
 endif()
 
 # Geometry visibility verification uses the same renderer on GL and Metal.
@@ -7883,7 +7886,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN AND TARGET aiverse_game)
         tests/world/region_gamecore_integration_test.cpp)
     target_link_libraries(aiverse_region_gamecore_integration_test PRIVATE aiverse_game)
     target_compile_definitions(aiverse_region_gamecore_integration_test PRIVATE
-        AIVERSE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+        AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     add_test(NAME region_gamecore_integration_test
         COMMAND aiverse_region_gamecore_integration_test)
     set_tests_properties(region_gamecore_integration_test PROPERTIES LABELS "World;ECS")

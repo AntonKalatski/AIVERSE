@@ -70,7 +70,7 @@ target_link_libraries(aiverse_studio PRIVATE aiverse_hosted_client SQLite::SQLit
     aiverse_fx aiverse_game_view AIVERSE::vivid_human AIVERSE::libraries
     ole32 oleaut32 uuid shell32 shlwapi user32 gdi32 advapi32 dwmapi)
 target_sources(aiverse_studio PRIVATE $<TARGET_OBJECTS:aiverse_runtime>)
-target_compile_definitions(aiverse_studio PRIVATE AIVERSE_STUDIO_SOURCE_DIR="${PROJECT_SOURCE_DIR}" _WIN32_WINNT=0x0A00)
+target_compile_definitions(aiverse_studio PRIVATE AIVERSE_STUDIO_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}" _WIN32_WINNT=0x0A00)
 if(MSVC)
     target_compile_options(aiverse_studio PRIVATE /utf-8 /bigobj)
 else()
@@ -88,7 +88,7 @@ if(AIVERSE_BUILD_TESTS)
     add_executable(aiverse_studio_game_surface_tests tests/StudioGameSurfaceTests.cpp StudioGameSurface.cpp ../actor/client.cpp
         $<TARGET_OBJECTS:aiverse_runtime>)
     target_include_directories(aiverse_studio_game_surface_tests PRIVATE "${PROJECT_SOURCE_DIR}")
-    target_compile_definitions(aiverse_studio_game_surface_tests PRIVATE AIVERSE_SOURCE_DIR="${PROJECT_SOURCE_DIR}" _WIN32_WINNT=0x0A00)
+    target_compile_definitions(aiverse_studio_game_surface_tests PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}" _WIN32_WINNT=0x0A00)
     if(MSVC)
         target_compile_options(aiverse_studio_game_surface_tests PRIVATE /utf-8 /bigobj)
     endif()

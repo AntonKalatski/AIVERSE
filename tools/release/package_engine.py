@@ -10,6 +10,9 @@ everything aiversebuild needs to build games) + AIVERSE/bin/ with the executable
 tools find the engine next to themselves (engine/platform/EngineDir.h), so the folder works anywhere.
 Intermediates go to <out>/.temp; <out> gets only AIVERSE-<version>-<commit>-<platform>.zip.
 Prints the zip path. Publishing: tools/release/publish_builds.py.
+
+The build must be configured with -DAIVERSE_PORTABLE_PATHS=ON: the packager refuses binaries that contain
+this machine's source, build or home path (path privacy rule, AGENTS.md).
 """
 import argparse, io, os, re, shutil, stat, subprocess, sys, tarfile, zipfile
 
@@ -64,12 +67,70 @@ def add_tree(z, src, arc):
         add_tree(z, os.path.join(src, name), arc + "/" + name)
 
 
+def cmake_cache(build_dir):
+    """KEY -> value from <build_dir>/CMakeCache.txt (empty when there is none)."""
+    out = {}
+    try:
+        with open(os.path.join(build_dir, "CMakeCache.txt"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                m = re.match(r"^([A-Za-z0-9_.-]+):[A-Z_]+=(.*)$", line.rstrip("\n"))
+                if m:
+                    out[m.group(1)] = m.group(2)
+    except OSError:
+        pass
+    return out
+
+
+def path_needles(build_dir):
+    """(kind, bytes) for every configure-time path of this machine a packaged binary must not contain:
+    the source tree, the build tree and the home folder, in / and \\ spelling, UTF-8 and UTF-16LE."""
+    cache = cmake_cache(build_dir)
+    paths = [("source", ROOT), ("build", os.path.abspath(build_dir))]
+    for key, kind in (("CMAKE_HOME_DIRECTORY", "source"), ("CMAKE_CACHEFILE_DIR", "build")):
+        if cache.get(key):
+            paths.append((kind, cache[key]))
+    for var in ("HOME", "USERPROFILE"):
+        home = os.environ.get(var, "")
+        if len(home.strip("/\\")) >= 4:   # skip "/" and other roots that every path starts with
+            paths.append(("home", home))
+    needles = set()
+    for kind, path in paths:
+        path = path.rstrip("/\\")
+        for spelling in {path, path.replace("\\", "/"), path.replace("/", "\\")}:
+            needles.add((kind, spelling.encode("utf-8")))
+            needles.add((kind, spelling.encode("utf-16-le")))
+    return sorted(needles)
+
+
+def check_no_local_paths(roots, needles):
+    """Exit if a packaged file contains a local path. The message names the file and the kind of path,
+    never the path itself (path privacy rule, AGENTS.md)."""
+    leaks = []
+    for root in roots:
+        files = [root] if os.path.isfile(root) else [os.path.join(d, f) for d, _, fs in os.walk(root) for f in fs]
+        for path in files:
+            if os.path.islink(path):
+                continue
+            with open(path, "rb") as f:
+                data = f.read()
+            kinds = sorted({kind for kind, needle in needles if needle in data})
+            if kinds:
+                leaks.append(f"{os.path.relpath(path, os.path.dirname(root))}: {', '.join(kinds)} path")
+    if leaks:
+        sys.exit("refusing to package: binaries contain local paths of this machine (configure with "
+                 "-DAIVERSE_PORTABLE_PATHS=ON and rebuild):\n  " + "\n  ".join(leaks))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--platform", required=True, choices=sorted(BINARIES))
     ap.add_argument("--bin", required=True, help="build dir with the executables")
     ap.add_argument("--out", default=os.path.join(ROOT, "build", "dist"))
+    ap.add_argument("--allow-local-paths", action="store_true",
+                    help="skip the local path check (private test packages only; never publish them)")
     a = ap.parse_args()
+    if not a.allow_local_paths and cmake_cache(a.bin).get("AIVERSE_PORTABLE_PATHS", "").upper() not in ("ON", "1", "TRUE", "YES"):
+        sys.exit(f"{a.bin} was not configured with -DAIVERSE_PORTABLE_PATHS=ON (release packages carry no local paths)")
     if git("status", "--porcelain", "--untracked-files=no"):
         print("warning: uncommitted changes are not in the source snapshot (git archive HEAD)", file=sys.stderr)
     binaries = list(BINARIES[a.platform])
@@ -132,6 +193,9 @@ def main():
         else:
             if not os.path.isfile(os.path.join(a.bin, "aiversemcp")):
                 sys.exit(f"no Linux HTML Studio or MCP server in {a.bin}")
+    if not a.allow_local_paths:
+        roots = [os.path.join(studio_files.get(b, a.bin), b) for b in binaries]
+        check_no_local_paths([r for r in roots if os.path.exists(r)], path_needles(a.bin))
     ver, commit, date = version()
     name = f"AIVERSE-{ver}-{commit}-{a.platform}.zip"
     os.makedirs(os.path.join(a.out, ".temp"), exist_ok=True)
