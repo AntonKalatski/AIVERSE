@@ -31,13 +31,16 @@ jobs:
           git checkout --detach "$REF"
           for c in $PICKS; do git cherry-pick "$c"; done
           git log --oneline -3
+      - name: Template packages (the player copies the default game)
+        shell: bash
+        run: python tools/pkg/fetch_templates.py
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Studio HTML5 frontend
         shell: bash
         run: cd apps/studio-web && npm install --no-audit --no-fund && npm run build
       - name: Configure
-        run: cmake -S . -B build/.temp/windows -G "Visual Studio 17 2022" -A x64 -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=ON -DAIVERSE_BUILD_TOOLS=ON -DAIVERSE_PORTABLE_PATHS=ON -DAIVERSE_FETCH_TEMPLATES=OFF
+        run: cmake -S . -B build/.temp/windows -G "Visual Studio 17 2022" -A x64 -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=ON -DAIVERSE_BUILD_TOOLS=ON -DAIVERSE_PORTABLE_PATHS=ON
       - name: Build
         run: cmake --build build/.temp/windows --config Release --parallel 4 --target aiverse_studio aiversemcp aiversebuild aiverse_headless aiverse_client assetpipe
       - name: Package
