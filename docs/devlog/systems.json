@@ -4275,6 +4275,16 @@
       ],
       "roadmap": [
         {
+          "id": "project-history-utf8-label",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Подписи истории проекта обрезаются по целым символам UTF-8",
+          "titleEn": "Project history labels are cut at whole UTF-8 characters",
+          "text": "Подписи истории проекта обрезаются по целым символам UTF-8.",
+          "textEn": "ProjectHistory kept the first 256 bytes of a step label with substr. Labels carry asset paths (\"Delete asset: <path>\"), so a long Cyrillic path could be cut inside a character, and the broken byte went into the undo list and the saved history. The label is now cut at a UTF-8 character start, at most 256 bytes as before."
+        },
+        {
           "id": "studio-surface-tests-actor-client",
           "status": "done",
           "date": "2026-12-12",
