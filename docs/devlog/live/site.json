@@ -32,6 +32,7 @@
 {"id":"2026-12-12-ecs-spatium-sphere","date":"2026-12-12","system":"ecs","title":"SPATIUM: кубосфера и поиск точек на сфере","titleEn":"SPATIUM: the cube-sphere and point search on a sphere"},
 {"id":"2026-12-12-device-telemetry","date":"2026-12-12","system":"build","title":"Телеметрия с устройств игроков","titleEn":"Telemetry from players' devices"},
 {"id":"2026-12-12-compute-profiler","date":"2026-12-12","system":"ecs","title":"Профайлер GPU-двойников и автоматический выбор CPU/GPU","titleEn":"GPU twin profiler and automatic CPU/GPU selection"},
+{"id":"2026-12-12-cloud-build","date":"2026-12-12","system":"build","title":"Облачная сборка из Studio на GitHub Actions разработчика","titleEn":"Cloud builds from Studio on the developer's own GitHub Actions"},
 {"id":"2026-12-12-caverns-gpu-mobile","date":"2026-12-12","system":"terraweave","title":"GPU-пещеры на мобильных GPU, меш бит в бит как на CPU","titleEn":"GPU caves on mobile GPUs, mesh bit-identical to the CPU"},
 {"id":"2026-12-12-build-web-walk-starter","date":"2026-12-12","system":"build","title":"Шаблон внешнего веб-проекта и выкладка на статический хостинг","titleEn":"External web project template and static hosting"},
 {"id":"2026-12-12-build-web-walk-regression","date":"2026-12-12","system":"build","title":"Регрессионные снимки веб-прогулки по именованным позам","titleEn":"Web walk regression captures from named poses"},

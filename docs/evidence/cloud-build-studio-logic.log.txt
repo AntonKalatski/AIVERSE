@@ -1,0 +1,40 @@
+TAP version 13
+# Subtest: setup walks gh -> sign-in -> repository -> workflow -> push -> unpushed -> ready
+ok 1 - setup walks gh -> sign-in -> repository -> workflow -> push -> unpushed -> ready
+  ---
+  duration_ms: 0.828453
+  type: 'test'
+  ...
+# Subtest: start needs a ready repository, a platform and Release for protection
+ok 2 - start needs a ready repository, a platform and Release for protection
+  ---
+  duration_ms: 0.235142
+  type: 'test'
+  ...
+# Subtest: signing notes skip linux/web and explain unsigned output
+ok 3 - signing notes skip linux/web and explain unsigned output
+  ---
+  duration_ms: 0.574068
+  type: 'test'
+  ...
+# Subtest: minutes note: free on public, multipliers on private
+ok 4 - minutes note: free on public, multipliers on private
+  ---
+  duration_ms: 0.179834
+  type: 'test'
+  ...
+# Subtest: helpers
+ok 5 - helpers
+  ---
+  duration_ms: 0.21658
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 5
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 107.90079

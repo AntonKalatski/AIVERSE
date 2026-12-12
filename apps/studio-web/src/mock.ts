@@ -1,4 +1,5 @@
 import type { StudioMethod, StudioParams, StudioResult, StudioSnapshot } from './types';
+import { mockBuildPanel, mockCloudBuildOp } from './mockCloudBuild';
 
 let snapshot: StudioSnapshot = {
   project: { name: 'AIVERSE Demo', path: 'DEMO / no native project', dirty: false },
@@ -180,6 +181,8 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
   if (method === 'studio.windowClose') return { closed: false } as StudioResult['studio.windowClose'];
   if (method === 'studio.windowBroadcast') return { ok: true } as StudioResult['studio.windowBroadcast'];
   if (method === 'studio.windowTitle') return { ok: true } as StudioResult['studio.windowTitle'];
+  if (method === 'studio.buildInfo' || method === 'studio.buildLog' || method === 'studio.buildToolchain' || method === 'studio.buildEstimate')
+    return mockBuildPanel(method, snapshot.project.path) as StudioResult[typeof method];
   if (method.startsWith('studio.build')) throw new Error('Builds run in the native Studio');
   if (method === 'studio.assetThumbnail') return { none: true } as StudioResult['studio.assetThumbnail'];
   if (method === 'studio.assetUsage') return { unused: [], mentions: [] } as StudioResult['studio.assetUsage'];
@@ -194,6 +197,7 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
   if (method === 'studio.animationRuntime') return [];
   if (method === 'studio.hubOpen' || method === 'studio.hubCreate') throw new Error('Open the native Studio');
   if (method === 'studio.ops') return { panel: String((params as { panel?: string })?.panel ?? ''), ops: [] } as StudioResult['studio.ops'];
+  if (method === 'studio.op' && String((params as { op?: string })?.op ?? '').startsWith('cloud_build_')) return mockCloudBuildOp(params as StudioParams['studio.op']) as StudioResult['studio.op'];
   if (method === 'studio.op' && String((params as { op?: string })?.op ?? '').startsWith('package_')) return mockPackageOp(params as StudioParams['studio.op']) as StudioResult['studio.op'];
   if (method === 'studio.op' || method === 'studio.inputConflicts' || method === 'studio.inputGet' || method === 'studio.inputSet' || method === 'studio.assetAudit' ||
     method === 'studio.agentInfo' || method === 'studio.agentHistoryStep' || method === 'studio.agentUndoAll' || method === 'studio.agentBatchPreview' || method === 'studio.agentBatchApply' || method === 'studio.sceneBrush' || method === 'studio.splineEdit' || method === 'studio.stats' || method === 'studio.gpuStats' || method === 'studio.keepPlayChanges' || method === 'studio.extensions' || method === 'studio.extensionAction' || method === 'studio.extensionCreate' || method === 'studio.attachmentsGet' || method === 'studio.attachmentsSet' || method === 'studio.agentStart' || method === 'studio.agentStop' || method === 'studio.agentReset')

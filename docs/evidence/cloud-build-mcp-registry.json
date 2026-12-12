@@ -1,0 +1,15 @@
+{
+  "sha": "cfe7598050e90af863bedb3e8e4882244c38dfc2",
+  "argv": [
+    "python3",
+    "tools/mcp/audit_registry.py",
+    "/tmp/b/aiversemcp",
+    "--engine",
+    ".",
+    "--feature-manifest",
+    "docs/features/cloud-build.json"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/cloud-build-mcp-registry.log.txt",
+  "sha256": "113853c00be048fe6fad6f364e1f0a976814450d37d8a721af4356c8f5d861cf"
+}

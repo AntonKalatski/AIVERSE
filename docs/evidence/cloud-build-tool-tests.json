@@ -1,0 +1,10 @@
+{
+  "sha": "920f9b81ebb3df81e257301bed7e76e9eb99240a",
+  "argv": [
+    "python3",
+    "tools/cloudbuild/test_cloud_build.py"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/cloud-build-tool-tests.log.txt",
+  "sha256": "1aec814143f430476b6308c5a6552df10248a84eaff8b720ab0a7edc43736a1e"
+}
