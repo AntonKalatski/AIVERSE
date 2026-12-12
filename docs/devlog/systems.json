@@ -6478,6 +6478,15 @@
           "titleEn": "Shared texture budget and browser memory detection",
           "text": "Один бюджет памяти текстур на основную, дополнительные и подгружаемые модели; каждая модель уменьшается до первой загрузки, ничего уже загруженного не подменяется. Без явного бюджета веб-сборка берёт его из navigator.deviceMemory: до 2 ГБ 128 MiB, до 4 ГБ 256 MiB. Отчёт textureBudget показывает источник и размеры по моделям.",
           "textEn": "One texture memory budget for the main, additional and streamed models; each model is reduced before its first upload and nothing already resident is replaced. Without an explicit budget the web build derives one from navigator.deviceMemory: up to 2 GiB 128 MiB, up to 4 GiB 256 MiB. The textureBudget report shows the source and per-model sizes."
+        },
+        {
+          "id": "cloud-build",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Облачная сборка из Studio без своего Mac и SDK",
+          "titleEn": "Cloud builds from Studio without your own Mac or SDKs",
+          "text": "Кнопка «Собрать в облаке» в Studio собирает игру под iOS, Android, Windows, macOS, Linux и веб на GitHub Actions в репозитории самого разработчика или на его раннере, показывает прогресс по платформам и скачивает готовые .ipa, .apk, .aab, .exe, .app и веб-билд. Движок даёт общий workflow, заготовку для репозитория игры и мастер секретов подписи; своих серверов у AIVERSE нет, минуты идут из аккаунта разработчика.",
+          "textEn": "A Build in the cloud button in Studio builds the game for iOS, Android, Windows, macOS, Linux and web on GitHub Actions in the developer's own repository or on their own runner, shows progress per platform and downloads the finished .ipa, .apk, .aab, .exe, .app and web build. The engine ships a shared workflow, a starter file for the game repository and a signing secrets wizard; AIVERSE runs no servers, the minutes come from the developer's account."
         }
       ]
     },
