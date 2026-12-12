@@ -92,6 +92,12 @@ inline void runCaves(gfx::Device& d) {
     Settings dense = s; dense.seed = 0xfeedfacecafebeefull; dense.tunnelChance = 900; dense.chamberChance = 600; dense.cellCm = 1800;
     dense.tunnelRadiusCm = 600; dense.chamberRadiusCm = 900; dense.minYcm = -20000; dense.maxYcm = 20000;
     cave::runField(d, gpu, dense, 4096, 2, "dense");
+    if (!GpuCaveMesh::meshSupported(d)) {
+        // Adreno: chunk meshes stay on the CPU (see GpuCaveMesh::meshSupported); the kernels refuse to encode there.
+        std::cout << "COMPUTE GPU caves PASS (point density only; chunk mesh SKIP on " << d.info().name << ": CPU caves)\n";
+        gpu.shutdown(d);
+        return;
+    }
     size_t ties = 0;
     // Chunks that cross caves: chunk (0, -1, 0) at the default 16 x 100 cm spans y -1600..0 (top band edge).
     for (int64_t k = 0; k < 4; ++k) cave::runMesh(d, gpu, dense, {k - 2, k - 1, 1 - k}, 16, 100, "dense 16^3", ties);

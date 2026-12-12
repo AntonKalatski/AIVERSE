@@ -298,6 +298,12 @@ class GpuCaveMesh {
     enum K { Points, Grid, Count, Emit };
 public:
     static bool supported(const gfx::Device& d) { return spatial::gpuKernelSupported(d, 4); }
+    // Chunk mesh kernels (gridValues, countTriangles, emitTriangles). Off on Adreno: the Galaxy A05s (Adreno 610)
+    // loses the device (KGSL timestamp timeout) in the chunk grid and emit dispatches, so cave chunks are meshed on
+    // the CPU there (generateCaveMesh) until the cheaper per-edge kernels land. Point density (field) still runs.
+    static bool meshSupported(const gfx::Device& d) {
+        return supported(d) && d.info().name.find("Adreno") == std::string::npos;
+    }
     bool initialize(gfx::Device& d) {
         if (!supported(d)) return false;
         using namespace gpu_cave_detail;
@@ -323,19 +329,19 @@ public:
     static uint32_t cubeCount(const GpuCaveParams& p) { return p.chunk[0] * p.chunk[0] * p.chunk[0]; }
     // samples: int64 per lattice node ((resolution+1)^3, x fastest). p from gpuCaveChunkParams.
     bool gridValues(gfx::Device& d, gfx::BufferHandle samples, const GpuCaveParams& p) {
-        if (!set_.ready(d) || !d.frameSerial() || !p.chunk[0]) return false;
+        if (!set_.ready(d) || !meshSupported(d) || !d.frameSerial() || !p.chunk[0]) return false;
         if (!spatial::gpu_query_detail::bufferFits(d, samples, size_t(sampleCount(p)) * 8)) return false;
         return set_.encode(d, Grid, {samples}, &p, sizeof p, sampleCount(p));
     }
     bool countTriangles(gfx::Device& d, gfx::BufferHandle samples, gfx::BufferHandle counts, const GpuCaveParams& p) {
-        if (!set_.ready(d) || !d.frameSerial() || !p.chunk[0] || !spatial::gpuBuffersDistinct({samples, counts})) return false;
+        if (!set_.ready(d) || !meshSupported(d) || !d.frameSerial() || !p.chunk[0] || !spatial::gpuBuffersDistinct({samples, counts})) return false;
         if (!spatial::gpu_query_detail::bufferFits(d, counts, size_t(cubeCount(p)) * 4)) return false;
         return set_.encode(d, Count, {samples, counts}, &p, sizeof p, cubeCount(p));
     }
     // offsets: gpuCavePrefix of the counts; verts: 18 floats and tris: 10 ints per candidate triangle.
     bool emitTriangles(gfx::Device& d, gfx::BufferHandle samples, gfx::BufferHandle offsets, gfx::BufferHandle verts,
                        gfx::BufferHandle tris, uint32_t total, const GpuCaveParams& p) {
-        if (!set_.ready(d) || !d.frameSerial() || !p.chunk[0] || !total || !spatial::gpuBuffersDistinct({samples, offsets, verts, tris})) return false;
+        if (!set_.ready(d) || !meshSupported(d) || !d.frameSerial() || !p.chunk[0] || !total || !spatial::gpuBuffersDistinct({samples, offsets, verts, tris})) return false;
         using spatial::gpu_query_detail::bufferFits;
         if (!bufferFits(d, verts, size_t(total) * 72) || !bufferFits(d, tris, size_t(total) * 40)) return false;
         return set_.encode(d, Emit, {samples, offsets, verts, tris}, &p, sizeof p, cubeCount(p));

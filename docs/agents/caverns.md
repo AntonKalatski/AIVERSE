@@ -342,3 +342,11 @@ rounds a double edge interpolation and computes normals in double; the GPU uses 
 except possible misrounded x.5 ties, flagged, 1 cm allowance) and float normals (1e-4). Triangle order, layout and the
 zero-area cull match the CPU. The CPU mesh stays the reference and the default producer; no publication path changed.
 Tests `compute_gpu_*` (docs/compute-gpu.md "Cave density and mesh").
+
+### Adreno: chunk meshes on the CPU for 4.0 (2026-12-12)
+
+`GpuCaveMesh::meshSupported(device)` is false on Adreno: the chunk grid, count and emit kernels refuse to encode and
+chunk meshes stay on `generateCaveMesh`. Galaxy A05s (Adreno 610) lost the device (KGSL timestamp timeout) in the
+33^3 grid dispatch and in emit dispatches over about 100 triangles. `compute_gpu_*` still checks the point density
+there and prints the mesh skip. The proper fix (thread per edge vertex, normals from integer gradients, cheap
+int32 divisions in the field, mesh bit-identical to the CPU) is roadmap item `caverns-gpu-mobile` for 4.1.0.

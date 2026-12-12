@@ -70,7 +70,8 @@ inline void runCase(gfx::Device& d, bake::GpuMeshDistanceGrid& gpu, const Mesh& 
                 job.grid.spacing == cpu.spacing && job.grid.dimension == cpu.dimension, std::string("same lattice ") + name, d);
     auto b = bake::GpuMeshDistanceGrid::upload(d, job);
     require(b.nodes.valid() && b.order.valid() && b.triangles.valid() && b.values.valid(), "allocate SDF buffers", d);
-    submit(d, [&] { return gpu.encode(d, job, b); });
+    for (uint32_t pass = 0; pass < bake::GpuMeshDistanceGrid::passCount(job); ++pass)
+        submit(d, [&] { return gpu.encode(d, job, b, pass); });
     std::vector<float> values(job.sampleCount());
     require(d.readBuffer(b.values, values.data(), values.size() * 4), "read SDF values", d);
     bake::GpuMeshDistanceGrid::release(d, b);

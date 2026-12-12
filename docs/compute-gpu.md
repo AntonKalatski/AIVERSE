@@ -272,6 +272,11 @@ the SpectraFX static SDF baker and the `bakeSdf` graph action).
   extent. Sign differences occur only where both values are within that bound of zero.
 - Flow: `prepare` (CPU) -> `upload` -> `encode` in a frame -> read `values` -> `finish` (surface epsilon and distance
   checks as on the CPU). The CPU work budget does not apply on the GPU.
+- Passes: `encode(d, job, b, pass)` for `pass < passCount(job)` bakes at most `kPassSamples` (32,768) lattice nodes;
+  submit each pass in its own frame. One dispatch over 64^3 nodes and a few thousand triangles ran past the GPU
+  watchdog on Adreno 610 (Galaxy A05s: KGSL timestamp timeout, device lost); with passes the bake passes there.
+  `GpuSdfParams::range` holds the pass window (0 = whole lattice, the previous behaviour). Values per node are the
+  same either way.
 
 ## Planar Voronoi and Delaunay
 
@@ -313,6 +318,12 @@ results, so it was not done.
   float instead of double (check 1e-4). Zero-area facets are culled from integer centimetres like the CPU.
 - Measured on lavapipe and llvmpipe: every sample bit-identical; every vertex position identical (4743 tie-flagged
   candidate triangles, none differed); normals within 6e-8.
+- Adreno: `GpuCaveMesh::meshSupported` is false on Adreno devices and `gridValues`, `countTriangles` and
+  `emitTriangles` refuse to encode there, so chunk meshes are built on the CPU (`generateCaveMesh`). On the Galaxy
+  A05s (Adreno 610) the 33^3 grid dispatch and any emit dispatch over about 100 triangles lost the device (KGSL
+  timestamp timeout): one emit thread runs up to 12 triangles x 18 cave field evaluations, and each evaluation does
+  dozens of 64-iteration int64 divisions. Point density (`field`) still runs on the GPU there. Cheaper kernels for
+  mobile GPUs are planned for 4.1.0.
 
 ## Lightmap baker
 

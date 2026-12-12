@@ -13,6 +13,7 @@
 #pragma once
 #include "MeshDistanceGrid.h"
 #include "engine/spatial/GpuMeshSdf.h"
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -68,6 +69,21 @@ public:
         for(auto* h:{&b.nodes,&b.order,&b.triangles,&b.values})if(h->valid())d.destroyBuffer(*h);
         b={};
     }
+    // The bake is split into passes of at most kPassSamples lattice nodes; submit each pass in its own frame
+    // (encode(d, job, b, pass) then wait). One long dispatch over a large lattice (64^3 x 4096 triangles) runs
+    // past the mobile GPU watchdog on Adreno and loses the device. Values are the same per node either way.
+    static constexpr uint32_t kPassSamples=32768;
+    static uint32_t passCount(const GpuMeshDistanceJob& job){
+        return uint32_t((job.sampleCount()+kPassSamples-1)/kPassSamples);
+    }
+    bool encode(gfx::Device& d,const GpuMeshDistanceJob& job,const spatial::GpuMeshSdfBuffers& b,uint32_t pass){
+        const uint64_t first=uint64_t(pass)*kPassSamples;
+        if(first>=job.sampleCount())return false;
+        spatial::GpuSdfParams p=job.params;
+        p.range={uint32_t(first),uint32_t(std::min<uint64_t>(first+kPassSamples,job.sampleCount())),0u,0u};
+        return sdf_.bake(d,b,p,job.triangleCount);
+    }
+    // Whole lattice in one dispatch: fine for small grids and desktop GPUs; prefer the passes above.
     bool encode(gfx::Device& d,const GpuMeshDistanceJob& job,const spatial::GpuMeshSdfBuffers& b){
         return sdf_.bake(d,b,job.params,job.triangleCount);
     }
