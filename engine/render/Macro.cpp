@@ -1,4 +1,5 @@
 #include "Macro.h"
+#include "engine/core/HashPrimitives.h"
 #include "engine/spatial/QuadtreeLod.h"
 #include <algorithm>
 #include <array>
@@ -15,12 +16,7 @@ bool unit(float3 v) { return finite(v) && std::abs(dot(v,v)-1.f) < 1e-4f; }
 bool safeCellOrigin(int64_t x, uint32_t side) {
     return x <= std::numeric_limits<int64_t>::max() - int64_t(side-1);
 }
-uint64_t mix(uint64_t z) {
-    z += 0x9e3779b97f4a7c15ULL;
-    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
-    z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
-    return z ^ (z >> 31);
-}
+uint64_t mix(uint64_t z) { return splitMix64(z); }
 float random01(uint64_t key, uint64_t channel) {
     // Top 24 bits; exact binary float in [0,1).
     return float(mix(key ^ mix(channel)) >> 40) * (1.f / 16777216.f);

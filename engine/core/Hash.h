@@ -1,5 +1,7 @@
 // Incremental 64-bit FNV-1a used for simulation checksums (desync detection, replay verification).
+// The hash primitives themselves (FNV-1a, SplitMix64) are in HashPrimitives.h.
 #pragma once
+#include "HashPrimitives.h"
 #include <cstdint>
 #include <cstddef>
 #include <string>
@@ -57,7 +59,7 @@ public:
     void finishSections() { if (sections_) closeSection(); }
 
     void bytes(const void* data, size_t n) {
-        if (capturing()) { uint64_t c = kSeed; auto* p = static_cast<const uint8_t*>(data); for (size_t i = 0; i < n; ++i) { c ^= p[i]; c *= 0x100000001b3ull; } record('b', c, double(n)); }
+        if (capturing()) record('b', fnv1a64(static_cast<const uint8_t*>(data), n, kSeed), double(n));
         feed(data, n);
     }
     // Feed integers byte-by-byte in little-endian order so the hash is endian-independent.
@@ -69,19 +71,16 @@ public:
     void fx(FloatReal f) { if (capturing()) record('d', f.bits(), f.toDouble()); feed64(f.bits()); }  // float numeric mode: IEEE bits, same-build checksums only
     template <class S> void v3(const BasicVec3<S>& v) { fx(v.x); fx(v.y); fx(v.z); }
     void str(std::string_view s) {
-        if (capturing()) { uint64_t c = kSeed; for (unsigned char ch : s) { c ^= ch; c *= 0x100000001b3ull; } record('s', c, double(s.size())); }
+        if (capturing()) record('s', fnv1a64(s, kSeed), double(s.size()));
         feed32(uint32_t(s.size())); feed(s.data(), s.size());
     }
     uint64_t value() const { return h_; }
 
 private:
-    static constexpr uint64_t kSeed = 0xcbf29ce484222325ull;
-    void feed(const void* data, size_t n) {
-        auto* p = static_cast<const uint8_t*>(data);
-        for (size_t i = 0; i < n; ++i) { h_ ^= p[i]; h_ *= 0x100000001b3ull; }
-    }
-    void feed64(uint64_t v) { for (int i = 0; i < 8; ++i) { uint8_t b = uint8_t(v >> (i * 8)); feed(&b, 1); } }
-    void feed32(uint32_t v) { for (int i = 0; i < 4; ++i) { uint8_t b = uint8_t(v >> (i * 8)); feed(&b, 1); } }
+    static constexpr uint64_t kSeed = kFnv64Offset;
+    void feed(const void* data, size_t n) { h_ = fnv1a64(static_cast<const uint8_t*>(data), n, h_); }
+    void feed64(uint64_t v) { h_ = fnv1a64Le(h_, v, 8); }
+    void feed32(uint32_t v) { h_ = fnv1a64Le(h_, v, 4); }
     bool capturing() const { return sections_ && sections_->captureValues; }
     void record(char kind, uint64_t bits, double num) {
         auto& dst = open_ ? sections_->entries.back().values : pending_;

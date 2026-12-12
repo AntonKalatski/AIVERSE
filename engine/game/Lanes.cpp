@@ -4,6 +4,7 @@
 // obstacle). Units sent between buildings are spread over the lanes round-robin and follow their
 // lane strictly. Lanes regenerate when buildings or obstacles change.
 #include "Internal.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 
 namespace aiverse::game {
@@ -189,8 +190,8 @@ void GameCore::sysLanes(Simulation& sim) {
     if (sim.tick() % 20 != 0) return;
     World& w = sim.world();
     GameState& gs = state(sim);
-    uint32_t h = 2166136261u;
-    auto mix = [&](uint64_t v) { for (int i = 0; i < 8; ++i) { h ^= uint32_t(v >> (8 * i)) & 0xFF; h *= 16777619u; } };
+    uint32_t h = kFnv32Offset;
+    auto mix = [&](uint64_t v) { h = fnv1a32Le(h, v); };
     w.each<Garrison, Footprint>([&](Entity e, Garrison&, Footprint& f) { mix(e.packed()); mix(uint64_t(uint32_t(f.x)) | uint64_t(uint32_t(f.y)) << 32); });
     for (size_t i = 0; i < gs.grid.blocked.size(); ++i) if (gs.grid.blocked[i] || !(gs.grid.flags[i] & kCellGround)) mix(i);
     if (h == gs.laneSignature && !gs.lanes.empty()) return;

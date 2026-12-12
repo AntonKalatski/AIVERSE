@@ -1,5 +1,6 @@
 // Planet renderer (see GamePlanetRender.h).
 #include "GamePlanetRender.h"
+#include "engine/core/HashPrimitives.h"
 #include "engine/world/PlanetSnowFineMeshSet.h"
 #include "engine/render/MacroSnowDepthCoating.h"
 #include "engine/view/Frustum.h"
@@ -823,8 +824,7 @@ void PlanetRenderer::setupDetail(const PlanetBody& pb, Body& b) {
     p.k = k;
     p.roughness = pb.roughness >= 0 ? pb.roughness : look_.roughness * 1.5f;
     p.craters = pb.craters >= 0 ? pb.craters : pb.kind == PlanetBody::Kind::Moon ? 0.6f : 0.0f;
-    uint32_t h = 2166136261u;
-    for (char ch : pb.id) h = (h ^ uint8_t(ch)) * 16777619u;
+    const uint32_t h = fnv1a32(pb.id);
     p.seed = h | 1u;
     const auto t0 = std::chrono::steady_clock::now();
     b.surf->initDetail(pb, p);

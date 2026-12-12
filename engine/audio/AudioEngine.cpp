@@ -1,5 +1,6 @@
 // Main-thread side: bank loading, cooldowns, volumes, the audio device.
 #include "MiniaudioConfig.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -21,9 +22,7 @@ constexpr int kSynthRate = 44100;
 float num(const Json& j, float def) { return j.isNumber() ? float(j.fx().toDouble()) : def; }
 
 uint32_t nameSeed(const std::string& s) {
-    uint32_t h = 2166136261u;
-    for (unsigned char c : s) { h ^= c; h *= 16777619u; }
-    return h;
+    return fnv1a32(s);
 }
 
 bool writeWav(const std::string& path, const std::vector<float>& stereo, int rate) {

@@ -1,4 +1,5 @@
 #include "EconomyInternal.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -256,12 +257,7 @@ size_t cohort(const std::string &player, const std::string &experiment, const st
         total += w;
     if (!total)
         return weights.size();
-    uint64_t h = 14695981039346656037ULL;
-    auto s = payload(player, experiment);
-    for (unsigned char c : s) {
-        h ^= c;
-        h *= 1099511628211ULL;
-    }
+    const uint64_t h = fnv1a64(payload(player, experiment));
     auto n = h % total;
     for (size_t i = 0; i < weights.size(); ++i) {
         if (n < weights[i])

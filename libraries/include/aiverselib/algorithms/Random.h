@@ -1,11 +1,12 @@
 #pragma once
 #include <cstdint>
+#include "engine/core/HashPrimitives.h"
 #include <optional>
 #include <span>
 #include <utility>
 #include <limits>
 namespace aiverse::lib::algorithms {
-inline uint64_t randomMix(uint64_t x){x=(x^(x>>30))*0xbf58476d1ce4e5b9ull;x=(x^(x>>27))*0x94d049bb133111ebull;return x^(x>>31);}
+inline uint64_t randomMix(uint64_t x){return ::aiverse::splitMix64Finalize(x);}
 inline uint64_t deriveSeed(uint64_t root,uint64_t domain,uint64_t key){return randomMix(randomMix(root+0x9e3779b97f4a7c15ull)^randomMix(domain)^randomMix(key+0xd1b54a32d192ed03ull));}
 struct Pcg32 {
     uint64_t state=0,increment=1;

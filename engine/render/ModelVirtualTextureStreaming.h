@@ -16,6 +16,7 @@
 // single base-colour atlas).
 #pragma once
 #include "VirtualTextureModelFeedback.h"
+#include "engine/core/HashPrimitives.h"
 #include "ModelVirtualTextureFallback.h"
 #include "Model.h"
 #include "../gfx/VirtualTextureArchiveManifest.h"
@@ -62,8 +63,8 @@ inline bool prepareModelVirtualTextureArchive(
         return false;
     }
     std::vector<std::string> bytes(sources.size());
-    uint64_t rev = 14695981039346656037ULL;
-    auto mix = [&rev](uint64_t v) { for (int i = 0; i < 8; ++i) { rev ^= (v >> (8 * i)) & 0xffu; rev *= 1099511628211ULL; } };
+    uint64_t rev = kFnv64Offset;
+    auto mix = [&rev](uint64_t v) { rev = fnv1a64Le(rev, v); };
     for (size_t i = 0; i < sources.size(); ++i) {
         if (!read(sources[i].image, bytes[i]) || bytes[i].empty()) {
             error = "cannot read VT source " + sources[i].image;

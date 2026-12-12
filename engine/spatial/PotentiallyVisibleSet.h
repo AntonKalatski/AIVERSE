@@ -1,5 +1,6 @@
 #pragma once
 #include "PortalVisibility.h"
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -178,10 +179,10 @@ private:
     void set(uint32_t a,uint32_t b){bits_[std::size_t(a)*words_+(b>>5)]|=uint32_t(1)<<(b&31);}
     // FNV-1a over every word except the checksum slot.
     static uint32_t checksum(std::span<const uint32_t> data){
-        uint32_t h=2166136261u;
+        uint32_t h=kFnv32Offset;
         for(std::size_t i=0;i<data.size();++i){
             if(i==5)continue;
-            for(int k=0;k<4;++k){h^=(data[i]>>(8*k))&0xffu;h*=16777619u;}
+            h=fnv1a32Le(h,data[i],4);
         }
         return h;
     }

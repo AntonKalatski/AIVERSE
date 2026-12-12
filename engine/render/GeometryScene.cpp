@@ -1,4 +1,5 @@
 #include <cstdlib>
+#include "engine/core/HashPrimitives.h"
 #include "GeometryScene.h"
 #include "SunShadowRigidPose.h"
 #include "StrataAutoSelect.h"
@@ -2247,11 +2248,8 @@ bool GeometryScene::tryStrataVulkanGpuDraw(
         // A new source revision/policy creates a new camera history
         // identity. Never borrow temporal data from a different model
         // upload or an earlier hysteresis setting.
-        uint64_t temporalRevision=0xcbf29ce484222325ull;
-        const auto mixRevision=[&](uint64_t value) {
-            temporalRevision^=value;
-            temporalRevision*=1099511628211ull;
-        };
+        uint64_t temporalRevision=kFnv64Offset;
+        const auto mixRevision=[&](uint64_t value) { temporalRevision=fnvMix64(temporalRevision,value); };
         mixRevision(instance.model->geometryRevision);
         mixRevision(instance.model->materialRevision);
         mixRevision(strataGpuLodPolicyEpoch_);

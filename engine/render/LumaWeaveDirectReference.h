@@ -7,6 +7,7 @@
 // registry sources, never silently discards potentially contributing lights.
 #pragma once
 #include "LumaWeaveClusters.h"
+#include "engine/core/HashPrimitives.h"
 #include "GiGpuBvh.h"
 #include <algorithm>
 #include <cmath>
@@ -114,11 +115,7 @@ private:
     }
     static uint32_t random32(uint64_t& state) {
         // Deterministic SplitMix64; no std::uniform distribution platform drift.
-        state+=0x9e3779b97f4a7c15ULL;
-        uint64_t z=state;
-        z=(z^(z>>30))*0xbf58476d1ce4e5b9ULL;
-        z=(z^(z>>27))*0x94d049bb133111ebULL;
-        return uint32_t((z^(z>>31))>>32);
+        return uint32_t(splitMix64Next(state)>>32);
     }
     // Shading point of a source as seen from `position` (shader lumaLightPoint).
     static float3 lightPoint(const LumaLight& light,float3 position) {

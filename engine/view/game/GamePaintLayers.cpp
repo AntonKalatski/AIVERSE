@@ -1,4 +1,5 @@
 #include "engine/gfx/MetalShaderSource.h"
+#include "engine/core/HashPrimitives.h"
 #include "GamePaintLayers.h"
 #include "GameView.h"
 #include <algorithm>
@@ -319,8 +320,8 @@ void GamePaintLayers::drawCells(render::Renderer3D& r,gfx::Device& dev,render::P
   if(!l.canvas.upload(0,0,tw,th,l.bytes.data(),tw*4))
    return; // retain palette/cell dirty flags until GPU upload succeeds
   if(p.coast&&p.cellsDirty){   // the shoreline is static: rebuilt only when the sea mask changes
-   std::vector<uint8_t> sea(size_t(tw)*th);uint64_t key=14695981039346656037ull;
-   for(size_t i=0;i<sea.size();++i){sea[i]=l.bytes[i*4+3]==p.seaId;key=(key^sea[i])*1099511628211ull;}
+   std::vector<uint8_t> sea(size_t(tw)*th);uint64_t key=kFnv64Offset;
+   for(size_t i=0;i<sea.size();++i){sea[i]=l.bytes[i*4+3]==p.seaId;key=fnvMix64(key,sea[i]);}
    if(key!=l.seaKey||!l.coast.valid()){
     std::vector<uint8_t> coast;coastDistance(sea,tw,th,coast);
     if(!l.coast.valid()){gfx::TextureDesc td;td.width=tw;td.height=th;td.filter=gfx::Filter::Linear;td.data=coast.data();td.label="paint coast";l.coast=dev.createTexture(td);}
@@ -469,8 +470,8 @@ void GamePaintLayers::draw(render::Renderer3D& r,gfx::Device& dev,const std::sha
   if(!sample.valid())continue;
   // Rebuild only if the visibility/land mask changes; terrain geometry itself is stable.
   // Small flat maps share a single surface draw per layer.
-  uint64_t key=14695981039346656037ull;
-  for(size_t i=0;i<g.flags.size();++i){key^=uint64_t(g.flags[i]) | (uint64_t(!vision||(i<vision->size()&&(*vision)[i]>0))<<8);key*=1099511628211ull;}
+  uint64_t key=kFnv64Offset;
+  for(size_t i=0;i<g.flags.size();++i)key=fnvMix64(key,uint64_t(g.flags[i]) | (uint64_t(!vision||(i<vision->size()&&(*vision)[i]>0))<<8));
   if(key!=l.meshKey||!l.mesh.vb.valid()){
   render::MeshBuilder mb;
   for(int y=0;y<h_;++y)for(int x=0;x<w_;++x){

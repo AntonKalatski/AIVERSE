@@ -3,6 +3,7 @@
 // Library I/O is injected by native hosts; no filesystem, RHI or game-specific code.
 #pragma once
 #include "VfxGraph.h"
+#include "engine/core/HashPrimitives.h"
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -143,9 +144,7 @@ public:
     size_t size() const {return cache_.size();}
 private:
     static uint64_t hash(const std::string& content) {
-        uint64_t h=14695981039346656037ull;
-        for(unsigned char c:content){h^=c;h*=1099511628211ull;}
-        return h;
+        return fnv1a64(content);
     }
     struct Entry { uint64_t checksum=0; Json library; };
     Reader reader_;

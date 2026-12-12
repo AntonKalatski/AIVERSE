@@ -2,6 +2,7 @@
 // only shader programs, pipeline state, uniforms and resolved texture resources matter.
 #pragma once
 #include <algorithm>
+#include "engine/core/HashPrimitives.h"
 #include <cmath>
 namespace aiverse::render {
 // PBR material uniform light.w carries two independent features:
@@ -66,8 +67,8 @@ inline bool equivalentGpuMaterial(const Model& ma, const Material& a,
 // Fast, collision-safe grouping key. Hash collisions are resolved with
 // equivalentGpuMaterial(), never treated as automatic material equivalence.
 inline uint64_t gpuMaterialStateHash(const Model& model, const Material& m) {
-    uint64_t hash = 14695981039346656037ull;
-    auto u = [&](uint64_t v) { hash ^= v; hash *= 1099511628211ull; };
+    uint64_t hash = kFnv64Offset;
+    auto u = [&](uint64_t v) { hash = fnvMix64(hash, v); };
     auto f = [&](float v) { u(v == 0 ? 0u : std::bit_cast<uint32_t>(v)); };
     auto str = [&](std::string_view v) {
         u(v.size());
@@ -189,10 +190,8 @@ inline bool equivalentGpuIcbPbrPipelineMaterial(const Material& a,
 }
 
 inline uint64_t gpuIcbPbrPipelineHash(const Material& m) {
-    uint64_t h=14695981039346656037ull;
-    const auto mix=[&](uint64_t value) {
-        h^=value; h*=1099511628211ull;
-    };
+    uint64_t h=kFnv64Offset;
+    const auto mix=[&](uint64_t value) { h=fnvMix64(h,value); };
     mix(m.shaderGraph ? 1u : 0u);
     mix(uint32_t(m.alpha));
     mix(m.transparent ? 1u : 0u);

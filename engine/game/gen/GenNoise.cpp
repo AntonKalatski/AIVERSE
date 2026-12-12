@@ -1,4 +1,5 @@
 #include "GenNoise.h"
+#include "engine/core/HashPrimitives.h"
 
 namespace aiverse::gen {
 
@@ -7,12 +8,7 @@ uint32_t hash32(uint32_t a) {
     return a;
 }
 
-uint64_t mix64(uint64_t z) {
-    z += 0x9e3779b97f4a7c15ull;
-    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
-    z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
-    return z ^ (z >> 31);
-}
+uint64_t mix64(uint64_t z) { return splitMix64(z); }
 
 uint32_t hashCoords(int32_t x, int32_t y, int32_t z, uint32_t seed) {
     uint32_t h = hash32(seed ^ 0x9e3779b9u);

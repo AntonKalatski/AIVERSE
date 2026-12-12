@@ -3,6 +3,7 @@
 // and procedural envelopes, clip events, foot IK, animation LOD, corpses that outlive their
 // entity. Presentation only; reads the scene, never the simulation.
 #include "GameView.h"
+#include "engine/core/HashPrimitives.h"
 #include "engine/render/AnimationLod.h"
 #include "engine/view/View.h"
 #include "engine/view/AppearanceAuthoringService.h"
@@ -54,12 +55,7 @@ float wrap(float a) {
     return a;
 }
 float yawOf(float3 f) { return std::atan2(-f.z, f.x); }
-uint64_t mix64(uint64_t x) { // splitmix: stable per-object variety (variant, phase, clip pick)
-    x += 0x9e3779b97f4a7c15ull;
-    x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
-    x = (x ^ (x >> 27)) * 0x94d049bb133111ebull;
-    return x ^ (x >> 31);
-}
+uint64_t mix64(uint64_t x) { return splitMix64(x); }   // stable per-object variety (variant, phase, clip pick)
 bool fresh(float age, float dt) { return age <= dt + 1e-4f; }
 } // namespace
 

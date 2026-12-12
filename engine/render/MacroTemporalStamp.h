@@ -3,15 +3,12 @@
 // Not a pixel/object identity buffer, and not a GPU visibility result.
 // PRISMA alone owns the persistent per-view HDR history.
 #include <bit>
+#include "engine/core/HashPrimitives.h"
 #include <cmath>
 #include <cstdint>
 
 namespace aiverse::render::macro {
-inline uint64_t temporalMix(uint64_t x) noexcept {
-    x=(x^(x>>30))*0xbf58476d1ce4e5b9ull;
-    x=(x^(x>>27))*0x94d049bb133111ebull;
-    return x^(x>>31);
-}
+inline uint64_t temporalMix(uint64_t x) noexcept { return splitMix64Finalize(x); }
 struct TemporalMemberHash {
     uint64_t value=0x6d6163726f74656dull;
     bool valid=true;

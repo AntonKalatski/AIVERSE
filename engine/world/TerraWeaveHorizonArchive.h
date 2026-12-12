@@ -3,6 +3,7 @@
 // Native projects decide how to store and retrieve these blobs (pack/asset/CDN).
 #pragma once
 #include "engine/world/TerraWeaveHorizon.h"
+#include "engine/core/HashPrimitives.h"
 #include <bit>
 #include <algorithm>
 #include <cstddef>
@@ -51,12 +52,7 @@ inline int64_t getI64(std::span<const uint8_t> in,size_t& at) {
     return std::bit_cast<int64_t>(get64(in,at));
 }
 inline uint64_t checksum(std::span<const uint8_t> bytes) {
-    uint64_t hash=14695981039346656037ULL;
-    for(const uint8_t value:bytes) {
-        hash^=value;
-        hash*=1099511628211ULL;
-    }
-    return hash;
+    return fnv1a64(bytes.data(),bytes.size());
 }
 inline void validate(const HorizonBake& b) {
     if(b.atlasWidth==0||b.atlasWidth!=b.atlasHeight||
@@ -138,8 +134,8 @@ inline void validate(const HorizonBake& b) {
 inline uint64_t horizonArchiveFingerprint(
         const TerrainSettings& terrain,const BiomeSettings& biomes,
         const HorizonSettings& settings,uint64_t authoredContentHash=0) {
-    uint64_t h=14695981039346656037ULL;
-    const auto add=[&](uint64_t value){h^=value;h*=1099511628211ULL;};
+    uint64_t h=kFnv64Offset;
+    const auto add=[&](uint64_t value){h=fnvMix64(h,value);};
     add(horizon_archive_detail::kVersion);
     add(terrain.seed);
     add(static_cast<uint32_t>(terrain.baseHeightCm));

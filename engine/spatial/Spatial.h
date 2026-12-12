@@ -1,5 +1,6 @@
 #pragma once
 #include "ExactIntegerMetric.h"
+#include "engine/core/HashPrimitives.h"
 #include "IntegerCellRange.h"
 #include <array>
 #include <map>
@@ -27,7 +28,7 @@ private:
     struct PointHash {
         size_t operator()(const Point& p)const noexcept{
             uint64_t h=0x9e3779b97f4a7c15ULL;
-            for(auto x:p){uint64_t v=uint64_t(x);v=(v^(v>>30))*0xbf58476d1ce4e5b9ULL;v=(v^(v>>27))*0x94d049bb133111ebULL;v^=v>>31;h^=v+0x9e3779b97f4a7c15ULL+(h<<6)+(h>>2);}
+            for(auto x:p){const uint64_t v=splitMix64Finalize(uint64_t(x));h^=v+0x9e3779b97f4a7c15ULL+(h<<6)+(h>>2);}
             return size_t(h);
         }
     };

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "VfxGraph.h"
+#include "engine/core/HashPrimitives.h"
 #include "ParticleSystem.h"
 #include <cstdint>
 #include <functional>
@@ -90,10 +91,10 @@ public:
             }
             return result;
         }
-        uint64_t dependencyHash=14695981039346656037ull;
+        uint64_t dependencyHash=kFnv64Offset;
         for(const auto& [path,bytes]:dependencies){
-            dependencyHash=(dependencyHash^hash(path))*1099511628211ull;
-            dependencyHash=(dependencyHash^hash(bytes))*1099511628211ull;
+            dependencyHash=fnvMix64(dependencyHash,hash(path));
+            dependencyHash=fnvMix64(dependencyHash,hash(bytes));
         }
         if(old!=compiled_.end()&&old->second.sourceHash==fileHash&&
            old->second.hasDependencies==!dependencies.empty()&&old->second.dependencyHash==dependencyHash){
@@ -129,12 +130,7 @@ public:
 private:
     struct Entry { uint64_t sourceHash; int id; bool hasDependencies; uint64_t dependencyHash; };
     static uint64_t hash(const std::string& value) {
-        uint64_t h = 14695981039346656037ull;
-        for (unsigned char c : value) {
-            h ^= c;
-            h *= 1099511628211ull;
-        }
-        return h;
+        return fnv1a64(value);
     }
     static std::string hex(uint64_t value) {
         static constexpr char chars[] = "0123456789abcdef";

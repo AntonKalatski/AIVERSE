@@ -1,4 +1,5 @@
 #include "Pack.h"
+#include "engine/core/HashPrimitives.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -93,10 +94,7 @@ std::string normalizePath(std::string_view p) {
 }
 
 uint64_t hashBytes(const void* data, size_t n) {
-    auto* p = static_cast<const uint8_t*>(data);
-    uint64_t h = 0xcbf29ce484222325ull;
-    for (size_t i = 0; i < n; ++i) { h ^= p[i]; h *= 0x100000001b3ull; }
-    return h;
+    return fnv1a64(static_cast<const uint8_t*>(data), n);
 }
 
 std::unique_ptr<Pack> Pack::openFile(const std::string& path, std::string* error) {

@@ -3,6 +3,7 @@
 // The caller owns job scheduling and ECS commit order.
 #pragma once
 #include "engine/spatial/IntegerCellRange.h"
+#include "engine/core/HashPrimitives.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -130,11 +131,7 @@ struct VegetationPatchComponent {
 };
 
 namespace detail {
-inline uint64_t mix64(uint64_t x) {
-    x ^= x >> 30; x *= 0xbf58476d1ce4e5b9ULL;
-    x ^= x >> 27; x *= 0x94d049bb133111ebULL;
-    return x ^ (x >> 31);
-}
+inline uint64_t mix64(uint64_t x) { return splitMix64Finalize(x); }
 inline uint64_t hash2(int64_t x, int64_t z, uint64_t seed) {
     return mix64(seed ^ mix64(static_cast<uint64_t>(x) + 0x9e3779b97f4a7c15ULL) ^
                  mix64(static_cast<uint64_t>(z) + 0xd1b54a32d192ed03ULL));

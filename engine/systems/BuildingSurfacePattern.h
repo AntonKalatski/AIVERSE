@@ -3,6 +3,7 @@
 // grammar. No renderer, platform IO, game or GPU dependency. A project
 // texture GUID always overrides the corresponding procedural channel.
 #include <array>
+#include "engine/core/HashPrimitives.h"
 #include <algorithm>
 #include <cstdint>
 #include <cmath>
@@ -41,9 +42,7 @@ inline uint32_t buildingSurfacePixelHash(uint32_t seed,int x,int y) {
         uint32_t(x)*0x9e3779b9u ^ uint32_t(y)*0x85ebca6bu);
 }
 inline uint32_t buildingSurfaceNameSeed(std::string_view name,uint32_t seed) {
-    uint32_t hash=2166136261u ^ seed;
-    for(unsigned char c:name){hash^=c;hash*=16777619u;}
-    return buildingSurfaceHash(hash);
+    return buildingSurfaceHash(fnv1a32(name,kFnv32Offset^seed));
 }
 inline float buildingSurfaceSmoothNoise(uint32_t seed,int x,int y,int cell) {
     // Periodic smooth value noise on a 128x128 tile; cell must divide 128.

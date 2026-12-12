@@ -3,6 +3,7 @@
 // The server/Simulation never uploads models or writes renderer state.
 // The existing render::RenderDeviceLifetime and gfx::Device own GPU epochs.
 #include "engine/buildings/BuildingDualLeafGameSession.h"
+#include "engine/core/HashPrimitives.h"
 #include "engine/buildings/BuildingLiftRenderState.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/RenderDeviceLifetime.h"
@@ -232,8 +233,8 @@ private:
         // Stable within one scene instance and generation-independent of
         // rendering order or floating-origin cell. The host reserves a
         // different namespace for each concurrent scene instance.
-        uint64_t hash=14695981039346656037ull;
-        auto put=[&](uint8_t byte){hash^=byte;hash*=1099511628211ull;};
+        uint64_t hash=kFnv64Offset;
+        auto put=[&](uint8_t byte){hash=fnv1a64(&byte,1,hash);};
         for(int i=0;i<8;++i)put(uint8_t(namespace_>>(i*8)));
         for(unsigned char ch:socket)put(ch);
         put(leaf);

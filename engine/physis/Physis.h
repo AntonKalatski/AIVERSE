@@ -3,6 +3,7 @@
 // A game or server drives advance() exactly once per committed fixed simulation tick.
 #pragma once
 #include "../core/ECS.h"
+#include "engine/core/HashPrimitives.h"
 #include "../core/Fixed.h"
 #include "PhysisParallel.h"
 #include "PhysisChunkMask.h"
@@ -63,12 +64,7 @@ struct Sample {
 };
 
 // Stateless, portable 64-bit avalanche; never use std::hash for simulation.
-inline std::uint64_t mix64(std::uint64_t value) {
-    value += 0x9e3779b97f4a7c15ull;
-    value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9ull;
-    value = (value ^ (value >> 27)) * 0x94d049bb133111ebull;
-    return value ^ (value >> 31);
-}
+inline std::uint64_t mix64(std::uint64_t value) { return splitMix64(value); }
 
 inline std::uint64_t cellKey(std::uint64_t seed, std::int32_t x, std::int32_t z) {
     return mix64(seed ^ (std::uint64_t(std::uint32_t(x)) << 32)

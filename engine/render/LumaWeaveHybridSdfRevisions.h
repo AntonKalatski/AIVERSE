@@ -1,11 +1,12 @@
 #pragma once
 #include "LumaWeaveHybridSdfGeometryChanges.h"
+#include "engine/core/HashPrimitives.h"
 #include <unordered_map>
 namespace aiverse::render::hybrid {
 struct SdfBrickKeyHash {
  size_t operator()(const SdfBrickKey& k)const{
-  uint64_t h=14695981039346656037ull;
-  for(uint64_t v:{k.world,k.region,uint64_t(k.x),uint64_t(k.y),uint64_t(k.z),uint64_t(k.level)}){h^=v;h*=1099511628211ull;}
+  uint64_t h=kFnv64Offset;
+  for(uint64_t v:{k.world,k.region,uint64_t(k.x),uint64_t(k.y),uint64_t(k.z),uint64_t(k.level)})h=fnvMix64(h,v);
   return size_t(h);
  }
 };
