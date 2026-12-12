@@ -63,34 +63,45 @@ inline constexpr char kCap[]=R"S(
     }
     results[row]=count;
 )S";
+// The running k best live in the thread's own output row (no private arrays: Adreno, Galaxy A05s, lost the device
+// with dynamically indexed local arrays); entries {id, d2 low, d2 high, 0} in (d2, id) order.
 inline constexpr char kNearest[]=R"S(
     if(i>=p.info.x)return;
     ivec4 q=queries[i];
-    uint k=p.info.y;
-    uint ids[32];uvec2 ds[32];uint n=0u;
+    uint k=p.info.y,row=i*k,n=0u;
+    for(uint s=0u;s<k;++s)results[row+s]=uvec4(0xffffffffu,0u,0u,0u);
     if(q.x!=0||q.y!=0||q.z!=0){
         for(uint c=0u;c<p.info.z;++c){
             ivec4 b=cells[c];
             if(n==k){
-                uvec2 kth=ds[k-1u];
-                uint s=uint(sqrt(float(kth.y)*4294967296.0+float(kth.x)))+2u;
+                uvec4 kth=results[row+k-1u];
+                uint s=uint(sqrt(float(kth.z)*4294967296.0+float(kth.y)))+2u;
                 uint r=uint(b.w)+s;
                 if(!uLe(chord2(b,q),mul32(r,r)))continue;
             }
             for(uint j=first[c];j<first[c+1u];++j){
                 ivec4 pt=points[j];
                 uvec2 d=chord2(pt,q);uint id=uint(pt.w);
-                if(n==k&&!(uLt(d,ds[k-1u])||(d.x==ds[k-1u].x&&d.y==ds[k-1u].y&&id<ids[k-1u])))continue;
-                uint pos=n<k?n:k-1u;
-                if(n<k)++n;
-                while(pos>0u&&(uLt(d,ds[pos-1u])||(d.x==ds[pos-1u].x&&d.y==ds[pos-1u].y&&id<ids[pos-1u]))){
-                    ds[pos]=ds[pos-1u];ids[pos]=ids[pos-1u];--pos;
+                if(n==k){
+                    uvec4 w=results[row+k-1u];
+                    bool better=uLt(d,w.yz);
+                    if(!better&&d.x==w.y&&d.y==w.z&&id<w.x)better=true;
+                    if(!better)continue;
                 }
-                ds[pos]=d;ids[pos]=id;
+                uint pos=k-1u;
+                if(n<k){pos=n;n=n+1u;}
+                for(uint t=0u;t<k;++t){   // insertion, at most k moves
+                    if(pos==0u)break;
+                    uvec4 w=results[row+pos-1u];
+                    bool before=uLt(d,w.yz);
+                    if(!before&&d.x==w.y&&d.y==w.z&&id<w.x)before=true;
+                    if(!before)break;
+                    results[row+pos]=w;pos=pos-1u;
+                }
+                results[row+pos]=uvec4(id,d.x,d.y,0u);
             }
         }
     }
-    for(uint s=0u;s<k;++s)results[i*k+s]=s<n?uvec4(ids[s],ds[s].x,ds[s].y,0u):uvec4(0xffffffffu,0u,0u,0u);
 )S";
 inline std::string source(bool metal,bool nearest){
     return gpuKernelSource(metal,{{"ivec4","cells"},{"uint","first"},{"ivec4","points"},{"ivec4","queries"},

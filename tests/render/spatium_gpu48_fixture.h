@@ -4,6 +4,7 @@
 #include "engine/spatial/GpuCubeSphere.h"
 #include "engine/spatial/GpuSphereIndex.h"
 #include <cmath>
+#include <cstdlib>
 
 namespace aiverse::spatial::test48 {
 using test45::Buffers;using test45::Rng;using test45::require;using test45::submit;
@@ -41,16 +42,24 @@ inline void sphereCase(gfx::Device& d,GpuSphereIndex& g,int faceSize,uint32_t n,
         for(size_t j=0;j<near.size();++j)wantNear[q*k+j]={near[j].second,uint32_t(uint64_t(near[j].first)),uint32_t(uint64_t(near[j].first)>>32),0};
     }
     Buffers b(d);
-    auto cells=b.upload(pk.cells),first=b.upload(pk.first),points=b.upload(pk.points),qb=b.upload(qs);
-    auto capOut=b.upload(std::vector<uint32_t>(wantCap.size(),0)),nearOut=b.make(wantNear.size()*16);
+    auto cells=b.upload(pk.cells),first=b.upload(pk.first),points=b.upload(pk.points);
     const uint32_t cellCount=uint32_t(pk.cells.size());
-    GpuSphereParams pc{};pc.info={queries,cap,cellCount,0};
-    GpuSphereParams pn{};pn.info={queries,k,cellCount,0};
-    GpuSphereParams bad=pn;bad.info[1]=kGpuSphereMaxK+1;
-    submit(d,[&]{return g.cap(d,{cells,first,points,qb,capOut},pc)&&!g.nearest(d,{cells,first,points,qb,nearOut},bad)&&
-                        g.nearest(d,{cells,first,points,qb,nearOut},pn);});
-    require(b.read<uint32_t>(capOut,wantCap.size())==wantCap,"GPU sphere cap equals SphereIndex::cap n="+std::to_string(n),d);
-    require(b.read<std::array<uint32_t,4>>(nearOut,wantNear.size())==wantNear,"GPU sphere kNN equals SphereIndex::nearest n="+std::to_string(n),d);
+    std::vector<uint32_t> gotCap;std::vector<std::array<uint32_t,4>> gotNear;
+    for(uint32_t q0=0;q0<queries;q0+=256){   // short submissions (mobile): 256 queries each
+        const uint32_t m=std::min(256u,queries-q0);
+        auto qb=b.upload(std::vector<std::array<int32_t,4>>(qs.begin()+q0,qs.begin()+q0+m));
+        auto capOut=b.upload(std::vector<uint32_t>(size_t(m)*(cap+1),0)),nearOut=b.make(size_t(m)*k*16);
+        GpuSphereParams pc{};pc.info={m,cap,cellCount,0};
+        GpuSphereParams pn{};pn.info={m,k,cellCount,0};
+        GpuSphereParams bad=pn;bad.info[1]=kGpuSphereMaxK+1;
+        if(std::getenv("AIVERSE_GPU_DUMP"))std::cout<<"DUMP sphere index faceSize "<<faceSize<<" points "<<n<<" queries "<<q0<<"+"<<m<<" cells "<<cellCount<<std::endl;
+        submit(d,[&]{return g.cap(d,{cells,first,points,qb,capOut},pc)&&!g.nearest(d,{cells,first,points,qb,nearOut},bad)&&
+                            g.nearest(d,{cells,first,points,qb,nearOut},pn);});
+        const auto c=b.read<uint32_t>(capOut,size_t(m)*(cap+1));gotCap.insert(gotCap.end(),c.begin(),c.end());
+        const auto nn=b.read<std::array<uint32_t,4>>(nearOut,size_t(m)*k);gotNear.insert(gotNear.end(),nn.begin(),nn.end());
+    }
+    require(gotCap==wantCap,"GPU sphere cap equals SphereIndex::cap n="+std::to_string(n),d);
+    require(gotNear==wantNear,"GPU sphere kNN equals SphereIndex::nearest n="+std::to_string(n),d);
 }
 inline void runSphereIndex(gfx::Device& d){
     if(!GpuSphereIndex::supported(d)){std::cout<<"SPATIUM GPU sphere index SKIP (unsupported)\n";return;}

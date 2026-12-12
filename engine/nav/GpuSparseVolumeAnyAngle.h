@@ -62,13 +62,20 @@ int sFind(VB int bx,int by,int bz){
     while(lo<hi){
         uint m=(lo+hi)/2u;
         int kx=int(vox[8u+3u*m]),ky=int(vox[9u+3u*m]),kz=int(vox[10u+3u*m]);
-        bool less=kx!=bx?kx<bx:(ky!=by?ky<by:kz<bz);
+        bool less=kz<bz;
+        if(ky!=by)less=ky<by;
+        if(kx!=bx)less=kx<bx;
         if(less)lo=m+1u;else hi=m;
     }
     if(lo<B&&int(vox[8u+3u*lo])==bx&&int(vox[9u+3u*lo])==by&&int(vox[10u+3u*lo])==bz)return int(lo);
     return -1;
 }
-uint sState(VB int b){return b<0?(vox[6]!=0u?1u:0u):(vox[8u+3u*vox[7]+uint(b)]&3u);}
+uint sState(VB int b){
+    uint st=0u;
+    if(b<0){if(vox[6]!=0u)st=1u;}
+    else st=vox[8u+3u*vox[7]+uint(b)]&3u;
+    return st;
+}
 bool sSolid(VB int x,int y,int z){
     if(!sInside(VA x,y,z))return true;
     int b=sFind(VA x>>3,y>>3,z>>3);
@@ -82,65 +89,98 @@ bool sSolid(VB int x,int y,int z){
 }
 bool sStep(VB int cx,int cy,int cz,int dx,int dy,int dz){
     if(sSolid(VA cx+dx,cy+dy,cz+dz))return false;
-    int axes=(dx!=0?1:0)+(dy!=0?1:0)+(dz!=0?1:0);
+    int axes=abs(dx)+abs(dy)+abs(dz);
     if(axes>1&&((dx!=0&&sSolid(VA cx+dx,cy,cz))||(dy!=0&&sSolid(VA cx,cy+dy,cz))||(dz!=0&&sSolid(VA cx,cy,cz+dz))))return false;
     return true;
 }
-// sparseLineWalk: (clear, crossings, steps, jumps)
+// Component access with plain ifs: no private arrays or dynamically indexed vectors (Adreno, Galaxy A05s, lost the
+// device in this kernel; the same driver mis-evaluates nested selects).
+int gI(ivec3 v,int k){int r=v.x;if(k==1)r=v.y;if(k==2)r=v.z;return r;}
+uint gU(uvec3 v,int k){uint r=v.x;if(k==1)r=v.y;if(k==2)r=v.z;return r;}
+// sparseLineWalk: (clear, crossings, steps, jumps). Every iteration advances at least one axis, so the walk ends
+// within |d.x| + |d.y| + |d.z| + 1 iterations (fixed bound).
 uvec4 sLine(VB int ax,int ay,int az,int bx,int by,int bz,bool skip){
     if(sSolid(VA ax,ay,az))return uvec4(0u,0u,0u,0u);
-    int a0[3];int c[3];int sg[3];uint ad[3];uint n[3];int lo[3];int hi[3];
-    a0[0]=ax;a0[1]=ay;a0[2]=az;
-    int dd[3];dd[0]=bx-ax;dd[1]=by-ay;dd[2]=bz-az;
-    for(int k=0;k<3;++k){c[k]=a0[k];sg[k]=dd[k]<0?-1:1;ad[k]=uint(abs(dd[k]));n[k]=0u;lo[k]=int(vox[uint(k)]);hi[k]=int(vox[3u+uint(k)]);}
+    ivec3 a0=ivec3(ax,ay,az),dd=ivec3(bx-ax,by-ay,bz-az);
+    ivec3 c=a0,sg=ivec3(1,1,1),lo=ivec3(int(vox[0]),int(vox[1]),int(vox[2])),hi=ivec3(int(vox[3]),int(vox[4]),int(vox[5]));
+    if(dd.x<0)sg.x=-1;
+    if(dd.y<0)sg.y=-1;
+    if(dd.z<0)sg.z=-1;
+    uvec3 ad=uvec3(uint(abs(dd.x)),uint(abs(dd.y)),uint(abs(dd.z))),n=uvec3(0u,0u,0u);
     uint crs=0u,steps=0u,jumps=0u;
-    int ck0=0,ck1=0,ck2=0;bool have=false;uint cst=2u;
-    for(;;){
-        if(n[0]==ad[0]&&n[1]==ad[1]&&n[2]==ad[2])return uvec4(1u,crs,steps,jumps);
+    ivec3 ck=ivec3(0,0,0);bool have=false;uint cst=2u;
+    uint bound=ad.x+ad.y+ad.z+1u;
+    for(uint it=0u;it<=bound;++it){
+        if(n.x==ad.x&&n.y==ad.y&&n.z==ad.z)return uvec4(1u,crs,steps,jumps);
         if(skip){
-            int kb[3];kb[0]=c[0]>>3;kb[1]=c[1]>>3;kb[2]=c[2]>>3;
-            if(!have||kb[0]!=ck0||kb[1]!=ck1||kb[2]!=ck2){ck0=kb[0];ck1=kb[1];ck2=kb[2];have=true;cst=sState(VA sFind(VA kb[0],kb[1],kb[2]));}
+            ivec3 kb=ivec3(c.x>>3,c.y>>3,c.z>>3);
+            if(!have||kb.x!=ck.x||kb.y!=ck.y||kb.z!=ck.z){ck=kb;have=true;cst=sState(VA sFind(VA kb.x,kb.y,kb.z));}
             if(cst==0u){
-                uint E[3];int best=-1;
+                uvec3 E=uvec3(0u,0u,0u);int best=-1;uint eB=0u,aB=0u;
                 for(int k=0;k<3;++k){
-                    E[k]=0u;
-                    if(ad[k]==0u)continue;
-                    int blo=max(kb[k]*8,lo[k]),bhi=min(kb[k]*8+8,hi[k]);
-                    uint m=sg[k]>0?uint(bhi-1-c[k]):uint(c[k]-blo);
-                    E[k]=n[k]+m+1u;
-                    if(E[k]>ad[k])continue;
-                    if(best<0||uLt(mul32(2u*E[k]-1u,ad[best]),mul32(2u*E[best]-1u,ad[k])))best=k;
+                    uint adk=gU(ad,k);
+                    if(adk==0u)continue;
+                    int ckk=gI(c,k),kbk=gI(kb,k);
+                    int blo=max(kbk*8,gI(lo,k)),bhi=min(kbk*8+8,gI(hi,k));
+                    uint m=uint(ckk-blo);
+                    if(gI(sg,k)>0)m=uint(bhi-1-ckk);
+                    uint ek=gU(n,k)+m+1u;
+                    if(k==0)E.x=ek;
+                    if(k==1)E.y=ek;
+                    if(k==2)E.z=ek;
+                    if(ek>adk)continue;
+                    bool take=best<0;
+                    if(!take)take=uLt(mul32(2u*ek-1u,aB),mul32(2u*eB-1u,adk));
+                    if(take){best=k;eB=ek;aB=adk;}
                 }
-                uint nn[3];
-                for(int k=0;k<3;++k){
-                    if(best<0)nn[k]=ad[k];
-                    else if(k==best)nn[k]=E[k]-1u;
-                    else if(ad[k]==0u)nn[k]=0u;
-                    else{
-                        uvec2 num=xAdd(mul32(2u*E[best]-1u,ad[k]),uvec2(ad[best]-1u,0u));
-                        uvec2 q=uvec2(0u,0u);uvec2 r=uvec2(0u,0u);
-                        uDivMod(num,uvec2(2u*ad[best],0u),q,r);
-                        nn[k]=(q.y!=0u||q.x>ad[k])?ad[k]:q.x;
+                uvec3 nn=ad;
+                if(best>=0){
+                    for(int k=0;k<3;++k){
+                        uint adk=gU(ad,k),v=0u;
+                        if(k==best)v=gU(E,k)-1u;
+                        else if(adk!=0u){
+                            uvec2 num=xAdd(mul32(2u*eB-1u,adk),uvec2(aB-1u,0u));
+                            uvec2 q=uvec2(0u,0u);uvec2 r=uvec2(0u,0u);
+                            uDivMod(num,uvec2(2u*aB,0u),q,r);
+                            v=q.x;
+                            if(q.y!=0u||q.x>adk)v=adk;
+                        }
+                        if(k==0)nn.x=v;
+                        if(k==1)nn.y=v;
+                        if(k==2)nn.z=v;
                     }
                 }
-                uint prog=(nn[0]-n[0])+(nn[1]-n[1])+(nn[2]-n[2]);
+                uint prog=(nn.x-n.x)+(nn.y-n.y)+(nn.z-n.z);
                 if(prog!=0u){
                     crs=crs+prog;
-                    for(int k=0;k<3;++k){n[k]=nn[k];c[k]=a0[k]+sg[k]*int(n[k]);}
+                    n=nn;c=a0+sg*ivec3(n);
                     jumps=jumps+1u;
                 }
                 if(best<0)return uvec4(1u,crs,steps,jumps);
             }
         }
-        int bs=-1;
-        for(int k=0;k<3;++k)if(n[k]<ad[k]&&(bs<0||uLt(mul32(2u*n[k]+1u,ad[bs]),mul32(2u*n[bs]+1u,ad[k]))))bs=k;
-        int dl[3];
+        int bs=-1;uint nB=0u,aS=0u;
         for(int k=0;k<3;++k){
-            dl[k]=0;
-            if(n[k]<ad[k]&&(k==bs||u64Eq(mul32(2u*n[k]+1u,ad[bs]),mul32(2u*n[bs]+1u,ad[k]))))dl[k]=sg[k];
+            uint nk=gU(n,k),adk=gU(ad,k);
+            if(nk>=adk)continue;
+            bool take=bs<0;
+            if(!take)take=uLt(mul32(2u*nk+1u,aS),mul32(2u*nB+1u,adk));
+            if(take){bs=k;nB=nk;aS=adk;}
         }
-        if(!sStep(VA c[0],c[1],c[2],dl[0],dl[1],dl[2]))return uvec4(0u,crs,steps,jumps);
-        for(int k=0;k<3;++k)if(dl[k]!=0){c[k]=c[k]+dl[k];n[k]=n[k]+1u;crs=crs+1u;}
+        ivec3 dl=ivec3(0,0,0);
+        for(int k=0;k<3;++k){
+            uint nk=gU(n,k),adk=gU(ad,k);
+            if(nk>=adk)continue;
+            bool on=k==bs;
+            if(!on)on=u64Eq(mul32(2u*nk+1u,aS),mul32(2u*nB+1u,adk));
+            if(!on)continue;
+            if(k==0)dl.x=sg.x;
+            if(k==1)dl.y=sg.y;
+            if(k==2)dl.z=sg.z;
+        }
+        if(!sStep(VA c.x,c.y,c.z,dl.x,dl.y,dl.z))return uvec4(0u,crs,steps,jumps);
+        uvec3 mv=uvec3(uint(abs(dl.x)),uint(abs(dl.y)),uint(abs(dl.z)));
+        c=c+dl;n=n+mv;crs=crs+mv.x+mv.y+mv.z;
         steps=steps+1u;
     }
     return uvec4(0u,crs,steps,jumps);
@@ -177,7 +217,13 @@ uint tInsert(SB uint sb,uint HC,uvec2 k){
     }
     return INF;
 }
-bool qLess(uvec4 a,uvec4 b){return a.x!=b.x?a.x<b.x:(a.y!=b.y?a.y<b.y:(a.z!=b.z?a.z<b.z:a.w<b.w));}
+bool qLess(uvec4 a,uvec4 b){   // plain ifs (Adreno mis-evaluates nested selects)
+    bool r=a.w<b.w;
+    if(a.z!=b.z)r=a.z<b.z;
+    if(a.y!=b.y)r=a.y<b.y;
+    if(a.x!=b.x)r=a.x<b.x;
+    return r;
+}
 bool hPush(HB uint base,uint cap,INOUT(uint) n,uvec4 e){
     if(n>=cap)return false;
     uint k=n;n=n+1u;

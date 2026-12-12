@@ -2,6 +2,7 @@
 #include "spatium_gpu45_common.h"
 #include "engine/spatial/GpuConvexHull.h"
 #include "engine/spatial/GpuDelaunay2.h"
+#include <cstdlib>
 #include "engine/spatial/GpuMeshVoxelizer.h"
 #include <cmath>
 
@@ -90,8 +91,11 @@ inline void runDelaunay(gfx::Device& d){
         const uint32_t cap=32;
         Buffers b(d);
         const auto pb=b.upload(pts),tb=b.make(size_t(n)*cap*8),cb=b.make(size_t(n)*4);
-        GpuDelaunayParams dp{};dp.info={n,cap,0,0};
-        submit(d,[&]{return gd.dispatch(d,pb,tb,cb,dp);});
+        for(uint32_t first=0;first<n;first+=256){   // short submissions (mobile): 256 points each
+            GpuDelaunayParams dp{};dp.info={n,cap,first,std::min(256u,n-first)};
+            if(std::getenv("AIVERSE_GPU_DUMP"))std::cout<<"DUMP Delaunay n="<<n<<" points "<<first<<"+"<<dp.info[3]<<std::endl;
+            submit(d,[&]{return gd.dispatch(d,pb,tb,cb,dp);});
+        }
         const auto counts=b.read<uint32_t>(cb,n);const auto tris=b.read<std::array<uint32_t,2>>(tb,size_t(n)*cap);
         std::vector<uint32_t> overflow;
         const auto gpu=gpuDelaunayTriangles(counts,tris,cap,&overflow);

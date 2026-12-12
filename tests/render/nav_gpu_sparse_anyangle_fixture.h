@@ -1,6 +1,7 @@
 #pragma once
 #include "nav_gpu_grid_fixture.h"
 #include "engine/nav/GpuSparseVolumeAnyAngle.h"
+#include <cstdlib>
 
 // Sparse volume any-angle GPU twins (NAV stage 3c): the brick-skipping and plain line walks and Theta* / Lazy Theta*
 // (with and without off-mesh links, full and partial) must equal sparseLineWalk and sparseAnyAngleSearch bit for
@@ -42,6 +43,7 @@ inline void checkLines(gfx::Device& d, GpuSparseVolumeAnyAngle& gk, Buffers& b, 
     const auto sb = b.upload(sw), ob = b.make(segs.size() * 16);
     GpuSparseAnyParams p;
     p.info[0] = uint32_t(segs.size());
+    if (std::getenv("AIVERSE_GPU_DUMP")) std::cout << "DUMP " << at << " lines " << segs.size() << std::endl;
     submit(d, [&] { return gk.encodeLines(d, vb, sb, ob, p); });
     const auto out = b.read<std::array<uint32_t, 4>>(ob, segs.size());
     for (size_t k = 0; k < segs.size(); ++k) {
@@ -63,14 +65,23 @@ inline void checkSearches(gfx::Device& d, GpuSparseVolumeAnyAngle& gk, const Spa
         Buffers b(d);
         uint32_t lb = 0;
         const auto vb = b.upload(gpuSparseAnyWords(v, L, &lb));
-        std::vector<std::array<uint32_t, 4>> qw;
-        for (const auto& q : sel) { qw.push_back(vox4(q.s, q.maxE)); qw.push_back(vox4(q.t, 0)); }
-        const GpuSparseAnyParams p = gpuSparseAnyParams(uint32_t(sel.size()), mode, table, heapCap, pathCap, lb, L);
-        const auto qb = b.upload(qw), sb = b.make(size_t(p.extra[3]) * sel.size() * 4), hb = b.make(size_t(heapCap) * sel.size() * 16);
-        const auto rb = b.make(sel.size() * 16), pb = b.make(size_t(pathCap) * sel.size() * 8);
-        submit(d, [&] { return gk.encodeSearch(d, vb, qb, sb, hb, rb, pb, p); });
-        const auto res = b.read<std::array<uint32_t, 4>>(rb, sel.size());
-        const auto path = b.read<uint32_t>(pb, size_t(pathCap) * sel.size() * 2);
+        // short submissions (mobile): 4 searches per submit
+        std::vector<std::array<uint32_t, 4>> res(sel.size());
+        std::vector<uint32_t> path(size_t(pathCap) * sel.size() * 2);
+        for (size_t c0 = 0; c0 < sel.size(); c0 += 4) {
+            const size_t m = std::min<size_t>(4, sel.size() - c0);
+            std::vector<std::array<uint32_t, 4>> qw;
+            for (size_t i = c0; i < c0 + m; ++i) { qw.push_back(vox4(sel[i].s, sel[i].maxE)); qw.push_back(vox4(sel[i].t, 0)); }
+            const GpuSparseAnyParams p = gpuSparseAnyParams(uint32_t(m), mode, table, heapCap, pathCap, lb, L);
+            const auto qb = b.upload(qw), sb = b.make(size_t(p.extra[3]) * m * 4), hb = b.make(size_t(heapCap) * m * 16);
+            const auto rb = b.make(m * 16), pb = b.make(size_t(pathCap) * m * 8);
+            if (std::getenv("AIVERSE_GPU_DUMP")) std::cout << "DUMP " << at << " searches " << c0 << "+" << m << std::endl;
+            submit(d, [&] { return gk.encodeSearch(d, vb, qb, sb, hb, rb, pb, p); });
+            const auto r = b.read<std::array<uint32_t, 4>>(rb, m);
+            const auto pp = b.read<uint32_t>(pb, size_t(pathCap) * m * 2);
+            std::copy(r.begin(), r.end(), res.begin() + std::ptrdiff_t(c0));
+            std::copy(pp.begin(), pp.end(), path.begin() + std::ptrdiff_t(size_t(pathCap) * c0 * 2));
+        }
         for (size_t i = 0; i < sel.size(); ++i) {
             SparseAnyAngleOptions o;
             o.mode = mode; o.maxExpanded = sel[i].maxE; o.links = L;
