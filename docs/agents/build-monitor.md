@@ -70,3 +70,8 @@ merge (pushes every 3-10 minutes, a full run takes about two hours including run
   `aiverse-mac` on the build volume. The `macos` and `plugins-ios` jobs use it for push and dispatch
   runs once the repository variable `AIVERSE_MAC_RUNNER` is `1`; otherwise they stay on `macos-15`.
   Pull requests never run on the own Mac (public repository, fork PRs).
+- 2026-12-12 follow-up: after the merge the main run still waited hours for runners. Cause: about
+  45 queued or running `pull_request` runs of PRs that were already merged or superseded (one PR per
+  stage from the same branch puts each PR in its own concurrency group). PR runs now group by head
+  branch (`github.head_ref`), and `ci-cancel-closed.yml` cancels unfinished runs of a PR when it is
+  merged or closed.

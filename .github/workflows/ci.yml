@@ -28,8 +28,11 @@ on:
 # A new push cancels the running CI of the same branch or PR, except on main: there a run always
 # finishes and GitHub keeps only the newest pending run, so each finished run covers every push up to
 # its commit (natural batching) instead of every run being cancelled by the next merge.
+# PR runs group by head branch, not PR number: agents open a new PR per stage from the same branch,
+# and runs of the superseded PR used to keep their runners. ci-cancel-closed.yml cancels runs of a PR
+# that was merged or closed.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.head_ref || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:

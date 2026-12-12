@@ -1,0 +1,31 @@
+# Cancels unfinished CI runs of a pull request once it is merged or closed. Before this, runs of
+# merged PRs kept queueing for hours (macOS up to the 24-hour limit) and held runners that the CI run
+# on main was waiting for. pull_request_target gives a token that can cancel runs of fork PRs too;
+# this job checks out nothing and runs no PR code.
+name: Cancel CI of closed PRs
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  actions: write
+
+jobs:
+  cancel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Cancel unfinished pull_request runs of this PR's head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api "repos/$REPO/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
+            --jq '.workflow_runs[] | select(.status != "completed") | .id')
+          for id in $ids; do
+            echo "cancel run $id"
+            gh api -X POST "repos/$REPO/actions/runs/$id/cancel" || echo "::warning::could not cancel run $id"
+          done
