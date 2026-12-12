@@ -224,6 +224,11 @@ jobs:
   macos:
     name: macOS + iOS
     runs-on: ${{ vars.AIVERSE_MAC_RUNNER == '1' && github.event_name != 'pull_request' && fromJSON('["self-hosted","macOS","ARM64","aiverse-mac"]') || 'macos-15' }}
+    # Hosted macos-15 never finished this build in practice (the universal Xcode build ran past 5 hours
+    # and held the main concurrency group). macOS jobs therefore run on the own Mac for push/dispatch
+    # (AIVERSE_MAC_RUNNER=1), or on a hosted runner only when CI is dispatched by hand.
+    if: (vars.AIVERSE_MAC_RUNNER == '1' && github.event_name != 'pull_request') || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
@@ -395,6 +400,11 @@ jobs:
   plugins-ios:
     name: Plugins (iOS SDKs)
     runs-on: ${{ vars.AIVERSE_MAC_RUNNER == '1' && github.event_name != 'pull_request' && fromJSON('["self-hosted","macOS","ARM64","aiverse-mac"]') || 'macos-15' }}
+    # Hosted macos-15 never finished this build in practice (the universal Xcode build ran past 5 hours
+    # and held the main concurrency group). macOS jobs therefore run on the own Mac for push/dispatch
+    # (AIVERSE_MAC_RUNNER=1), or on a hosted runner only when CI is dispatched by hand.
+    if: (vars.AIVERSE_MAC_RUNNER == '1' && github.event_name != 'pull_request') || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - name: Template packages (sample games from the package catalog)
@@ -420,6 +430,8 @@ jobs:
   determinism:
     name: Determinism across platforms
     needs: [linux, windows-msvc, windows-mingw, macos]
+    # Compares whatever platforms produced checksums; macOS is often skipped (see the macos job).
+    if: ${{ !cancelled() && needs.linux.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4

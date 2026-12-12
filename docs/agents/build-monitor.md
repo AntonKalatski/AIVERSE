@@ -79,3 +79,7 @@ merge (pushes every 3-10 minutes, a full run takes about two hours including run
   hit its 60-minute limit on a cold build; now 90 minutes plus ccache (launcher via environment for its
   standalone CMake projects). Linux x64 clang lost its hosted runner (shutdown signal) during the Vulkan
   CTest block; watch for a repeat before changing test parallelism.
+- 2026-12-12 21:20: hosted `macos-15` held the `main` group for 5+ hours (universal Xcode build still
+  compiling; no successful hosted macOS CI job in the last 60 completed runs). The macOS jobs now run
+  only on the own Mac (push/dispatch with `AIVERSE_MAC_RUNNER=1`) or on hosted runners for manual
+  dispatch, with a 240-minute limit. Determinism compares the platforms that produced checksums.
