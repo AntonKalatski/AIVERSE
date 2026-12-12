@@ -609,11 +609,18 @@ Rules:
   float, no simulation state, no fixed point. GPU twins are compared by stated tolerance.
 - The engine never includes `libraries/`: humanoid roles and retargeting come in through hooks (as
   `director::MotionRequest::suggestRoles`); editor ops and tests plug in `lib::animation` functions.
-- Pose estimation is a pluggable `PoseEstimator` (registry by id, like `MotionProvider`): `import` (keypoint JSON:
-  MediaPipe, RTMPose/RTMW, OpenPose, COCO), `sidecar` (external process), `neural` (on-device ONNX runtime from the
-  4.2 neural-runtime work). Only Apache-2.0-class models (RTMW3D, MediaPipe); no SMPL.
-- Video decoding and camera capture come from the 4.2 video work; until then frames reach the estimator through the
-  sidecar. Webcam live preview goes through the normal MotionWeave pose source; it is not an InputFlow action.
+- Pose estimation (C7): `PoseEstimator.h` is the in-engine backend interface and registry (`registerPoseEstimator`,
+  `createPoseEstimator`, string options as from MCP / Studio). Built-in backend `neural` (`NeuralPoseEstimator.h`,
+  needs AIVERSE::neural): top-down network through SYNAPSE with presets `rtmpose-coco17`, `rtmpose-halpe26`,
+  `rtmw-wholebody133` (face 68 + hands), `vitpose-coco17`; the ONNX file is the project's own (nothing downloaded or
+  shipped); the crop tracks the previous frame's keypoints (no detector). External estimators are not backends:
+  they write a keypoint file for `parseLandmarkJson` (MediaPipe, raw sets, OpenPose); the reference sidecar is
+  `tools/mocap/mediapipe_landmarks.py` (MediaPipe Tasks Pose Landmarker, world or image landmarks). Only
+  Apache-2.0-class models (RTMPose / RTMW, MediaPipe); no SMPL.
+- Video (C7): `CaptureVideo.h` `captureFromVideo` drives an estimator over REEL `video::VideoFrameReader` (needs
+  aiverse_video), honours the track's display rotation and returns an image-space track (+ face / hands for whole
+  body). Image side in `PoseImage.h` (crop tensor, heatmap / SimCC decoders) with GPU twins `GpuPoseImage.h`.
+  Webcam live preview goes through the normal MotionWeave pose source; it is not an InputFlow action.
 - Editor ops/MCP/Studio panel are hidden behind CMake flag `AIVERSE_VIDEO_MOCAP` (OFF until 4.2.0); OFF must not
   change behaviour.
 
@@ -641,11 +648,15 @@ foot lock 1.3e-6 m.
 | Foot lock + knee IK (`animation.capture_foot_lock`) | per frame × foot (targets from the CPU) | ≤ 1e-4 m |
 | Live One Euro, outlier medians, gap runs (`animation.capture_one_euro`) | `GPU-TWIN: exempt` — per-joint recurrence over time / selection | — |
 | Lifting near/far search, limb calibration (`animation.capture_lift_search`) | `GPU-TWIN: exempt` — each frame depends on the previous one, discrete choice; percentiles | — |
+| Pose crop → NCHW tensor (`animation.capture_crop_tensor`) | per tensor pixel, display rotation, RGB / BGR | ≤ 1e-4 |
+| Heatmap / SimCC decode (`animation.capture_heatmap_decode`, `animation.capture_simcc_decode`) | per keypoint, first maximum | ≤ 1e-4 px, equal scores |
 | Ground fit, contact hysteresis, root integration, lock targets (`animation.capture_contacts`) | `GPU-TWIN: exempt` — sequential in time, one point per frame | — |
 | JSON import (LandmarkJson.h, FaceJson.h), sidecar protocol, ops | `GPU-TWIN: exempt — I/O and control` (rows in ComputeTwinCatalog.h) | — |
 
 Rig and hand bind data are packed once per solve on the CPU (`gpuPackRig`, `gpuPackFingerRig`); rigs above 256 bones
 use the CPU path. Rotations are compared with the angle of `a * conj(b)` in double (a float `acos(dot)` bottoms out at
-0.04°). Container note: GLES needs EGL/GLESv2 (not in the cloud container), Metal needs the Mac gate.
+0.04°). Container note: GLES runs in the cloud container after `apt-get install libegl1 libgles2 libegl-mesa0
+libgl1-mesa-dri libegl-dev libgles-dev` (Mesa surfaceless); Metal needs the Mac gate. Measured C7: pose image twins
+exact on Vulkan and GLES (36 crops, 4 rotations; decoders on 17 heatmaps and 133 SimCC keypoints).
 
 Plan document: https://claude.ai/artifact/7fuLCHDLoB74RPpXHTWDzq

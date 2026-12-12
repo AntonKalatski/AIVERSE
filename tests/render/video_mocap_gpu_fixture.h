@@ -5,6 +5,7 @@
 // the dispatch slice size, 68-point faces with blinks / smiles, hands with curled fingers.
 #include "compute_gpu_common.h"
 #include "engine/animation/capture/GpuCapture.h"
+#include "engine/animation/capture/GpuPoseImage.h"
 #include "engine/render/ProceduralHumanoid.h"
 #include <algorithm>
 #include <cstdio>
@@ -324,6 +325,72 @@ inline void runFeet(gfx::Device& d, GpuCapture& gpu, const render::Model& m, con
     std::printf("  video mocap feet: %zu frames, foot lock + knee IK %.2e m\n", t.frames.size(), double(err));
 }
 
+
+inline void runPoseImage(gfx::Device& d) {
+    GpuPoseImage gpu;
+    require(gpu.initialize(d), "pose image kernels", d);
+    Rand r(41);
+    const int W = 641, H = 479;   // odd sizes
+    std::vector<uint32_t> pic(size_t(W) * size_t(H));
+    for (auto& p : pic) p = uint32_t(r.uni() * 16777215.f) | 0xff000000u;
+    Buffers buf(d);
+    const auto rgba = buf.upload(pic);
+    float tensorErr = 0;
+    int cases = 0;
+    for (int rot : {0, 90, 180, 270})
+        for (int variant = 0; variant < 3; ++variant) {
+            const ImageView img{pic.data(), W, H, rot, 0};
+            TensorSpec t;
+            if (variant == 1) { t.width = 288; t.height = 384; t.bgr = true; }
+            if (variant == 2) { t.width = 192; t.height = 256; t.mean = {0, 0, 0}; t.stdev = {255, 255, 255}; }
+            // whole picture, a tracked box inside, a box hanging off the picture edge
+            const CropBox boxes[3] = {fullFrameBox(img, t),
+                                      fitAspect({float(img.displayWidth()) * 0.4f, float(img.displayHeight()) * 0.55f, 120.f, 260.f}, float(t.width) / float(t.height), 1.25f),
+                                      fitAspect({-20.f, float(img.displayHeight()) - 10.f, 200.f, 150.f}, float(t.width) / float(t.height), 1.25f)};
+            for (const CropBox& box : boxes) {
+                std::vector<float> want(size_t(3 * t.width * t.height));
+                cropToTensor(img, box, t, want.data());
+                const auto out = buf.make(want.size() * 4);
+                submit(d, [&] { return gpu.cropToTensor(d, rgba, out, W, H, rot, box, t); });
+                const auto got = buf.read<float>(out, want.size());
+                for (size_t i = 0; i < want.size(); ++i) tensorErr = std::max(tensorErr, std::abs(got[i] - want[i]));
+                ++cases;
+            }
+        }
+    require(tensorErr <= 1e-4f, "GPU crop tensor max error " + std::to_string(tensorErr), d);
+    // Heatmaps (17 x 64 x 48) and SimCC (133 keypoints, 576 / 768 bins), random scores with plateaus.
+    const int K = 17, HH = 64, HW = 48;
+    std::vector<float> hm(size_t(K * HH * HW));
+    for (auto& v : hm) v = std::floor(r.uni() * 200.f) / 200.f;   // ties: the first maximum wins on both sides
+    TensorSpec t;
+    const auto want = decodeHeatmaps(hm.data(), K, HH, HW, t);
+    const auto hb = buf.upload(hm), ho = buf.make(size_t(K) * 16);
+    submit(d, [&] { return gpu.decodeHeatmaps(d, hb, ho, K, HH, HW, t); });
+    const auto gh = buf.read<GpuVec4>(ho, size_t(K));
+    float decErr = 0;
+    bool scoresEqual = true;
+    for (int k = 0; k < K; ++k) {
+        decErr = std::max({decErr, std::abs(gh[size_t(k)][0] - want[size_t(k)].u), std::abs(gh[size_t(k)][1] - want[size_t(k)].v)});
+        scoresEqual = scoresEqual && gh[size_t(k)][2] == want[size_t(k)].score;
+    }
+    const int KS = 133, WX = 576, HY = 768;
+    std::vector<float> sx(size_t(KS * WX)), sy(size_t(KS * HY));
+    for (auto& v : sx) v = std::floor(r.uni() * 500.f) / 500.f;
+    for (auto& v : sy) v = std::floor(r.uni() * 500.f) / 500.f;
+    const auto ws = decodeSimcc(sx.data(), sy.data(), KS, WX, HY, 2.f);
+    const auto bx = buf.upload(sx), by = buf.upload(sy), so = buf.make(size_t(KS) * 16);
+    submit(d, [&] { return gpu.decodeSimcc(d, bx, by, so, KS, WX, HY, 2.f); });
+    const auto gs = buf.read<GpuVec4>(so, size_t(KS));
+    for (int k = 0; k < KS; ++k) {
+        decErr = std::max({decErr, std::abs(gs[size_t(k)][0] - ws[size_t(k)].u), std::abs(gs[size_t(k)][1] - ws[size_t(k)].v)});
+        scoresEqual = scoresEqual && gs[size_t(k)][2] == ws[size_t(k)].score;
+    }
+    require(decErr <= 1e-4f && scoresEqual, "GPU keypoint decode max error " + std::to_string(decErr) + (scoresEqual ? "" : ", scores differ"), d);
+    gpu.shutdown(d);
+    std::printf("  video mocap pose image: %d crops (4 rotations, RGB/BGR, edge boxes) tensor %.2e; heatmap + SimCC decode %.2e px, scores equal\n",
+                cases, double(tensorErr), double(decErr));
+}
+
 } // namespace video_mocap
 
 inline int runVideoMocapGpu(gfx::Device& d) {
@@ -337,6 +404,7 @@ inline int runVideoMocapGpu(gfx::Device& d) {
         runSolve(d, gpu, m, b);
         runFace(d, gpu);
         runFeet(d, gpu, m, b);
+        runPoseImage(d);
         gpu.shutdown(d);
     } catch (const std::exception& e) {
         std::cout << "VIDEO MOCAP GPU FAIL: " << e.what() << '\n';

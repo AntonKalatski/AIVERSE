@@ -1,0 +1,43 @@
+video_mocap_core: rms 0.0236 -> 0.0138 m, jitter 0.0455 -> 0.0090, rejected 16 filled 264 missing 42
+video_mocap_core: OK
+video_mocap_solve: Walk source rig: max joint error 0.0099 m, root 0.0018 m
+video_mocap_solve: Walk variant rig: max limb direction error 0.040 deg, knee plane 0.028 deg, foot 0.0000 m
+video_mocap_solve: TurnLeft source rig: max joint error 0.0099 m, root 0.0000 m
+video_mocap_solve: TurnLeft variant rig: max limb direction error 0.034 deg, knee plane 0.034 deg, foot 0.0000 m
+video_mocap_solve: noisy end to end: mean hand/foot error 0.0177 m, max 0.0982 m
+video_mocap_solve: OK
+video_mocap_feet: clean clip: 7 contact segments, slide 0.000 m/s
+video_mocap_feet: tilt 1.22 deg, contacts agree 98.4 %, 7 segments, slide 0.217 -> 0.000 m/s, penetration 0.0000 m
+video_mocap_feet: hip-centred root: travelled 3.578 m (truth 3.600), direction error 0.44 deg, slide 0.000 m/s
+video_mocap_feet: OK
+video_mocap_lift: side, exact lengths: MPJPE 0.0181 m, root error 0.2 % of distance, depth 6.00 m, mirror 0
+video_mocap_lift: angled, exact lengths: MPJPE 0.0364 m, root error 1.1 % of distance, depth 6.02 m, mirror 0
+video_mocap_lift: angled, template lengths, 1.5 px noise: MPJPE 0.1200 m, root error 11.8 % of distance, depth 5.47 m, mirror 0
+video_mocap_lift: angled, template lengths: MPJPE 0.0823 m, root error 9.7 % of distance, depth 5.50 m, mirror 0
+video_mocap_lift: OK
+video_mocap_face: landmarks68 mean abs error blinkL 0.016 blinkR 0.021 jaw 0.005 smile 0.002 brow 0.010, blink peak 1.00
+video_mocap_face: OK
+video_mocap_fingers: max finger bone direction error 0.040 deg
+video_mocap_fingers: OK
+video_mocap_estimate: SimCC whole 1.23 px, tracked 0.54 px, rotated 1.23 px; heatmap whole 3.40 px, tracked 0.73 px; MJPEG video 1.23 px
+video_mocap_estimate: OK
+[gfx] Vulkan ray tracing: VK_KHR_ray_query on llvmpipe (LLVM 20.1.2, 256 bits) (software), max instances 16777215, max triangles/BLAS 536870911
+[gfx] Vulkan experiments: gpuTiming=0 deps=wide depthStore=1
+  video mocap cleanup: 162216 frames, loess 1.13e-05 m / 4.44e-03 px, bones 7.15e-07 m, lift scale rel 0.00e+00
+  video mocap solve: 240 frames x 53 bones x 3 root modes, body 3.55e-05 deg, fingers 4.42e-05 deg, hips 0.00e+00 m
+  video mocap face: 600 frames, channels 0.00e+00, smoothing 1.19e-07
+  video mocap feet: 300 frames, foot lock + knee IK 1.29e-06 m
+  video mocap pose image: 36 crops (4 rotations, RGB/BGR, edge boxes) tensor 0.00e+00; heatmap + SimCC decode 0.00e+00 px, scores equal
+VIDEO MOCAP GPU twins PASS
+  video mocap cleanup: 162216 frames, loess 1.13e-05 m / 4.44e-03 px, bones 7.15e-07 m, lift scale rel 0.00e+00
+  video mocap solve: 240 frames x 53 bones x 3 root modes, body 3.55e-05 deg, fingers 4.46e-05 deg, hips 0.00e+00 m
+  video mocap face: 600 frames, channels 0.00e+00, smoothing 1.19e-07
+  video mocap feet: 300 frames, foot lock + knee IK 1.29e-06 m
+  video mocap pose image: 36 crops (4 rotations, RGB/BGR, edge boxes) tensor 0.00e+00; heatmap + SimCC decode 0.00e+00 px, scores equal
+VIDEO MOCAP GPU twins PASS
+layer edges by debt id: {}
+engine tier inversions: 72 (debt 72)
+layers: OK
+numeric mode debt: ok (419 files, 3582 uses of the fixed-point representation left)
+compute_twin_catalog: OK, 153 algorithms (54 bit-exact, 48 tolerance/conservative, 51 exempt), 37 support headers
+220 entries, 0 errors
