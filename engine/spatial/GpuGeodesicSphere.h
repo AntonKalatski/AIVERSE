@@ -61,8 +61,10 @@ uint geodesicCellFromDir(GEODESIC_PARAMS uvec2 x,uvec2 y,uvec2 z,uint cellCount)
     uvec4 cv=GEODESIC_CENTRES[cur];uvec2 cd=geodesicDot(ivec3(int(cv.x),int(cv.y),int(cv.z)),d);
     for(uint guard=0u;guard<=cellCount;++guard){
         uint next=cur;uvec2 nd=cd;
-        for(uint j=GEODESIC_FIRST[cur];j<GEODESIC_FIRST[cur+1u];++j){
-            uint u=GEODESIC_ADJ[j];uvec4 uv=GEODESIC_CENTRES[u];uvec2 s=geodesicDot(ivec3(int(uv.x),int(uv.y),int(uv.z)),d);
+        uint je=min(GEODESIC_FIRST[cur+1u],GEODESIC_FIRST[cur]+6u);   // at most 6 neighbours: a bounded loop on any driver
+        for(uint j=GEODESIC_FIRST[cur];j<je;++j){
+            uint u=GEODESIC_ADJ[j];
+            if(u>=cellCount)continue;uvec4 uv=GEODESIC_CENTRES[u];uvec2 s=geodesicDot(ivec3(int(uv.x),int(uv.y),int(uv.z)),d);
             if(xLt(nd,s)||(!xLt(s,nd)&&!xLt(nd,s)&&u<next)){next=u;nd=s;}
         }
         if(next==cur)break;

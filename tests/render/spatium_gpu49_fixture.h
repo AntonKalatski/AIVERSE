@@ -6,6 +6,7 @@
 
 namespace aiverse::spatial::test49 {
 using test45::Buffers;using test45::Rng;using test45::require;using test45::submit;
+inline constexpr size_t kBatch49=1024;   // directions per submission
 
 inline void runGeodesic(gfx::Device& d){
     if(!GpuGeodesicSphere::supported(d)){std::cout<<"SPATIUM GPU geodesic sphere SKIP (unsupported)\n";return;}
@@ -31,11 +32,18 @@ inline void runGeodesic(gfx::Device& d){
         for(const auto& v:dirs){auto pk=packGpuCubeSphereDir(v);packed.push_back(pk[0]);packed.push_back(pk[1]);want.push_back(uint32_t(gs.cellFromDir(v)));}
         const auto pk=packGpuGeodesicSphere(gs);
         Buffers b(d);
-        auto db=b.upload(packed),cb=b.upload(pk.centres),fb=b.upload(pk.faces),firstB=b.upload(pk.first),ab=b.upload(pk.adj),
-             ob=b.make(want.size()*4);
-        GpuGeodesicSphereParams p{};p.info={uint32_t(want.size()),uint32_t(gs.cellCount()),0,0};
-        submit(d,[&]{return g.cellFromDir(d,db,cb,fb,firstB,ab,ob,p);});
-        require(b.read<uint32_t>(ob,want.size())==want,"GPU geodesic cellFromDir equals CPU n="+std::to_string(n),d);
+        auto cb=b.upload(pk.centres),fb=b.upload(pk.faces),firstB=b.upload(pk.first),ab=b.upload(pk.adj);
+        // short submissions (mobile): Adreno (Galaxy A05s) loses the device when one submission runs for seconds
+        std::vector<uint32_t> got;got.reserve(want.size());
+        for(size_t first=0;first<want.size();first+=kBatch49){
+            const size_t m=std::min<size_t>(kBatch49,want.size()-first);
+            auto db=b.upload(std::vector<std::array<uint32_t,4>>(packed.begin()+std::ptrdiff_t(2*first),packed.begin()+std::ptrdiff_t(2*(first+m)))),
+                 ob=b.make(m*4);
+            GpuGeodesicSphereParams p{};p.info={uint32_t(m),uint32_t(gs.cellCount()),0,0};
+            submit(d,[&]{return g.cellFromDir(d,db,cb,fb,firstB,ab,ob,p);});
+            const auto part=b.read<uint32_t>(ob,m);got.insert(got.end(),part.begin(),part.end());
+        }
+        require(got==want,"GPU geodesic cellFromDir equals CPU n="+std::to_string(n),d);
         total+=want.size();
     }
     g.shutdown(d);
@@ -71,11 +79,17 @@ inline void runSharedFunctions(gfx::Device& d){
     }
     const auto geo=packGpuGeodesicSphere(gs);
     Buffers b(d);
-    auto db=b.upload(packed),wb=b.upload(packGpuCubeSphereWarp(cs)),cb=b.upload(geo.centres),fb=b.upload(geo.faces),
-         firstB=b.upload(geo.first),ab=b.upload(geo.adj),ob=b.make(want.size()*8);
-    GpuGeodesicSphereParams p{};p.info={uint32_t(want.size()),96u,uint32_t(gs.cellCount()),0};
-    submit(d,[&]{return set.encode(d,0,{db,wb,cb,fb,firstB,ab,ob},&p,sizeof p,p.info[0]);});
-    require(b.read<std::array<uint32_t,2>>(ob,want.size())==want,"shared sphere shader functions equal CubeSphere and GeodesicSphere",d);
+    auto wb=b.upload(packGpuCubeSphereWarp(cs)),cb=b.upload(geo.centres),fb=b.upload(geo.faces),firstB=b.upload(geo.first),ab=b.upload(geo.adj);
+    std::vector<std::array<uint32_t,2>> got;got.reserve(want.size());
+    for(size_t first=0;first<want.size();first+=kBatch49){   // short submissions (mobile)
+        const size_t m=std::min<size_t>(kBatch49,want.size()-first);
+        auto db=b.upload(std::vector<std::array<uint32_t,4>>(packed.begin()+std::ptrdiff_t(2*first),packed.begin()+std::ptrdiff_t(2*(first+m)))),
+             ob=b.make(m*8);
+        GpuGeodesicSphereParams p{};p.info={uint32_t(m),96u,uint32_t(gs.cellCount()),0};
+        submit(d,[&]{return set.encode(d,0,{db,wb,cb,fb,firstB,ab,ob},&p,sizeof p,p.info[0]);});
+        const auto part=b.read<std::array<uint32_t,2>>(ob,m);got.insert(got.end(),part.begin(),part.end());
+    }
+    require(got==want,"shared sphere shader functions equal CubeSphere and GeodesicSphere",d);
     set.shutdown(d);
     std::cout<<"SPATIUM GPU sphere shader functions PASS ("<<want.size()<<" directions on both grids, bit-identical)\n";
 }

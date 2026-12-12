@@ -1,6 +1,7 @@
 #pragma once
 #include "engine/spatial/GpuComputeKernel.h"
 #include "SparseVolumeHierarchy.h"
+#include <algorithm>
 #include <array>
 #include <string>
 #include <vector>
@@ -13,9 +14,11 @@ using spatial::gpuKernelSupported;
 using spatial::kMaxGpuQueryEntries;
 
 // GPU twins of SparseVolumeHierarchy.h, bit-identical with the CPU (Vulkan, OpenGL ES and Metal from one body):
-//  - Costs, one thread per cached cluster (dispatched in chunks, info.w = first cluster): the k x k intra-cluster cost
-//    table (octile in a FreeBox, an integer Dijkstra over the 512 voxels of a Mixed brick from every node). Written to
-//    the dist buffer in the layout of gpuSparseHierarchyDist (cluster order, row-major per cluster).
+//  - Costs, caps.z threads per cached cluster (dispatched in chunks, info.w = first cluster): the k x k intra-cluster cost
+//    table (octile in a FreeBox, an integer Dijkstra over the 512 voxels of a Mixed brick from a node). Thread slot s of a
+//    cluster computes rows s, s + caps.z, ... (caps.z = 0 or 1: one thread does every row; caps.z >= largest cluster: one
+//    row per thread, the short submissions mobile GPUs need). Written to the dist buffer in the layout of
+//    gpuSparseHierarchyDist (cluster order, row-major per cluster).
 //  - Query, one thread per query: SparseVolumeHierarchy::findPath - start / goal rows, the abstract A* over voxel-keyed
 //    nodes (node table + open-addressing hash; node ids in insertion order like the CPU, keys (f, h, id)), closed-form
 //    clusters of absent bricks, off-mesh links with the LinkHeuristic bound, then refinement to the voxel path
@@ -224,10 +227,11 @@ uint brickDijkstra(DB SB HB ivec3 X,uint src,bool rev,uint G,uint hb,uint cap){
     return st;
 }
 )S";
-// Costs: one thread per cached cluster.
+// Costs: caps.z threads (row slots) per cached cluster.
 inline constexpr char kCostsBody[] = R"S(
-    if(i>=p.info.x)return;
-    uint HS=p.sec.x,C=p.hier.x,ci=i+p.info.w;
+    uint R=max(p.caps.z,1u),slot=i%R;
+    if(i/R>=p.info.x)return;
+    uint HS=p.sec.x,C=p.hier.x,ci=i/R+p.info.w;
     if(ci>=C)return;
     uint KEYS=HS+3u,NF=KEYS+3u*C,KIND=NF+C+1u,DF=KIND+C,ND=DF+C;
     ivec3 X=dVox(DA KEYS+3u*ci);
@@ -237,7 +241,7 @@ inline constexpr char kCostsBody[] = R"S(
     // One code path for both kinds (llvmpipe: lanes must not branch around the buffer accesses of the others): a
     // FreeBox runs no Dijkstra iteration and takes octile costs.
     bool mixed=kind==2u;
-    for(uint a=0u;a<k;++a){
+    for(uint a=slot;a<k;a+=R){
         uint src=data[ND+n0+a]&511u,hn=0u;
         for(uint c=0u;c<(mixed?512u:0u);++c)scratch[G+c]=INF;
         if(mixed){scratch[G+src]=0u;hPush(HA hb,cap,hn,uvec4(0u,src,0u,0u));}
@@ -568,13 +572,16 @@ public:
     bool initialize(gfx::Device& d) { return supported(d) && set_.initialize(d, gpu_sparse_hier_detail::sources(), "NAV GPU sparse hierarchy"); }
     void shutdown(gfx::Device& d) { set_.shutdown(d); }
     // p.info: clusters in this dispatch, scratch stride (>= gpuSparseCostStride), heap capacity (>= kGpuSparseBrickHeap),
-    // first cluster (thread t computes cluster first + t; dispatch large hierarchies in chunks to bound the scratch).
+    // first cluster; p.caps.z: row slots per cluster (0 = 1). Thread t computes cluster first + t / slots, rows t % slots
+    // + n * slots; scratch and heap are per thread. Dispatch large hierarchies in chunks to bound the scratch and keep
+    // each submission short on mobile GPUs (one row per thread: slots = gpuSparseHierarchyData::maxClusterNodes).
     bool encodeCosts(gfx::Device& d, gfx::BufferHandle data, gfx::BufferHandle dist, gfx::BufferHandle scratch, gfx::BufferHandle heap,
                      const GpuSparseHierarchyParams& p) {
-        if (!p.info[0] || p.info[0] > kMaxGpuQueryEntries || p.info[1] < gpuSparseCostStride() || p.info[2] < kGpuSparseBrickHeap ||
+        const uint64_t threads = uint64_t(p.info[0]) * std::max(p.caps[2], 1u);
+        if (!p.info[0] || threads > kMaxGpuQueryEntries || p.info[1] < gpuSparseCostStride() || p.info[2] < kGpuSparseBrickHeap ||
             !gpuBuffersDistinct({data, dist, scratch, heap}))
             return false;
-        return set_.encode(d, Costs, {data, dist, scratch, heap}, &p, sizeof p, p.info[0]);
+        return set_.encode(d, Costs, {data, dist, scratch, heap}, &p, sizeof p, uint32_t(threads));
     }
     // p.info: queries, scratch stride (gpuSparseQueryStride), heap capacity (>= kGpuSparseBrickHeap), path capacity (>= 1);
     // p.caps: node table capacity, hash capacity (> node capacity), row capacity (largest cached cluster).
