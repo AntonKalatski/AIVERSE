@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "id": "skill-search-gameplay",
+  "owner": "agents",
+  "changed_paths": [
+    "apps/editor/EditorGameWizard.cpp",
+    "apps/editor/core/GameWizard.cpp",
+    "apps/editor/core/GameWizardMeta.cpp",
+    "apps/editor/core/WizardAgent.cpp",
+    "docs/agents/feature-policy.json",
+    "docs/de/game-wizard.md",
+    "docs/devlog/systems.json",
+    "docs/es/game-wizard.md",
+    "docs/fr/game-wizard.md",
+    "docs/game-wizard.md",
+    "docs/ja/game-wizard.md",
+    "docs/ko/game-wizard.md",
+    "docs/pt-BR/game-wizard.md",
+    "docs/ru/game-wizard.md",
+    "docs/zh-CN/game-wizard.md",
+    "skills/workflow/aiverse-game-wizard/SKILL.md",
+    "tests/skills/catalog_test.py",
+    "tests/tests_editor.cpp",
+    "tools/skills/catalog.py",
+    "tools/skills/intents.json",
+    "docs/agent-handoffs/skill-search-gameplay-initial.md",
+    "docs/features/skill-search-gameplay.json",
+    "docs/features/skill-search-gameplay.json",
+    "docs/agent-handoffs/skill-search-gameplay-initial.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Gameplay intents, id-part matching, tie order, plan threshold, wizard fit warning and rule text.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Agent tooling and wizard text only; no engine runtime change.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "catalog.py search/plan/intent; planGame fit and warning.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "tools/skills/intents.json, skills/workflow/aiverse-game-wizard/SKILL.md.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "skill_intent / skill_search use the same catalog search.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "The change introduces no new performance surface.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_applicable",
+      "note": "The change introduces no new platforms surface.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "None.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The change introduces no new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "tests/skills/catalog_test.py passes; tests_editor additions not run here (editor tests off). No test report file recorded.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/skill-search-gameplay-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/game-wizard.md in 9 languages.",
+      "evidence": [
+        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The change introduces no new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-game-wizard"
+    ],
+    "mcp_tools": [
+      "skill_intent",
+      "skill_search"
+    ],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

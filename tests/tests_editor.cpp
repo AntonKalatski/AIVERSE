@@ -1422,6 +1422,9 @@ TEST(game_wizard_plan_picks_a_template_by_the_idea) {
     const std::string safe = unmatched.getStr("template");
     CHECK(safe == "skirmish" || safe == "mushrooms" || safe == "ironfront" || safe == "starfall");
     CHECK(unmatched.getStr("reason") == "в идее нет слов ни одного шаблона: мастер выбрал сам");
+    CHECK(unmatched.getStr("fit") == "none" && unmatched.getStr("warning").find("каркас") != std::string::npos);   // #443
+    s.idea = "Zombie hordes attack the colony, survive the waves";
+    CHECK(planGame(AIVERSE_SOURCE_DIR, s).getStr("warning").empty());
     s.idea = "  ";
     CHECK(planGame(AIVERSE_SOURCE_DIR, s).getStr("reason") == "идея не задана: мастер выбрал сам");
     s.idea.clear();
@@ -1431,6 +1434,7 @@ TEST(game_wizard_plan_picks_a_template_by_the_idea) {
     s.genre = "laneclash";
     Json p = planGame(AIVERSE_SOURCE_DIR, s);
     CHECK(p.getStr("template") == "laneclash" && p.getStr("tutorialArchetype") == "autobuild");
+    CHECK(p.getStr("fit") == "chosen" && p.getStr("warning").empty());
     s.genre = "mushrooms";
     CHECK(planGame(AIVERSE_SOURCE_DIR, s).getStr("tutorialArchetype") == "garrison");
     s.genre = "nope";

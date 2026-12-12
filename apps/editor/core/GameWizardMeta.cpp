@@ -451,7 +451,8 @@ void verifyGame(Workspace& ws, GameMaker::Ctx& c) {
 
 void writeReport(GameMaker::Ctx& c) {
     std::string md = "# " + c.spec.title + "\n\nСделано мастером «Сделать игру» (AIVERSE). Шаблон: **" + c.plan.getStr("templateName") +
-                     "** (`" + c.templ + "`) — " + c.plan.getStr("reason") + ".\n\n## Что сделано\n\n";
+                     "** (`" + c.templ + "`) — " + c.plan.getStr("reason") + ".\n\n" +
+                     (c.plan.getStr("warning").empty() ? std::string() : "> " + c.plan.getStr("warning") + "\n\n") + "## Что сделано\n\n";
     for (auto& d : c.done.items()) md += "- " + d.str() + "\n";
     if (c.assigned.size()) {
         md += "\n## Контент\n\n| Файл | Куда | Почему |\n|---|---|---|\n";

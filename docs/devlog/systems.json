@@ -5085,6 +5085,16 @@
           "titleEn": "Agents from other projects find the rules and ready features",
           "text": "Страница docs/agents/using-aiverse.md и шаблон правил для проекта, проверка consumer_check.py; глоссарий намерений (тени под предметами, затенение углов, мокрый пол, золотой час, HDR в браузере...) в поиске скиллов, catalog.py intent и MCP skill_intent / skill_search / skill_read; сравнение теней, контактных теней и AO с таблицей WebGL2 в скилле PRISMA; гайд по стенам вблизи (#443, #479, #482, #483).",
           "textEn": "docs/agents/using-aiverse.md and a project rules template, consumer_check.py; an intent glossary (contact shadows, darken corners, wet floor, golden hour, HDR in browser...) in skill search, catalog.py intent and MCP skill_intent / skill_search / skill_read; sun shadows vs contact shadows vs AO with a WebGL2 table in the PRISMA skill; a close-up wall guide (#443, #479, #482, #483)."
+        },
+        {
+          "id": "skill-search-gameplay",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Поиск навыков по словам игрока для геймплея",
+          "titleEn": "Skill search for gameplay wordings",
+          "text": "Глоссарий намерений покрывает геймплей: сохранения, лут, инвентарь и крафт, строительство, боты, магазин, боссы, лидерборды, квесты, звук. Поиск учитывает слова из названия навыка и при равенстве ставит выше совпадение по большему числу слов; plan по свободному тексту больше не строит план для того, чего нет. Мастер «Сделать игру» предупреждает, когда шаблон не подходит к описанию, а правило агента уточняет, кем управляют боссы encounters.",
+          "textEn": "The intent glossary covers gameplay: saves, loot, inventory and crafting, construction, bots, shop, bosses, leaderboards, quests, sound. Search counts words inside skill ids and breaks ties by the number of matched words; plan from free text no longer plans features the engine lacks. The Make a game wizard warns when no template fits the idea, and the agent rule says whom encounters bosses steer."
         }
       ]
     },

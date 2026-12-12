@@ -296,14 +296,15 @@
       "phrases": [
         "first person",
         "fps camera",
-        "walk around",
-        "walkable",
         "camera movement",
         "wasd",
         "от перв лиц",
-        "ходить",
-        "ходьб",
-        "управлен камер"
+        "управлен камер",
+        "ходить от перв",
+        "walk first person",
+        "walkable level",
+        "walk around the level",
+        "walk around the scene"
       ],
       "skills": [
         "aiverse-input",
@@ -397,6 +398,272 @@
         "docs/agents/using-aiverse.md",
         "examples/web-walk-project/README.md",
         "docs/renderbench-walk-web.md"
+      ]
+    },
+    {
+      "id": "save-game",
+      "phrases": [
+        "save game",
+        "savegame",
+        "autosave",
+        "save progress",
+        "checkpoint",
+        "сохранен",
+        "сохранить игр",
+        "автосохранен",
+        "автосейв",
+        "сохранять прогресс",
+        "запомина прогресс",
+        "чекпоинт"
+      ],
+      "skills": [
+        "aiverse-save-migrations",
+        "aiverse-persistent-world"
+      ],
+      "owner": "Saves (aiverse-save-migrations); durable world ledger (aiverse-persistent-world)",
+      "use": "Versioned save state with migrations and checksummed backups; long-running worlds use the persistent world ledger. Simulation state is ECS and saved with the world.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": [
+        "docs/native-ecs-persistence.md"
+      ]
+    },
+    {
+      "id": "loot-drops",
+      "phrases": [
+        "loot",
+        "drops",
+        "treasure",
+        "chest",
+        "potion",
+        "лут",
+        "дроп",
+        "выпада",
+        "сундук",
+        "монетк",
+        "зель",
+        "хилк",
+        "сокровищ",
+        "coins",
+        "drops loot",
+        "item drop",
+        "выпадение"
+      ],
+      "skills": [
+        "aiverse-loot-tables",
+        "meta-loot",
+        "aiverse-inventory"
+      ],
+      "owner": "Loot tables (aiverse-loot-tables); meta chests (meta-loot)",
+      "use": "Weighted loot with exclusions and a guaranteed rare threshold; chests with pity and duplicate protection on the meta side. Studio games: call rules_schema without a path and configure the data block before writing Lua.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": []
+    },
+    {
+      "id": "inventory-crafting",
+      "phrases": [
+        "inventory",
+        "craft",
+        "crafting",
+        "trade",
+        "trading",
+        "item slot",
+        "инвентар",
+        "крафт",
+        "обмен",
+        "торгов",
+        "ячейк",
+        "стак",
+        "stack items",
+        "stacks",
+        "стаки"
+      ],
+      "skills": [
+        "aiverse-inventory",
+        "aiverse-ecs-inventory",
+        "meta-economy"
+      ],
+      "owner": "Inventory (aiverse-inventory, ECS transactions in aiverse-ecs-inventory)",
+      "use": "Stacked inventory with weight / slot limits, atomic transfer, equipment and crafting; shop and currencies on the meta side (meta-economy). Studio games: call rules_schema without a path and configure the data block before writing Lua.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": []
+    },
+    {
+      "id": "building-placement",
+      "phrases": [
+        "construction",
+        "build on grid",
+        "place building",
+        "furniture",
+        "строительств",
+        "строить",
+        "постро",
+        "мебел",
+        "building placement",
+        "размещение построек"
+      ],
+      "skills": [
+        "aiverse-construction",
+        "aiverse-building-gen"
+      ],
+      "owner": "Construction grids (aiverse-construction); procedural buildings (aiverse-building-gen)",
+      "use": "Grid placement checks, resource explanations, refunds and native construction commands; enterable procedural buildings for level geometry.",
+      "webgl2": "Placement is data; generated buildings render on every backend.",
+      "fallback": "",
+      "docs": [
+        "docs/wall-authoring.md"
+      ]
+    },
+    {
+      "id": "bots-ai-opponents",
+      "phrases": [
+        "bots",
+        "ai opponent",
+        "computer player",
+        "flank",
+        "enemy ai",
+        "противник ии",
+        "компьютерн игрок",
+        "обход с фланг",
+        "сбоку",
+        "фланг",
+        "боты",
+        "ботов",
+        "бота",
+        "ботам"
+      ],
+      "skills": [
+        "aiverse-bots-configure",
+        "aiverse-action-bots",
+        "aiverse-behavior"
+      ],
+      "owner": "Computer players (aiverse-bots-configure, docs/bots.md); action bots; behaviour AI",
+      "use": "Configure rules.ai and play styles first; action bots for melee / shooter tactics; GOAP / HTN / BT behaviour for NPCs.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": [
+        "docs/bots.md"
+      ]
+    },
+    {
+      "id": "economy-shop",
+      "phrases": [
+        "shop",
+        "store",
+        "currency",
+        "purchase",
+        "in-app",
+        "donate",
+        "skins",
+        "money",
+        "магазин",
+        "валют",
+        "покупк",
+        "донат",
+        "задонат",
+        "скин",
+        "деньг"
+      ],
+      "skills": [
+        "meta-economy",
+        "aiverse-economy-model"
+      ],
+      "owner": "Meta economy (meta-economy); design-time model (aiverse-economy-model)",
+      "use": "Shop offers, currencies, crafting rewards and payments on the meta server; tune prices and pacing with the economy model.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": []
+    },
+    {
+      "id": "boss-fight",
+      "phrases": [
+        "boss",
+        "enrage",
+        "boss phase",
+        "босс",
+        "ярост",
+        "фаз босс"
+      ],
+      "skills": [
+        "aiverse-boss-encounters"
+      ],
+      "owner": "rules encounters (docs/encounters.md); telegraphed attacks (aiverse-boss-encounters)",
+      "use": "rules \"encounters.bosses\" gives phases and enrage. It steers only units of monster players (\"monsters\": true) and hostile creeps (owner 255): an enemy boss needs such a player or creep; phases for a unit the player hires stay in Lua.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "Lua for a boss on the player's own side.",
+      "docs": [
+        "docs/encounters.md"
+      ]
+    },
+    {
+      "id": "leaderboard-social",
+      "phrases": [
+        "leaderboard",
+        "ranking",
+        "clan",
+        "guild",
+        "chat",
+        "лидерборд",
+        "таблиц лидер",
+        "рейтинг",
+        "клан",
+        "гильди",
+        "чат"
+      ],
+      "skills": [
+        "meta-social"
+      ],
+      "owner": "Meta social (meta-social)",
+      "use": "Leaderboards, ranking, chat and moderation on the meta server (not a catalog package: package_search will not list it).",
+      "webgl2": "Client calls the meta protocol from the browser.",
+      "fallback": "",
+      "docs": []
+    },
+    {
+      "id": "quests",
+      "phrases": [
+        "quest",
+        "mission",
+        "objective",
+        "квест",
+        "задани",
+        "миссия"
+      ],
+      "skills": [
+        "aiverse-quest-journal",
+        "meta-quests"
+      ],
+      "owner": "Quest journal (aiverse-quest-journal); meta quests (meta-quests)",
+      "use": "Quests as data: stages, counted and optional objectives, branches, prerequisites, time limits; daily / compound quests on the meta side.",
+      "webgl2": "No rendering dependency.",
+      "fallback": "",
+      "docs": []
+    },
+    {
+      "id": "sound-music",
+      "phrases": [
+        "sound",
+        "music",
+        "soundtrack",
+        "footstep",
+        "sfx",
+        "звук",
+        "музык",
+        "саундтрек",
+        "топот",
+        "шаги звук"
+      ],
+      "skills": [
+        "aiverse-audio"
+      ],
+      "owner": "audio.json (aiverse-audio)",
+      "use": "Sounds, buses, music and event bindings in audio.json, verified by recording the mix.",
+      "webgl2": "Web Audio in the browser.",
+      "fallback": "",
+      "docs": [
+        "docs/uiwindows-audio-import.md"
       ]
     }
   ]

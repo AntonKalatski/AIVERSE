@@ -484,19 +484,29 @@ def match_intents(query,intents=None):
                 hits.append(i);break
     return hits
 
-def search(entries,query,domain='all'):
+def search(entries,query,domain='all',details=False):
     words=[w for w in re.findall(r'[\w-]+',query.lower()) if w not in STOP_WORDS]
     intents=match_intents(query)
     results=[]
     for e in entries.values():
         if domain!='all' and e['domain']!=domain:continue
         aliases=e['keywords']; tokens=re.findall(r'[\w-]+',(e['id']+' '+e['summary']).lower())
-        score=sum(4 if any(w==a or (len(a)>=4 and w.startswith(a)) for a in aliases) else 1 if w in tokens else 0 for w in words)
+        # Words inside the id count too ("behavior tree" finds aiverse-behavior, #443).
+        parts=[x for x in e['id'].split('-') if x not in ('aiverse','meta') and len(x)>=3]
+        def weight(w):
+            if any(w==a or (len(a)>=4 and w.startswith(a)) for a in aliases):return 4
+            if any(w==x or (len(x)>=4 and w.startswith(x)) or (len(w)>=4 and x.startswith(w)) for x in parts):return 4
+            return 1 if w in tokens else 0
+        weights=[weight(w) for w in words]
+        score=sum(weights);covered=sum(1 for x in weights if x)
         if query in (e['id'],e['package']):score+=20
         for intent in intents:   # a known wording of a feature names its owners first (#443, #482)
-            if e['id'] in intent['skills']:score+=30-intent['skills'].index(e['id'])
-        if score:results.append((score,e))
-    return sorted(results,key=lambda row:(-row[0],row[1]['id']))
+            if e['id'] in intent['skills']:score+=30-5*intent['skills'].index(e['id'])   # the listed order is the owner order
+        if score:results.append((score,covered,e))
+    # Ties: more query words matched first, then the id (#443: the id order alone cut reference skills).
+    ranked=sorted(results,key=lambda row:(-row[0],-row[1],row[2]['id']))
+    if details:return ranked,len(words),{s for i in intents for s in i['skills']}
+    return [(score,e) for score,covered,e in ranked]
 
 def plan(entries,roots,side):
     original=sorted(set(roots)); selected=list(original)
@@ -563,9 +573,13 @@ def main():
         else:
             if args.skills:roots=[x.strip() for x in args.skills.split(',') if x.strip()]
             else:
-                hits=search(entries,args.query,args.domain)
-                # Explicit aliases select all mentioned capabilities; weak full-text hits are suggestions only.
-                roots=[e['id'] for score,e in hits if score>=4]
+                hits,count,named=search(entries,args.query,args.domain,details=True)
+                # Explicit aliases select the mentioned capabilities; weak full-text hits are suggestions only. Only the
+                # strong head of the ranking: at most 3, each at least half the best score, and either named by a known
+                # wording (intent) or matching at least half of the request's words (#443: one stray alias such as
+                # "network" must not turn a request for a missing feature into a plan).
+                best=hits[0][0] if hits else 0
+                roots=[e['id'] for score,covered,e in hits[:3] if score>=4 and score*2>=best and (e['id'] in named or covered*2>=count)]
                 if not roots:raise ValueError('no unambiguous match; use search then --skills with exact IDs')
             for key in roots:
                 if key not in entries:raise ValueError('unknown skill: '+key)

@@ -414,6 +414,19 @@ Json planGame(const std::string& engineDir, const WizardSpec& s) {
     r.set("template", Json::string(p.id));
     r.set("reason", Json::string(p.reason));
     r.set("candidates", scores);
+    // How well the template fits the idea (#443): 13 of 16 measured ideas had no fitting template. Say so, so the
+    // Operator and the agent treat the template as a skeleton and build the described mechanics from data blocks.
+    {
+        const bool noIdea = s.idea.find_first_not_of(" \t\r\n") == std::string::npos;
+        const int best = scores.size() ? int(scores[0]["score"].toDouble(0)) : 0;
+        const bool chosen = s.genre != "auto" && !s.genre.empty();
+        const std::string fit = chosen ? "chosen" : noIdea ? "no-idea" : best <= 0 ? "none" : best <= 3 ? "weak" : "good";
+        r.set("fit", Json::string(fit));
+        if (fit == "none" || fit == "weak")
+            r.set("warning", Json::string(std::string(fit == "none" ? "Ни один шаблон не совпал с описанием" : "Шаблон совпал с описанием слабо") +
+                                          ": он только каркас. Типы, механики и правила агент делает по описанию — сначала готовые блоки "
+                                          "(rules_schema, skill_intent / skill_search), Lua — где их нет."));
+    }
     const fs::path tdir = fs::path(aiverse::platform::templatesDir(engineDir)) / p.id;
     Json m = readJsonFile((tdir / "game.json").string());
     r.set("templateName", Json::string(m.getStr("name", p.id)));

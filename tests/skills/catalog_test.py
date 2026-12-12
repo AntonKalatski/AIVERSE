@@ -1,5 +1,7 @@
 """Routing should select responsibilities/dependencies, not unrelated recipes."""
 import copy
+import json
+import sys
 import importlib.util
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
@@ -99,4 +101,26 @@ for query,owner in expected.items():
 assert [i['id'] for i in m.match_intents('first-person camera')]==['first-person-camera']
 assert m.match_intents('unrecognized-xyz-123')==[]
 assert m.match_intents('ao')[0]['id']=='ambient-occlusion' and not m.match_intents('aorta')
+# Gameplay wordings (#443): Russian and English, one word or a sentence.
+gameplay={'сохранение игры':'aiverse-save-migrations','save game':'aiverse-save-migrations','инвентарь':'aiverse-inventory',
+    'монетка даёт золото':'aiverse-loot-tables','boss with two stages, rage at half health':'aiverse-boss-encounters',
+    'weekly leaderboard':'meta-social','боты обходят сбоку':'aiverse-bots-configure','квест на поиск артефакта':'aiverse-quest-journal',
+    'топот при ходьбе и саундтрек':'aiverse-audio','магазин скинов за донат':'meta-economy','behavior tree':'aiverse-behavior'}
+for query,owner in gameplay.items():
+    top=[e['id'] for _,e in m.search(entries,query)[:3]]
+    assert owner in top,(query,top)
+# Walking words alone are not the first-person camera.
+for query in ('анимация ходьбы для зомби','NPCs walk around the village','add a walkable bridge for units','ботинки для героя'):
+    assert 'first-person-camera' not in [i['id'] for i in m.match_intents(query)] and 'bots-ai-opponents' not in [i['id'] for i in m.match_intents(query)],query
+# Ties: more matched words rank first.
+rows,count,named=m.search(entries,'loot tables',details=True)
+assert count==2 and rows[0][1]>=rows[-1][1]
 print('Skill intent glossary passed')
+
+# plan from free text needs an intent or half of the request's words (#443): a stray alias is not a plan.
+import subprocess as _sp
+def _plan(q):
+    return json.loads(_sp.run([sys.executable,str(ROOT/'tools/skills/catalog.py'),'plan',q,'--json'],capture_output=True,text=True).stdout)
+assert 'error' in _plan('add a weather radar satellite network')
+assert 'aiverse-inventory' in _plan('добавь инвентарь')['result']['requested']
+print('Skill plan threshold passed')
