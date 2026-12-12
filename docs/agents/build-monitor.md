@@ -75,3 +75,7 @@ merge (pushes every 3-10 minutes, a full run takes about two hours including run
   stage from the same branch puts each PR in its own concurrency group). PR runs now group by head
   branch (`github.head_ref`), and `ci-cancel-closed.yml` cancels unfinished runs of a PR when it is
   merged or closed.
+- 2026-12-12: first finished `main` run since the change (7e175378): 10 of 13 jobs green. `genre-native`
+  hit its 60-minute limit on a cold build; now 90 minutes plus ccache (launcher via environment for its
+  standalone CMake projects). Linux x64 clang lost its hosted runner (shutdown signal) during the Vulkan
+  CTest block; watch for a repeat before changing test parallelism.

@@ -438,10 +438,14 @@ jobs:
   genre-native:
     name: Genre libraries, native exports and local sessions
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 60 minutes was exceeded on 2026-12-12 (cold build: native exports, meta service and actor server).
+    timeout-minutes: 90
     env:
       CC: clang
       CXX: clang++
+      # Standalone CMake projects here (tests/meta, native exports) take ccache from the environment.
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       - uses: actions/checkout@v4
       - name: Template packages (sample games from the package catalog)
@@ -449,6 +453,12 @@ jobs:
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/pkg/fetch_templates.py
       - name: Dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q clang libx11-dev libegl-dev libgles-dev
+      - name: Compiler cache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: genre-native
+          max-size: 1G
+          save: ${{ github.ref == 'refs/heads/main' }}
       - name: Public library contracts
         run: |
           python3 tools/libraries/catalog.py check
