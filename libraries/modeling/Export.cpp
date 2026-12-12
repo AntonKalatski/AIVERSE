@@ -1,9 +1,17 @@
 #include <aiverselib/modeling/Modeling.h>
 #include "engine/render/Subsurface.h"
 // PNG for embedded GLB textures: same stb_image_write encoder as tools/branding (default level), static copy.
+// The static copy leaves the unused writers (BMP, TGA, HDR, JPG) unreferenced: keep -Werror builds quiet.
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
 #define STB_IMAGE_WRITE_STATIC
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 #include <bit>
 #include <cstring>
 namespace aiverse::modeling {
