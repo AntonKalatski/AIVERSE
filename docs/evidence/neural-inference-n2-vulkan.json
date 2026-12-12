@@ -1,0 +1,9 @@
+{
+  "sha": "5336067c5ec301d69d3428951bb2d77abe556149",
+  "argv": [
+    "/tmp/bn/aiverse_compute_gpu_vulkan"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/neural-inference-n2-vulkan.log.txt",
+  "sha256": "ef0dc2c451bddb322df2d0bcf009a8e20458f11a57cd4aa89c225c81d7493f44"
+}

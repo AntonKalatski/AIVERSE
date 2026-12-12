@@ -8,7 +8,39 @@
     "docs/agents/feature-policy.json",
     "docs/devlog/live/site.json",
     "docs/devlog/live/entries.json",
-    "docs/agent-handoffs/neural-inference-initial.md"
+    "docs/agent-handoffs/neural-inference-initial.md",
+    "engine/neural/NeuralModel.h",
+    "engine/neural/OnnxReader.h",
+    "engine/neural/OnnxReader.cpp",
+    "engine/neural/NeuralOps.h",
+    "engine/neural/NeuralSession.h",
+    "engine/neural/NeuralSession.cpp",
+    "tests/neural/neural_tests.cpp",
+    "tools/neural/make_fixtures.py",
+    "CMakeLists.txt",
+    "docs/agent-handoffs/neural-inference-n1.md",
+    "tests/neural/fixtures/mlp_policy.onnx",
+    "tests/neural/fixtures/mlp_policy.ref",
+    "tests/neural/fixtures/cnn_pose.onnx",
+    "tests/neural/fixtures/cnn_pose.ref",
+    "tests/neural/fixtures/conv1d_vocoder.onnx",
+    "tests/neural/fixtures/conv1d_vocoder.ref",
+    "tests/neural/fixtures/attention_block.onnx",
+    "tests/neural/fixtures/attention_block.ref",
+    "tests/neural/fixtures/image_ops.onnx",
+    "tests/neural/fixtures/image_ops.ref",
+    "tests/neural/fixtures/reduce_pointwise.onnx",
+    "tests/neural/fixtures/reduce_pointwise.ref",
+    "tests/neural/fixtures/recurrent.onnx",
+    "tests/neural/fixtures/recurrent.ref",
+    "tests/neural/fixtures/legacy_fp16.onnx",
+    "tests/neural/fixtures/legacy_fp16.ref",
+    "engine/neural/GpuNeural.h",
+    "engine/compute/ComputeTwinCatalog.h",
+    "tests/render/compute_gpu_neural_fixture.h",
+    "tests/render/compute_gpu_fixture.h",
+    "docs/compute-gpu.md",
+    "docs/agent-handoffs/neural-inference-n2.md"
   ],
   "traits": {
     "editable": true,
@@ -19,8 +51,10 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "N1 CPU runtime done (ONNX reader, planner, ~100 operators, CPU reference). GPU twins (N2), integer path (N3), ECS policies (N4) pending.",
+      "evidence": [
+        "docs/agent-handoffs/neural-inference-n1.md"
+      ]
     },
     "architecture": {
       "status": "not_run",
@@ -29,8 +63,10 @@
     },
     "native_api": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "engine/neural/NeuralSession.h, OnnxReader.h (loadOnnx, saveOnnx, NeuralSession::create/input/run/output).",
+      "evidence": [
+        "docs/agent-handoffs/neural-inference-n1.md"
+      ]
     },
     "skill": {
       "status": "not_run",
@@ -64,18 +100,25 @@
     },
     "performance": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "GPU twins: one thread per output element, inner reductions sequential (Tolerance 1e-4 + 1e-3|cpu|, measured 4.8e-7 on lavapipe / llvmpipe). No device timings yet; profiler integration and benchmarks in N6.",
+      "evidence": [
+        "docs/agent-handoffs/neural-inference-n2.md"
+      ]
     },
     "platforms": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "CPU: Linux x64 PASS. Vulkan (lavapipe) and GLES 3.1 (llvmpipe) PASS. Metal, Android, web NOT RUN.",
+      "evidence": [
+        "docs/evidence/neural-inference-n2-vulkan.json",
+        "docs/evidence/neural-inference-n2-gles.json"
+      ]
     },
     "dependencies": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "No third-party runtime; own protobuf decoder. onnx/onnxruntime are only used by tools/neural/make_fixtures.py to make fixtures.",
+      "evidence": [
+        "docs/agent-handoffs/neural-inference-n1.md"
+      ]
     },
     "headless": {
       "status": "not_run",
@@ -89,13 +132,21 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "note": "neural_tests (CPU vs onnxruntime) PASS; compute_gpu_vulkan and compute_gpu_gles neural fixtures PASS. Metal and device runs pending; integer path (N3) pending.",
+      "evidence": [
+        "docs/evidence/neural-inference-n2-cpu.json",
+        "docs/evidence/neural-inference-n2-vulkan.json",
+        "docs/evidence/neural-inference-n2-gles.json"
+      ]
     },
     "handoff": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "N0 and N1 handoffs.",
+      "evidence": [
+        "docs/agent-handoffs/neural-inference-initial.md",
+        "docs/agent-handoffs/neural-inference-n1.md",
+        "docs/agent-handoffs/neural-inference-n2.md"
+      ]
     },
     "documentation": {
       "status": "not_run",
@@ -116,5 +167,9 @@
     "studio_panels": [],
     "studio_methods": []
   },
-  "test_reports": []
+  "test_reports": [
+    "docs/evidence/neural-inference-n2-cpu.json",
+    "docs/evidence/neural-inference-n2-vulkan.json",
+    "docs/evidence/neural-inference-n2-gles.json"
+  ]
 }

@@ -365,6 +365,17 @@ packed RGBA8. Differences come only from `sqrt` vs `hypot` and GPU division. Pla
 (`world.terrain_scatter`, `engine/world/TerrainScatter.h`) is exempt: at most 1,024 hashed candidates per dab with an
 order-dependent spacing test. Fixture: `tests/render/compute_gpu_terrain_brush_fixture.h`.
 
+## SYNAPSE neural inference
+
+`engine/neural/GpuNeural.h` (`GpuNeuralKernels`, `GpuNeuralRunner`), twins of the per-element kernels in
+`engine/neural/NeuralOps.h` (catalog `neural.gemm`, `neural.conv`, `neural.pointwise`, `neural.reduce`, `neural.layout`,
+`neural.recurrent`, all Tolerance): one kernel per kind, one thread per output element, inner reductions in the CPU
+order, operands in a constant buffer W and an activation arena A addressed like the CPU `StepMemory`. Steps larger than
+one dispatch run as several dispatches with a base index. Check: `|gpu - cpu| <= 1e-4 + 1e-3 |cpu|`
+(`tests/render/compute_gpu_neural_fixture.h`); measured on lavapipe and llvmpipe: max error 4.8e-7. The integer path for
+the deterministic mode (`neural.int_gemm`, BitExact) follows in stage N3. Planning and ONNX parsing are control / I/O code
+outside the rule. Details: `docs/neural.md`.
+
 ## Cave density and mesh
 
 `engine/render/TerraWeaveCavernsGpuMesh.h` (`GpuCaveMesh`), twins of `engine/world/TerraWeaveCavernsMesh.h`.

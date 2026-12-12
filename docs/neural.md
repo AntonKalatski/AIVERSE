@@ -90,4 +90,12 @@ Shape-only operators (Shape, Constant, ConstantOfShape, Identity, Cast of consta
 
 ## Status
 
-N0 in progress.
+N0 done (main 1a32f350). N1 done on the branch: ONNX reader, planner, CPU reference of the operator set, `neural_tests` against onnxruntime outputs.
+N2 done on the branch: `GpuNeural.h` twins of all 14 kernel kinds, `NeuralSession` GPU path (`SessionOptions::backend` Gpu / Auto
+with `device`; `run()` opens its own frame, `encodeGpu()` / `fetchGpu()` for a caller's frame). Check `|gpu - cpu| <= 1e-4 +
+1e-3 |cpu|`, measured max error 4.8e-7 on lavapipe (Vulkan) and llvmpipe (GLES 3.1); Metal NOT RUN (Mac). Next: N3 integer path.
+
+### Accuracy against onnxruntime
+
+CPU reference vs onnxruntime 1.29 on the fixture models (`tests/neural/fixtures`): `|cpu - ort| <= 2e-5 + 2e-4 |ort|`, measured
+max 1.9e-6 (conv with folded batch norm). erf uses Abramowitz-Stegun 7.1.26 (1.5e-7) on both CPU and GPU.
