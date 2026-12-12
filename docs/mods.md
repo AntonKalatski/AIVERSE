@@ -143,3 +143,7 @@ have no effect there. Studio and `mods_policy_get` say so when both are on.
 
 Tests: CTest `mods` (`tests/mods/mods_test.cpp`: RFC 8032 vectors, a signature from the Python tool, manifest rules,
 trust, order, conflicts, overlay), `python3 tools/mods/test_aiverse_mod.py`, `python3 tests/mods_mcp.py`.
+
+## GPU twin
+
+`engine/mods/Ed25519.h` and `engine/mods/Mods.h` are `GPU-TWIN: exempt` (catalog rows `mods.signature`, `mods.resolve` in `engine/compute/ComputeTwinCatalog.h`): they check a few signatures and resolve a few files once at start-up. That is control and I/O, not bulk computation.
