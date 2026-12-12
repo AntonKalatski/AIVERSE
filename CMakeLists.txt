@@ -2882,6 +2882,10 @@ if(AIVERSE_BUILD_TESTS)
     target_link_libraries(aiverse_remote_tests PRIVATE aiverse_meta_codec aiverse_net_game aiverse_pack)
     target_compile_definitions(aiverse_remote_tests PRIVATE AIVERSE_SOURCE_DIR="${AIVERSE_BAKED_SOURCE_DIR}")
     add_test(NAME aiverse_remote_tests COMMAND aiverse_remote_tests)
+    # The engine's one copy of CRC-32 / Adler-32 / PNG writer / base64 / SHA-256 (engine/data): vectors and goldens.
+    add_executable(aiverse_byte_codecs_test tests/data/byte_codecs_test.cpp)
+    target_include_directories(aiverse_byte_codecs_test PRIVATE ${PROJECT_SOURCE_DIR})
+    add_test(NAME byte_codecs COMMAND aiverse_byte_codecs_test)
     # One suite in ordered parts (build memory; run order = part order, see tests/UnitTests.h).
     add_subdirectory(games/bunker-wars/tests)   # a game's own module tests, outside the engine suite
     add_executable(aiverse_tests tests/tests.cpp tests/tests_content.cpp tests/tests_view.cpp tests/tests_model_formats.cpp

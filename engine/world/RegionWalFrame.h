@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "../data/Checksums.h"
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -12,11 +13,7 @@ enum class RegionWalRead { Complete, Incomplete, Corrupt };
 class RegionWalCodec {
 public:
     static constexpr size_t headerSize=24, maxPayload=16*1024*1024;
-    static uint32_t checksum(std::span<const uint8_t> bytes) {
-        uint32_t crc=0xffffffffu;
-        for(auto b:bytes){crc^=b;for(int i=0;i<8;++i)crc=(crc>>1)^(0xedb88320u & (0u-(crc&1u)));}
-        return ~crc;
-    }
+    static uint32_t checksum(std::span<const uint8_t> bytes) { return data::crc32(bytes); }
     static bool encode(const RegionWalFrame& f,std::vector<uint8_t>& out) {
         if(!f.sequence || f.payload.size()>maxPayload)return false;
         std::vector<uint8_t> b;

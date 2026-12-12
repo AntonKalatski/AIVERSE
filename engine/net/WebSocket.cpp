@@ -1,4 +1,5 @@
 #include "WebSocket.h"
+#include "../data/Base64.h"
 #include <algorithm>
 #include <cctype>
 #include <cstring>
@@ -44,17 +45,7 @@ std::array<uint8_t, 20> sha1(const void* data, size_t n) {
     return out;
 }
 
-std::string base64(const uint8_t* d, size_t n) {
-    static const char* t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string s;
-    for (size_t i = 0; i < n; i += 3) {
-        uint32_t v = uint32_t(d[i]) << 16 | (i + 1 < n ? uint32_t(d[i + 1]) << 8 : 0) | (i + 2 < n ? d[i + 2] : 0);
-        s += t[(v >> 18) & 63]; s += t[(v >> 12) & 63];
-        s += i + 1 < n ? t[(v >> 6) & 63] : '=';
-        s += i + 2 < n ? t[v & 63] : '=';
-    }
-    return s;
-}
+std::string base64(const uint8_t* d, size_t n) { return data::base64Encode(d, n); }
 
 std::string websocketAccept(const std::string& key) {
     std::string s = key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";

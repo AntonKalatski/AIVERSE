@@ -1,4 +1,5 @@
 #include "Transport.h"
+#include "../data/Base64.h"
 #include "Tls.h"
 #include <cctype>
 #include <cstdlib>
@@ -140,46 +141,9 @@ std::string percentDecode(std::string_view s) {
     return out;
 }
 
-std::string base64Encode(std::string_view in) {
-    static const char tbl[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string out;
-    size_t i = 0;
-    for (; i + 2 < in.size(); i += 3) {
-        const uint32_t v = (uint32_t(uint8_t(in[i])) << 16) | (uint32_t(uint8_t(in[i + 1])) << 8) | uint8_t(in[i + 2]);
-        out += {tbl[v >> 18], tbl[(v >> 12) & 63], tbl[(v >> 6) & 63], tbl[v & 63]};
-    }
-    if (i + 1 == in.size()) {
-        const uint32_t v = uint32_t(uint8_t(in[i])) << 16;
-        out += {tbl[v >> 18], tbl[(v >> 12) & 63], '=', '='};
-    } else if (i + 2 == in.size()) {
-        const uint32_t v = (uint32_t(uint8_t(in[i])) << 16) | (uint32_t(uint8_t(in[i + 1])) << 8);
-        out += {tbl[v >> 18], tbl[(v >> 12) & 63], tbl[(v >> 6) & 63], '='};
-    }
-    return out;
-}
+std::string base64Encode(std::string_view in) { return data::base64Encode(in); }
 
-bool base64Decode(std::string_view in, std::string &out) {
-    out.clear();
-    uint32_t acc = 0;
-    int bits = 0;
-    for (char c : in) {
-        int v;
-        if (c >= 'A' && c <= 'Z') v = c - 'A';
-        else if (c >= 'a' && c <= 'z') v = c - 'a' + 26;
-        else if (c >= '0' && c <= '9') v = c - '0' + 52;
-        else if (c == '+' || c == '-') v = 62;
-        else if (c == '/' || c == '_') v = 63;
-        else if (c == '=') break;
-        else return false;
-        acc = (acc << 6) | uint32_t(v);
-        bits += 6;
-        if (bits >= 8) {
-            bits -= 8;
-            out.push_back(char(uint8_t(acc >> bits)));
-        }
-    }
-    return true;
-}
+bool base64Decode(std::string_view in, std::string &out) { return data::base64DecodeLenient(in, out); }
 
 namespace detail {
 
