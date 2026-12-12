@@ -2716,6 +2716,15 @@
           "titleEn": "Lockstep multiplayer as a ready module",
           "text": "Для релиза 4.1.0: существующие откат по вводу, сверка чексумм, детектор рассинхрона и реплеи собираются в один модуль. Он работает только в детерминированном числовом режиме и отказывается стартовать во float-сборке; рассинхрон показывает, какая часть мира разошлась; клиент записывает свои реплеи с перемоткой; есть настройка проекта, MCP, панель Studio и skill.",
           "textEn": "For release 4.1.0: the existing input rollback, checksum comparison, desync detector and replays become one module. It runs only in the deterministic numeric mode and refuses to start in a float build; a desync shows which part of the world diverged; the client records its own replays with seeking; there is a project setting, MCP, a Studio panel and a skill."
+        },
+        {
+          "id": "voice-chat",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Голосовой чат в мультиплеере",
+          "titleEn": "Voice chat in multiplayer",
+          "text": "Командный, общий и позиционный голос: голос ближнего игрока звучит от его персонажа в 3D. Кодек Opus, шумоподавление, определение речи, push-to-talk и мут через InputFlow, блокировки на сервере. Голос идёт отдельными датаграммами и не задерживает ввод симуляции. Работает на macOS, Windows, Linux, Android, iOS и в вебе; у шумоподавления есть GPU-двойник.",
+          "textEn": "Team, all and proximity voice: a nearby player's voice comes from their character in 3D. Opus codec, noise suppression, voice activity detection, push-to-talk and mute through InputFlow, server-enforced blocking. Voice travels as separate datagrams and never delays simulation input. Works on macOS, Windows, Linux, Android, iOS and the web; noise suppression has a GPU twin."
         }
       ],
       "name": "Сеть и сервер",
