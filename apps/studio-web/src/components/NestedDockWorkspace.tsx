@@ -9,6 +9,7 @@ import {
 } from '../nestedDock';
 import type { DockEdge, DockNode, DockSplit, DockStack, DockTree, StudioPanel } from '../nestedDock';
 import {nativeConnected, nativeWindowAction} from '../bridge';
+import { PluginTabMark } from './ExtensionSlot';
 import './NestedDockWorkspace.css';
 
 const MIME = 'application/x-aiverse-studio-tab';
@@ -165,7 +166,7 @@ function DockTabs({ node, tree, setTree, renderPanel, dragging, setDragging,
         onContextMenu={event=>{event.preventDefault();setMenu({x:event.clientX,y:event.clientY,panel});}}>
         <span role="tab" aria-selected={node.active===panel} tabIndex={node.active === panel ? 0 : -1}
           onClick={()=>setTree(t=>activateTab(t,node.id,panel))}
-          onKeyDown={event => selectWithKeyboard(event, panel)}>{STUDIO_PANEL_TITLES[panel]}</span>
+          onKeyDown={event => selectWithKeyboard(event, panel)}>{STUDIO_PANEL_TITLES[panel]}<PluginTabMark panel={panel}/></span>
         <button className="nested-tab-close" tabIndex={node.active === panel ? 0 : -1} title={'Close '+STUDIO_PANEL_TITLES[panel]}
           aria-label={'Close '+STUDIO_PANEL_TITLES[panel]} onPointerDown={event=>event.stopPropagation()}
           onClick={()=>setTree(t=>closeTab(t,panel))}>×</button>

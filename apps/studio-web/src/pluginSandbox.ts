@@ -15,14 +15,18 @@ import { knownSlot } from './studioSurfaces.ts';
  * `studio` in the frame: apiVersion, plugin, locale(), invoke(method, params), menus.add/override (background),
  * windows.register(id), slots.add(slot, {id, order, height}), parts.hide(part) and ops.register(name, handler)
  * (background; handler(args) answers a declared JS operation, P5),
- * slot.onProps(listener) (slot frames), storage.get/set/remove, log. Calls return promises.
+ * slot.onProps(listener) (slot frames), theme()/onTheme(listener) ('dark' | 'light'; the frame document also gets
+ * data-theme and CSS variables --aiverse-text/-muted/-accent/-surface/-border), storage.get/set/remove, log.
+ * Calls return promises.
  */
 export const SANDBOX_ATTR = 'allow-scripts';
 
 /** The frame document: receives the module once, then runs it. Kept self-contained (no Studio code inside). */
-export const FRAME_BOOTSTRAP = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;font:13px system-ui,sans-serif;color:#dfe6f3;background:transparent}</style></head><body><script type="module">
+export const FRAME_BOOTSTRAP = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="dark light"><style>:root{--aiverse-text:#dfe6f3;--aiverse-muted:#9aa7bb;--aiverse-accent:#6ea8ff;--aiverse-surface:#1b2230;--aiverse-border:#2c3547;color-scheme:dark}:root[data-theme=light]{--aiverse-text:#1d2533;--aiverse-muted:#5b6678;--aiverse-accent:#2f6fdb;--aiverse-surface:#f4f6fa;--aiverse-border:#d5dbe6;color-scheme:light}html,body{margin:0;height:100%;font:13px system-ui,sans-serif;color:var(--aiverse-text);background:transparent}</style></head><body><script type="module">
 let token = null, seq = 0;
-const pending = new Map(), commands = new Map(), propsListeners = new Set(), opHandlers = new Map();
+const pending = new Map(), commands = new Map(), propsListeners = new Set(), opHandlers = new Map(), themeListeners = new Set();
+let theme = 'dark';
+const applyTheme = next => { theme = next === 'light' ? 'light' : 'dark'; document.documentElement.dataset.theme = theme; };
 const send = message => parent.postMessage(Object.assign({ token }, message), '*');
 const call = (op, args) => new Promise((resolve, reject) => { const id = ++seq; pending.set(id, { resolve, reject }); send({ type: 'aiverse-plugin-rpc', id, op, args }); });
 const handle = promise => ({ dispose() { promise.then(h => call('dispose', { handle: h })).catch(() => {}); } });
@@ -31,8 +35,10 @@ addEventListener('message', async event => {
   if (event.source !== parent || !m || typeof m !== 'object') return;
   if (m.type === 'aiverse-plugin-init' && token === null) {
     token = m.token;
+    applyTheme(m.theme);
     const studio = Object.freeze({
       apiVersion: 1, plugin: Object.freeze(m.plugin), locale: () => m.locale,
+      theme: () => theme, onTheme: listener => { themeListeners.add(listener); return { dispose: () => themeListeners.delete(listener) }; },
       invoke: (method, params) => call('invoke', { method, params: params ?? {} }),
       menus: Object.freeze({
         add(menu, item) {
@@ -89,6 +95,9 @@ addEventListener('message', async event => {
       outcome = { call: m.call, result: result === undefined ? null : result };
     } catch (e) { outcome = { call: m.call, error: e && e.message ? e.message : String(e) }; }
     call('op.result', outcome).catch(() => {});
+  } else if (m.type === 'aiverse-plugin-theme') {
+    applyTheme(m.theme);
+    for (const listener of [...themeListeners]) { try { listener(theme); } catch (e) { console.error(e); } }
   } else if (m.type === 'aiverse-plugin-props') {
     for (const listener of [...propsListeners]) { try { listener(m.props); } catch (e) { console.error(e); } }
   } else if (m.type === 'aiverse-plugin-command') {
@@ -219,6 +228,9 @@ export function openSandboxFrame(options: {
   frame.title = options.context.plugin.title;
   frame.className = 'plugin-window__frame';
   if (options.hidden) { frame.hidden = true; frame.setAttribute('aria-hidden', 'true'); frame.tabIndex = -1; }
+  // A frame whose color-scheme differs from the page gets an opaque (white) canvas: keep both on Studio's theme.
+  const theme = () => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+  frame.style.colorScheme = theme();
   frame.srcdoc = FRAME_BOOTSTRAP;
   const token = (globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2)) + '';
   const post = (message: Record<string, unknown>) => frame.contentWindow?.postMessage({ ...message, token }, '*');
@@ -233,17 +245,22 @@ export function openSandboxFrame(options: {
     else if (m.type === 'aiverse-plugin-error') settle?.reject(new Error(String(m.error)));
   };
   window.addEventListener('message', listen);
+  const themeWatch = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(() => {
+    frame.style.colorScheme = theme();
+    post({ type: 'aiverse-plugin-theme', theme: theme() });
+  });
+  themeWatch?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   frame.addEventListener('load', () => {
     const { plugin } = options.context;
     frame.contentWindow?.postMessage({ type: 'aiverse-plugin-init', token, mode: options.context.mode, window: options.window,
-      slot: options.slot, props: plainProps(options.props), script: options.script, locale: options.locale, plugin: { id: plugin.id, version: plugin.version, title: plugin.title } }, '*');
+      slot: options.slot, props: plainProps(options.props), script: options.script, locale: options.locale, theme: theme(), plugin: { id: plugin.id, version: plugin.version, title: plugin.title } }, '*');
   }, { once: true });
   options.parent.appendChild(frame);
   return {
     frame, ready,
     /** Sends new slot props to a slot frame (`studio.slot.onProps`). */
     setProps(props: unknown) { post({ type: 'aiverse-plugin-props', props: plainProps(props) }); },
-    close() { window.removeEventListener('message', listen); rpc.dispose(); frame.remove(); },
+    close() { window.removeEventListener('message', listen); themeWatch?.disconnect(); rpc.dispose(); frame.remove(); },
   };
 }
 

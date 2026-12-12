@@ -93,3 +93,6 @@ html.native-composite .nested-stack:has(.viewport-native) .nested-stack-body{
 .nested-split:has(.nested-stack[data-maximized]) > .nested-child:has(.nested-stack[data-maximized]) {
   flex: 1 1 0% !important;
 }
+
+/* A tab whose window comes from a plugin (PluginTabMark). */
+.plugin-tab-mark{display:inline-flex;vertical-align:-1px;margin-left:4px;color:var(--studio-accent);opacity:.85}

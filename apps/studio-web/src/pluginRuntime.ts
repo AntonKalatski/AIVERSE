@@ -118,6 +118,7 @@ export function createPluginRuntime(host: RuntimeHost) {
       if (typeof result === 'function') disposables.push(result as () => void);
       else if (result && typeof (result as Disposable).dispose === 'function') disposables.push(result as Disposable);
       states.set(plugin.id, { state: 'running', version: plugin.version });
+      host.log('Plugin ' + plugin.title + ' ' + plugin.version + ' active');
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
       host.log('Plugin ' + plugin.id + ' did not start', e);
@@ -169,6 +170,8 @@ export function createPluginRuntime(host: RuntimeHost) {
     }),
     stopAll: () => serial(async () => { for (const id of [...running.keys()]) await stop(id); notify(); }),
     state: (id: string) => states.get(id),
+    /** Every plugin's state in this page, for the native host (studio_plugin_runtime "page"). */
+    states: () => [...states].map(([id, s]) => ({ id, version: s.version, state: s.state, error: 'error' in s ? s.error : '' })),
     safeMode: () => safeMode,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
   };

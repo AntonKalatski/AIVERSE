@@ -20,6 +20,10 @@ export function registerPluginPanels(windows: ReadonlyArray<{ panel: string; tit
     STUDIO_PANEL_HOME[w.panel] = 'dock-center';
   }
 }
+/** Title of a plugin window that is not available now (plugin off or removed), so its tab keeps its name. */
+export function rememberPluginPanelTitle(panel: string, title: string): void {
+  if (isPluginPanel(panel) && title && !(panel in STUDIO_PANEL_TITLES)) STUDIO_PANEL_TITLES[panel] = title;
+}
 /** Every panel this window can show: built-in panels and installed plugin windows. */
 export function isStudioPanel(value: unknown): value is StudioPanel {
   return typeof value === 'string' && ((STUDIO_PANELS as readonly string[]).includes(value) || isPluginPanel(value));

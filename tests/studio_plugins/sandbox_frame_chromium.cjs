@@ -18,3 +18,24 @@ const boot = eval('`' + src.split('export const FRAME_BOOTSTRAP = `')[1].split('
   }, boot);
   console.log(JSON.stringify(r)); await b.close();
 })();
+
+// Theme: the frame starts on the theme it was given and follows aiverse-plugin-theme messages.
+(async () => {
+  await new Promise(r => setTimeout(r, 0));
+  const b = await chromium.launch(); const p = await b.newPage();
+  await p.setContent('<body></body>');
+  const r = await p.evaluate(async boot => new Promise(res => {
+    const seen = [];
+    const f = document.createElement('iframe'); f.sandbox = 'allow-scripts'; f.srcdoc = boot;
+    addEventListener('message', e => {
+      if (e.source !== f.contentWindow || e.data.type !== 'aiverse-plugin-rpc') return;
+      seen.push(e.data.args.value);
+      if (seen.length === 1) f.contentWindow.postMessage({ type: 'aiverse-plugin-theme', token: 't', theme: 'dark' }, '*');
+      if (seen.length === 2) res(seen);
+    });
+    f.onload = () => f.contentWindow.postMessage({ type: 'aiverse-plugin-init', token: 't', plugin: { id: 'x' }, locale: 'en', theme: 'light', mode: 'background',
+      script: 'export function activate(s){ const tell = () => s.storage.set("t", s.theme() + " " + getComputedStyle(document.body).color); tell(); s.onTheme(tell); }' }, '*');
+    document.body.appendChild(f);
+  }), boot);
+  console.log('theme ' + JSON.stringify(r)); await b.close();
+})();

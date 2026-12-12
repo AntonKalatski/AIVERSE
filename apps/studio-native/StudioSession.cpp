@@ -3236,6 +3236,7 @@ Json StudioSession::pluginOpRequest(const std::string& method,const Json& params
     const auto ticket=params.getStr("ticket");
     Json out=Json::object();
     if(method=="studio.pluginOpClaim"){out.set("granted",Json::fromBool(pluginOps_.claim(ticket)));return out;}
+    if(method=="studio.pluginRuntimeReport"){editor::setStudioPluginPageStates(params["plugins"]);out.set("ok",Json::fromBool(true));return out;}
     auto call=pluginOps_.finish(ticket);
     if(!call)throw std::runtime_error("Unknown or unclaimed plugin operation");
     Json answer=Json::object();answer.set("id",call->id);
@@ -3247,7 +3248,7 @@ Json StudioSession::pluginOpRequest(const std::string& method,const Json& params
 }
 Json StudioSession::dispatch(const Json& request) {
     const std::string method=request.getStr("method");
-    if(method=="studio.pluginOpClaim"||method=="studio.pluginOpReply"){
+    if(method=="studio.pluginOpClaim"||method=="studio.pluginOpReply"||method=="studio.pluginRuntimeReport"){
         // Plugin pages answer agent calls; never blocked by a Scene stroke (the call itself already ran outside it).
         Json reply=Json::object();reply.set("id",request["id"]);
         try{reply.set("result",pluginOpRequest(method,request["params"]));}

@@ -158,6 +158,23 @@ export function partPlan(part: string): PartPlan {
 
 export function slotContributions(slot: string): readonly RegisteredSlot[] { return slots.get(slot) ?? []; }
 
+export type PartChange = 'replace' | 'wrap' | 'hide';
+const changeOf = (e: RegisteredPart): PartChange => (e.override.hidden ? 'hide' : e.override.replace ? 'replace' : 'wrap');
+/** Who changes a built-in part and how (for markers on windows a plugin replaced or wrapped). */
+export function partChanges(part: string): readonly { owner: string; change: PartChange }[] {
+  return (parts.get(part) ?? []).map(e => ({ owner: e.owner, change: changeOf(e) }));
+}
+/** Every built-in part one owner changes (Plugin Manager lists them). */
+export function ownerPartChanges(owner: string): readonly { part: string; change: PartChange }[] {
+  const out: { part: string; change: PartChange }[] = [];
+  for (const [part, list] of parts) for (const e of list) if (e.owner === owner) out.push({ part, change: changeOf(e) });
+  return out.sort((a, b) => a.part.localeCompare(b.part));
+}
+const ownerLabels = new Map<string, string>();
+/** Display name of an owner ("Human Creator 0.1.0"); the plugin host sets it when a plugin starts. */
+export function setOwnerLabel(owner: string, label: string): void { ownerLabels.set(owner, label.slice(0, 120)); }
+export function ownerLabel(owner: string): string { return ownerLabels.get(owner) ?? owner; }
+
 /** Removes everything one owner contributed (disable or reload a plugin). */
 export function disposeOwner(owner: string): void {
   let removed = false;

@@ -40,6 +40,9 @@ bool studioPluginUiOpRegistered(const std::string& name);
 // Disabled plugins are left out.
 // AIVERSE_STUDIO_SAFE_MODE=1 turns every plugin off for the session (safeMode true, none ready, no native loading).
 Json studioPluginRuntime();
+// What the Studio page's plugin runtime reports ([{id, version, state, error}]): running, failed, skipped or off.
+// studioPluginRuntime adds it per plugin as "page" in the process that hosts Studio (agent link calls run there).
+void setStudioPluginPageStates(const Json& plugins);
 // The UI module of one ready UI plugin, verified against its manifest: {version, script, style}.
 Json studioPluginModule(const std::string& id);
 }

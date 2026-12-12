@@ -4,7 +4,7 @@ import { isLocaleRequest, localeMessage, tr, useLocale } from '../locale';
 import type { PluginPanel } from '../nestedDock';
 import { StudioAlert, StudioButton, StudioEmptyState, StudioPanel } from '../ui';
 import { discover, StudioExtension } from '../StudioExtension';
-import { pluginWindowInfo, usePluginWindows } from './pluginWindows';
+import { knownPluginWindowTitle, pluginWindowInfo, usePluginWindows } from './pluginWindows';
 import { usePluginRuntime, usePluginWindowRender } from '../pluginHost';
 import './PluginWindowPanel.css';
 
@@ -19,7 +19,7 @@ export default function PluginWindowPanel({ panel, projectPath }: { panel: Plugi
     <StudioAlert title={tr(locale, 'Desktop Studio required')}>{tr(locale, 'Open this panel in the desktop app to manage plugins.')}</StudioAlert>
   </StudioPanel>;
   if (!windows) return <div className="plugin-window__loading" role="status">{tr(locale, 'Loading plugin…')}</div>;
-  if (!info) return <MissingWindow plugin={plugin}/>;
+  if (!info) return <MissingWindow plugin={plugin} panel={panel}/>;
   if (info && !info.ready) return <StudioPanel title={info.title}><StudioAlert tone="warning" title={tr(locale, 'Restart required')}>{info.reason}</StudioAlert></StudioPanel>;
   if (info?.kind === 'plugin') return <RuntimeWindow plugin={plugin} window={window_} projectPath={projectPath} title={info.title}/>;
   if (info?.kind === 'extension') return <ExtensionWindow plugin={plugin} projectPath={projectPath} title={info.title}/>;
@@ -27,13 +27,14 @@ export default function PluginWindowPanel({ panel, projectPath }: { panel: Plugi
 }
 
 /** A tab whose plugin adds no window now: say whether the plugin is off or gone (local status, no catalog fetch). */
-function MissingWindow({ plugin }: { plugin: string }) {
+function MissingWindow({ plugin, panel }: { plugin: string; panel: string }) {
   const locale = useLocale();
   const [why, setWhy] = useState<'off' | 'removed' | 'other'>();
+  const [pluginTitle, setPluginTitle] = useState('');
   useEffect(() => {
     let live = true;
     invoke('studio.pluginManager', { action: 'status' })
-      .then(s => { const p = s.plugins.find(x => x.id === plugin); if (live) setWhy(!p?.installed ? 'removed' : p.enabled ? 'other' : 'off'); })
+      .then(s => { const p = s.plugins.find(x => x.id === plugin); if (live) { setPluginTitle(p?.title ?? ''); setWhy(!p?.installed ? 'removed' : p.enabled ? 'other' : 'off'); } })
       .catch(() => { if (live) setWhy('other'); });
     return () => { live = false; };
   }, [plugin]);
@@ -41,7 +42,7 @@ function MissingWindow({ plugin }: { plugin: string }) {
   const text = why === 'off' ? (ru ? 'Плагин выключен. Включите его в менеджере плагинов.' : 'The plugin is off. Turn it on in Plugin Manager.')
     : why === 'removed' ? (ru ? 'Плагин удалён. Установите его снова в менеджере плагинов.' : 'The plugin was removed. Install it again in Plugin Manager.')
     : (ru ? 'Плагин сейчас не добавляет это окно. Проверьте его в менеджере плагинов.' : 'The plugin does not add this window now. Check it in Plugin Manager.');
-  return <StudioPanel title={plugin}>
+  return <StudioPanel title={knownPluginWindowTitle(panel) || pluginTitle || plugin}>
     {why === undefined ? <div className="plugin-window__loading" role="status">{tr(locale, 'Loading plugin…')}</div>
       : <StudioEmptyState title={tr(locale, why === 'off' ? 'Plugin is off' : 'Plugin window unavailable')} description={text}/>}
   </StudioPanel>;

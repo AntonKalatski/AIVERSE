@@ -16,6 +16,8 @@
 #include <cctype>
 #include <vector>
 #include <chrono>
+#include <map>
+#include <mutex>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -703,7 +705,28 @@ Json manageStudioPlugins(const std::string& engineDir, const std::string& action
     return result;
 }
 
+namespace {
+struct PageState { std::string version, state, error; };
+std::mutex pageStatesMutex;
+std::map<std::string,PageState> pageStates;
+}
+
+void setStudioPluginPageStates(const Json& plugins) {
+    std::map<std::string,PageState> next;
+    if (plugins.isArray())
+        for (const auto& p:plugins.items()) {
+            const auto id=p.getStr("id"), state=p.getStr("state");
+            if (!pluginId(id) || (state!="running" && state!="failed" && state!="skipped" && state!="off")) continue;
+            next[id]=PageState{p.getStr("version").substr(0,64),state,p.getStr("error").substr(0,1024)};
+            if (next.size()>=256) break;
+        }
+    std::lock_guard<std::mutex> lock(pageStatesMutex);
+    pageStates=std::move(next);
+}
+
 Json studioPluginRuntime() {
+    std::map<std::string,PageState> page;
+    { std::lock_guard<std::mutex> lock(pageStatesMutex); page=pageStates; }
     auto out=Json::object();
     out.set("safeMode",Json::fromBool(safeMode()));
     auto list=Json::array();
@@ -722,6 +745,13 @@ Json studioPluginRuntime() {
         auto ops=Json::array();
         for (const auto& op:u.ops.items()) ops.push(Json::string(op.getStr("name")));
         item.set("ops",std::move(ops));
+        // "ready" means the package can load; "page" is what activate(studio) did in the Studio page, when known.
+        if (const auto p=page.find(u.id); p!=page.end() && p->second.version==u.version) {
+            auto state=Json::object();
+            state.set("state",Json::string(p->second.state));
+            state.set("error",Json::string(p->second.error));
+            item.set("page",std::move(state));
+        }
         list.push(std::move(item));
     }
     out.set("plugins",std::move(list));

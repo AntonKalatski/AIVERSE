@@ -1,5 +1,7 @@
 import { Component, Fragment, useSyncExternalStore, type ReactNode } from 'react';
-import { contributionRevision, partPlan, slotContributions, subscribeContributions } from '../contributions';
+import { Puzzle } from 'lucide-react';
+import { useLocale } from '../locale';
+import { contributionRevision, ownerLabel, partChanges, partPlan, slotContributions, subscribeContributions } from '../contributions';
 
 /** Re-renders when any contribution changes (a plugin enabled, disabled or reloaded). */
 export function useContributionRevision(): number {
@@ -55,4 +57,26 @@ export function StudioPart<P>({ part, props, children }: { part: string; props: 
     content = <PartBoundary key={entry.key} id={entry.key} fallback={inner}><Call run={() => wrap(props, inner)}/></PartBoundary>;
   }
   return <>{content}</>;
+}
+
+/**
+ * Marks a dock tab whose window comes from a plugin: a plugin window (plugin:<id>/...) or a built-in window that a
+ * plugin replaced or wrapped (window.<panel>). The tooltip names the plugin and its version.
+ */
+export function PluginTabMark({ panel }: { panel: string }) {
+  useContributionRevision();
+  const locale = useLocale();
+  const ru = locale === 'ru';
+  let text = '';
+  if (panel.startsWith('plugin:')) {
+    const owner = panel.slice('plugin:'.length).split('/')[0];
+    text = (ru ? 'Окно плагина ' : 'Window of plugin ') + ownerLabel(owner);
+  } else {
+    const changes = partChanges('window.' + panel).filter(c => c.change !== 'hide');
+    if (!changes.length) return null;
+    const names = [...new Set(changes.map(c => ownerLabel(c.owner)))].join(', ');
+    text = changes.some(c => c.change === 'replace') ? (ru ? 'Окно заменено плагином ' : 'Window replaced by plugin ') + names
+      : (ru ? 'Окно дополнено плагином ' : 'Window extended by plugin ') + names;
+  }
+  return <span className="plugin-tab-mark" title={text} aria-label={text} role="img"><Puzzle size={11} aria-hidden="true"/></span>;
 }

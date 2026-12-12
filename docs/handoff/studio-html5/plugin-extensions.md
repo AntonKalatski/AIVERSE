@@ -158,8 +158,11 @@ export async function mount(window, element, studio) {  // one visible frame per
 }
 ```
 
-Frame API (promises): `plugin`, `locale()`, `invoke(method, params)`, `menus.add/override` and `windows.register`
-(background frame only), `storage.get/set/remove`, `log`. Menu items keep only plain fields; their `run` executes in
+Frame API (promises): `plugin`, `locale()`, `theme()` and `onTheme(listener)` (`'dark'` or `'light'`, following
+Studio), `invoke(method, params)`, `menus.add/override` and `windows.register` (background frame only),
+`storage.get/set/remove`, `log`. The frame document gets `data-theme` and CSS variables `--aiverse-text`,
+`--aiverse-muted`, `--aiverse-accent`, `--aiverse-surface`, `--aiverse-border`; its background stays transparent
+(the frame's `color-scheme` follows Studio, otherwise WebKit paints it white). Menu items keep only plain fields; their `run` executes in
 the frame. Permissions (`apps/studio-web/src/pluginPermissions.ts`, mirrored in the manager's install check):
 
 | Permission | Allows |
@@ -216,8 +219,13 @@ Sandboxed plugins (from `activate` only): `studio.slots.add(slot, {id, order, he
 the same invoke permissions as the plugin and cannot add contributions. Sandboxed plugins cannot wrap or replace
 parts (that needs Studio's React).
 
+Marker: a dock tab shows a puzzle mark when its window is a plugin window or a built-in window a plugin replaced or
+wrapped (`window.<panel>`); its tooltip names the plugin and version. Plugin Manager's Windows card lists the
+built-in windows a running plugin replaces or extends. Activation is logged to the console as
+`[plugins] Plugin <title> <version> active`.
+
 Tests: `npm run test:dock` (`tests/contributions.test.mjs`: part plan order, replace/hide rules, protected and unknown
-parts, every catalogued id placed; `tests/pluginSandbox.test.mjs`: slot RPC limits, height bounds, part hide, slot
+parts, every catalogued id placed, part changes by owner and owner labels; `tests/pluginSandbox.test.mjs`: slot RPC limits, height bounds, part hide, slot
 frames add nothing, plain props).
 
 ## Signed builds and verified authors (P6, P6b)
@@ -293,8 +301,12 @@ export function activate(studio) {           // trusted; a sandboxed activate us
   native round trip. Sandboxed handlers run in the plugin's background frame, and their own `invoke` calls keep the
   plugin's permissions; registering is allowed only from `activate`.
 - A plugin installed or enabled after Studio or aiversemcp started becomes callable at once through Studio, but appears
-  in `tools/list` after a restart of the MCP server.
-- `studio_plugin_runtime` (MCP) lists the runtime view: ready/reason, trust, accepted permissions and declared ops.
+  in `tools/list` after a restart of the MCP server. aiversemcp lists the ops of the plugins in its own plugin folder:
+  it must see the same `AIVERSE_STUDIO_PLUGIN_HOME` as Studio (both default to the same per-user folder).
+- `studio_plugin_runtime` (MCP) lists the runtime view: ready/reason (the package can load), trust, accepted
+  permissions and declared ops. Through the Studio agent link each plugin also has `page` {state: running, failed,
+  skipped or off, error}: what `activate(studio)` did in the Studio page, which reports it with
+  `studio.pluginRuntimeReport` after every change (kept only for the same version).
 
 Tests: loader test (declared ops in the runtime, prefix rule, lookup by name), `tests/studio_plugins/op_calls_test.cpp`
 (CTest `studio_plugin_op_calls`: tickets, single claim, replies, expiry, dropped clients), `tests/pluginOps.test.mjs`

@@ -29,8 +29,9 @@ void registerPackageOps(Workspace& ws) {
         Json::parse(R"({"properties":{}})"),
         [&ws](const Json&) { return manageStudioPlugins(ws.engineDir, "status"); }});
     ws.registerOp({"studio_plugin_runtime",
-        "List the UI plugins Studio runs now (read from disk): ready or the reason it is off, trust, accepted permissions "
-        "and the JS operations each declares. JS operations are MCP tools that answer only through the Studio agent "
+        "List the UI plugins Studio runs now (read from disk): ready (the package can load) or the reason it is off, trust, "
+        "accepted permissions and the JS operations each declares. Through the Studio agent link each plugin also has page "
+        "{state: running|failed|skipped|off, error}: what its activate(studio) did in Studio. JS operations are MCP tools that answer only through the Studio agent "
         "link while their plugin runs in Studio; safeMode true means plugins are off for this session.",
         Json::parse(R"({"properties":{}})"),
         [](const Json&) { return studioPluginRuntime(); }});

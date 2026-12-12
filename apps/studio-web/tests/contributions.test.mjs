@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyMenuContributions, contributeMenuItem, contributeSlot, contributionRevision, disposeOwner,
-  overrideMenuItem, overridePart, partPlan, slotContributions, subscribeContributions
+  overrideMenuItem, overridePart, ownerLabel, ownerPartChanges, partChanges, partPlan, setOwnerLabel, slotContributions,
+  subscribeContributions
 } from '../src/contributions.ts';
 import { knownPart, knownSlot, STUDIO_SLOTS } from '../src/studioSurfaces.ts';
 
@@ -130,4 +131,22 @@ test('every catalogued slot and part is placed in a built-in window', async () =
   for (const s of STUDIO_SLOTS) assert.ok(all.includes('slot="' + s.id + '"'), 'slot not placed: ' + s.id);
   for (const p of STUDIO_PARTS) if (p.id !== 'window.<kind>') assert.ok(all.includes('part="' + p.id + '"'), 'part not placed: ' + p.id);
   assert.ok(all.includes("part={'window.'+panel}"));
+});
+
+test('part changes and owner labels name the plugin behind a replaced or wrapped window', () => {
+  assert.equal(ownerLabel('human-creator'), 'human-creator');
+  setOwnerLabel('human-creator', 'Human Creator 0.1.0');
+  const r = overridePart('human-creator', 'window.console', { id: 'replace', replace: () => 'mine' });
+  const w = overridePart('vision-sdk', 'window.console', { id: 'wrap', wrap: (p, inner) => inner });
+  const h = overridePart('human-creator', 'window.inspector', { id: 'hide', hidden: true });
+  assert.deepEqual(partChanges('window.console').map(c => c.owner + ':' + c.change).sort(),
+    ['human-creator:replace', 'vision-sdk:wrap']);
+  assert.deepEqual(ownerPartChanges('human-creator'),
+    [{ part: 'window.console', change: 'replace' }, { part: 'window.inspector', change: 'hide' }]);
+  assert.equal(ownerLabel('human-creator'), 'Human Creator 0.1.0');
+  disposeOwner('human-creator');
+  assert.deepEqual(ownerPartChanges('human-creator'), []);
+  assert.deepEqual(partChanges('window.console').map(c => c.change), ['wrap']);
+  w.dispose(); r.dispose(); h.dispose();
+  assert.deepEqual(partChanges('window.console'), []);
 });

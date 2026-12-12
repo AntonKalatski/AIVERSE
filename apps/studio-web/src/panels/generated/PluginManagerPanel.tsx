@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ownerPartChanges } from '../../contributions';
 import { AppWindow, ArrowLeft, Download, ExternalLink, Power, PowerOff, Puzzle, RefreshCw, Search,
   ShieldAlert, ShieldOff, Trash2 } from 'lucide-react';
 import { invoke, nativeConnected } from '../../bridge';
@@ -294,9 +295,15 @@ function windowList(p: StudioCatalogPlugin, s: Status, locale: StudioLocale) {
   const own = s.windows.filter(w => w.plugin === p.id).map(w => w.titles?.[locale] || w.title);
   const extended = (p.extends ?? []).filter((id): id is PanelId => id in STUDIO_PANEL_TITLES).map(id => STUDIO_PANEL_TITLES[id]);
   const window = tr(locale, 'Window');
+  // Built-in windows a running plugin replaced or wrapped (studio.parts), named as in the Window menu.
+  const changed = ownerPartChanges(p.id).filter(c => c.part.startsWith('window.') && c.change !== 'hide');
+  const name = (part: string) => STUDIO_PANEL_TITLES[part.slice('window.'.length) as PanelId] ?? part;
+  const replaced = changed.filter(c => c.change === 'replace').map(c => name(c.part));
+  const wrapped = changed.filter(c => c.change === 'wrap').map(c => name(c.part));
   const parts = [
     ...own.map(title => window + ' → ' + title),
-    ...(extended.length ? [(locale === 'ru' ? 'Дополняет: ' : 'Extends: ') + extended.join(', ')] : []),
+    ...(replaced.length ? [(locale === 'ru' ? 'Заменяет: ' : 'Replaces: ') + replaced.join(', ')] : []),
+    ...([...extended, ...wrapped].length ? [(locale === 'ru' ? 'Дополняет: ' : 'Extends: ') + [...new Set([...extended, ...wrapped])].join(', ')] : []),
   ];
   return parts.length ? <span className="pm-windows"><AppWindow size={13}/>{parts.join(' · ')}</span> : '—';
 }

@@ -186,6 +186,20 @@ int main(int argc, char** argv) {
         AIVERSE_TEST_CHECK(by["sim-kit"].getBool("ready") && by["sim-kit"]["ops"].dump(-1) == R"(["sim_kit_run","sim_kit_compare"])");
         AIVERSE_TEST_CHECK(!by["bad-ops"].getBool("ready") && by["bad-ops"].getStr("reason").find("Invalid plugin operation") != std::string::npos);
         AIVERSE_TEST_CHECK(by["hot-ui"]["ops"].dump(-1) == "[]");
+        // Page states (what activate did in the Studio page) join the runtime only for the same version.
+        AIVERSE_TEST_CHECK(!by["hot-ui"].has("page"));
+        ed::setStudioPluginPageStates(Json::parse(R"([{"id":"hot-ui","version":"1.2.0","state":"failed","error":"boom"},
+            {"id":"outline","version":"0.0.1","state":"running"},{"id":"../x","version":"1","state":"running"},
+            {"id":"sim-kit","version":"1.0.0","state":"bogus"}])"));
+        {
+            const Json withPage = ed::studioPluginRuntime();
+            std::map<std::string, Json> pages;
+            for (const auto& p : withPage["plugins"].items()) pages[p.getStr("id")] = p;
+            AIVERSE_TEST_CHECK(pages["hot-ui"]["page"].getStr("state") == "failed" && pages["hot-ui"]["page"].getStr("error") == "boom");
+            AIVERSE_TEST_CHECK(pages["hot-ui"].getBool("ready"));  // the package itself still loads
+            AIVERSE_TEST_CHECK(!pages["outline"].has("page") && !pages["sim-kit"].has("page"));  // other version, bad state
+        }
+        ed::setStudioPluginPageStates(Json::array());
         const Json mod = ed::studioPluginModule("hot-ui");
         AIVERSE_TEST_CHECK(mod.getStr("script") == "export function mount(){}" && mod.getStr("style") == "/* css */" && mod.getStr("version") == "1.2.0");
         AIVERSE_TEST_CHECK(hasWindow(ed::studioPluginWindows(), "plugin:hot-ui/panel", true));

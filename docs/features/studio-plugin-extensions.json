@@ -15,13 +15,21 @@
     "apps/studio-native/linux/StudioWebBridge.h",
     "apps/studio-native/mac/Main.mm",
     "apps/studio-web/package.json",
+    "apps/studio-web/src/components/ExtensionSlot.tsx",
+    "apps/studio-web/src/components/NestedDockWorkspace.css",
+    "apps/studio-web/src/components/NestedDockWorkspace.tsx",
+    "apps/studio-web/src/contributions.ts",
     "apps/studio-web/src/locale.ts",
+    "apps/studio-web/src/nestedDock.ts",
     "apps/studio-web/src/panels/PluginWindowPanel.tsx",
     "apps/studio-web/src/panels/generated/PluginManagerPanel.tsx",
+    "apps/studio-web/src/panels/pluginWindows.ts",
     "apps/studio-web/src/pluginHost.ts",
     "apps/studio-web/src/pluginOps.ts",
+    "apps/studio-web/src/pluginRuntime.ts",
     "apps/studio-web/src/pluginSandbox.ts",
     "apps/studio-web/src/types.ts",
+    "apps/studio-web/tests/contributions.test.mjs",
     "apps/studio-web/tests/pluginOps.test.mjs",
     "apps/studio-web/tests/pluginSandbox.test.mjs",
     "docs/agent-handoffs/studio-plugin-extensions-p5a.md",
@@ -199,6 +207,7 @@
   "test_reports": [
     "docs/evidence/studio-plugin-extensions-p5a-linux.json",
     "docs/evidence/studio-plugin-extensions-p3-mac-fix-linux.json",
-    "docs/evidence/studio-plugin-extensions-p6b-linux.json"
+    "docs/evidence/studio-plugin-extensions-p6b-linux.json",
+    "docs/evidence/studio-plugin-extensions-mac2-fix-linux.json"
   ]
 }

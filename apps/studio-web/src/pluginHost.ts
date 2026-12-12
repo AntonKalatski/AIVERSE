@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { invoke, nativeConnected, onNativeEvent } from './bridge';
-import { contributeMenuItem, contributeSlot, overrideMenuItem, overridePart, type Disposable, type MenuItemContribution,
+import { contributeMenuItem, contributeSlot, overrideMenuItem, overridePart, setOwnerLabel, type Disposable, type MenuItemContribution,
   type MenuItemOverride, type PartOverride, type SlotContribution } from './contributions';
 import { createPluginRuntime, type PluginInfo, type PluginRuntime } from './pluginRuntime';
 import * as ui from './ui';
@@ -80,6 +80,7 @@ const localInvoke = (async (method: string, params: unknown) => {
 }) as typeof invoke;
 function makeApi(plugin: PluginInfo, track: (d: Disposable | (() => void)) => void): StudioPluginApi {
   const owner = plugin.id;
+  setOwnerLabel(owner, (plugin.title || plugin.id) + ' ' + plugin.version);
   const keep = <T extends Disposable>(d: T): T => { track(d); return d; };
   const prefix = 'aiverse.plugin.' + owner + '.';
   const tag = '[' + owner + ']';
@@ -194,7 +195,7 @@ export function pluginRuntime(): PluginRuntime {
     style: setStyle,
     storage: window.localStorage,
     now: () => Date.now(),
-    log: (message, error) => console.warn('[plugins]', message, error ?? ''),
+    log: (message, error) => (error === undefined ? console.info('[plugins]', message) : console.warn('[plugins]', message, error)),
   });
   return runtime;
 }
@@ -205,6 +206,15 @@ export function startPluginRuntime() {
   if (!nativeConnected() || started) return;
   started = true;
   void pluginRuntime().sync();
+  // Tell the native host what activate(studio) did, so agents see a plugin that failed to start (studio_plugin_runtime).
+  let reported = '';
+  pluginRuntime().subscribe(() => {
+    const plugins = pluginRuntime().states();
+    const text = JSON.stringify(plugins);
+    if (text === reported) return;
+    reported = text;
+    void invoke('studio.pluginRuntimeReport', { plugins }).catch(e => console.warn('[plugins] runtime report failed', e));
+  });
   // Plugin Manager in another Studio window changed plugins: follow it here.
   window.addEventListener('storage', event => {
     if (event.key === 'aiverse.studio.pluginWindows.revision') void pluginRuntime().sync();
