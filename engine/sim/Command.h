@@ -48,6 +48,12 @@ inline const char* controllerName(SeatController controller) {
 inline constexpr uint16_t kSetSeatController = 0x7fff;
 // LivePatch object edit (engine/sim/LiveEdit.h): system-owned, player 0, applied only by local authority.
 inline constexpr uint16_t kLiveEditCommand = 0x7ffe;
+// The same live command apart from its place in the log (tick, seq) and the wire-only args flag (Stage 50).
+inline bool sameLiveCommand(Command a, Command b) {
+    a.tick = b.tick = 0; a.seq = b.seq = 0;
+    a.flags &= uint8_t(~kCmdHasArgs); b.flags &= uint8_t(~kCmdHasArgs);
+    return a == b;
+}
 inline Command seatControllerCommand(uint8_t slot, SeatController controller, bool initial = false) {
     Command c;
     c.type = kSetSeatController;

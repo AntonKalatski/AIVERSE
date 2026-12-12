@@ -167,6 +167,7 @@ int aiverseMain(int argc, char** argv) {
         ,[] { return g_client->livePatchLogicContext(); }
     });
     markup.setPauseAsync([] { return g_client && g_client->markupPauseAsync(); });   // network match: pause for everyone
+    markup.setPatchAccepted([] { if (g_client) g_client->markupPatchAccepted(); });
     cb.frame = [](gfx::Device& d,double dt) {
         markupDevice=&d;
 #if defined(AIVERSE_BRIDGE_ORIGIN)

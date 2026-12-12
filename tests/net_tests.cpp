@@ -820,6 +820,106 @@ TEST(net_markup_pause_stops_everyone_at_one_tick) {
     if (sa) CHECK(verifyLatestReplay(sa->resultHash()));
 }
 
+// ---------------- LivePatch edits in a paused network match (Stage 50) ----------------
+TEST(net_markup_live_edit_reaches_everyone_at_the_stop_tick) {
+    {
+        net::LivePatchMsg m; m.tick = 77; m.byClient = 5; m.first = 2;
+        LiveEdit e; e.op = LiveEditOp::Remove; e.entity = {4, 1};
+        m.commands.push_back(encodeLiveEdit(e));
+        net::Bytes bytes = net::encode(m, true);
+        ByteReader r(bytes.data(), bytes.size());
+        CHECK(net::Msg(r.u8()) == net::Msg::LivePatchApply);
+        net::LivePatchMsg d;
+        CHECK(net::decode(r, d) && d.tick == 77 && d.byClient == 5 && d.first == 2 && d.commands.size() == 1 &&
+              sameLiveCommand(d.commands[0], m.commands[0]));
+        net::LivePatchMsg bad = m; bad.commands[0].player = 1;   // only system live commands travel
+        net::Bytes bb = net::encode(bad, false);
+        ByteReader r2(bb.data(), bb.size());
+        net::LivePatchMsg bd;
+        CHECK(net::Msg(r2.u8()) == net::Msg::LivePatchCommit && !net::decode(r2, bd));
+    }
+
+    net::Server srv(testServerConfig());
+    NetPlayer a{"Editor", kMushrooms}, b{"Peer", kMushrooms};
+    uint64_t now = 1000, outageEnd = 0;
+    auto cut = std::make_shared<bool>(false);
+    auto open = [&](net::LoopbackOptions link) -> std::unique_ptr<net::Conn> {
+        auto [c, sv] = net::makeLoopbackPair(link);
+        srv.addConnection(std::move(sv));
+        *cut = false;
+        return std::make_unique<CuttableConn>(std::move(c), cut);
+    };
+    uint64_t outageA = 0;
+    auto cutA = std::make_shared<bool>(false);
+    auto openA = [&](net::LoopbackOptions link) -> std::unique_ptr<net::Conn> {
+        auto [c, sv] = net::makeLoopbackPair(link);
+        srv.addConnection(std::move(sv));
+        *cutA = false;
+        return std::make_unique<CuttableConn>(std::move(c), cutA);
+    };
+    a.net = std::make_unique<net::NetClient>(openA({30, 15, 51}), net::ClientIdentity{"Editor", gameIdOf(kMushrooms), 811});
+    a.net->setReconnect([&]() -> std::unique_ptr<net::Conn> { return now < outageA ? nullptr : openA({30, 15, 54}); });
+    b.net = std::make_unique<net::NetClient>(open({40, 15, 52}), net::ClientIdentity{"Peer", gameIdOf(kMushrooms), 812});
+    b.net->setReconnect([&]() -> std::unique_ptr<net::Conn> { return now < outageEnd ? nullptr : open({40, 15, 53}); });
+    net::RoomSettings rs; rs.rollbackWindow = 8;
+    CHECK(startRoomMatch(srv, a, b, now, rs));
+    auto step = [&](int ms) { for (int i = 0; i < ms; i += 5, now += 5) { srv.update(now); pump(a, now, .005); pump(b, now, .005); } };
+    auto count = [](NetPlayer& p, const char* key) { return std::count(p.log.begin(), p.log.end(), std::string(key)); };
+    step(3000);
+    CHECK(a.sim && b.sim && a.net->session() && b.net->session());
+    if (!a.sim || !b.sim || !a.net->session() || !b.net->session()) return;
+
+    // Without the pause nobody may edit: the session owns the ticks.
+    LiveEdit move; move.op = LiveEditOp::SetField; move.component = "Transform"; move.field = "pos";
+    a.sim->world().each<game::Unit>([&](Entity e, game::Unit&) { if (move.entity == kNullEntity && !a.sim->world().has<game::Footprint>(e)) move.entity = e; });
+    CHECK(move.entity != kNullEntity);
+    move.value = {Fixed::fromInt(3).raw, 0, Fixed::fromInt(4).raw};
+    CHECK(a.sim->applyLiveEdit(move) == LiveEditResult::Hosted);
+
+    a.net->requestMarkupPause(true);
+    step(2000);
+    CHECK(a.net->pauseReached() && b.net->pauseReached());
+    const uint32_t stopAt = a.sim->tick();
+    CHECK(b.sim->tick() == stopAt && a.sim->checksum() == b.sim->checksum());
+
+    // B is not the pauser: it may not edit or commit.
+    b.sim->setLiveEditHold(b.net->pausedByMe() && b.net->pauseReached());
+    CHECK(b.sim->applyLiveEdit(move) == LiveEditResult::Hosted);
+    CHECK(!b.net->commitLivePatch({encodeLiveEdit(move)}));
+
+    // A edits at the stop tick (MARKUP Accept), B's link is down while A commits.
+    a.sim->setLiveEditHold(a.net->pausedByMe() && a.net->pauseReached());
+    { auto r = a.sim->applyLiveEdit(move); CHECK(r == LiveEditResult::Ok); if (r != LiveEditResult::Ok) std::printf("    move: %s %s\n", liveEditResultName(r), a.sim->liveEditWhy().c_str()); }
+    LiveEdit heal = move; heal.component = "Unit"; heal.field = "hp"; heal.value = {Fixed::fromInt(1).raw};
+    CHECK(a.sim->applyLiveEdit(heal) == LiveEditResult::Ok);
+    const auto sent = a.sim->boundaryLiveCommands();
+    CHECK(sent.size() == 2);
+    CHECK(a.sim->checksum() != b.sim->checksum());
+    // Both links are down while A commits and asks to resume: A resends after its reconnect, the server keeps
+    // the edits once and B gets them after its own reconnect; A's resume waits for the server's acknowledgement.
+    *cut = true; outageEnd = now + 1500;
+    *cutA = true; outageA = now + 2500;
+    CHECK(a.net->commitLivePatch(sent));
+    CHECK(!a.net->livePatchAcknowledged());
+    a.net->requestMarkupPause(false);                    // held until the server has the edits
+    step(1000);
+    CHECK(a.net->matchPause() && a.sim->tick() == stopAt && b.sim->tick() == stopAt);
+    step(6000);                                          // both back; A resent, the server acknowledged, then resumed
+    CHECK(a.net->livePatchAcknowledged());
+    CHECK(b.net->livePatchTick() == stopAt && !b.net->livePatchPending());
+    CHECK(count(b, "net.markup.patch_applied") == 1 && count(b, "net.markup.patch_refused") == 0);
+    CHECK(count(a, "net.markup.patch_unsent") == 0);
+    CHECK(!a.net->matchPause() && !b.net->matchPause() && a.sim->tick() > stopAt + 20 && b.sim->tick() > stopAt + 20);
+    a.sim->setLiveEditHold(false);
+
+    // The same match runs on with the edit on both sides, no desync, and the replay agrees.
+    runUntilEnd(srv, {&a, &b}, now, 400000);
+    CHECK(a.ended && b.ended && a.endResult == b.endResult && !a.desync && !b.desync);
+    auto* sa = a.net->session(); auto* sb = b.net->session();
+    CHECK(sa && sb && sa->resultHash() == sb->resultHash());
+    if (sa) CHECK(verifyLatestReplay(sa->resultHash()));
+}
+
 // ---------------- localization of network texts ----------------
 TEST(net_texts_are_localization_keys) {
     auto readTable = [](const std::string& lang) {

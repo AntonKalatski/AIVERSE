@@ -222,7 +222,7 @@ bool Simulation::foldInstallLiveData(const std::string& target,std::string_view 
 }
 LiveEditResult Simulation::applyLiveData(std::string_view target,std::string_view payload,std::string* why){
     if(!setupComplete_)return LiveEditResult::NotReady;
-    if(sink_)return LiveEditResult::Hosted;
+    if(!liveEditsAllowed())return LiveEditResult::Hosted;
     if(!cfg_.recordCommands)return LiveEditResult::NotReady;   // the command log carries the payload
     if(const auto it=pending_.find(tick_);it!=pending_.end())
         for(const auto& c:it->second)if(!c.player)return LiveEditResult::Busy;
@@ -240,7 +240,7 @@ LiveEditResult Simulation::applyLiveData(std::string_view target,std::string_vie
     return LiveEditResult::Ok;
 }
 void Simulation::runLiveDataChunk(const Command& cmd){
-    if(cmd.player||sink_){liveDataAssembly_.reset();return;}
+    if(cmd.player||!agreedLiveEdits()){liveDataAssembly_.reset();return;}
     auto done=liveDataAssembly_.feed(cmd);
     if(!done)return;
     const auto n=events_.size();
@@ -252,7 +252,7 @@ LiveEditResult Simulation::applyLiveEdit(const LiveEdit& edit,Entity* spawned){
     if(spawned)*spawned=kNullEntity;
     liveEditWhy_.clear();
     if(!setupComplete_)return LiveEditResult::NotReady;
-    if(sink_)return LiveEditResult::Hosted;
+    if(!liveEditsAllowed())return LiveEditResult::Hosted;
     if(const auto it=pending_.find(tick_);it!=pending_.end())
         for(const auto& c:it->second)if(!c.player)return LiveEditResult::Busy;   // replay order must equal live order
     Command c=encodeLiveEdit(edit);
@@ -270,6 +270,41 @@ LiveEditResult Simulation::applyLiveEdit(const LiveEdit& edit,Entity* spawned){
     world_.flush();
     if(cfg_.recordCommands)executed_.push_back(std::move(c));
     return LiveEditResult::Ok;
+}
+
+std::vector<Command> Simulation::boundaryLiveCommands() const{
+    std::vector<Command> out;
+    for(auto it=executed_.rbegin();it!=executed_.rend()&&it->tick==tick_;++it)
+        if(!it->player&&it->type==kLiveEditCommand)out.push_back(*it);
+    std::reverse(out.begin(),out.end());
+    return out;
+}
+LiveEditResult Simulation::applyAgreedLiveCommands(const std::vector<Command>& cmds){
+    if(!setupComplete_)return LiveEditResult::NotReady;
+    if(!agreedLiveEdits())return LiveEditResult::Hosted;
+    if(!cfg_.recordCommands)return LiveEditResult::NotReady;
+    if(cmds.empty())return LiveEditResult::Malformed;
+    for(const auto& c:cmds)if(c.player||c.type!=kLiveEditCommand)return LiveEditResult::Malformed;
+    if(const auto it=pending_.find(tick_);it!=pending_.end())
+        for(const auto& c:it->second)if(!c.player)return LiveEditResult::Busy;
+    // The same calls, in the same order, as stepWithInput runs them at the start of this tick.
+    const auto eventCount=events_.size();
+    bool ok=true;
+    liveDataAssembly_.reset();
+    const auto refusalsBefore=liveDataReplayRefusals_;
+    uint32_t seq=seqByPlayer_[0];
+    for(const auto& in:cmds){
+        Command c=in;c.tick=tick_;c.seq=++seq;c.flags&=uint8_t(~kCmdHasArgs);
+        if(isLiveDataCommand(c))runLiveDataChunk(c);
+        else{liveDataAssembly_.reset();ok=runLiveEdit(c,nullptr)&&ok;world_.flush();}
+        executed_.push_back(std::move(c));
+    }
+    liveDataAssembly_.reset();
+    seqByPlayer_[0]=seq;
+    events_.resize(eventCount);
+    world_.flush();
+    if(liveDataReplayRefusals_!=refusalsBefore)ok=false;
+    return ok?LiveEditResult::Ok:LiveEditResult::Refused;
 }
 
 PlayerInfo* Simulation::player(uint8_t slot) {
@@ -322,13 +357,22 @@ bool Simulation::stepWithInput(const std::function<void()>& prepareInput) {
             return a.player != b.player ? a.player < b.player : a.seq < b.seq;
         });
         liveDataAssembly_.reset();
+        // Stage 50: live commands this client already applied at this tick's boundary (its own MARKUP edit, or one
+        // relayed by the server) come again in the confirmed input of the tick: run them once.
+        std::vector<Command> boundary=boundaryLiveCommands();
+        size_t boundaryAt=0;
         for (auto& c : cmds) {
+            if(c.type==kLiveEditCommand&&!c.player&&boundaryAt<boundary.size()&&sameLiveCommand(c,boundary[boundaryAt])){
+                ++boundaryAt;
+                continue;   // ran at the boundary and is recorded already
+            }
             const auto shared=sharedCommands_.find(c.type);
             if(isLiveDataCommand(c))runLiveDataChunk(c);   // Stage 33: chunks of one reload, applied at the last
             else if(c.type==kLiveEditCommand){
                 // Replay of a LivePatch object edit: same writer, same tick; never forwarded to the module,
-                // never from a player, never in a networked session; its events are dropped as in the live path.
-                if(!c.player&&!sink_){const auto n=events_.size();(void)runLiveEdit(c,nullptr);events_.resize(n);world_.flush();}
+                // never from a player, and in a networked session only when the session agrees on live edits
+                // (Stage 50); its events are dropped as in the live path.
+                if(!c.player&&agreedLiveEdits()){const auto n=events_.size();(void)runLiveEdit(c,nullptr);events_.resize(n);world_.flush();}
             }
             else if(shared!=sharedCommands_.end())shared->second(*this,c);
             else module_->applyCommand(*this, c);

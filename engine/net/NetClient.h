@@ -40,7 +40,8 @@ struct ClientIdentity {
 struct NetEvent {
     enum class Kind { Connected, Disconnected, Reconnecting, Error, Chat, RoomChanged, QueueChanged, MatchStarted, PlayerStatus, Desync,
                       MatchEnded, RatingChanged, ControlChanged,
-                      MatchPaused };   // value: 1 paused, 0 resumed (matchPause() has who and at which tick)
+                      MatchPaused,     // value: 1 paused, 0 resumed (matchPause() has who and at which tick)
+                      LivePatchApplied };   // value: 1 another player's edits applied at the stop tick, 0 refused (desync follows)
     Kind kind;
     NetText text;
     int32_t value = 0;   // error code, result (MatchEnded), player slot, rating delta ...
@@ -108,6 +109,13 @@ public:
     bool canResumePause() const { return pause_ && (pausedByMe() || (pause_->orphaned && match_ && match_->localSlot)); }
     // Every client is at the stop tick: the shown frame is the same for all players.
     bool pauseReached() const { return pause_ && session_ && session_->atStop(); }
+    // LivePatch in the paused match (Stage 50): the pausing client sends the live commands its accepted edit
+    // recorded at the stop tick; the other players apply them there (advance()) before the match runs on.
+    bool commitLivePatch(const std::vector<Command>& commands);
+    uint32_t livePatchTick() const { return liveTick_; }
+    size_t livePatchCommands() const { return liveAll_.size(); }
+    bool livePatchPending() const { return liveApplied_ < liveAll_.size(); }
+    bool livePatchAcknowledged() const { return liveAcked_ >= liveAll_.size(); }   // pauser: the server has every edit
     // SimConfig matching the match (seed, tick rate, input delay).
     SimConfig simConfig() const;
 
@@ -157,6 +165,15 @@ private:
     uint64_t now_ = 0, lastPing_ = 0;
     std::optional<MatchPayloadMsg> payload_;
     std::optional<MatchPauseMsg> pause_;            // the match is paused (Msg::MatchPause)
+    uint32_t liveTick_ = UINT32_MAX;                // Stage 50: live commands of the stop tick, and how many ran here
+    std::vector<Command> liveAll_;
+    size_t liveApplied_ = 0;
+    size_t liveAcked_ = 0;                          // our own commit: how many the server acknowledged
+    bool resumeWanted_ = false;                     // resume asked while our edits were unacknowledged
+    uint64_t resumeSince_ = 0;
+    void applyLivePatch();
+    void resendLivePatch();
+    void refreshStop();
     std::function<Bytes()> reporter_;
     uint64_t suspendedAt_ = 0;
 };

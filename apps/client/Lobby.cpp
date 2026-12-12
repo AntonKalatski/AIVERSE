@@ -16,6 +16,7 @@
 #include "engine/core/Hash.h"
 #include "engine/data/JsonCompose.h"
 #include "engine/game/Tiles.h"
+#include "engine/game/LiveRules.h"
 #include <RmlUi/Core/Input.h>
 
 namespace aiverse::client {
@@ -194,6 +195,12 @@ void GameClient::updateNet(double dt, bool& advanced) {
         case K::MatchPaused:
             if (netMatch_) netPauseChanged(e.value != 0, text);
             break;
+        case K::LivePatchApplied:   // another player's MARKUP edits ran here at the stop tick (Stage 50)
+            if (netMatch_ && sim_) {
+                game::copyRulesTuning(static_cast<GameCore&>(sim_->module()).rules(), rules_);   // display copy follows
+                notice(text);
+            }
+            break;
         case K::PlayerStatus: case K::Reconnecting: case K::RatingChanged:
             if (netMatch_) notice(text);
             break;
@@ -218,6 +225,7 @@ void GameClient::updateNet(double dt, bool& advanced) {
         startNetMatch();
     }
     if (!netMatch_ || !sim_ || !net_ || !net_->session()) return;
+    sim_->setLiveEditHold(netLiveEditHold());   // Stage 50: only the pausing client authors live edits
     if (!net_->session()->confirmedResult())
         for (auto& b : bots_) b.update(*sim_);
     net_->advance(dt);   // instead of sim_->advance(): predicted ticks, rollbacks, confirmed input
@@ -230,6 +238,20 @@ bool GameClient::markupNetMatch() const {
     return netMatch_ && net_ && net_->inMatch() && net_->session() && sim_ && !mapLoading_ && !city_ &&
         net_->match().localSlot && (screen_ == Screen::Playing || screen_ == Screen::Paused);
 }
+bool GameClient::netLiveEditHold() const {
+    return markupNetMatch() && net_->pausedByMe() && net_->pauseReached() && !playback_;
+}
+// Accepted edits at the stop tick are the live commands this sim recorded there; the ones not sent yet go to the
+// server, which relays them to the other players and keeps them as the first input of that tick.
+void GameClient::commitNetLivePatch() {
+    if (!netMatch_ || !net_ || !sim_ || !net_->pausedByMe() || !net_->matchPause()) return;
+    const auto cmds = sim_->boundaryLiveCommands();
+    const size_t sent = net_->livePatchTick() == sim_->tick() ? net_->livePatchCommands() : 0;
+    if (sim_->tick() != net_->matchPause()->tick || cmds.size() <= sent) return;
+    if (!net_->commitLivePatch(std::vector<Command>(cmds.begin() + std::ptrdiff_t(sent), cmds.end())))
+        notice(tr("net.markup.patch_unsent"));
+}
+
 bool GameClient::markupCanControl() const { return hostCanControl() || markupNetMatch(); }
 bool GameClient::markupPaused() const {
     if (!netMatch_) return hostPaused();
@@ -243,7 +265,7 @@ bool GameClient::setMarkupPaused(bool paused) {
     if (!markupNetMatch()) return false;
     markupWantsNetPause_ = paused;
     if (paused) net_->requestMarkupPause(true);          // or takes over an orphaned pause
-    else if (net_->pausedByMe()) net_->requestMarkupPause(false);
+    else if (net_->pausedByMe()) { commitNetLivePatch(); net_->requestMarkupPause(false); }   // edits first, then resume
     return true;
 }
 void GameClient::netPauseChanged(bool paused, const std::string& text) {

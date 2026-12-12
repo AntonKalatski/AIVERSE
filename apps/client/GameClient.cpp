@@ -986,10 +986,11 @@ bool GameClient::hostCanControl() const {
         (screen_ == Screen::Playing || screen_ == Screen::Paused);
 }
 bool GameClient::hostCanDebug() const {
-    return hostCanControl()&&!playback_&&!sim_->hasCommandSink();
+    return (hostCanControl()&&!playback_&&!sim_->hasCommandSink())||netLiveEditHold();
 }
 bool GameClient::hostPaused() const {
-    return hostCanControl() && (hostPaused_ || screen_ == Screen::Paused || directControlPaused());
+    return (hostCanControl() && (hostPaused_ || screen_ == Screen::Paused || directControlPaused())) ||
+        (markupNetMatch() && net_->pauseReached());   // a network match held at MARKUP's stop tick (Stage 47)
 }
 bool GameClient::hostCanStep() const {
 #if !defined(NDEBUG)

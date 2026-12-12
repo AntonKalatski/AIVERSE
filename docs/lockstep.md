@@ -83,6 +83,11 @@ client resumes (`Msg::MarkupPause` 0); the server re-bases the clock at the stop
 the pause becomes orphaned and any remaining player may take it over through its own MARKUP and resume. A client
 that reconnects gets the current pause state with the resume delta. Older peers ignore both messages.
 
+The pausing client may change the match in MARKUP (LivePatch Stage 50): its accepted live commands go to the server
+(`Msg::LivePatchCommit`), which keeps them as the first input of the stop tick and relays them
+(`Msg::LivePatchApply`); every client runs them at the stop tick before the match goes on, so checksums, replays and
+the arbiter see the same commands. The server acknowledges them to the pauser; its resume waits for that.
+
 ## Limits
 
 - The in-client desync report replays the match from tick 0 synchronously, once, on the desync frame.

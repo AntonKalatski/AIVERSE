@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-12-markup-multiplayer-edits",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "MARKUP в сетевой игре: правки доходят до всех игроков",
+  "summary": "Игрок, поставивший сетевой матч на паузу через MARKUP, теперь может менять игру: принятая правка доходит до всех клиентов на тике паузы и применяется у всех одинаково.",
+  "body": [
+    "Принятая правка записывается командами на тике паузы. Клиент отправляет их серверу, сервер проверяет, что их прислал тот, кто держит паузу, кладёт их первым вводом этого тика и рассылает остальным. Каждый клиент применяет их на тике паузы, поэтому контрольные суммы совпадают, а повтор матча и проверка сервером видят те же команды. Resume ждёт подтверждения от сервера; после обрыва связи клиент отправляет правку заново. Меняется всё, что идёт через симуляцию: объекты, их поля и компоненты, создание и удаление. Внешний вид (материалы, PRISMA, интерфейс) меняется только у того, кто правит."
+  ],
+  "status": "done",
+  "verified": "Linux: сетевой тест (правка без паузы и от второго игрока отказана; у обоих рвётся связь в момент отправки, правка доходит после переподключения, Resume ждёт подтверждения, матч без рассинхрона, повтор сервера сходится). Живой прогон сервера и двух клиентов с агентом через мост: агент добавил Анне пять грибов на паузе, у Бориса счёт сразу стал 25, после Resume матч шёл без рассинхрона.",
+  "limits": "Перезагрузка C++ (code:) и новые типы (types) в сетевом матче закрыты. Mac, телефоны и веб не проверялись.",
+  "branch": "claude/project-thread-c97vtr",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-markup-multiplayer-edits/applied-while-paused.jpg",
+      "caption": "Слева Анна приняла правку в MARKUP, справа у Бориса на паузе уже 25 грибов Анны",
+      "captionEn": "Left: Anna accepted the edit in MARKUP; right: Boris, still paused, already sees Anna at 25"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-markup-multiplayer-edits/after-resume.jpg",
+      "caption": "После Resume новые грибы идут у обоих",
+      "captionEn": "After Resume the new mushrooms move on both screens"
+    }
+  ],
+  "links": [
+    {
+      "title": "MARKUP",
+      "href": "docs/markup.md"
+    },
+    {
+      "title": "Lockstep",
+      "href": "docs/lockstep.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "MARKUP in a network match: edits reach every player",
+  "summaryEn": "The player who paused a network match with MARKUP can now change the game: an accepted edit reaches every client at the stop tick and applies identically everywhere.",
+  "bodyEn": [
+    "An accepted edit is recorded as commands at the stop tick. The client sends them to the server, which checks they come from the player holding the pause, keeps them as the first input of that tick and relays them. Every client applies them at the stop tick, so checksums stay equal and the replay and the server's check see the same commands. Resume waits for the server's acknowledgement; after a dropped link the client sends the edit again. Everything that goes through the simulation changes: objects, their fields and components, spawning and removal. Presentation (materials, PRISMA, UI) changes only for the player who edits."
+  ],
+  "verifiedEn": "Linux: a network test (no edit without the pause or from the other player; both links drop while sending, the edit arrives after the reconnect, Resume waits for the acknowledgement, the match ends without desync, the server replay agrees). A live run of the server and two clients with the agent through the bridge: the agent added five mushrooms for Anna on the pause, Boris's count showed 25 at once, after Resume the match ran without desync.",
+  "limitsEn": "C++ reload (code:) and new types (types) stay closed in a network match. Mac, phones and web were not checked."
+}

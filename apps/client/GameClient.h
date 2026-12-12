@@ -251,6 +251,7 @@ public:
     bool markupPaused() const;
     bool setMarkupPaused(bool paused);
     bool markupPauseAsync() const { return netMatch_; }
+    void markupPatchAccepted() { commitNetLivePatch(); }   // MARKUP: a LivePatch edit was accepted
     // While MARKUP owns the frame the game frame does not run: keep the network session alive (pings,
     // the pause / resume messages, other players' notices). The sim stays at the stop tick.
     void markupNetKeepAlive() { if (netMatch_ && net_) { bool advanced = false; updateNet(0, advanced); } }
@@ -756,6 +757,10 @@ private:
     uint64_t netKey_ = 0;
     bool netMatch_ = false, prevSpectator_ = false;
     bool markupNetMatch() const;
+    // Stage 50: this client holds the network match pause at the stop tick, so its MARKUP may author live edits;
+    // accepted ones go to the other players (commitNetLivePatch).
+    bool netLiveEditHold() const;
+    void commitNetLivePatch();
     void netPauseChanged(bool paused, const std::string& text);
     bool markupWantsNetPause_ = false;                // MARKUP on this client asked for the match pause
     size_t netPauseNotice_ = SIZE_MAX;                // the on-screen pause notice, kept until the match resumes

@@ -280,6 +280,11 @@ void Server::Impl::handle(Client& c, const Bytes& msg) {
         if (room && room->match && decode(r, mp)) onMarkupPause(c, *room, mp.on != 0);
         break;
     }
+    case Msg::LivePatchCommit: {   // the pausing client's accepted LivePatch edits at the stop tick (Stage 50)
+        LivePatchMsg lp;
+        if (room && room->match && decode(r, lp)) onLivePatchCommit(c, *room, lp);
+        break;
+    }
     case Msg::Away: {   // the app went to the background: stop waiting for its input (frames resume it)
         const bool away = r.u8() != 0;
         if (Member* m = room && room->match ? member(*room, c.id) : nullptr; m && m->slot && away) m->synced = false;

@@ -330,7 +330,10 @@
     "markup": {
       "paused": "{name} открыл MARKUP: игра на паузе у всех",
       "paused_orphaned": "{name} вышел из MARKUP-паузы: продолжить игру может любой игрок",
-      "resumed": "{name} продолжил игру"
+      "resumed": "{name} продолжил игру",
+      "patch_applied": "{name} изменил игру в MARKUP",
+      "patch_refused": "Правку {name} из MARKUP не удалось применить: игра разойдётся",
+      "patch_unsent": "Не удалось отправить правку MARKUP другим игрокам"
     },
     "player": {
       "back": "{name} вернулся в игру",

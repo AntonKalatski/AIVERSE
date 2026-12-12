@@ -850,6 +850,10 @@ std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchTypes(cons
     if(!hostCanDebug()||!hostPaused()||pendingHostSteps_||!canRenderPausedPresentation()||runtimeTextureTask_||
        livePatchAppearanceActive_)return fail("not at the paused barrier");
     Json next;
+    if(netMatch_){   // Stage 50: a types patch reopens the match, which a lockstep session cannot do on one client
+        if(why)*why="new types reopen the match: not in a network match yet (edit objects, rules and modules instead)";
+        return {};
+    }
     if(!appendTypes(rulesJson_,c,next,why))return {};
     try{
         const Rules check=loadRules(next);

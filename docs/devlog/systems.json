@@ -4568,6 +4568,16 @@
           "date": "2026-12-12"
         },
         {
+          "id": "markup-multiplayer-edits",
+          "status": "done",
+          "target": "4.1.0",
+          "title": "MARKUP в сетевой игре: правки доходят до всех игроков",
+          "titleEn": "MARKUP in multiplayer: edits reach every player",
+          "text": "Игрок, поставивший паузу, меняет игру в MARKUP, и правка применяется у всех клиентов на одном тике с одинаковой контрольной суммой.",
+          "textEn": "The player who paused changes the game in MARKUP, and the edit applies on every client at one tick with the same checksum.",
+          "date": "2026-12-12"
+        },
+        {
           "id": "livepatch-lua-twins",
           "status": "in-progress",
           "target": "4.1.0",

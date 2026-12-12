@@ -189,6 +189,18 @@ bool decode(ByteReader& r, MatchPauseMsg& m) {
     return r.ok() && m.paused <= 1 && m.orphaned <= 1 && m.byName.size() <= 64;
 }
 
+Bytes encode(const LivePatchMsg& m, bool fromServer) {
+    Writer w(fromServer ? Msg::LivePatchApply : Msg::LivePatchCommit); w.u32(m.tick); w.u32(m.byClient); w.u32(m.first); writeCommands(w, m.commands);
+    return w.buf;
+}
+bool decode(ByteReader& r, LivePatchMsg& m) {
+    m.tick = r.u32(); m.byClient = r.u32(); m.first = r.u32();
+    if (m.first > 8 * kLivePatchMaxCommands) return false;
+    if (!readCommands(r, m.commands) || m.commands.empty() || m.commands.size() > kLivePatchMaxCommands) return false;
+    for (auto& c : m.commands) if (c.player != 0 || c.type != kLiveEditCommand) return false;
+    return true;
+}
+
 Bytes encode(const MatchResultMsg& m) { Writer w(Msg::MatchResult); w.u32(m.tick); w.u32(uint32_t(m.result)); w.u64(m.hash); return w.buf; }
 bool decode(ByteReader& r, MatchResultMsg& m) { m.tick = r.u32(); m.result = int32_t(r.u32()); m.hash = r.u64(); return r.ok(); }
 

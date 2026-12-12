@@ -305,7 +305,7 @@ public:
 
 private:
     bool allowed() const {
-        return host_.sim && host_.editable && host_.editable() && !host_.sim->hasCommandSink() &&
+        return host_.sim && host_.editable && host_.editable() && host_.sim->liveEditsAllowed() &&
                host_.sim->tick() == tick_;
     }
     ObjectPatchHost host_;
@@ -326,7 +326,7 @@ public:
         return k == Kind::Object && (target == "world" || parseEntityAddress(target).has_value());
     }
     std::unique_ptr<PreparedPatch> prepare(const Envelope& e, std::span<const uint8_t> payload) override {
-        if (!host_.sim || !host_.editable || !host_.editable() || host_.sim->hasCommandSink() ||
+        if (!host_.sim || !host_.editable || !host_.editable() || !host_.sim->liveEditsAllowed() ||
             e.tick != host_.sim->tick() || !supports(e.kind, e.target))
             return nullptr;
         auto edits = parseObjectPatch(*host_.sim, e.target, payload, &lastError_);

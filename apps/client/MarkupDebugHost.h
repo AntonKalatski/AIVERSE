@@ -88,6 +88,8 @@ public:
     // Network match (docs/markup.md "Multiplayer"): the pause is asynchronous. The host asks the server, every
     // client runs on to one stop tick, and only then does paused() turn true; MARKUP waits for it before capturing.
     void setPauseAsync(std::function<bool()> async) {pauseAsync_=std::move(async);}
+    // Called after a LivePatch edit was accepted (a network match sends it to the other players).
+    void setPatchAccepted(std::function<void()> accepted) {patchAccepted_=std::move(accepted);}
     // Optional real renderer evidence, delivered on the UI/render owner.
     // Native opaque replay results remain explicitly limited to opaque depth.
     bool acceptPixelOwnership(markup::PixelOwnership map) {
@@ -750,6 +752,7 @@ private:
                 const bool local=localProposal(patchActionId_);
                 resolveProposal(patchActionId_,"accepted");
                 status_=local?"Edit accepted in running build (recorded in the replay at this tick).":"Patch accepted in running build.";
+                if(patchAccepted_)patchAccepted_();   // network match: the edit goes to every player (Stage 50)
             } else status_="Accept refused; preview retained.";
         } else if(action==PatchAction::Rollback) {
             if(patchSession_.rollback(barrier,patchActionId_)==R::Ok) {
@@ -2139,6 +2142,7 @@ private:
     std::vector<std::array<char,markup::MaxNoteBytes+1>> noteBuf_;
     std::string status_,toastText_;
     std::function<bool()> pauseAsync_;
+    std::function<void()> patchAccepted_;
     bool pauseWaiting_=false;
     std::chrono::steady_clock::time_point pauseWaitStarted_{};
     std::chrono::steady_clock::time_point toastAt_{};
