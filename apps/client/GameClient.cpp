@@ -1173,7 +1173,7 @@ void GameClient::computeFrame(gfx::Device& dev, double cpuFrameMs) {
     if (core->computeContext().policy != &computeRuntime_->policy()) {
         gfx::Device* device = computeRuntime_->device();
         if (!computeRuntime_->frames())
-            std::fprintf(stderr, "[compute] runtime CPU/GPU selection: compute device %s\n", device ? device->info().name.c_str() : "none (CPU only)");
+            std::printf("[compute] runtime CPU/GPU selection: compute device %s\n", device ? device->info().name.c_str() : "none (CPU only)");
         core->setCompute(computeRuntime_->context(), device);
     }
     computeRuntime_->frame(cpuFrameMs, dev.gpuFrameMs());
