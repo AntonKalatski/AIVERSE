@@ -1,0 +1,1410 @@
+{
+ "doc": "docs/runtime-flags.md",
+ "flags": {
+  "AIVERSE_ADAPTIVE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_ADAPTIVE_DRAW_GROUPS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_ADAPTIVE_FAKE_MS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_ADAPTIVE_MIN_FPS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_AGENT_LINK_DIR": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_ALPHA_COVERAGE_MIPS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_AUDIO": {
+   "area": "apps/actor",
+   "summary": "off | null (audio thread without hardware, CI)"
+  },
+  "AIVERSE_AUDIO_CAPTURE": {
+   "area": "apps/actor",
+   "summary": ""
+  },
+  "AIVERSE_AUDIO_LOG": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_AUTOLOD": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_AUTOLOD_TRACE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_AUTO_MATERIAL_BATCHES": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_AUTO_RIGID_MERGE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_AUTO_SHADOW_BATCHES": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_BACKGROUND": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_BAKED": {
+   "area": "engine/render",
+   "summary": "testing override: off|low|high"
+  },
+  "AIVERSE_BATCH_AUTO": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_BATCH_AUTO_COST_TRACE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_BATCH_AUTO_CPU_MIN_ITEMS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_BATCH_AUTO_TRACE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_BENCH_ENGINE_DIR": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_BENCH_EXIT_AFTER_LOAD": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_BENCH_HIST": {
+   "area": "apps/headless",
+   "summary": "where the stragglers are: distance histogram, moving / stopped"
+  },
+  "AIVERSE_BENCH_QUICK": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_BENCH_STARTUP": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_BENCH_TIME_OF_DAY": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_BENCH_UNCAPPED": {
+   "area": "engine/platform",
+   "summary": "benchmarks: no vsync cap"
+  },
+  "AIVERSE_BIG_CORES": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_BLOCKING_SHADERS": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_BODYCAM": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_BRIDGE_ORIGIN_E2E": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_BRIDGE_PAIR_CODE": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_BUILD_TOOL": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_BW_GAME_DIR": {
+   "area": "games",
+   "summary": ""
+  },
+  "AIVERSE_CAM": {
+   "area": "apps/client",
+   "summary": "testing (close-up screenshots): \"x,z,distance[,pitchDeg[,yawDeg]]\""
+  },
+  "AIVERSE_CAM_FLY": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_CITY": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_CITY_PLAYER": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_CITY_PREDICT": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_CITY_SEATS": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_CITY_TICKET": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_CLIENT_PROFILE": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_CLOUDS": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_COMPUTE": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_CONTENT": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_CONTENT_SOURCES": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_CPU_MDI_ADAPTIVE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_CPU_MDI_MAX_US_PER_COMMAND": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_DEBUG_SSS": {
+   "area": "engine/character",
+   "summary": ""
+  },
+  "AIVERSE_DEPTH_PREPASS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_DLSS_JITTER_SIGN": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_DLSS_PROJECT_ID": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_EAGER_LOADING": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_EAGER_SHADERS": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_EDITOR_EAGER_MODELS": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_EDITOR_PROFILE": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_EDITOR_SCENE_CACHE": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_ENGINE_DIR": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_EXIT_AFTER_FRAMES": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_EXPERIMENTAL_ICB_MIXED_PBR": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_EXPERIMENTAL_ICB_MIXED_VT": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_EXPERIMENTAL_ICB_PER_COMMAND_PBR": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_EXPERIMENTAL_ICB_PER_COMMAND_VT": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_EXPERIMENTAL_ICB_SHADER_GRAPH": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_EXPERIMENTAL_METAL_ICB": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_FAST_FORWARD": {
+   "area": "apps/client",
+   "summary": "testing (screenshots): bots play N game seconds first"
+  },
+  "AIVERSE_FIELDS": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_FILE_ASSOC": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_FPS_WATCH": {
+   "area": "apps/actor",
+   "summary": ""
+  },
+  "AIVERSE_FRAME_MATERIAL_GROUP_CACHE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_FRAME_STALLS": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_FRAME_TRACE": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_FULL_MAP_LOADING": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_FX_DEBUG": {
+   "area": "apps/actor",
+   "summary": ""
+  },
+  "AIVERSE_GEOMETRY_ACTORS": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_GEOMETRY_GROUNDFX": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_GEOMETRY_ONLY": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_GEOMETRY_POOL": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GEOMETRY_POOL_RECYCLE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GEOMETRY_POOL_RIGID_LOD": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GEOMETRY_SHADOWS": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_GEOMETRY_SURFACES": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_GEOMETRY_TERRAIN": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_GFX": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_GL": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_GLES_GPU_TIMING": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_GL_NATIVE_BASE_VERTEX": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_GL_UBO": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_GL_UNIFORM_MAP": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_GPU_AUTHORED_DRAWS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GPU_COMPACT_DRAW_RECORDS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GPU_ENCODED_ICB": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_GPU_ICB_ADAPTIVE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GPU_ICB_LOD": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GPU_ICB_MIN_COMMANDS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GPU_ICB_RIGID": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GPU_PASSES": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_GPU_SCENE_CULL": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GPU_TWO_PASS_HIZ": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_GROUNDFX": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_HAPTICS_PROBE": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_HDR": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_HOSTED_MAP": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_HW_SHADOW": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_ICB_PROFILE": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_ICB_PROFILE_REPORT_EVERY": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_ICB_SLOW_TRACE": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_ICB_SLOW_TRACE_FROM_FRAME": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_ICB_SLOW_TRACE_MS": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_ICB_SLOW_TRACE_SLOT": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_ICB_TRACE": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_LANG": {
+   "area": "engine/i18n",
+   "summary": ""
+  },
+  "AIVERSE_LENS_LOG": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_LIGHTS": {
+   "area": "engine/render",
+   "summary": "testing override: off|low|medium|high"
+  },
+  "AIVERSE_LIGHT_CACHE": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_LIGHT_GRID": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_LIVEPATCH_MODULES": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_LIVEPATCH_PARITY_TICKS": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_LIVEPATCH_RELAUNCH": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_LOAD_TRACE": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_LOD_DIAGNOSTICS": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_LUA_PROFILE": {
+   "area": "engine/game",
+   "summary": ""
+  },
+  "AIVERSE_LUA_PROFILE_LINES": {
+   "area": "engine/game",
+   "summary": ""
+  },
+  "AIVERSE_LUA_PROFILE_SLOW": {
+   "area": "engine/game",
+   "summary": ""
+  },
+  "AIVERSE_LUA_PROFILE_SPLIT": {
+   "area": "engine/game",
+   "summary": ""
+  },
+  "AIVERSE_LUA_PROFILE_US": {
+   "area": "engine/game",
+   "summary": ""
+  },
+  "AIVERSE_LUMA_QUEUE_ORDERED": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_AUTO_DETAIL": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_GPU_ICB": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_LOCAL_TILES": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SSAA": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_ADAPTIVE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_HISTORY": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_JITTER_HISTORY": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_POINT_HISTORY": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_REINTERSECTION": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_REINTERSECTION_ADAPTIVE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_REINTERSECTION_MULTI": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_REINTERSECTION_RESOLVE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_STRATA_REPLAY": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_STRATA_TEMPORAL": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_TEMPORAL": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_TRIANGLE_LARGE_RESOLVE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_TRIANGLE_REPLAY": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_TRIANGLE_RESOLVE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_TRIANGLE_VIRTUAL_CAPTURE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_SURFACE_RAY_TRIANGLE_VIRTUAL_RESOLVE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_TEMPORAL_MRT": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_TEMPORAL_RECEIVERS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MACRO_TILE_DEMANDS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MAC_FRAME_HZ": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_MARKUP_E2E": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_MARKUP_E2E_COMMENT": {
+   "area": "apps/client",
+   "summary": "optional task text for the agent"
+  },
+  "AIVERSE_MARKUP_E2E_DELAY_FRAMES": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_MARKUP_E2E_PATCHES": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_MARKUP_E2E_RESUME": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_MARKUP_E2E_ROLLBACK": {
+   "area": "apps/client",
+   "summary": "optional: check the exact rollback instead"
+  },
+  "AIVERSE_MATERIALS": {
+   "area": "engine/render",
+   "summary": "testing override: low|medium|high"
+  },
+  "AIVERSE_MDI_GEOMETRY_SORT": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MDI_INSTANCE_PALETTE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MDI_LAYOUT_CACHE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_METAL_ARCHIVE_CAPTURE": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_CPU_MDI": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_CPU_MDI_EMPTY_TAIL": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_CPU_MDI_INHERIT_PIPELINE": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_CPU_MDI_SKIP_DEPTH_FRAGMENT_UNIFORMS": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_GPU_WAIT_SECONDS": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_ICB_DIRTY_UPDATES": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_LABELS": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_LATE_DRAWABLE": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_LIBRARIES": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_MDI_MIN_COMMANDS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_METAL_MESH": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_PRECOMPILED": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_REQUIRE_PRECOMPILED": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_SCOPE_DIAGNOSTICS": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_SHADER_CACHE": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_SOURCE_CAPTURE": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_SOURCE_SALT": {
+   "area": "engine/gfx",
+   "summary": "salt \")+e+\"\\n\":std::string();}();"
+  },
+  "AIVERSE_METAL_TRACE_FRAME": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_METAL_TRACE_PATH": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_MINIMAP_DUMP": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_MOCK_ADS": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_MOCK_ANALYTICS_LOG": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_MOCK_ATT": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_MOCK_CONSENT": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_MOCK_DEFERRED_LINK": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_MOCK_LINK": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_MOCK_PLUGINS": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_MOCK_PUSH_OPENED": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_MOCK_SOCIAL_LOG": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_MOCK_STORE": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_MODEL_BATCH_PROFILE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MODEL_SSR": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_MORPH_TEXTURE_MIB": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MULTI_DRAW_INDIRECT": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_MUSEUM_MEMORY": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_NATIVE_BUILD_JOBS": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_NATIVE_EDITOR": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_NEREID_CAPTURE_OPT": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_NEREID_DIAGNOSTIC": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_NEREID_MOBILE_LITE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_NEREID_OPTICS_LOD": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_NEREID_RIPPLE_ATLAS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_NEREID_RIPPLE_FEEDBACK": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_NEREID_RIPPLE_GPU_CULL": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_NEREID_RIPPLE_GPU_SELECTION": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_NEREID_WAVE_LOD": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_NIGHT": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_OSK": {
+   "area": "engine/ui",
+   "summary": ""
+  },
+  "AIVERSE_OVERLAYS": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_PACKAGES_HOME": {
+   "area": "engine/pack",
+   "summary": ""
+  },
+  "AIVERSE_PARTICLES": {
+   "area": "engine/fx",
+   "summary": ""
+  },
+  "AIVERSE_PERF_LOG": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_PERSISTENT_CPU_MODEL_CACHE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PERSISTENT_CPU_PACKETS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PERSISTENT_GPU_SCENE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PHYSIS_DEBUG": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_PLACE_AUTOPILOT": {
+   "area": "apps/place",
+   "summary": ""
+  },
+  "AIVERSE_PLANET_CAM": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_PLANET_CAM_FIGHT": {
+   "area": "apps/client",
+   "summary": "testing: look at a ground unit that is fighting"
+  },
+  "AIVERSE_PLANET_CAM_SUN": {
+   "area": "apps/client",
+   "summary": "testing: turn the view towards the lit side (0..1)"
+  },
+  "AIVERSE_PLANET_DEBUG": {
+   "area": "engine/view",
+   "summary": "what the scene holds (screenshot set-ups)"
+  },
+  "AIVERSE_PLANET_HPA": {
+   "area": "engine/game",
+   "summary": ""
+  },
+  "AIVERSE_POSTFX": {
+   "area": "engine/render",
+   "summary": "testing override: off|low|medium|high"
+  },
+  "AIVERSE_PRISMA_ADAPTIVE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_AUTO_EXPOSURE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_DOF": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_GRAPH_BLOOM_CHAIN": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_GRAPH_BLOOM_POOL": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_GRAPH_BLOOM_PREFILTER": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_GRAPH_FXAA": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_GRAPH_SUN_SHAFTS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_GRAPH_TILT_SHIFT": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_JITTER": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_MACRO_FOCUS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_MOTION_BLUR": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_RETIRE_BUDGET_MB": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_TEMPORAL": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_UPSCALE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_PRISMA_VIEWPORT_GPU_TIMING": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_PYTHON": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_REFLECTION_PROBES": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_RENDER_SAFE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_RENDER_SCALE": {
+   "area": "engine/platform",
+   "summary": "absolute render scale (0.25..1); overrides the adaptive scale"
+  },
+  "AIVERSE_RENDER_SLOW_MS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_RESOLUTION_GOVERNOR": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_RTS_GROUND_CACHE": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_RTS_PLACEMENT_CACHE": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_RTS_ROAD_CHUNK_MERGE": {
+   "area": "engine/roads",
+   "summary": ""
+  },
+  "AIVERSE_RTS_STATIC_ANIMATE_FAST": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_RTS_VIEW_CULL": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_RT_DEBUG": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_RT_DISTANCE": {
+   "area": "engine/render",
+   "summary": "metres, default 64"
+  },
+  "AIVERSE_RT_SCENE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_RT_WHOLE_SCENE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_SCREENSHOT": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_SCRIPT_LOG": {
+   "area": "apps/client",
+   "summary": "view scripts' log lines too (\"[view]\" / \"[view error]\")"
+  },
+  "AIVERSE_SEED": {
+   "area": "apps/client",
+   "summary": "testing: reproducible matches"
+  },
+  "AIVERSE_SHADER_WARMUP": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_SHADOWS": {
+   "area": "engine/render",
+   "summary": "testing override: off|low|medium|high"
+  },
+  "AIVERSE_SHADOW_SAMPLE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_SHADOW_SIZE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_SHADOW_TAPS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_SIM_SPEED": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_SPATIUM_METAL_MIXED_GENERIC": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_SPECTRAFX_CPU": {
+   "area": "engine/fx",
+   "summary": ""
+  },
+  "AIVERSE_SPECTRA_CINEMATIC_BG": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_SPECTRA_CINEMATIC_CAPTURE": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_SPECTRA_ENGINE_ASSETS": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_SPECTRA_FIRE_CAPTURE": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_SPECTRA_FIRE_GRAPH_PATH": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_SPECTRA_FIRE_TICKS": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_SPECTRA_VOLUME_CAPTURE": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_SPLASH": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_SPLASH_FRAMES_EVERY": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_SPRITE_STATS": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_STALL_MS": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_STATIC_CROSS_MODEL_BATCHES": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_STORM": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_STRATA": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_STRATA_COOK_REFRESH": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_STRATA_DEBUG": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_STRATA_LOG": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_STRATA_PAGING": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_STRATA_TRI_BUDGET": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_STREAMING": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_STREAM_MODELS": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_STREAM_TRACE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_CONTINUOUS_REDRAW": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_OPENGL": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_PLUGIN_HOME": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_PREVIEW_PACKAGE_FIXTURE_MAP": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_RENDER_THREAD": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_SAFE_MODE": {
+   "area": "apps/editor",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_SHOTS_EXIT": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_SHOT_CAMERA": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_SKY_SHOTS": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_SPLASH_HOLD": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_STUDIO_WIND_SHOTS": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_TEMPLATES_DIR": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_TERRA": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_TERRAIN": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_TERRAIN_STATS": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_TEXTURE_GRAPH_REQUIRE_GPU_TIMINGS": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_TIME_OF_DAY": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_TOUCH_CONTROLS": {
+   "area": "apps/client",
+   "summary": "testing: desktop screenshots"
+  },
+  "AIVERSE_TOUCH_EMULATE": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_TRACE": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_UI_SAFE_AREA": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_UI_SAVE_DIR": {
+   "area": "apps/client",
+   "summary": "previews / tests: never the real save"
+  },
+  "AIVERSE_UNIT_SHADOWS": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_UNPACKERS": {
+   "area": "engine/pack",
+   "summary": ""
+  },
+  "AIVERSE_VIEW_PROFILE": {
+   "area": "apps/client",
+   "summary": "testing: view script cost per frame"
+  },
+  "AIVERSE_VISION": {
+   "area": "engine/game",
+   "summary": ""
+  },
+  "AIVERSE_VIVID_FACE_STREAM": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_VIVID_SEQUENCE_FIXTURE": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_VIVID_TIMINGS": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_VK_CACHE_DIR": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_DEPS": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_DEPTH_STORE": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_DEVICE": {
+   "area": "engine/gfx",
+   "summary": "index or part of the name"
+  },
+  "AIVERSE_VK_GPU_TIMING": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_GPU_WAIT_SECONDS": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_NO_BINDLESS": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_NO_USCALED": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_PRE_ROTATE": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_RAYTRACING": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_ROBUST": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_SPV_DIR": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_SPV_OPT": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VK_VALIDATION": {
+   "area": "engine/gfx",
+   "summary": ""
+  },
+  "AIVERSE_VSM_CHECKED_LENS": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_VSM_CHECKED_LENS_COARSE": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_VSM_CHECKED_LENS_COARSE_EXPERIMENT": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_VSM_CHECKED_LENS_COARSE_PIXELS": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_VSM_CHECKED_LENS_STRATA": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_VSM_CHECKED_LENS_TIMING": {
+   "area": "apps/client",
+   "summary": ""
+  },
+  "AIVERSE_VSM_FIXED_TERRAIN": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_VT": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_VULKAN_POOLED_MDI": {
+   "area": "engine/render",
+   "summary": ""
+  },
+  "AIVERSE_WALK_AUTOPILOT": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_WALK_AUTOPILOT_SWEEP": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_WALK_TREE_AGE": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_WALK_TREE_PLAY": {
+   "area": "apps/renderbench",
+   "summary": ""
+  },
+  "AIVERSE_WATER_RENDERER": {
+   "area": "engine/view",
+   "summary": ""
+  },
+  "AIVERSE_WEB_MAX_PIXELS": {
+   "area": "engine/platform",
+   "summary": ""
+  },
+  "AIVERSE_WIZARD_PAGE": {
+   "area": "apps/editor",
+   "summary": "screenshots"
+  }
+ },
+ "not_flags": [
+  "AIVERSE_CAMERA_BOOKMARKS_V1",
+  "AIVERSE_MACRO_COMPOSITE",
+  "AIVERSE_MAP_ENTITIES",
+  "AIVERSE_MARKUP_E2E_COMMENT_",
+  "AIVERSE_MISSING_TOOLCHAIN",
+  "AIVERSE_PARTICLE_OWNER_COMPOSITE",
+  "AIVERSE_UB4_SCALE_"
+ ]
+}

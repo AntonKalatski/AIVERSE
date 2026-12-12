@@ -60,6 +60,8 @@ jobs:
         run: python3 tools/layers/check_layers.py
       - name: subsystem inner layers and facades (tools/layers/subsystems.json)
         run: python3 tests/layers_subsystems_test.py
+      - name: runtime flag catalog (tools/flags/runtime_flags.json, docs/runtime-flags.md)
+        run: python3 tools/flags/runtime_flags.py
 
   # ---------------------------------------------------------------- Linux
   linux:
