@@ -1,5 +1,7 @@
 # AGENTS.md — mandatory AIVERSE agent entry point
 
+**Using AIVERSE from another project, not changing the engine?** Start with [docs/agents/using-aiverse.md](docs/agents/using-aiverse.md); it says which of these rules apply to you.
+
 Read this file completely before changing anything. The linked contracts are binding. Load the common contracts first and the relevant area contracts before touching their code. Do not treat a shorter entry point as a relaxation of any owner rule.
 
 ## Universal rules

@@ -45,6 +45,8 @@
   <a href="docs/ru/overview.md">Полный обзор</a>
 </p>
 
+> **Используете AIVERSE из другого проекта?** Агентам и людям, которые начинают в пустом проекте, сначала сюда: [docs/agents/using-aiverse.md](docs/agents/using-aiverse.md). Там первая команда, какие правила действуют и как найти готовую возможность движка по описанию задачи.
+
 ---
 
 ## 📸 Скриншоты
@@ -338,6 +340,7 @@ claude mcp add aiverse -- /path/to/aiversemcp --engine /path/to/AIVERSE
 | [FPS](docs/fps.md) · [Большие миры](docs/large-worlds.md) | FPS-модуль |
 | [Герои с видом сверху](docs/direct-control.md) · [Вождение](docs/driving.md) · [Городской трафик](docs/traffic.md) | городские игры: машины, светофоры, пешеходы, службы, жители с работой |
 | [AGENTS.md](AGENTS.md) | правила для агентов, которые меняют сам движок |
+| [Using AIVERSE](docs/agents/using-aiverse.md) | движок из другого проекта: первые шаги, правила, поиск по задаче |
 | [Переход с Unity](docs/ru/engine-import.md) | импорт сцен, префабов и ассетов, перенос логики агентом |
 
 ## 📄 Лицензия

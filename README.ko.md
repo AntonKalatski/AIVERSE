@@ -45,6 +45,8 @@
   <a href="docs/ko/overview.md">전체 개요</a>
 </p>
 
+> **다른 프로젝트에서 AIVERSE를 사용하나요?** 빈 프로젝트에서 시작하는 에이전트와 사람은 먼저 [docs/agents/using-aiverse.md](docs/agents/using-aiverse.md)를 읽으세요. 첫 명령, 적용되는 규칙, 목적으로 엔진의 기존 기능을 찾는 방법이 있습니다.
+
 ---
 
 ## 📸 스크린샷
@@ -338,6 +340,7 @@ claude mcp add aiverse -- /path/to/aiversemcp --engine /path/to/AIVERSE
 | [FPS](docs/fps.md) · [대형 월드](docs/large-worlds.md) | FPS 모듈 |
 | [탑다운 히어로](docs/direct-control.md) · [운전](docs/driving.md) · [도시 교통](docs/traffic.md) | 도시 게임: 자동차, 신호등, 보행자, 긴급 서비스, 직장이 있는 시민 |
 | [AGENTS.md](AGENTS.md) | 엔진 자체를 수정하는 에이전트를 위한 규칙 |
+| [Using AIVERSE](docs/agents/using-aiverse.md) | 다른 프로젝트에서 엔진 사용: 첫 단계, 규칙, 목적 검색 |
 | [Unity에서 넘어오기](docs/ko/engine-import.md) | 씬, 프리팹, 에셋 가져오기와 에이전트를 통한 로직 이전 |
 
 ## 📄 라이선스

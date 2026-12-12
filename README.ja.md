@@ -45,6 +45,8 @@
   <a href="docs/ja/overview.md">詳細な概要</a>
 </p>
 
+> **別のプロジェクトから AIVERSE を使いますか？** 空のプロジェクトから始めるエージェントや開発者は、まず [docs/agents/using-aiverse.md](docs/agents/using-aiverse.md) を読んでください。最初のコマンド、適用されるルール、目的からエンジンの既存機能を探す方法を説明しています。
+
 ---
 
 ## 📸 スクリーンショット
@@ -341,6 +343,7 @@ claude mcp add aiverse -- /path/to/aiversemcp --engine /path/to/AIVERSE
 | [FPS](docs/fps.md) · [大規模ワールド](docs/large-worlds.md) | FPS モジュール |
 | [見下ろし型ヒーロー](docs/direct-control.md) · [運転](docs/driving.md) · [街の交通](docs/traffic.md) | 街のゲーム: 車、信号、歩行者、緊急サービス、仕事を持つ住民 |
 | [AGENTS.md](AGENTS.md) | エンジン本体を変更するエージェント向けのルール |
+| [Using AIVERSE](docs/agents/using-aiverse.md) | 別プロジェクトからエンジンを使う：最初の手順、ルール、目的による検索 |
 | [Unity からの移行](docs/ja/engine-import.md) | シーン、プレハブ、アセットのインポートと、エージェントによるロジックの移植 |
 
 ## 📄 ライセンス

@@ -2585,6 +2585,14 @@
         "id": "prisma-sun-shafts-offscreen"
       },
       "api_paths": []
+    },
+    "agent-onboarding-discovery": {
+      "requires": [],
+      "roadmap": {
+        "system": "agents",
+        "id": "agent-onboarding-discovery"
+      },
+      "api_paths": []
     }
   },
   "claims": []

@@ -457,14 +457,44 @@ def closure(entries,roots):
     for root in sorted(set(roots)):visit(root)
     return order
 
+INTENTS = ROOT/'tools/skills/intents.json'
+
+def load_intents():
+    return json.loads(INTENTS.read_text(encoding='utf-8'))['intents'] if INTENTS.is_file() else []
+
+def validate_intents(intents,by_id):
+    seen=set()
+    for i in intents:
+        if i['id'] in seen:raise ValueError('duplicate intent: '+i['id'])
+        seen.add(i['id'])
+        for key in i['skills']:
+            if key not in by_id:raise ValueError(f"intent {i['id']}: unknown skill {key}")
+        for path in i.get('docs',[]):
+            if not (ROOT/path).is_file():raise ValueError(f"intent {i['id']}: missing doc {path}")
+        if not i['phrases']:raise ValueError(f"intent {i['id']}: no phrases")
+
+def match_intents(query,intents=None):
+    """Intents whose phrase stems all start some word of the query (stems under 3 letters match whole words)."""
+    words=re.findall(r'\w+',query.lower().replace('ё','е'))
+    hits=[]
+    for i in (load_intents() if intents is None else intents):
+        for phrase in i['phrases']:
+            stems=phrase.lower().replace('ё','е').split()
+            if stems and all(any(w==t or (len(t)>=3 and w.startswith(t)) for w in words) for t in stems):
+                hits.append(i);break
+    return hits
+
 def search(entries,query,domain='all'):
     words=[w for w in re.findall(r'[\w-]+',query.lower()) if w not in STOP_WORDS]
+    intents=match_intents(query)
     results=[]
     for e in entries.values():
         if domain!='all' and e['domain']!=domain:continue
         aliases=e['keywords']; tokens=re.findall(r'[\w-]+',(e['id']+' '+e['summary']).lower())
         score=sum(4 if any(w==a or (len(a)>=4 and w.startswith(a)) for a in aliases) else 1 if w in tokens else 0 for w in words)
         if query in (e['id'],e['package']):score+=20
+        for intent in intents:   # a known wording of a feature names its owners first (#443, #482)
+            if e['id'] in intent['skills']:score+=30-intent['skills'].index(e['id'])
         if score:results.append((score,e))
     return sorted(results,key=lambda row:(-row[0],row[1]['id']))
 
@@ -496,11 +526,12 @@ def plan(entries,roots,side):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command',choices=['generate','check','list','search','plan'])
+    parser.add_argument('command',choices=['generate','check','list','search','intent','plan'])
     parser.add_argument('query',nargs='?',default='')
     parser.add_argument('--skills',help='comma-separated exact skill IDs')
     parser.add_argument('--domain',choices=['all','meta','gameplay','workflow'],default='all')
     parser.add_argument('--side',choices=['both','client','server'],default='both')
+    parser.add_argument('--json',action='store_true',help='machine envelope {"result"} / {"error"} for the editor and MCP')
     args=parser.parse_args()
     try:
         expected=generate()
@@ -522,8 +553,12 @@ def main():
                 else:
                     details='top-level catalog metadata differs'
                 raise ValueError(f'stale skill catalog ({details}); run generate')
-            print(f'Validated {len(entries)} skills and isolated library mappings');return
+            validate_intents(load_intents(),entries)
+            print(f'Validated {len(entries)} skills, {len(load_intents())} intents and isolated library mappings');return
         if args.command=='list':result=[{k:e[k] for k in ('id','summary','side','runtime','target')} for e in entries.values() if args.domain=='all' or e['domain']==args.domain]
+        elif args.command=='intent':
+            result=[dict(intent=i['id'],**{k:i.get(k) for k in ('owner','use','webgl2','fallback','docs')},
+                         skills=[{'id':key,'path':entries[key]['path']} for key in i['skills']]) for i in match_intents(args.query)]
         elif args.command=='search':result=[dict(score=score,**{k:e.get(k) for k in ('id','summary','side','path','target','contentPackages')}) for score,e in search(entries,args.query,args.domain)][:12]
         else:
             if args.skills:roots=[x.strip() for x in args.skills.split(',') if x.strip()]
@@ -535,6 +570,8 @@ def main():
             for key in roots:
                 if key not in entries:raise ValueError('unknown skill: '+key)
             result=plan(entries,roots,args.side)
-        print(json.dumps(result,ensure_ascii=False,indent=2))
-    except (ValueError,OSError,KeyError) as error:parser.error(str(error))
+        print(json.dumps({'result':result} if args.json else result,ensure_ascii=False,indent=None if args.json else 2))
+    except (ValueError,OSError,KeyError) as error:
+        if args.json:print(json.dumps({'error':str(error)},ensure_ascii=False));return
+        parser.error(str(error))
 if __name__=='__main__':main()

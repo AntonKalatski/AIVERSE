@@ -45,6 +45,8 @@
   <a href="docs/overview.md">Full overview</a>
 </p>
 
+> **Using AIVERSE from another project?** Agents and people starting in an empty project: begin with [docs/agents/using-aiverse.md](docs/agents/using-aiverse.md). It gives the first command, which rules apply and how to find a ready engine feature by intent.
+
 ---
 
 ## 📸 Screenshots
@@ -340,6 +342,7 @@ Reference documents are in English. The overview, the game wizard, Unity migrati
 | [FPS](docs/fps.md) · [Large worlds](docs/large-worlds.md) | FPS module |
 | [Top-down heroes](docs/direct-control.md) · [Driving](docs/driving.md) · [City traffic](docs/traffic.md) | city games: cars, traffic lights, pedestrians, services, citizens with jobs |
 | [AGENTS.md](AGENTS.md) | rules for agents that change the engine itself |
+| [Using AIVERSE](docs/agents/using-aiverse.md) | using the engine from another project: first steps, rules, intent search |
 | [Migrating from Unity](docs/engine-import.md) | importing scenes, prefabs and assets, then porting the logic with an agent |
 
 ## 📄 License

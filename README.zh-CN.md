@@ -45,6 +45,8 @@
   <a href="docs/zh-CN/overview.md">完整概览</a>
 </p>
 
+> **在其他项目中使用 AIVERSE？** 从空项目开始的智能体和开发者，请先阅读 [docs/agents/using-aiverse.md](docs/agents/using-aiverse.md)：第一条命令、适用的规则，以及如何按意图找到引擎现成的功能。
+
 ---
 
 ## 📸 截图
@@ -334,6 +336,7 @@ claude mcp add aiverse -- /path/to/aiversemcp --engine /path/to/AIVERSE
 | [FPS](docs/fps.md) · [大世界](docs/large-worlds.md) | FPS 模块 |
 | [俯视角英雄](docs/direct-control.md) · [驾驶](docs/driving.md) · [城市交通](docs/traffic.md) | 城市游戏：汽车、红绿灯、行人、公共服务、有工作的居民 |
 | [AGENTS.md](AGENTS.md) | 修改引擎本身的智能体须遵守的规则 |
+| [Using AIVERSE](docs/agents/using-aiverse.md) | 在其他项目中使用引擎：第一步、规则、按意图搜索 |
 | [从 Unity 迁移](docs/zh-CN/engine-import.md) | 导入场景、预制体和资源，再由智能体迁移逻辑 |
 
 ## 📄 许可证

@@ -29,6 +29,10 @@ directly until the map block is shared (debt G2/G4 in `docs/no-genre-split-audit
    JSON cases) and `buildings` in `tests/actor/tests.cpp` (the FPS motor walks in and climbs a floor). Not implied:
    meshes / materials (boxes only), rotated walls, furniture, destructible walls.
 
+Close-up walls (first-person): keep these boxes as structure and add the visible shell, materials and relief on top as in
+[close-up walls: piers, corners, window reveals and broken masonry](../../../docs/wall-authoring.md) — metric brick
+courses, one UV strip round corners, closed backing, a broken-wall outline on the course grid.
+
 Build selection: `AIVERSE::lib_building_gen` (depends on `aiverse_engine`); native OBJECT modules call
 `aiverse_native_use_libraries(target building-gen)`.
 

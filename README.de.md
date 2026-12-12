@@ -45,6 +45,8 @@
   <a href="docs/de/overview.md">Vollständige Übersicht</a>
 </p>
 
+> **AIVERSE aus einem anderen Projekt nutzen?** Agenten und Menschen, die in einem leeren Projekt beginnen, starten mit [docs/agents/using-aiverse.md](docs/agents/using-aiverse.md): der erste Befehl, welche Regeln gelten und wie man eine fertige Engine-Funktion über die Absicht findet.
+
 ---
 
 ## 📸 Screenshots
@@ -342,6 +344,7 @@ Die Referenzdokumente sind auf Englisch. Die Übersicht, der Spiel-Assistent, de
 | [FPS](docs/fps.md) · [Große Welten](docs/large-worlds.md) | FPS-Modul |
 | [Top-down-Helden](docs/direct-control.md) · [Fahren](docs/driving.md) · [Stadtverkehr](docs/traffic.md) | Stadtspiele: Autos, Ampeln, Fußgänger, Dienste, Einwohner mit Arbeit |
 | [AGENTS.md](AGENTS.md) | Regeln für Agenten, die die Engine selbst ändern |
+| [Using AIVERSE](docs/agents/using-aiverse.md) | die Engine aus einem anderen Projekt nutzen: erste Schritte, Regeln, Suche nach Absicht |
 | [Umstieg von Unity](docs/de/engine-import.md) | Szenen, Prefabs und Assets importieren, Logik mit einem Agenten portieren |
 
 ## 📄 Lizenz

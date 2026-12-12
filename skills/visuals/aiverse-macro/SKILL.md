@@ -7,6 +7,9 @@ description: Create, validate, save and apply custom AIVERSE MACRO surfaces thro
 
 ## Author a physical material through MCP
 
+Walls seen at arm's length: [docs/wall-authoring.md](../../../docs/wall-authoring.md) shows when a normal map is
+enough, when to use MACRO relief and when only geometry fixes the silhouette, with a brick pier and a broken wall.
+
 Start with `macro_material_templates {}`. Each entry supplies an editable
 `graph` and its native `profile`. The two `tileMetres` values describe the
 width and height of one UV repeat. `maxDisplacementMetres` is the physical

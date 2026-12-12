@@ -45,6 +45,8 @@
   <a href="docs/fr/overview.md">Vue d’ensemble complète</a>
 </p>
 
+> **Vous utilisez AIVERSE depuis un autre projet ?** Agents et personnes qui partent d’un projet vide : commencez par [docs/agents/using-aiverse.md](docs/agents/using-aiverse.md). Il donne la première commande, les règles qui s’appliquent et comment trouver une fonction prête du moteur par l’intention.
+
 ---
 
 ## 📸 Captures d'écran
@@ -343,6 +345,7 @@ Les documents de référence sont en anglais. La vue d’ensemble, l’assistant
 | [FPS](docs/fps.md) · [Grands mondes](docs/large-worlds.md) | module FPS |
 | [Héros en vue de dessus](docs/direct-control.md) · [Conduite](docs/driving.md) · [Trafic urbain](docs/traffic.md) | jeux de ville : voitures, feux, piétons, services, habitants avec un emploi |
 | [AGENTS.md](AGENTS.md) | règles pour les agents qui modifient le moteur lui-même |
+| [Using AIVERSE](docs/agents/using-aiverse.md) | utiliser le moteur depuis un autre projet : premiers pas, règles, recherche par intention |
 | [Venir d’Unity](docs/fr/engine-import.md) | importer scènes, prefabs et ressources, puis porter la logique avec un agent |
 
 ## 📄 Licence
