@@ -2566,6 +2566,14 @@
         "id": "agent-feature-reach"
       },
       "api_paths": []
+    },
+    "wizard-agent-utf8-clip": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "wizard-agent-utf8-clip"
+      },
+      "api_paths": []
     }
   },
   "claims": []

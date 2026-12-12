@@ -101,7 +101,7 @@ std::string findCli(const std::string& name) {
 }
 
 [[maybe_unused]] std::string clip(const std::string& s, size_t n) {
-    std::string o = s.substr(0, n);
+    std::string o = wiz::utf8Prefix(s, n); // whole UTF-8 characters: agent text is often Cyrillic
     for (char& c : o) if (c == '\n' || c == '\r') c = ' ';
     return s.size() > n ? o + "…" : o;
 }

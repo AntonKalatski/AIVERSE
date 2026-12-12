@@ -4877,6 +4877,16 @@
           "textEn": "While a build is running, closing the Studio window offers Wait and Close, Stop Build and Close, or Cancel. Before, Studio silently stayed alive until the build ended (issue #372)."
         },
         {
+          "id": "wizard-agent-utf8-clip",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Строки агента мастера обрезаются по целым символам UTF-8",
+          "titleEn": "Wizard agent lines are cut at whole UTF-8 characters",
+          "text": "Строки агента мастера обрезаются по целым символам UTF-8.",
+          "textEn": "AgentRun shortened agent texts, tool inputs and errors to 120-400 bytes with substr, which can cut a Cyrillic (or any multi-byte) character in half and show a broken character before the ellipsis. clip() now uses utf8Prefix, the helper the wizard idea cut uses since #436."
+        },
+        {
           "status": "in-progress",
           "title": "Импорт моделей Forma",
           "titleEn": "Forma model import",
