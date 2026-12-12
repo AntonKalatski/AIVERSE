@@ -64,6 +64,23 @@ hosts that cannot send them; one reload on the first visit), `_headers` for Netl
 `.nojekyll`. For GitHub Pages copy `github/pages.yml` to `.github/workflows/pages.yml` and set Pages to
 "GitHub Actions".
 
+## Check an edit
+
+`scene/scene.json` names four poses (`walk.poses`: entry, corner, back-wall, left-wall). Capture them before
+and after a change and compare images and frame pacing:
+
+```sh
+python3 third_party/aiverse/tools/web/serve.py "$BUILD_ROOT/web-walk" --port 8000 &
+node third_party/aiverse/tools/web/walk_regress.mjs --url http://127.0.0.1:8000/ \
+     --poses entry,corner,back-wall,left-wall --out regress/before
+# edit scene.json or the geometry, rebuild
+node third_party/aiverse/tools/web/walk_regress.mjs --url http://127.0.0.1:8000/ \
+     --poses entry,corner,back-wall,left-wall --out regress/after --compare regress/before
+```
+
+See "Regression captures" in renderbench-walk-web.md and the symptom table in
+[web-lighting-troubleshooting.md](../../docs/web-lighting-troubleshooting.md).
+
 ## Lighting
 
 Starting values for a bright sun next to dark rooms (lens flare threshold, auto exposure, bounce balance,

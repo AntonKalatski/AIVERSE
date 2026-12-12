@@ -24,6 +24,12 @@
     "title": "Web walk starter",
     "help": "Click: mouse look · WASD · Shift run · Space jump · Esc release",
     "hideBarWhenLocked": true,
-    "bodyCam": {}
+    "bodyCam": {},
+    "poses": {
+      "entry": [0, 0.05, 3, 180, 0],
+      "corner": [2.5, 0.05, 2.5, 225, -5],
+      "back-wall": [0, 0.05, -1, 0, 5],
+      "left-wall": [-2.5, 0.05, 0, 90, 0]
+    }
   }
 }

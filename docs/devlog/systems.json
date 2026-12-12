@@ -6202,6 +6202,16 @@
           "titleEn": "External web project template and static hosting",
           "text": "Пример examples/web-walk-project: движок как подмодуль, проверка consumer_check, пресет web-walk, сцена и сборка в браузере. tools/web/stage_static.py готовит сборку для GitHub Pages и любого статического хостинга: изоляция через service worker, загрузка данных частями с проверкой целостности. tools/web/serve.py — локальный сервер с нужными заголовками.",
           "textEn": "Example examples/web-walk-project: engine as a submodule, consumer_check, the web-walk preset, a scene and a browser build. tools/web/stage_static.py stages the build for GitHub Pages and any static host: isolation through a service worker, data loaded in integrity-checked parts. tools/web/serve.py is a local server with the right headers."
+        },
+        {
+          "id": "walk-regression-poses",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Регрессионные снимки веб-прогулки и устаревшая геометрия",
+          "titleEn": "Web walk regression captures and stale geometry",
+          "text": "Именованные позы walk.poses и ?start=имя; tools/web/walk_regress.mjs снимает позы в браузере до и после правки и сравнивает картинку (PSNR, доля изменённых пикселей) и темп кадров p50/p95. Отчёт прогона доступен странице как window.aiverseReport. Кэш запечённого света учитывает всё содержимое файлов геометрии: перестановка вершин без изменения размера запекает свет заново, а консоль и отчёт называют изменённые файлы. Таблица неполадок освещения для веба.",
+          "textEn": "Named poses walk.poses and ?start=name; tools/web/walk_regress.mjs captures the poses in the browser before and after an edit and compares images (PSNR, changed pixels) and frame pacing p50/p95. The run report reaches the page as window.aiverseReport. The baked light cache covers the whole content of geometry files: a same-size vertex reorder bakes again, and the console and report name the changed files. Web lighting troubleshooting table."
         }
       ]
     },

@@ -100,6 +100,40 @@ const ppm = await page.evaluate(() => Array.from(window.aiverseCapture));
 Software GL (headless Chrome with SwiftShader) runs at a few frames per second: keep `capture-frames`
 low there and compare stills from the same GPU only.
 
+## Regression captures
+
+Name the poses you check in the recipe and capture them before and after an edit:
+
+```json
+"walk": {"poses": {"entry": [0, 0.05, 3, 180, 0], "back-wall": [0, 0.05, -1, 0, 5]}}
+```
+
+Each pose is `[x, y, z, yawDegrees?, pitchDegrees?]` (feet position). `?start=entry` (native `--start entry`)
+spawns there; numbers still work. With `?capture`, the page gets the still as `window.aiverseCapture` and,
+when the run ends, the run report as `window.aiverseReport` (`walkPose`, `walk.framePacing` p50 / p95,
+`gpuTimingSupported`, `gpuPasses`, `dynamicGiConvergenceMs`, `lightCacheChangedInputs`).
+
+```sh
+python3 tools/web/serve.py "$BUILD_ROOT/web-walk" --port 8000 &
+node tools/web/walk_regress.mjs --url http://127.0.0.1:8000/ --poses entry,corner,back-wall,left-wall --out regress/before
+# edit, rebuild
+node tools/web/walk_regress.mjs --url http://127.0.0.1:8000/ --poses entry,corner,back-wall,left-wall --out regress/after --compare regress/before
+```
+
+Per pose it prints frame pacing p50 / p95 (wall-clock frame intervals while holding the pose, not GPU time),
+whether GPU timing is available, the image difference against the earlier run (PSNR, changed pixels) and
+any WebGL or page errors; `summary.json` holds the same for agents. It exits 1 when a pose fails. Compare runs
+from the same browser, window size and device. Needs Node and Playwright (`npm i playwright`). Symptom table
+and what each edit rebuilds: [web-lighting-troubleshooting.md](web-lighting-troubleshooting.md).
+
+### Stale baked light
+
+The automatic light cache (`staticPointLightGrid`) is keyed by the light recipe and the whole content of every
+scene geometry file, so a vertex reorder with the same byte count bakes again. When the cache misses, the console
+lists what changed (`light cache: stale geometry /room.bin: content changed, same size …`) and the report has
+`lightCacheChangedInputs`. `AIVERSE_LIGHT_CACHE=off` skips the cache; deleting the scene's `.cache` directory drops
+old bakes.
+
 ## Dynamic GI on WebGL2
 
 WebGL2 has no compute shaders, so `dynamicGI` runs on the CPU backend there (one cascade, no scrolling).

@@ -33,7 +33,7 @@ report = json.loads(out)
 paths = {(i['severity'], i['path']) for i in report['issues']}
 expected_errors = ['cameras[0].target', 'volumetricLight.steps', 'volumetricLight.density', 'dynamicGI.dimensions',
                    'dynamicGI.samples', 'dynamicGI.backend', 'pointLights[0].color', 'pointLights[0].radius',
-                   'walk.graphicsTier', 'walk.start', 'webProfile']
+                   'walk.graphicsTier', 'walk.start', 'walk.poses.door', 'walk.poses.2nd', 'webProfile']
 for p in expected_errors:
     assert ('error', p) in paths, f'missing error {p}: {sorted(paths)}'
 messages = ' | '.join(i['message'] for i in report['issues'])

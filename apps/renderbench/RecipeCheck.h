@@ -12,6 +12,7 @@
 #include "engine/render/PhysicalSky.h"
 #include "engine/render/PrismaData.h"
 #include <algorithm>
+#include <cctype>
 #include <iterator>
 #include <cmath>
 #include <string>
@@ -90,7 +91,7 @@ inline const std::vector<RecipeKey>& recipeKeys() {
         {"postfx", K::Object, "Post-processing", "PRISMA chain {hdr auto|off|on, effects [{type, ...}], physicalSky {...}, compositor}. Not applied in profile low."},
         {"prismaVolumes", K::Array, "Post-processing", "Local PRISMA volumes (per-area post overrides)."},
         {"volumetricLight", K::Object, "Post-processing", "Volumetric sun light {density 0..1, anisotropy -0.95..0.95, maxDistance 0..1000, steps 4..32, tint, ambient, ambientDensity 0..1, ambientStart >= 0, altitudeFade {start < end, scale 0..1}}. Needs profile full."},
-        {"walk", K::Object, "Walk mode", "First-person walk (--walk): start, yawDegrees, pitchDegrees, eyeHeight, walkSpeed, runSpeed, radius, height, stepHeight, sensitivity, graphicsTier 0..2, title, font, help (control bar text, \"\" = none), controlBar, hideBarWhenLocked, crosshair, bodyCam {strideLength, bob, runBob, sway, rollDegrees, joltDegrees, breathDegrees, tremorDegrees, lagSeconds, landDip, leanDegrees, enabled}, splash, timeOfDay, streamDuringStartup, tree, autopilot."},
+        {"walk", K::Object, "Walk mode", "First-person walk (--walk): start, yawDegrees, pitchDegrees, eyeHeight, walkSpeed, runSpeed, radius, height, stepHeight, sensitivity, graphicsTier 0..2, title, font, help (control bar text, \"\" = none), controlBar, hideBarWhenLocked, crosshair, bodyCam {strideLength, bob, runBob, sway, rollDegrees, joltDegrees, breathDegrees, tremorDegrees, lagSeconds, landDip, leanDegrees, enabled}, splash, timeOfDay, streamDuringStartup, tree, autopilot, poses {name: [x, y, z, yaw?, pitch?]} (named regression poses for --start / ?start=name)."},
         {"streaming", K::Object, "Streaming", "Cells of models or the geometry scene loaded near the camera."},
         {"virtualTextures", K::Object, "Streaming", "Streamed base colour textures (not in profile low)."},
         {"terra", K::Object, "World", "TerraWeave forest and Horizon HLOD around the scene (not in profile low)."},
@@ -246,6 +247,15 @@ inline std::vector<RecipeIssue> checkRecipe(const Json& recipe, const std::strin
         }
         for (const char* k : {"title", "font", "help"})
             if (walk.has(k) && !walk[k].isString()) error(std::string("walk.") + k, "expected string");
+        if (walk.has("poses") && !walk["poses"].isObject()) error("walk.poses", "expected object {name: [x, y, z, yaw?, pitch?]}");
+        for (const auto& [name, pose] : walk["poses"].members()) {
+            bool ok = name.size() > 0 && (std::isalpha(static_cast<unsigned char>(name[0])) || name[0] == '_');
+            for (char c : name) ok = ok && (std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-');
+            if (!ok) error("walk.poses." + name, "pose names start with a letter and use letters, digits, '_' or '-'");
+            bool nums = pose.isArray() && pose.size() >= 3 && pose.size() <= 5;
+            for (const auto& x : pose.items()) nums = nums && finite(x);
+            if (!nums) error("walk.poses." + name, "expected [x, y, z, yaw?, pitch?] (metres, degrees)");
+        }
     }
     // pointLights (SceneAssets.h)
     const auto& lights = recipe["pointLights"];

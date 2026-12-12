@@ -2,6 +2,7 @@
 #pragma once
 #include "engine/render/MeshOcclusionCache.h"
 #include "LightCacheKey.h"
+#include "GeometryInputs.h"
 #include "engine/render/ProbeEnvironment.h"
 #include "engine/render/LightGridCache.h"
 #include "engine/platform/Platform.h"
@@ -148,7 +149,7 @@ struct Options {
         if(o.tier<-1||o.tier>2)throw std::runtime_error("--tier: 0 (Low), 1 (Medium) or 2 (High)");
         if(o.captureFrames<1||o.captureFrames>100000)throw std::runtime_error("--capture-frames: 1..100000");
         if(!o.start.empty()&&!o.walk)throw std::runtime_error("--start needs --walk");
-        if(!o.start.empty())(void)parseWalkStart(o.start);   // report a malformed value before loading
+        if(!o.start.empty()&&!isWalkPoseName(o.start))(void)parseWalkStart(o.start);   // report a malformed value before loading (names resolve against walk.poses)
         if(!o.tourPath.empty()&&(!o.captureSequence.empty()||o.motionYaw!=0))throw std::runtime_error("tour cannot use frame-step validation motion or sequence capture");
         if(o.scene.empty()||o.warmup<1||o.samples<(std::getenv("AIVERSE_BENCH_QUICK")?1:30)||o.samples>100000||o.warmup>10000||o.camera < -1)throw std::runtime_error("require --scene; warmup 1..10000; samples 30..100000; camera >= 0 (or omit)");
         if(o.profile!="baseline"&&o.profile!="hdr"&&o.profile!="low"&&o.profile!="full")throw std::runtime_error("profile: baseline, hdr, full or low");
@@ -575,6 +576,7 @@ struct Bench {
     int drawableCaptureWidth=0,drawableCaptureHeight=0; // mobile drawable may exceed internal HDR size
     int videoFrames=0; // --video: frames written
     std::vector<float> walkFrameMs; // --walk: wall-clock time between frames
+    Json lightCacheInputs;          // autoLightCache: geometry inputs of the bake being written (<cache>.inputs.json)
     GpuPassStats gpuPasses;         // AIVERSE_GPU_PASSES=1: per-encoder GPU timeline (GpuPassStats.h)
     FrameStalls stalls;             // --walk (or AIVERSE_FRAME_STALLS=1): frames > 25 ms with their owner-thread breakdown
     gfx::Device::PipelineBuildStats lastPipelineStats{};
@@ -937,8 +939,8 @@ struct Bench {
         return true;
     }
     // Automatic light cache (walk / stills without --read/--write-light-cache; AIVERSE_LIGHT_CACHE=off disables):
-    // <scene>/.cache/lightgrid-<key>.avgic, key = the light recipe (lightCacheKey) + name, size and mtime of
-    // every scene geometry file (top level and terra/: name, size, sampled content), so a regenerated museum
+    // <scene>/.cache/lightgrid-<key>.avgic, key = the light recipe (lightCacheKey) + name, size and whole-content
+    // hash of every scene geometry file (top level and terra/, GeometryInputs.h), so a regenerated museum
     // bakes again while a copied or packaged scene (museum_package.py keeps scene/.cache) reads it. Present: read
     // (the static point-shadow / bounce bake is skipped); absent: baked as before and written atomically.
     void autoLightCache() {
@@ -947,23 +949,10 @@ struct Bench {
         if(const char* e=std::getenv("AIVERSE_LIGHT_CACHE");e&&std::string(e)=="off")return;
         namespace fs=std::filesystem;
         Hasher h;h.str(std::to_string(lightCacheKey(config)));
-        std::vector<std::string> rows;
-        for(const char* sub:{"","terra"}) {
-            std::error_code ec;const fs::path dir=fs::path(content.contentRoot)/sub;
-            for(const auto& e:fs::directory_iterator(dir,ec)) {
-                const auto ext=e.path().extension().string();
-                if(ext!=".gltf"&&ext!=".bin"&&ext!=".glb")continue;
-                // Content, not file times: a copied / packaged scene keeps its cache. Name, size and the first and
-                // last 64 KB (headers, buffer tails) identify a regenerated geometry file without reading it all.
-                std::error_code e2;const auto size=e.file_size(e2);
-                std::string head(size_t(std::min<uintmax_t>(size,65536)),'\0'),tail(head.size(),'\0');
-                if(std::ifstream f(e.path(),std::ios::binary);f){f.read(head.data(),std::streamsize(head.size()));
-                    f.seekg(std::streamoff(size-tail.size()));f.read(tail.data(),std::streamsize(tail.size()));}
-                Hasher fh;fh.str(head);fh.str(tail);
-                rows.push_back(std::string(sub)+"/"+e.path().filename().string()+":"+std::to_string((unsigned long long)size)+":"+std::to_string((unsigned long long)fh.value()));
-            }
-        }
-        std::sort(rows.begin(),rows.end());for(const auto& r:rows)h.str(r);
+        // Whole-content hashes (GeometryInputs.h): a same-size vertex reorder changes the key; unchanged files are
+        // not read again (memo by name, size and mtime in <cache>/geometry-inputs.json).
+        const auto inputs=scanGeometryInputs(content.contentRoot,cacheDirectory(content.contentRoot)/"geometry-inputs.json");
+        for(const auto& in:inputs){char row[64];std::snprintf(row,sizeof row,":%llu:%016llx",(unsigned long long)in.size,(unsigned long long)in.hash);h.str(in.name+row);}
         char name[64];std::snprintf(name,sizeof name,"lightgrid-%016llx.avgic",(unsigned long long)h.value());
         const fs::path dir=cacheDirectory(content.contentRoot);
         std::error_code ec;fs::create_directories(dir,ec);
@@ -974,7 +963,22 @@ struct Bench {
             catch(const std::exception& e){std::fprintf(stderr,"light cache: %s unreadable (%s), baking it again\n",name,e.what());fs::remove(dir/name,ec);ec.clear();}
         }
         if(fs::exists(dir/name,ec)){options.readLightCache=(dir/name).string();std::fprintf(stderr,"light cache: %s (bake skipped)\n",name);}
-        else if(!ec){options.writeLightCache=(dir/name).string();std::fprintf(stderr,"light cache: %s missing, baking and writing it\n",name);}
+        else if(!ec){options.writeLightCache=(dir/name).string();std::fprintf(stderr,"light cache: %s missing, baking and writing it\n",name);
+            lightCacheInputs=geometryInputsJson(inputs);
+            // Why it missed: compare with the inputs of the newest earlier cache (stale baked data is never reused).
+            fs::path newest;fs::file_time_type newestTime{};
+            for(const auto& e:fs::directory_iterator(dir,ec)){const auto f=e.path().filename().string();
+                if(f.rfind("lightgrid-",0)==0&&f.size()>12&&f.substr(f.size()-12)==".inputs.json"){const auto tm=e.last_write_time(ec);if(newest.empty()||tm>newestTime){newest=e.path();newestTime=tm;}}}
+            if(!newest.empty()){
+                std::ifstream f(newest);const std::string text((std::istreambuf_iterator<char>(f)),std::istreambuf_iterator<char>());
+                Json baked=Json::object();try{baked=Json::parse(text);}catch(...){}
+                const auto changed=changedGeometryInputs(baked,inputs);Json list=Json::array();
+                for(const auto& line:changed){std::fprintf(stderr,"light cache: stale geometry %s\n",line.c_str());list.push(Json::string(line));}
+                if(changed.empty())std::fprintf(stderr,"light cache: geometry unchanged since %s; the light recipe changed\n",newest.filename().string().c_str());
+                else std::fprintf(stderr,"light cache: baked light for the old geometry is not reused (rebaking now; AIVERSE_LIGHT_CACHE=off skips the cache, or delete the scene's .cache directory to drop old bakes)\n");
+                report.set("lightCacheChangedInputs",list);
+            }
+        }
         report.set("lightCacheAuto",Json::string(name));
     }
     // Step 1: the resident scene models ("models"), one per call, then the VIVID recipe and the light counts.
@@ -1134,6 +1138,7 @@ struct Bench {
                     {std::ofstream file(tmp,std::ios::binary);file.write(bytes.data(),std::streamsize(bytes.size()));if(!file)throw std::runtime_error("cannot write light cache");}
                     std::error_code ec;std::filesystem::rename(tmp,options.writeLightCache,ec);if(ec)throw std::runtime_error("cannot write light cache: "+ec.message());
                     std::fprintf(stderr,"light cache written: %s\n",options.writeLightCache.c_str());
+                    if(lightCacheInputs.isObject()){std::ofstream inputsFile(options.writeLightCache+".inputs.json");inputsFile<<lightCacheInputs.dump()<<"\n";}   // what this bake was made from
                 }
                 if(config["probeGI"].getStr("quality","high")=="mobile"){
                     const auto& gi=config["probeGI"];grid.combineEnvironment(SceneAssets::vector3(gi["sun"],{}),SceneAssets::vector3(gi["sky"],{}));
@@ -1181,7 +1186,10 @@ struct Bench {
             Json walkSettings=config["walk"];
             if(!options.start.empty()){   // --start / ?start=: spawn at a chosen pose (screenshots, regressions)
                 if(!walkSettings.isObject())walkSettings=Json::object();
-                const auto v=parseWalkStart(options.start);
+                WalkPoses poses;   // recipe walk.poses: named regression poses, {"name": [x,y,z,yaw,pitch]}
+                for(auto [name,value]:config["walk"]["poses"].members()){std::vector<double> nums;for(auto x:value.items())nums.push_back(x.toDouble(NAN));poses.emplace_back(name,nums);}
+                const auto v=resolveWalkStart(options.start,poses);
+                if(isWalkPoseName(options.start))report.set("walkPose",Json::string(options.start));
                 Json p=Json::array();for(size_t i=0;i<3;++i)p.push(Json::number(v[i]));
                 walkSettings.set("start",p);
                 if(v.size()>3)walkSettings.set("yawDegrees",Json::number(v[3]));

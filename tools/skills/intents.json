@@ -178,7 +178,8 @@
       "fallback": "Baked lighting for the browser; keep dynamic GI for native targets.",
       "docs": [
         "docs/lightbake.md",
-        "docs/probe-gi.md"
+        "docs/probe-gi.md",
+        "docs/web-lighting-troubleshooting.md"
       ]
     },
     {
@@ -345,6 +346,32 @@
         "skills/workflow/aiverse-release-build/SKILL.md",
         "examples/web-walk-project/README.md",
         "docs/renderbench-walk-web.md"
+      ]
+    },
+    {
+      "id": "visual-regression",
+      "phrases": [
+        "regression capture",
+        "before after",
+        "screenshot compar",
+        "frame time",
+        "p95",
+        "visual regress",
+        "регресс",
+        "до и после",
+        "сравн снимк",
+        "время кадр"
+      ],
+      "skills": [
+        "aiverse-qa-pass"
+      ],
+      "owner": "Renderbench walk (apps/renderbench) and tools/web/walk_regress.mjs",
+      "use": "Name poses in walk.poses, then node tools/web/walk_regress.mjs --poses a,b --out before; edit, rebuild, rerun with --out after --compare before. Prints PSNR, changed pixels and frame pacing p50/p95 per pose; summary.json for agents.",
+      "webgl2": "Runs in Chromium against a served web build; GPU pass timings only where the browser exposes timer queries (report says gpuTimingSupported).",
+      "fallback": "Native: --walk --start <pose> --capture still.ppm --output report.json.",
+      "docs": [
+        "docs/renderbench-walk-web.md",
+        "docs/web-lighting-troubleshooting.md"
       ]
     },
     {

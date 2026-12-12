@@ -2641,6 +2641,14 @@
         "id": "web-walk-starter"
       },
       "api_paths": []
+    },
+    "walk-regression-poses": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "walk-regression-poses"
+      },
+      "api_paths": []
     }
   },
   "claims": []

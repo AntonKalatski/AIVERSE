@@ -1,0 +1,164 @@
+{
+  "schema": 1,
+  "id": "walk-regression-poses",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/renderbench/Bench.h",
+    "apps/renderbench/RecipeCheck.h",
+    "apps/renderbench/WalkStart.h",
+    "apps/renderbench/main.cpp",
+    "docs/agents/feature-policy.json",
+    "docs/agents/lighting.md",
+    "docs/devlog/systems.json",
+    "docs/renderbench-scene-reference.md",
+    "docs/renderbench-walk-web.md",
+    "examples/web-walk-project/README.md",
+    "examples/web-walk-project/scene/scene.json",
+    "tests/render/WalkStart.cpp",
+    "tests/renderbench/bad-scene.json",
+    "tests/renderbench/scene_check_test.py",
+    "tools/skills/intents.json",
+    "apps/renderbench/GeometryInputs.h",
+    "docs/agent-handoffs/walk-regression-poses-initial.md",
+    "docs/evidence/web-walk-iteration/regress-poses.png",
+    "docs/features/walk-regression-poses.json",
+    "docs/web-lighting-troubleshooting.md",
+    "tests/render/GeometryInputs.cpp",
+    "tools/web/walk_regress.mjs",
+    "examples/web-walk-project/scene/scene.json",
+    "docs/features/walk-regression-poses.json",
+    "docs/agent-handoffs/walk-regression-poses-initial.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "walk.poses + ?start=name, window.aiverseReport, walk_regress.mjs, whole-content light-cache geometry key with changed-input diff, troubleshooting table.",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Renderbench host and tooling; no ECS or simulation change. Light cache keying stays in the renderbench host.",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "bench::resolveWalkStart, bench::scanGeometryInputs / changedGeometryInputs; --start name.",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "Intent visual-regression in tools/skills/intents.json points to aiverse-qa-pass.",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Whole-file hash once per changed file (memo); not measured on large scenes.",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web checked in headless Chromium; native build of Bench.h not run here. Mac quick gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Playwright for the runner (already used by repo browser tests).",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "examples/web-walk-project poses and README.",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "CTest walk_start, geometry_inputs, renderbench_scene_check pass when run directly; browser runs in the handoff. No test report file recorded.",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/walk-regression-poses-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md, docs/web-lighting-troubleshooting.md, docs/agents/lighting.md.",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Roadmap target 4.1.0; capture docs/evidence/web-walk-iteration/regress-poses.png.",
+      "evidence": [
+        "docs/agent-handoffs/walk-regression-poses-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-qa-pass"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

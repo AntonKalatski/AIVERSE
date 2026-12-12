@@ -475,3 +475,12 @@ default 4 raised to probes/240, at most 64; the `cpuBudgetMs` time budget still 
 working), `showWhileConverging` (present the partly traced CPU atlas). CPU progress is logged every 10 % and
 exposed as `progress()`. No GPU twin change: the CPU and GPU bridges are untouched; only the host publishes
 scaled copies. Docs: `docs/renderbench-walk-web.md` "Dynamic GI on WebGL2".
+
+### Renderbench light cache: whole-content geometry key (2026-12-12, issue #484, target 4.1.0)
+
+`autoLightCache` (apps/renderbench/Bench.h) keys `lightgrid-<key>.avgic` by the light recipe and a hash of the
+whole content of every scene geometry file (`apps/renderbench/GeometryInputs.h`), replacing the 64 KB head / tail
+sample that missed same-size vertex reorders. Hashes are memoised in `<cache>/geometry-inputs.json` by name, size
+and mtime. Each bake writes `<cache file>.inputs.json`; on a miss the newest earlier one is diffed and the changed
+files are logged (`light cache: stale geometry …`) and reported as `lightCacheChangedInputs`. Existing caches bake
+once more after this change (new key). File I/O and hashing only: `GPU-TWIN: exempt — I/O`. CTest `geometry_inputs`.

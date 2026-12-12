@@ -91,7 +91,7 @@ Keys ending in `Note` or `Fingerprint`, and `id`, are free-form metadata.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `walk` | object | First-person walk (--walk): start, yawDegrees, pitchDegrees, eyeHeight, walkSpeed, runSpeed, radius, height, stepHeight, sensitivity, graphicsTier 0..2, title, font, help (control bar text, "" = none), controlBar, hideBarWhenLocked, crosshair, bodyCam {strideLength, bob, runBob, sway, rollDegrees, joltDegrees, breathDegrees, tremorDegrees, lagSeconds, landDip, leanDegrees, enabled}, splash, timeOfDay, streamDuringStartup, tree, autopilot. |
+| `walk` | object | First-person walk (--walk): start, yawDegrees, pitchDegrees, eyeHeight, walkSpeed, runSpeed, radius, height, stepHeight, sensitivity, graphicsTier 0..2, title, font, help (control bar text, "" = none), controlBar, hideBarWhenLocked, crosshair, bodyCam {strideLength, bob, runBob, sway, rollDegrees, joltDegrees, breathDegrees, tremorDegrees, lagSeconds, landDip, leanDegrees, enabled}, splash, timeOfDay, streamDuringStartup, tree, autopilot, poses {name: [x, y, z, yaw?, pitch?]} (named regression poses for --start / ?start=name). |
 
 ## Streaming
 

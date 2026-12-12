@@ -54,6 +54,18 @@ void publishWebCapture(const std::string& path){
         }catch(e){console.error('[capture] not available: '+e);}
     },path.c_str());
 }
+// The run report (--output, written at shutdown: framePacing p50/p95, gpuPasses, gpuTimingSupported, walkPose,
+// lightCache*) as window.aiverseReport (parsed JSON) and an "aiverse-report" event, for regression tools.
+void publishWebReport(const std::string& path){
+    EM_ASM({
+        try{
+            const text=FS.readFile(UTF8ToString($0),{encoding:'utf8'});
+            window.aiverseReport=JSON.parse(text);
+            window.dispatchEvent(new CustomEvent('aiverse-report',{detail:window.aiverseReport}));
+            console.log('[report] ready: window.aiverseReport ('+text.length+' bytes)');
+        }catch(e){console.error('[report] not available: '+e);}
+    },path.c_str());
+}
 }
 int aiverseMain(int argc, char** argv) {
 #elif defined(AIVERSE_MUSEUM_IOS)
@@ -102,6 +114,7 @@ int aiverseMain(int argc,char** argv) {
 
 #endif
         static aiverse::gfx::Device* device=nullptr;
+        static bool webFinished=false;   // web capture runs: Bench shut down after the capture (report published)
         aiverse::platform::AppConfig c;c.title=bench.options.macroReview?"AIVERSE MACRO — click: mouse look | WASD fly | Q/E up/down | wheel speed | Shift/Alt | PgUp/PgDn presets | F2 HUD | Esc release":bench.options.walk?"AIVERSE — museum (click: mouse look, WASD, Shift, Space, F fly, 1-4 morning/day/evening/night, E light switch, Esc)":"AIVERSE — Sponza benchmark";c.width=bench.width;c.height=bench.height;c.highDpi=bench.options.walk;c.resizable=false; // walking renders at the display's real pixel size
         // --gfx gl|vulkan picks the RHI backend (AIVERSE_GFX wins, GraphicsSettings.h). Windows starts on Vulkan
         // (LUMA GPU corridor, planar mirror, compute passes); the platform falls back to OpenGL when no Vulkan
@@ -133,6 +146,9 @@ int aiverseMain(int argc,char** argv) {
             static unsigned memoryFrames=0;
             if(std::getenv("AIVERSE_MUSEUM_MEMORY")&&memoryFrames++%60==0)museumMemorySample();
 #endif
+#ifdef __EMSCRIPTEN__
+            if(webFinished)return;
+#endif
             const auto start = Clock::now();
             const auto count = bench.rows.size();
             if(splash.active)splash.frame(d,bench,dt);else bench.draw(d);
@@ -152,7 +168,10 @@ int aiverseMain(int argc,char** argv) {
             if(bench.done){
 #ifdef __EMSCRIPTEN__
                 static bool published=false;
-                if(!published&&bench.captured){published=true;publishWebCapture(bench.options.capture);}
+                if(!published&&bench.captured){published=true;publishWebCapture(bench.options.capture);
+                    // The browser never quits the page: finish the run here so the report (frame pacing, GPU passes)
+                    // is written and handed to the page; later frames do nothing.
+                    bench.shutdown(d);webFinished=true;publishWebReport(bench.options.output);}
 #endif
                 aiverse::platform::requestQuit();
             }
@@ -163,7 +182,7 @@ int aiverseMain(int argc,char** argv) {
                 return;
             }
             bench.walkEvent(e);bench.streaming.event(e);};
-        cb.shutdown=[&]{if(splash.active)splash.boot.shutdown();bench.shutdown(*device);};
+        cb.shutdown=[&]{if(splash.active)splash.boot.shutdown();if(!webFinished)bench.shutdown(*device);};
         const int platformResult=aiverse::platform::run(c,cb);
         return platformResult!=0?platformResult:(bench.failed?1:0);
     }catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());return 1;}
