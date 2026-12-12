@@ -492,6 +492,8 @@ void frame(void*) {
 } // namespace
 
 namespace detail {
+// One frame of the window loop's work, for hosts that drive frames themselves (WebXR session loop, X9b).
+void runWebFrame() { frame(nullptr); }
 void applyFullscreen(bool on) { aiverse_web_fullscreen(on ? 1 : 0, state().cfg.orientation.c_str()); }
 void showSoftKeyboard(bool show, const TextInputArea& a) {
     aiverse_web_text_input(show ? 1 : 0, a.x, a.y, a.w, a.h, state().touch ? 1 : 0);

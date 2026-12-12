@@ -2131,6 +2131,20 @@
         "engine/platform/web/webxr.js"
       ]
     },
+    "xr-webxr-host": {
+      "requires": [
+        "xr-webxr-protocol"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/platform/web/WebXrHost.h",
+        "engine/platform/web/WebXrHost.cpp",
+        "engine/gfx/gl/GlExternalBlit.h"
+      ]
+    },
     "xr-tools": {
       "requires": [
         "xr-ar-session"

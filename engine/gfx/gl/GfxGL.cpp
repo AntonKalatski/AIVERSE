@@ -5,6 +5,7 @@
 #if defined(_WIN32)
 #include "WglWindow.h"
 #endif
+#include "GlExternalBlit.h"
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/html5.h>
 #include <emscripten.h>
@@ -2578,6 +2579,29 @@ public:
         passW_ = fbW_; passH_ = fbH_;
     }
 
+    // Copy a finished RGBA8 render target into a framebuffer the device does not own (the WebXR layer framebuffer,
+    // roadmap xr-ar X9b), at a destination viewport. Call inside a frame, outside a pass. Borrowed name, not retained.
+    bool blitToFramebuffer(TextureHandle source,GLuint destination,int x,int y,int width,int height) {
+        const auto* src=textures_.get(source.id);
+        if(!gpuHealthy() || !frameActive_ || inPass_ || !src || !src->renderTarget || src->renderbuffer ||
+           (src->fmt!=PixelFormat::RGBA8 && src->fmt!=PixelFormat::RGBA8_sRGB) ||
+           src->dimension!=TextureDimension::Texture2D || src->samples!=1 || width<=0 || height<=0)return false;
+        drainPendingGlErrors();
+        const auto read=framebufferFor(source.id,0);
+        if(!read)return false;
+        glBindFramebuffer(GL_READ_FRAMEBUFFER,read);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER,destination);
+        glDisable(GL_SCISSOR_TEST);
+        if(info_.backend==Backend::GL33)glDisable(kGL_FRAMEBUFFER_SRGB);  // display-encoded bytes: no second encode
+        const bool complete=glCheckFramebufferStatus(GL_READ_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE &&
+                            glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE;
+        if(complete)glBlitFramebuffer(0,0,src->w,src->h,x,y,x+width,y+height,GL_COLOR_BUFFER_BIT,GL_LINEAR);
+        glBindFramebuffer(GL_FRAMEBUFFER,0);
+        srgbWrite_=false;
+        invalidateGlState();
+        return complete && glGetError()==GL_NO_ERROR;
+    }
+
 #if defined(_WIN32)
     bool activateWgl() {
         return info_.backend==Backend::GL33 && (window_ ? window_->activate() :
@@ -3190,6 +3214,10 @@ std::unique_ptr<Device> createWglWindowDevice(HWND window) {
     return std::make_unique<GLDevice>(std::make_unique<WglWindow>(window));
 }
 #endif
+bool blitGlColorToFramebuffer(Device& device,TextureHandle source,unsigned framebuffer,int x,int y,int width,int height) {
+    auto* gl=dynamic_cast<GLDevice*>(&device);
+    return gl && gl->blitToFramebuffer(source,GLuint(framebuffer),x,y,width,height);
+}
 std::unique_ptr<Device> createGLDevice(Backend flavor) { return std::make_unique<GLDevice>(flavor); }
 
 } // namespace aiverse::gfx

@@ -1,0 +1,11 @@
+{
+  "sha": "ecc695ccc9a6247f517953c8e5a671959e0d2e6e",
+  "argv": [
+    "bash",
+    "-c",
+    "source /tmp/emsdk/emsdk_env.sh >/dev/null 2>&1 && em++ --version | head -1 && tests/xr/web/test.sh /tmp/wxweb-ev 2>&1 | grep -v 'GL Driver' && for f in '' -DAIVERSE_NUMERIC_FLOAT=1; do c++ -std=c++20 -Wall -Wextra -Werror -pedantic $f -I . -I libraries/include tests/xr/webxr_protocol_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/wx && /tmp/wx tests/xr/fixtures/webxr_frames.json || exit 1; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-webxr-host-x9b-linux.log.txt",
+  "sha256": "42663d219c33bb1b102e9c44db0429adea5d7e6f8e843d8477492711751cdb7d"
+}

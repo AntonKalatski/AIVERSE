@@ -215,6 +215,42 @@ inline bool decodeWebXrFrame(std::span<const float> data, lib::gameplay::enhance
     return r.ok;
 }
 
+// ---- Views (stereo rendering) --------------------------------------------------------------------------------
+// Per view the host packs 27 floats: viewport x, y, width, height (layer framebuffer pixels, origin bottom-left),
+// the column-major projectionMatrix (16) and the view pose (7, eye-to-world in the reference space).
+inline constexpr int kWebXrViewFloats = 27;
+
+struct WebXrView {
+    int x = 0, y = 0, width = 0, height = 0;
+    lib::gameplay::enhanced::XrPose pose{};
+    float leftTan = -1, rightTan = 1, downTan = -1, upTan = 1;  // ray slopes, as render::CameraXrEye expects
+};
+
+// Frustum tangents of a perspective projection (column-major, OpenGL clip space as WebXR uses).
+inline bool webXrTangents(const float* m, float& left, float& right, float& down, float& up) {
+    if (!(std::abs(m[0]) > 1e-6f) || !(std::abs(m[5]) > 1e-6f) || m[11] != -1.0f) return false;
+    left = (m[8] - 1.0f) / m[0];
+    right = (m[8] + 1.0f) / m[0];
+    down = (m[9] - 1.0f) / m[5];
+    up = (m[9] + 1.0f) / m[5];
+    return std::isfinite(left) && std::isfinite(right) && std::isfinite(down) && std::isfinite(up) && left < right && down < up;
+}
+
+inline std::vector<WebXrView> decodeWebXrViews(std::span<const float> data) {
+    std::vector<WebXrView> views;
+    if (data.size() % std::size_t(kWebXrViewFloats) != 0 || data.size() > std::size_t(kWebXrViewFloats * 4)) return views;
+    for (std::size_t at = 0; at < data.size(); at += std::size_t(kWebXrViewFloats)) {
+        const float* v = data.data() + at;
+        WebXrView view;
+        view.x = int(v[0]); view.y = int(v[1]); view.width = int(v[2]); view.height = int(v[3]);
+        if (view.width <= 0 || view.height <= 0 || !webXrTangents(v + 4, view.leftTan, view.rightTan, view.downTan, view.upTan)) return {};
+        webxr_detail::Reader r{std::span<const float>(v + 20, 7)};
+        view.pose = r.pose(true);
+        views.push_back(view);
+    }
+    return views;
+}
+
 // ArBackend fed by decoded WebXR frames (the web host pushes; ArSession polls). Anchors are kept at their creation
 // pose until the host reports XRAnchor poses for them (pushAnchorPose).
 class WebXrArBackend final : public ArBackend {

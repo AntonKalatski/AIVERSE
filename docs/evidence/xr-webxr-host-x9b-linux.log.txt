@@ -1,0 +1,4 @@
+emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.13 (e13ee988ce3d87a738dd8f3661d02223308c412a)
+webxr host: install, support query, VR session (loop pause, views, present, InputFlow), end/resume, AR session (screen pointer, planes) passed
+WebXR protocol: controller mapping, hand joints + palm, gaze/screen pointers, InputFlow, AR planes, light, ArSession backend, anchors, malformed input passed
+WebXR protocol: controller mapping, hand joints + palm, gaze/screen pointers, InputFlow, AR planes, light, ArSession backend, anchors, malformed input passed

@@ -98,6 +98,29 @@ int main(int argc, char** argv) {
     const auto ch2 = session.update(0.1);
     CHECK(ch2.anchorsUpdated == std::vector<std::uint64_t>{anchor} && near(session.anchor(anchor)->pose.position.x, 0.01));
 
+    // ---- Views: frustum tangents from WebXR projection matrices ----
+    {
+        // Symmetric 90° frustum (near 0.1, far 1000) and an asymmetric one (left eye, more outward FOV).
+        const float sym[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1.0002f, -1, 0, 0, -0.20002f, 0};
+        float l, r, d, u;
+        CHECK(ax::webXrTangents(sym, l, r, d, u) && near(l, -1) && near(r, 1) && near(d, -1) && near(u, 1));
+        // l = −1.2, r = 0.8, b = −1, t = 0.9 (tangents): m0 = 2/(r−l), m8 = (r+l)/(r−l), m5 = 2/(t−b), m9 = (t+b)/(t−b).
+        const float asym[16] = {1.0f, 0, 0, 0, 0, 2.0f / 1.9f, 0, 0, -0.2f, -0.1f / 1.9f, -1.0002f, -1, 0, 0, -0.20002f, 0};
+        CHECK(ax::webXrTangents(asym, l, r, d, u) && near(l, -1.2) && near(r, 0.8) && near(d, -1) && near(u, 0.9));
+        const float ortho[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1};
+        CHECK(!ax::webXrTangents(ortho, l, r, d, u));
+        std::vector<float> packed;
+        for (int eye = 0; eye < 2; ++eye) {
+            for (float v : {eye * 800.0f, 0.0f, 800.0f, 900.0f}) packed.push_back(v);
+            for (float v : sym) packed.push_back(v);
+            for (float v : {eye ? 0.03f : -0.03f, 1.6f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f}) packed.push_back(v);
+        }
+        const auto views = ax::decodeWebXrViews(packed);
+        CHECK(views.size() == 2 && views[1].x == 800 && views[1].width == 800 && near(views[0].pose.position.x, -0.03) && views[1].pose.valid);
+        packed.pop_back();
+        CHECK(ax::decodeWebXrViews(packed).empty());
+    }
+
     // ---- Malformed input ----
     auto bad = vr;
     bad[0] = 1;

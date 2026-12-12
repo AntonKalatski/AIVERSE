@@ -128,8 +128,85 @@
     return at;
   }
 
+  var VIEW_FLOATS = 27;
+
+  // Pack the viewer's views: viewport (layer pixels, bottom-left origin), projection matrix, eye pose.
+  function packViews(viewer, layer, out) {
+    var at = 0, views = viewer ? viewer.views : [];
+    for (var i = 0; i < views.length && i < 4; ++i) {
+      var v = views[i], vp = layer.getViewport(v);
+      out[at++] = vp.x; out[at++] = vp.y; out[at++] = vp.width; out[at++] = vp.height;
+      for (var k = 0; k < 16; ++k) out[at++] = v.projectionMatrix[k];
+      at = writePose(out, at, v);
+    }
+    return at;
+  }
+
+  var OPTIONAL_FEATURES = {
+    'immersive-vr': ['hand-tracking', 'bounded-floor', 'layers'],
+    'immersive-ar': ['hand-tracking', 'hit-test', 'plane-detection', 'anchors', 'light-estimation', 'dom-overlay']
+  };
+
+  // Session host: starts immersive-vr / immersive-ar on a WebGL2 context, runs the XR frame loop and hands every
+  // frame to `hooks.frame(frameFloats, frameLength, viewFloats, viewLength, framebuffer)`; `hooks.started(mode)` and
+  // `hooks.ended()` bracket the session (the engine pauses its window loop meanwhile). `xr` defaults to navigator.xr.
+  function createHost(gl, hooks, xr) {
+    xr = xr || (typeof navigator !== 'undefined' ? navigator.xr : null);
+    var host = { session: null, mode: '', supported: { 'immersive-vr': false, 'immersive-ar': false } };
+    var frameBuf = new Float32Array(1024), viewBuf = new Float32Array(VIEW_FLOATS * 4), state = null, refSpace = null, probe = null;
+    host.query = function () {
+      if (!xr || !xr.isSessionSupported) return Promise.resolve(host.supported);
+      return Promise.all(['immersive-vr', 'immersive-ar'].map(function (m) {
+        return xr.isSessionSupported(m).then(function (ok) { host.supported[m] = !!ok; }, function () { host.supported[m] = false; });
+      })).then(function () { return host.supported; });
+    };
+    function onFrame(time, frame) {
+      var session = frame.session;
+      if (session !== host.session) return;
+      session.requestAnimationFrame(onFrame);
+      var need = frameSize(frame);
+      if (frameBuf.length < need) frameBuf = new Float32Array(need * 2);
+      var light = null;
+      if (probe && frame.getLightEstimate) light = frame.getLightEstimate(probe);
+      var n = pack(frame, refSpace, state, frameBuf, light);
+      var layer = session.renderState.baseLayer;
+      var viewer = frame.getViewerPose(refSpace);
+      var vn = packViews(viewer, layer, viewBuf);
+      hooks.frame(frameBuf, n, viewBuf, vn, layer.framebuffer);
+    }
+    host.start = function (mode) {
+      if (!xr || host.session) return Promise.reject(new Error(host.session ? 'XR session already running' : 'WebXR is not available'));
+      var init = { requiredFeatures: ['local-floor'], optionalFeatures: OPTIONAL_FEATURES[mode] || [] };
+      return xr.requestSession(mode, init).then(function (session) {
+        host.session = session; host.mode = mode;
+        state = createState(session);
+        session.addEventListener('end', function () {
+          host.session = null; host.mode = ''; refSpace = null; probe = null;
+          if (hooks.ended) hooks.ended();
+        });
+        var compatible = gl.makeXRCompatible ? gl.makeXRCompatible() : Promise.resolve();
+        return compatible.then(function () {
+          var Layer = (typeof XRWebGLLayer !== 'undefined') ? XRWebGLLayer : hooks.XRWebGLLayer;
+          session.updateRenderState({ baseLayer: new Layer(session, gl) });
+          return session.requestReferenceSpace('local-floor').catch(function () { return session.requestReferenceSpace('local'); });
+        }).then(function (space) {
+          refSpace = space;
+          if (mode === 'immersive-ar' && session.requestLightProbe)
+            return session.requestLightProbe().then(function (p) { probe = p; }, function () { probe = null; });
+        }).then(function () {
+          if (hooks.started) hooks.started(mode);
+          session.requestAnimationFrame(onFrame);
+          return session;
+        }).catch(function (e) { session.end(); throw e; });
+      });
+    };
+    host.end = function () { if (host.session) host.session.end(); };
+    return host;
+  }
+
   var api = { MAGIC: MAGIC, VERSION: VERSION, HEADER: HEADER, SOURCE: SOURCE, AR_HEADER: AR_HEADER, JOINT_NAMES: JOINT_NAMES,
-              createState: createState, frameSize: frameSize, pack: pack };
+              createState: createState, frameSize: frameSize, pack: pack,
+              VIEW_FLOATS: VIEW_FLOATS, packViews: packViews, createHost: createHost };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.aiverseWebXr = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
