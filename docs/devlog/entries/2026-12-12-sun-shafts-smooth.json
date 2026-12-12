@@ -1,0 +1,35 @@
+{
+  "id": "2026-12-12-sun-shafts-smooth",
+  "date": "2026-12-12",
+  "system": "prisma",
+  "title": "PRISMA: лучи солнца без ступенек при солнце за кадром",
+  "summary": "Эффект sunShafts больше не рисует веер отдельных копий яркого окна, когда солнце далеко за краем экрана, и плавно гаснет, если солнце уходит далеко в сторону от кадра.",
+  "body": [
+    "Радиальное размытие шагало к солнцу с одинаковым шагом, поэтому на длинных путях получались отдельные копии маски (issue #477). Теперь каждый пиксель начинает путь со своей доли шага, и вместо ступенек остаётся мелкий шум.",
+    "Если солнце перед камерой, но далеко сбоку от кадра, лучи ослабевают и к краю в 5,2 NDC исчезают. Камеры сверху, у которых солнце позади и сверху, видят лучи как раньше."
+  ],
+  "status": "done",
+  "verified": "Шейдер прогнан в WebGL2 (Chromium, SwiftShader) на маске с решётчатым окном до и после; юнит-тест затухания.",
+  "limits": "Сцена из issue (интерьер с панорамой) в движке не снималась; телефоны не проверялись.",
+  "branch": "claude/project-thread-mm3bcr",
+  "commit": "fdb8d2a4",
+  "author": "prisma",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-sun-shafts-smooth/before-after.jpg",
+      "caption": "Слева прежний радиальный проход, справа новый (яркость ×3)",
+      "captionEn": "Left the previous radial pass, right the new one (brightness ×3)"
+    }
+  ],
+  "links": [
+    {"title": "Issue #477", "href": "https://github.com/chromealex/AIVERSE/issues/477"}
+  ],
+  "titleEn": "PRISMA: sun shafts without steps when the sun is off screen",
+  "summaryEn": "sunShafts no longer draws a fan of separate copies of a bright window when the sun is far past the screen edge, and fades out when the sun moves far to the side of the frame.",
+  "bodyEn": [
+    "The radial blur stepped towards the sun at a uniform interval, so long paths showed separate copies of the mask (issue #477). Each pixel now starts at its own fraction of a step, and the steps become fine noise.",
+    "With the sun in front of the camera but far to the side of the frame, the shafts weaken and are gone at 5.2 NDC. Top-down cameras with the sun above and behind see the shafts as before."
+  ],
+  "verifiedEn": "Shader run in WebGL2 (Chromium, SwiftShader) on a slatted-window mask before and after; fade unit test.",
+  "limitsEn": "The issue's scene (interior with a panorama) was not captured in the engine; phones not checked."
+}

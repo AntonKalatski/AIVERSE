@@ -2577,6 +2577,14 @@
         "id": "wizard-agent-utf8-clip"
       },
       "api_paths": []
+    },
+    "prisma-sun-shafts-offscreen": {
+      "requires": [],
+      "roadmap": {
+        "system": "prisma",
+        "id": "prisma-sun-shafts-offscreen"
+      },
+      "api_paths": []
     }
   },
   "claims": []

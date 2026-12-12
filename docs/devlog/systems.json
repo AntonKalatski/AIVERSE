@@ -1902,6 +1902,16 @@
           "textEn": "Stars, the Milky Way and lunar phases have been checked on Linux. Other GPUs and Studio controls remain open."
         },
         {
+          "id": "prisma-sun-shafts-offscreen",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Лучи солнца без ступенек при солнце за кадром",
+          "titleEn": "Sun shafts without steps when the sun is off screen",
+          "text": "sunShafts: каждый пиксель начинает радиальный путь со своей доли шага, поэтому вместо копий яркой маски остаётся мелкий шум. Лучи гаснут, когда солнце уходит далеко в сторону от кадра (issue #477).",
+          "textEn": "sunShafts: each pixel starts the radial path at its own fraction of a step, so copies of a bright mask become fine noise; the shafts fade when the sun moves far to the side of the frame (issue #477)."
+        },
+        {
           "status": "in-progress",
           "target": null,
           "title": "Сократить время GPU на облачные тени в объёмных солнечных лучах",

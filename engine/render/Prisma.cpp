@@ -4722,7 +4722,9 @@ void Prisma::resolve(gfx::Device& dev, const gfx::PassDesc& out, const PostFrame
                 }
             }
         }
-        const float vis = placed ? std::clamp(f.lighting.sunIntensity, 0.0f, 1.0f) * std::clamp(sd.y * 4.0f + 0.2f, 0.0f, 1.0f) : 0.0f;
+        // a sun far outside the frustum to the side fades out instead of streaking from the screen edge (#477)
+        const float vis = placed ? std::clamp(f.lighting.sunIntensity, 0.0f, 1.0f) * std::clamp(sd.y * 4.0f + 0.2f, 0.0f, 1.0f) *
+                                   shaftsOffscreenFade(c.x, c.y, c.w) : 0.0f;
         {
             if (vis > 0.01f) {
                 const ShaftsPlan plan = shaftsPlan(quality_);

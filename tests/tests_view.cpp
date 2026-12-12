@@ -11,6 +11,7 @@
 #include "engine/atlas/AtlasFormat.h"
 #include "tools/atlas/AtlasBuild.h"
 #include "engine/render/Animation.h"
+#include "engine/render/PrismaData.h"
 #include "engine/fx/ParticleSystem.h"
 #include "engine/fx/FxModelMesh.h"
 #include "engine/game/ScriptInternal.h"
@@ -1730,6 +1731,24 @@ TEST(lighting_quality_governor_resolution) {
 
 // The same frame-time governor manages VSM page work only when an actual
 // certified VSM host opts in. No default activation or separate timing controller.
+TEST(prisma_sun_shafts_offscreen_fade) {
+    // #477: on screen and near it full strength; far outside the frustum to the side it fades out; behind the camera
+    // near the view axis (top-down cameras, sun above and behind) it stays; continuous through 90 degrees (w -> 0).
+    CHECK(shaftsOffscreenFade(0.2f, -0.5f, 1.0f) == 1.0f);
+    CHECK(shaftsOffscreenFade(1.3f, 0.0f, 1.0f) == 1.0f);
+    CHECK(shaftsOffscreenFade(0.0f, 0.0f, 0.0f) == 1.0f);
+    const float mid = shaftsOffscreenFade(3.4f, 0.4f, 1.0f);
+    CHECK(mid > 0.05f && mid < 0.35f);
+    CHECK(shaftsOffscreenFade(5.2f, 0.0f, 1.0f) == 0.0f);
+    CHECK(shaftsOffscreenFade(0.4f, 0.3f, -0.9f) == 1.0f);
+    CHECK(shaftsOffscreenFade(1.0f, 0.0f, 1e-4f) == 0.0f && shaftsOffscreenFade(1.0f, 0.0f, -1e-4f) == 0.0f);
+    float last = 1.0f;
+    for (int i = 0; i <= 40; ++i) {   // monotone as the sun moves outward
+        const float v = shaftsOffscreenFade(1.0f + 0.15f * float(i), 0.0f, 1.0f);
+        CHECK(v <= last); last = v;
+    }
+}
+
 TEST(lighting_quality_governor_sun_vsm_budget) {
     using render::QualityGovernor;
     auto next = [](QualityGovernor& g,double ms,double limit) {

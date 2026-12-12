@@ -715,6 +715,13 @@ ShaftsPlan shaftsPlan(PrismaQuality t) {
     return {4, 16};
 }
 
+float shaftsOffscreenFade(float clipX, float clipY, float clipW) {
+    const float aw = std::fabs(clipW), m = std::max(std::fabs(clipX), std::fabs(clipY));
+    if (m <= 1.3f * aw) return 1.0f;               // also covers m == 0
+    const float r = 1.3f * aw / m;                 // 1 at NDC 1.3, 0.25 at NDC 5.2
+    return std::clamp((r - 0.25f) / 0.75f, 0.0f, 1.0f);
+}
+
 AoPlan aoPlan(PrismaQuality t) {
     if (t == PrismaQuality::High) return {2, 4, 6};
     if (t == PrismaQuality::Medium) return {2, 3, 4};

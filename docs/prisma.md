@@ -4654,3 +4654,11 @@ Debug MARKUP may read the already encoded primary motion-reactive RGBA8 attachme
 ### MARKUP Stage 11D — frame-scoped execution report
 
 `Prisma::ViewEffectReport` now records the device frame serial, resolved output dimensions and the existing composite encoding flag. MARKUP copies the primary view report only after the actual resolve, checks the view ID, changed sequence and capture identity, and exports bounded catalog-ID execution states. This observes the existing owner; it neither adds GPU passes nor measures per-pixel attribution. Native integration verification pending. See `docs/markup.md`.
+
+## Sun shafts off screen (#477, 2026-12-12)
+
+`kShafts` starts each pixel's radial march at its own fraction of a step (interleaved gradient noise), so a long
+path towards a far off-screen source gives fine noise instead of discrete copies of a bright mask.
+`shaftsOffscreenFade` (PrismaData) scales shaft visibility: full within NDC 1.3, zero at NDC 5.2 for a sun in
+front of the camera but far to the side; |w| keeps it continuous, so top-down cameras with the sun above and
+behind keep full shafts. Handoff `docs/handoffs/prisma-stage-sun-shafts-offscreen.md`.
