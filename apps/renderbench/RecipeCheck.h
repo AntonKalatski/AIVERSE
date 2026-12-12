@@ -135,6 +135,8 @@ inline const std::vector<RecipeProfileGate>& recipeProfileGates() {
     return gates;
 }
 
+inline double prismaLensAutoScaleHint(double k) { return double(render::prismaLensAutoScale(float(k))) - 1e-3; }
+
 namespace recipe_detail {
 inline size_t editDistance(const std::string& a, const std::string& b) {
     std::vector<size_t> row(b.size() + 1);
@@ -306,6 +308,16 @@ inline std::vector<RecipeIssue> checkRecipe(const Json& recipe, const std::strin
         catch (const std::exception& e) { issues.push_back(e.what()); }
         for (const auto& m : issues) {
             if (m.find(" clamped to ") != std::string::npos) warn("postfx", m); else error("postfx", m);
+        }
+        // Bright-sun hints (#486): values that are valid but rarely what an HDR daylight scene wants.
+        const bool hdrOff = post.isObject() && post.getStr("hdr", "auto") == "off";
+        for (const auto& e : post.isArray() ? post.items() : post["effects"].items()) {
+            const auto type = e.getStr("type");
+            if (type == "lensFlare" && !hdrOff && e["threshold"].toDouble(1) < 4)
+                warn("postfx lensFlare", "threshold " + Json::number(e["threshold"].toDouble(1)).dump() + " in HDR turns every sunlit surface into ghosts; start near threshold 20-30 and intensity 0.05 (see skills/visuals/aiverse-prisma/references/bright-sun-and-interiors.md)");
+            if (type == "lensDistortion" && e["distortion"].toDouble(0) > 0 && !e.getBool("autoScale", false) &&
+                e["scale"].toDouble(1) < prismaLensAutoScaleHint(e["distortion"].toDouble(0)))
+                warn("postfx lensDistortion", "barrel distortion with scale " + Json::number(e["scale"].toDouble(1)).dump() + " shows black corners; set \"autoScale\": true");
         }
         std::vector<std::string> sky;
         (void)render::parsePhysicalSky(post, Json(), &sky);

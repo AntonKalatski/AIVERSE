@@ -148,7 +148,8 @@
       "webgl2": "Needs half-float colour rendering (EXT_color_buffer_float); auto uses it on High, on also on Medium. This is HDR rendering resolved to SDR, not HDR10 output.",
       "fallback": "Unavailable format or failed allocation falls back to the RGBA8 path automatically.",
       "docs": [
-        "docs/hdr.md"
+        "docs/hdr.md",
+        "skills/visuals/aiverse-prisma/references/bright-sun-and-interiors.md"
       ]
     },
     {
@@ -229,7 +230,8 @@
       "fallback": "postfx_estimate for the budget, view_postfx {quality: low} for weak devices.",
       "docs": [
         "docs/prisma.md",
-        "docs/postfx.md"
+        "docs/postfx.md",
+        "skills/visuals/aiverse-prisma/references/bright-sun-and-interiors.md"
       ]
     },
     {

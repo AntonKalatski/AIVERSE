@@ -1931,6 +1931,16 @@
           "textEn": "sunShafts: each pixel starts the radial path at its own fraction of a step, so copies of a bright mask become fine noise; the shafts fade when the sun moves far to the side of the frame (issue #477)."
         },
         {
+          "id": "prisma-bright-sun-defaults",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Яркое солнце: autoScale линзы и подсказки для бликов",
+          "titleEn": "Bright sun: lens autoScale and flare hints",
+          "text": "lensDistortion autoScale подбирает минимальный зум без чёрных углов; проверка рецепта предупреждает о пороге lensFlare в HDR, гайд даёт стартовые значения бликов, автоэкспозиции у окон и баланса отражённого света.",
+          "textEn": "lensDistortion autoScale picks the smallest zoom without black corners; the recipe check warns about the lensFlare threshold in HDR, and a guide gives starting values for flares, auto exposure next to windows and bounce balance."
+        },
+        {
           "status": "in-progress",
           "target": null,
           "title": "Сократить время GPU на облачные тени в объёмных солнечных лучах",

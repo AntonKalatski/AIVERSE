@@ -5043,7 +5043,9 @@ void Prisma::resolve(gfx::Device& dev, const gfx::PassDesc& out, const PostFrame
                 if (cx > 0.05f && cx < 0.99999f) tanX = std::tan(std::acos(cx));
                 if (cy > 0.05f && cy < 0.99999f) tanY = std::tan(std::acos(cy));
             }
-            put(u.distort0, e->get("distortion"), e->get("panini"), e->get("scale"), float(compW) / float(compH));
+            float lensScale = e->get("scale");
+            if (e->get("autoScale") > 0.5f) lensScale = std::clamp(std::max(lensScale, prismaLensAutoScale(e->get("distortion"))), 0.5f, 2.0f);
+            put(u.distort0, e->get("distortion"), e->get("panini"), lensScale, float(compW) / float(compH));
             put(u.distort1, tanX, tanY, e->get("chromatic"), 0);
             break;
         }

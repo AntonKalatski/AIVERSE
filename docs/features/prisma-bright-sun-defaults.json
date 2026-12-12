@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "id": "prisma-bright-sun-defaults",
+  "owner": "prisma",
+  "changed_paths": [
+    "engine/render/PrismaData.cpp",
+    "engine/render/PrismaData.h",
+    "engine/render/Prisma.cpp",
+    "tests/render/prisma_new_effects.cpp",
+    "apps/renderbench/RecipeCheck.h",
+    "skills/visuals/aiverse-prisma/SKILL.md",
+    "skills/visuals/aiverse-prisma/references/bright-sun-and-interiors.md",
+    "tools/skills/intents.json",
+    "docs/prisma.md",
+    "docs/agents/feature-policy.json",
+    "docs/devlog/systems.json",
+    "docs/features/prisma-bright-sun-defaults.json",
+    "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md",
+    "docs/evidence/web-walk-iteration/lens-autoscale-off-on.png"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "lensDistortion autoScale flag and prismaLensAutoScale(); recipe-check hints for lensFlare threshold and black corners; bright sun and interiors reference.",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "PRISMA owner catalog flag; CPU-side uniform only, shader bodies unchanged; engine defaults kept.",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "prismaLensAutoScale(distortion); catalog flag autoScale (MCP schemas come from the catalog).",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-prisma: Bright sun and dark interiors section and reference.",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "One Newton solve per frame on the CPU when autoScale is on; not measured.",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web checked; native GL/Vulkan/Metal use the same uniform. Mac quick gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "None.",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "skills/visuals/aiverse-prisma/references/bright-sun-and-interiors.md JSON snippets.",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "prisma_new_effects built by hand against the Linux libraries: PASS. Web capture corners black vs filled (handoff). No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/prisma.md lensDistortion row, PRISMA skill, reference page.",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Roadmap target 4.1.0; capture docs/evidence/web-walk-iteration/lens-autoscale-off-on.png.",
+      "evidence": [
+        "docs/agent-handoffs/prisma-bright-sun-defaults-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-prisma"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

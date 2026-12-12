@@ -13,6 +13,11 @@ Before adding any darkening or lighting pass, read [shadows, contact shadows, AO
 which owner does what, how to enable each without double application, how to inspect each contribution, and the
 minimum tier of every effect.
 
+## Bright sun and dark interiors
+
+For an HDR sun next to dark rooms, start from [bright sun and interiors](references/bright-sun-and-interiors.md):
+lensFlare threshold, lensDistortion `autoScale`, auto exposure next to sunlit windows, bounce balance and geometry seams.
+
 ## Atmosphere workflow
 
 For physical sky, volumetric clouds/god rays and local sphere/OBB fog with runtime

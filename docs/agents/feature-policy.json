@@ -2617,6 +2617,14 @@
         "id": "renderbench-gi-webgl2"
       },
       "api_paths": []
+    },
+    "prisma-bright-sun-defaults": {
+      "requires": [],
+      "roadmap": {
+        "system": "prisma",
+        "id": "prisma-bright-sun-defaults"
+      },
+      "api_paths": []
     }
   },
   "claims": []

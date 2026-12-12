@@ -73,6 +73,8 @@ struct PrismaTypeDef {
 };
 
 const std::vector<PrismaTypeDef>& prismaCatalog();
+// lensDistortion autoScale: smallest zoom that keeps the frame corners inside the image for barrel k > 0.
+float prismaLensAutoScale(float distortion);
 const PrismaTypeDef* prismaType(const std::string& id);
 const PrismaTypeDef& prismaType(PrismaType t);
 const char* prismaQualityName(PrismaQuality q);

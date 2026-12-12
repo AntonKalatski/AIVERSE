@@ -143,6 +143,18 @@ int main() {
             {"id":"uv","op":"screenPosition"},{"id":"c","op":"sceneColor","inputs":["uv"]}],"outputs":{"color":"c"}})");
         const auto prog = graph::compile(graph, "postfx");
         check(prog.glsl.find("SG_SCENE(") != std::string::npos, "sceneColor node uses SG_SCENE");
+        // lensDistortion autoScale: the corner sample (1/s)(1 + k/s^2) lands exactly on the image edge.
+        check(prismaLensAutoScale(0.0f) == 1.0f && prismaLensAutoScale(-0.5f) == 1.0f, "no zoom without barrel distortion");
+        for (float k : {0.05f, 0.2f, 0.5f, 1.0f}) {
+            const float s = prismaLensAutoScale(k);
+            check(s > 1.0f && s < 1.47f && std::fabs((1.0f / s) * (1.0f + k / (s * s)) - 1.0f) < 1e-4f, "autoScale fits the corners");
+        }
+        {
+            const Json fx = Json::parse(R"({"effects":[{"type":"lensDistortion","distortion":0.3,"autoScale":true}]})");
+            std::vector<std::string> issues;
+            const auto parsed = parsePrisma(fx, Json(), &issues);
+            check(issues.empty() && parsed.effects.size() == 1 && parsed.effects[0].get("autoScale") > 0.5f, "lensDistortion autoScale parses");
+        }
         std::printf("prisma_new_effects: PASS\n");
         return 0;
     } catch (const std::exception& e) {

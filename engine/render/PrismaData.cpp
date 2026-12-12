@@ -284,7 +284,8 @@ std::vector<PrismaTypeDef> buildCatalog() {
         num("distortion", 0.0f, -1, 1, "+ barrel, - pincushion", "Бочка / подушка"),
         num("panini", 0.0f, 0, 1, "Panini projection amount (0 = rectilinear, 1 = full cylindrical)", "Panini"),
         num("scale", 1.0f, 0.5f, 2, "zoom to hide the black edges", "Масштаб"),
-        num("chromatic", 0.0f, 0, 1, "colour fringe that grows with distortion", "Цветная кайма")}});
+        num("chromatic", 0.0f, 0, 1, "colour fringe that grows with distortion", "Цветная кайма"),
+        flag("autoScale", false, "barrel distortion: zoom just enough to keep the frame corners inside the image (scale is the minimum)", "Авто-масштаб без чёрных углов")}});
     c.push_back({T::AnamorphicStreaks, "anamorphicStreaks", "Анаморфные блики",
         "Long horizontal light streaks from bright pixels (anamorphic lens look).", C::Heavy, kMed, {
         num("intensity", 0.5f, 0, 4, "streak strength", "Сила"),
@@ -333,6 +334,14 @@ Json n3(double v) { return Json::number(v, 3); }
 std::string fmt(float v) { char b[32]; std::snprintf(b, sizeof b, v < 10 ? "%.1f" : "%.0f", double(v)); return b; }
 } // namespace
 
+float prismaLensAutoScale(float distortion) {
+    // pfLensDistort samples a frame corner at (1/s)(1 + k/s^2) of the half extent; it stays inside the
+    // image while s^3 - s^2 - k >= 0. Newton from s = 1 (k <= 1 gives s <= 1.47).
+    if (!(distortion > 0.0f)) return 1.0f;
+    float s = 1.0f;
+    for (int i = 0; i < 16; ++i) s -= (s * s * s - s * s - distortion) / (3.0f * s * s - 2.0f * s);
+    return std::clamp(s, 1.0f, 2.0f);
+}
 const std::vector<PrismaTypeDef>& prismaCatalog() { static const std::vector<PrismaTypeDef> c = buildCatalog(); return c; }
 const PrismaTypeDef* prismaType(const std::string& id) {
     for (auto& t : prismaCatalog()) if (id == t.id) return &t;
