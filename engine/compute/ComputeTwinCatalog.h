@@ -137,6 +137,7 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("xr.openxr_bindings", "xr", "engine/xr/OpenXrBindings.h", "", Exempt) \
     X("xr.openxr_input", "xr", "engine/xr/OpenXrInput.h", "", Exempt) \
     X("xr.rig", "xr", "engine/xr/XrRig.h", "", Exempt) \
+    X("xr.grab", "xr", "engine/xr/XrGrab.h", "", Exempt) \
     X("audio.speech_render", "audio", "engine/audio/speech/Speech.h", "engine/audio/speech/GpuSpeechRender.h", Tolerance) \
     X("audio.speech_text", "audio", "engine/audio/speech/SpeechText.cpp", "", Exempt) \
     X("audio.speech_controls", "audio", "engine/audio/speech/SpeechRender.cpp", "", Exempt)

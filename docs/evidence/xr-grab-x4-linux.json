@@ -1,0 +1,11 @@
+{
+  "sha": "31c60afae6afdfb6c9f9833a68d035716b7b8a50",
+  "argv": [
+    "bash",
+    "-c",
+    "c++ -std=c++20 -Wall -Wextra -Werror -pedantic -I . -I libraries/include tests/xr/xr_grab_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/xr_grab_tests && /tmp/xr_grab_tests && c++ -std=c++20 -Wall -Wextra -Werror -pedantic -DAIVERSE_NUMERIC_FLOAT=1 -I . -I libraries/include tests/xr/xr_grab_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/xr_grab_tests_f && /tmp/xr_grab_tests_f"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-grab-x4-linux.log.txt",
+  "sha256": "1c1d9fe199c83d335867f89e0025cc0bad9cab90635d2efcee1a70b2bcc6f43a"
+}

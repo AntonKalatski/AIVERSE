@@ -2055,6 +2055,18 @@
         "engine/xr/XrRigPersistence.h"
       ]
     },
+    "xr-grab": {
+      "requires": [
+        "xr-rig"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/xr/XrGrab.h"
+      ]
+    },
     "macro-slab-shader-scope": {
       "requires": [],
       "roadmap": {
