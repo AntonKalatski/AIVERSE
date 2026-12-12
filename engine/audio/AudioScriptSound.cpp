@@ -54,4 +54,25 @@ ScriptSoundSettings AudioScriptSound::settings() const {
     return s;
 }
 
+uint32_t AudioScriptSound::say(const std::string& text, const ScriptSpeech& s) {
+    audio::PlayParams pp;
+    pp.volume = s.play.gain;
+    pp.pan = std::clamp(s.play.pan, -1.0f, 1.0f);
+    pp.pitch = std::clamp(s.play.pitch, 0.25f, 4.0f);
+    pp.positional = s.play.positional;
+    pp.x = s.play.x; pp.y = s.play.y; pp.z = s.play.z;
+    speech_.update();
+    return speech_.say(s.voice, text, pp, s.seed);
+}
+bool AudioScriptSound::speaking(uint32_t v, ScriptSpeechState& out) const {
+    const audio::SpeechState st = speech_.state(v);
+    if (!st.line) return false;
+    out.playing = st.playing;
+    out.time = st.time;
+    out.word = st.word;
+    out.wordText = st.word >= 0 ? st.line->utterance.words[size_t(st.word)].text : std::string();
+    for (int i = 0; i < 6; ++i) out.visemes[i] = st.visemes[size_t(i)];
+    return true;
+}
+
 } // namespace aiverse::game

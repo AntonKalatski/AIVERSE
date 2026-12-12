@@ -19,6 +19,21 @@ struct ScriptSoundPlay {
     float x = 0, y = 0, z = 0;
 };
 
+// sound.say: a speech line (VOCE, engine/audio/SpeechPlayer.h) in a named voice from audio.json "speech".
+struct ScriptSpeech {
+    std::string voice;      // "" = the default voice
+    uint32_t seed = 0;      // per-character variation (e.g. the entity id)
+    ScriptSoundPlay play;   // gain, pan, pitch, position
+};
+// sound.speaking: where a line is now, for lips and subtitles.
+struct ScriptSpeechState {
+    bool playing = false;
+    float time = 0;
+    int word = -1;          // 0-based word index, -1 between words
+    std::string wordText;
+    float visemes[6] = {1, 0, 0, 0, 0, 0};   // silence, aa, ee, oh, fv, mbp
+};
+
 struct ScriptSoundSettings {
     float music = 1, sfx = 1;          // the player's volumes 0..1
     bool musicOn = true, sfxOn = true; // on / off switches (independent of the volumes)
@@ -41,6 +56,8 @@ public:
     virtual void musicGain(float gain) = 0;
     virtual std::string currentMusic() const = 0;
     virtual ScriptSoundSettings settings() const = 0;
+    virtual uint32_t say(const std::string&, const ScriptSpeech&) { return 0; }                    // 0 = not started
+    virtual bool speaking(uint32_t, ScriptSpeechState&) const { return false; }                   // false = unknown line
 };
 
 // Registers the global `sound` table. *host may change or be null later (read on every call).

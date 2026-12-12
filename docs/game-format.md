@@ -540,6 +540,11 @@ a bus off without changing its volume; saved in the user folder's audio.cfg).
 the client never plays the `menu` / `match` / `battle` / `victory` / `defeat` playlists by itself, and starting or
 leaving a match stops only voices on the `sfx` bus.
 
+`"speech"`: voices for lines synthesized from text (VOCE): `{"voices": {"guard": {"preset": "male", "vary": true}},
+"sound": "speech", "cache": 64}`. With this section the bank gets a built-in `speech` sound (voice bus, 8 at once,
+music ducked by 40 %) unless it defines one. Lua `sound.say(text, {voice, seed, x, z})`; keys and presets in
+[docs/speech.md](speech.md).
+
 ### spatial — 3D sound and distance
 
 Positional sounds are placed in 3D around the listener (the RTS client puts the ear on the view

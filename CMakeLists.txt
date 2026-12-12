@@ -977,6 +977,7 @@ add_library(aiverse_audio STATIC
     engine/audio/gen/DescribeWords.cpp
     engine/audio/gen/MusicCompose.cpp
     engine/audio/gen/ProceduralSound.cpp
+    engine/audio/SpeechPlayer.cpp
     ${AIVERSE_MINIAUDIO_IMPL})
 target_link_libraries(aiverse_audio PUBLIC aiverse_engine)
 set_source_files_properties(${AIVERSE_MINIAUDIO_IMPL} PROPERTIES COMPILE_OPTIONS "$<IF:$<BOOL:${MSVC}>,/w,-w>")
@@ -1010,6 +1011,12 @@ if(AIVERSE_BUILD_TESTS)
     add_executable(aiverse_sound_gen_core_tests tests/audio/sound_gen_core.cpp)
     target_link_libraries(aiverse_sound_gen_core_tests PRIVATE aiverse_audio)
     add_test(NAME audio_sound_gen_core COMMAND aiverse_sound_gen_core_tests)
+endif()
+
+if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
+    add_executable(aiverse_speech_audio_tests tests/speech/speech_audio_test.cpp)
+    target_link_libraries(aiverse_speech_audio_tests PRIVATE aiverse_audio)
+    add_test(NAME speech_audio COMMAND aiverse_speech_audio_tests)
 endif()
 
 add_library(aiverse_game_audio STATIC engine/audio/GameAudio.cpp engine/audio/AudioScriptSound.cpp)

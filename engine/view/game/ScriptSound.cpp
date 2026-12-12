@@ -137,6 +137,42 @@ int sSettings(lua_State* L) {
     lua_pushboolean(L, s.sfxOn); lua_setfield(L, -2, "sfxOn");
     return 1;
 }
+// sound.say(text, {voice, seed, gain, pan, pitch, x, y, z}) -> handle | nil
+int sSay(lua_State* L) {
+    const char* text = luaL_checkstring(L, 1);
+    ScriptSound* h = host(L);
+    if (!h) { lua_pushnil(L); return 1; }
+    ScriptSpeech s;
+    s.play.positional = positionFields(L, s.play);
+    s.play.gain = std::max(0.0f, field(L, 2, "gain", 1));
+    s.play.pan = field(L, 2, "pan", 0);
+    s.play.pitch = field(L, 2, "pitch", 1);
+    if (lua_istable(L, 2)) {
+        lua_getfield(L, 2, "voice");
+        if (lua_isstring(L, -1)) s.voice = lua_tostring(L, -1);
+        lua_pop(L, 1);
+        lua_getfield(L, 2, "seed");
+        if (lua_isinteger(L, -1)) s.seed = uint32_t(lua_tointeger(L, -1));
+        lua_pop(L, 1);
+    }
+    const uint32_t v = h->say(text, s);
+    if (v) lua_pushinteger(L, lua_Integer(v)); else lua_pushnil(L);
+    return 1;
+}
+// sound.speaking(handle) -> playing, time, word (1-based | nil), wordText | nil, {silence, aa, ee, oh, fv, mbp}
+int sSpeaking(lua_State* L) {
+    ScriptSound* h = host(L);
+    ScriptSpeechState st;
+    const bool known = h && handle(L, 1) && h->speaking(handle(L, 1), st);
+    lua_pushboolean(L, known && st.playing);
+    lua_pushnumber(L, known ? st.time : 0);
+    if (known && st.word >= 0) lua_pushinteger(L, st.word + 1); else lua_pushnil(L);
+    if (known && st.word >= 0) lua_pushlstring(L, st.wordText.data(), st.wordText.size()); else lua_pushnil(L);
+    static const char* kNames[6] = {"silence", "aa", "ee", "oh", "fv", "mbp"};
+    lua_createtable(L, 0, 6);
+    for (int i = 0; i < 6; ++i) { lua_pushnumber(L, st.visemes[i]); lua_setfield(L, -2, kNames[i]); }
+    return 5;
+}
 int sAvailable(lua_State* L) {
     ScriptSound* h = host(L);
     lua_pushboolean(L, h && h->available());
@@ -161,8 +197,9 @@ void openScriptSound(lua_State* L, ScriptSound* const* h) {
     static const luaL_Reg fns[] = {{"play", sPlay}, {"set", sSet}, {"stop", sStop}, {"pause", sPause}, {"seek", sSeek},
                                    {"state", sState}, {"variants", sVariants}, {"length", sLength}, {"music", sMusic},
                                    {"music_gain", sMusicGain}, {"current_music", sCurrentMusic}, {"settings", sSettings},
-                                   {"available", sAvailable}, {"trace", sTrace}, {nullptr, nullptr}};
-    lua_createtable(L, 0, 14);
+                                   {"available", sAvailable}, {"trace", sTrace}, {"say", sSay}, {"speaking", sSpeaking},
+                                   {nullptr, nullptr}};
+    lua_createtable(L, 0, 16);
     for (const luaL_Reg* f = fns; f->name; ++f) {
         lua_pushlightuserdata(L, const_cast<ScriptSound**>(h));
         lua_pushcclosure(L, f->func, 1);

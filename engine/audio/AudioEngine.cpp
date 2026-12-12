@@ -380,9 +380,9 @@ bool AudioEngine::loadBank(const Json& bank, const FileReader& read, std::string
     }
 
     // GameAudio reads the gameplay mapping sections; anything else is most likely a typo
-    static const std::set<std::string> kTopKeys = {"volume", "spatial", "groups", "sounds", "music", "events", "types", "weapons", "abilities", "build", "scripted"};
+    static const std::set<std::string> kTopKeys = {"volume", "spatial", "groups", "sounds", "music", "events", "types", "weapons", "abilities", "build", "scripted", "speech"};
     for (auto& [k, unused] : bank.members())
-        if (!kTopKeys.count(k)) warnings.push_back("unknown section '" + k + "' (volume, spatial, groups, sounds, music, events, types, weapons, abilities, build, scripted)");
+        if (!kTopKeys.count(k)) warnings.push_back("unknown section '" + k + "' (volume, spatial, groups, sounds, music, events, types, weapons, abilities, build, scripted, speech)");
     const bool scripted = bank.getBool("scripted");
 
     Environment env;
@@ -554,6 +554,21 @@ bool AudioEngine::loadBank(const Json& bank, const FileReader& read, std::string
         else d.far = it->second;
     }
 
+    // built-in "speech": the voice-bus sound generated speech lines play through (engine/audio/SpeechPlayer.h) when the
+    // bank has a "speech" section and defines no sound of that name itself
+    if (bank.has("speech") && !byName.count("speech")) {
+        SoundDef d;
+        d.name = "speech";
+        d.bus = Bus::Voice;
+        d.maxInstances = 8;
+        d.steal = Steal::Oldest;
+        d.priority = 5;
+        d.duckMusic = 0.4f;
+        d.distance = env.defaults;
+        byName[d.name] = SoundId(sounds.size());
+        sounds.push_back(std::move(d));
+    }
+
     for (auto& [name, j] : bank["music"].members()) {
         std::shared_ptr<Playlist> pl;
         std::string why;
@@ -616,7 +631,8 @@ bool AudioEngine::hasMusic(std::string_view name) const { return impl_->music.co
 VoiceId AudioEngine::play(SoundId id, const PlayParams& p) {
     Impl& m = *impl_;
     const SoundDef* d = sound(id);
-    if (!d || d->clips.empty() || !m.mixing()) return kNoVoice;
+    const bool own = p.clip && !p.clip->pcm.empty() && p.clip->channels >= 1 && p.clip->channels <= 2 && p.clip->sampleRate > 0;
+    if (!d || (d->clips.empty() && !own) || !m.mixing()) return kNoVoice;
     double& last = m.lastPlay[size_t(id)];
     if (m.time - last < double(d->cooldown)) return kNoVoice;
     for (int g : d->groups) if (m.time - m.lastGroupPlay[size_t(g)] < double(m.groups[size_t(g)].cooldown)) return kNoVoice;
@@ -637,9 +653,12 @@ VoiceId AudioEngine::play(SoundId id, const PlayParams& p) {
 
     auto pushVoice = [&](SoundId sid, MixCmd::Role role) {
         const SoundDef& s = *sound(sid);
-        if (s.clips.empty()) return;
+        const bool generated = own && sid == id;
+        if (s.clips.empty() && !generated) return;
         int variant = 0;
-        if (p.variant >= 0 && sid == id) variant = std::min(p.variant, int(s.clips.size()) - 1);
+        if (generated) {
+            // the generated clip replaces the variations
+        } else if (p.variant >= 0 && sid == id) variant = std::min(p.variant, int(s.clips.size()) - 1);
         else if (s.clips.size() > 1) { // random, but never the same variation twice in a row
             int& prev = m.lastVariant[size_t(sid)];
             variant = int(m.frand() * float(s.clips.size())) % int(s.clips.size());
@@ -650,7 +669,7 @@ VoiceId AudioEngine::play(SoundId id, const PlayParams& p) {
         c.kind = MixCmd::Play;
         c.id = vid;   // both halves of a near/far pair answer to the same voice id
         c.sound = sid;
-        c.clip = s.clips[size_t(variant)];
+        c.clip = generated ? p.clip : s.clips[size_t(variant)];
         c.volume = s.volume * p.volume;
         c.soundVolume = s.volume;
         c.pan = p.pan;
@@ -674,7 +693,7 @@ VoiceId AudioEngine::play(SoundId id, const PlayParams& p) {
         const uint64_t seq = m.mixer.push(std::move(c));
         if (role != MixCmd::Far) m.pendingStarts[vid] = {seq, std::max(0.0f, p.startAt)};
     };
-    const bool pair = spatial && d->far != kNoSound;
+    const bool pair = spatial && d->far != kNoSound && !own;
     pushVoice(id, pair ? MixCmd::Near : MixCmd::Single);
     if (pair) pushVoice(d->far, MixCmd::Far);
     return vid;

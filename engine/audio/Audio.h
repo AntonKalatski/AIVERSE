@@ -139,6 +139,9 @@ struct PlayParams {
     int variant = -1;       // which of the sound's files (0-based); -1 = random, never the same twice in a row
     float startAt = 0;      // seconds into the clip
     int loop = -1;          // -1 = the sound's "loop", 0 / 1 override
+    // Generated audio (speech lines, procedural clips made at run time): played instead of the sound's own files with
+    // the sound's bus, limits, 3D settings and ducking (the sound may have no files, like the built-in "speech").
+    std::shared_ptr<const Clip> clip;
 };
 
 // Live changes to a playing voice (AudioEngine::setVoice); NaN fields stay as they are.
