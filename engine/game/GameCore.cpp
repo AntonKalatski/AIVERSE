@@ -1,5 +1,6 @@
 // Setup, commands, shared queries and state hashing for the generic unit module.
 #include "Internal.h"
+#include "PlaytestHost.h"
 #include "engine/gameplay/ConstructionGrid.h"
 #include "MatchChat.h"
 #include "engine/mechanics/WeaponCadence.h"
@@ -194,6 +195,7 @@ void GameCore::setup(Simulation& sim, const Json& rulesIn, const Json& map) {
         for (auto& t : rules_.types)
             if (t.speed.raw > 0 && !(t.layer & kLayerAir)) g.prepareHpaSphere(t.pathLayer);
     registerLiveEdits(sim);   // before native modules: built-in component fields win
+    registerPlaytestIntent(sim, *this);   // agent playtest: who is trying to move where (read-only, docs/playtest.md)
     native_.load(*this, sim, rulesJson, nativeDefinitions_);
     // rules commands handled in C++ ("native": module id) need that module in nativeModules
     for (const auto& d : script_->commands())

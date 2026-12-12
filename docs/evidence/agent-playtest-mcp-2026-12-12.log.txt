@@ -1,0 +1,1 @@
+playtest_mcp: OK 2 runs: win=2; findings: stuck=2

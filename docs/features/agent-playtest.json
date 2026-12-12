@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "id": "agent-playtest",
+  "owner": "agents",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/editor/core/PlaytestOps.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "apps/headless/main.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/toolPanels.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/workspaces.ts",
+    "docs/agent-handoffs/agent-playtest-final-2026-12-12.md",
+    "docs/agent-handoffs/agent-playtest-initial.md",
+    "docs/devlog/systems.json",
+    "docs/evidence/agent-playtest-driver-2026-12-12.json",
+    "docs/evidence/agent-playtest-driver-2026-12-12.log.txt",
+    "docs/evidence/agent-playtest-guards-2026-12-12.json",
+    "docs/evidence/agent-playtest-guards-2026-12-12.log.txt",
+    "docs/evidence/agent-playtest-headless-2026-12-12.json",
+    "docs/evidence/agent-playtest-headless-2026-12-12.log.txt",
+    "docs/evidence/agent-playtest-mcp-2026-12-12.json",
+    "docs/evidence/agent-playtest-mcp-2026-12-12.log.txt",
+    "docs/evidence/agent-playtest-native-2026-12-12.json",
+    "docs/evidence/agent-playtest-native-2026-12-12.log.txt",
+    "docs/features/agent-playtest.json",
+    "docs/playtest.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/game/GameCore.cpp",
+    "engine/game/PlaytestHost.cpp",
+    "engine/game/PlaytestHost.h",
+    "engine/game/PlaytestIntent.cpp",
+    "engine/playtest/Playtest.cpp",
+    "engine/playtest/Playtest.h",
+    "engine/playtest/PlaytestReport.cpp",
+    "skills/catalog.json",
+    "skills/verification/aiverse-playtest/SKILL.md",
+    "tests/playtest_headless.py",
+    "tests/playtest_mcp.py",
+    "tests/playtest_test.cpp",
+    "tools/mcp/audit_registry.py",
+    "tools/playtest/playtest.py",
+    "tools/playtest/test_playtest.py",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Read-only playtest::Observer (crash, script error, stuck via playtest.intent with arrive radius and repeat merge, dead end, idle, frozen, timeout, nondeterminism via replay re-simulation), top-down PNG frames, summary with Wilson intervals, Markdown/HTML report; GameCore intent source and runPlaytestMatch; headless --playtest/--playtest-report; out-of-process driver; MCP ops; Studio tool panel.",
+      "evidence": [
+        "engine/playtest/Playtest.h",
+        "engine/game/PlaytestHost.h",
+        "docs/evidence/agent-playtest-native-2026-12-12.json",
+        "docs/evidence/agent-playtest-headless-2026-12-12.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "No genre code (genre guard unchanged, word debt 5). Engine-generic observer reads ECS Transform/Owner through const iteration and a diagnostic source; modules opt in by registering playtest.intent. Bots act only through Simulation::submit. check_layers OK. GPU twin exempt (catalogue row playtest.observer, reason in docs/playtest.md).",
+      "evidence": [
+        "docs/playtest.md",
+        "engine/compute/ComputeTwinCatalog.h",
+        "docs/evidence/agent-playtest-guards-2026-12-12.json"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "engine/playtest/Playtest.h (Observer, Config, Incident, summarize/reportMarkdown/reportHtml/classify), engine/game/PlaytestHost.h (registerPlaytestIntent, runPlaytestMatch, passiveSlotsOfMap).",
+      "evidence": [
+        "engine/playtest/Playtest.h",
+        "engine/game/PlaytestHost.h"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "skills/verification/aiverse-playtest registered in the generated catalog with RU/EN intent aliases; catalog check and strict skill audit pass.",
+      "evidence": [
+        "skills/verification/aiverse-playtest/SKILL.md",
+        "skills/catalog.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "playtest_run and playtest_report_get in Workspace; CTest playtest_mcp drives the built aiversemcp on a copied template game (report files, frames, replays verified with lockstep_replay_verify, confinement refusals, game data unchanged); audit_registry PASS playtest.",
+      "evidence": [
+        "tests/playtest_mcp.py",
+        "tools/mcp/audit_registry.py",
+        "docs/evidence/agent-playtest-mcp-2026-12-12.json"
+      ]
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Playtest tool panel (gameplay group) over the ops; StudioTools.h group; tsc and Studio web unit tests pass locally (not recorded as evidence). NOT RUN: native Studio window capture on macOS/Windows (through the coordinator's Mac gate).",
+      "evidence": [
+        "apps/studio-web/src/panels/toolPanels.ts",
+        "apps/studio-native/StudioTools.h"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "No per-entity data: playtest options are per call and shown as fields of the Playtest tool panel (generic op form over the playtest_run schema); results are read back with playtest_report_get in the same panel.",
+      "evidence": [
+        "apps/studio-web/src/panels/toolPanels.ts",
+        "apps/editor/core/PlaytestOps.cpp"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "Writes report files, frames, run JSON (schema aiverse.playtest.run/1, summary aiverse.playtest.summary/1) and Replay v2 files; replays re-verify in headless and MCP tests. No simulation state added.",
+      "evidence": [
+        "docs/evidence/agent-playtest-headless-2026-12-12.json",
+        "docs/evidence/agent-playtest-mcp-2026-12-12.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No authored graph domain.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Observer samples once per game second; skirmish 414 game-s run ~5 s wall with observer, frames and replay re-simulation on Linux x64 Release (sim alone ~3 s). Packaged clients link only PlaytestIntent.cpp (separate object), not the observer/report/PNG encoder.",
+      "evidence": [
+        "docs/evidence/agent-playtest-headless-2026-12-12.json"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux x64 Release: pass. NOT RUN: macOS (Mac quick gate via coordinator), Windows, Android, iOS, web (tooling runs on desktop hosts).",
+      "evidence": [
+        "docs/evidence/agent-playtest-native-2026-12-12.json",
+        "docs/evidence/agent-playtest-headless-2026-12-12.json",
+        "docs/evidence/agent-playtest-mcp-2026-12-12.json"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party dependency: stb_image_write already vendored (static implementation in Playtest.cpp).",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "aiverse_headless --playtest / --playtest-report; prints the runner's usual Result/Player/Checksum lines so tools/bots/sweep.py stays compatible.",
+      "evidence": [
+        "apps/headless/main.cpp",
+        "docs/evidence/agent-playtest-headless-2026-12-12.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/playtest.md commands; tests/playtest_headless.py and tests/playtest_mcp.py are end-to-end usage examples.",
+      "evidence": [
+        "docs/playtest.md",
+        "tests/playtest_headless.py"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "playtest_test (probe module: stuck, dead end, idle, passive, frozen, timeout, crash class, frames, report, Wilson flag, checksum unchanged), tool_playtest (signal crash and hang), playtest_headless, playtest_mcp, check_layers.",
+      "evidence": [
+        "docs/evidence/agent-playtest-native-2026-12-12.json",
+        "docs/evidence/agent-playtest-driver-2026-12-12.json",
+        "docs/evidence/agent-playtest-headless-2026-12-12.json",
+        "docs/evidence/agent-playtest-mcp-2026-12-12.json",
+        "docs/evidence/agent-playtest-guards-2026-12-12.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Initial and final handoffs.",
+      "evidence": [
+        "docs/agent-handoffs/agent-playtest-initial.md",
+        "docs/agent-handoffs/agent-playtest-final-2026-12-12.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/playtest.md guide.",
+      "evidence": [
+        "docs/playtest.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-12-agent-playtest with real report captures from a skirmish pass; roadmap agents/agent-playtest done (target 4.1.0). Web demo not applicable: an offline developer tool, its output is a static HTML report.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-12-agent-playtest.json",
+        "docs/devlog/media/2026-12-12-agent-playtest/findings.jpg"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-playtest"
+    ],
+    "mcp_tools": [
+      "playtest_run",
+      "playtest_report_get"
+    ],
+    "studio_panels": [
+      "playtest"
+    ],
+    "studio_methods": [
+      "studio.ops",
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/agent-playtest-native-2026-12-12.json",
+    "docs/evidence/agent-playtest-driver-2026-12-12.json",
+    "docs/evidence/agent-playtest-headless-2026-12-12.json",
+    "docs/evidence/agent-playtest-mcp-2026-12-12.json",
+    "docs/evidence/agent-playtest-guards-2026-12-12.json"
+  ]
+}

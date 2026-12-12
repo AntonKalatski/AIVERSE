@@ -5283,6 +5283,16 @@
           "titleEn": "Skill search for gameplay wordings",
           "text": "Глоссарий намерений покрывает геймплей: сохранения, лут, инвентарь и крафт, строительство, боты, магазин, боссы, лидерборды, квесты, звук. Поиск учитывает слова из названия навыка и при равенстве ставит выше совпадение по большему числу слов; plan по свободному тексту больше не строит план для того, чего нет. Мастер «Сделать игру» предупреждает, когда шаблон не подходит к описанию, а правило агента уточняет, кем управляют боссы encounters.",
           "textEn": "The intent glossary covers gameplay: saves, loot, inventory and crafting, construction, bots, shop, bosses, leaderboards, quests, sound. Search counts words inside skill ids and breaks ties by the number of matched words; plan from free text no longer plans features the engine lacks. The Make a game wizard warns when no template fits the idea, and the agent rule says whom encounters bosses steer."
+        },
+        {
+          "id": "agent-playtest",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Автоплейтест агентами",
+          "titleEn": "Agent playtest",
+          "text": "Боты сами играют в проект по всем картам и сидам через обычный ввод игрока и ищут падения, ошибки скриптов, застрявших юнитов, тупики, простой, замёрзший мир, матчи без победителя и расхождение реплея. Каждая находка с кадром сверху и реплеем, вместе со статистикой баланса по слотам; отчёт HTML/Markdown, aiverse_headless --playtest, tools/playtest/playtest.py, MCP playtest_run, панель Studio и skill.",
+          "textEn": "Bots play the project on every map and seed through ordinary player input and look for crashes, script errors, stuck units, dead ends, idle players, a frozen world, matches nobody wins and replays that diverge. Every finding has a top-down frame and a replay, plus balance numbers per slot; an HTML/Markdown report, aiverse_headless --playtest, tools/playtest/playtest.py, MCP playtest_run, a Studio panel and a skill."
         }
       ]
     },

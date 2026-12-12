@@ -1,6 +1,7 @@
 // Headless runner: bot-vs-bot matches, replay recording and verification for any game project.
 //   aiverse_headless --project templates/skirmish [--map maps/valley.json] --seed 7 --record m.rpl
 //   aiverse_headless --replay m.rpl
+//   aiverse_headless --project templates/skirmish --seed 3 --playtest out/   (agent playtest run; --playtest-report out/)
 #include "engine/net/lockstep/Desync.h"
 #include "engine/platform/TemplatesDir.h"
 #include <algorithm>
@@ -27,6 +28,7 @@
 #include "engine/game/Script.h"
 #include "engine/game/Progression.h"
 #include "engine/game/gen/MapGen.h"
+#include "engine/game/PlaytestHost.h"
 
 using namespace aiverse;
 namespace fs = std::filesystem;
@@ -101,6 +103,11 @@ struct Args {
     bool luaTwinParity = false;   // --lua-twin-parity: C++ modules against their Lua twins (LivePatch Stage 39)
     uint64_t twinTicks = 1200;    // --twin-ticks N: ticks of the parity run
     bool requireTwins = false;    // --require-twins: a module without native/**/<id>.twin.lua fails the run
+    // agent playtest (docs/playtest.md): --playtest DIR plays one observed bot match into DIR; --playtest-report DIR folds DIR/runs
+    std::string playtest, playtestReport;
+    int difficulty = 1;
+    double stuckSeconds = -1, deadEndSeconds = -1, idleSeconds = -1, frozenSeconds = -1;
+    bool playtestFrames = true, playtestTwin = true;
 };
 
 static void dumpTypes(Simulation& sim) {
@@ -455,6 +462,87 @@ static bool verifyRestore(Simulation& sim, std::vector<game::ComputerPlayer>& bo
     return true;
 }
 
+// ---------------------------------------------------------------- agent playtest (docs/playtest.md)
+static bool writeBytes(const fs::path& p, const std::vector<uint8_t>& bytes) {
+    std::ofstream f(p, std::ios::binary);
+    f.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    return bool(f);
+}
+
+static int runPlaytest(Simulation& sim, const Args& a, const SimConfig& cfg, const std::string& module, const std::string& rulesPath,
+                       const std::string& mapPath, const Json& rulesJson, const Json& mapJson) {
+    const fs::path dir(a.playtest);
+    fs::create_directories(dir / "frames");
+    fs::create_directories(dir / "replays");
+    fs::create_directories(dir / "runs");
+    const std::string id = fs::path(mapPath).stem().string() + "-s" + std::to_string(a.seed);
+    game::PlaytestMatchOptions o;
+    o.seconds = a.maxSeconds;
+    o.difficulty = a.difficulty;
+    o.module = module; o.rulesPath = rulesPath; o.mapPath = mapPath;
+    o.dataHash = hashGameData(rulesPath, mapPath);
+    o.observer.passiveSlots = game::passiveSlotsOfMap(mapJson);
+    if (a.stuckSeconds > 0) o.observer.stuckSeconds = a.stuckSeconds;
+    if (a.deadEndSeconds > 0) o.observer.deadEndSeconds = a.deadEndSeconds;
+    if (a.idleSeconds > 0) o.observer.idleSeconds = a.idleSeconds;
+    if (a.frozenSeconds > 0) o.observer.frozenSeconds = a.frozenSeconds;
+    o.observer.frames = a.playtestFrames;
+    if (a.playtestTwin)
+        o.makeTwin = [&]() { auto t = std::make_unique<Simulation>(cfg, makeModule(module)); t->setup(rulesJson, mapJson); return t; };
+    const fs::path partial = dir / "replays" / (id + ".partial.rpl");
+    o.onSecond = [&](Simulation& s, const Replay& rep) {
+        // progress for the driver (tools/playtest/playtest.py): the last tick before a hard crash, and a partial replay
+        std::printf("Playtest-tick: %u\n", s.tick());
+        std::fflush(stdout);
+        if (s.tick() % (s.tickRate() * 30) == 0) rep.save(partial.string());
+    };
+    auto res = game::runPlaytestMatch(sim, a.seed, o, "frames/" + id + "-");
+    for (auto& f : res.frames) writeBytes(dir / "frames" / (id + "-" + f.label + ".png"), f.png);
+    const fs::path replay = dir / "replays" / (id + ".rpl");
+    if (res.replay.save(replay.string())) res.run.set("replay", Json::string("replays/" + id + ".rpl"));
+    std::error_code ec;
+    fs::remove(partial, ec);
+    res.run.set("id", Json::string(id));
+    res.run.set("map", Json::string(fs::relative(mapPath, a.project, ec).generic_string()));
+    res.run.set("maxSeconds", Json::number(int64_t(a.maxSeconds)));
+    std::string repro = "aiverse_headless --project " + a.project + (a.map.empty() ? "" : " --map " + a.map) + " --seed " + std::to_string(a.seed) +
+                        " --max-seconds " + std::to_string(a.maxSeconds) + " --playtest " + a.playtest;
+    res.run.set("repro", Json::string(repro));
+    res.run.set("replayCommand", Json::string("aiverse_headless --replay " + (dir / "replays" / (id + ".rpl")).generic_string()));
+    std::ofstream(dir / "runs" / (id + ".json")) << res.run.dump();
+    // the runner's usual lines (tools/bots/sweep.py parses them)
+    std::printf("Result: winner=%s  %.0f game-s  commands=%lld\n", res.run.getStr("winner").c_str(), res.run["seconds"].toDouble(), (long long)res.run.getInt("commands"));
+    for (auto& p : res.run["players"].items())
+        std::printf("Player: slot=%lld name=%s team=%lld alive=%d commands=%lld\n", (long long)p.getInt("slot"), p.getStr("name").c_str(), (long long)p.getInt("team"),
+                    int(p.getBool("alive")), (long long)p.getInt("commands"));
+    std::printf("Checksum: %s\n", res.run.getStr("checksum").c_str());
+    bool failed = false;
+    for (auto& i : res.run["incidents"].items()) {
+        std::printf("Incident: %s t=%.1fs %s\n", i.getStr("kind").c_str(), i["second"].toDouble(), i.getStr("detail").c_str());
+        failed = failed || i.getBool("failure");
+    }
+    std::printf("Playtest: %s class=%s incidents=%zu frames=%zu run=%s\n", id.c_str(), playtest::classify(res.run).c_str(), res.run["incidents"].size(),
+                res.frames.size(), (dir / "runs" / (id + ".json")).generic_string().c_str());
+    return failed ? 1 : 0;
+}
+
+static int playtestReport(const Args& a) {
+    const fs::path dir(a.playtestReport);
+    std::vector<fs::path> files;
+    if (fs::is_directory(dir / "runs"))
+        for (auto& e : fs::directory_iterator(dir / "runs")) if (e.path().extension() == ".json") files.push_back(e.path());
+    std::sort(files.begin(), files.end());
+    std::vector<Json> runs;
+    for (auto& f : files) runs.push_back(Json::parseFile(f.string()));
+    if (runs.empty()) { std::fprintf(stderr, "--playtest-report: no runs in %s/runs\n", dir.generic_string().c_str()); return 2; }
+    const Json summary = playtest::summarize(runs);
+    std::ofstream(dir / "summary.json") << summary.dump();
+    std::ofstream(dir / "report.md") << playtest::reportMarkdown(summary, runs);
+    std::ofstream(dir / "report.html") << playtest::reportHtml(summary, runs);
+    std::printf("Playtest report: %s\n%s\n", (dir / "report.html").generic_string().c_str(), summary.getStr("headline").c_str());
+    return summary.getBool("failed") ? 1 : 0;
+}
+
 static int play(const Args& a) {
     Json manifest = Json::parseFile(a.project + "/game.json");
     std::string rulesPath = a.project + "/" + manifest.getStr("rules", "rules.json");
@@ -517,6 +605,7 @@ static int play(const Args& a) {
         std::fprintf(stderr, "--bench-paths/--bench-nav/--bench-group: not supported on voxel projects (no grid state)\n");
         return 2;
     }
+    if (!a.playtest.empty()) return runPlaytest(sim, a, cfg, module, rulesPath, mapPath, rulesJson, mapJson);
     if (a.benchPaths > 0) return benchPaths(sim, a);
     if (a.benchNav > 0) return benchNav(sim, a);
     if (a.benchGroup > 0) return benchGroup(sim, a);
@@ -809,10 +898,20 @@ int main(int argc, char** argv) {
         else if (k == "--symmetry") a.symmetry = next();
         else if (k == "--gen-params") a.genParams = next();
         else if (k == "--gen-out") a.genOut = next();
-        else { std::printf("usage: aiverse_headless --project DIR [--map FILE] [--seed N] [--record F] [--save F --save-at S] [--load F] [--tick-times F] [--checksum-log F] [--verify-restore-at S --verify-restore-ticks N] [--generate PRESET [--players N] [--symmetry S] [--gen-params JSON] [--gen-out F]] [--lua-twin-parity [--twin-ticks N] [--require-twins]] | --replay F [--desync-report OUT [--at TICK] [--detail 1|2] [--with-state]] | --desync-diff A B\n"); return 2; }
+        else if (k == "--playtest") a.playtest = next();
+        else if (k == "--playtest-report") a.playtestReport = next();
+        else if (k == "--difficulty") a.difficulty = std::stoi(next());
+        else if (k == "--stuck-seconds") a.stuckSeconds = std::stod(next());
+        else if (k == "--dead-end-seconds") a.deadEndSeconds = std::stod(next());
+        else if (k == "--idle-seconds") a.idleSeconds = std::stod(next());
+        else if (k == "--frozen-seconds") a.frozenSeconds = std::stod(next());
+        else if (k == "--no-frames") a.playtestFrames = false;
+        else if (k == "--no-twin") a.playtestTwin = false;
+        else { std::printf("usage: aiverse_headless --project DIR [--map FILE] [--seed N] [--record F] [--save F --save-at S] [--load F] [--tick-times F] [--checksum-log F] [--verify-restore-at S --verify-restore-ticks N] [--generate PRESET [--players N] [--symmetry S] [--gen-params JSON] [--gen-out F]] [--lua-twin-parity [--twin-ticks N] [--require-twins]] [--playtest DIR [--difficulty 0|1|2] [--stuck-seconds S] [--dead-end-seconds S] [--idle-seconds S] [--frozen-seconds S] [--no-frames] [--no-twin]] | --playtest-report DIR | --replay F [--desync-report OUT [--at TICK] [--detail 1|2] [--with-state]] | --desync-diff A B\n"); return 2; }
     }
     if (a.verifyRestore && (!a.replay.empty() || a.benchPaths>0 || a.benchNav>0 || a.benchGroup>0 || a.maxSeconds==0)) { std::fprintf(stderr,"restore verification requires a normal match\n");return 2; }
     if (!a.desyncDiffA.empty()) return desyncDiff(a);
+    if (!a.playtestReport.empty()) { try { return playtestReport(a); } catch (const std::exception& e) { std::fprintf(stderr, "error: %s\n", e.what()); return 2; } }
     try {
         if(a.replay.empty()&&Json::parseFile(a.project+"/game.json").getStr("module","game")=="actor")return playFps(a);
         if(a.luaTwinParity)return luaTwinParity(a);
