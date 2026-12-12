@@ -260,19 +260,20 @@ uvec2 simplexInverseDenominator(){return NDIM==2?uvec2(65536u+2u*23988u,0u):uvec
 S simplexKernel(P skew,uvec2 seed,ivec4 period){
     uvec2 radiusSquared=uvec2(32760u*65536u,0u);
     uvec2 cell[3],fraction[3];
-    int offset[3],rank[3];
+    int offset[3],order[3];
     uvec2 sum=uvec2(0u,0u);
-    for(int j=0;j<3;++j){cell[j]=uvec2(0u,0u);fraction[j]=cell[j];offset[j]=0;rank[j]=j;}
+    for(int j=0;j<3;++j){cell[j]=uvec2(0u,0u);fraction[j]=cell[j];offset[j]=0;order[j]=0;}
     for(int j=0;j<NDIM;++j){
         cell[j]=noiseFloor(skew.c[j]);
         fraction[j]=xSub(skew.c[j],lMul(cell[j],noiseOneL()));
-        sum=xAdd(sum,fraction[j]);rank[j]=j;
+        sum=xAdd(sum,fraction[j]);
     }
-    for(int j=1;j<NDIM;++j){
-        int k=rank[j];int i2=j;
-        while(i2>0&&xLt(fraction[rank[i2-1]],fraction[k])){rank[i2]=rank[i2-1];--i2;}
-        rank[i2]=k;
-    }
+    // Position of each axis in the stable descending order of the fractions (the CPU insertion sort):
+    // larger first, ties keep axis order. Counted with constant indices only; Adreno miscompiles the
+    // insertion sort's dynamically indexed local arrays.
+    for(int j=0;j<NDIM;++j)
+        for(int k=0;k<NDIM;++k)
+            if(xLt(fraction[j],fraction[k])||(k<j&&!xLt(fraction[k],fraction[j])))order[j]+=1;
     S acc=sZero();
     for(int corner=0;corner<=NDIM;++corner){
         uvec2 unskew=lDiv(lMul(xSub(sum,lMul(L(corner),noiseOneL())),simplexNumerator()),simplexInverseDenominator());
@@ -296,7 +297,7 @@ S simplexKernel(P skew,uvec2 seed,ivec4 period){
                 acc.d[j]=xAdd(acc.d[j],xSub(lDivP2(lMul(t4,L(gAt(g,j))),16u),lMul(L(8),lDivP2(lMul(t3,dotD),32u))));
             }
         }
-        if(corner<NDIM)offset[rank[corner]]=1;
+        for(int j=0;j<NDIM;++j)if(order[j]==corner)offset[j]=1;
     }
     acc.v=lDivP2(lMul(acc.v,L(48)),14u);
     for(int j=0;j<NDIM;++j)acc.d[j]=lDivP2(lMul(acc.d[j],L(48)),14u);
