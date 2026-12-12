@@ -238,8 +238,14 @@ def check_feature(p, sid, it, ids):
     return errors
 
 
+VERSION_RE = re.compile(r'^\d+\.\d+\.\d+$')
+
+
 def check_roadmap(p, items):
-    """Roadmap items of a flagship or core system: {status, title, text?, date (done) | target (YYYY-MM or null)}."""
+    """Roadmap items of a flagship or core system: {status, title, text?, date (done), target (YYYY-MM, X.Y.Z or null)}.
+
+    A release target (X.Y.Z) puts the item into that release on releases.html; it must be released, next.version
+    or listed in releases.json "later" (checked in check_releases)."""
     errors = []
     for i, it in enumerate(items):
         q = f'{p} roadmap[{i}]'
@@ -254,8 +260,9 @@ def check_roadmap(p, items):
                 dt.date.fromisoformat(it.get('date') or '')
             except ValueError:
                 errors.append(f'{q}: a done item needs "date" YYYY-MM-DD')
-        elif it.get('target') is not None and not re.match(r'^\d{4}-(0[1-9]|1[0-2])$', str(it['target'])):
-            errors.append(f'{q}: target is YYYY-MM or null')
+        elif (it.get('target') is not None and not re.match(r'^\d{4}-(0[1-9]|1[0-2])$', str(it['target']))
+              and not VERSION_RE.match(str(it['target']))):
+            errors.append(f'{q}: target is YYYY-MM, a release X.Y.Z or null')
     return errors
 
 
@@ -425,18 +432,38 @@ def check_releases():
     nxt = (data.get('next') or {}).get('version')
     if nxt is not None and (not isinstance(nxt, str) or nxt in seen):
         errors.append(f'{p}: next.version must be a version that is not released yet')
+    later = data.get('later') or []
+    if not isinstance(later, list):
+        errors.append(f'{p}: "later" must be a list of future versions after next.version')
+        later = []
+    if later and nxt is None:
+        errors.append(f'{p}: "later" needs next.version')
+    upcoming = {nxt} if nxt else set()
+    for i, r in enumerate(later):
+        v = r.get('version') if isinstance(r, dict) else None
+        if not isinstance(v, str) or not VERSION_RE.match(v):
+            errors.append(f'{p} later[{i}]: "version" must be X.Y.Z')
+        elif v in seen or v in upcoming:
+            errors.append(f'{p} later[{i}]: version {v} is already released, next or listed twice')
+        else:
+            upcoming.add(v)
     try:
         _, systems = load_systems()
     except (OSError, ValueError, KeyError):
         systems = []
     for s in systems:
         r = s.get('release')
-        if r is not None and r not in seen and r != nxt:
-            errors.append(f'systems.json {s.get("id")}: release "{r}" is neither in releases nor next.version')
+        if r is not None and r not in seen and r not in upcoming:
+            errors.append(f'systems.json {s.get("id")}: release "{r}" is neither in releases, next.version nor later')
+        for j, it in enumerate(s.get('roadmap') or []):
+            t = it.get('target') if isinstance(it, dict) else None
+            if isinstance(t, str) and VERSION_RE.match(t) and t not in seen and t not in upcoming:
+                errors.append(f'systems.json {s.get("id")} roadmap[{j}]: target release "{t}" is neither in releases, '
+                              f'next.version nor later')
     return errors
 
 
-from render import (public_doc_text, Ctx, ROOT_LANG, MENU_SPY_JS, roadmap_lines, FEATURE_JS, DOCS_SEARCH_JS, doc_sections, GALLERY_JS, gallery_page, CATALOG_JS, catalog_page, plugins_page, MARK_LIGHT, RELEASES_JS, ROADMAP_JS, TRACK_JS, Converter, devblog_page, feature_page, docs_index, doc_page, esc, localized_entries,  # noqa: E402
+from render import (upcoming_releases, public_doc_text, Ctx, ROOT_LANG, MENU_SPY_JS, roadmap_lines, FEATURE_JS, DOCS_SEARCH_JS, doc_sections, GALLERY_JS, gallery_page, CATALOG_JS, catalog_page, plugins_page, MARK_LIGHT, RELEASES_JS, ROADMAP_JS, TRACK_JS, Converter, devblog_page, feature_page, docs_index, doc_page, esc, localized_entries,  # noqa: E402
                     release_chip, releases_page, render_page, roadmap_page, showcase_html, system_page,
                     systems_html, core_html, fill_tokens, SITE_LANGS)
 
@@ -723,7 +750,8 @@ def cmd_build(args):
         T = json.loads((SITE / 'i18n' / f'{lang}.json').read_text(encoding='utf-8'))
         ctx = Ctx(lang, T, LANGS)
         ctx.rel = {'released': {r['version'] for r in rel_data.get('releases') or []},
-                   'next': (rel_data.get('next') or {}).get('version', '')}
+                   'next': (rel_data.get('next') or {}).get('version', ''),
+                   'later': [r['version'] for r in rel_data.get('later') or []]}
         d = out if lang == ROOT_LANG else out / lang
         d.mkdir(parents=True, exist_ok=True)
         # Keep contributor workflow metadata in the source log only.
@@ -968,6 +996,9 @@ def _lines(head, key, rows, tail=None):
     return f'{head_json}{sep}"{key}":[\n{body}\n]}}\n'
 
 
+_SUMMARY_KEY = re.compile(r'^summary([A-Z][a-zA-Z]*)?$')
+
+
 def live_feed(entries, shipped_fallback=None):
     """Contents of docs/devlog/live/{site,entries}.json from the sources in docs/devlog."""
     _, systems = load_systems()
@@ -980,6 +1011,8 @@ def live_feed(entries, shipped_fallback=None):
     public = [_no_middle_dot({k: v for k, v in e.items() if k not in ('author', 'branch')}) for e in ordered]
     head = {'version': 1,
             'next': (rel.get('next') or {}).get('version', ''),
+            'upcoming': [_no_middle_dot({k: v for k, v in r.items() if k == 'version' or _SUMMARY_KEY.match(k)})
+                         for r in upcoming_releases(rel)],
             'latest': {'version': rels[0]['version'], 'date': rels[0]['date']} if rels else None,
             'shipped': sorted(shipped) if shipped is not None else None,
             'systems': [_no_middle_dot({k: v for k, v in s.items()
@@ -1028,7 +1061,8 @@ def cmd_feed(args):
 LIVE_KEYS = ('months', 'dateFmt', 'noTarget', 'stDone', 'stProgress', 'stPlanned', 'navRoadmap',
              'lnTitle', 'lnLead', 'lnDone', 'lnAhead', 'lnAll', 'rmNow', 'rmProgress', 'rmAll', 'rmEyebrow',
              'rmTitle', 'rmLead', 'rmSystems', 'rmItems', 'rmFilter', 'nnMore', 'nnLast', 'nnDone', 'nnNext',
-             'nnSystem', 'relNextTitle', 'relNextTitleV', 'relNextLead', 'relNextEmpty', 'relNextAll')
+             'nnSystem', 'relNextTitle', 'relNextTitleV', 'relNextLead', 'relNextEmpty', 'relNextAll',
+             'relPlanTitle', 'relMainTitle', 'relLaterTitleV', 'relLaterEmpty', 'targetVer')
 
 
 def live_script(ctx, manifest):

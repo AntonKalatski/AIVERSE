@@ -1,0 +1,31 @@
+{
+  "id": "2026-12-12-agents-skill-search-gameplay",
+  "date": "2026-12-12",
+  "system": "agents",
+  "title": "Поиск навыков понимает игровые формулировки",
+  "summary": "Агент по словам вроде «лут», «крафт», «босс» или «лидерборд» находит нужный навык движка, а мастер «Сделать игру» предупреждает, если ни один шаблон не подходит к идее.",
+  "body": [
+    "Глоссарий намерений покрывает сохранения, лут, инвентарь и крафт, строительство, ботов, магазин, боссов, лидерборды, квесты и звук. Слова из названия навыка тоже учитываются, а при равенстве выше идёт совпадение по большему числу слов.",
+    "Plan по свободному тексту больше не строит план для того, чего в движке нет. Мастер записывает оценку того, насколько шаблон подходит, в WIZARD.md для агента."
+  ],
+  "status": "done",
+  "verified": "tests/skills/catalog_test.py, catalog.py check (319 навыков, 25 намерений), planGame на шести идеях.",
+  "branch": "claude/project-thread-mm3bcr-intents",
+  "commit": "48bd34db",
+  "author": "agents",
+  "media": [],
+  "links": [
+    {
+      "title": "Мастер «Сделать игру»",
+      "titleEn": "Make a game wizard",
+      "href": "docs/game-wizard.md"
+    }
+  ],
+  "titleEn": "Skill search understands gameplay wordings",
+  "summaryEn": "From words like loot, crafting, boss or leaderboard an agent finds the right engine skill, and the Make a game wizard warns when no template fits the idea.",
+  "bodyEn": [
+    "The intent glossary covers saves, loot, inventory and crafting, construction, bots, shop, bosses, leaderboards, quests and sound. Words in skill ids count too, and ties go to the match on more words.",
+    "Plan from free text no longer plans what the engine lacks. The wizard records how well the template fits in WIZARD.md for the agent."
+  ],
+  "verifiedEn": "tests/skills/catalog_test.py, catalog.py check (319 skills, 25 intents), planGame on six ideas."
+}

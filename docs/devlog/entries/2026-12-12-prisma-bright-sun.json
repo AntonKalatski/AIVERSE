@@ -1,0 +1,36 @@
+{
+  "id": "2026-12-12-prisma-bright-sun",
+  "date": "2026-12-12",
+  "system": "prisma",
+  "title": "PRISMA: яркое солнце без чёрных углов и подсказки для бликов",
+  "summary": "lensDistortion autoScale сам подбирает минимальный зум, при котором по углам кадра не остаётся чёрных полей; проверка рецепта подсказывает настройки бликов в HDR.",
+  "body": [
+    "Бочкообразная дисторсия раньше оставляла по углам чёрные области, и зум приходилось подбирать вручную. autoScale считает его сам.",
+    "Проверка рецепта предупреждает о пороге lensFlare в HDR. Новый гайд даёт стартовые значения бликов, автоэкспозиции у окон и баланса отражённого света для яркого солнца и интерьеров."
+  ],
+  "status": "done",
+  "verified": "Веб-сборка renderbench в Chromium: один кадр с autoScale выключенным и включённым.",
+  "branch": "claude/project-thread-mm3bcr-post",
+  "commit": "7ce1db1d",
+  "author": "prisma",
+  "media": [
+    {
+      "src": "docs/evidence/web-walk-iteration/lens-autoscale-off-on.png",
+      "caption": "Слева autoScale выключен (чёрные углы), справа включён",
+      "captionEn": "Left autoScale off (black corners), right on"
+    }
+  ],
+  "links": [
+    {
+      "title": "PRISMA",
+      "href": "docs/prisma.md"
+    }
+  ],
+  "titleEn": "PRISMA: bright sun without black corners, with flare hints",
+  "summaryEn": "lensDistortion autoScale picks the smallest zoom that leaves no black corners; the recipe check gives hints for flares in HDR.",
+  "bodyEn": [
+    "Barrel distortion used to leave black areas in the corners, and the zoom had to be tuned by hand. autoScale computes it.",
+    "The recipe check warns about the lensFlare threshold in HDR. A new guide gives starting values for flares, auto exposure next to windows and bounce balance for bright sun and interiors."
+  ],
+  "verifiedEn": "renderbench web build in Chromium: one still with autoScale off and on."
+}

@@ -1,0 +1,42 @@
+{
+  "id": "2026-12-12-render-web-texture-budget",
+  "date": "2026-12-12",
+  "system": "render",
+  "title": "Бюджет памяти текстур и оверлей ?stats в веб-сборке",
+  "summary": "Один бюджет текстур покрывает основную, дополнительные и подгружаемые модели, а на вебе выбирается сам по памяти устройства; ?stats показывает темп кадров, секции CPU и память текстур.",
+  "body": [
+    "Если текстуры не помещаются в бюджет, самые большие RGBA8-изображения уменьшаются вдвое ещё до первой загрузки. Поэтому ничего уже загруженного не подменяется во время прогулки. Без явного бюджета веб берёт его из navigator.deviceMemory: до 2 ГБ 128 MiB, до 4 ГБ 256 MiB.",
+    "Оверлей ?stats показывает p50 и p95 кадра, секции CPU, время GPU по проходам там, где устройство это умеет, и занятую память текстур. tools/web/smoke.mjs проверяет первый интерактивный кадр в браузере при холодном и повторном заходе."
+  ],
+  "status": "done",
+  "verified": "Веб-сборка в Chromium (ANGLE/SwiftShader): текстура 21,3 MiB и такая же дополнительная модель с ?texture-mib=8 дали 6,7 MiB.",
+  "branch": "claude/project-thread-mm3bcr-texbudget",
+  "commit": "92fec565",
+  "author": "render",
+  "media": [
+    {
+      "src": "docs/evidence/web-walk-iteration/texture-budget-shared.png",
+      "caption": "Оверлей ?stats: две модели уложены в бюджет 8 MiB",
+      "captionEn": "The ?stats overlay: two models fitted into an 8 MiB budget"
+    },
+    {
+      "src": "docs/evidence/web-walk-iteration/stats-texture-budget.png",
+      "caption": "Одна поза без бюджета и с бюджетом 1 MiB",
+      "captionEn": "One pose without a budget and with a 1 MiB budget"
+    }
+  ],
+  "links": [
+    {
+      "title": "Веб-прогулка renderbench",
+      "titleEn": "renderbench web walk",
+      "href": "docs/renderbench-walk-web.md"
+    }
+  ],
+  "titleEn": "Texture memory budget and the ?stats overlay in web builds",
+  "summaryEn": "One texture budget covers the main, added and streamed models and is chosen from device memory on the web; ?stats shows frame pacing, CPU sections and texture memory.",
+  "bodyEn": [
+    "When textures do not fit the budget, the largest RGBA8 images are halved before their first upload, so nothing resident is replaced during the walk. Without an explicit budget the web build takes one from navigator.deviceMemory: up to 2 GB gets 128 MiB, up to 4 GB 256 MiB.",
+    "The ?stats overlay shows frame p50 and p95, CPU sections, GPU time per pass where the device supports it, and resident texture memory. tools/web/smoke.mjs checks the first interactive frame in a browser on a cold and a repeat visit."
+  ],
+  "verifiedEn": "Web build in Chromium (ANGLE/SwiftShader): a 21.3 MiB texture plus the same in an added model with ?texture-mib=8 came to 6.7 MiB."
+}

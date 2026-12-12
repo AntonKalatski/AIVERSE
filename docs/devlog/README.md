@@ -64,8 +64,8 @@ Each flagship system also has its own page (`system-<id>.html`) and feeds the sh
 (`roadmap.html`): `article` (repository doc or `https://` link about its development), `started`
 (date of its first commit), `includes` (`[{"name", "text"}]` — parts of the system), `enables`
 (what a game can do with it) and `roadmap` items `{"status", "title", "text"?, "date"|"target"}`:
-`done` needs `date` (YYYY-MM-DD, when it landed), `in-progress`/`planned` take `target` (YYYY-MM)
-or `null` — shown as "срок не назначен". Targets come from the user or the system's docs, never guessed.
+`done` needs `date` (YYYY-MM-DD, when it landed), `in-progress`/`planned` take `target` (YYYY-MM,
+a release version such as `4.1.0`, see Releases below) or `null` — shown as "срок не назначен". Targets come from the user or the system's docs, never guessed.
 Core systems (`"core": true`) may have the same optional `roadmap`; with one they get the roadmap
 section on their page and a row on `roadmap.html`. Publishing: `python3 tools/site/build.py publish`
 after pushing `main` (skills/workflow/aiverse-site-publish).
@@ -96,11 +96,22 @@ package to the release with the same `version`. Packages without a release appea
 "Intermediate builds"; a release without packages shows a link to the `builds` branch.
 "In the next release" lists devlog entries dated after the latest release, so it needs no edits.
 
+Future releases. Above the released versions the page shows one card per upcoming release: the next tag
+(`next.version`) and every version in the optional `later` list, e.g.
+`"later": [{"version": "4.2.0", "summary": "…", "summaryEn": "…"}]` (versions after `next`, in order;
+`summary` with its language twins is optional). A card lists "What goes in": every roadmap item in
+`systems.json` whose `target` is that version (`"target": "4.1.0"`), done ones first, then in progress and
+planned. The next-release card also keeps the devlog entries already in `main`. A `later` version shows up
+once it has a summary or at least one roadmap item; `build.py check` rejects a release `target` that is not
+released, `next.version` or in `later`. So when it is known what goes into a release, give those roadmap
+items its version as `target`, and add the version to `later` if it is after the next one.
+
 `next.version` is the planned number of the next tag. Each flagship system in `systems.json` has
 `release`: the version it shipped in (a version in `releases`) or `next.version` for systems already
 in `main` but not tagged. Cards and system pages show "since 2.0.0" / "coming in 3.1.0"; a system on
 a branch (`where: branch`, no `release`) shows "in development". When the release is tagged, move
-it from `next` into `releases` and set the next planned number; new systems merged into `main` get
+it from `next` into `releases` and set the next planned number (the first `later` version, removed from
+`later`); new systems merged into `main` get
 `release` = `next.version`. `build.py check` rejects a `release` that is neither.
 
 ## Languages

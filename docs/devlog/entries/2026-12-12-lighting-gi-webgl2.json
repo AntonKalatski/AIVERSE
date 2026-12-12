@@ -1,0 +1,42 @@
+{
+  "id": "2026-12-12-lighting-gi-webgl2",
+  "date": "2026-12-12",
+  "system": "lighting",
+  "title": "Динамический GI на WebGL2: прогресс, лимит проб и сила отражённого света",
+  "summary": "CPU-GI веб-прогулки сообщает, насколько сошёлся, показывает свет ещё до сходимости, а отражённый свет можно усилить, не трогая прямое солнце.",
+  "body": [
+    "Каждые 10 % сходимости консоль пишет прогресс. Сколько проб обновляется за кадр, задаёт ключ рецепта; по умолчанию лимит растёт вместе с сеткой проб.",
+    "showWhileConverging выводит GI сразу, а не после полной сходимости. indirectIntensity масштабирует только отражённый свет."
+  ],
+  "status": "done",
+  "verified": "Веб-сборка renderbench в Chromium (WebGL2): кадры с indirectIntensity 0 и 2 из одной позы.",
+  "branch": "claude/project-thread-mm3bcr-gi",
+  "commit": "6d3c5af3",
+  "author": "lighting",
+  "media": [
+    {
+      "src": "docs/evidence/web-walk-iteration/gi-indirect-x2.png",
+      "caption": "Отражённый свет с indirectIntensity 2",
+      "captionEn": "Bounce light with indirectIntensity 2"
+    },
+    {
+      "src": "docs/evidence/web-walk-iteration/gi-indirect-x0.png",
+      "caption": "Та же поза с indirectIntensity 0: только прямой свет",
+      "captionEn": "The same pose with indirectIntensity 0: direct light only"
+    }
+  ],
+  "links": [
+    {
+      "title": "Веб-прогулка renderbench",
+      "titleEn": "renderbench web walk",
+      "href": "docs/renderbench-walk-web.md"
+    }
+  ],
+  "titleEn": "Dynamic GI on WebGL2: progress, probe cap and bounce strength",
+  "summaryEn": "CPU GI in the web walk reports how far it has converged, can show light before it converges, and bounce light can be boosted without touching the direct sun.",
+  "bodyEn": [
+    "The console logs progress every 10 % of convergence. The number of probes updated per frame is a recipe key; by default the cap grows with the probe grid.",
+    "showWhileConverging presents GI right away instead of after full convergence. indirectIntensity scales only the bounce light."
+  ],
+  "verifiedEn": "renderbench web build in Chromium (WebGL2): stills with indirectIntensity 0 and 2 from the same pose."
+}

@@ -109,6 +109,8 @@ class Ctx:
     def fmt_target(self, target):
         if not target:
             return self.T['noTarget']
+        if '.' in target:
+            return self.T['targetVer'].format(v=target)
         y, m = target.split('-')
         return f'{self.T["months"][int(m) - 1]} {y}'
 
@@ -684,6 +686,19 @@ def release_chip(releases, ctx):
     return f'<a class="chip chip-link" href="releases.html">{ctx.T["relChip"].format(v=esc(r["version"]))}</a>'
 
 
+def upcoming_releases(data):
+    """next (the next tag) followed by the "later" versions of releases.json, each {version, summary?...}."""
+    nxt = data.get('next') or {}
+    return ([nxt] if nxt.get('version') else []) + list(data.get('later') or [])
+
+
+def release_plan(systems, version):
+    """Roadmap items whose target is this release, as (system id, item): done, then in progress, then planned."""
+    order = {'done': 0, 'in-progress': 1, 'planned': 2}
+    items = [(s['id'], it) for s in systems for it in s.get('roadmap') or [] if it.get('target') == version]
+    return sorted(items, key=lambda p: order[p[1]['status']])
+
+
 def releases_page(data, entries, systems, ctx, repo):
     rels = data['releases']
     builds = data['builds']
@@ -703,6 +718,19 @@ def releases_page(data, entries, systems, ctx, repo):
             f'<p>{ctx.T["relLead"]}</p></div>'
             f'<div class="dl-stats"><div><strong>{esc(latest["version"]) if latest else "—"}</strong><span>{ctx.T["relLatest"]}</span></div>'
             f'<div><strong>{len(rels)}</strong><span>{ctx.T["relCount"]}</span></div></div></section>')
+    def plan(version):
+        rows = release_plan(systems, version)
+        if not rows:
+            return ''
+        lis = ''.join(f'<li><span class="rm-meta"><span class="st st-{it["status"]}">{ctx.status(it["status"])}</span>'
+                      f'{sys_tag(sid)}</span><span class="rel-plan-title">{esc(ctx.loc(it, "title"))}</span></li>'
+                      for sid, it in rows)
+        return f'<ul class="rel-next-list rel-plan">{lis}</ul>'
+
+    def summary(r):
+        text = ctx.loc(r, 'summary') if r else ''
+        return f'<p>{esc(text)}</p>' if text else ''
+    upcoming = upcoming_releases(data)
     nxt = ''
     if latest:
         items = ''.join(
@@ -713,10 +741,23 @@ def releases_page(data, entries, systems, ctx, repo):
         body = (f'<ul class="rel-next-list">{items}</ul>' if items else f'<p>{ctx.T["relNextEmpty"]}</p>')
         more = (f'<a class="rel-more" href="devlog.html">{ctx.T["relNextAll"].format(n=len(fresh))}</a>'
                 if len(fresh) > 12 else '')
+        nv = (data.get('next') or {}).get('version')
+        planned = plan(nv) if nv else ''
         nxt = (f'<section class="rel-next" id="next"><div class="rel-next-head"><h2>'
-               f'{ctx.T["relNextTitleV"].format(v=esc(data["next"]["version"])) if data.get("next") else ctx.T["relNextTitle"]}</h2>'
-               f'<p>{ctx.T["relNextLead"].format(v=esc(latest["version"]), d=ctx.fmt_date(latest["date"]))}</p></div>'
+               f'{ctx.T["relNextTitleV"].format(v=esc(nv)) if nv else ctx.T["relNextTitle"]}</h2>'
+               f'{summary(data.get("next"))}</div>'
+               + (f'<h3 class="rel-sub">{ctx.T["relPlanTitle"]}</h3>{planned}' if planned else '') +
+               f'<h3 class="rel-sub">{ctx.T["relMainTitle"]}</h3>'
+               f'<p class="rel-sub-lead">{ctx.T["relNextLead"].format(v=esc(latest["version"]), d=ctx.fmt_date(latest["date"]))}</p>'
                f'{body}{more}</section>')
+    for r in upcoming[1:] if (data.get('next') or {}).get('version') else upcoming:
+        planned, text = plan(r['version']), summary(r)
+        if not planned and not text:
+            continue
+        nxt += (f'<section class="rel-next rel-later" id="next-{esc(r["version"])}"><div class="rel-next-head"><h2>'
+                f'{ctx.T["relLaterTitleV"].format(v=esc(r["version"]))}</h2>{text}</div>'
+                f'{planned or "<p>" + ctx.T["relLaterEmpty"] + "</p>"}</section>')
+    nxt = f'<div class="rel-upcoming">{nxt}</div>' if nxt else ''
     cards = []
     for i, r in enumerate(rels):
         def hl_img(h):

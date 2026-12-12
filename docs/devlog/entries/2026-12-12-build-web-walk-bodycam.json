@@ -1,0 +1,37 @@
+{
+  "id": "2026-12-12-build-web-walk-bodycam",
+  "date": "2026-12-12",
+  "system": "build",
+  "title": "Веб-прогулка: носимая камера, настраиваемая панель и проверка scene.json",
+  "summary": "walk.bodyCam добавляет движение носимой камеры, панель, подсказка и прицел задаются в рецепте, а aiverse_scene_check находит все ошибки рецепта за один проход.",
+  "body": [
+    "Носимая камера даёт шаги, покачивание, крен, приземление и дыхание. В режиме ?still и на снимках камера остаётся неподвижной, поэтому сравнение кадров не ломается.",
+    "aiverse_scene_check проверяет scene.json теми же диапазонами, что и движок, и подсказывает правильный ключ при опечатке. Справочник ключей генерируется из той же таблицы, и renderbench печатает тот же список при загрузке."
+  ],
+  "status": "done",
+  "verified": "Веб-сборка renderbench в Chromium; aiverse_scene_check на рецептах из репозитория.",
+  "branch": "claude/project-thread-mm3bcr-walk",
+  "commit": "cadc4d05",
+  "author": "build",
+  "media": [
+    {
+      "src": "docs/evidence/web-walk-iteration/walk-no-bar-still.png",
+      "caption": "Кадр без панели управления: панель отключена ключом рецепта",
+      "captionEn": "A still without the control bar, turned off by a recipe key"
+    }
+  ],
+  "links": [
+    {
+      "title": "Справочник scene.json",
+      "titleEn": "scene.json reference",
+      "href": "docs/renderbench-scene-reference.md"
+    }
+  ],
+  "titleEn": "Web walk: body cam, configurable bar and a scene.json check",
+  "summaryEn": "walk.bodyCam adds worn-camera motion, the bar, help text and crosshair are set in the recipe, and aiverse_scene_check finds every recipe problem in one pass.",
+  "bodyEn": [
+    "The body cam adds footfalls, sway, roll, landing and breathing. With ?still and in captures the camera stays steady, so frame comparisons keep working.",
+    "aiverse_scene_check validates scene.json with the engine's own ranges and suggests the intended key for typos. The key reference is generated from the same table, and renderbench prints the same list at load."
+  ],
+  "verifiedEn": "renderbench web build in Chromium; aiverse_scene_check on the repository recipes."
+}

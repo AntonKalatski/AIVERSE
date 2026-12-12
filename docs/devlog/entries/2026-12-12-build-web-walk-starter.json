@@ -1,0 +1,37 @@
+{
+  "id": "2026-12-12-build-web-walk-starter",
+  "date": "2026-12-12",
+  "system": "build",
+  "title": "Шаблон внешнего веб-проекта и выкладка на статический хостинг",
+  "summary": "Пример examples/web-walk-project показывает, как держать движок подмодулем и собрать свою сцену для браузера; stage_static.py готовит сборку для GitHub Pages.",
+  "body": [
+    "В шаблоне движок подключён подмодулем, есть проверка consumer_check, пресет web-walk, сцена и веб-сборка.",
+    "tools/web/stage_static.py готовит сборку для любого статического хостинга: изоляция страницы через service worker и загрузка данных частями с проверкой целостности. tools/web/serve.py запускает локальный сервер с нужными заголовками."
+  ],
+  "status": "done",
+  "verified": "Сборка шаблона открыта в Chromium со статического сервера без особых заголовков.",
+  "branch": "claude/project-thread-mm3bcr-template",
+  "commit": "ab87d711",
+  "author": "build",
+  "media": [
+    {
+      "src": "docs/evidence/web-walk-iteration/starter-static-host.png",
+      "caption": "Сцена шаблона со статического хостинга",
+      "captionEn": "The template scene served from a static host"
+    }
+  ],
+  "links": [
+    {
+      "title": "Веб-прогулка renderbench",
+      "titleEn": "renderbench web walk",
+      "href": "docs/renderbench-walk-web.md"
+    }
+  ],
+  "titleEn": "External web project template and static hosting",
+  "summaryEn": "examples/web-walk-project shows how to keep the engine as a submodule and build your own scene for the browser; stage_static.py prepares the build for GitHub Pages.",
+  "bodyEn": [
+    "The template keeps the engine as a submodule and has consumer_check, the web-walk preset, a scene and a web build.",
+    "tools/web/stage_static.py stages the build for any static host: page isolation through a service worker and data loaded in integrity-checked parts. tools/web/serve.py runs a local server with the right headers."
+  ],
+  "verifiedEn": "The template build opened in Chromium from a static server without special headers."
+}

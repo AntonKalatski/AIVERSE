@@ -20,7 +20,7 @@ const site = path.resolve(process.argv[2] || path.join(root, 'build/site'));
 const live = path.join(root, 'docs/devlog/live');
 const RAW = 'https://raw.githubusercontent.com/';
 const LANGS = ['en', 'ru', 'zh-CN', 'ja', 'ko', 'es', 'pt-BR', 'de', 'fr'];
-const SECTIONS = { 'index.html': '#roadmap', 'roadmap.html': '.live-roadmap', 'releases.html': 'section.rel-next' };
+const SECTIONS = { 'index.html': '#roadmap', 'roadmap.html': '.live-roadmap', 'releases.html': '.rel-upcoming' };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
 
 const server = http.createServer(async (req, res) => {
@@ -119,8 +119,8 @@ await test('new entry in main appears; failure keeps the baked page', async () =
   e.entries.unshift(n);
   let { ctx, page: p } = await open({ 'site.json': JSON.stringify(s), 'entries.json': JSON.stringify(e) });
   await p.goto(url('en', 'releases.html'));
-  await p.waitForSelector('section.rel-next[data-live]');
-  assert.ok((await p.innerText('section.rel-next')).includes('Live probe entry'));
+  await p.waitForSelector('.rel-upcoming[data-live]');
+  assert.ok((await p.innerText('.rel-upcoming')).includes('Live probe entry'));
   await p.goto(url('de', 'devlog.html'));
   await p.waitForSelector('[id="2099-01-01-studio-live-probe"]', { timeout: 10000 });
   assert.equal(await p.getAttribute('[id="2099-01-01-studio-live-probe"] img', 'src'),

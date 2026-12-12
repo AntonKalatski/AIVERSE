@@ -1,6 +1,6 @@
 // AIVERSE live lists: the pages are baked at publish time (first paint, search engines, offline
 // fallback). Here the browser reads docs/devlog/live/*.json from main and, when they changed since
-// the publish, re-renders "Next release", the roadmap and the devlog. Markup mirrors
+// the publish, re-renders the upcoming releases, the roadmap and the devlog. Markup mirrors
 // tools/site/render.py (roadmap_lines, roadmap_page, releases_page); tests/site_live_parity.py keeps
 // the two in step. Any failure leaves the baked page as it is. ?live=0 turns it off.
 (function () {
@@ -30,6 +30,7 @@
   }
   function fmtTarget(t) {
     if (!t) return T.noTarget;
+    if (t.indexOf('.') >= 0) return fmt(T.targetVer, { v: t });
     var p = t.split('-');
     return T.months[+p[1] - 1] + ' ' + p[0];
   }
@@ -134,27 +135,54 @@
       '<span>' + T.rmNow + '</span><span>' + T.nnNext + '</span></div>' + rows.join('') + '</div>';
   }
 
-  // ---- render.py releases_page, the "next release" section (inner HTML)
-  function nextRelease(d) {
-    var latest = d.latest;
-    if (!latest) return null;
+  // ---- render.py releases_page, the upcoming releases (inner HTML of .rel-upcoming)
+  function upcoming(d) {
+    var latest = d.latest, ups = d.upcoming || [];
     var names = {}, pages = {};
     d.systems.forEach(function (s) { names[s.id] = loc(s, 'name'); if (s.flagship) pages[s.id] = 1; });
-    var shipped = null;
-    if (d.shipped) { shipped = {}; d.shipped.forEach(function (id) { shipped[id] = 1; }); }
-    var fresh = d.entries.filter(function (e) { return shipped ? !shipped[e.id] : e.date > latest.date; });
     function tag(sid) {
       var label = esc(names[sid] || sid);
       return pages[sid] ? '<a class="rm-sys" href="system-' + esc(sid) + '.html">' + label + '</a>' : '<span class="rm-sys">' + label + '</span>';
     }
-    var items = fresh.slice(0, 12).map(function (e) {
-      return '<li><span class="rm-meta"><span>' + fmtDate(e.date) + '</span>' + tag(e.system) + '</span>' +
-        '<a href="devlog.html#' + esc(e.id) + '">' + esc(loc(e, 'title')) + '</a></li>';
-    }).join('');
-    var body = items ? '<ul class="rel-next-list">' + items + '</ul>' : '<p>' + T.relNextEmpty + '</p>';
-    var more = fresh.length > 12 ? '<a class="rel-more" href="devlog.html">' + fmt(T.relNextAll, { n: fresh.length }) + '</a>' : '';
-    return '<div class="rel-next-head"><h2>' + (d.next ? fmt(T.relNextTitleV, { v: esc(d.next) }) : T.relNextTitle) + '</h2>' +
-      '<p>' + fmt(T.relNextLead, { v: esc(latest.version), d: fmtDate(latest.date) }) + '</p></div>' + body + more;
+    function plan(v) {
+      var order = { 'done': 0, 'in-progress': 1, 'planned': 2 }, rows = [];
+      d.systems.forEach(function (s) {
+        (s.roadmap || []).forEach(function (it) { if (it.target === v) rows.push([s.id, it, rows.length]); });
+      });
+      rows.sort(function (a, b) { return (order[a[1].status] - order[b[1].status]) || (a[2] - b[2]); });
+      if (!rows.length) return '';
+      return '<ul class="rel-next-list rel-plan">' + rows.map(function (r) {
+        return '<li><span class="rm-meta"><span class="st st-' + r[1].status + '">' + status(r[1].status) + '</span>' +
+          tag(r[0]) + '</span><span class="rel-plan-title">' + esc(loc(r[1], 'title')) + '</span></li>';
+      }).join('') + '</ul>';
+    }
+    function summary(r) { var t = r ? loc(r, 'summary') : ''; return t ? '<p>' + esc(t) + '</p>' : ''; }
+    var html = '';
+    if (latest) {
+      var shipped = null;
+      if (d.shipped) { shipped = {}; d.shipped.forEach(function (id) { shipped[id] = 1; }); }
+      var fresh = d.entries.filter(function (e) { return shipped ? !shipped[e.id] : e.date > latest.date; });
+      var items = fresh.slice(0, 12).map(function (e) {
+        return '<li><span class="rm-meta"><span>' + fmtDate(e.date) + '</span>' + tag(e.system) + '</span>' +
+          '<a href="devlog.html#' + esc(e.id) + '">' + esc(loc(e, 'title')) + '</a></li>';
+      }).join('');
+      var body = items ? '<ul class="rel-next-list">' + items + '</ul>' : '<p>' + T.relNextEmpty + '</p>';
+      var more = fresh.length > 12 ? '<a class="rel-more" href="devlog.html">' + fmt(T.relNextAll, { n: fresh.length }) + '</a>' : '';
+      var nxt = d.next ? ups[0] : null, planned = d.next ? plan(d.next) : '';
+      html += '<section class="rel-next" id="next"><div class="rel-next-head"><h2>' +
+        (d.next ? fmt(T.relNextTitleV, { v: esc(d.next) }) : T.relNextTitle) + '</h2>' + summary(nxt) + '</div>' +
+        (planned ? '<h3 class="rel-sub">' + T.relPlanTitle + '</h3>' + planned : '') +
+        '<h3 class="rel-sub">' + T.relMainTitle + '</h3>' +
+        '<p class="rel-sub-lead">' + fmt(T.relNextLead, { v: esc(latest.version), d: fmtDate(latest.date) }) + '</p>' + body + more + '</section>';
+    }
+    ups.slice(d.next ? 1 : 0).forEach(function (r) {
+      var planned = plan(r.version), text = summary(r);
+      if (!planned && !text) return;
+      html += '<section class="rel-next rel-later" id="next-' + esc(r.version) + '"><div class="rel-next-head"><h2>' +
+        fmt(T.relLaterTitleV, { v: esc(r.version) }) + '</h2>' + text + '</div>' +
+        (planned || '<p>' + T.relLaterEmpty + '</p>') + '</section>';
+    });
+    return html || null;
   }
 
   // ---- devlog entries, localized like build.py + render.py localized_entries
@@ -198,7 +226,7 @@
 
   var rmSec = document.getElementById('roadmap');
   var rmPage = document.querySelector('.live-roadmap');
-  var next = document.querySelector('section.rel-next');
+  var next = document.querySelector('.rel-upcoming');
   if (!(rmSec && rmSec.classList.contains('ln-sec')) && !rmPage && !next) return;
   load('site.json').then(function (d) {
     if (!d) return;
@@ -207,7 +235,7 @@
       swap(rmPage, roadmapPage(d.systems.filter(function (s) { return s.roadmap && s.roadmap.length; })));
       if (window.aivRoadmapFilter) window.aivRoadmapFilter();
     }
-    if (next) swap(next, nextRelease(d));
+    if (next) swap(next, upcoming(d));
     document.dispatchEvent(new Event('aiv-live'));
   }).catch(function () { /* keep the baked lists */ });
 })();

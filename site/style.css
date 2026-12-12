@@ -439,6 +439,13 @@ a.chip-ink { color: var(--on-ink); }
 .rel-next-list li { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
 .rel-next-list a:not(.rm-sys) { color: var(--ink); font-weight: 500; }
 .rel-more { display: inline-block; margin-top: 16px; font-weight: 600; color: var(--link); }
+.rel-upcoming .rel-next + .rel-next { margin-top: -28px; }
+.rel-sub { font: 600 15px var(--display); margin: 20px 0 10px; }
+.rel-next-head + .rel-sub { margin-top: 8px; }
+.rel-sub-lead { margin: 0 0 14px; color: var(--text-2); font-size: 14px; }
+.rel-plan-title { color: var(--ink); font-weight: 500; }
+.rel-later { background: transparent; border-style: dashed; }
+.rel-later .rel-next-head p:last-child { margin-bottom: 16px; }
 .rel-list { display: flex; flex-direction: column; gap: 28px; padding-bottom: 48px; }
 .rel-card { display: grid; grid-template-columns: 200px 1fr; gap: 32px; border-top: 2px solid var(--ink); padding-top: 28px; }
 .rel-side { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
