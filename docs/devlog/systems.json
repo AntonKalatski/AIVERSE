@@ -5053,8 +5053,8 @@
           "target": "4.1.0",
           "title": "Агенты из других проектов находят правила и готовые фичи",
           "titleEn": "Agents from other projects find the rules and ready features",
-          "text": "Страница docs/agents/using-aiverse.md и шаблон AGENTS.md для проекта, проверка consumer_check.py; глоссарий намерений (тени под предметами, затенение углов, мокрый пол, золотой час, HDR в браузере...) в поиске скиллов, catalog.py intent и MCP skill_intent / skill_search / skill_read; сравнение теней, контактных теней и AO с таблицей WebGL2 в скилле PRISMA; гайд по стенам вблизи (#443, #479, #482, #483).",
-          "textEn": "docs/agents/using-aiverse.md and a project AGENTS.md template, consumer_check.py; an intent glossary (contact shadows, darken corners, wet floor, golden hour, HDR in browser...) in skill search, catalog.py intent and MCP skill_intent / skill_search / skill_read; sun shadows vs contact shadows vs AO with a WebGL2 table in the PRISMA skill; a close-up wall guide (#443, #479, #482, #483)."
+          "text": "Страница docs/agents/using-aiverse.md и шаблон правил для проекта, проверка consumer_check.py; глоссарий намерений (тени под предметами, затенение углов, мокрый пол, золотой час, HDR в браузере...) в поиске скиллов, catalog.py intent и MCP skill_intent / skill_search / skill_read; сравнение теней, контактных теней и AO с таблицей WebGL2 в скилле PRISMA; гайд по стенам вблизи (#443, #479, #482, #483).",
+          "textEn": "docs/agents/using-aiverse.md and a project rules template, consumer_check.py; an intent glossary (contact shadows, darken corners, wet floor, golden hour, HDR in browser...) in skill search, catalog.py intent and MCP skill_intent / skill_search / skill_read; sun shadows vs contact shadows vs AO with a WebGL2 table in the PRISMA skill; a close-up wall guide (#443, #479, #482, #483)."
         }
       ]
     },
