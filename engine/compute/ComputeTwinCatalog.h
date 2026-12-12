@@ -119,6 +119,10 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("animation.motion_path", "animation", "engine/animation/director/MotionPath.h", "", Exempt) \
     X("net.desync_report", "net", "engine/net/lockstep/Desync.h", "", Exempt) \
     X("playtest.observer", "playtest", "engine/playtest/Playtest.cpp", "", Exempt) \
+    X("i18n.text_direction", "i18n", "engine/i18n/TextDirection.h", "", Exempt) \
+    X("i18n.font_set", "i18n", "engine/i18n/FontSet.h", "", Exempt) \
+    X("i18n.project_tables", "i18n", "engine/i18n/ProjectLocalization.h", "", Exempt) \
+    X("ui.text_fit", "ui", "engine/ui/UiTextFit.cpp", "", Exempt) \
     X("sim.replay_keyframes", "sim", "engine/sim/ReplayKeyframes.h", "", Exempt) \
     X("render.texture_budget", "render", "engine/render/ModelTextureBudget.h", "", Exempt) \
     X("modeling.asset_pack", "modeling", "libraries/modeling/AssetPack.cpp", "", Exempt)

@@ -103,3 +103,10 @@ neither (Studio is HTML).
 `UiLayer::textOverflows()` lists text wider/taller than its box or cut by a clipping ancestor or the
 screen. With `AIVERSE_UI_TEXT_REPORT=<file>` and `AIVERSE_EXIT_AFTER_FRAMES=N` the client writes it
 as JSON in its last frames; the `i18n_fit_check` op runs that per language and device.
+
+## GPU twins
+
+Exempt (`GPU-TWIN: exempt`, rows in `engine/compute/ComputeTwinCatalog.h`): `TextDirection` (per-string
+shaping and bidi order of short UI lines), `FontSet` (tool-side glyph lookup and widths),
+`ProjectLocalization` (file and string handling) and `engine/ui/UiTextFit.cpp` (one walk of the
+element tree per request). All are control or I/O code on small inputs, not bulk computation.

@@ -37,7 +37,7 @@ enum class TableScope : uint8_t { Game, Engine };
 
 struct Table {
     std::filesystem::path file;
-    std::string language, baseLang, raw;       // raw: file text ("" when it does not exist yet)
+    std::string language, baseLang, fileText;  // fileText: the table file ("" when it does not exist yet)
     Catalog base, target;
     std::set<std::string> todo;
     TableScope scope = TableScope::Game;

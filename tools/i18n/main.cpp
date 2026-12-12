@@ -250,7 +250,7 @@ int status(const i18n::ProjectTables& p, i18n::TableScope scope) {
         const i18n::Table t = i18n::openTable(p, l, scope);
         const auto st = i18n::languageStatus(t.base, t.target, l, t.todo);
         std::printf("%-6s %4zu/%zu translated, %zu TODO, %zu missing%s\n", l.c_str(), st.translated, st.total, st.todo, st.missing,
-                    t.raw.empty() ? "  (no table yet)" : "");
+                    t.fileText.empty() ? "  (no table yet)" : "");
     }
     return 0;
 }
@@ -381,7 +381,7 @@ int main(int argc, char** argv) {
         if (cmd == "apply") {
             if (lang.empty() || in.empty()) return usage();
             const i18n::Table t = i18n::openTable(p, lang, scope);
-            const i18n::ApplyResult r = i18n::applyTranslations(t.raw, t.base, t.baseLang, t.language, parseFile(in));
+            const i18n::ApplyResult r = i18n::applyTranslations(t.fileText, t.base, t.baseLang, t.language, parseFile(in));
             if (!r.applied.empty()) {
                 fs::create_directories(t.file.parent_path());
                 std::ofstream out(t.file, std::ios::binary | std::ios::trunc);

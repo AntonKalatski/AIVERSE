@@ -94,7 +94,7 @@ Json localizationStatus(Workspace& ws, const Json& p) {
             o.set("translated", Json::number(int64_t(st.translated)));
             o.set("todo", Json::number(int64_t(st.todo)));
             o.set("missing", Json::number(int64_t(st.missing)));
-            o.set("hasTable", Json::fromBool(!tb.raw.empty()));
+            o.set("hasTable", Json::fromBool(!tb.fileText.empty()));
             const auto fr = i18n::checkFonts(t, tb);
             o.set("missingGlyphs", Json::number(int64_t(fr.missing.size())));
             if (!fr.suggestion.empty()) o.set("suggestedFont", Json::string(fr.suggestion));
@@ -198,7 +198,7 @@ void registerLocalizationOps(Workspace& ws) {
             const TableScope scope = scopeOf(p);
             const auto t = tables(ws, scope);
             const auto tb = i18n::openTable(t, p.getStr("lang"), scope);
-            const auto res = i18n::applyTranslations(tb.raw, tb.base, tb.baseLang, tb.language, p["translations"]);
+            const auto res = i18n::applyTranslations(tb.fileText, tb.base, tb.baseLang, tb.language, p["translations"]);
             if (!res.applied.empty()) writeText(tb.file, res.text);
             const auto after = i18n::openTable(t, tb.language, scope);
             const auto st = i18n::languageStatus(after.base, after.target, after.language, after.todo);

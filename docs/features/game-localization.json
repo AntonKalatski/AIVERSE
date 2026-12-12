@@ -45,6 +45,7 @@
     "engine/assets/lang/pt-BR.json",
     "engine/assets/lang/zh-CN.json",
     "engine/assets/ui/theme.rcss",
+    "engine/compute/ComputeTwinCatalog.h",
     "engine/i18n/FontSet.cpp",
     "engine/i18n/FontSet.h",
     "engine/i18n/GameLanguage.cpp",

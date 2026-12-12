@@ -108,10 +108,10 @@ Table openTable(const ProjectTables& p, const std::string& languageIn, TableScop
         t.baseLang = p.langs.source;
         t.base = p.base;
     }
-    if (readFile(t.file, t.raw)) {
-        try { t.target.merge(Json::parse(t.raw)); }
+    if (readFile(t.file, t.fileText)) {
+        try { t.target.merge(Json::parse(t.fileText)); }
         catch (const std::exception& e) { throw std::runtime_error(t.file.generic_string() + ": " + e.what()); }
-        t.todo = todoKeys(t.raw);
+        t.todo = todoKeys(t.fileText);
     }
     return t;
 }
