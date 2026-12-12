@@ -12,6 +12,7 @@
 #include "engine/render/PhysicalSky.h"
 #include "engine/render/PrismaData.h"
 #include <algorithm>
+#include <iterator>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -89,7 +90,7 @@ inline const std::vector<RecipeKey>& recipeKeys() {
         {"postfx", K::Object, "Post-processing", "PRISMA chain {hdr auto|off|on, effects [{type, ...}], physicalSky {...}, compositor}. Not applied in profile low."},
         {"prismaVolumes", K::Array, "Post-processing", "Local PRISMA volumes (per-area post overrides)."},
         {"volumetricLight", K::Object, "Post-processing", "Volumetric sun light {density 0..1, anisotropy -0.95..0.95, maxDistance 0..1000, steps 4..32, tint, ambient, ambientDensity 0..1, ambientStart >= 0, altitudeFade {start < end, scale 0..1}}. Needs profile full."},
-        {"walk", K::Object, "Walk mode", "First-person walk (--walk): start, yawDegrees, pitchDegrees, eyeHeight, walkSpeed, runSpeed, radius, height, stepHeight, sensitivity, graphicsTier 0..2, title, font, splash, timeOfDay, streamDuringStartup, tree, autopilot."},
+        {"walk", K::Object, "Walk mode", "First-person walk (--walk): start, yawDegrees, pitchDegrees, eyeHeight, walkSpeed, runSpeed, radius, height, stepHeight, sensitivity, graphicsTier 0..2, title, font, help (control bar text, \"\" = none), controlBar, hideBarWhenLocked, crosshair, bodyCam {strideLength, bob, runBob, sway, rollDegrees, joltDegrees, breathDegrees, tremorDegrees, lagSeconds, landDip, leanDegrees, enabled}, splash, timeOfDay, streamDuringStartup, tree, autopilot."},
         {"streaming", K::Object, "Streaming", "Cells of models or the geometry scene loaded near the camera."},
         {"virtualTextures", K::Object, "Streaming", "Streamed base colour textures (not in profile low)."},
         {"terra", K::Object, "World", "TerraWeave forest and Horizon HLOD around the scene (not in profile low)."},
@@ -231,7 +232,19 @@ inline std::vector<RecipeIssue> checkRecipe(const Json& recipe, const std::strin
             const double t = walk["graphicsTier"].toDouble(-1);
             if (!(t == 0 || t == 1 || t == 2)) error("walk.graphicsTier", "must be 0, 1 or 2");
         }
-        for (const char* k : {"title", "font"})
+        for (const char* k : {"controlBar", "hideBarWhenLocked", "crosshair"})
+            if (walk.has(k) && walk[k].type() != Json::Type::Bool) error(std::string("walk.") + k, "expected boolean");
+        const auto& body = walk.has("bodyCam") ? walk["bodyCam"] : walk["bodycam"];
+        if (!body.isNull() && !body.isObject()) error("walk.bodyCam", "expected object");
+        for (const auto& [k, v] : body.members()) {
+            static const char* known[] = {"enabled", "strideLength", "bob", "runBob", "sway", "rollDegrees", "joltDegrees",
+                                          "breathDegrees", "tremorDegrees", "lagSeconds", "landDip", "leanDegrees"};
+            if (std::find_if(std::begin(known), std::end(known), [&](const char* n) { return k == n; }) == std::end(known))
+                warn("walk.bodyCam." + k, "unknown key, ignored");
+            else if (k == "enabled" ? v.type() != Json::Type::Bool : !(finite(v) && v.toDouble() >= 0 && v.toDouble() <= 10))
+                error("walk.bodyCam." + k, k == "enabled" ? "expected boolean" : "must be a number 0..10");
+        }
+        for (const char* k : {"title", "font", "help"})
             if (walk.has(k) && !walk[k].isString()) error(std::string("walk.") + k, "expected string");
     }
     // pointLights (SceneAssets.h)

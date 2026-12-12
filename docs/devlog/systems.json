@@ -6181,6 +6181,16 @@
           "titleEn": "scene.json reference and offline recipe check",
           "text": "aiverse_scene_check сообщает все ошибки рецепта renderbench за один проход теми же диапазонами, что и движок (PRISMA, physicalSky и interiorVolumes проверяют их собственные парсеры), подсказывает опечатки в ключах; справочник ключей генерируется из той же таблицы, renderbench печатает тот же список при загрузке.",
           "textEn": "aiverse_scene_check reports every renderbench recipe problem in one pass with the engine's own ranges (PRISMA, physicalSky and interiorVolumes use their own parsers) and suggests the intended key for typos; the key reference is generated from the same table, and renderbench prints the same list at load."
+        },
+        {
+          "id": "walk-bodycam-bar",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Walk: body-cam и настраиваемая панель",
+          "titleEn": "Walk: body cam and configurable control bar",
+          "text": "walk.bodyCam даёт движение носимой камеры (шаг, покачивание, крен, приземление, дыхание), panel/help/crosshair настраиваются из рецепта, ?still и снимки остаются неподвижными.",
+          "textEn": "walk.bodyCam adds worn-camera motion (footfalls, sway, roll, landing, breathing), the control bar, help text and crosshair are recipe keys, and ?still and stills stay steady."
         }
       ]
     },

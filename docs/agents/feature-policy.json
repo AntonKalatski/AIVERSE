@@ -2625,6 +2625,14 @@
         "id": "prisma-bright-sun-defaults"
       },
       "api_paths": []
+    },
+    "walk-bodycam-bar": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "walk-bodycam-bar"
+      },
+      "api_paths": []
     }
   },
   "claims": []

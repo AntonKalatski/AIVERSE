@@ -34,6 +34,7 @@ relinks; no need to delete `index.html`. Only the link step runs, not the C++ co
 | `profile=baseline\|hdr\|full\|low` | Render profile. Without it the recipe's `webProfile` is used, else `hdr`. |
 | `start=x,y,z[,yaw[,pitch]]` | Spawn position in metres (feet on the ground), yaw and pitch in degrees. Replaces `walk.start`, `walk.yawDegrees`, `walk.pitchDegrees`. |
 | `tier=0\|1\|2` | First graphics tier (Low, Medium, High), also on touch devices. |
+| `still` | No `walk.bodyCam` motion (steady review). Stills (`capture`) are always steady. |
 | `capture[=path]` | Take one still and stop (see below). |
 | `capture-frames=N` | Walking frames before the still (default 120). |
 | `freeze-time=seconds` | Hold the scene clock (animated lights, water) for comparable stills. |
@@ -54,6 +55,11 @@ Added for walk demos:
 | `webProfile` | Default render profile on the web. `volumetricLight` and the screen-space pass need `full`. |
 | `walk.graphicsTier` | Default graphics tier 0..2 on every platform. Touch devices stay on Low unless `?tier=` is given. |
 | `walk.title` | Subtitle on the loading screen (default "Engine museum"). |
+| `walk.help` | Text under the control bar (replaces the museum key help; `""` = none). |
+| `walk.controlBar` | `false` hides the control bar (number keys still switch tier / time of day). A capture without the bar is a cleaner regression still. |
+| `walk.hideBarWhenLocked` | Show only the crosshair while mouse-look is captured. |
+| `walk.crosshair` | `false` removes the centre dot. |
+| `walk.bodyCam` | Worn-camera motion: look lag, footfall dip, stride sway and roll, landing spring, lean into strafes, breathing and hand tremor. Keys (all optional): `strideLength` 0.74 m, `bob` 0.032 m, `runBob` 1.7, `sway` 0.022 m, `rollDegrees` 1.6, `joltDegrees` 0.9, `breathDegrees` 0.35, `tremorDegrees` 0.22, `lagSeconds` 0.075, `landDip` 0.09 m, `leanDegrees` 2.2, `enabled`. Presentation only; off with `?still`, `--capture`, the autopilot or `AIVERSE_BODYCAM=0`. |
 | `autoExposureEnabled` | `true` turns on PRISMA auto exposure for this scene (the switch is otherwise the `AIVERSE_PRISMA_AUTO_EXPOSURE=1` environment variable, which a web page cannot set). The environment variable still wins. |
 
 ## Settings that do not apply

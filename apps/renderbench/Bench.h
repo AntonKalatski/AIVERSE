@@ -89,6 +89,7 @@ struct Options {
     // with --capture-frames N saves one frame after N walking frames once dynamic GI has converged (at most
     // 4N frames), then exits: a fixed-view still for before/after comparisons without walking there.
     std::string start; int tier=-1, captureFrames=120;
+    bool still=false;   // --still / ?still: no walk.bodyCam motion (steady review, like --capture)
     // --walk loading screen (BenchSplash.h): --splash full|loading|off (default: full for the walk, loading with
     // --capture or the autopilot, off elsewhere); --splash-frames DIR saves the frames of the screen and its fade.
     std::string splash, splashFrames;
@@ -106,7 +107,7 @@ struct Options {
     static Options parse(int argc,const char* const* argv) {
         Options o;
         for(int i=1;i<argc;++i) {
-            std::string k=argv[i];if(k=="--benchmark-tour"){o.benchmarkTour=true;continue;}if(k=="--walk"){o.walk=true;continue;}if(k=="--macro-review"){o.macroReview=true;continue;}if(k=="--nereid-capture-only"){o.nereidCaptureOnly=true;continue;}if(k=="--nereid-no-range-culling"){o.nereidRangeCulling=false;continue;}if(k=="--nereid-no-range-batching"){o.nereidRangeBatching=false;continue;}if(k=="--nereid-no-native-capture-transfer"){o.nereidCaptureTransferDisabled=true;continue;}if(k=="--nereid-no-capture-demand-culling"){o.nereidCaptureDemandDisabled=true;continue;}
+            std::string k=argv[i];if(k=="--benchmark-tour"){o.benchmarkTour=true;continue;}if(k=="--walk"){o.walk=true;continue;}if(k=="--still"){o.still=true;continue;}if(k=="--macro-review"){o.macroReview=true;continue;}if(k=="--nereid-capture-only"){o.nereidCaptureOnly=true;continue;}if(k=="--nereid-no-range-culling"){o.nereidRangeCulling=false;continue;}if(k=="--nereid-no-range-batching"){o.nereidRangeBatching=false;continue;}if(k=="--nereid-no-native-capture-transfer"){o.nereidCaptureTransferDisabled=true;continue;}if(k=="--nereid-no-capture-demand-culling"){o.nereidCaptureDemandDisabled=true;continue;}
             if(i+1>=argc)throw std::runtime_error("missing option value: "+k);
             std::string v=argv[++i];
             if(k=="--read-light-cache")o.readLightCache=v;else if(k=="--write-light-cache")o.writeLightCache=v;else if(k=="--scene")o.scene=v;else if(k=="--output")o.output=v;else if(k=="--profile")o.profile=v;
@@ -504,6 +505,12 @@ struct Bench {
 #else
         std::string font="engine/fonts/ui.ttf";
 #endif
+        // walk.help replaces the museum key help ("" = none); walk.controlBar false hides the bar (keys still
+        // work); walk.hideBarWhenLocked shows only the crosshair while mouse-look is captured; walk.crosshair.
+        if(config["walk"].has("help"))walkBar.help=config["walk"].getStr("help");
+        walkBar.shown=config["walk"].getBool("controlBar",true);
+        walkBar.hideWhenLocked=config["walk"].getBool("hideBarWhenLocked",false);
+        walkBar.crosshair=config["walk"].getBool("crosshair",true);
         if(const auto f=config["walk"].getStr("font");!f.empty())font=f;
         if(!walkBar.init(d,font))std::fprintf(stderr,"walk: control bar unavailable (%s); keys 1-4 still work\n",d.lastError().c_str());
         if(timeOfDay.takeChange())applyTimeOfDay(timeOfDay.now);
@@ -1183,6 +1190,8 @@ struct Bench {
             }
             walk.initialize(walkSettings,collision,cameras.front().fovY);
             walk.autopilot=std::getenv("AIVERSE_WALK_AUTOPILOT")!=nullptr&&!walk.waypoints.empty();
+            walk.stillCamera=options.still||!options.capture.empty();
+            if(walk.body.enabled)std::fprintf(stderr,"[walk] bodyCam %s\n",walk.stillCamera?"off (still / capture)":"on");
             walkEye=walk.flyEye;
             streamDuringStartup=config["walk"].getBool("streamDuringStartup",false) && !std::getenv("AIVERSE_METAL_SOURCE_CAPTURE");
             report.set("walkCollisionTriangles",Json::number(int64_t(walk.collisionTriangles)));

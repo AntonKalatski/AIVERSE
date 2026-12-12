@@ -17,7 +17,7 @@ void museumMemorySample();
 #include <vector>
 namespace {
 // Web entry arguments: the fixed walk defaults, then the page URL (platform/web/shell.html turns
-// ?k=v into --k v). Accepted: profile, start, tier, capture, capture-frames, freeze-time. Without
+// ?k=v into --k v). Accepted: profile, start, tier, still, capture, capture-frames, freeze-time. Without
 // ?profile= the recipe's "webProfile" (baseline|hdr|full|low) is used, else hdr. Other keys warn.
 std::vector<std::string> webArgs(int argc,char** argv){
     std::string profile="hdr";
@@ -29,11 +29,12 @@ std::vector<std::string> webArgs(int argc,char** argv){
         const std::string k=argv[i];
         const bool hasValue=i+1<argc&&std::string(argv[i+1]).rfind("--",0)!=0;
         if(k=="--capture"){url.push_back(k);url.push_back(hasValue?argv[++i]:"/tmp/capture.ppm");continue;}
+        if(k=="--still"){url.push_back(k);if(hasValue)++i;continue;}   // ?still or ?still=1
         if(valued.count(k)&&hasValue){
             if(k=="--profile")profile=argv[++i];else{url.push_back(k);url.push_back(argv[++i]);}
             continue;
         }
-        std::fprintf(stderr,"[renderbench] URL parameter %s ignored (accepted: profile, start, tier, capture, capture-frames, freeze-time)\n",k.c_str());
+        std::fprintf(stderr,"[renderbench] URL parameter %s ignored (accepted: profile, start, tier, still, capture, capture-frames, freeze-time)\n",k.c_str());
         if(hasValue)++i;
     }
     std::vector<std::string> a={"Museum","--scene","/content/scene.json","--walk","--profile",profile,"--output","/tmp/museum.json"};
