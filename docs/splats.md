@@ -14,7 +14,7 @@ float in both numeric modes, and GPU twins are checked against the CPU reference
 |---|---|---|
 | G0 | Roadmap item, plan, manifest, this document | done |
 | G1 | `SplatCloud`, importers for `.ply`, `.splat`, `.spz` | done (CPU, tests) |
-| G2 | Projection (EWA) + depth keys, CPU reference and GPU twin; sort via `GpuRadixSort` | planned |
+| G2 | Projection (EWA) + depth keys, CPU reference and GPU twin; sort via `GpuRadixSort` | done (Vulkan, GLES parity; Metal not run) |
 | G3 | Splat render pass in `Renderer3D::drawCustom`, WebGL2 CPU-sort path | planned |
 | G4 | `.aspl` chunked/quantised format, culling, LOD, streaming | planned |
 | G5 | `SplatScene` component, persistence, Studio placement and inspector, MCP, skill | planned |
@@ -70,11 +70,33 @@ refused with a readable error until G7. Options: `convertToEngineAxes`, `maxShDe
 | Id | CPU reference | GPU twin | Check |
 |---|---|---|---|
 | import / decode | `SplatImport.cpp`, `SplatSpz.cpp` | — | outside the twin rule (file I/O) |
-| `splat.project` (G2) | `SplatProject.h` | `GpuSplatProject.h` | Tolerance |
-| `splat.sort` (G2) | stable sort of (key, index) | `engine/spatial/GpuRadixSort.h` | BitExact on equal keys |
+| `render.splat_project` (G2) | `SplatProject.h` | `GpuSplatProject.h` | Tolerance |
+| sort (G2) | `std::stable_sort` of (key, index) in `projectAndSortSplatsCpu` | `engine/spatial/GpuRadixSort.h` (`spatial.radix_sort`) | BitExact on equal keys |
 | `splat.cull` (G4) | `SplatCull.h` | `GpuSplatCull.h` | Conservative |
 | `splat.lod_build` (G4) | `SplatLodBuild.h` | `GpuSplatLodBuild.h` | Tolerance (PSNR) |
 | `splat.proxy` (G6) | `SplatProxy.h` | `GpuSplatProxy.h` | Tolerance |
+
+## Projection and sorting (G2)
+
+`SplatProject.h` (CPU reference) and `GpuSplatProject.h` (GPU twin, one shader body for Metal and
+portable GLSL) compute per splat, for one view: the view-space position, the 3D covariance from
+scale and rotation, the EWA 2D conic with the reference 0.3 px^2 dilation (and the mip-splatting
+opacity compensation when the cloud is flagged antialiased), a 3-sigma screen radius, the SH colour
+for the object-space view direction, and a 16-bit back-to-front depth key over the depth range of the
+cloud bounds. Culled splats (behind the near distance, off screen, alpha below 1/255, degenerate)
+get key `0xffff` and radius 0, so a stable 16-bit radix sort puts them last and the renderer can draw
+all instances without compaction.
+
+| Buffer | Layout |
+|---|---|
+| records | `SplatGpuRecord` 64 B: position + opacity, scale, quaternion, DC |
+| sh | rest SH floats, `info.z` per splat |
+| projected | `SplatProjected` 32 B: centre (px, origin lower-left), conic a/b/c, view depth, radius, RGBA8 |
+| keys | `SplatSortKey` (key, index), ping-pong for `GpuRadixSort` |
+
+Tolerance (enforced by `splat_gpu_*`): visibility and keys may differ for at most 0.1% of splats
+(keys by one step), colour bytes by one for at most 1%, radius by one pixel, centre and depth within a
+relative 1e-4 / 1e-5, conic within 1e-3. On lavapipe and llvmpipe the results are identical to the CPU.
 
 ## Tests
 
@@ -84,6 +106,12 @@ and compares within the quantisation of each format; checks truncated/hostile fi
 splat removal, SH truncation, and that axis conversion maps covariance to `M Σ M` and SH colour
 seen along `d` to colour seen along `M d`.
 
+`splat_project` checks the CPU reference against closed-form cases (isotropic splat radius and
+conic, pinhole centre, back-to-front order, culling, anisotropy). `splat_gpu_vulkan`,
+`splat_gpu_gles` and `splat_gpu_metal` run the GPU twin against it on 1, 257 and 70 001 splats from two
+views (inside and outside the cloud, rotated and scaled entity).
+
 ```sh
-ninja -C "$BUILD_ROOT" aiverse_splat_import_tests && "$BUILD_ROOT/aiverse_splat_import_tests"
+ninja -C "$BUILD_ROOT" aiverse_splat_import_tests aiverse_splat_project_tests aiverse_splat_gpu_vulkan
+"$BUILD_ROOT/aiverse_splat_import_tests" && "$BUILD_ROOT/aiverse_splat_project_tests" && "$BUILD_ROOT/aiverse_splat_gpu_vulkan"
 ```

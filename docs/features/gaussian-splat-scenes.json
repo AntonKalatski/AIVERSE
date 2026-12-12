@@ -5,11 +5,19 @@
   "changed_paths": [
     "CMakeLists.txt",
     "docs/splats.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/render/splat/GpuSplatProject.h",
     "engine/render/splat/SplatCloud.h",
     "engine/render/splat/SplatImport.cpp",
     "engine/render/splat/SplatImport.h",
+    "engine/render/splat/SplatProject.h",
     "engine/render/splat/SplatSpz.cpp",
-    "tests/render/splat_import.cpp"
+    "tests/render/splat_gpu_fixture.h",
+    "tests/render/splat_gpu_gles.cpp",
+    "tests/render/splat_gpu_metal.mm",
+    "tests/render/splat_gpu_vulkan.cpp",
+    "tests/render/splat_import.cpp",
+    "tests/render/splat_project.cpp"
   ],
   "traits": {
     "editable": true,
@@ -20,7 +28,7 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "G1 of G0-G8 done: SplatCloud data model and .ply/.splat/.spz importers (engine/render/splat). Projection, sorting, rendering, LOD, Studio pending (docs/splats.md).",
+      "note": "G1-G2 of G0-G8 done: importers; projection CPU reference + GPU twin and 16-bit stable radix depth sort. Rendering, LOD, Studio pending (docs/splats.md).",
       "evidence": []
     },
     "architecture": {
@@ -70,7 +78,7 @@
     },
     "platforms": {
       "status": "not_run",
-      "note": "Pending implementation and verification.",
+      "note": "GPU twin: Vulkan (lavapipe) and GLES 3.1 (llvmpipe) verified in the cloud; Metal compiled/run NOT RUN; WebGL2 uses the CPU path (G3).",
       "evidence": []
     },
     "dependencies": {
@@ -90,9 +98,12 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "splat_import (CTest, label SPLAT) covers all decoders, hostile/truncated files and axis conversion; GPU parity tests come with G2.",
+      "note": "splat_import, splat_project (CPU), splat_gpu_vulkan and splat_gpu_gles parity PASS on lavapipe/llvmpipe; splat_gpu_metal not run yet.",
       "evidence": [
-        "docs/evidence/gaussian-splat-scenes-g1-import.json"
+        "docs/evidence/gaussian-splat-scenes-g2-import.json",
+        "docs/evidence/gaussian-splat-scenes-g2-project.json",
+        "docs/evidence/gaussian-splat-scenes-g2-gpu-vulkan.json",
+        "docs/evidence/gaussian-splat-scenes-g2-gpu-gles.json"
       ]
     },
     "handoff": {
@@ -118,6 +129,9 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/gaussian-splat-scenes-g1-import.json"
+    "docs/evidence/gaussian-splat-scenes-g2-import.json",
+    "docs/evidence/gaussian-splat-scenes-g2-project.json",
+    "docs/evidence/gaussian-splat-scenes-g2-gpu-vulkan.json",
+    "docs/evidence/gaussian-splat-scenes-g2-gpu-gles.json"
   ]
 }
