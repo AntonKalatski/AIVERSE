@@ -2,6 +2,7 @@
 // the project's multiplayer mode, replay verification and desync diagnosis. Files stay inside the project.
 #include <algorithm>
 #include <filesystem>
+#include "ReplayProject.h"
 #include "Workspace.h"
 #include "engine/data/JsonCompose.h"
 #include "engine/game/GameCore.h"
@@ -12,10 +13,9 @@
 
 namespace aiverse::editor {
 
-namespace {
 namespace fs = std::filesystem;
-using namespace aiverse::net::lockstep;
 
+// Shared with the time-travel ops (ReplayProject.h).
 fs::path inProject(const Workspace& ws, const std::string& relative) {
     if (ws.project.dir.empty()) throw std::runtime_error("open a project first");
     const fs::path given(relative);   // rooted ("/x", "\\x") or drive-qualified ("C:x") paths are not project-relative on any OS
@@ -41,6 +41,9 @@ std::unique_ptr<Simulation> replaySim(const Workspace& ws, const Replay& rep) {
     sim->setup(readComposedJson(rules.string(), fileReader()), Json::parseFile(map.string()));
     return sim;
 }
+
+namespace {
+using namespace aiverse::net::lockstep;
 
 Json projectState(const Workspace& ws) {
     const auto mp = checkProjectMultiplayer(ws.project.manifest);

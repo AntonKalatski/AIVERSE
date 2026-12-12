@@ -1,0 +1,12 @@
+[ OK ] time_travel_seeks_any_tick_and_shows_component_values
+[ OK ] time_travel_finds_the_first_divergent_tick_and_component
+[ OK ] time_travel_restore_check_reproduces_the_straight_run
+
+589 checks, 0 failed
+[ OK ] net_desync_is_detected
+[ OK ] desync_sections_keep_the_checksum_and_name_the_diverged_entity
+
+24 checks, 0 failed
+[ OK ] replay_v2_records_numeric_mode_and_build
+
+18 checks, 0 failed

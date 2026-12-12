@@ -73,6 +73,7 @@ import WorldExplorerPanel from './generated/WorldExplorerPanel';
 import SimulationProfilerPanel from './generated/SimulationProfilerPanel';
 import ComputeProfilerPanel from './generated/ComputeProfilerPanel';
 import LocalizationPanel from './generated/LocalizationPanel';
+import TimeTravelPanel from './generated/TimeTravelPanel';
 import TerraweaveGeneratorPanel from './generated/TerraweaveGeneratorPanel';
 import BuildingGeneratorPanel from './generated/BuildingGeneratorPanel';
 import CavernsPanel from './generated/CavernsPanel';
@@ -300,6 +301,7 @@ function renderBuiltinPanel(panel: StudioPanel, ctx: StudioPanelContext): ReactN
       case 'simulation_profiler': return <SimulationProfilerPanel snapshot={snapshot}/>;
       case 'compute_profiler': return <ComputeProfilerPanel snapshot={snapshot}/>;
       case 'localization': return <LocalizationPanel snapshot={snapshot}/>;
+      case 'time_travel': return <TimeTravelPanel snapshot={snapshot}/>;
       case 'world_persistence': return <WorldPersistencePanel projectPath={snapshot?.project.path ?? ''}/>;
       case 'project_data': return <ProjectDataPanel snapshot={snapshot}/>;
       case 'plugin_manager': return <PluginManagerPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;

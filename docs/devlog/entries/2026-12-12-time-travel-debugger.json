@@ -1,0 +1,48 @@
+{
+  "id": "2026-12-12-time-travel-debugger",
+  "date": "2026-12-12",
+  "system": "network",
+  "title": "Отладчик с перемоткой времени в Studio",
+  "summary": "Реплей открывается на любом тике: можно перематывать назад и вперёд, смотреть состояние симуляции с компонентами и значениями, а для двух прогонов одного матча отладчик сам находит первый расходящийся тик, сущность, компонент и значение.",
+  "body": [
+    "Новое окно Studio «Time Travel» (группа Runtime) открывает любой реплей проекта: реплей lockstep-сервера, запись клиента, реплей рассинхрона или запись aiverse_headless. На таймлайне видны входы игроков, записанные контрольные точки и первый расходящийся тик; перемотка идёт от ближайшего ключевого кадра, а на контрольной точке видно, совпадает ли чексумма этой машины с записанной. Вкладка состояния показывает секции чексуммы, по сущности, со значениями, сгруппированными по компонентам (Unit, Owner, Transform, Combat, Production и другие, плюс нативные ECS-компоненты).",
+    "Для двух реплеев одного матча отладчик проверяет чексуммы с заданным шагом, сужает поиск до точного тика и показывает, что разошлось: например, потерянный ввод на тике 489 дал расхождение на тике 490 в game.players и в Production юнита #8. Для двух машин есть трасса чексумм по каждому тику: вторая машина находит точный тик, а не только интервал контрольных точек. Проверка восстановления сравнивает прямой прогон с прогоном после отката снапшота или сохранения и называет состояние, которое не восстановилось. Метки компонентов и захват значений не меняют чексуммы. Всё доступно через MCP-операции timetravel_* и skill aiverse-time-travel."
+  ],
+  "status": "done",
+  "verified": "Linux x64 на слитом с main дереве: aiverse_tests 279 743 проверки без ошибок; три новых теста aiverse_net_tests (перемотка с совпадением чексумм на каждом тике, первый расходящийся тик с компонентом, трасса и проверка восстановления); MCP-тест timetravel_mcp и прежний lockstep_mcp; TypeScript и тесты раскладки веб-Studio. Кадры окна сняты в веб-оболочке Studio на реальных ответах aiversemcp.",
+  "limits": "Нативная Studio на Mac и устройства не проверялись. Значения подписаны компонентом и позицией, а не именем поля. Операции переигрывают реплей синхронно: длинный реплей с малым шагом на это время занимает редактор.",
+  "branch": "claude/project-thread-3u0hvv",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-time-travel-debugger/state.jpg",
+      "caption": "Тик 1200 реплея: секции по юнитам и значения по компонентам",
+      "captionEn": "Tick 1200 of a replay: per-unit sections and values by component"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-time-travel-debugger/divergence.jpg",
+      "caption": "Реплей без одного ввода: первый расходящийся тик 490 и что разошлось",
+      "captionEn": "A replay with one input lost: first divergent tick 490 and what differs"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-time-travel-debugger/restore-check.jpg",
+      "caption": "Проверка восстановления: 24 отката снапшота воспроизводят прямой прогон",
+      "captionEn": "Restore check: 24 snapshot restores reproduce the straight run"
+    }
+  ],
+  "links": [
+    {
+      "title": "Time-travel debugger",
+      "href": "docs/time-travel.md"
+    }
+  ],
+  "author": "network",
+  "titleEn": "Time-travel debugger in Studio",
+  "summaryEn": "A replay opens at any tick: rewind and step, read the simulation state with components and values, and for two runs of one match the debugger finds the first divergent tick, entity, component and value by itself.",
+  "bodyEn": [
+    "The new Studio window \"Time Travel\" (Runtime group) opens any replay of the project: a lockstep server replay, a client recording, a desync replay or an aiverse_headless recording. The timeline shows player inputs, recorded checkpoints and the first divergent tick; seeking starts from the nearest keyframe, and at a checkpoint it shows whether this machine's checksum matches the recorded one. The state tab lists the checksum sections, per entity, with values grouped by component (Unit, Owner, Transform, Combat, Production and others, plus native ECS components).",
+    "For two replays of one match the debugger compares checksums with a given stride, narrows down to the exact tick and shows what differs: for example, an input lost at tick 489 diverged at tick 490 in game.players and in unit #8's Production. For two machines there is a per-tick checksum trace: the second machine finds the exact tick, not only the checkpoint interval. The restore check compares the straight run with the run after a snapshot restore or a save round trip and names the state that was not restored. Component labels and value capture do not change checksums. Everything is available through the timetravel_* MCP operations and the aiverse-time-travel skill."
+  ],
+  "verifiedEn": "Linux x64 on the tree merged with main: aiverse_tests 279,743 checks with no failures; three new aiverse_net_tests cases (seeking with matching checksums at every tick, first divergent tick with the component, trace and restore check); the timetravel_mcp MCP test and the existing lockstep_mcp; Studio web TypeScript and layout tests. Window captures were taken in the Studio web shell on real aiversemcp replies.",
+  "limitsEn": "Native Studio on Mac and devices were not checked. Values are labelled by component and position, not by field name. The operations re-run the replay synchronously: a long replay with a small stride keeps the editor busy meanwhile."
+}

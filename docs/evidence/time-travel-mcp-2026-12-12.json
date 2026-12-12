@@ -1,0 +1,11 @@
+{
+  "sha": "a5b9034951f7422738b70e24935b04b96f10349e",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; python3 tests/timetravel_mcp.py \"$BUILD_ROOT\"/aiversemcp . \"$BUILD_ROOT\"/aiverse_headless; python3 tests/lockstep_mcp.py \"$BUILD_ROOT\"/aiversemcp . \"$BUILD_ROOT\"/aiverse_headless; python3 tools/mcp/audit_registry.py \"$BUILD_ROOT\"/aiversemcp --engine . --feature-manifest docs/features/lockstep-module.json | grep -E \"timetravel|lockstep|tools/list\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/time-travel-mcp-2026-12-12.log.txt",
+  "sha256": "cc01c85282244f439368b01a79cb9ded54d8dbc0ba07cec666918f9a3f2edaf8"
+}

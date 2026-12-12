@@ -19,6 +19,7 @@
 #include "engine/net/lockstep/Lockstep.h"
 #include "engine/net/lockstep/Desync.h"
 #include "engine/net/lockstep/MatchRecord.h"
+#include "engine/net/lockstep/TimeTravel.h"
 #include "engine/sim/ReplayKeyframes.h"
 #include "engine/game/Components.h"
 #include "engine/net/MatchTicket.h"
@@ -997,6 +998,147 @@ TEST(desync_sections_keep_the_checksum_and_name_the_diverged_entity) {
     CHECK(net::lockstep::diffDesync(ra, back).sections.size() == 1);
     rb.tick += 1;
     CHECK(!net::lockstep::diffDesync(ra, rb).comparable);
+}
+
+// ---------------- time-travel debugger (docs/time-travel.md) ----------------
+// A bot match on skirmish recorded as a replay (commands + checkpoints every 20 ticks) and its straight-run checksums.
+static Replay recordBotReplay(uint32_t ticks, std::vector<uint64_t>& straight) {
+    auto sim = makeSim(kSkirmish, "maps/valley.json", 9);
+    std::vector<game::ComputerPlayer> bots;
+    for (auto& p : sim->players()) bots.emplace_back(p.slot, 9);
+    Replay rep;
+    rep.module = "game"; rep.rulesPath = kSkirmish + "/rules.json"; rep.mapPath = kSkirmish + "/maps/valley.json";
+    rep.dataHash = hashFileContents({rep.rulesPath, rep.mapPath}); rep.seed = 9;
+    rep.tickRate = sim->config().tickRate; rep.inputDelay = sim->config().inputDelayTicks;
+    straight = {sim->checksum()};
+    while (sim->tick() < ticks) {
+        for (auto& bot : bots) bot.update(*sim);
+        sim->step();
+        straight.push_back(sim->checksum());
+        if (sim->tick() % rep.checksumInterval == 0) rep.checksums.push_back({sim->tick(), straight.back()});
+    }
+    rep.endTick = sim->tick(); rep.finalChecksum = straight.back();
+    rep.commands = sim->executedCommands();
+    return rep;
+}
+
+static std::unique_ptr<Simulation> timeTravelSim(const Replay& r) {
+    SimConfig cfg; cfg.seed = r.seed; cfg.tickRate = r.tickRate; cfg.inputDelayTicks = r.inputDelay;
+    auto sim = std::make_unique<Simulation>(cfg, std::make_unique<game::GameCore>());
+    sim->setup(Json::parseFile(r.rulesPath), Json::parseFile(r.mapPath));
+    return sim;
+}
+
+TEST(time_travel_seeks_any_tick_and_shows_component_values) {
+    std::vector<uint64_t> straight;
+    const Replay rep = recordBotReplay(400, straight);
+    CHECK(!rep.commands.empty());
+    net::lockstep::ReplaySession s; std::string err;
+    CHECK(s.open(rep, timeTravelSim, &err, 50));
+    CHECK(s.tick() == 0 && s.checksum() == straight[0]);
+    // forward, back past several keyframes, forward again: every tick reproduces the straight run
+    for (uint32_t t : {250u, 37u, 399u, 120u, 121u, 0u, 400u, 260u}) {
+        CHECK(s.seek(t));
+        CHECK(s.tick() == t && s.checksum() == straight[t]);
+    }
+    CHECK(s.seek(100000) && s.tick() == 400);   // clamped to the end
+    CHECK(s.step(-15) && s.tick() == 385 && s.checksum() == straight[385]);
+    CHECK(s.seek(240));
+    CHECK(s.recordedChecksum() && *s.recordedChecksum() == straight[240]);
+    CHECK(s.seek(241) && !s.recordedChecksum());
+    CHECK(s.keyframes() > 2);
+    const auto cmds = s.commandsIn(0, 400);
+    CHECK(cmds.size() == rep.commands.size());
+
+    // State with values: a value-capturing pass changes no checksum and labels unit components.
+    const uint64_t before = s.checksum();
+    const auto state = s.capture(2, true);
+    CHECK(s.checksum() == before && state.checksum == before && state.sections.captureValues);
+    std::set<std::string> components;
+    size_t unitSections = 0;
+    for (auto& e : state.sections.entries) {
+        if (e.name != "game.unit") continue;
+        ++unitSections;
+        CHECK(!e.values.empty());
+        for (auto& v : e.values) if (v.label < state.sections.labels.size()) components.insert(state.sections.labels[v.label]);
+    }
+    CHECK(unitSections > 0 && components.count("Unit") && components.count("Transform") && components.count("Owner"));
+    // Section hashes do not depend on value capture.
+    const auto plain = s.capture(2, false);
+    CHECK(plain.sections.entries.size() == state.sections.entries.size());
+    bool sameHashes = plain.sections.entries.size() == state.sections.entries.size();
+    for (size_t i = 0; sameHashes && i < plain.sections.entries.size(); ++i) sameHashes = plain.sections.entries[i].hash == state.sections.entries[i].hash;
+    CHECK(sameHashes);
+
+    // Reports with values survive a round trip; a v1 report (before values) still reads.
+    net::lockstep::DesyncReport back;
+    CHECK(back.decode(state.encode(), &err) && back.sections.captureValues && back.sections.labels == state.sections.labels);
+    CHECK(back.sections.entries.size() == state.sections.entries.size() &&
+          back.sections.entries.back().values.size() == state.sections.entries.back().values.size());
+    std::string v1 = plain.encode();
+    v1.resize(v1.size() - 4 - 4 - plain.sections.entries.size());   // v2 adds the mark levels and one u32 (no values)
+    v1[4] = 1; v1[5] = v1[6] = v1[7] = 0;
+    CHECK(back.decode(v1, &err) && !back.sections.captureValues && back.sections.entries.size() == plain.sections.entries.size());
+}
+
+TEST(time_travel_finds_the_first_divergent_tick_and_component) {
+    std::vector<uint64_t> straight;
+    const Replay rep = recordBotReplay(400, straight);
+    // B: the same match with one player command missing (a lost input).
+    Replay other = rep;
+    size_t drop = 0;
+    while (drop < other.commands.size() && (other.commands[drop].tick < 100 || other.commands[drop].units.empty())) ++drop;
+    CHECK(drop < other.commands.size());
+    if (drop >= other.commands.size()) return;
+    const uint32_t lostTick = other.commands[drop].tick;
+    other.commands.erase(other.commands.begin() + ptrdiff_t(drop));
+
+    net::lockstep::ReplaySession a, b; std::string err;
+    CHECK(a.open(rep, timeTravelSim, &err, 50) && b.open(other, timeTravelSim, &err, 50));
+    const auto d = net::lockstep::findFirstDivergence(a, b);
+    CHECK(d.comparable && d.diverged);
+    CHECK(d.tick >= lostTick && d.tick <= lostTick + 2);
+    CHECK(d.lastEqualTick + 1 == d.tick && d.checksumA != d.checksumB);
+    CHECK(a.tick() == d.tick && b.tick() == d.tick);
+    CHECK(d.hasDiff && !d.diff.sections.empty());
+    bool named = false;
+    for (auto& x : d.diff.sections) if (x.hasValue && !x.label.empty()) named = true;
+    if (!named) std::printf("%s", net::lockstep::formatDesyncDiff(d.diff).c_str());
+    CHECK(named);   // a differing unit section names the component and value
+    CHECK(net::lockstep::formatDesyncDiff(d.diff).find(" value ") != std::string::npos);
+    // A stride finds the same tick (narrowed back through keyframes).
+    const auto coarse = net::lockstep::findFirstDivergence(a, b, 0, net::lockstep::kToEnd, 64);
+    CHECK(coarse.diverged && coarse.tick == d.tick && coarse.lastEqualTick == d.lastEqualTick && coarse.comparedTicks < d.comparedTicks);
+    // Identical replays never diverge.
+    net::lockstep::ReplaySession c;
+    CHECK(c.open(rep, timeTravelSim, &err));
+    const auto same = net::lockstep::findFirstDivergence(a, c, 0, net::lockstep::kToEnd, 25);
+    CHECK(same.comparable && !same.diverged && same.tick == 400);
+    // Another match is not comparable.
+    Replay seed = rep; seed.seed = 10;
+    net::lockstep::ReplaySession e;
+    CHECK(e.open(seed, timeTravelSim, &err));
+    CHECK(!net::lockstep::findFirstDivergence(a, e).comparable);
+
+    // Across machines: A's per-tick trace against B's run gives the same exact tick.
+    auto trace = net::lockstep::traceReplay(a);
+    CHECK(trace.startTick == 0 && trace.checksums.size() == 401 && trace.checksums[123] == straight[123]);
+    net::lockstep::ChecksumTrace back;
+    CHECK(back.decode(trace.encode(), &err) && back.checksums == trace.checksums && back.seed == trace.seed);
+    const auto t = net::lockstep::compareTrace(b, back);
+    CHECK(t.comparable && t.diverged && t.tick == d.tick && b.tick() == d.tick && !t.hasDiff);
+    CHECK(!net::lockstep::compareTrace(c, back).diverged);
+}
+
+TEST(time_travel_restore_check_reproduces_the_straight_run) {
+    std::vector<uint64_t> straight;
+    const Replay rep = recordBotReplay(300, straight);
+    const auto snap = net::lockstep::checkRestore(rep, timeTravelSim, net::lockstep::RestoreKind::Snapshot, 50, 10);
+    if (!snap.ok) std::printf("snapshot restore: %s %s", snap.problem.c_str(), net::lockstep::formatDesyncDiff(snap.divergence.diff).c_str());
+    CHECK(snap.ok && snap.restores == 6 && snap.divergence.comparedTicks == 60);
+    const auto save = net::lockstep::checkRestore(rep, timeTravelSim, net::lockstep::RestoreKind::Save, 100, 10);
+    if (!save.ok) std::printf("save restore at %u: %s %s", save.restoredAt, save.problem.c_str(), net::lockstep::formatDesyncDiff(save.divergence.diff).c_str());
+    CHECK(save.ok && save.restores == 3);
 }
 
 // ---------------- lockstep numeric mode (lockstep-module L1) ----------------

@@ -1,0 +1,11 @@
+{
+  "sha": "fefce9ee9e8c8098aa466ba8177973b94d550645",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; \"$BUILD_ROOT\"/aiverse_net_tests time_travel; \"$BUILD_ROOT\"/aiverse_net_tests desync; \"$BUILD_ROOT\"/aiverse_net_tests replay"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/time-travel-net-2026-12-12.log.txt",
+  "sha256": "cea785babe8788b4036481ade580f25d3a8e6ba6cbb85e1f5b1cad65ac566c41"
+}

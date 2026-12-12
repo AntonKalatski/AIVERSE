@@ -270,7 +270,8 @@ public:
     // Desync diagnosis (engine/net/lockstep): the same pass as checksum(), split into named sections (header parts,
     // module systems / pools, persistent ECS entries; detail 2 adds one section per entity where the module marks
     // them). Comparing two machines' lists names the parts of the state that diverged.
-    HashSections checksumSections(int detail = 1);
+    // captureValues: also every hashed primitive per section, with component labels (time-travel debugger).
+    HashSections checksumSections(int detail = 1, bool captureValues = false);
 
     // Rollback support. loadState() also drops executed commands recorded after the snapshot.
     void saveState(SimSnapshot& out);

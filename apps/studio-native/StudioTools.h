@@ -25,6 +25,8 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         {"simulation_profiler", {"time_series_preview", "scenario_timeline_preview"}},
         {"compute_profiler", {"studio_compute_profile"}},
         {"localization", {"i18n_status", "i18n_languages_add", "i18n_pending", "i18n_apply", "i18n_fonts", "i18n_fit_estimate", "i18n_fit_check"}},
+        {"time_travel", {"timetravel_open", "timetravel_status", "timetravel_seek", "timetravel_state", "timetravel_commands", "timetravel_find_divergence",
+                         "timetravel_trace_write", "timetravel_trace_compare", "timetravel_restore_check", "timetravel_close"}},
         {"feature_readiness", {"feature_readiness_get", "feature_readiness_query", "feature_readiness_status_get", "feature_readiness_refresh"}},
         {"terrain", {"terraweave_clipmap_get", "terraweave_clipmap_set", "map_info", "planet_info", "terrain_sculpt", "terraweave_sparse_paint", "terrain_level", "terrain_height", "terrain_heights", "terrain_paint",
                      "terraweave_meadow_get", "terraweave_meadow_set", "terrain_paint_material", "terrain_material", "terrain_layer_tiling", "terrain_detail", "heightmap_import", "heightmap_export"}},
@@ -112,6 +114,7 @@ inline bool studioToolReadOnly(const std::string& op) {
     if(op=="building_module_simulate")return true; // headless sandbox, writes nothing
     if(op=="lockstep_replay_verify"||op=="lockstep_desync_diff")return true; // lockstep: re-simulation / comparison, no project change
     if(op=="mods_resolve"||op=="mods_preview_file")return true; // player mods: resolution preview, writes nothing
+    if(op.rfind("timetravel_",0)==0)return true; // time-travel debugger: replay re-simulation, traces/reports only, no map or project change
     if (op == "feature_readiness_query" || op == "feature_readiness_refresh") return true; // engine report only, no project mutation
     if (op == "texture_graph_preview" || op == "texture_graph_image_asset" || op == "texture_graph_catalog" || op == "texture_graph_templates" || op == "texture_graph_cache") return true;
     if (op == "strata_capabilities" || op == "graph_diagnostics" || op == "graph_dependencies" || op == "graph_property_schema" || op == "graph_asset_dependencies" || op == "graph_runtime_capabilities" || op == "graph_runtime_probe" || op == "graph_live_snapshot" || op == "graph_live_watch" || op == "graph_live_profile" || op == "graph_gpu_profile" || op == "graph_debug_session") return true;

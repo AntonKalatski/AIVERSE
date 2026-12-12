@@ -2755,6 +2755,16 @@
           "titleEn": "Voice chat in multiplayer",
           "text": "Командный, общий и позиционный голос: голос ближнего игрока звучит от его персонажа в 3D. Кодек Opus, шумоподавление, определение речи, push-to-talk и мут через InputFlow, блокировки на сервере. Голос идёт отдельными датаграммами и не задерживает ввод симуляции. Работает на macOS, Windows, Linux, Android, iOS и в вебе; у шумоподавления есть GPU-двойник.",
           "textEn": "Team, all and proximity voice: a nearby player's voice comes from their character in 3D. Opus codec, noise suppression, voice activity detection, push-to-talk and mute through InputFlow, server-enforced blocking. Voice travels as separate datagrams and never delays simulation input. Works on macOS, Windows, Linux, Android, iOS and the web; noise suppression has a GPU twin."
+        },
+        {
+          "id": "time-travel-debugger",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Отладчик с перемоткой времени в Studio",
+          "titleEn": "Time-travel debugger in Studio",
+          "text": "Реплей открывается на любом тике: перемотка назад и вперёд, состояние симуляции на тике с компонентами и значениями, входы игроков. Для двух прогонов одного матча (или двух машин по трассе чексумм) показывается первый расходящийся тик, сущность, компонент и значение. Проверка, что откат снапшота и сохранение воспроизводят прогон. Окно Studio, MCP-операции и skill.",
+          "textEn": "A replay opens at any tick: rewind and step, the simulation state there with components and values, player inputs. For two runs of one match (or two machines via a checksum trace) it shows the first divergent tick, entity, component and value. A check that snapshot restores and saves reproduce the run. Studio window, MCP operations and a skill."
         }
       ],
       "name": "Сеть и сервер",

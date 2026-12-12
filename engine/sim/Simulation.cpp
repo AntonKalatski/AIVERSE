@@ -647,9 +647,10 @@ uint64_t Simulation::checksum() {
     return h.value();
 }
 
-HashSections Simulation::checksumSections(int detail) {
+HashSections Simulation::checksumSections(int detail, bool captureValues) {
     HashSections out;
     out.detail = detail;
+    out.captureValues = captureValues;
     Hasher h(out);
     hashHeader(h, true);
     h.section("module");

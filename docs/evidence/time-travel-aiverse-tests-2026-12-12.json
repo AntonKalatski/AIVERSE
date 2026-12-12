@@ -1,0 +1,11 @@
+{
+  "sha": "4e875afbc7b7b6feff98074a3508c295854a7ec0",
+  "argv": [
+    "bash",
+    "-c",
+    "\"$BUILD_ROOT\"/aiverse_tests | tail -1"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/time-travel-aiverse-tests-2026-12-12.log.txt",
+  "sha256": "97112475b81f9d797d37ed44c4e7011b4abefda28441c39a52de7b1264630858"
+}

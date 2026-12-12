@@ -1,0 +1,38 @@
+.time-travel { min-width:0; overflow-wrap:anywhere; }
+.time-travel-open { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:var(--au-space-2); align-items:end; }
+.time-travel-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--au-space-2); }
+.time-travel-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); gap:var(--au-space-2); }
+.time-travel-summary div { display:flex; flex-direction:column; align-items:flex-start; gap:2px; font-variant-numeric:tabular-nums; }
+.time-travel-mono { font-family:ui-monospace, monospace; font-variant-numeric:tabular-nums; }
+.time-travel-timeline { display:block; width:100%; height:38px; cursor:pointer; background:var(--au-canvas); border:1px solid var(--au-line); border-radius:var(--au-radius-sm); }
+.time-travel-track { fill:var(--au-line); }
+.time-travel-played { fill:var(--au-accent); opacity:.45; }
+.time-travel-checkpoint { stroke:var(--au-text-muted); stroke-width:1; vector-effect:non-scaling-stroke; }
+.time-travel-input { fill:var(--au-success); }
+.time-travel-divergence line { stroke:var(--au-danger); stroke-width:2; stroke-dasharray:3 2; vector-effect:non-scaling-stroke; }
+.time-travel-divergence polygon { fill:var(--au-danger); }
+.time-travel-cursor { stroke:var(--au-accent); stroke-width:2; vector-effect:non-scaling-stroke; }
+.time-travel-scrub { width:100%; accent-color:var(--au-accent); }
+.time-travel-legend { display:flex; flex-wrap:wrap; align-items:center; gap:var(--au-space-1); }
+.time-travel-key { display:inline-block; width:10px; height:10px; margin-left:var(--au-space-2); border-radius:2px; }
+.time-travel-key--input { background:var(--au-success); border-radius:50%; width:6px; height:6px; }
+.time-travel-key--checkpoint { background:var(--au-text-muted); width:2px; }
+.time-travel-key--divergence { background:var(--au-danger); width:2px; }
+.time-travel .au-input.time-travel-goto { width:6em; flex:0 0 auto; }
+.time-travel .au-input.time-travel-filter { flex:1 1 180px; min-width:0; }
+.time-travel .au-select.time-travel-select { width:auto; min-width:8em; flex:0 0 auto; }
+.time-travel-sections { max-height:420px; overflow:auto; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.time-travel-section { border-bottom:1px solid var(--au-line); }
+.time-travel-section-head { all:unset; box-sizing:border-box; display:flex; flex-wrap:wrap; gap:var(--au-space-3); width:100%; padding:var(--au-space-1) var(--au-space-2); cursor:pointer; font-variant-numeric:tabular-nums; }
+.time-travel-section-head:hover { background:var(--au-hover); }
+.time-travel-section-head:focus-visible { outline:2px solid var(--au-accent); outline-offset:-2px; }
+.time-travel-section-name { font-weight:600; margin-right:auto; }
+.time-travel-values { padding:var(--au-space-1) var(--au-space-2) var(--au-space-2) var(--au-space-4); display:flex; flex-direction:column; gap:2px; }
+.time-travel-component { display:flex; flex-wrap:wrap; gap:var(--au-space-2); }
+.time-travel-component-name { color:var(--au-accent); min-width:8em; }
+.time-travel-scroll { max-width:100%; max-height:360px; overflow:auto; }
+.time-travel-table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.time-travel-table th, .time-travel-table td { text-align:left; padding:2px var(--au-space-2); border-bottom:1px solid var(--au-line); }
+.time-travel-first td { background:var(--au-active); }
+.time-travel-link { all:unset; cursor:pointer; color:var(--au-accent); text-decoration:underline; }
+.time-travel-link:focus-visible { outline:2px solid var(--au-accent); }
