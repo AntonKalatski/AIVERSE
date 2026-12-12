@@ -1,0 +1,93 @@
+# SYNAPSE: on-device neural inference
+
+SYNAPSE runs trained neural networks (ONNX) inside the engine on every platform: on the CPU as the reference and on
+the GPU through the RHI compute path (Vulkan, OpenGL ES 3.1, Metal from one kernel body; WebGPU when the web backend
+lands). It is shared engine code: any project uses it for any purpose, there is no per-genre path.
+
+Target release: 4.2.0. Roadmap item: `ecs/neural-inference`. Feature manifest: `docs/features/neural-inference.json`.
+
+## What it is for
+
+- **Bot policies trained on matches.** A policy network maps an observation vector to action scores. Matches and
+  replays are recorded into a dataset, a policy is trained outside the engine (PyTorch, `tools/neural/`), exported to
+  ONNX and run by the ECS system `NeuralPolicySystem` for every entity that carries a `NeuralPolicy` component. All
+  entities of one model run as one batch.
+- **Neural locomotion.** A small network predicts the next pose / phase from the character state and the control
+  input (learned motion matching, phase-functioned controllers). MotionWeave consumes the output as a pose source.
+- **Upscaling and denoising.** Image networks (convolutions, resize, pixel shuffle) on frames or baked textures.
+- **Other consumers in 4.2.0.** Mocap from ordinary video (pose estimation networks: convolutions, resize, heatmap
+  argmax; RTMW3D and BlazePose behind the `PoseEstimator` interface in `engine/animation/capture/`: depthwise
+  convolutions, PRelu, HardSwish, Split, SimCC heads with MatMul + Softmax) and speech synthesis (1D convolutions, transposed convolutions, recurrent layers, attention). Their needs
+  shape the operator set below; they call the same `NeuralSession` API.
+
+Training does not happen in the engine. The engine records data, loads a trained model and runs it.
+
+## Owner, location and rules
+
+- Code: `engine/neural/` (namespace `aiverse::neural`), CMake target `aiverse_neural` (`AIVERSE::neural`). Engine code
+  does not include `libraries/`; the tabular `BehaviorLearning` library stays as it is and can feed the dataset
+  recorder through its own adapter.
+- No third-party runtime: the ONNX reader is a small protobuf wire-format decoder; external-data models are refused.
+- Determinism follows the project's numeric mode (`docs/numeric-mode.md`):
+  - **float mode** (default): float32 inference; the GPU twin is checked against the CPU reference by a stated
+    tolerance. A float network output that feeds simulation is fine here because nothing needs bit identity.
+  - **deterministic mode** (lockstep, input replays, checksums): a policy that feeds simulation state runs the
+    **integer path**: int8 weights, int32 accumulation in a fixed order, fixed-point requantization
+    (multiplier + shift). CPU and GPU produce the same bits on every machine. Float models are quantized at import
+    time with a calibration set; the quantized model is a stable asset.
+  - Presentation-only networks (upscale, denoise, locomotion pose output that is not simulation state) stay float in
+    every mode and are checked by tolerance.
+- Every operator kernel has a GPU twin from one kernel body, registered in `engine/compute/ComputeTwinCatalog.h` and
+  exercised by `tests/render/compute_gpu_neural_fixture.h` in `aiverse_compute_gpu_{vulkan,gles,metal}`.
+- Runtime selection uses the shared `ComputeContext` / `ComputePolicy`: Auto picks CPU or GPU per model from measured
+  cost; float models switch path only between runs (Tolerance twins), integer models may switch at any run (BitExact).
+
+## API sketch
+
+```cpp
+#include "engine/neural/NeuralModel.h"
+#include "engine/neural/NeuralSession.h"
+
+neural::NeuralModel model;
+std::string error;
+if (!neural::loadOnnx(bytes, model, error)) { /* report error */ }
+neural::SessionOptions opt;            // backend Auto/Cpu/Gpu, gfx::Device*, ComputeContext, batch size
+neural::NeuralSession session(model, opt);
+session.input("obs").write(observations);   // shape-checked
+session.run();                               // or submit() + ready() + fetch() for one-frame latency on the GPU
+auto actions = session.output("actions");    // TensorView
+```
+
+The session plans shapes and memory once (no allocation per run), keeps intermediate tensors on the GPU between
+operators and reads back only the outputs.
+
+## Operator set
+
+| Group (catalog id) | Operators | CPU reference | GPU twin | Check |
+|---|---|---|---|---|
+| `neural.gemm` | Gemm, MatMul (batched) | `engine/neural/NeuralOps.h` | `engine/neural/GpuNeural.h` | Tolerance |
+| `neural.conv` | Conv 1D/2D (groups, dilation, pads, strides), ConvTranspose 1D/2D | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
+| `neural.pointwise` | Add, Sub, Mul, Div, Pow, Max, Min (broadcast), Relu, LeakyRelu, PRelu, Sigmoid, HardSwish, Tanh, Gelu, Silu, Elu, HardSigmoid, Clip, Sqrt, Exp, Neg, Abs | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
+| `neural.reduce` | Softmax, LogSoftmax, LayerNormalization, BatchNormalization, MaxPool, AveragePool, GlobalAveragePool, ReduceMean/Sum/Max, ArgMax | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
+| `neural.layout` | Reshape, Flatten, Squeeze, Unsqueeze, Transpose, Concat, Split, Slice, Gather, Resize (nearest / linear), DepthToSpace, Pad | `NeuralOps.h` | `GpuNeural.h` | Tolerance (exact for pure data movement) |
+| `neural.recurrent` | LSTM, GRU (one thread per hidden unit per step; steps are sequential) | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
+| `neural.int_gemm` | quantized Gemm/MatMul/Conv (int8 x int8 -> int32, requantize) | `engine/neural/NeuralQuant.h` | `engine/neural/GpuNeuralQuant.h` | BitExact |
+
+Shape-only operators (Shape, Constant, ConstantOfShape, Identity, Cast of constants) are folded at load time.
+
+## Stages
+
+| Stage | Content | Exit |
+|---|---|---|
+| N0 | This plan, roadmap item, manifest, site | roadmap shows the item in "4.2.0" |
+| N1 | Tensor and graph IR, ONNX reader, CPU reference of the float operator set, `NeuralSession` on CPU | `neural_tests` CTest: every operator against hand-computed values, ONNX fixtures (MLP, CNN, 1D conv) round-trip |
+| N2 | GPU twins of the float operators, GPU execution in `NeuralSession` (tensors stay on GPU), catalog entries | `compute_gpu_vulkan` (lavapipe) + GLES; Metal via Mac thread; stated tolerances |
+| N3 | Integer path: quantizer with calibration, int8 kernels CPU + bit-exact GPU twin, numeric-mode selection | bit-exact fixture; deterministic-mode test |
+| N4 | ECS: `NeuralPolicy` component, `NeuralPolicySystem` (batched), observation/action specs, dataset recorder from matches/replays, `tools/neural/` train + export scripts | headless match with a trained policy; persistence of the component |
+| N5 | Consumers: neural locomotion pose source for MotionWeave, image upscaler / denoiser pass, API notes for mocap and speech threads | example scenes, captures |
+| N6 | MCP (`neural_model_info`, `neural_run`, `neural_benchmark`, `neural_dataset_*`), Studio panel "Neural models" (inspect graph, run on sample input, CPU vs GPU profile), skill `aiverse-neural` | MCP audit, Studio capture |
+| N7 | Platforms and publishing: Android/Mac runs via the coordinator, web (CPU path on WebGL2, GPU on WebGPU when available), devlog entry, roadmap done | real device evidence |
+
+## Status
+
+N0 in progress.

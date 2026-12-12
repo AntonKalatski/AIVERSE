@@ -3179,6 +3179,15 @@
           "titleEn": "GPU twin profiler and automatic CPU/GPU selection",
           "text": "Окно Studio показывает, где каждый вычислительный алгоритм выполнился, на CPU или через GPU-двойник, и сколько это стоило по времени, а также сравнивает оба пути на одних данных. В режиме Auto движок сам переключает алгоритм между CPU и GPU по текущей нагрузке устройства.",
           "textEn": "A Studio window shows where each compute algorithm ran, on the CPU or through its GPU twin, and what it cost in time, and compares both paths on the same data. In Auto mode the engine moves an algorithm between CPU and GPU by the device's current load."
+        },
+        {
+          "id": "neural-inference",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Нейросети на устройстве: рантайм SYNAPSE",
+          "titleEn": "On-device neural networks: the SYNAPSE runtime",
+          "text": "Движок сам запускает обученные модели ONNX на CPU и на GPU (Vulkan, OpenGL ES, Metal) без сторонних библиотек: ботов, обученных на записях матчей, нейро-локомоцию персонажей, апскейл и шумоподавление кадров, распознавание поз на видео и синтез речи. В детерминированном режиме политики считаются в целых числах и дают один результат бит в бит на всех машинах; у каждого оператора есть GPU-двойник.",
+          "textEn": "The engine runs trained ONNX models on the CPU and the GPU (Vulkan, OpenGL ES, Metal) with no third-party libraries: bots trained on recorded matches, neural character locomotion, frame upscaling and denoising, pose detection in video and speech synthesis. In deterministic mode policies run in integers and give bit-identical results on every machine; every operator has a GPU twin."
         }
       ]
     },
