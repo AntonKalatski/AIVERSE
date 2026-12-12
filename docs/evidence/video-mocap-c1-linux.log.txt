@@ -1,0 +1,6 @@
+video_mocap_core: rms 0.0236 -> 0.0138 m, jitter 0.0455 -> 0.0090, rejected 16 filled 264 missing 42
+video_mocap_core: OK
+layer edges by debt id: {}
+layers: OK
+numeric mode debt: ok (419 files, 3582 uses of the fixed-point representation left)
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
