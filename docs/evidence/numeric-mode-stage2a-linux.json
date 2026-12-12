@@ -1,0 +1,11 @@
+{
+  "sha": "8a4bbced756a99996e184973c560bcbbdd84f0aa",
+  "argv": [
+    "sh",
+    "-c",
+    "for m in 0 1; do g++ -std=c++20 -O2 -Wall -Wextra -Werror -DAIVERSE_NUMERIC_FLOAT=$m -I. tests/numeric_mode_test.cpp engine/core/Fixed.cpp engine/core/FixedMath.cpp -o build/.temp/numeric_mode_$m && ./build/.temp/numeric_mode_$m || exit 1; done; python3 tools/numeric/check_numeric_mode.py ."
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/numeric-mode-stage2a-linux.log.txt",
+  "sha256": "cc1114c2a824b51b0ceacaa6ccb4c389322553ab9980a91f9f4fa9bcfd177c93"
+}

@@ -2,6 +2,7 @@
 // aiverse_numeric_mode_test (deterministic, AIVERSE_NUMERIC_FLOAT=0) and aiverse_numeric_mode_float_test
 // (AIVERSE_NUMERIC_FLOAT=1). The same source checks that code written against Real / Vec2 / Vec3 compiles and
 // behaves in both modes: bit-exact goldens in the deterministic mode, tolerance against double in the float mode.
+#include "engine/core/Archive.h"
 #include "engine/core/FixedMath.h"
 #include "tests/AlwaysCheck.h"
 #include <cmath>
@@ -100,6 +101,38 @@ int main() {
     moveTowards(fp, FxVec3{Fixed::fromInt(1), Fixed::fromRatio(1, 3), {}}, Fixed::fromRatio(1, 7));
     AIVERSE_TEST_CHECK(fp.x.bits() == 0x22b1ull);
     (void)h;
+    // Archive: Real round-trips in the build's mode; a deterministic stream (Q47.16 raw) reads into FloatReal exactly;
+    // Fixed is always raw, so its bytes are the same in both modes.
+    {
+        std::string bytes;
+        Archive w(&bytes);
+        Vec3 out{Real::fromRatio(5, 4), -Real::fromInt(3), Real::fromRatio(1, 3)};
+        Fixed fx = Fixed::fromRatio(7, 2);
+        io(w, out); io(w, fx);
+        AIVERSE_TEST_CHECK(bytes.size() == 32);
+        Archive r(bytes);
+        Vec3 in{}; Fixed fin{};
+        io(r, in); io(r, fin);
+        AIVERSE_TEST_CHECK(r.ok() && in == out && fin == fx);
+        std::string det;
+        Archive dw(&det);
+        FxVec3 fv{Fixed::fromRatio(3, 8), Fixed::fromInt(-2), {}};
+        io(dw, fv);
+        Archive dr(det);
+        dr.numericMode = NumericMode::Deterministic;
+        FloatVec3 conv{};
+        io(dr, conv);
+        AIVERSE_TEST_CHECK(dr.ok() && conv.x.toDouble() == 0.375 && conv.y.toDouble() == -2.0 && conv.z == FloatReal{});
+        std::string fl;
+        Archive fw(&fl);
+        FloatReal third = FloatReal::fromRatio(1, 3);
+        io(fw, third);
+        Archive fr(fl);
+        fr.numericMode = NumericMode::Float;
+        FloatReal back{};
+        io(fr, back);
+        AIVERSE_TEST_CHECK(back.bits() == third.bits());
+    }
     std::printf("numeric mode %s: ok\n", numericModeName(kNumericMode));
     return 0;
 }

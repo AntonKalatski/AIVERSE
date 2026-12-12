@@ -47,7 +47,8 @@ public:
     void i64(int64_t v) { u64(static_cast<uint64_t>(v)); }
     void i32(int32_t v) { u32(static_cast<uint32_t>(v)); }
     void fx(Fixed f) { i64(f.raw); }
-    void v3(const Vec3& v) { fx(v.x); fx(v.y); fx(v.z); }
+    void fx(FloatReal f) { u64(f.bits()); }  // float numeric mode: IEEE bits, same-build checksums only
+    template <class S> void v3(const BasicVec3<S>& v) { fx(v.x); fx(v.y); fx(v.z); }
     void str(std::string_view s) { u32(uint32_t(s.size())); bytes(s.data(), s.size()); }
     uint64_t value() const { return h_; }
 

@@ -6,14 +6,20 @@
     "CMakeLists.txt",
     "docs/agents/feature-policy.json",
     "docs/numeric-mode.md",
+    "engine/core/Archive.h",
     "engine/core/Fixed.cpp",
     "engine/core/Fixed.h",
     "engine/core/FixedMath.cpp",
     "engine/core/FixedMath.h",
+    "engine/core/Hash.h",
     "engine/core/NumericMode.h",
+    "engine/sim/PersistentEcs.h",
+    "engine/sim/Simulation.cpp",
     "skills/workflow/aiverse-release-build/SKILL.md",
     "tests/numeric_mode_test.cpp",
+    "tests/tests.cpp",
     "tools/numeric/check_numeric_mode.py",
+    "tools/numeric/migrate_to_real.py",
     "tools/numeric/numeric_mode_debt.json"
   ],
   "traits": {
@@ -69,9 +75,12 @@
       "evidence": []
     },
     "persistence": {
-      "status": "not_run",
-      "note": "Planned stage 3: saves and replays record the mode and refuse or convert the other one.",
-      "evidence": []
+      "status": "pass",
+      "note": "Save version 15 records the numeric mode (float builds), deterministic builds keep <= 14 and refuse float saves; nested ECS archives inherit the mode; FloatReal codec converts deterministic streams exactly. Test save_numeric_mode_header + Archive round trips in numeric_mode(_float).",
+      "evidence": [
+        "docs/evidence/numeric-mode-stage2b-unit-tests.json",
+        "docs/evidence/numeric-mode-stage2a-linux.json"
+      ]
     },
     "graphs": {
       "status": "not_applicable",
@@ -109,7 +118,8 @@
       "evidence": [
         "docs/evidence/numeric-mode-stage1-linux.json",
         "docs/evidence/numeric-mode-stage1-unit-tests.json",
-        "docs/evidence/numeric-mode-stage1-linux-merged.json"
+        "docs/evidence/numeric-mode-stage1-linux-merged.json",
+        "docs/evidence/numeric-mode-stage2b-unit-tests.json"
       ]
     },
     "handoff": {
@@ -143,6 +153,8 @@
   "test_reports": [
     "docs/evidence/numeric-mode-stage1-linux.json",
     "docs/evidence/numeric-mode-stage1-unit-tests.json",
-    "docs/evidence/numeric-mode-stage1-linux-merged.json"
+    "docs/evidence/numeric-mode-stage1-linux-merged.json",
+    "docs/evidence/numeric-mode-stage2a-linux.json",
+    "docs/evidence/numeric-mode-stage2b-unit-tests.json"
   ]
 }

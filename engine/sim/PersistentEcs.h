@@ -311,7 +311,7 @@ public:
             a.block(chunk.data(),len);
             if(!a.ok())return fail("truncated payload: "+e.id);
             if(!a.writing()){
-                Archive sub(chunk);sub.formatVersion=version;
+                Archive sub(chunk);sub.formatVersion=version;sub.numericMode=a.numericMode;  // mode of the enclosing save
                 e.read(sub,staged,migration);
                 if(!sub.ok() || sub.remaining()!=0)return fail("invalid payload: "+e.id);
                 if(loaded)loaded->chunks.push_back({e.id,e.kind,version,std::move(chunk)});

@@ -4,7 +4,7 @@
 Code written against the simulation scalar Real compiles in both numeric modes (deterministic: Real = Fixed,
 float: Real = FloatReal). Code that reaches into the Q47.16 representation does not: Fixed::raw, Fixed::fromRaw,
 Fixed::kFracBits and Fixed::kOne exist only on Fixed. This check counts those uses per file outside the owner of the
-representation (engine/core/Fixed*.h/.cpp, engine/core/FixedMath*, and the fixed-point shader helpers
+representation (engine/core/Fixed*.h/.cpp, FixedMath*, the Archive/Hasher codecs, and the fixed-point shader helpers
 engine/spatial/GpuFixedPoint.h, which are the deterministic mode by definition).
 
 Known debt is recorded per file in tools/numeric/numeric_mode_debt.json. A file not listed, or a count above its
@@ -26,7 +26,7 @@ ROOT = args[0] if args else os.path.dirname(os.path.dirname(os.path.dirname(os.p
 DEBT_PATH = os.path.join(ROOT, "tools", "numeric", "numeric_mode_debt.json")
 SCAN = ("engine", "libraries", "games", "apps", "editor", "plugins", "sdk", "tools", "platform", "demos", "examples")
 CODE = (".h", ".hpp", ".cpp", ".mm", ".inc", ".inl")
-OWNERS = re.compile(r"^engine/core/Fixed[^/]*$|^engine/spatial/GpuFixedPoint\.h$")
+OWNERS = re.compile(r"^engine/core/(Fixed[^/]*|Archive\.h|Hash\.h)$|^engine/spatial/GpuFixedPoint\.h$")
 SKIP_DIRS = {"third_party", "node_modules", ".git", "build", "dist"}
 PATTERN = re.compile(r"\.raw\b|->raw\b|\bfromRaw\b|\bkFracBits\b|\bkOne\b")
 COMMENT = re.compile(r"//[^\n]*|/\*.*?\*/", re.S)

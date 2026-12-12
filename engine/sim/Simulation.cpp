@@ -418,7 +418,8 @@ constexpr uint32_t kSaveMagic = 0x56535452;   // "RTSV"
 // Version 7: skill objects (Area goal / arrived / deaths, Pulled pool); 4..6 remain readable.
 // Version 8: effect budgets, transfers (Transfer pool), status groups, loadout slots.
 // Version 9: the unit module's frozen match outcome (a load after the match end restored no result: bots stopped).
-constexpr uint32_t kSaveVersion = 14; // v11: seat controllers; v12: edited terrain; v13: projectile origin and optional terrain; v14: async unit path requests.
+constexpr uint32_t kSaveVersion = 15; // v11: seat controllers; v12: edited terrain; v13: projectile origin and optional terrain; v14: async unit path requests;
+                                      // v15: numeric mode byte after the tick rate, written by float-mode builds only (deterministic builds keep <= 14).
 void hashControllers(Hasher& h, const std::vector<PlayerInfo>& players) {
     for (const auto& p : players) if (p.controller != defaultController(p.slot)) {
         h.u32(0x53454154); h.u32(p.slot); h.u32(uint32_t(p.controller));
@@ -444,10 +445,13 @@ std::string Simulation::serialize() {
     });
     uint32_t magic = kSaveMagic, version = nondefaultSeats ? 11u : (persistentEcs_.empty() ? 9 : 10), rate = tickRate_;
     version = std::max(version,module_->minimumSaveVersion(*this));
+    if (!kDeterministicSimulation) version = std::max(version, 15u);  // float saves record their numeric mode
     if(version>kSaveVersion)return {};
     a.formatVersion=version;
     uint64_t seed = cfg_.seed, st = rng_.state(), inc = rng_.increment();
-    a(magic, version, seed, rate, tick_, st, inc, players_, pending_, executed_, seqByPlayer_);
+    a(magic, version, seed, rate);
+    if (version >= 15) { uint8_t mode = uint8_t(kNumericMode); a(mode); }
+    a(tick_, st, inc, players_, pending_, executed_, seqByPlayer_);
     World::EntityState es = world_.entityState();
     a(es.gens, es.alive, es.free, es.pendingDestroy);
     if (!module_->serializeState(*this, a)) return {};
@@ -467,6 +471,15 @@ bool Simulation::deserialize(const std::string& bytes, std::string* err) {
     if(version<4 || version>kSaveVersion)
         return fail("save state version "+std::to_string(version)+", reads 4.."+std::to_string(kSaveVersion));
     if(rate!=tickRate_)return fail("tick rate differs");
+    if (version >= 15) {
+        uint8_t mode = 0xFF; a(mode);
+        if (!a.ok() || mode > uint8_t(NumericMode::Float)) return fail("not a save state");
+        a.numericMode = NumericMode(mode);
+    } else a.numericMode = NumericMode::Deterministic;
+    // A deterministic build cannot read Real fields stored as IEEE doubles (Fixed fields look the same in both
+    // modes); a float build converts a deterministic save exactly.
+    if (kDeterministicSimulation && a.numericMode == NumericMode::Float)
+        return fail("save state was made by a float-mode build; this build is deterministic (fixed point)");
     if (version == 11) {
         Archive legacy = a;
         if (deserializeArchive(a, version, err)) return true;
@@ -556,7 +569,9 @@ bool Simulation::deserializeArchive(Archive& a, uint32_t version, std::string* e
         module_->hashArchivedState(*this, original, a.moduleHashVersion);
         if (sourceHash.migrated) sourceHash.hash(original);
         else persistentEcs_.hash(world_, original);
-        if (original.value() != savedChecksum)
+        // A save converted from the other numeric mode hashes differently by construction (Q47.16 vs IEEE bits),
+        // so its stored checksum only proves integrity of a same-mode load.
+        if (a.numericMode == kNumericMode && original.value() != savedChecksum)
             return restore(sourceHash.migrated ? "original checksum mismatch during native ECS migration"
                                                : "state checksum mismatch after loading (different rules or map?)");
         ++stateRestoreSerial_;diagnosticPauseRequested_=false;

@@ -2121,6 +2121,32 @@ TEST(campaign_fight_wounds_survive_retreat_and_save) {
     CHECK(w.get<game::CampaignFight>(fighter).penaltyMilli > 0);
 }
 
+// Numeric mode (docs/numeric-mode.md): save version 15 records the mode after the tick rate. A deterministic build
+// writes its usual <= 14 layout (unchanged bytes) and refuses a float save before reading its body.
+TEST(save_numeric_mode_header) {
+    auto sim = makeSimJson(std::string(kDungeonRules), dungeonMap(""));
+    run(*sim, 0.2);
+    const std::string save = sim->serialize();
+    CHECK(save.size() > 20);
+    auto u32At = [&](size_t at) { uint32_t v = 0; for (int i = 0; i < 4; ++i) v |= uint32_t(uint8_t(save[at + i])) << (8 * i); return v; };
+    if (kDeterministicSimulation) CHECK(u32At(4) <= 14);
+    auto tagged = [&](uint8_t mode) {
+        std::string s = save;
+        if (u32At(4) < 15) { s[4] = 15; s[5] = s[6] = s[7] = 0; s.insert(s.begin() + 20, char(mode)); }
+        else s[20] = char(mode);
+        return s;
+    };
+    // The body of a v15 save carries every newer field, so only the header checks are exercised on a rewritten
+    // older save: an unknown mode byte is not a save, a float tag is refused before the body is read.
+    std::string err;
+    CHECK(!sim->deserialize(tagged(7), &err) && err == "not a save state");
+    if (kDeterministicSimulation) {
+        CHECK(!sim->deserialize(tagged(uint8_t(NumericMode::Float)), &err));
+        CHECK(err.find("float-mode build") != std::string::npos);
+    }
+    CHECK(sim->deserialize(save, &err));
+}
+
 // ------------------------------------------------------------------ territory war (State.io style)
 
 static const char* kTerritoryRules = R"({

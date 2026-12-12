@@ -28,6 +28,10 @@ public:
     bool legacyPlanetV11 = false;
     // Module-declared hash layout of the state just read, for verification before migration.
     uint32_t moduleHashVersion = UINT32_MAX;
+    // Numeric mode of the bytes (engine/core/NumericMode.h). Writers leave the build's mode. A reader sets the mode
+    // its format header recorded: a float build then reads Real fields of a deterministic save from Q47.16 raw
+    // values. Fixed fields are always Q47.16 raw; a deterministic build refuses float data in its format reader.
+    NumericMode numericMode = kNumericMode;
     // Optional write-side trace (LivePatch component edits): the width of every primitive written, in order.
     // block() cannot be traced and sets traceBlocked. Never part of the bytes or the hash.
     std::vector<uint8_t>* trace = nullptr;
@@ -86,7 +90,16 @@ void io(Archive& a, T& v) {
     }
 }
 inline void io(Archive& a, Fixed& v) { io(a, v.raw); }
-inline void io(Archive& a, Vec3& v) { io(a, v.x); io(a, v.y); io(a, v.z); }
+// Float numeric mode: 8 bytes of the IEEE double (bits()). Reading a deterministic stream converts Q47.16 exactly.
+inline void io(Archive& a, FloatReal& v) {
+    uint64_t u = a.writing() ? v.bits() : 0;
+    a.bytes(u, 8);
+    if (a.writing()) return;
+    if (a.numericMode == NumericMode::Deterministic) v = Fixed::fromRaw(static_cast<int64_t>(u));
+    else v = FloatReal::fromDouble(std::bit_cast<double>(u));
+}
+template <class S> void io(Archive& a, BasicVec2<S>& v) { io(a, v.x); io(a, v.y); }
+template <class S> void io(Archive& a, BasicVec3<S>& v) { io(a, v.x); io(a, v.y); io(a, v.z); }
 inline void io(Archive& a, Entity& e) { io(a, e.index); io(a, e.gen); }
 inline void io(Archive& a, std::string& s) {
     uint32_t n = a.count(s.size());
