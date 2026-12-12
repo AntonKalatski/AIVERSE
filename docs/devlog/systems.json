@@ -2283,6 +2283,15 @@
           "titleEn": "Guided animation: timeline, target points, root paths",
           "text": "Редактор движений для релиза 4.1.0: дорожки таймлайна, целевые точки для рук и ног, сплайн-траектория корня, ключевые позы, ретаргет на скелет проекта и интерфейс провайдера движения, к которому позже подключится генеративная модель. Готовы документ последовательности и траектория с параметризацией по длине дуги.",
           "textEn": "A motion editor for release 4.1.0: timeline tracks, target points for hands and feet, a spline root path, key poses, retargeting to the project skeleton and a motion provider interface that a generative model will plug into later. The sequence document and the arc-length parameterised root path are done."
+        },
+        {
+          "id": "video-mocap",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Мокап по обычному видео и веб-камере",
+          "titleEn": "Motion capture from ordinary video and a webcam",
+          "text": "Анимация из ролика с телефона или с веб-камеры без костюма и маркеров: позы тела, кистей и лица по кадрам, сглаживание без дрожания, стопы без скольжения, перенос на любой скелет проекта и правка результата в Motion Director. Работает с готовыми ключевыми точками, внешним распознавателем или нейросетью на устройстве; у каждого вычислительного шага есть GPU-двойник.",
+          "textEn": "Animation from a phone clip or a webcam with no suit or markers: body, hand and face poses per frame, jitter-free smoothing, feet that do not slide, retargeting to any project skeleton and editing the result in Motion Director. Works from ready keypoints, an external estimator or an on-device neural network; every computational step has a GPU twin."
         }
       ],
       "taglineEn": "Character animation",

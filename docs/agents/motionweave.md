@@ -598,3 +598,38 @@ edited as ordinary widgets (no pointer gesture resolver; viewport gizmos come wi
 draft until Save (`motion_set` with `expectedRevision`); undo/redo are the sequence history ops. The top-down overlay
 uses `motion_sample` on the unsaved draft. Generate runs `motion_generate` (dry run report, then write with the model
 revision).
+
+## Video mocap (MIMIC) — motion capture from ordinary video and a webcam (release 4.2.0, started 2026-12-12)
+
+Owner: MotionWeave. Branch `claude/project-thread-3361bp`. Manifest `docs/features/video-mocap.json`, roadmap
+`motionweave/video-mocap` (target 4.2.0). Working name MIMIC.
+
+Rules:
+- Code lives in `engine/animation/capture/` (header-only, namespace `aiverse::animation::capture`). Presentation data:
+  float, no simulation state, no fixed point. GPU twins are compared by stated tolerance.
+- The engine never includes `libraries/`: humanoid roles and retargeting come in through hooks (as
+  `director::MotionRequest::suggestRoles`); editor ops and tests plug in `lib::animation` functions.
+- Pose estimation is a pluggable `PoseEstimator` (registry by id, like `MotionProvider`): `import` (keypoint JSON:
+  MediaPipe, RTMPose/RTMW, OpenPose, COCO), `sidecar` (external process), `neural` (on-device ONNX runtime from the
+  4.2 neural-runtime work). Only Apache-2.0-class models (RTMW3D, MediaPipe); no SMPL.
+- Video decoding and camera capture come from the 4.2 video work; until then frames reach the estimator through the
+  sidecar. Webcam live preview goes through the normal MotionWeave pose source; it is not an InputFlow action.
+- Editor ops/MCP/Studio panel are hidden behind CMake flag `AIVERSE_VIDEO_MOCAP` (OFF until 4.2.0); OFF must not
+  change behaviour.
+
+Stages: C0 plan/roadmap/manifest; C1 landmark sets, `LandmarkTrack`, JSON import, cleanup + One Euro, bone lengths;
+C2 rotation solver + canonical clip bake + retarget hook; C3 foot contacts, ground, root path, foot lock; C4 2D→3D
+lifting; C5 face (blendshapes → FacialControlRig, LipSync blend) and fingers; C6 GPU twins (Vulkan/GLES/Metal) +
+twin catalog/profiler; C7 `PoseEstimator` backends; C8 `mocap_*` ops/MCP + Motion Director reference clip; C9 Studio
+panel (video overlay, confidence, contacts, webcam live); C10 docs, skill, examples, captures, devlog, web demo.
+
+| Step | GPU twin | Tolerance |
+|---|---|---|
+| Cleanup + One Euro | per joint/track, sequential in time | ≤ 1e-5 m |
+| 2D→3D lifting | per frame | ≤ 1e-4 m |
+| Rotation solver | per frame | ≤ 1e-4 rad |
+| Contacts + foot lock | per frame, hysteresis second pass | equal flags, ≤ 1e-4 m |
+| Face mapping | per frame | ≤ 1e-5 |
+| JSON import, sidecar protocol, ops | `GPU-TWIN: exempt — I/O and control` | — |
+
+Plan document: https://claude.ai/artifact/7fuLCHDLoB74RPpXHTWDzq
