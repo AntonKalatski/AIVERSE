@@ -160,6 +160,7 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("xr.grab", "xr", "engine/xr/XrGrab.h", "", Exempt) \
     X("xr.teleport", "xr", "engine/xr/XrTeleport.h", "", Exempt) \
     X("xr.world_ui", "xr", "engine/xr/XrWorldUi.h", "", Exempt) \
+    X("xr.ar_session", "xr", "engine/xr/ArSession.h", "", Exempt) \
     X("audio.speech_render", "audio", "engine/audio/speech/Speech.h", "engine/audio/speech/GpuSpeechRender.h", Tolerance) \
     X("audio.speech_text", "audio", "engine/audio/speech/SpeechText.cpp", "", Exempt) \
     X("audio.speech_controls", "audio", "engine/audio/speech/SpeechRender.cpp", "", Exempt)

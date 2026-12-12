@@ -574,7 +574,8 @@ xr.focusLost();                     // headset off / XR focus lost: Canceled for
   ray (UiSelectLeft/UiSelectRight in the XR.UI context, active only while pointing at a panel) or pokes with the
   fingertip, and emits ordinary pointer events for the panel's `UiLayer`.
 - Not yet (next stages, see the 4.2.0 roadmap item `xr-ar` and `docs/agents/xr.md`): Android OpenXR host, WebXR
-  input sources, drawing in-world panels and AR.
+  input sources, drawing in-world panels and native AR backends (the AR core with recorded sessions is in
+  `engine/xr/ArSession.h`, stage X7).
 
 ## Canonical InputFlow native API
 

@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "id": "xr-ar-session",
+  "owner": "xr",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agents/xr.md",
+    "docs/enhanced-input.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/xr/ArSession.h",
+    "tests/xr/ar_session_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage X7: AR backend interface, session (planes, anchors, light, hit tests), recorded playback, ECS mirror.",
+      "evidence": [
+        "engine/xr/ArSession.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Holds and throws are ECS state changed only by validated commands; physics owner applies velocities; presentation queries supplied by the game; Real throughout the simulation.",
+      "evidence": [
+        "engine/xr/ArSession.h",
+        "docs/agents/xr.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "ArBackend, ArSession, ArRecorder, ArRecordedBackend, ArSceneSync, ArPlane, ArAnchor, ArAttached public.",
+      "evidence": [
+        "engine/xr/ArSession.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "aiverse-xr skill in X10.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "XR MCP tools in X10.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "AR session panel (recording playback) in X10.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "ArAttached fields in X10.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "AR tracking is not saved (restarts each session); recorded sessions persist as JSON aiverse-ar-recording v1, round-trip in tests/xr/ar_session_tests.cpp.",
+      "evidence": [
+        "engine/xr/ArSession.h",
+        "tests/xr/ar_session_tests.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "O(commands + held) per tick; no benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC/Clang, both numeric modes.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Engine core ECS, Fixed, InputFlow headers; physics only through the templated bridge.",
+      "evidence": [
+        "engine/xr/ArSession.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "Recorded playback runs without a window or device in the test.",
+      "evidence": [
+        "tests/xr/ar_session_tests.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Docs; sample scene in X11.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "xr_ar_session: GCC -Werror -pedantic in Fixed and float modes, Clang; root ctest xr_ 6/6.",
+      "evidence": [
+        "tests/xr/ar_session_tests.cpp",
+        "docs/evidence/xr-ar-session-x7-linux.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X4 entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/enhanced-input.md XR section, docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Captures with the sample scene in X11.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-ar-session-x7-linux.json"
+  ]
+}

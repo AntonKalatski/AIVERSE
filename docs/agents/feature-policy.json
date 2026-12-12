@@ -2107,6 +2107,16 @@
         "engine/xr/XrWorldUi.h"
       ]
     },
+    "xr-ar-session": {
+      "requires": [],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/xr/ArSession.h"
+      ]
+    },
     "macro-slab-shader-scope": {
       "requires": [],
       "roadmap": {
