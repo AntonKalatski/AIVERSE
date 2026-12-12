@@ -103,6 +103,8 @@ public:
 // cellFromDir: the face whose centroid is closest (largest dot, lowest face), then a greedy walk from that face's
 // middle vertex to the neighbour with the largest dot until none is larger (ties: lowest id). Directions are
 // shifted right until every component is below 2^24, so dots are exact in int64 (GPU twin: GpuGeodesicSphere.h).
+// The walk takes at most walkLimit(cellCount) steps (about 0.67 n are needed, the limit is about 1.6 n + 16), so the
+// GPU twin runs loops with fixed bounds.
 class GeodesicSphere final : public SphereCellTopology {
 public:
     static constexpr int kMaxFrequency = 2048;
@@ -203,21 +205,29 @@ public:
         while (big()) for (auto& x : r) x >>= 1;                   // arithmetic shift (floor), as on the GPU
         return r;
     }
+    // isqrt(cells) / 2 + 16, the same integer formula on the GPU
+    static uint32_t walkLimit(uint32_t cells) {
+        uint32_t r = uint32_t(std::sqrt(double(cells)));
+        while (uint64_t(r) * r > cells) --r;
+        while (uint64_t(r + 1) * (r + 1) <= cells) ++r;
+        return r / 2 + 16;
+    }
     int cellFromDir(Vec3 dir) const override {
         const auto d = reduceDir(dir);
         int face = 0;int64_t best = dot(faceCentre_[0], d);
         for (int f = 1; f < 20; ++f) { const int64_t s = dot(faceCentre_[size_t(f)], d); if (s > best) { best = s; face = f; } }
         uint32_t cur = faceStart_[size_t(face)];
         int64_t cd = dot(centre_[cur], d);
-        while (true) {
+        for (uint32_t step = 0, limit = walkLimit(uint32_t(centre_.size())); step < limit; ++step) {
             uint32_t next = cur;int64_t nd = cd;
             for (uint32_t j = first_[cur]; j < first_[cur + 1]; ++j) {
                 const uint32_t u = adj_[j];const int64_t s = dot(centre_[u], d);
                 if (s > nd || (s == nd && u < next)) { next = u; nd = s; }
             }
-            if (next == cur) return int(cur);
+            if (next == cur) break;
             cur = next;cd = nd;
         }
+        return int(cur);
     }
     const std::vector<std::array<int32_t, 3>>& centres() const { return centre_; }
     const std::vector<uint32_t>& neighbourFirst() const { return first_; }

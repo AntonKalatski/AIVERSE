@@ -15,8 +15,9 @@ namespace aiverse::nav {
 //    over the legal forward steps v -> n (26 neighbours, 10 / 14 / 17, no corner cutting) and, one thread per link
 //    edge, value(from) = min(value(from), value(to) + cost). Values only decrease and are always costs of real walks,
 //    so the fixed point is the shortest-distance field: equal to the CPU Dijkstra. The host encodes sweeps in short
-//    batches and stops when a batch improved nothing (counter[0]). Reads of values written in the same dispatch are
-//    atomic (Adreno returned stale plain loads for data other invocations wrote in the same dispatch).
+//    batches and stops when a batch improved nothing (counter[0]). Reads within a dispatch may see older values (still
+//    costs of real walks); a batch that improved nothing started after a barrier, so it proves the fixed point. Plain
+//    loads like GpuGridNavigation (the earlier atomicAdd(v, 0) loads and private array lost the device on Adreno).
 //  - Directions: the CPU codes (k in 0..25 in kSparseFlowSteps order, kSparseFlowLink + edge, kSparseFlowNone), the
 //    same order and strict-less tie break; links from a binary search over the out-list sorted by (voxel, edge).
 //  Limits: slots * 512 + link edges <= kMaxGpuQueryEntries (about 8191 bricks); values must stay below 2^31.
@@ -80,20 +81,27 @@ inline GpuSparseFlowParams gpuSparseFlowParams(const std::vector<uint32_t>& word
 }
 
 namespace gpu_sparse_flow_detail {
-inline constexpr char kGlslArgs[] = "#define WB\n#define WA\n#define VLOAD(at) atomicAdd(values[at],0u)\n";
+inline constexpr char kGlslArgs[] = "#define WB\n#define WA\n#define VLOAD(at) ATOMIC_LOAD(values,at)\n";
 inline constexpr char kMetalArgs[] = "#define WB device const uint* words,\n#define WA words,\n#define VLOAD(at) ATOMIC_LOAD(values,at)\n";
 inline constexpr char kFunctions[] = R"S(
 #define INF 0xffffffffu
+// Plain ifs instead of nested selects: Adreno (Galaxy A05s) evaluated k < a ? x : (k < b ? x : y) as y.
+int brickStep(int v){int r=0;if(v<0)r=-1;if(v>7)r=1;return r;}   // -1, 0, 1: the neighbour brick along one axis
+uint stepCost(int axes){uint c=17u;if(axes==1)c=10u;if(axes==2)c=14u;return c;}
 // global index of local voxel (x, y, z) in -1..8 of slot s, INF when solid or not in a slot
 uint fAt(WB uint s,int x,int y,int z){
-    int bx=x<0?-1:(x>7?1:0),by=y<0?-1:(y>7?1:0),bz=z<0?-1:(z>7?1:0);
+    int bx=brickStep(x),by=brickStep(y),bz=brickStep(z);
     uint ns=words[words[2]+27u*s+uint((bx+1)+3*((by+1)+3*(bz+1)))];
     if(ns==INF)return INF;
     uint l=uint(x-8*bx)+8u*(uint(y-8*by)+8u*uint(z-8*bz));
     if(((words[8u+16u*ns+(l>>5u)]>>(l&31u))&1u)!=0u)return INF;
     return ns*512u+l;
 }
-int nbIdx(int x,int y,int z){return (x+1)+3*((y+1)+3*(z+1));}
+// no corner cutting: every axis neighbour of a diagonal step is free (computed directly, no private neighbour array:
+// the kernel with a dynamically indexed array of 27 lost the device on Adreno, Galaxy A05s)
+bool stepClear(WB uint s,int x,int y,int z,int dx,int dy,int dz){
+    return !((dx!=0&&fAt(WA s,x+dx,y,z)==INF)||(dy!=0&&fAt(WA s,x,y+dy,z)==INF)||(dz!=0&&fAt(WA s,x,y,z+dz)==INF));
+}
 uint outFirst(WB uint v){
     uint ob=words[4],n=words[5],lo=0u,hi=n;
     while(lo<hi){uint m=(lo+hi)/2u;if(words[ob+4u*m]<v)lo=m+1u;else hi=m;}
@@ -129,18 +137,16 @@ inline constexpr char kSweep[] = R"S(
     uint s=i>>9u,l=i&511u;
     if(((words[8u+16u*s+(l>>5u)]>>(l&31u))&1u)!=0u)return;
     int x=int(l&7u),y=int((l>>3u)&7u),z=int(l>>6u);
-    uint G[27];
-    for(int k=0;k<27;++k)G[k]=fAt(WA s,x+k%3-1,y+(k/3)%3-1,z+k/9-1);
     uint old=VLOAD(i),best=old;
     for(int dz=-1;dz<=1;++dz)for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){
         if(dx==0&&dy==0&&dz==0)continue;
-        uint n=G[nbIdx(dx,dy,dz)];
+        uint n=fAt(WA s,x+dx,y+dy,z+dz);
         if(n==INF)continue;
-        int axes=(dx!=0?1:0)+(dy!=0?1:0)+(dz!=0?1:0);
-        if(axes>1&&((dx!=0&&G[nbIdx(dx,0,0)]==INF)||(dy!=0&&G[nbIdx(0,dy,0)]==INF)||(dz!=0&&G[nbIdx(0,0,dz)]==INF)))continue;
+        int axes=abs(dx)+abs(dy)+abs(dz);
+        if(axes>1&&!stepClear(WA s,x,y,z,dx,dy,dz))continue;
         uint vn=VLOAD(n);
         if(vn==INF)continue;
-        uint t=vn+(axes==1?10u:(axes==2?14u:17u));
+        uint t=vn+stepCost(axes);
         if(t<best)best=t;
     }
     if(best<old){ATOMIC_MIN(values,i,best);ATOMIC_ADD(counter,0u,1u);}
@@ -151,19 +157,17 @@ inline constexpr char kDirs[] = R"S(
     uint d=INF,vx=values[i];
     if(((words[8u+16u*s+(l>>5u)]>>(l&31u))&1u)==0u&&vx!=0u&&vx!=INF){
         int x=int(l&7u),y=int((l>>3u)&7u),z=int(l>>6u);
-        uint G[27];
-        for(int k=0;k<27;++k)G[k]=fAt(WA s,x+k%3-1,y+(k/3)%3-1,z+k/9-1);
         uint best=INF,code=0u;
         for(int dz=-1;dz<=1;++dz)for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){
             if(dx==0&&dy==0&&dz==0)continue;
             uint k=code;code=code+1u;
-            uint n=G[nbIdx(dx,dy,dz)];
+            uint n=fAt(WA s,x+dx,y+dy,z+dz);
             if(n==INF)continue;
-            int axes=(dx!=0?1:0)+(dy!=0?1:0)+(dz!=0?1:0);
-            if(axes>1&&((dx!=0&&G[nbIdx(dx,0,0)]==INF)||(dy!=0&&G[nbIdx(0,dy,0)]==INF)||(dz!=0&&G[nbIdx(0,0,dz)]==INF)))continue;
+            int axes=abs(dx)+abs(dy)+abs(dz);
+            if(axes>1&&!stepClear(WA s,x,y,z,dx,dy,dz))continue;
             uint vn=values[n];
             if(vn==INF)continue;
-            uint t=vn+(axes==1?10u:(axes==2?14u:17u));
+            uint t=vn+stepCost(axes);
             if(t<best){best=t;d=k;}
         }
         uint ob=words[4],n=words[5];

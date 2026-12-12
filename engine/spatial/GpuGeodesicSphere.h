@@ -8,7 +8,8 @@ namespace aiverse::spatial {
 // GPU twin of GeodesicSphere::cellFromDir (SPATIUM stage 49): one thread per direction. The direction is reduced
 // exactly like GeodesicSphere::reduceDir (arithmetic shift until every component is below 2^24), the face is the
 // largest exact 64-bit dot with the 20 face centroids (lowest face on ties), then the same greedy walk over the
-// neighbour CSR (largest dot, lowest id on ties). Cell ids equal the CPU bit for bit.
+// neighbour CSR (largest dot, lowest id on ties, at most GeodesicSphere::walkLimit steps). Cell ids equal the CPU bit
+// for bit. All loops have fixed bounds and every table index is clamped (mobile drivers).
 // dirs: two uvec4 per direction (packGpuCubeSphereDir layout); centres: uvec4 {x, y, z, 0} as int bits;
 // faces: 20 uvec4 {centroid x, y, z, start cell}; first: cellCount + 1 uint; adj: neighbour ids; cells: one uint.
 struct alignas(16) GpuGeodesicSphereParams {
@@ -39,16 +40,31 @@ inline GpuGeodesicSpherePacket packGpuGeodesicSphere(const GeodesicSphere& g){
 // and to nothing on GLSL. The result equals GeodesicSphere::cellFromDir bit for bit.
 namespace gpu_geodesic_sphere_detail {
 inline constexpr char kDecl[]=R"S(
-uvec2 geodesicMul(int a,int b){
-    uvec2 m=mul32(uint(a<0?-a:a),uint(b<0?-b:b));
-    return ((a<0)!=(b<0))?xNeg(m):m;
+uvec2 geodesicMul(int a,int b){   // plain ifs, no selects (Adreno)
+    uint ua=uint(a),ub=uint(b);
+    if(a<0)ua=0u-ua;
+    if(b<0)ub=0u-ub;
+    uvec2 m=mul32(ua,ub);
+    if((a<0)!=(b<0))m=xNeg(m);
+    return m;
 }
 uvec2 geodesicDot(ivec3 a,ivec3 b){return xAdd(xAdd(geodesicMul(a.x,b.x),geodesicMul(a.y,b.y)),geodesicMul(a.z,b.z));}
 uvec2 geodesicShr1(uvec2 a){return uvec2((a.x>>1)|(a.y<<31),uint(int(a.y)>>1));}
+#define INF_GEODESIC 0xffffffffu
 bool geodesicBig(uvec2 a){return xLe(uvec2(0x01000000u,0u),a)||xLe(a,uvec2(0xff000000u,0xffffffffu));}
 // @functions
+uint geodesicWalkLimit(uint cells){   // GeodesicSphere::walkLimit: isqrt(cells) / 2 + 16
+    uint r=uint(sqrt(float(cells)));
+    for(int k=0;k<2;++k){if(r*r>cells)r=r-1u;}
+    for(int k=0;k<2;++k){if((r+1u)*(r+1u)<=cells)r=r+1u;}
+    return r/2u+16u;
+}
+// Every loop has a fixed bound (Adreno, Galaxy A05s, lost the device in this kernel with data-dependent loop exits).
 uint geodesicCellFromDir(GEODESIC_PARAMS uvec2 x,uvec2 y,uvec2 z,uint cellCount){
-    for(int k=0;k<64&&(geodesicBig(x)||geodesicBig(y)||geodesicBig(z));++k){x=geodesicShr1(x);y=geodesicShr1(y);z=geodesicShr1(z);}
+    for(int k=0;k<64;++k){
+        bool big=geodesicBig(x)||geodesicBig(y)||geodesicBig(z);
+        if(big){x=geodesicShr1(x);y=geodesicShr1(y);z=geodesicShr1(z);}
+    }
     ivec3 d=ivec3(int(x.x),int(y.x),int(z.x));
     uvec4 f0=GEODESIC_FACES[0];
     uint face=0u;uvec2 best=geodesicDot(ivec3(int(f0.x),int(f0.y),int(f0.z)),d);
@@ -57,17 +73,23 @@ uint geodesicCellFromDir(GEODESIC_PARAMS uvec2 x,uvec2 y,uvec2 z,uint cellCount)
         uvec2 s=geodesicDot(ivec3(int(fv.x),int(fv.y),int(fv.z)),d);
         if(xLt(best,s)){best=s;face=f;}
     }
-    uint cur=GEODESIC_FACES[face].w;
+    uint last=cellCount-1u;
+    uint cur=min(GEODESIC_FACES[face].w,last);
     uvec4 cv=GEODESIC_CENTRES[cur];uvec2 cd=geodesicDot(ivec3(int(cv.x),int(cv.y),int(cv.z)),d);
-    for(uint guard=0u;guard<=cellCount;++guard){
+    uint limit=geodesicWalkLimit(cellCount);
+    bool moving=true;
+    for(uint step=0u;step<limit&&moving;++step){
         uint next=cur;uvec2 nd=cd;
-        uint je=min(GEODESIC_FIRST[cur+1u],GEODESIC_FIRST[cur]+6u);   // at most 6 neighbours: a bounded loop on any driver
-        for(uint j=GEODESIC_FIRST[cur];j<je;++j){
-            uint u=GEODESIC_ADJ[j];
-            if(u>=cellCount)continue;uvec4 uv=GEODESIC_CENTRES[u];uvec2 s=geodesicDot(ivec3(int(uv.x),int(uv.y),int(uv.z)),d);
+        uint j0=GEODESIC_FIRST[cur],je=min(GEODESIC_FIRST[cur+1u],j0+6u);
+        for(uint t=0u;t<6u;++t){
+            uint j=j0+t;
+            uint u=INF_GEODESIC;
+            if(j<je)u=GEODESIC_ADJ[j];
+            if(u>last)continue;
+            uvec4 uv=GEODESIC_CENTRES[u];uvec2 s=geodesicDot(ivec3(int(uv.x),int(uv.y),int(uv.z)),d);
             if(xLt(nd,s)||(!xLt(s,nd)&&!xLt(nd,s)&&u<next)){next=u;nd=s;}
         }
-        if(next==cur)break;
+        moving=next!=cur;
         cur=next;cd=nd;
     }
     return cur;

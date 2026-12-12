@@ -1,6 +1,7 @@
 #pragma once
 #include "nav_gpu_grid_fixture.h"
 #include "engine/nav/GpuSparseVolumeFlowField.h"
+#include <cstdlib>
 
 // Sparse 3D flow fields (NAV stage 3b): the GPU relaxation over the candidate bricks of a region must equal the CPU
 // SparseVolumeFlowField (values and direction codes, with off-mesh links, corridors, radii, a field repaired by
@@ -25,16 +26,41 @@ inline void runSparseFlow(gfx::Device& d) {
         const uint32_t V = p.info[0];
         Buffers b(d);
         const auto wb = b.upload(words), gb = b.upload(gl), vb = b.make(size_t(V) * 4), cb = b.make(16), db = b.make(size_t(V) * 4);
+        // AIVERSE_GPU_DUMP=1: progress, the state after init and per batch, the first mismatches (device runs)
+        const bool dump = std::getenv("AIVERSE_GPU_DUMP") != nullptr;
+        if (dump) std::cout << "DUMP " << at << " slots " << slots->size() << " voxels " << V << " edges " << p.info[1] << " goals " << p.info[2] << std::endl;
         submit(d, [&] { return gf.encodeInit(d, gb, vb, cb, p); });
+        if (dump) {
+            const auto iv = b.read<uint32_t>(vb, V);
+            size_t zero = 0, inf = 0;
+            for (uint32_t v : iv) { zero += v == 0; inf += v == kSparseFlowInfinity; }
+            std::cout << "DUMP " << at << " init: " << zero << " zero, " << inf << " INF, " << (V - zero - inf) << " other" << std::endl;
+        }
         uint32_t sweeps = 0;
         for (int batch = 0;; ++batch) {
             require(batch < 20000, at + " convergence", d);
             submit(d, [&] { return gf.encodeSweeps(d, wb, vb, cb, p, 8); });   // short submits (mobile)
             sweeps += 8;
-            if (b.read<uint32_t>(cb, 1)[0] == 0) break;
+            const uint32_t improved = b.read<uint32_t>(cb, 1)[0];
+            if (dump && batch < 64) std::cout << "DUMP " << at << " batch " << batch << " improvements " << improved << std::endl;
+            if (improved == 0) break;
         }
         submit(d, [&] { return gf.encodeDirections(d, wb, vb, db, p); });
         const auto gv = b.read<uint32_t>(vb, V), gd = b.read<uint32_t>(db, V);
+        if (dump) {
+            int shown = 0;
+            for (uint32_t s = 0; s < slots->size() && shown < 12; ++s)
+                for (uint32_t l = 0; l < kNavBrickVoxels && shown < 12; ++l) {
+                    const NavVoxel v = navVoxelOf((*slots)[s], l);
+                    const uint32_t i = s * kNavBrickVoxels + l;
+                    const bool solid = vol.solid(v);
+                    const uint32_t wantV = solid ? kSparseFlowInfinity : f.value(v), wantD = solid ? kSparseFlowNone : f.direction(v);
+                    if (gv[i] == wantV && gd[i] == wantD) continue;
+                    ++shown;
+                    std::cout << "DUMP " << at << " voxel " << i << " (" << v[0] << ',' << v[1] << ',' << v[2] << ") value cpu " << wantV << " gpu " << gv[i]
+                              << " dir cpu " << wantD << " gpu " << gd[i] << std::endl;
+                }
+        }
         for (uint32_t s = 0; s < slots->size(); ++s)
             for (uint32_t l = 0; l < kNavBrickVoxels; ++l) {
                 const NavVoxel v = navVoxelOf((*slots)[s], l);
