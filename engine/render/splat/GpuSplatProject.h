@@ -135,6 +135,44 @@ void main(){
     return s;
 }
 
+// Gather: rank r of the sorted (key, index) list -> projected record of that splat, written as two
+// RGBA32F texels per splat so the draw reads splats back to front by instance id. A permutation:
+// bit-exact against the CPU gather of the same inputs.
+inline constexpr char kGatherBody[] = R"S(
+    if(r>=p.info.x) return;
+    uint idx=keys[r].y;
+    outp[r]=proj[idx];
+)S";
+
+inline std::string gatherSource(bool metal) {
+    std::string s;
+    if (metal) {
+        s = AIVERSE_MSL_SOURCE(R"S(#include <metal_stdlib>
+using namespace metal;
+struct Proj { float4 a, b; };
+struct Params { uint4 info; };
+kernel void cs_main(device const Proj* proj [[buffer(0)]], device const uint2* keys [[buffer(1)]],
+                    device Proj* outp [[buffer(2)]], constant Params& p [[buffer(8)]],
+                    uint r [[thread_position_in_grid]]) {
+)S");
+    } else {
+        s = R"S(#version 450
+layout(local_size_x=64) in;
+struct Proj { vec4 a, b; };
+layout(std430,binding=0) readonly buffer Projected { Proj proj[]; };
+layout(std430,binding=1) readonly buffer Keys { uvec2 keys[]; };
+layout(std430,binding=2) writeonly buffer Gathered { Proj outp[]; };
+struct Params { uvec4 info; };
+layout(std140,binding=8) uniform SplatGatherUniforms { Params p; };
+void main(){
+    uint r=gl_GlobalInvocationID.x;
+)S";
+    }
+    s += kGatherBody;
+    s += "}\n";
+    return s;
+}
+
 } // namespace gpu_splat_detail
 
 // Caller-owned storage buffers for one cloud and one view.
@@ -159,7 +197,9 @@ public:
         owner_ = &d;
         const auto m = gpu_splat_detail::source(true), g = gpu_splat_detail::source(false);
         kernel_ = spatial::gpu_query_detail::createKernel(d, m.c_str(), g.c_str(), "Splat projection", 15u);
-        if (!kernel_.valid() || !radix_.initialize(d)) { shutdown(d); return false; }
+        const auto gm = gpu_splat_detail::gatherSource(true), gg = gpu_splat_detail::gatherSource(false);
+        gather_ = spatial::gpu_query_detail::createKernel(d, gm.c_str(), gg.c_str(), "Splat draw-order gather", 7u);
+        if (!kernel_.valid() || !gather_.valid() || !radix_.initialize(d)) { shutdown(d); return false; }
         return true;
     }
     // Encodes projection then the 16-bit stable radix sort. `sorted` receives keysA or keysB.
@@ -183,15 +223,34 @@ public:
         if (!ok) return false;
         return radix_.sort(d, b.keysA, b.keysB, b.radixScratch, n, kSplatKeyBits, sorted);
     }
+    // Encodes the gather of `count` projected records into draw order (back to front). `out` holds
+    // count SplatProjected records; rows of the draw texture follow each other without padding.
+    bool gather(gfx::Device& d, gfx::BufferHandle projected, gfx::BufferHandle sorted, gfx::BufferHandle out,
+                uint32_t count) {
+        using spatial::gpu_query_detail::bufferFits;
+        if (owner_ != &d || !gather_.valid() || !count || !d.frameSerial() ||
+            !bufferFits(d, projected, size_t(count) * sizeof(SplatProjected)) ||
+            !bufferFits(d, sorted, size_t(count) * sizeof(SplatSortKey)) ||
+            !bufferFits(d, out, size_t(count) * sizeof(SplatProjected)))
+            return false;
+        const uint32_t info[4] = {count, 0u, 0u, 0u};
+        if (!d.beginCompute(gather_)) return false;
+        d.setComputeBuffer(0, projected); d.setComputeBuffer(1, sorted); d.setComputeBuffer(2, out);
+        d.setComputeUniforms(info, sizeof info);
+        const bool ok = d.dispatchChecked(count);
+        d.endCompute();
+        return ok;
+    }
     void shutdown(gfx::Device& d) {
         if (owner_ != &d) return;
         if (kernel_.valid()) d.destroyCompute(kernel_);
-        kernel_ = {};
+        if (gather_.valid()) d.destroyCompute(gather_);
+        kernel_ = {}; gather_ = {};
         radix_.shutdown(d);
         owner_ = nullptr;
     }
 private:
-    gfx::ComputeHandle kernel_{};
+    gfx::ComputeHandle kernel_{}, gather_{};
     spatial::GpuRadixSort radix_;
     gfx::Device* owner_ = nullptr;
 };

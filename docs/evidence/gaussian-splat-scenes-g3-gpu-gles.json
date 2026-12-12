@@ -1,0 +1,9 @@
+{
+  "sha": "2598fce143a26f40f66a259e96e4bc52ee983cc4",
+  "argv": [
+    "build/aiverse_splat_gpu_gles"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/gaussian-splat-scenes-g3-gpu-gles.log.txt",
+  "sha256": "272801ecae5a54891214dd00ca5faf3da9360243c55c9b121cb5798f35dd422a"
+}

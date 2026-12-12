@@ -79,14 +79,14 @@ inline std::vector<float> packSplatSh(const SplatCloud& c) {
 // `cameraObject` the camera position in object space. The key depth range is taken from the object
 // bounds so keys use all 16 bits for the visible cloud.
 inline SplatViewParams makeSplatViewParams(const float view[16], const float cameraObject[3], float fx, float fy,
-                                           float width, float height, float nearCull, const SplatCloud& c) {
+                                           float width, float height, float nearCull, const SplatBounds& b,
+                                           uint32_t count, uint32_t shDegree, uint32_t restPerSplat, bool antialiased) {
     SplatViewParams p;
     for (int col = 0; col < 4; ++col)
         for (int row = 0; row < 4; ++row) p.view[col][row] = view[col * 4 + row];
     for (int k = 0; k < 3; ++k) p.camera[k] = cameraObject[k];
     p.focal[0] = fx; p.focal[1] = fy; p.focal[2] = width; p.focal[3] = height;
     float dmin = 1e30f, dmax = -1e30f;
-    const SplatBounds b = splatBounds(c);
     for (int corner = 0; corner < 8 && b.valid; ++corner) {
         const float x = (corner & 1) ? b.hi[0] : b.lo[0], y = (corner & 2) ? b.hi[1] : b.lo[1], z = (corner & 4) ? b.hi[2] : b.lo[2];
         const float d = -(p.view[0][2] * x + p.view[1][2] * y + p.view[2][2] * z + p.view[3][2]);
@@ -95,9 +95,14 @@ inline SplatViewParams makeSplatViewParams(const float view[16], const float cam
     dmin = std::max(dmin, nearCull);
     dmax = std::max(dmax, dmin + 1e-3f);
     p.depth[0] = nearCull; p.depth[1] = dmin; p.depth[2] = 1.0f / (dmax - dmin); p.depth[3] = 0.0f;
-    p.info[0] = c.count; p.info[1] = c.shDegree; p.info[2] = uint32_t(c.restPerSplat());
-    p.info[3] = c.antialiased ? 1u : 0u;
+    p.info[0] = count; p.info[1] = shDegree; p.info[2] = restPerSplat;
+    p.info[3] = antialiased ? 1u : 0u;
     return p;
+}
+inline SplatViewParams makeSplatViewParams(const float view[16], const float cameraObject[3], float fx, float fy,
+                                           float width, float height, float nearCull, const SplatCloud& c) {
+    return makeSplatViewParams(view, cameraObject, fx, fy, width, height, nearCull, splatBounds(c), c.count,
+                               c.shDegree, uint32_t(c.restPerSplat()), c.antialiased);
 }
 
 namespace detail {

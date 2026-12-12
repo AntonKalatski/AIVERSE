@@ -11,13 +11,17 @@
     "engine/render/splat/SplatImport.cpp",
     "engine/render/splat/SplatImport.h",
     "engine/render/splat/SplatProject.h",
+    "engine/render/splat/SplatRender.h",
+    "engine/render/splat/SplatRenderer.h",
+    "engine/render/splat/SplatRenderer3D.h",
     "engine/render/splat/SplatSpz.cpp",
     "tests/render/splat_gpu_fixture.h",
     "tests/render/splat_gpu_gles.cpp",
     "tests/render/splat_gpu_metal.mm",
     "tests/render/splat_gpu_vulkan.cpp",
     "tests/render/splat_import.cpp",
-    "tests/render/splat_project.cpp"
+    "tests/render/splat_project.cpp",
+    "tests/render/splat_scene_fixture.h"
   ],
   "traits": {
     "editable": true,
@@ -28,7 +32,7 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "G1-G2 of G0-G8 done: importers; projection CPU reference + GPU twin and 16-bit stable radix depth sort. Rendering, LOD, Studio pending (docs/splats.md).",
+      "note": "G1-G3 of G0-G8 done: importers; projection CPU reference + GPU twin, 16-bit stable radix depth sort; splat draw in Renderer3D (GPU path + CPU path without compute). Culling/LOD/streaming, Studio, MCP pending (docs/splats.md).",
       "evidence": []
     },
     "architecture": {
@@ -38,7 +42,7 @@
     },
     "native_api": {
       "status": "not_run",
-      "note": "G1 public API: SplatCloud.h, SplatImport.h (importSplats, detectSplatFormat, decode*). Render/scene API pending.",
+      "note": "Public API: SplatCloud.h, SplatImport.h (importSplats), SplatRenderer.h (SplatRenderer, SplatDrawInstance), SplatRenderer3D.h (drawSplats). Scene component pending (G5).",
       "evidence": []
     },
     "skill": {
@@ -78,7 +82,7 @@
     },
     "platforms": {
       "status": "not_run",
-      "note": "GPU twin: Vulkan (lavapipe) and GLES 3.1 (llvmpipe) verified in the cloud; Metal compiled/run NOT RUN; WebGL2 uses the CPU path (G3).",
+      "note": "Vulkan (lavapipe) and GLES 3.1 (llvmpipe): projection/sort parity and rendered pixels verified in the cloud; Renderer3D frame on Vulkan; Metal NOT RUN; WebGL2 uses the CPU path (code path tested via forceCpuPath, browser NOT RUN).",
       "evidence": []
     },
     "dependencies": {
@@ -98,12 +102,14 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "splat_import, splat_project (CPU), splat_gpu_vulkan and splat_gpu_gles parity PASS on lavapipe/llvmpipe; splat_gpu_metal not run yet.",
+      "note": "splat_import, splat_project (CPU); splat_gpu_vulkan and splat_gpu_gles: projection/sort parity, gather bit-exact, rendered pixels vs CPU rasterizer (PSNR 46.7 dB), Vulkan Renderer3D LDR/HDR frame with mesh occlusion PASS; splat_gpu_metal not run.",
       "evidence": [
         "docs/evidence/gaussian-splat-scenes-g2-import.json",
         "docs/evidence/gaussian-splat-scenes-g2-project.json",
         "docs/evidence/gaussian-splat-scenes-g2-gpu-vulkan.json",
-        "docs/evidence/gaussian-splat-scenes-g2-gpu-gles.json"
+        "docs/evidence/gaussian-splat-scenes-g2-gpu-gles.json",
+        "docs/evidence/gaussian-splat-scenes-g3-gpu-vulkan.json",
+        "docs/evidence/gaussian-splat-scenes-g3-gpu-gles.json"
       ]
     },
     "handoff": {
@@ -132,6 +138,8 @@
     "docs/evidence/gaussian-splat-scenes-g2-import.json",
     "docs/evidence/gaussian-splat-scenes-g2-project.json",
     "docs/evidence/gaussian-splat-scenes-g2-gpu-vulkan.json",
-    "docs/evidence/gaussian-splat-scenes-g2-gpu-gles.json"
+    "docs/evidence/gaussian-splat-scenes-g2-gpu-gles.json",
+    "docs/evidence/gaussian-splat-scenes-g3-gpu-vulkan.json",
+    "docs/evidence/gaussian-splat-scenes-g3-gpu-gles.json"
   ]
 }
