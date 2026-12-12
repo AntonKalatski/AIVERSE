@@ -2933,6 +2933,15 @@
           "titleEn": "Full destructibility: the SHATTER system",
           "text": "Любой объект, конструкция или кусок рельефа разрушается по одному пути: урон, расчёт нагрузки, разлом на заранее нарезанные или созданные на лету куски, потеря опоры и обломки. Коллизии, навигация, рендер и сеть обновляются сами. Работает во float и в детерминированном режиме для lockstep; у каждого вычислительного шага есть GPU-двойник.",
           "textEn": "Any object, structure or piece of terrain breaks along one path: damage, load, fracture into pre-cut or runtime pieces, loss of support and debris. Collision, navigation, rendering and networking update on their own. Works in float and in deterministic mode for lockstep; every computational step has a GPU twin."
+        },
+        {
+          "id": "liqua-volumetric-liquids",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Объёмные жидкости: система LIQUA",
+          "titleEn": "Volumetric liquids: the LIQUA system",
+          "text": "Частичная жидкость, которая течёт по любой геометрии: вода в сосудах, струи и фонтаны, вязкая лава, которая остывает и застывает, грязь и мёд. Жидкость толкает физические тела, держит их на плаву и переходит в реки и океан NEREID. Работает во float и в детерминированном режиме для lockstep; у шага решателя есть GPU-двойник на Vulkan, GLES и Metal. Рендер поверхности, панель в Studio, MCP и навык агентов.",
+          "textEn": "Particle liquid that flows over any geometry: water in vessels, jets and fountains, viscous lava that cools and solidifies, mud and honey. The liquid pushes physics bodies, keeps them afloat and hands over to NEREID rivers and oceans. Works in float and in deterministic mode for lockstep; the solver step has a GPU twin on Vulkan, GLES and Metal. Surface rendering, a Studio panel, MCP and an agent skill."
         }
       ],
       "name": "Физика и ткань",
