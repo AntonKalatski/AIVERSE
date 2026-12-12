@@ -243,6 +243,19 @@
         "engine/animation/TraversalPresentation.h"
       ]
     },
+    "vfx-editor-gpu-twin-markup": {
+      "requires": [],
+      "roadmap": {
+        "system": "spectrafx",
+        "id": "vfx-editor-gpu-twin-markup"
+      },
+      "api_paths": [
+        "engine/fx/SpectraFxComputeShaders.h",
+        "engine/fx/SpectraFxGpuEvolution.h",
+        "engine/fx/SpectraFxEntityEffects.h",
+        "engine/livepatch/EntityEffectsPatch.h"
+      ]
+    },
     "spectrafx-evolution-parity": {
       "requires": [],
       "roadmap": {

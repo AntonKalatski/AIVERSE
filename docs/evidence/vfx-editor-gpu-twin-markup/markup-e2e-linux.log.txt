@@ -1,0 +1,41 @@
+# LivePatch Stage 49 fx-entities, MARKUP E2E on Linux (Xvfb, Vulkan llvmpipe), branch claude/project-thread-12i8op
+# Debug AiverseGame built at 03a66173 + diagnostic line; project: demos/client-command-controls copy with fx/embers.json
+# Agent: tools/agent_bridge/e2e_agent.py over the bridge MCP (livepatch_propose Kind Effect target fx-entities)
+# payload: {"version":"0","spectraFx":{"entities":{"type:scout":{"attach":[{"effect":"embers","offset":[0,0.6,0]}]},"type:tower":{"attach":[{"effect":"embers","offset":[0,2.5,0],"scale":2}]}}}}
+## run 1: accept + resume
+[markup-e2e] step 1: entering MARKUP (pause + capture)
+[markup-e2e] step 2: captured frame; pairing with the bridge
+[markup-e2e] step 3: paired
+[markup-e2e] step 4: frame marked and comment written
+[markup-e2e] step 5: Send to Agent pressed
+[markup-e2e] step 6: feedback accepted by the bridge: 8dab51c8b7c198880db42c84047291e9
+[markup-e2e] step 7: agent proposal received: Effect / fx-entities | note: Embers on scouts and the tower
+[markup-e2e] step 8: Preview patch pressed
+[markup-e2e] step 9: preview verified on the refreshed paused frame
+[markup-e2e] step 10: Accept patch pressed
+[markup-e2e] step 11: accepted; receipt recorded on the bridge: DONE
+[markup-e2e] step 12: Resume pressed after accept
+[spectrafx-entities] 2 selector rules
+agent: MCP tools 18 True
+agent: markup_list_feedback -> 1 item(s); feedback 8dab51c8b7c198880db42c84047291e9
+agent: markup_get_feedback tick=51 epoch=1 task=15824 chars; marked screenshot 2304843 bytes PNG=True
+agent: livepatch_propose a2b223e09c40d6b48260b03cfc8d55be Effect fx-entities (183 bytes) => queued
+agent: livepatch_list_results a2b223e09c40d6b48260b03cfc8d55be status=accepted receipt='Local LivePatch transaction resolved'
+## run 2: rollback
+[markup-e2e] step 1: entering MARKUP (pause + capture)
+[markup-e2e] step 2: captured frame; pairing with the bridge
+[markup-e2e] step 3: paired
+[markup-e2e] step 4: frame marked and comment written
+[markup-e2e] step 5: Send to Agent pressed
+[markup-e2e] step 6: feedback accepted by the bridge: 25461758b392c01aae0a5a86c4a55bce
+[markup-e2e] step 7: agent proposal received: Effect / fx-entities | note: Effect patch of fx-entities; preview it, then Accept or Rollback.
+[markup-e2e] step 8: Preview patch pressed
+[markup-e2e] step 9: preview verified on the refreshed paused frame
+[markup-e2e] step 20: Rollback patch pressed
+[markup-e2e] step 21: rolled back; original frame refreshed: DONE
+agent: MCP tools 18 True
+agent: markup_list_feedback -> 1 item(s); feedback 25461758b392c01aae0a5a86c4a55bce
+agent: markup_get_feedback tick=44 epoch=1 task=15788 chars; marked screenshot 2304843 bytes PNG=True
+agent: livepatch_propose 821e640d2cd5a5d95e729278f0a2c2df Effect fx-entities (183 bytes) => queued
+agent: livepatch_list_results 821e640d2cd5a5d95e729278f0a2c2df status=rolled_back receipt='Local LivePatch transaction resolved'
+## earlier run (invalid effect file: scalar gravity) was refused before any change: [livepatch] fx-entities: effect 'embers' not found

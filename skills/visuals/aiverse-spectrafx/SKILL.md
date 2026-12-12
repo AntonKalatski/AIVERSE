@@ -2355,3 +2355,17 @@ Studio, LENS, Metal/Vulkan, Android A05s and skill catalog NOT RUN.
 SPATIUM's `GpuMeshSdf` (prepare -> upload -> encode -> read values -> finish). Same validation and lattice as the CPU
 (`prepareMeshDistanceGrid`); values within 2e-6 of the lattice extent (`GPU-TWIN: exempt — baked output, not sim
 state; tolerance-verified`). The CPU bake stays the reference and the editor default. See docs/compute-gpu.md.
+
+### GPU twin of the particle evolution kernel (4.1.0)
+`AIVERSE_SPFX_EVOLUTION_BODY` in `engine/fx/SpectraFxComputeShaders.h` is the ONE body of the evolution kernel for
+Metal, Vulkan and GLES 3.1 (catalog `fx.particle_evolution`, Tolerance); edit it and `spectraFxEvolveParticle`
+together, never one dialect string. GLES writes a storage buffer copied into the RGBA32F position texture. Checked by
+the `compute_gpu_*` twin fixture (tests/render/compute_gpu_fx_fixture.h). See docs/compute-gpu.md.
+
+### Add or remove effects on objects while paused (LivePatch fx-entities)
+To give objects an effect they do not carry, or take one away, on a MARKUP pause: Kind `Effect`, target
+`fx-entities`, payload `{"version": "<listed layer version>", "spectraFx": {"entities": {...}}}` (null clears). The
+layer is read after rules and map; `"attach": []` removes a selector's attachments. Names must resolve to existing
+`fx/gpu/<name>.gpu.json` or `fx/<name>.json`. To edit an effect that already plays use the per-effect targets. To keep
+the edit, copy the block into the map or rules `"spectraFx"`. See docs/livepatch.md "Stage 49".
+

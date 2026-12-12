@@ -113,3 +113,20 @@ host.prepareGpu(dt, view);   // flushes queued GPU cues at the safe point
 - `spectrafx_entity_effects`: table merge and presenter lifecycle; `spectrafx_retirement`: compute-less RHI picks the
   CPU twin automatically and releases every resource.
 - Templates: `templates/skirmish` (RTS) and `templates/fps_arena` (FPS) declare effects only in data.
+
+## Live edits on a pause (MARKUP, LivePatch Stage 49)
+
+On a paused frame an agent or developer can add, replace or remove entity effects without a rebuild: LivePatch target
+`fx-entities` takes a block of this same schema and the client reads it after the rules and the map. Example: give
+every `hut` embers and stop the generic unit smoke:
+
+```json
+{"version": "0", "spectraFx": {"entities": {
+  "type:hut": {"attach": [{"effect": "hearth_embers", "offset": [0, 1.5, 0]}]},
+  "unit": {"attach": []}
+}}}
+```
+
+Objects already on screen keep quiet (no `spawned` one-shot), old particles fade, and the new attachments start
+moving after Resume. Details and limits: [livepatch.md](livepatch.md) "Stage 49".
+

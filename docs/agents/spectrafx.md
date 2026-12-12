@@ -1202,3 +1202,18 @@ bake is double precision with solid-angle winding, the GPU is float with pseudon
 tolerance (2e-6 of the lattice extent; measured <= 2.9e-7). Validation and lattice moved into
 `prepareMeshDistanceGrid`, shared by both paths; CPU results, errors and work statistics are unchanged. The editor
 bake still calls the CPU path. Details: docs/compute-gpu.md "Offline mesh SDF bake"; tests `compute_gpu_*`.
+
+## 4.1.0 — single-body evolution twin and live entity effects (2026-12-12)
+
+The evolution kernel (`SpectraFxComputeShaders.h`) is now ONE body (`AIVERSE_SPFX_EVOLUTION_BODY`) with Metal, Vulkan
+and new GLES 3.1 preludes; the Metal and Vulkan strings keep their names and bindings. `SpectraFxGpuEvolution` runs
+it on GLES through a storage buffer copied into the position texture; `chooseSpectraFxBackend` admits GLES only with
+an explicit GPU preference (like Vulkan); `SpectraFxHybridPlayback` does not share a program on GLES. Catalog row
+`fx.particle_evolution` (Tolerance). Test: the `compute_gpu_vulkan` / `compute_gpu_gles` / `compute_gpu_metal`
+fixture `compute_gpu_fx_fixture.h` (3000 particles x 90 steps, closes the S-1 identical-seed CPU vs Vulkan item of
+spectrafx-evolution-parity). Linux lavapipe and llvmpipe: max error 0. Metal and Android not run yet.
+
+LivePatch Stage 49 `fx-entities` (docs/livepatch.md): a live `"spectraFx"` layer in `ClientFx` read after rules and
+map; `SpectraFxEntityEffects::configure(table, backend, liveEdit)` re-adopts entities quietly (no `spawned` cue,
+fade instead of kill). Test `livepatch_entity_effects`.
+

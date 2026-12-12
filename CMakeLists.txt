@@ -8662,6 +8662,12 @@ if(AIVERSE_BUILD_TESTS AND AIVERSE_DESKTOP)
     target_link_libraries(aiverse_livepatch_effect_tests PRIVATE aiverse_fx aiverse_engine)
     add_test(NAME livepatch_effect COMMAND aiverse_livepatch_effect_tests)
     set_tests_properties(livepatch_effect PROPERTIES LABELS "LIVEPATCH;SpectraFX")
+    add_executable(aiverse_livepatch_entity_effects_tests tests/livepatch/entity_effects_patch.cpp)
+    target_include_directories(aiverse_livepatch_entity_effects_tests PRIVATE "${PROJECT_SOURCE_DIR}")
+    target_compile_features(aiverse_livepatch_entity_effects_tests PRIVATE cxx_std_20)
+    target_link_libraries(aiverse_livepatch_entity_effects_tests PRIVATE aiverse_fx aiverse_engine)
+    add_test(NAME livepatch_entity_effects COMMAND aiverse_livepatch_entity_effects_tests)
+    set_tests_properties(livepatch_entity_effects PROPERTIES LABELS "LIVEPATCH;SpectraFX")
 endif()
 
 # Standalone MCP reuses the same CPU Asset History/transaction owner as Studio.

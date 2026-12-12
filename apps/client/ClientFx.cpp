@@ -80,6 +80,41 @@ bool ClientFx::ensureGpuPlayback(gfx::Device& dev) {
 }
 
 void ClientFx::configureEntityEffects(const Json& rulesJson, const Json& map) {
+    entityRulesJson_=rulesJson;entityMap_=map;entityInputsSet_=true;
+    entityLayer_=Json{};entityLayerVersion_=0;   // a new match starts without a live layer
+    rebuildEntityEffects(entityLayer_,nullptr,false);
+}
+
+bool ClientFx::entityEffectResolves(const std::string& name) {
+    if(name.empty()||!dev_) return false;
+    ensureGpuPlayback(*dev_);
+    return (gpuLibrary_&&gpuLibrary_->load(name).valid)||ps_.effect(name)>=0;
+}
+
+bool ClientFx::setEntityEffectsLayer(const Json& block, std::string* why) {
+    if(!entityInputsSet_||!dev_){if(why)*why="entity effects are not configured for this match";return false;}
+    if(!block.isNull()) {
+        fx::SpectraFxEntityTable probe;
+        std::string error;
+        if(!probe.read(block,&error)){if(why)*why=error;return false;}
+        for(const auto& name:probe.effectNames())
+            if(!entityEffectResolves(name)){
+                if(why)*why="effect '"+name+"' resolves to no fx/gpu/"+name+".gpu.json or fx/"+name+".json";
+                return false;
+            }
+    }
+    if(!rebuildEntityEffects(block,why,true)) {
+        rebuildEntityEffects(entityLayer_,nullptr,true);   // keep the previous table
+        return false;
+    }
+    entityLayer_=block;
+    ++entityLayerVersion_;
+    return true;
+}
+
+bool ClientFx::rebuildEntityEffects(const Json& layer, std::string* why, bool live) {
+    const Json& rulesJson=entityRulesJson_;
+    const Json& map=entityMap_;
     fx::SpectraFxEntityTable table;
     std::string error;
     bool ok=true;
@@ -91,11 +126,13 @@ void ClientFx::configureEntityEffects(const Json& rulesJson, const Json& map) {
             ok=ok && table.readInline(type["weapons"],"weapon:","id",&error);
             ok=ok && table.readInline(type["abilities"],"ability:","id",&error);
         }
-    ok=ok && table.read(rulesJson["spectraFx"],&error) && table.read(map["spectraFx"],&error);
+    ok=ok && table.read(rulesJson["spectraFx"],&error) && table.read(map["spectraFx"],&error) &&
+        table.read(layer,&error);
     if(!ok) std::fprintf(stderr,"SpectraFX entity effects: %s\n",error.c_str());
-    entities_.reset(true);
+    if(!ok&&why) *why=error;
+    entities_.reset(!live);
     entityRules_.clear();
-    if(!ok || table.empty() || !dev_) {entities_.configure({}, {});return;}
+    if(!ok || table.empty() || !dev_) {entities_.configure({}, {}, live);return ok;}
     ensureGpuPlayback(*dev_);
     fx::SpectraFxEntityEffects::Backend backend;
     backend.cpu=&ps_;
@@ -109,8 +146,9 @@ void ClientFx::configureEntityEffects(const Json& rulesJson, const Json& map) {
         route.oneShotSeconds=seconds;
         gpuPlayback_->route(id,route);
     };
-    entities_.configure(std::move(table),std::move(backend));
+    entities_.configure(std::move(table),std::move(backend),live);
     std::printf("[spectrafx-entities] %zu selector rules\n",entities_.table().size());
+    return true;
 }
 
 int ClientFx::entityRule(uint64_t key, const std::vector<std::string>& selectors) {

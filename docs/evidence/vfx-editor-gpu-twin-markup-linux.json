@@ -1,0 +1,10 @@
+{
+  "sha": "bf896a7736e87820f94c6ec783cd31ebea17ff27",
+  "argv": [
+    "bash",
+    "tests/spectrafx/vfx_twin_markup_check.sh"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/vfx-editor-gpu-twin-markup-linux.log.txt",
+  "sha256": "2ee88ad26685a2abe21c7a003183e4656e7d62ca64a23f6a7e2203e5720f4821"
+}

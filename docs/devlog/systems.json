@@ -2140,6 +2140,16 @@
           "text": "Модельный эффект может отключить отбрасывание тени, сохранив материал.",
           "textEn": "A model effect can disable shadow casting while preserving its material.",
           "date": "2026-11-27"
+        },
+        {
+          "id": "vfx-editor-gpu-twin-markup",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Редактор VFX: GPU-двойник частиц на всех GPU и эффекты объектов на паузе, релиз 4.1.0",
+          "titleEn": "VFX editor: particle GPU twin on every GPU and object effects on pause, release 4.1.0",
+          "text": "Ядро движения частиц теперь одно для Metal, Vulkan и GLES и сверяется с CPU по допуску. В MARKUP на паузе можно дать объекту новый эффект или убрать старый без пересборки.",
+          "textEn": "The particle motion kernel is now one body for Metal, Vulkan and GLES and is checked against the CPU within a tolerance. On a MARKUP pause an object can get a new effect or lose one without a rebuild."
         }
       ],
       "taglineEn": "Particle effects",

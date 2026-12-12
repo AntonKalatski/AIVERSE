@@ -1,0 +1,17 @@
+compute_twin_catalog: OK, 77 algorithms (46 bit-exact, 24 tolerance/conservative, 7 exempt), 37 support headers
+157: [spectrafx-cpu-gpu] kernel_parity particles=4096 frames=180 alive_gpu=1449 alive_cpu=1449 pos_err_m p50=0.00e+00 p99=0.00e+00 max=0.00e+00 age_err_max=0.00e+00
+1/7 Test #157: vulkan_backend ...................   Passed    0.58 sec
+2/7 Test #410: compute_profile ..................   Passed    0.00 sec
+477: [spectrafx-entities] cues=18 routes=4 gpuPlays=4 errors=0
+3/7 Test #477: spectrafx_entity_effects .........   Passed    0.00 sec
+713: fx particle evolution: 3000 particles x 90 steps, max error 0, components over tolerance 0 OK
+713: COMPUTE GPU twins PASS
+4/7 Test #713: compute_gpu_vulkan ...............   Passed   18.04 sec
+721: fx particle evolution: 3000 particles x 90 steps, max error 0, components over tolerance 0, impact flag differences 0, render output max error 0.000000 OK
+721: COMPUTE GPU twins PASS
+5/7 Test #721: compute_gpu_gles .................   Passed    7.80 sec
+6/7 Test #820: livepatch_effect .................   Passed    0.01 sec
+821: livepatch fx-entities: PASS
+7/7 Test #821: livepatch_entity_effects .........   Passed    0.01 sec
+The following tests passed:
+100% tests passed, 0 tests failed out of 7

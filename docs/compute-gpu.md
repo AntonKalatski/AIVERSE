@@ -411,6 +411,19 @@ Same PCG32 streams keyed per texel and the same R2 pattern; traversal uses an ob
   indirect term by 0.7 fails the check.
 - Tests: `bake_gpu_vulkan`, `bake_gpu_gles`, `bake_gpu_metal` (link `aiverse_bake`).
 
+## SpectraFX particle evolution
+
+`engine/fx/SpectraFxGpuEvolution.h` (catalog id `fx.particle_evolution`, Tolerance) runs one kernel body
+(`AIVERSE_SPFX_EVOLUTION_BODY` in `engine/fx/SpectraFxComputeShaders.h`) on Metal, Vulkan and OpenGL ES 3.1; the CPU
+reference is `spectraFxEvolveParticle` (`engine/fx/SpectraFxEvolutionKernel.h`), the same function the CPU twin mode
+runs. Metal writes the RGBA32F position texture directly, Vulkan through its rgba32f storage image, GLES into a storage
+buffer that is copied into the same texture (`copyStorageBufferToTexture2D`; portable GLES compute has no RGBA32F image
+writes). Presentation-only float work, so no fixed point: the twin fixture in `compute_gpu_vulkan`, `compute_gpu_gles`
+and `compute_gpu_metal` integrates 3000 particles (not a multiple of 64; dormant, nearly expired and bouncing ones) for
+90 steps and allows 2e-3 + 2e-4·|x| per component (GPU compilers may fuse multiply-adds), at most 0.5% boundary
+outliers and 0.5% differing ground-hit flags. Measured on lavapipe and llvmpipe: max error 0, no outliers. Vulkan and
+GLES stay opt-in in `chooseSpectraFxBackend` (explicit GPU preference); Auto keeps the CPU twin there.
+
 ## Cloth
 
 `engine/cloth/ClothGpu.h` (`GpuSolver`) runs one kernel body (`engine/cloth/ClothComputeShaders.h`) on Metal, Vulkan

@@ -95,6 +95,10 @@ Keep original shared group plus at most four private generations. Route births t
 Treat original plus retained private program groups as one source appearance owner. Preflight each published group and its bounded tint table before changing the source revision. Apply the same generation-safe token and RGBA to all groups, acknowledge every required draw (or explicitly published empty stream) in the same frame, never accumulate receipts across frames. Accepted tint follows future compatible program successors. Keep size=1, no particle/VM mutation. See LivePatch Stage 21; native acceptance/catalog verification pending.
 
 
+### Entity effects layer (fx-entities)
+Use Kind Effect target fx-entities with {version, spectraFx} to add, replace or remove data-declared effects of objects on a pause (layer read after rules and map). Version must equal the listed layer version; names must already resolve. Presentation only; quiet re-adopt (no spawned cues, old particles fade). See docs/livepatch.md Stage 49.
+
+
 ### Compatible full graph migration
 Use graph-effect:PUBLICATION with bounded graph v1/v2 and explicit overrides. Compile with no resource reader, preserve existing data bindings and parameter names/slots (widen only), initialize new named lanes. Store compiled recipe per private generation and use current schema for future births and subsequent program edits. Preserve source values on rollback, original definitions and old particles. Never bypass GPU eligibility or silently approximate unsupported curves/modules. See LivePatch Stage 22; native acceptance/catalog verification pending.
 

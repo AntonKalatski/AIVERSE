@@ -224,6 +224,10 @@ Existing program-effect/graph-effect targets can author 2..8-key scalar curve ex
 Compatible graph-effect candidates may include deterministic sizeOverLife, color and drag curves. CPU-compatible LUT and drag sampling, immutable per generation, existing validation and paused rollback. Random/emitter-time birth curves remain unsupported. See LivePatch Stage 24; native acceptance pending.
 
 
+## LivePatch Stage 49 — entity effects layer
+MARKUP lists `fx-entities {"version","spectraFx"}` with the effect names in use. `propose_patch` with Kind Effect and target `fx-entities` replaces the live layer read after rules and map (add, replace or remove object effects); same authenticated paused preview, accept and rollback. See docs/livepatch.md "Stage 49".
+
+
 ## Stage 26 — PRISMA scalar/RGB proposals
 MARKUP exports primary-camera resident encoded post effects with exact publication/version, effect ID and allowed values. Existing authenticated PresentationSettings transaction, bounded partial values, sparse camera-volume overlay, encoded-pass preview/rollback gate. No resource or temporal policy changes. See LivePatch Stage 25; native acceptance pending.
 

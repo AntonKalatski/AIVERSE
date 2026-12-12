@@ -895,6 +895,8 @@ private:
     }
 
     gfx::ComputeHandle ensureSharedEvolution() {
+        // GLES compiles its own portable evolution program per emitter.
+        if(device_.info().backend==gfx::Backend::GLES3) return {};
         if(sharedEvolutionAttempted_) return sharedEvolution_;
         sharedEvolutionAttempted_=true;
         sharedEvolution_=device_.createCompute({

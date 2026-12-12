@@ -1,8 +1,11 @@
 // SpectraFX particle evolution stage: GPU compute or its CPU twin.
 //
-// GPU mode (Metal or explicitly selected Vulkan): positions and
-// velocities live in storage buffers, the compute kernel writes an RGBA32F
-// position texture that the billboard renderer samples directly. Regular
+// GPU mode (Metal, explicitly selected Vulkan, or OpenGL ES 3.1): positions
+// and velocities live in storage buffers, the compute kernel writes an RGBA32F
+// position texture that the billboard renderer samples directly (GLES: the
+// kernel writes a storage buffer that is copied into that texture on the GPU,
+// because portable GLES compute has no RGBA32F image writes). All three
+// backends run the same kernel body (SpectraFxComputeShaders.h). Regular
 // frames never read particle state back to the CPU.
 //
 // CPU twin mode (init(..., cpuTwin=true), chosen automatically by
@@ -86,6 +89,7 @@ public:
             return false;
         }
         const bool vulkan=!cpuTwin && device.info().backend==gfx::Backend::Vulkan;
+        const bool gles=!cpuTwin && device.info().backend==gfx::Backend::GLES3;
         if(vulkan && (enableImpactEvents ||
            !device.supportsStorageTexture(gfx::PixelFormat::RGBA32F,gfx::TextureDimension::Texture2D))) {
             error_="Vulkan evolution requires writable RGBA32F and no impact readback";
@@ -163,11 +167,21 @@ public:
         // Shared compute program is borrowed, not owned by this batch.
         // Its owner must outlive every emitter and release after their
         // storage resources have been destroyed.
+        gles_=gles;
+        if(gles){
+            // A shared program built for another backend layout cannot be bound here.
+            gfx::ComputeDesc cd{kSpectraFxComputeMetal,kSpectraFxComputeGLES,"SpectraFX GPU evolution (GLES)",
+                                gfx::VulkanComputeLayout::StorageUniforms,64,1,8,9};
+            cd.glesPortable=true;cd.glesBufferMask=0xfu;
+            ownsShader_=true;
+            shader_=device.createCompute(cd);
+        }else{
         ownsShader_=!sharedCompute.valid();
         shader_=sharedCompute.valid()?sharedCompute:
                  device.createCompute({kSpectraFxComputeMetal,
                                        kSpectraFxComputeGLSL,
                                        "SpectraFX GPU evolution"});
+        }
         if(!shader_.valid()) {
             error_=device.lastError();
             shutdown();
@@ -191,9 +205,21 @@ public:
                                       size_t(enableImpactEvents?count_:1) *
                                           sizeof(render::float4),
                                       nullptr,"SpectraFX impact events"});
-        texture.storage=true;
+        texture.storage=!gles;
         texture.label="SpectraFX GPU position texture";
         output_=device.createTexture(texture);
+        if(gles){
+            // One vec4 per texel, 256 texels per row: the copy layout is tight.
+            const auto layout=gfx::rgbaCopyLayout(int(kTextureWidth),texture.height,sizeof(render::float4));
+            if(!layout||layout.rowPitchBytes!=kTextureWidth*sizeof(render::float4)){
+                error_="SpectraFX GLES render buffer layout unsupported";shutdown();return false;
+            }
+            renderOut_=device.createBuffer({gfx::BufferType::Storage,gfx::Usage::Immutable,layout.bytes,
+                                            nullptr,"SpectraFX GLES render positions"});
+            if(!renderOut_.valid()){
+                error_="SpectraFX GLES render buffer allocation failed: "+device.lastError();shutdown();return false;
+            }
+        }
         if(!position_.valid() || !velocity_.valid() || !impacts_.valid() || !output_.valid()) {
             error_="SpectraFX GPU buffer/texture allocation failed: "+device.lastError();
             shutdown();
@@ -339,14 +365,25 @@ public:
         device_->setComputeBuffer(1,velocity_);
         device_->setComputeBuffer(2,impacts_);
         const bool vulkan=device_->info().backend==gfx::Backend::Vulkan;
-        const bool bound=!vulkan || device_->bindComputeStorageTexture(0,output_);
-        if(!vulkan)device_->setComputeTexture(0,output_);
+        bool bound=true;
+        if(gles_)device_->setComputeBuffer(3,renderOut_);
+        else if(vulkan)bound=device_->bindComputeStorageTexture(0,output_);
+        else device_->setComputeTexture(0,output_);
         device_->setComputeUniforms(&params,sizeof(params));
         const bool encoded=bound && device_->dispatchChecked(count_);
         device_->endCompute();
         if(!encoded) {
             error_="SpectraFX evolution dispatch failed: "+device_->lastError();
             return false;
+        }
+        if(gles_){
+            gfx::BufferTextureCopy2D copy;
+            copy.width=int(kTextureWidth);copy.height=identityRowsFor(count_);
+            copy.rowPitchBytes=kTextureWidth*sizeof(render::float4);copy.bytesPerPixel=sizeof(render::float4);
+            if(!device_->copyStorageBufferToTexture2D(renderOut_,output_,copy)){
+                error_="SpectraFX GLES position copy failed: "+device_->lastError();
+                return false;
+            }
         }
         if(identityEnabled_)identityReady_=true;
         return true;
@@ -377,6 +414,8 @@ public:
     gfx::BufferHandle velocityBuffer() const {return velocity_;}
     // 16 bytes per particle, bounded to the RHI's 64-KiB async readback.
     gfx::BufferHandle impactBuffer() const {return impacts_;}
+    // GLES only: the kernel's render output before the copy into positionTexture() (tests/diagnostics).
+    gfx::BufferHandle renderBuffer() const {return renderOut_;}
     bool impactReadbackEligible() const {
         return ready() && !twin_ && feedbackEnabled_ && count_<=4096;
     }
@@ -392,7 +431,7 @@ public:
             ((uint64_t(count_)+kTextureWidth-1)/kTextureWidth);
         const uint64_t ids=identityEnabled_?cells*sizeof(SpectraFxCrystalIdentityTexel):0;
         if(twin_) return uint64_t(kTwinRing)*cells*sizeof(render::float4)+ids;
-        return ids+uint64_t(2)*count_*sizeof(render::float4) +
+        return ids+uint64_t(gles_?cells:0)*sizeof(render::float4)+uint64_t(2)*count_*sizeof(render::float4) +
                uint64_t(feedbackEnabled_?count_:1)*sizeof(render::float4) +
                cells*sizeof(render::float4);
     }
@@ -415,6 +454,7 @@ public:
         if(device_) {
             if(identityTexture_.valid())device_->destroyTexture(identityTexture_);
             if(impacts_.valid()) device_->destroyBuffer(impacts_);
+            if(renderOut_.valid()) device_->destroyBuffer(renderOut_);
             if(twin_) {
                 for(auto& t:ring_) if(t.valid()) device_->destroyTexture(t);
             } else if(output_.valid()) device_->destroyTexture(output_);
@@ -423,7 +463,7 @@ public:
             if(ownsShader_ && shader_.valid()) device_->destroyCompute(shader_);
         }
         device_=nullptr;
-        shader_={};position_={};velocity_={};impacts_={};output_={};count_=0;
+        shader_={};position_={};velocity_={};impacts_={};renderOut_={};output_={};count_=0;gles_=false;
         ring_={};
         identityTexture_={};identityEnabled_=identityReady_=identityDirty_=false;
         identitySerial_=0;identitySlots_.clear();identityPacked_.clear();
@@ -446,7 +486,8 @@ private:
                std::isfinite(seed.age) && std::isfinite(seed.lifetime) &&
                seed.age>=0 && seed.lifetime>=0 && seed.age<=seed.lifetime;
     }
-    int identityRows() const {return int((count_+kTextureWidth-1)/kTextureWidth);}
+    static int identityRowsFor(uint32_t count) {return int((count+kTextureWidth-1)/kTextureWidth);}
+    int identityRows() const {return identityRowsFor(count_);}
     bool uploadIdentity(const std::vector<SpectraFxCrystalIdentityTexel>& texels,int rows){
         gfx::TextureUploadDesc u{};
         u.width=int(kTextureWidth);u.height=rows;
@@ -544,7 +585,8 @@ private:
     }
     gfx::Device* device_=nullptr;
     gfx::ComputeHandle shader_;
-    gfx::BufferHandle position_,velocity_,impacts_;
+    gfx::BufferHandle position_,velocity_,impacts_,renderOut_;
+    bool gles_=false;
     gfx::TextureHandle output_,identityTexture_;
     bool identityEnabled_=false,identityReady_=false,identityDirty_=false;
     uint32_t identitySerial_=0;
