@@ -1,0 +1,63 @@
+# Agent rules: XR and phone AR (roadmap `inputflow/xr-ar`, release 4.2.0)
+
+Read completely before touching `engine/xr/`, `engine/platform/input/XrInput.h`, `engine/platform/XrSimulator.h`
+or `engine/render/OpenXrStereo.*`. InputFlow rules (`docs/agents/inputflow.md`) also apply to every XR control.
+
+## Owner rules
+
+- XR controllers and hands are InputFlow devices (`Device::XrButton`, `Device::XrAxis`). Runtime hosts (OpenXR,
+  WebXR, ARCore/ARKit, the simulator) only sample devices and call `XrInput::submit()`; they never dispatch actions,
+  keep their own bindings or call game code. Losing XR focus calls `XrInput::focusLost()`.
+- Poses (head, grip, aim, hand joints, AR camera) are presentation tracking. They never become authoritative ECS
+  state; interactions send validated Commands. In the deterministic numeric mode, command payloads are quantised to
+  `Real` at the command boundary; shared XR code never hard-wires fixed point.
+- One table of OpenXR suggested bindings: `engine/xr/OpenXrBindings.h`. Add profiles there, never in a host.
+  A profile the runtime rejects is skipped, never fatal. Extension profiles are listed with their extension.
+- `engine/` never includes `libraries/`. No genre names: XR code is shared by every kind of game and tool.
+- Every XR capability exposes native API, skill, MCP and Studio when it reaches users (stage X10 at the latest).
+- Optional SDKs stay behind options that are OFF by default (`AIVERSE_OPENXR`, later `AIVERSE_ARCORE`,
+  `AIVERSE_ARKIT`); a default build must not grow.
+
+## GPU twin exemptions
+
+| Code | Reason |
+| --- | --- |
+| `engine/platform/input/XrInput.h` gestures | per frame 2 hands × 26 joints, control code |
+| `engine/platform/XrSimulator.h` | ≤ 52 synthetic joints per frame for tests |
+| `engine/xr/OpenXrBindings.h` | static data read once per session |
+| `engine/xr/OpenXrInput.*` | runtime queries only, no bulk computation |
+
+Planned and to be recorded here when they land: throw velocity (ring buffer of 8–16 poses), teleport arc (≤ 2 arcs
+× 32 segments, Box3D queries), AR plane triangulation (convex ≤ 64 vertices, a few times per second). AR depth
+occlusion and the camera background are render passes and are compared to reference frames by PSNR.
+
+## Verification without hardware
+
+- `library_inputflow_xr` (standalone `tests/libraries` CMake): devices, gestures, preset, JSON, simulator.
+- `xr_openxr_input` (root CMake, needs the Khronos loader): binding table checks, then a live run against an
+  OpenXR runtime with `XR_MND_headless`. On Linux: install `libopenxr-dev libopenxr1-monado monado-service
+  mesa-vulkan-drivers`, start `XRT_COMPOSITOR_NULL=true monado-service` with a stdin that stays open (for example a
+  FIFO), then run ctest. Monado validates every suggested binding path of the core profiles. Headless sessions stop
+  at READY, so the focused `sync()` path and real controllers still need a headset run.
+
+## Stage log
+
+### X1 — InputFlow Stage 69 (2026-12-12, main 9ac1c9e0)
+XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanced-input-agent-handoff.md`.
+
+### X2 — OpenXR input (2026-12-12)
+- `engine/xr/OpenXrBindings.h`: actions and suggested bindings for khr/simple, oculus/touch, valve/index,
+  htc/vive, microsoft/motion, bytedance/pico4 (`XR_BD_controller_interaction`) and ext/hand_interaction_ext
+  (`XR_EXT_hand_interaction`).
+- `engine/xr/OpenXrInput.{h,cpp}`: action set with per-hand subaction paths, per-profile suggestion, attach,
+  grip/aim action spaces, `XR_EXT_hand_tracking` joints, current profile per hand, vibration, focus tracking.
+  A hand_interaction profile is reported as a tracked hand, not a controller.
+- `engine/render/OpenXrStereo.*`: enables available input extensions, creates `OpenXrInput` after the session
+  (stereo keeps working if the runtime refuses it), forwards session state and profile events, `attachInput()`
+  submits controllers, hands and the head pose (VIEW in LOCAL) after `xrWaitFrame`; focus loss → `focusLost()`.
+- Checks: `xr_openxr_input` PASS on Linux with Monado 21.0.0 (Ubuntu package) headless (all 5 core profiles accepted, lifecycle to
+  READY); `OpenXrInput.cpp` GCC and Clang `-Werror -pedantic`; `OpenXrStereo.cpp` MinGW `-fsyntax-only` (only
+  pre-existing `WglWindow.h` warnings). NOT RUN: Windows MSVC build with `AIVERSE_OPENXR=ON`, any headset, the
+  focused sync path, hand tracking on a real runtime.
+- Next: X2b Android OpenXR GLES host (Quest, Pico, Android XR) and haptics through `engine/platform/Haptics.h`;
+  X3 XR rig in ECS.

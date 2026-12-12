@@ -556,8 +556,13 @@ xr.focusLost();                     // headset off / XR focus lost: Canceled for
   controllers ↔ tracked hands, left mouse = trigger/pinch, middle mouse or G = grip/grab, P = point, Z/X = primary/
   secondary, M = menu, arrows = thumbstick. `step(dt)` returns an `XrFrame` for `XrInput::submit`.
   `XrSimulator::syntheticHand()` builds test skeletons.
-- Not yet (next stages, see the 4.2.0 roadmap item `xr-ar`): OpenXR action sets and profiles, WebXR input sources,
-  haptics output, the ECS rig, grab/throw, teleport, in-world UI and AR.
+- OpenXR (stage X2): `engine/xr/OpenXrInput` suggests bindings for khr/simple, oculus/touch, valve/index,
+  htc/vive, microsoft/motion, pico4 and hand_interaction profiles (table in `engine/xr/OpenXrBindings.h`), reads
+  `XR_EXT_hand_tracking` joints and vibrates controllers (`vibrate(hand, amplitude, seconds, hz)`). With LENS
+  OpenXR output, call `OpenXrStereo::attachInput(&xr)`; every `frame()` then submits controllers, hands and the head
+  pose, and focus loss cancels held actions.
+- Not yet (next stages, see the 4.2.0 roadmap item `xr-ar` and `docs/agents/xr.md`): Android OpenXR host, WebXR
+  input sources, the ECS rig, grab/throw, teleport, in-world UI and AR.
 
 ## Canonical InputFlow native API
 
