@@ -2,6 +2,10 @@
 #include "TwinBenchReport.h"
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+// GfxMetal.mm is compiled into this runner; packaged Metal artifacts are not used (same stub as the other Metal runners).
+namespace aiverse::platform {
+bool readContentFile(const std::string&,std::string& out){out.clear();return false;}
+}
 int main(int argc, char** argv) {
     @autoreleasepool {
         aiverse::twinbench::BenchArgs args;
