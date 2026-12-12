@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "id": "reel-video",
+  "owner": "render",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agent-handoffs/reel-video-initial.md",
+    "docs/agent-handoffs/reel-video-v1.md",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/devlog/releases.json",
+    "docs/devlog/systems.json",
+    "docs/features/reel-video.json",
+    "docs/video.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/video/GpuVideoColor.h",
+    "engine/video/Mp4.cpp",
+    "engine/video/Mp4.h",
+    "engine/video/VideoClock.h",
+    "engine/video/VideoCodec.cpp",
+    "engine/video/VideoCodec.h",
+    "engine/video/VideoColor.h",
+    "engine/video/VideoFrameReader.cpp",
+    "engine/video/VideoFrameReader.h",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_video_fixture.h",
+    "tests/video/video_core_test.cpp",
+    "tests/video/video_ffmpeg_interop.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage V1 core implemented (MP4/MOV demux+mux, built-in Motion-JPEG/PCM codec, codec registry, media clock, CPU VideoFrameReader, color conversion with GPU twin). Video textures (V2), platform codecs (V3), clip recording (V4) and instant replay (V5) are pending.",
+      "evidence": []
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Shared engine code under engine/video (library aiverse_video, no engine deps, no genre code); presentation only, no simulation state. GPU twins video.yuv_to_rgb / video.rgb_to_nv12 BitExact; container, clock and built-in codec exempt with reasons in docs/video.md. Reviewed at V1; full acceptance after V2.",
+      "evidence": [
+        "docs/video.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Public headers engine/video/Mp4.h, VideoCodec.h, VideoColor.h, GpuVideoColor.h, VideoClock.h, VideoFrameReader.h exercised by tests/video/video_core_test.cpp; ECS components land in V2.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "No measurements yet; GPU color conversion budget and recording overhead are measured in V2/V4.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux: built-in codec + Vulkan (lavapipe) twin verified. Metal/GLES twin and VideoToolbox/MediaCodec/Media Foundation/WebCodecs backends untested (V3/V4, Mac/Android via the coordinator).",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "No new third-party code: stb_image (JPEG only) and stb_image_write already vendored; platform codecs are system frameworks (V3/V4).",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "VideoFrameReader and the built-in codec run headless (tests); headless video components in V2.",
+      "evidence": [
+        "docs/evidence/reel-video-v1-linux.json"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "V1 core tests pass on Linux (video_core, video_ffmpeg_interop, compute_gpu_vulkan video twins); V2-V5 tests pending.",
+      "evidence": [
+        "docs/evidence/reel-video-v1-linux.json",
+        "tests/video/video_core_test.cpp",
+        "tests/video/video_ffmpeg_interop.py",
+        "tests/render/compute_gpu_video_fixture.h"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Stage handoffs: initial, V1.",
+      "evidence": [
+        "docs/agent-handoffs/reel-video-v1.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "docs/video.md (design, codecs, twins, stage plan) and docs/compute-gpu.md section; user guide and skill with V2.",
+      "evidence": [
+        "docs/video.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/reel-video-v1-linux.json"
+  ]
+}

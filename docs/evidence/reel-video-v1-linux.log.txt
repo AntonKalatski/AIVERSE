@@ -1,0 +1,17 @@
+REEL video core: PASS
+  reel.mov: ffprobe/ffmpeg read OK (rotation 0)
+  reel.mp4: ffprobe/ffmpeg read OK (rotation 90)
+  x264.mp4: REEL demux matches ffprobe
+  ffmjpeg.mov: REEL demux matches ffprobe
+  rotated.mp4: display rotation read
+  ffmjpeg-smooth.mov frame 0: REEL vs ffmpeg 47.3 dB
+  ffmjpeg-smooth.mov frame 11: REEL vs ffmpeg 47.2 dB
+  ffmjpeg-smooth.mov frame 23: REEL vs ffmpeg 47.4 dB
+REEL ffmpeg interop: PASS
+[gfx] Vulkan ray tracing: VK_KHR_ray_query on llvmpipe (LLVM 20.1.2, 256 bits) (software), max instances 16777215, max triangles/BLAS 536870911
+[gfx] Vulkan experiments: gpuTiming=0 deps=wide depthStore=1
+  video color: NV12/I420 -> RGBA and RGBA -> NV12, 4 color spaces x 5 sizes + one sliced 2688x1600 frame, bit-identical
+COMPUTE GPU twins PASS
+compute_twin_catalog: OK, 88 algorithms (49 bit-exact, 25 tolerance/conservative, 14 exempt), 37 support headers
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+numeric mode debt: ok (419 files, 3582 uses of the fixed-point representation left)

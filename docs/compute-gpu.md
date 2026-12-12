@@ -432,3 +432,14 @@ and GLES 3.1: 7 storage buffers + uniform slot 8; render positions are copied fr
 `cloth_gpu_parity_metal` compare it with the CPU solver run in the same colour order (tolerance: max 5 mm, RMS 0.5 mm
 per particle; measured worst 1.4 mm on lavapipe / llvmpipe; cloth is presentation-only float simulation) and check
 GPU sleep. Details: docs/cloth.md.
+
+## Video color conversion
+
+`engine/video/GpuVideoColor.h` (`GpuVideoColor`), twins of `engine/video/VideoColor.h` for REEL video
+(docs/video.md): `video.yuv_to_rgb` (NV12 or I420 to RGBA8, BT.601 / BT.709, limited or full range) and
+`video.rgb_to_nv12` (RGBA8 to NV12 for encoders, 2x2 chroma average). Both sides use the same integer arithmetic
+(coefficients in 1/16384, round half up, clamp), so the check is BitExact. One thread per output pixel or per output
+word of four samples; frames larger than one dispatch are sliced. Measured on lavapipe: bit-identical for four color
+spaces, odd sizes with padded strides and a 2688x1600 frame (tests/render/compute_gpu_video_fixture.h). The container,
+the media clock and the built-in Motion-JPEG/PCM codec are exempt (`video.container`, `video.media_clock`,
+`video.builtin_codec`): control and I/O, and the platform hardware codecs do the production compression.

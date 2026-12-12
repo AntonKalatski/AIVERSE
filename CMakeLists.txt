@@ -987,6 +987,12 @@ endif()
 add_library(aiverse_game_audio STATIC engine/audio/GameAudio.cpp engine/audio/AudioScriptSound.cpp)
 target_link_libraries(aiverse_game_audio PUBLIC aiverse_game aiverse_audio)
 
+# REEL video (docs/video.md): MP4/MOV container, codec registry with the built-in Motion-JPEG/PCM backend, CPU
+# frame reader. No engine dependencies; platform codec backends join in later stages.
+add_library(aiverse_video STATIC engine/video/Mp4.cpp engine/video/VideoCodec.cpp engine/video/VideoFrameReader.cpp)
+target_include_directories(aiverse_video PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(aiverse_video PUBLIC cxx_std_20)
+
 # Particles: CPU simulation + RHI rendering (presentation only), and the RTS event bridge.
 add_library(aiverse_fx STATIC engine/fx/FxEffect.cpp engine/fx/ParticleSystem.cpp engine/fx/FxEmit.cpp engine/fx/FxRender.cpp engine/fx/FxMeshes.cpp)
 # Metal compute subset + portable CPU fallback (opt-in SpectraFX v1).
@@ -5250,6 +5256,15 @@ if(AIVERSE_BUILD_TESTS AND AIVERSE_DESKTOP)
     target_compile_features(aiverse_compute_policy_test PRIVATE cxx_std_20)
     target_link_libraries(aiverse_compute_policy_test PRIVATE Threads::Threads)
     add_test(NAME compute_policy COMMAND aiverse_compute_policy_test)
+    # REEL video core (docs/video.md) and the ffmpeg cross-check (skipped when ffmpeg is not installed).
+    add_executable(aiverse_video_core_test tests/video/video_core_test.cpp)
+    target_link_libraries(aiverse_video_core_test PRIVATE aiverse_video)
+    add_test(NAME video_core COMMAND aiverse_video_core_test)
+    set_tests_properties(video_core PROPERTIES LABELS "VIDEO" TIMEOUT 120)
+    if(Python3_EXECUTABLE)
+        add_test(NAME video_ffmpeg_interop COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/video/video_ffmpeg_interop.py $<TARGET_FILE:aiverse_video_core_test>)
+        set_tests_properties(video_ffmpeg_interop PROPERTIES LABELS "VIDEO" TIMEOUT 300 SKIP_RETURN_CODE 77)
+    endif()
 endif()
 
 # Skill metadata is checked alongside native integration; isolation is a host-only build check.
