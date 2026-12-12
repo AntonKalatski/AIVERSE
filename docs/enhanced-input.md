@@ -567,8 +567,11 @@ xr.focusLost();                     // headset off / XR focus lost: Canceled for
 - Grab and throw (stage X4, `engine/xr/XrGrab.h`): `XrGrabbable` entities are held through validated
   `XrGrabCommand`s; `XrGrabDriver` turns GrabLeft/GrabRight into commands and estimates throw velocity; physics
   follows the held target by velocity (`driveHeldBodies`) and launches throws (`applyXrThrows`).
+- Teleport (stage X5, `engine/xr/XrTeleport.h`): `XrTeleportDriver` reads TeleportAim, draws a ballistic arc
+  checked for slope, range and an optional navigation snap, fades out and emits an `XrTeleportCommand` that
+  `applyXrTeleportCommands()` validates in the tick (range, cooldown, server check).
 - Not yet (next stages, see the 4.2.0 roadmap item `xr-ar` and `docs/agents/xr.md`): Android OpenXR host, WebXR
-  input sources, teleport, in-world UI and AR.
+  input sources, in-world UI and AR.
 
 ## Canonical InputFlow native API
 

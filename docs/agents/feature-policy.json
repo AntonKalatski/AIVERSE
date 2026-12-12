@@ -2069,6 +2069,18 @@
         "engine/xr/XrGrab.h"
       ]
     },
+    "xr-teleport": {
+      "requires": [
+        "xr-rig"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/xr/XrTeleport.h"
+      ]
+    },
     "macro-slab-shader-scope": {
       "requires": [],
       "roadmap": {
