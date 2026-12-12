@@ -1,0 +1,23 @@
+video_mocap_core: rms 0.0236 -> 0.0138 m, jitter 0.0455 -> 0.0090, rejected 16 filled 264 missing 42
+video_mocap_core: OK
+video_mocap_solve: Walk source rig: max joint error 0.0099 m, root 0.0018 m
+video_mocap_solve: Walk variant rig: max limb direction error 0.040 deg, knee plane 0.028 deg, foot 0.0000 m
+video_mocap_solve: TurnLeft source rig: max joint error 0.0099 m, root 0.0000 m
+video_mocap_solve: TurnLeft variant rig: max limb direction error 0.034 deg, knee plane 0.034 deg, foot 0.0000 m
+video_mocap_solve: noisy end to end: mean hand/foot error 0.0177 m, max 0.0982 m
+video_mocap_solve: OK
+video_mocap_feet: clean clip: 7 contact segments, slide 0.000 m/s
+video_mocap_feet: tilt 1.22 deg, contacts agree 98.4 %, 7 segments, slide 0.217 -> 0.000 m/s, penetration 0.0000 m
+video_mocap_feet: hip-centred root: travelled 3.578 m (truth 3.600), direction error 0.44 deg, slide 0.000 m/s
+video_mocap_feet: OK
+video_mocap_lift: side, exact lengths: MPJPE 0.0181 m, root error 0.2 % of distance, depth 6.00 m, mirror 0
+video_mocap_lift: angled, exact lengths: MPJPE 0.0364 m, root error 1.1 % of distance, depth 6.02 m, mirror 0
+video_mocap_lift: angled, template lengths, 1.5 px noise: MPJPE 0.1200 m, root error 11.8 % of distance, depth 5.47 m, mirror 0
+video_mocap_lift: angled, template lengths: MPJPE 0.0823 m, root error 9.7 % of distance, depth 5.50 m, mirror 0
+video_mocap_lift: OK
+layer edges by debt id: {}
+layers: OK
+numeric mode debt: ok (419 files, 3582 uses of the fixed-point representation left)
+compute_twin_catalog: OK, 112 algorithms (49 bit-exact, 30 tolerance/conservative, 33 exempt), 37 support headers
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+215 entries, 0 errors

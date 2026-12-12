@@ -1,0 +1,11 @@
+{
+  "sha": "dfbb29d4f3412567e9479090732ccfada4efd6c8",
+  "argv": [
+    "bash",
+    "-c",
+    "for t in core solve feet lift; do \"$BUILD_ROOT\"/aiverse_video_mocap_${t}_tests || exit 1; done; python3 tools/layers/check_layers.py && python3 tools/numeric/check_numeric_mode.py && python3 tools/compute/check_twin_catalog.py && python3 tools/genre/check_engine_genre_free.py && python3 tools/site/build.py check"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/video-mocap-c4-merged-linux.log.txt",
+  "sha256": "e3eeca197e620303714bb2dd2d13dbd5bacedf5764765f4dfe34b38de80faac5"
+}
