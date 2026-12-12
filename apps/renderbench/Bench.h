@@ -1541,7 +1541,7 @@ struct Bench {
         if(st.warmFrames<=3||st.warmFrames%100==0)std::fprintf(stderr,"[init] warm-up frame %d at +%.2f s (quiet %d, pending: %zu shaders, %zu pipelines, %zu colour variants)\n",st.warmFrames,secondsSinceProcessStart(),st.quietFrames,ws.shaderJobs,ws.pipelineJobs,ws.colorVariants);
         // Dynamic GI converges here too: until its first convergence draw() presents nothing (the window would
         // show a frozen, half-faded loading screen for seconds after the fade, look-1 2026-11-30).
-        const bool giReady=!dynamicGi.enabled||dynamicGi.converged;
+        const bool giReady=!dynamicGi.enabled||dynamicGi.converged||dynamicGi.showWhileConverging;
         // The spawn can be presented while distant hall variants continue compiling.
         const bool spawnReady=streamDuringStartup&&renderer.drawCalls()>0&&(!luma.enabled||luma.composedFrames>=2);
         if((st.warmFrames>=12&&giReady&&(st.quietFrames>=8||spawnReady))||ms(st.warmStart,Clock::now())>30000) {
@@ -2226,7 +2226,7 @@ struct Bench {
         if(config.has("modelWindRig"))modelWindRig.apply(renderer,
             options.freezeTime>=0?double(options.freezeTime):options.previewSeconds>0
                 ?previewTime+options.tourStart:double(frame)/60.0);
-        if(options.walk&&dynamicGi.enabled&&!dynamicGi.converged&&!dynamicGi.relighting)renderer.clearDynamicGiOverlay();
+        if(options.walk&&dynamicGi.enabled&&!dynamicGi.converged&&!dynamicGi.relighting&&!dynamicGi.showWhileConverging)renderer.clearDynamicGiOverlay();
         else if(!dynamicGi.attach(renderer)){fail("dynamicGI receiver admission failed");if(ownsFrame)d.endFrame();return;}
         {auto s=stalls.scope("scene.submit/model");
         ModelDraw md;md.model=model.get();if(mainNodeWorld.size()==model->nodes.size())md.nodeWorld=&mainNodeWorld;
@@ -2736,6 +2736,8 @@ struct Bench {
             v.set("plainDraws",Json::number(int64_t(vivid.plainDraws)));v.set("publications",Json::number(int64_t(vivid.publications)));
             v.set("releases",Json::number(int64_t(vivid.releases)));report.set("vivid",v);}
         report.set("dynamicGiConvergenceMs",Json::number(dynamicGi.convergenceMs));
+        report.set("dynamicGiProgress",Json::number(dynamicGi.progress()));
+        report.set("dynamicGiMaxProbesPerFrame",Json::number(int64_t(dynamicGi.probesPerFrameCap)));
         if(options.macroReview){
             report.set("macroReviewHud",macroHud.report());
             macroHud.shutdown(d);

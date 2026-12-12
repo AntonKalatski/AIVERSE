@@ -2609,6 +2609,14 @@
         "id": "renderbench-scene-check"
       },
       "api_paths": []
+    },
+    "renderbench-gi-webgl2": {
+      "requires": [],
+      "roadmap": {
+        "system": "lighting",
+        "id": "renderbench-gi-webgl2"
+      },
+      "api_paths": []
     }
   },
   "claims": []

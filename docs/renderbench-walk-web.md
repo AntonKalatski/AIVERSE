@@ -83,3 +83,21 @@ const ppm = await page.evaluate(() => Array.from(window.aiverseCapture));
 
 Software GL (headless Chrome with SwiftShader) runs at a few frames per second: keep `capture-frames`
 low there and compare stills from the same GPU only.
+
+## Dynamic GI on WebGL2
+
+WebGL2 has no compute shaders, so `dynamicGI` runs on the CPU backend there (one cascade, no scrolling).
+Each frame traces at most `maxProbesPerFrame` probes within `cpuBudgetMs`. The default cap is 4, raised
+with the grid (probes / 240, at most 64); set it explicitly (1..1024) for large grids. Convergence takes
+about probes ÷ probes per frame ÷ frame rate: a 24×4×16 grid (1536 probes) at 4 per frame and 30 fps needs
+13 s, and at the 1 fps of software GL several minutes.
+
+- Progress is logged every 10 %: `[gi] CPU probes 98/192 traced (50%) at 25.7 s, 4 per frame at most`.
+  The report has `dynamicGiProgress`, `dynamicGiMaxProbesPerFrame` and `dynamicGiConvergenceMs`.
+- Walk mode shows GI only once every probe has converged. `"showWhileConverging": true` presents the
+  partly traced CPU atlas instead, so bounce light fills in while you walk.
+- GI sources are separate from the direct light: `dynamicGI.sunIntensity` and `skyIntensity` default to 0,
+  and the direct `sunIntensity` does not feed GI. Set them to the direct values for a physical balance;
+  `indirectIntensity` (0..16, default 1) then scales all bounce light (sun, sky and point lights) without
+  touching the direct sun. Use it instead of doubling the GI sun.
+- `probeGI` cannot be combined with `dynamicGI`.

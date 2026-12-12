@@ -466,3 +466,12 @@ baked presentation data that no simulation reads; the user declined a fixed-poin
 is checked against the CPU by tolerance (PSNR >= 40 dB, mean abs <= 0.5 % of peak, mask <= 1/255; tests
 `bake_gpu_*`). Details: docs/compute-gpu.md "Lightmap baker", docs/lightbake.md "GPU path".
 
+
+## Dynamic GI host: WebGL2 controls (2026-12-12, renderbench-gi-webgl2, 4.1.0)
+
+`engine/render/DynamicGiHost.h` recipe keys for CPU GI (WebGL2, no compute): `maxProbesPerFrame` (1..1024;
+default 4 raised to probes/240, at most 64; the `cpuBudgetMs` time budget still caps it), `indirectIntensity`
+(0..16, scales every published GI source; stored sources stay unscaled, so time-of-day and light dimmers keep
+working), `showWhileConverging` (present the partly traced CPU atlas). CPU progress is logged every 10 % and
+exposed as `progress()`. No GPU twin change: the CPU and GPU bridges are untouched; only the host publishes
+scaled copies. Docs: `docs/renderbench-walk-web.md` "Dynamic GI on WebGL2".

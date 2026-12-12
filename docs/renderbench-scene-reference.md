@@ -66,7 +66,7 @@ Keys ending in `Note` or `Fingerprint`, and `id`, are free-form metadata.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `dynamicGI` | object | Dynamic probe GI {backend auto\|cpu\|gpu, dimensions [x,y,z] 1..256, samples 8..128, cascades 1..3, spacing\|distance > 0, origin, scroll, cpuBudgetMs, sunDirection, sunColor, sunIntensity, skyColor, skyIntensity}. WebGL2 uses the CPU backend. |
+| `dynamicGI` | object | Dynamic probe GI {backend auto\|cpu\|gpu, dimensions [x,y,z] 1..256, samples 8..128, cascades 1..3, spacing\|distance > 0, origin, scroll, cpuBudgetMs, maxProbesPerFrame 1..1024, indirectIntensity 0..16, showWhileConverging, sunDirection, sunColor, sunIntensity, skyColor, skyIntensity}. GI sources are separate from the direct light: sunIntensity and skyIntensity default to 0. WebGL2 has no compute, so it runs on the CPU backend (one cascade, no scroll). |
 | `probeGI` | object | Cached environment probes for fixed geometry {quality off\|mobile\|high, sun, sky, points}. Not combined with dynamicGI. Ignored in profile low. |
 | `luma` | object | LUMA GI corridor (profile full). |
 

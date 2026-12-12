@@ -1700,6 +1700,16 @@
           "id": "reflection-probes",
           "text": "Снимок комнаты добавляет в отражение объекты за пределами кадра. При смене освещения его можно обновить. Эффект проверен на Metal, а также с программным рендерингом OpenGL ES и Vulkan.",
           "textEn": "A room capture adds off-screen objects to reflections. Refresh it after lighting changes. Verified on Metal and with software rendering on OpenGL ES and Vulkan."
+        },
+        {
+          "id": "renderbench-gi-webgl2",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Динамический GI на WebGL2: прогресс, лимит проб, множитель",
+          "titleEn": "Dynamic GI on WebGL2: progress, probe cap, indirect multiplier",
+          "text": "CPU-GI пишет прогресс сходимости каждые 10 %, лимит проб за кадр задаётся в рецепте и по умолчанию растёт с сеткой, showWhileConverging показывает GI до сходимости, indirectIntensity масштабирует отражённый свет без изменения прямого солнца.",
+          "textEn": "CPU GI logs convergence progress every 10 %, the per-frame probe cap is a recipe key whose default grows with the grid, showWhileConverging presents GI before convergence, and indirectIntensity scales bounce light without changing the direct sun."
         }
       ],
       "taglineEn": "Lighting and global illumination",

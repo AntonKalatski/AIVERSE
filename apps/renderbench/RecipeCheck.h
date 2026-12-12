@@ -79,7 +79,7 @@ inline const std::vector<RecipeKey>& recipeKeys() {
         {"pointShadowFilter", K::String, "Lighting", "Point shadow filter."},
         {"enclosedLightCells", K::Object, "Lighting", "Light cells closed off from the sky."},
         {"interiorVolumes", K::Array, "Lighting", "Rooms without open sky: occluded hemisphere ambient (engine/render/InteriorVolumes.h)."},
-        {"dynamicGI", K::Object, "Global illumination", "Dynamic probe GI {backend auto|cpu|gpu, dimensions [x,y,z] 1..256, samples 8..128, cascades 1..3, spacing|distance > 0, origin, scroll, cpuBudgetMs, sunDirection, sunColor, sunIntensity, skyColor, skyIntensity}. WebGL2 uses the CPU backend."},
+        {"dynamicGI", K::Object, "Global illumination", "Dynamic probe GI {backend auto|cpu|gpu, dimensions [x,y,z] 1..256, samples 8..128, cascades 1..3, spacing|distance > 0, origin, scroll, cpuBudgetMs, maxProbesPerFrame 1..1024, indirectIntensity 0..16, showWhileConverging, sunDirection, sunColor, sunIntensity, skyColor, skyIntensity}. GI sources are separate from the direct light: sunIntensity and skyIntensity default to 0. WebGL2 has no compute, so it runs on the CPU backend (one cascade, no scroll)."},
         {"probeGI", K::Object, "Global illumination", "Cached environment probes for fixed geometry {quality off|mobile|high, sun, sky, points}. Not combined with dynamicGI."},
         {"luma", K::Object, "Global illumination", "LUMA GI corridor (profile full)."},
         {"reflectionProbes", K::Array, "Reflections", "Reflection probe placements."},
@@ -263,6 +263,9 @@ inline std::vector<RecipeIssue> checkRecipe(const Json& recipe, const std::strin
         if (gi.has("backend")) { const auto b = gi.getStr("backend"); if (b != "auto" && b != "cpu" && b != "gpu") error("dynamicGI.backend", "must be auto, cpu or gpu"); }
         for (const char* k : {"origin", "sunDirection", "sunColor", "skyColor"})
             if (gi.has(k) && !vec3(gi[k])) error(std::string("dynamicGI.") + k, "expected [x, y, z]");
+        if (gi.has("maxProbesPerFrame")) { const double m = gi["maxProbesPerFrame"].toDouble(-1); if (!(m >= 1 && m <= 1024 && std::floor(m) == m)) error("dynamicGI.maxProbesPerFrame", "must be an integer 1..1024"); }
+        if (gi.has("indirectIntensity") && !(finite(gi["indirectIntensity"]) && gi["indirectIntensity"].toDouble() >= 0 && gi["indirectIntensity"].toDouble() <= 16)) error("dynamicGI.indirectIntensity", "must be 0..16");
+        if (gi.has("showWhileConverging") && gi["showWhileConverging"].type() != Json::Type::Bool) error("dynamicGI.showWhileConverging", "expected boolean");
         if (recipe.has("probeGI")) error("dynamicGI", "cannot be combined with probeGI");
     }
     // volumetricLight (Bench.h)
