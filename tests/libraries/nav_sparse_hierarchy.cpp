@@ -287,10 +287,12 @@ void testLinksAcrossWall() {
 }
 
 void testIncremental() {
-    for (uint32_t sc = 0; sc < 4; ++sc) {
+    // three scenes, 18 voxels high: the same edit modes and brick-boundary sizes as before at about half the
+    // build cost (the Mac quick gate runs this test in Debug under Rosetta, where the old four scenes neared 240 s)
+    for (uint32_t sc = 0; sc < 3; ++sc) {
         Rng r{5000 + sc};
-        VolumeGrid g = randomGrid(r, 33 + int32_t(sc) * 4, 26, 21 + int32_t(sc) * 2, 22);
-        const std::vector<NavVoxel> anchors{{17, 9, 10}, {30, 20, 3}};
+        VolumeGrid g = randomGrid(r, 33 + int32_t(sc) * 4, 18, 21 + int32_t(sc) * 2, 22);
+        const std::vector<NavVoxel> anchors{{17, 9, 10}, {30, 14, 3}};
         SparseVolumeHierarchy H;
         H.build(sparseNavFromGrid(g), anchors);
         for (int edit = 0; edit < 6; ++edit) {
