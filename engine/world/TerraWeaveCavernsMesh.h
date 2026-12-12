@@ -35,6 +35,45 @@ inline int64_t caveFieldCmUnchecked(const Settings& s, PointCm p) {
 inline int64_t caveFieldCm(const Settings& s,PointCm p) {
     validate(s);validatePoint(p);return caveFieldCmUnchecked(s,p);
 }
+// Cube corners and the globally constant decomposition into six tetrahedra around the 0-6 diagonal (face
+// diagonals agree at chunk borders). Shared with the GPU twin (engine/render/TerraWeaveCavernsGpuMesh.h).
+inline constexpr int kCaveCorners[8][3]={{0,0,0},{1,0,0},{1,1,0},{0,1,0},
+    {0,0,1},{1,0,1},{1,1,1},{0,1,1}};
+inline constexpr int kCaveTetra[6][4]={{0,1,2,6},{0,2,3,6},{0,3,7,6},
+    {0,7,4,6},{0,4,5,6},{0,5,1,6}};
+// Chunk-local mesh vertex (metres) at world point p with the integer field gradient (gx, gy, gz).
+inline MeshVertex caveMeshVertex(PointCm p,PointCm origin,double gx,double gy,double gz) {
+    const double len=std::sqrt(gx*gx+gy*gy+gz*gz);
+    return {float(double(p.x-origin.x)/100),float(double(p.y-origin.y)/100),
+        float(double(p.z-origin.z)/100),float(len?-gx/len:0),
+        float(len?-gy/len:1),float(len?-gz/len:0)};
+}
+// Vertex on the lattice edge (ap, av) -> (bp, bv): the interpolated point rounded to whole centimetres, the normal
+// from central differences of the field at +-spacing/2 around it. The argument order is the mesher's.
+template<class Field>
+inline MeshVertex caveEdgeVertex(const Field& field,PointCm origin,int32_t spacingCm,PointCm ap,int64_t av,PointCm bp,int64_t bv) {
+    const double t=av==bv?0.5:std::clamp(double(av)/(double(av)-double(bv)),0.0,1.0);
+    const PointCm p{int64_t(std::llround(double(ap.x)+double(bp.x-ap.x)*t)),
+        int64_t(std::llround(double(ap.y)+double(bp.y-ap.y)*t)),
+        int64_t(std::llround(double(ap.z)+double(bp.z-ap.z)*t))};
+    const int64_t d=std::max<int64_t>(1,spacingCm/2);
+    const double gx=double(field(PointCm{p.x+d,p.y,p.z})-field(PointCm{p.x-d,p.y,p.z}));
+    const double gy=double(field(PointCm{p.x,p.y+d,p.z})-field(PointCm{p.x,p.y-d,p.z}));
+    const double gz=double(field(PointCm{p.x,p.y,p.z+d})-field(PointCm{p.x,p.y,p.z-d}));
+    return caveMeshVertex(p,origin,gx,gy,gz);
+}
+// Interpolation is rounded to integer centimetres. Distinct tetrahedron edges can therefore land on the same
+// point (or line): such zero-area facets are left out of the shared visual/collision source.
+inline bool caveFacetDegenerate(const MeshVertex& a,const MeshVertex& b,const MeshVertex& c) {
+    const auto cm=[](MeshVertex v){return std::array<int64_t,3>{
+        int64_t(std::llround(double(v.x)*100.)),
+        int64_t(std::llround(double(v.y)*100.)),
+        int64_t(std::llround(double(v.z)*100.))};};
+    const auto pa=cm(a),pb=cm(b),pc=cm(c);
+    const int64_t cmUx=pb[0]-pa[0],cmUy=pb[1]-pa[1],cmUz=pb[2]-pa[2];
+    const int64_t cmVx=pc[0]-pa[0],cmVy=pc[1]-pa[1],cmVz=pc[2]-pa[2];
+    return cmUy*cmVz==cmUz*cmVy && cmUz*cmVx==cmUx*cmVz && cmUx*cmVy==cmUy*cmVx;
+}
 template<class Field>
 inline CaveMesh generateCaveMeshSampled(const Settings& s,ChunkKey3 key,uint32_t resolution,int32_t spacingCm,Field field) {
     validate(s);
@@ -54,37 +93,13 @@ inline CaveMesh generateCaveMeshSampled(const Settings& s,ChunkKey3 key,uint32_t
         samples[idx(x,y,z)]=field({origin.x+int64_t(x)*spacingCm,
             origin.y+int64_t(y)*spacingCm,origin.z+int64_t(z)*spacingCm});
     struct Node{PointCm p;int64_t v;};
-    constexpr int corners[8][3]={{0,0,0},{1,0,0},{1,1,0},{0,1,0},
-        {0,0,1},{1,0,1},{1,1,1},{0,1,1}};
-    // Globally constant cube decomposition: face diagonals agree at chunk borders.
-    constexpr int tetra[6][4]={{0,1,2,6},{0,2,3,6},{0,3,7,6},
-        {0,7,4,6},{0,4,5,6},{0,5,1,6}};
+    const auto& corners=kCaveCorners;
+    const auto& tetra=kCaveTetra;
     auto vert=[&](const Node& a,const Node& b)->MeshVertex {
-        const double t=a.v==b.v?0.5:std::clamp(double(a.v)/(double(a.v)-double(b.v)),0.0,1.0);
-        const PointCm p{int64_t(std::llround(double(a.p.x)+double(b.p.x-a.p.x)*t)),
-            int64_t(std::llround(double(a.p.y)+double(b.p.y-a.p.y)*t)),
-            int64_t(std::llround(double(a.p.z)+double(b.p.z-a.p.z)*t))};
-        const int64_t d=std::max<int64_t>(1,spacingCm/2);
-        const double gx=double(field({p.x+d,p.y,p.z})-field({p.x-d,p.y,p.z}));
-        const double gy=double(field({p.x,p.y+d,p.z})-field({p.x,p.y-d,p.z}));
-        const double gz=double(field({p.x,p.y,p.z+d})-field({p.x,p.y,p.z-d}));
-        const double len=std::sqrt(gx*gx+gy*gy+gz*gz);
-        return {float(double(p.x-origin.x)/100),float(double(p.y-origin.y)/100),
-            float(double(p.z-origin.z)/100),float(len?-gx/len:0),
-            float(len?-gy/len:1),float(len?-gz/len:0)};
+        return caveEdgeVertex(field,origin,spacingCm,a.p,a.v,b.p,b.v);
     };
     auto emit=[&](MeshVertex a,MeshVertex b,MeshVertex c,bool reverse){
-        // Interpolation is rounded to integer centimetres above. Distinct
-        // tetrahedron edges can therefore land on the same point (or line).
-        // Omit zero-area facets from the shared visual/collision source.
-        const auto cm=[](MeshVertex v){return std::array<int64_t,3>{
-            int64_t(std::llround(double(v.x)*100.)),
-            int64_t(std::llround(double(v.y)*100.)),
-            int64_t(std::llround(double(v.z)*100.))};};
-        const auto pa=cm(a),pb=cm(b),pc=cm(c);
-        const int64_t cmUx=pb[0]-pa[0],cmUy=pb[1]-pa[1],cmUz=pb[2]-pa[2];
-        const int64_t cmVx=pc[0]-pa[0],cmVy=pc[1]-pa[1],cmVz=pc[2]-pa[2];
-        if(cmUy*cmVz==cmUz*cmVy && cmUz*cmVx==cmUx*cmVz && cmUx*cmVy==cmUy*cmVx)return;
+        if(caveFacetDegenerate(a,b,c))return;
         if(reverse)std::swap(b,c);
         const uint32_t i=uint32_t(out.vertices.size());
         out.vertices.push_back(a);out.vertices.push_back(b);out.vertices.push_back(c);

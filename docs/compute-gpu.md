@@ -310,20 +310,28 @@ results, so it was not done.
 - `field` (points) and `gridValues` (chunk lattice): `caveFieldCmUnchecked`, bit-identical. Every hash, floor division,
   Q16 capsule projection and truncating division runs in int64 on `uvec2`. These values are the signed-centimetre
   authority (docs/agents/caverns.md).
-- `countTriangles` -> `gpuCavePrefix` -> `emitTriangles` -> `gpuCaveCompact`: the marching-tetrahedra mesh in the
-  CPU's triangle order and layout. `GPU-TWIN: exempt — derived visual/collision geometry, not the authoritative field;
-  tolerance-verified`. Classification and order come from integer signs and are exact. Vertex positions are the exact
-  rational edge crossing rounded half away from zero (the CPU rounds a double). The two agree except where a double
-  could misround an exact x.5 tie; such triangles are flagged, and the check allows those vertices 1 cm. Normals are
-  float instead of double (check 1e-4). Zero-area facets are culled from integer centimetres like the CPU.
-- Measured on lavapipe and llvmpipe: every sample bit-identical; every vertex position identical (4743 tie-flagged
-  candidate triangles, none differed); normals within 6e-8.
-- Adreno: `GpuCaveMesh::meshSupported` is false on Adreno devices and `gridValues`, `countTriangles` and
-  `emitTriangles` refuse to encode there, so chunk meshes are built on the CPU (`generateCaveMesh`). On the Galaxy
-  A05s (Adreno 610) the 33^3 grid dispatch and any emit dispatch over about 100 triangles lost the device (KGSL
-  timestamp timeout): one emit thread runs up to 12 triangles x 18 cave field evaluations, and each evaluation does
-  dozens of 64-iteration int64 divisions. Point density (`field`) still runs on the GPU there. Cheaper kernels for
-  mobile GPUs are planned for 4.1.0.
+- Field cost: values that provably fit 32 bits take int32 paths (hash % 1000 from the halves with 2^32 % 1000 = 296,
+  the jitter, floor division of in-range coordinates, the Q16 capsule projection as a 16-step division because the
+  quotient is below 65536, the final division by 2r once the clamp cases are out); anything else falls back to the
+  int64 emulation, so the result is the CPU's for every input (the point check covers x / z beyond int32). A cell's
+  three coordinate mixes are shared by its five salted hashes. Before, one evaluation ran a few hundred 64-iteration
+  int64 divisions.
+- Mesh, bit-identical to `generateCaveMesh` (vertices, normals, culling, order):
+  `countTriangles` (per cube) and `edgeMasks` (per lattice node: which of the 7 tetrahedron edge directions +x, +y,
+  +z, +x+y, +x+z, +y+z, +x+y+z change sign) -> CPU `gpuCavePrefix` and `gpuCaveEdgeTable` (edge vertex offsets per
+  node, list of crossing edges) -> `edgeVertices`, one thread per crossing edge: the exact rational crossing rounded
+  half away from zero, a tie flag (exact x.5) and the integer field gradient at +-spacing/2 (six field evaluations)
+  -> `emitTriangles`, one thread per cube, no field evaluation: the CPU's classification, order and orientation as
+  references to edge vertices (with the mesher's argument order) -> `gpuCaveCompact` on the CPU: the normal from the
+  integer gradient with the CPU's double formula (`caveMeshVertex`), the zero-area cull (`caveFacetDegenerate`), and
+  tie vertices recomputed by `caveEdgeVertex` in the mesher's order, because there the CPU's double `llround` decides.
+  These three helpers are the CPU mesher's own code, shared since 4.1.0.
+- Mobile: `gridValues(first, count)` and `edgeVertices(first, count)` take windows so a chunk can span several
+  submissions; recommended `kGridPassSamples` 8,192 and `kEdgePassVertices` 2,048. Per-thread work is one field
+  evaluation per sample and six per edge vertex. The 4.0 kernels (one emit thread for up to 12 triangles x 18 field
+  evaluations) lost the device on Adreno 610 (KGSL timestamp timeout), so 4.0 meshes caves on the CPU there.
+- Measured on lavapipe: the cave fixture (7 chunks up to 32^3 plus a one-dispatch 32^3) went from 102 s to 4.5 s;
+  every sample, vertex and normal identical; 8,534 tie vertices finished on the CPU. llvmpipe GLES: same.
 
 ## Lightmap baker
 

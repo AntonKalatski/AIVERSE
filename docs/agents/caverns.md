@@ -350,3 +350,12 @@ chunk meshes stay on `generateCaveMesh`. Galaxy A05s (Adreno 610) lost the devic
 33^3 grid dispatch and in emit dispatches over about 100 triangles. `compute_gpu_*` still checks the point density
 there and prints the mesh skip. The proper fix (thread per edge vertex, normals from integer gradients, cheap
 int32 divisions in the field, mesh bit-identical to the CPU) is roadmap item `caverns-gpu-mobile` for 4.1.0.
+
+### GPU cave mesh for mobile GPUs, bit-identical (4.1.0)
+
+Branch `claude/project-thread-cj6lt0`. `GpuCaveMesh` rebuilt: `edgeMasks` + `gpuCaveEdgeTable` + `edgeVertices`
+(thread per crossing edge, six field evaluations) + `emitTriangles` (no field evaluation) + `gpuCaveCompact` (CPU
+normals from integer gradients, CPU tie vertices). `cavField` takes int32 paths with an int64 fallback. The CPU
+mesher's vertex, normal and cull code moved into `caveEdgeVertex`, `caveMeshVertex`, `caveFacetDegenerate`,
+`kCaveCorners`, `kCaveTetra` (output unchanged: FNV hash of 14 chunks identical before and after). Catalog
+`caverns.mesh` is now BitExact. `meshSupported` no longer excludes Adreno; that needs the A05s run before landing.

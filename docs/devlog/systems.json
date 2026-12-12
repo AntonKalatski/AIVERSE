@@ -406,7 +406,8 @@
         },
         {
           "id": "caverns-gpu-mobile",
-          "status": "planned",
+          "status": "done",
+          "date": "2026-12-12",
           "target": null,
           "title": "GPU-пещеры на мобильных GPU (Adreno), релиз 4.1.0",
           "titleEn": "GPU caves on mobile GPUs (Adreno), release 4.1.0",

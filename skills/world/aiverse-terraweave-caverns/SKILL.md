@@ -943,7 +943,9 @@ Actual isolated real Caverns headers and exact fixture verified by eleven Git bl
 ## GPU twins
 
 `engine/render/TerraWeaveCavernsGpuMesh.h` `GpuCaveMesh`: `field` / `gridValues` are bit-identical to
-`caveFieldCmUnchecked`; `countTriangles` + `gpuCavePrefix` + `emitTriangles` + `gpuCaveCompact` rebuild the
-`generateCaveMesh` layout (exact positions except flagged x.5 ties, float normals; GPU-TWIN exempt, tolerance). When you
+`caveFieldCmUnchecked`; `countTriangles` + `edgeMasks` -> `gpuCavePrefix` + `gpuCaveEdgeTable` -> `edgeVertices`
+(thread per crossing edge) -> `emitTriangles` -> `gpuCaveCompact` rebuild `generateCaveMesh` bit for bit (normals
+from integer gradients and x.5 tie vertices are finished on the CPU with the mesher's shared helpers
+`caveMeshVertex` / `caveEdgeVertex` / `caveFacetDegenerate`). Use the `first` / `count` windows on mobile GPUs. When you
 change the field or the mesh extraction, change the kernel text in the same commit and rerun `compute_gpu_vulkan` /
 `compute_gpu_gles` / `compute_gpu_metal`.
