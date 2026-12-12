@@ -6,7 +6,7 @@ import {
   resizeDockSplit, splitDockRoot, splitDockStack, migrateDockV2, isPluginPanel
 } from '../src/nestedDock.ts';
 
-const onDemandPanels=['plugin_manager','catalog','terraweave_generator','texture_graph','project_data','ai_graph','motion_director','compute_profiler'];
+const onDemandPanels=['plugin_manager','catalog','terraweave_generator','texture_graph','project_data','ai_graph','motion_director','compute_profiler','localization'];
 const defaultPanels=STUDIO_PANELS.filter(p=>!onDemandPanels.includes(p)).sort();
 
 test('default tree has 4 nested stacks and exactly one copy of each default panel',()=>{

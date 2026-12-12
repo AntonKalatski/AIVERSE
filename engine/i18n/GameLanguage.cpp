@@ -49,6 +49,34 @@ std::string languageSelfName(const FileReader& read, const std::string& tag) {
     return tag;
 }
 
+std::vector<std::string> splitFontList(const std::string& fonts) {
+    std::vector<std::string> out;
+    size_t at = 0;
+    while (at < fonts.size()) {
+        size_t end = fonts.find_first_of(",;", at);
+        if (end == std::string::npos) end = fonts.size();
+        size_t a = at, b = end;
+        while (a < b && fonts[a] == ' ') ++a;
+        while (b > a && fonts[b - 1] == ' ') --b;
+        if (b > a) out.push_back(fonts.substr(a, b - a));
+        at = end + 1;
+    }
+    return out;
+}
+
+std::vector<std::string> languageFonts(const FileReader& read, const std::string& tag) {
+    std::string list;
+    for (auto& dir : kDefaultLangDirs) {
+        std::string text;
+        if (!read(dir + "/" + tag + ".json", text)) continue;
+        try {
+            std::string f = Json::parse(text).getStr("@font");
+            if (!f.empty()) list = f;
+        } catch (const std::exception&) {}
+    }
+    return splitFontList(list);
+}
+
 std::string readSavedLanguage(const std::string& userDir) {
     std::ifstream f(userDir + "/language.txt");
     std::string tag;

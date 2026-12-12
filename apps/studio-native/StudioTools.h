@@ -24,6 +24,7 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         {"building_generator", {"building_graph_diagnostics", "building_module_simulate", "building_module_list"}},
         {"simulation_profiler", {"time_series_preview", "scenario_timeline_preview"}},
         {"compute_profiler", {"studio_compute_profile"}},
+        {"localization", {"i18n_status", "i18n_languages_add", "i18n_pending", "i18n_apply", "i18n_fonts", "i18n_fit_estimate", "i18n_fit_check"}},
         {"feature_readiness", {"feature_readiness_get", "feature_readiness_query", "feature_readiness_status_get", "feature_readiness_refresh"}},
         {"terrain", {"terraweave_clipmap_get", "terraweave_clipmap_set", "map_info", "planet_info", "terrain_sculpt", "terraweave_sparse_paint", "terrain_level", "terrain_height", "terrain_heights", "terrain_paint",
                      "terraweave_meadow_get", "terraweave_meadow_set", "terrain_paint_material", "terrain_material", "terrain_layer_tiling", "terrain_detail", "heightmap_import", "heightmap_export"}},
@@ -105,6 +106,7 @@ inline bool studioToolReadOnly(const std::string& op) {
     if(op=="animation_graph_edit"||op=="animation_graph_preview"||op=="animation_ragdoll_generate"||op=="animation_root_motion_generate")return true;
     if(op=="editor_select"||op=="ai_policy_train")return true;
     if(op=="motion_providers")return true;
+    if(op=="i18n_pending"||op=="i18n_fonts")return true; // localization reads (i18n_status/_estimate/_check match the suffixes)
     if(op=="building_graph_diagnostics" || op=="view_postfx")return true;
     if(op=="building_module_simulate")return true; // headless sandbox, writes nothing
     if(op=="lockstep_replay_verify"||op=="lockstep_desync_diff")return true; // lockstep: re-simulation / comparison, no project change

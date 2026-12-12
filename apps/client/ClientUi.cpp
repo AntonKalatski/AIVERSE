@@ -11,6 +11,7 @@
 
 #include "GameClient.h"
 #include "engine/ui/UiLua.h"
+#include "engine/ui/UiLanguage.h"
 #include "ClientMinimap.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/view/ModelPreview.h"
@@ -90,7 +91,7 @@ void GameClient::initUi() {
     ui_.setDynamicTexture("portrait", {}, portraitSize_, portraitSize_, true);
     initLua();   // before any document: <script> and onclick="..." need the plugin
     spine_.init(*dev_, ui_, manifest_);   // game.json "spine" views (<img src="#spine:NAME"/>)
-    ui_.setKeyboardLanguage(loc_.language());
+    ui::applyUiLanguage(ui_, loc_, pickerFonts());   // fallback fonts ("@font"), right-to-left, keyboard layout
     // UI images the build packed into texture atlases are no longer plain files.
     auto atlasImages = std::make_shared<atlas::ImageSource>([](const std::string& p, std::string& o) { return platform::readContentFile(p, o); }, atlas::decodeImageFile);
     if (!atlasImages->manifest().empty())
@@ -565,6 +566,10 @@ void GameClient::updateUi() {
         }
     }
     ui_.update();
+    {   // localization fit check (AIVERSE_UI_TEXT_REPORT, used by i18n_fit_check)
+        static long uiFrames = 0;
+        ui::writeUiTextReport(ui_, loc_.language() + (loc_.pseudo() ? "-qps" : ""), ++uiFrames);
+    }
 }
 
 void GameClient::beginBuildPlacement(uint16_t type) {

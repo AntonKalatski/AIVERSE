@@ -14,6 +14,9 @@ body {
     pointer-events: none;
 }
 .touch { font-size: 17dp; }
+/* right-to-left languages (Arabic, Hebrew, Persian, Urdu): the UI sets class "rtl" on every document;
+   lines are reordered and shaped by the font engine, text starts at the right edge. */
+.rtl { text-align: right; }
 
 h1 { font-family: title; font-size: 26dp; font-weight: bold; color: #f2d48a; margin-bottom: 8dp; }
 h2 { font-size: 13dp; color: #9aa6b5; margin: 12dp 0 6dp 0; text-transform: uppercase; letter-spacing: 1dp; }

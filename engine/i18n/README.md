@@ -11,8 +11,13 @@ or stored in sim state, and the client localizes its own display copy of `Rules`
 | `GameLanguage.{h,cpp}` | `game.json` languages, choosing the language (saved → OS → source), loading engine + game tables |
 | `SystemLanguage.cpp` | OS languages: CoreFoundation (macOS/iOS), `GetUserPreferredUILanguages` (Windows), `navigator.languages` (web), system properties (Android), `LANGUAGE`/`LANG` (Linux). `AIVERSE_LANG=de` overrides everywhere |
 | `engine/game/Localize.{h,cpp}` | key scheme for unit data, `localizeRules()`, `collectSourceStrings()` |
-| `tools/i18n` | `aiverse_i18n check` (tables and `.rml` documents) / `aiverse_i18n extract` |
-| `engine/assets/lang/<tag>.json` | engine/client strings (`en` is the base) |
+| `Translation.{h,cpp}` | agent translation: `pendingStrings` / `pendingBatch` (what to translate, with rules), `applyTranslations` (validated, in-place patch of the table), `languageStatus`; site languages |
+| `ProjectLocalization.{h,cpp}` | a project's tables (game or engine scope), `extractTable`, `addLanguages`, font check, width estimate |
+| `TextDirection.{h,cpp}` | RTL languages, UTF-8, Arabic shaping, simplified Unicode bidi (`toVisual`) — library `aiverse_text` |
+| `FontSet.{h,cpp}` | fallback chain of TrueType fonts: missing glyphs, shaped text width, suggested Noto font per language — library `aiverse_text` |
+| `tools/i18n` | `aiverse_i18n check` / `extract` / `languages` / `status` / `pending` / `apply` / `fonts` / `fit` |
+| `apps/editor/core/LocalizationOps.cpp` | MCP / Studio ops `i18n_*` (docs/localization.md) |
+| `engine/assets/lang/<tag>.json` | engine/client strings (`en` is the base; the 9 site languages) |
 | `<project>/lang/<tag>.json` | a game's strings; may also override engine keys |
 
 ## Table format
@@ -58,6 +63,7 @@ reload). Text with values (`Health {hp} / {max}`) is formatted in C++ and bound 
 
 Every user-facing string goes through `tr()`; add the key to `engine/assets/lang/en.json` **and**
 `ru.json` in the same change (`aiverse_tests` fails if `ru` misses a key or a placeholder differs).
+The other languages fall back to English until `aiverse_i18n pending/apply --engine-tables` translates them.
 Never build sentences by concatenation (`"Built: " + name`) — word order differs between languages;
 put the whole sentence in the table with placeholders.
 
@@ -78,8 +84,22 @@ aiverse_i18n check   --project templates/skirmish                     # errors: 
 - `--lang qps`: pseudo-locale — every string accented and ~35% longer in `[ ]`. Text that shows up
   plain is hard-coded; text that gets clipped needs a wider layout.
 
-## Fonts
+## Fonts and text direction
 
 The default UI font (Noto Sans) covers Latin, Cyrillic and Greek. CJK, Arabic, Hebrew, Thai, Hindi
-need their own font: a table can name one with `"@font"` (`loc.meta("@font")`); loading it into
-the UI is up to the UI layer. Arabic/Hebrew also need RTL shaping, which ImGui does not do.
+need their own font: a table names it with `"@font"` (several separated by `,`). The client
+(`engine/ui/UiLanguage.h`) loads it into the UI as a per-glyph fallback (`UiLayer::addFallbackFont`),
+and registers the other languages' fonts lazily (`addLazyFallbackFont`, read on the first glyph no
+loaded font has) so the language picker shows every language's own name. `aiverse_i18n fonts` lists
+missing glyphs per language and suggests a Noto font.
+
+Right-to-left languages (`isRtlLanguage`: ar, he, fa, ur, ps, sd, yi, dv, ug, ckb; `"@direction"`
+overrides) are shaped (Arabic presentation forms, lam-alef) and reordered per line by the UI font
+engine (`i18n::toVisual`, simplified UAX #9). Every document gets class `rtl`. The ImGui editor does
+neither (Studio is HTML).
+
+## Text fit
+
+`UiLayer::textOverflows()` lists text wider/taller than its box or cut by a clipping ancestor or the
+screen. With `AIVERSE_UI_TEXT_REPORT=<file>` and `AIVERSE_EXIT_AFTER_FRAMES=N` the client writes it
+as JSON in its last frames; the `i18n_fit_check` op runs that per language and device.

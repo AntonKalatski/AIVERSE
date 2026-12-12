@@ -689,12 +689,23 @@ target_sources(aiverse_game PRIVATE engine/game/Hypnosis.cpp engine/game/AIContr
 
 # Localization: string tables, plurals, language choice (presentation only, no sim dependency).
 # RtsLocalize maps RTS data (types, resources, maps...) to string keys.
+# aiverse_text: right-to-left shaping/reorder and font coverage/metrics (no dependencies; the UI
+# font engine and the tools share it). Translation.cpp: the agent translation round trip.
+add_library(aiverse_text STATIC engine/i18n/TextDirection.cpp engine/i18n/FontSet.cpp)
+target_include_directories(aiverse_text PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE third_party/stb)
 add_library(aiverse_i18n STATIC
     engine/i18n/Localization.cpp
     engine/i18n/GameLanguage.cpp
     engine/i18n/SystemLanguage.cpp
+    engine/i18n/Translation.cpp
+    engine/i18n/ProjectLocalization.cpp
     engine/game/Localize.cpp)
-target_link_libraries(aiverse_i18n PUBLIC aiverse_game)
+target_link_libraries(aiverse_i18n PUBLIC aiverse_game aiverse_text)
+if(AIVERSE_BUILD_TESTS)
+    add_executable(aiverse_i18n_text_tests tests/i18n/i18n_text_tests.cpp)
+    target_link_libraries(aiverse_i18n_text_tests PRIVATE aiverse_i18n)
+    add_test(NAME i18n_text COMMAND aiverse_i18n_text_tests ${CMAKE_CURRENT_SOURCE_DIR}/engine/assets/fonts/ui.ttf)
+endif()
 if(APPLE)
     target_link_libraries(aiverse_i18n PUBLIC "-framework CoreFoundation")
 endif()
@@ -2916,10 +2927,10 @@ if(NOT MSVC)
     target_compile_options(aiverse_rmlui_lua PRIVATE -w)
 endif()
 
-add_library(aiverse_ui STATIC engine/ui/UiLayer.cpp engine/ui/UiRender.cpp engine/ui/UiFont.cpp engine/ui/UiStb.cpp engine/ui/UiKeyboard.cpp engine/ui/UiLua.cpp
+add_library(aiverse_ui STATIC engine/ui/UiLayer.cpp engine/ui/UiRender.cpp engine/ui/UiFont.cpp engine/ui/UiTextFit.cpp engine/ui/UiStb.cpp engine/ui/UiKeyboard.cpp engine/ui/UiLua.cpp
     engine/ui/UiLinear.cpp engine/ui/UiModelView.cpp)   # linear UI blending (ui-linear)
 target_include_directories(aiverse_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} PRIVATE third_party/stb)
-target_link_libraries(aiverse_ui PUBLIC aiverse_rmlui aiverse_rmlui_lua aiverse_lua aiverse_engine)
+target_link_libraries(aiverse_ui PUBLIC aiverse_rmlui aiverse_rmlui_lua aiverse_lua aiverse_engine aiverse_text)
 option(AIVERSE_CLIENT_WITH_FX "Include SpectraFX particles in packaged clients" ON)
 foreach(t ${AIVERSE_GAME_CLIENT_TARGETS})
     if(TARGET ${t})
@@ -3099,6 +3110,7 @@ if(TARGET aiverse_editor_core)
     target_link_libraries(aiverse_editor_core PRIVATE AIVERSE::lib_devicelink)
     target_link_libraries(aiverse_editor_core PUBLIC aiverse_branding)
     target_sources(aiverse_editor_core PRIVATE apps/editor/core/UiOps.cpp)   # UI agent: game screens + ui_preview
+    target_sources(aiverse_editor_core PRIVATE apps/editor/core/LocalizationOps.cpp)   # i18n_*: languages, agent translation, fonts, fit
     # game wizard ("Сделать игру"): a whole project from art + idea (docs/game-wizard.md)
     target_sources(aiverse_editor_core PRIVATE apps/editor/core/GameWizard.cpp apps/editor/core/GameWizardContent.cpp
         apps/editor/core/GameWizardTutorial.cpp apps/editor/core/GameWizardMeta.cpp apps/editor/core/WizardOps.cpp

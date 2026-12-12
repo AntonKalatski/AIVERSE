@@ -1,3 +1,4 @@
+#include "engine/ui/UiLanguage.h"
 #include "engine/ui/RaceHud.h"
 #include "engine/platform/WindowSettings.h"
 #include "engine/platform/Haptics.h"
@@ -446,6 +447,16 @@ void GameClient::toMenu() {
 }
 
 
+// "@font" of the game's other languages: the language picker shows each language's own name.
+std::vector<std::string> GameClient::pickerFonts() const {
+    auto reader = [](const std::string& path, std::string& out) { return platform::readContentFile(path, out); };
+    std::vector<std::string> out;
+    for (auto& l : langs_.available)
+        if (l != loc_.language())
+            for (auto& f : i18n::languageFonts(reader, l)) out.push_back(f);
+    return out;
+}
+
 // Display copy of the rules and every data text in the chosen language. Safe at any time: a running
 // simulation has its own Rules and never sees translated names.
 void GameClient::applyLanguage(const std::string& tag, bool save) {
@@ -471,7 +482,7 @@ void GameClient::applyLanguage(const std::string& tag, bool save) {
         maps_.push_back({file, loc_.trOr("map." + mapStem(file) + ".title", m.getStr("title", file))});
     }
     if (!netMaps_.empty()) describeNetMaps(); // localized titles
-    ui_.setKeyboardLanguage(loc_.language());
+    if (ui_.context()) ui::applyUiLanguage(ui_, loc_, pickerFonts());   // fonts, direction, keyboard (initUi does it at start)
     luaEmit("language", Json::string(loc_.language()));
 }
 

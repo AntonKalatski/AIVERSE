@@ -1,0 +1,8 @@
+{
+  "language": "de",
+  "rtl": false,
+  "frame": 90,
+  "overflows": [
+    {"document": "engine/ui/screens/langcheck.rml", "element": "div > div.panel.tight", "text": "Match verlassen", "overflowX": 15.0, "overflowY": 0.0, "clipped": false}
+  ]
+}

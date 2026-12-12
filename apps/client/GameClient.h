@@ -558,6 +558,7 @@ private:
     void drawToolPreview();
     // localization (presentation only: rules_ is the display copy, the sim loads its own rules)
     void applyLanguage(const std::string& tag, bool save);
+    std::vector<std::string> pickerFonts() const;   // "@font" of the other languages (language picker)
     std::string tr(std::string_view key, const i18n::Args& a = {}) const { return loc_.tr(key, a); }
 
     // Lobby.cpp

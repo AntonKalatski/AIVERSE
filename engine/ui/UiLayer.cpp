@@ -157,6 +157,7 @@ struct UiLayer::Impl {
     float density = 1;
     int64_t primaryTouch = -1;
     bool debugger = false;
+    bool rtl = false;   // right-to-left UI language (class "rtl" on documents)
     Rml::Element* textField = nullptr; // field the on-screen keyboard was opened for
 };
 
@@ -261,6 +262,29 @@ void UiLayer::setOnScreenKeyboard(OnScreenKeyboard mode) {
     const bool on = mode == OnScreenKeyboard::Always ||
                     (mode == OnScreenKeyboard::Auto && (platform::isTouchDevice() || (env && env[0] == '1')));
     impl_->keyboard.setEnabled(on);
+}
+
+bool UiLayer::addFallbackFont(const std::string& path) {
+    if (!impl_) return false;
+    if (impl_->fonts.hasFallbackFont(path)) return true;
+    std::string ttf;
+    if (!impl_->files.reader(path, ttf) || ttf.empty()) {
+        std::fprintf(stderr, "[ui] fallback font '%s' not found in content\n", path.c_str());
+        return false;
+    }
+    return impl_->fonts.addFallbackFont(std::move(ttf), path);
+}
+
+void UiLayer::addLazyFallbackFont(const std::string& path) {
+    if (!impl_) return;
+    impl_->fonts.addLazyFallbackFont(path, [reader = impl_->files.reader, path](std::string& out) { return reader && reader(path, out); });
+}
+
+void UiLayer::setTextDirection(bool rtl) { if (impl_) impl_->rtl = rtl; }
+bool UiLayer::rightToLeft() const { return impl_ && impl_->rtl; }
+
+std::vector<UiLayer::TextOverflow> UiLayer::textOverflows() const {
+    return context() ? collectTextOverflows(*impl_->context) : std::vector<TextOverflow>{};
 }
 
 void UiLayer::setKeyboardLanguage(const std::string& tag) { if (impl_) impl_->keyboard.setLanguage(tag); }
@@ -406,6 +430,8 @@ void UiLayer::update() {
     if (c.GetDimensions() != dims) c.SetDimensions(dims);
     if (c.GetDensityIndependentPixelRatio() != density) c.SetDensityIndependentPixelRatio(density);
     impl_->keyboard.update();
+    for (int i = 0; i < c.GetNumDocuments(); ++i)   // right-to-left languages: class "rtl" on every <body>
+        if (Rml::ElementDocument* d = c.GetDocument(i); d && d->IsClassSet("rtl") != impl_->rtl) d->SetClass("rtl", impl_->rtl);
     c.Update();
     syncTextInput(); // focus changed by a script or a closed document
 }

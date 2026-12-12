@@ -14,6 +14,7 @@
 #include <cstring>
 
 #include "stb_truetype.h"
+#include "engine/i18n/TextDirection.h"
 
 namespace aiverse::ui {
 
@@ -22,6 +23,8 @@ struct UiFontEngine::File {
     std::string family; // lower case
     Rml::Style::FontStyle style = Rml::Style::FontStyle::Normal;
     Rml::Style::FontWeight weight = Rml::Style::FontWeight::Normal;
+    bool fallback = false;  // glyph source for text the chosen face cannot draw (CJK, Arabic...)
+    std::string source;     // file name for de-duplication of fallback fonts
     stbtt_fontinfo info{};
 };
 
@@ -31,6 +34,8 @@ struct UiFontEngine::Face {
     struct Effects { std::vector<EffectLayer> layers; };
     std::vector<std::unique_ptr<Effects>> effects;
     File* file = nullptr;
+    const std::vector<std::unique_ptr<File>>* pool = nullptr;   // every loaded font: per-glyph fallback
+    UiFontEngine* engine = nullptr;                              // loads lazy fallback fonts on a miss
     int size = 0;
     bool fakeBold = false;  // requested bold, file is regular: glyphs are dilated by one pixel
     float scale = 1;
@@ -43,6 +48,13 @@ struct UiFontEngine::Face {
     std::unique_ptr<Rml::CallbackTextureSource> texture;
 
     const Glyph& glyph(uint32_t cp);
+    void reset() {
+        glyphs.clear();
+        std::fill(atlas.begin(), atlas.end(), uint8_t(0));
+        penX = penY = 1;
+        rowH = 0;
+        atlasDirty = true;
+    }
     float kern(uint32_t a, uint32_t b) const { return a ? float(stbtt_GetCodepointKernAdvance(&file->info, int(a), int(b))) * scale : 0.0f; }
     void syncTexture();
 };
@@ -71,12 +83,31 @@ std::string familyName(const stbtt_fontinfo& info) {
 const UiFontEngine::Face::Glyph& UiFontEngine::Face::glyph(uint32_t cp) {
     if (auto it = glyphs.find(cp); it != glyphs.end()) return it->second;
     Glyph g;
-    const int gi = stbtt_FindGlyphIndex(&file->info, int(cp));
+    // The face's own font first; a code point it lacks comes from the first font that has it, fallback
+    // fonts (language fonts such as Noto Sans SC) before the other families.
+    const stbtt_fontinfo* info = &file->info;
+    float sc = scale;
+    int gi = stbtt_FindGlyphIndex(info, int(cp));
+    if (gi == 0 && cp > 32 && pool) {
+        // The first miss reads every pending language font at once, so no empty box is cached
+        // for a code point one of them has.
+        if (engine) engine->loadPendingFonts();
+        for (int pass = 0; pass < 2 && gi == 0; ++pass)
+            for (auto& other : *pool) {
+                if (other.get() == file || other->fallback != (pass == 0)) continue;
+                if (const int og = stbtt_FindGlyphIndex(&other->info, int(cp))) {
+                    info = &other->info;
+                    sc = stbtt_ScaleForMappingEmToPixels(info, float(size));
+                    gi = og;
+                    break;
+                }
+            }
+    }
     int adv = 0, lsb = 0;
-    stbtt_GetGlyphHMetrics(&file->info, gi, &adv, &lsb);
-    g.advance = float(adv) * scale + (fakeBold ? 1.0f : 0.0f);
+    stbtt_GetGlyphHMetrics(info, gi, &adv, &lsb);
+    g.advance = float(adv) * sc + (fakeBold ? 1.0f : 0.0f);
     int x0, y0, x1, y1;
-    stbtt_GetGlyphBitmapBox(&file->info, gi, scale, scale, &x0, &y0, &x1, &y1);
+    stbtt_GetGlyphBitmapBox(info, gi, sc, sc, &x0, &y0, &x1, &y1);
     const int pad = fakeBold ? 1 : 0;
     const int w = x1 - x0 + pad, h = y1 - y0;
     if (w > 0 && h > 0 && cp > 32) {
@@ -87,7 +118,7 @@ const UiFontEngine::Face::Glyph& UiFontEngine::Face::glyph(uint32_t cp) {
         }
         if (penY + h + 1 <= ah && w + 2 <= aw) {
             uint8_t* dst = atlas.data() + size_t(penY) * size_t(aw) + size_t(penX);
-            stbtt_MakeGlyphBitmap(&file->info, dst, w - pad, h, aw, scale, scale, gi);
+            stbtt_MakeGlyphBitmap(info, dst, w - pad, h, aw, sc, sc, gi);
             if (fakeBold)
                 for (int y = 0; y < h; ++y)
                     for (int x = w - 1; x > 0; --x) dst[y * aw + x] = std::max(dst[y * aw + x], dst[y * aw + x - 1]);
@@ -115,6 +146,64 @@ void UiFontEngine::Face::syncTexture() {
 
 UiFontEngine::UiFontEngine() = default;
 UiFontEngine::~UiFontEngine() = default;
+
+bool UiFontEngine::addFallbackFont(std::string data, const std::string& source) {
+    for (auto& f : files_)
+        if (f->fallback && f->source == source) return true;
+    if (!addFont(std::move(data), "fallback:" + source, Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal)) return false;
+    files_.back()->fallback = true;
+    files_.back()->source = source;
+    // Glyphs already cached as empty boxes must be looked up again. Faces stay (RmlUi holds their
+    // handles); their atlases restart and the version bump regenerates text geometry.
+    for (auto& fc : faces_) {
+        fc->reset();
+        for (auto& set : fc->effects)
+            for (auto& layer : set->layers)
+                if (layer.atlas) layer.atlas->reset();
+    }
+    return true;
+}
+
+bool UiFontEngine::hasFallbackFont(const std::string& source) const {
+    for (auto& f : files_)
+        if (f->fallback && f->source == source) return true;
+    for (auto& p : pendingFonts_)
+        if (p.first == source) return true;
+    return false;
+}
+
+void UiFontEngine::addLazyFallbackFont(const std::string& source, std::function<bool(std::string&)> load) {
+    if (hasFallbackFont(source) || !load) return;
+    pendingFonts_.emplace_back(source, std::move(load));
+    // Empty boxes cached so far may be code points this font has: look them up again.
+    for (auto& fc : faces_) {
+        fc->reset();
+        for (auto& set : fc->effects)
+            for (auto& layer : set->layers)
+                if (layer.atlas) layer.atlas->reset();
+    }
+}
+
+bool UiFontEngine::loadPendingFonts() {
+    if (pendingFonts_.empty()) return false;
+    auto pending = std::move(pendingFonts_);
+    pendingFonts_.clear();
+    bool any = false;
+    for (auto& [source, load] : pending) {
+        std::string data;
+        if (!load(data) || data.empty()) {
+            Rml::Log::Message(Rml::Log::LT_WARNING, "ui font: fallback font '%s' not found", source.c_str());
+            continue;
+        }
+        // Loaded inside a glyph lookup: no face reset (nothing was cached as missing while fonts
+        // were pending, see Face::glyph).
+        if (!addFont(std::move(data), "fallback:" + source, Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal)) continue;
+        files_.back()->fallback = true;
+        files_.back()->source = source;
+        any = true;
+    }
+    return any;
+}
 
 bool UiFontEngine::addFont(std::string data, const std::string& family, Rml::Style::FontStyle style, Rml::Style::FontWeight weight) {
     auto f = std::make_unique<File>();
@@ -157,16 +246,20 @@ Rml::FontFaceHandle UiFontEngine::GetFontFaceHandle(const Rml::String& family, R
     File* best = nullptr;
     int bestScore = -1;
     for (auto& f : files_) {
+        if (f->fallback) continue;   // only a glyph source, never a face of its own
         int score = (f->family == fam ? 4000 : 0) + (f->style == style ? 2000 : 0) + 1000 - std::abs(int(f->weight) - want);
         // !best: RCSS does not range-check font-weight, so every score can be negative (font-weight: 9000)
         if (!best || score > bestScore) { bestScore = score; best = f.get(); }
     }
+    if (!best) return 0;
     const bool fakeBold = want >= 600 && int(best->weight) < 600;
     for (auto& fc : faces_)
         if (fc->file == best && fc->size == size && fc->fakeBold == fakeBold) return reinterpret_cast<Rml::FontFaceHandle>(fc.get());
 
     auto fc = std::make_unique<Face>();
     fc->file = best;
+    fc->pool = &files_;
+    fc->engine = this;
     fc->size = size;
     fc->fakeBold = fakeBold;
     fc->scale = stbtt_ScaleForMappingEmToPixels(&best->info, float(size));
@@ -224,8 +317,16 @@ const Rml::FontMetrics& UiFontEngine::GetFontMetrics(Rml::FontFaceHandle handle)
     return reinterpret_cast<Face*>(handle)->metrics;
 }
 
-int UiFontEngine::GetStringWidth(Rml::FontFaceHandle handle, Rml::StringView string, const Rml::TextShapingContext& ctx, Rml::Character prior) {
+int UiFontEngine::GetStringWidth(Rml::FontFaceHandle handle, Rml::StringView stringIn, const Rml::TextShapingContext& ctx, Rml::Character prior) {
     Face& f = *reinterpret_cast<Face*>(handle);
+    // Right-to-left lines: Arabic shaping changes glyphs and widths (engine/i18n/TextDirection.h).
+    std::string visual;
+    Rml::StringView string = stringIn;
+    if (i18n::hasRtl(std::string_view(stringIn.begin(), size_t(stringIn.end() - stringIn.begin())))) {
+        visual = i18n::toVisual(std::string_view(stringIn.begin(), size_t(stringIn.end() - stringIn.begin())));
+        string = Rml::StringView(visual);
+        prior = Rml::Character::Null;
+    }
     float w = 0;
     uint32_t prev = uint32_t(prior);
     for (auto it = Rml::StringIteratorU8(string.begin(), string.begin(), string.end()); it; ++it) {
@@ -276,10 +377,17 @@ UiFontEngine::Face::Glyph effectGlyph(UiFontEngine::Face& face, UiFontEngine::Fa
 }
 } // namespace
 
-int UiFontEngine::GenerateString(Rml::RenderManager& rm, Rml::FontFaceHandle handle, Rml::FontEffectsHandle effects, Rml::StringView string,
+int UiFontEngine::GenerateString(Rml::RenderManager& rm, Rml::FontFaceHandle handle, Rml::FontEffectsHandle effects, Rml::StringView stringIn,
                                  Rml::Vector2f position, Rml::ColourbPremultiplied colour, float opacity, const Rml::TextShapingContext& ctx,
                                  Rml::TexturedMeshList& meshList) {
     Face& f = *reinterpret_cast<Face*>(handle);
+    // RmlUi breaks lines on logical text and draws each line here: shape and reorder the line (UAX #9 L2).
+    std::string visual;
+    Rml::StringView string = stringIn;
+    if (i18n::hasRtl(std::string_view(stringIn.begin(), size_t(stringIn.end() - stringIn.begin())))) {
+        visual = i18n::toVisual(std::string_view(stringIn.begin(), size_t(stringIn.end() - stringIn.begin())));
+        string = Rml::StringView(visual);
+    }
     for (auto it = Rml::StringIteratorU8(string.begin(), string.begin(), string.end()); it; ++it) f.glyph(uint32_t(*it));
     f.syncTexture();
     auto* set=reinterpret_cast<Face::Effects*>(effects);

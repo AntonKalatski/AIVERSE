@@ -4282,7 +4282,18 @@
         "captionEn": "The HUD of the Mushroom Battle template: score, timer, minimap and buttons in RmlUi",
         "approved": false
       },
-      "roadmap": []
+      "roadmap": [
+        {
+          "id": "game-localization",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Локализация игр: 9 языков, перевод агентом, CJK и RTL, проверка, что текст влезает",
+          "titleEn": "Game localization: 9 languages, agent translation, CJK and RTL, text fit check",
+          "text": "Строки движка переведены на все 9 языков сайта. Агент переводит таблицы игры пакетами (i18n_pending / i18n_apply) с проверкой плейсхолдеров и форм множественного числа. Интерфейс берёт шрифты для китайского, японского, корейского и арабского из таблицы языка, соединяет арабские буквы и выводит строки справа налево. Клиент сообщает о тексте, который не влез в свой блок на экране телефона. Язык переключается на лету.",
+          "textEn": "Engine strings are translated into all 9 site languages. An agent translates a game's tables in batches (i18n_pending / i18n_apply) with placeholder and plural-form checks. The UI takes fonts for Chinese, Japanese, Korean and Arabic from the language's table, joins Arabic letters and lays lines out right to left. The client reports text that does not fit its box on a phone screen. The language switches on the fly."
+        }
+      ]
     },
     {
       "id": "audio",

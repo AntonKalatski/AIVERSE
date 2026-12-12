@@ -1,0 +1,51 @@
+{
+  "id": "2026-12-12-game-localization",
+  "date": "2026-12-12",
+  "system": "ui",
+  "title": "Локализация игр: 9 языков, перевод агентом, китайский, японский, корейский и арабский",
+  "summary": "Строки движка переведены на все 9 языков сайта. Агент переводит таблицы игры с проверкой, интерфейс рисует иероглифы и арабскую вязь справа налево, а клиент сообщает о тексте, который не влез в экран.",
+  "body": [
+    "Меню, лобби, пауза, HUD и сетевые сообщения движка теперь есть на английском, русском, китайском, японском, корейском, испанском, португальском (Бразилия), немецком и французском, по 571 строке в каждом языке.",
+    "Языки добавляются одной командой. Агент получает от i18n_pending пакет строк с плейсхолдерами, нужными формами множественного числа и правилами, а i18n_apply проверяет каждый ответ и вписывает его в таблицу, сохраняя комментарии. Перевод с потерянным {placeholder} или без нужной формы числа отклоняется с причиной.",
+    "Шрифт языка указывается в его таблице через \"@font\". Интерфейс берёт из него только те символы, которых нет в шрифте игры. Шрифты других языков читаются, только когда понадобятся, поэтому в списке языков видно название каждого языка на нём самом. Арабские буквы соединяются, строки идут справа налево, у документов появляется класс rtl.",
+    "i18n_fit_check запускает настоящий клиент на маленьком телефоне для каждого языка и псевдолокали и перечисляет текст, который вылез из своего блока или обрезан. Язык переключается на лету. Всё доступно из CLI, MCP, панели Studio «Localization» и скилла."
+  ],
+  "status": "done",
+  "verified": "Linux x64: тесты i18n (UTF-8, направление, иврит, арабская вязь, шрифты, перевод), проверка 9 таблиц движка, check_layers, проверка сайта. Клиент под Vulkan (lavapipe): японское и арабское меню, список языков, переключение en→ja, отчёт о переполнении.",
+  "limits": "Mac, Windows, телефоны, веб и окно Studio не проверялись. Двунаправленный текст упрощён (без явных вложений), раскладка зеркалится только правилами .rtl. Арабского и иврита в таблицах движка нет.",
+  "branch": "claude/project-thread-1dp7wk",
+  "commit": "6c533d11",
+  "author": "ui",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-game-localization/menu-en-ja-ar.png",
+      "caption": "Меню движка на английском, японском и арабском",
+      "captionEn": "The engine menu in English, Japanese and Arabic"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-game-localization/live-switch-ja.png",
+      "caption": "Переключение на японский после загрузки экрана",
+      "captionEn": "Switching to Japanese after the screen loaded"
+    }
+  ],
+  "links": [
+    {
+      "title": "Руководство по локализации",
+      "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/localization.md"
+    },
+    {
+      "title": "PR #501",
+      "href": "https://github.com/chromealex/AIVERSE/pull/501"
+    }
+  ],
+  "titleEn": "Game localization: 9 languages, agent translation, Chinese, Japanese, Korean and Arabic",
+  "summaryEn": "Engine strings are translated into all 9 site languages. An agent translates a game's tables with checks, the UI draws CJK and joined Arabic right to left, and the client reports text that does not fit the screen.",
+  "bodyEn": [
+    "The engine's menus, lobby, pause screen, HUD and network messages now come in English, Russian, Chinese, Japanese, Korean, Spanish, Brazilian Portuguese, German and French, 571 strings per language.",
+    "Languages are added with one command. i18n_pending gives the agent a batch of strings with their placeholders, the plural forms needed and rules; i18n_apply checks each answer and writes it into the table, keeping comments. A translation that loses a {placeholder} or a plural form is refused with the reason.",
+    "A language's font is named in its table with \"@font\". The UI takes from it only the characters the game font lacks. Other languages' fonts are read only when needed, so the language picker shows each language's name in itself. Arabic letters join, lines run right to left, documents get class rtl.",
+    "i18n_fit_check runs the real client on a small phone for each language and the pseudo-locale and lists text that overflows its box or is clipped. The language switches on the fly. Everything is available from the CLI, MCP, the Studio Localization panel and the skill."
+  ],
+  "verifiedEn": "Linux x64: i18n tests (UTF-8, direction, Hebrew, Arabic shaping, fonts, translation), check of the 9 engine tables, check_layers, site check. Client on Vulkan (lavapipe): Japanese and Arabic menus, language picker, en→ja switch, overflow report.",
+  "limitsEn": "Mac, Windows, phones, web and the Studio window not checked. Bidi is simplified (no explicit embeddings); layouts mirror only through .rtl rules. The engine tables have no Arabic or Hebrew."
+}
