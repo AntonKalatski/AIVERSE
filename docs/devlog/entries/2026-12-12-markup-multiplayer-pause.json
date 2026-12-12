@@ -1,0 +1,40 @@
+{
+  "id": "2026-12-12-markup-multiplayer-pause",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "MARKUP в сетевой игре: пауза у всех игроков",
+  "summary": "Когда игрок открывает MARKUP в сетевом матче, игра встаёт на паузу у всех на одном тике, и на каждом экране написано, кто её поставил. Снять паузу может только он.",
+  "body": [
+    "Сервер выбирает тик остановки, до которого никто ещё не дошёл, подтверждает ввод до него и останавливает часы матча. Все клиенты останавливаются ровно там, с одинаковым состоянием. Другой игрок может открыть MARKUP на этом кадре, но закрытие его MARKUP паузу не снимает. Если тот, кто поставил паузу, отключился, её забирает любой оставшийся игрок."
+  ],
+  "status": "done",
+  "verified": "Linux: сетевой тест (оба клиента на одном тике с одинаковой контрольной суммой, чужое снятие отказано, подхват паузы после обрыва, матч без рассинхрона); живой прогон сервера и двух клиентов: надпись у обоих, 15 секунд паузы без обрыва связи.",
+  "limits": "Правки через LivePatch в сетевом матче пока закрыты. Mac, телефоны и веб не проверялись.",
+  "branch": "claude/project-thread-c97vtr",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-markup-multiplayer-pause/two-clients.jpg",
+      "caption": "Слева игрок в MARKUP, справа у второго игрока пауза и надпись",
+      "captionEn": "Left: the player in MARKUP; right: the other player is paused with the notice"
+    }
+  ],
+  "links": [
+    {
+      "title": "MARKUP",
+      "href": "docs/markup.md"
+    },
+    {
+      "title": "Lockstep",
+      "href": "docs/lockstep.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "MARKUP in a network match: everyone pauses",
+  "summaryEn": "When a player opens MARKUP in a network match, the game pauses for everyone at the same tick, and every screen says who paused it. Only that player can resume.",
+  "bodyEn": [
+    "The server picks a stop tick nobody has reached yet, confirms input up to it and stops the match clock. Every client stops exactly there with the same state. Another player may open MARKUP on that frame, but closing it does not resume. If the player who paused disconnects, any remaining player takes the pause over."
+  ],
+  "verifiedEn": "Linux: a network test (both clients at one tick with equal checksums, another player's resume refused, take-over after a drop, the match without desync); a live run of the server and two clients: the notice on both, 15 seconds of pause without a disconnect.",
+  "limitsEn": "LivePatch edits in a network match stay closed for now. Mac, phones and web were not checked."
+}

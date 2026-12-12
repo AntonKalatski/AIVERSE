@@ -4376,7 +4376,7 @@
         },
         {
           "id": "markup-change-everything",
-          "status": "planned",
+          "status": "done",
           "target": null,
           "title": "MARKUP: на паузе меняется абсолютно всё, вплоть до новой игры (4.1.0)",
           "titleEn": "MARKUP: on pause everything can change, up to a whole new game (4.1.0)",
@@ -4386,7 +4386,7 @@
         },
         {
           "id": "markup-lua-to-cpp",
-          "status": "planned",
+          "status": "done",
           "target": null,
           "title": "MARKUP: правка логики в Lua сама переносится в C++ (4.1.0)",
           "titleEn": "MARKUP: a Lua logic edit is carried over to C++ (4.1.0)",
@@ -4396,7 +4396,7 @@
         },
         {
           "id": "markup-multiplayer-pause",
-          "status": "planned",
+          "status": "done",
           "target": null,
           "title": "MARKUP в сетевой игре: пауза у всех игроков (4.1.0)",
           "titleEn": "MARKUP in multiplayer: everyone pauses (4.1.0)",

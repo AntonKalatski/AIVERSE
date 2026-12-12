@@ -1,0 +1,52 @@
+{
+  "id": "2026-12-12-markup-change-everything",
+  "date": "2026-12-12",
+  "system": "studio",
+  "title": "MARKUP: на паузе меняется всё, вплоть до новой игры",
+  "summary": "На одной паузе агент добавляет новые типы юнитов и зданий, правит правила, внешний вид, материалы отдельных объектов, стек PRISMA и интерфейс. Правки идут одна за другой без пересборки и без хода времени.",
+  "body": [
+    "Новые типы с нуля: агент присылает описание типов вместе с их видом и расстановкой, матч переоткрывается на том же тике, и новые объекты сразу стоят на кадре. Материал можно сменить у одного объекта, а не у всего типа. Эффекты PRISMA добавляются, выключаются и удаляются на паузе.",
+    "Кнопка «Следующая правка» снимает новый кадр с уже принятыми правками, и можно отмечать и отправлять агенту дальше, не снимая паузу. Так из пустого проекта Studio за четыре правки на одной паузе получилась игра: башни и рыцари у штаба, налётчики с востока, штаб-ратуша и цель на экране."
+  ],
+  "status": "done",
+  "verified": "Linux, Vulkan: сквозные прогоны MARKUP с агентом через мост для новых типов (принять и откатить), материала объекта, стека PRISMA и четырёх правок подряд на одной паузе в пустом проекте (тик 27 не сдвинулся, после Resume игра пошла); тесты livepatch_types, prisma_volume и тесты моста.",
+  "limits": "Mac (Metal), телефоны и веб в этих прогонах не проверялись. Новый C++-модуль логики на паузе не появляется: нужна сборка.",
+  "branch": "claude/project-thread-c97vtr",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-markup-change-everything/new-game-one-pause.jpg",
+      "caption": "Пустой проект → четыре правки агента на одной паузе → игра после Resume",
+      "captionEn": "Empty project, four agent edits on one pause, the game after Resume"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-markup-change-everything/new-types.jpg",
+      "caption": "Новые типы и их расстановка на том же тике",
+      "captionEn": "New types and their placement at the same tick"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-markup-change-everything/prisma-stack.jpg",
+      "caption": "Эффекты PRISMA добавлены на паузе",
+      "captionEn": "PRISMA effects added on pause"
+    }
+  ],
+  "links": [
+    {
+      "title": "MARKUP",
+      "href": "docs/markup.md"
+    },
+    {
+      "title": "LivePatch",
+      "href": "docs/livepatch.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "MARKUP: everything changes on pause, up to a new game",
+  "summaryEn": "On one pause the agent adds new unit and building types and edits the rules, looks, per-object materials, the PRISMA stack and the UI. Edits follow one another with no rebuild and no time passing.",
+  "bodyEn": [
+    "New types from scratch: the agent sends the type blocks with their look and placement, the match reopens at the same tick and the new objects stand on the frame at once. A material can change on one object rather than the whole type. PRISMA effects are added, disabled and removed on pause.",
+    "The Next edit button captures a new frame with the accepted edits, and you mark and send to the agent again without leaving the pause. That way the Studio empty project became a game in four edits on one pause: towers and knights by the HQ, raiders from the east, the HQ as a town hall and the goal on screen."
+  ],
+  "verifiedEn": "Linux, Vulkan: end-to-end MARKUP runs with the agent through the bridge for new types (accept and rollback), a per-object material, the PRISMA stack and four edits in a row on one pause in the empty project (tick 27 did not move, the game ran after Resume); livepatch_types, prisma_volume and bridge tests.",
+  "limitsEn": "Mac (Metal), phones and web were not checked in these runs. A new C++ logic module cannot appear on pause: it needs a build."
+}

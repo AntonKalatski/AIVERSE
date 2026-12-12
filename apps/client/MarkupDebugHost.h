@@ -235,10 +235,13 @@ public:
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         if(clipIndex_<0){
             bridge_.update(key_,authority_.tick());
+            // "Next edit" pressed last frame: recapture before anything draws over the old frame.
+            if(std::exchange(nextEditRequested_,false)&&nextEdit())return false;
             processPatchAction();
             if(e2e_.on)e2eStep();
         }else bridge_.update({},{});
         if(refreshRequested_)return false;
+        if(!gate_.canDraw(epoch_,authority_.paused())||!key_.valid())return false;   // a new frame is being captured
 #endif
         pollRefresh(dev);
         if(clipSelect_){selectClipFrame(dev,*clipSelect_);clipSelect_.reset();}
@@ -537,7 +540,7 @@ private:
         if(localProposal_&&patchSession_.phase()==livepatch::Phase::Idle){
             (void)history_.outcome(localProposal_->envelope.patchId,markup::EditOutcome::Rejected);localProposal_.reset();
         }
-        editTarget_.clear();fieldEdits_.clear();editSchema_.reset();editRemove_=false;
+        editTarget_.clear();fieldEdits_.clear();editSchema_.reset();editRemove_=false;editsThisPause_=0;nextEditRequested_=false;
 #endif
     }
 #if defined(AIVERSE_BRIDGE_ORIGIN)
@@ -1255,6 +1258,10 @@ private:
             const bool ok=session_.beginStroke(key_,markup::Tool::Rectangle,{.04f,.08f})&&
                 session_.appendPoint(key_,{.96f,.92f})&&session_.finishStroke(key_);
             const char* comment=std::getenv("AIVERSE_MARKUP_E2E_COMMENT");   // optional task text for the agent
+            if(editsThisPause_>0) {   // AIVERSE_MARKUP_E2E_COMMENT_2, _3, ... for the next edits on the same pause
+                const std::string key="AIVERSE_MARKUP_E2E_COMMENT_"+std::to_string(editsThisPause_+1);
+                if(const char* c=std::getenv(key.c_str());c&&*c)comment=c;
+            }
             std::snprintf(comment_.data(),comment_.size(),"%s",comment&&*comment?comment:
                 "E2E check: the marked units look too dark. Make their material brighter.");
             if(!ok){e2eFail("mark refused");return;}
@@ -1301,8 +1308,23 @@ private:
             return;
         case 10:
             if(patchSession_.phase()==livepatch::Phase::Idle&&!bridge_.receiptPending()&&!bridge_.busy()&&
-               bridge_.status().find("recorded on the bridge")!=std::string::npos)
+               bridge_.status().find("recorded on the bridge")!=std::string::npos) {
+                // Optional AIVERSE_MARKUP_E2E_PATCHES=N: N agent edits one after another on the same pause.
+                int patches=1;
+                if(const char* n=std::getenv("AIVERSE_MARKUP_E2E_PATCHES"))patches=std::clamp(std::atoi(n),1,32);
+                if(editsThisPause_+1<patches) {
+                    if(age<4)return;
+                    if(!nextEdit()){e2eFail("next edit refused");return;}
+                    e2eNext(13,"accepted; next edit on the same pause",std::to_string(editsThisPause_+1)+"/"+std::to_string(patches));
+                    return;
+                }
                 e2eNext(11,"accepted; receipt recorded on the bridge","DONE");
+            }
+            return;
+        case 13:
+            if(key_.valid()&&texture_.valid()&&gate_.canDraw(epoch_,authority_.paused()))
+                e2eNext(3,"new frame captured on the same pause");
+            else if(age>30)e2eFail("next frame not captured");
             return;
         case 11:
             // Optional (AIVERSE_MARKUP_E2E_RESUME=1): leave MARKUP like the Resume button, so the accepted change
@@ -1411,8 +1433,13 @@ private:
                 }
                 if(patchSession_.phase()==livepatch::Phase::RecoveryRequired)
                     ImGui::TextUnformatted("Recovery required; resume blocked.");
-                if(patchUsed_&&patchSession_.resumeAllowed())
-                    ImGui::TextUnformatted("Capture a new MARKUP frame for another patch.");
+                if(patchUsed_&&patchSession_.resumeAllowed()) {
+                    const bool can=nextEditAllowed();
+                    if(!can)ImGui::BeginDisabled();
+                    if(ImGui::Button("Next edit (stay paused)"))nextEditRequested_=true;
+                    if(!can)ImGui::EndDisabled();
+                    ImGui::TextWrapped("Edits on this pause: %d. The next one starts from the frame with them applied.",editsThisPause_+1);
+                }
                 if(bridge_.receiptPending())ImGui::TextUnformatted("Local result awaiting server receipt.");
                 if(patchSession_.phase()==livepatch::Phase::Idle&&!patchUsed_&&!bridge_.proposalReady()&&
                    !refreshShot_&&!refreshRequested_)
@@ -1927,7 +1954,11 @@ private:
         applyDrawing(drawing_.clear());
         if(!gate_.requestRefresh(key_,authority_.paused())){status_="New frame unavailable; camera kept.";return;}
         cameraMode_=false;cameraDrag_.reset();cameraBack_={};
-        // Frame-local state belongs to the old image; the comment and scrub words stay.
+        forgetFrameState();
+        status_="Captured a new frame from the moved camera.";toastAt_=std::chrono::steady_clock::now();
+    }
+    // Frame-local state belongs to the old image; the comment and scrub words stay.
+    void forgetFrameState() {
         session_.invalidate();key_={};
         redactions_.clear();redactStart_.reset();redactEnd_.reset();
         pixelOwnership_.reset();opaqueReadback_.reset();sceneContext_.reset();
@@ -1937,8 +1968,33 @@ private:
         bridge_.forgetFrame();
         editTarget_.clear();fieldEdits_.clear();editSchema_.reset();editRemove_=false;
 #endif
-        status_="Captured a new frame from the moved camera.";toastAt_=std::chrono::steady_clock::now();
     }
+#if defined(AIVERSE_BRIDGE_ORIGIN)
+    // Next edit on the same pause (4.1.0 "a whole new game in this mode"): after a patch was accepted, rolled
+    // back, rejected or failed, close that LivePatch session (as Resume does, without a tick), capture the current
+    // paused frame again (it shows the accepted edits) and start a new mark + comment + Send to Agent on it.
+    bool nextEditAllowed() const {
+        return patchUsed_&&patchSession_.phase()==livepatch::Phase::Idle&&!bridge_.busy()&&!bridge_.receiptPending()&&
+            !refreshRequested_&&!refreshShot_&&patchAction_==PatchAction::None&&!localProposal_&&clipIndex_<0&&
+            !cameraMode_&&gate_.canDraw(epoch_,authority_.paused());
+    }
+    bool nextEdit() {
+        if(!nextEditAllowed())return false;
+        if(patchSessionOpen_) {
+            if(patchSession_.close(patchBarrier())!=livepatch::Result::Ok){status_="LivePatch scope changed; recovery required.";return false;}
+            patchSessionOpen_=false;
+        }
+        applyDrawing(drawing_.clear());
+        if(!gate_.requestRefresh(key_,authority_.paused())){status_="New frame unavailable.";return false;}
+        patchUsed_=false;patchPreviewCaptured_=false;showPreview_=false;
+        forgetFrameState();
+        comment_.fill(0);
+        ++editsThisPause_;
+        status_="Next edit: mark the new frame and send it to the agent (the game stays paused).";
+        toastAt_=std::chrono::steady_clock::now();
+        return true;
+    }
+#endif
     void applyCameraView() {
         auto v=drawing_.takeView();
         if(!v||!authority_.cameraNavigate)return;
@@ -2015,6 +2071,8 @@ private:
     agent_bridge::DeviceClient bridge_;
     livepatch::Session patchSession_;
     bool patchSessionOpen_=false,patchUsed_=false,patchPreviewCaptured_=false;
+    int editsThisPause_=0;
+    bool nextEditRequested_=false;
     PatchAction patchAction_=PatchAction::None;
     std::string patchActionId_;
     std::array<char,33> pairingCode_{};

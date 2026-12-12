@@ -77,7 +77,7 @@ async def run(args):
             fid = args.feedback or os.environ.get("AIVERSE_FEEDBACK_ID", "")
             if not fid:
                 got = tool_json(await mcp.call_tool("markup_wait_feedback",
-                                                    {"after": 0, "timeout_s": args.wait}))
+                                                    {"after": args.after, "timeout_s": args.wait}))
                 if not got["feedback"]:
                     print("agent: no feedback within %d s" % args.wait, flush=True)
                     return 3
@@ -149,6 +149,7 @@ def main():
     p.add_argument("--home")
     p.add_argument("--feedback", help="Feedback id (default: $AIVERSE_FEEDBACK_ID or wait for the next one)")
     p.add_argument("--wait", type=int, default=300, help="Seconds to wait for feedback")
+    p.add_argument("--after", type=int, default=0, help="Only feedback created after this unix time (several edits on one pause: start each agent with the current time)")
     p.add_argument("--factor", type=float, default=1.6, help="Base colour multiplier")
     p.add_argument("--wait-receipt", type=int, default=0, help="Seconds to wait for the device receipt")
     p.add_argument("--kind", help="Propose this patch kind instead of the Material default (e.g. Ui, Logic, Object)")

@@ -357,6 +357,14 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
         [this]{return hostCanDebug()&&hostPaused()&&canRenderPausedPresentation()&&!runtimeTextureTask_;},
         [this](const std::string& id)->std::optional<Json>{
             const int t=rules_.findType(id);
+            // A type nothing on the map uses yet (a producible unit, or any type after a types patch reopened the
+            // match) is not loaded while MARKUP owns the frames: load it now, on the pause, before editing its look.
+            if(t>=0&&!view_->typeLoaded(uint16_t(t))) {
+                const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+                while(!view_->prepareType(uint16_t(t))&&std::chrono::steady_clock::now()<deadline)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                view_->loadType(uint16_t(t));
+            }
             if(t<0||!view_->typeLoaded(uint16_t(t))){std::fprintf(stderr,"[livepatch] look:%s: no loaded type\n",id.c_str());return {};}
             return rules_.types[size_t(t)].view;
         },
