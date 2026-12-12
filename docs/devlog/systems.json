@@ -6191,6 +6191,16 @@
           "titleEn": "Walk: body cam and configurable control bar",
           "text": "walk.bodyCam даёт движение носимой камеры (шаг, покачивание, крен, приземление, дыхание), panel/help/crosshair настраиваются из рецепта, ?still и снимки остаются неподвижными.",
           "textEn": "walk.bodyCam adds worn-camera motion (footfalls, sway, roll, landing, breathing), the control bar, help text and crosshair are recipe keys, and ?still and stills stay steady."
+        },
+        {
+          "id": "web-walk-starter",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Шаблон внешнего веб-проекта и статический хостинг",
+          "titleEn": "External web project template and static hosting",
+          "text": "Пример examples/web-walk-project: движок как подмодуль, проверка consumer_check, пресет web-walk, сцена и сборка в браузере. tools/web/stage_static.py готовит сборку для GitHub Pages и любого статического хостинга: изоляция через service worker, загрузка данных частями с проверкой целостности. tools/web/serve.py — локальный сервер с нужными заголовками.",
+          "textEn": "Example examples/web-walk-project: engine as a submodule, consumer_check, the web-walk preset, a scene and a browser build. tools/web/stage_static.py stages the build for GitHub Pages and any static host: isolation through a service worker, data loaded in integrity-checked parts. tools/web/serve.py is a local server with the right headers."
         }
       ]
     },

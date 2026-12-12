@@ -2633,6 +2633,14 @@
         "id": "walk-bodycam-bar"
       },
       "api_paths": []
+    },
+    "web-walk-starter": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "web-walk-starter"
+      },
+      "api_paths": []
     }
   },
   "claims": []

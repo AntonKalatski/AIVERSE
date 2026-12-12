@@ -342,7 +342,9 @@
       "fallback": "",
       "docs": [
         "docs/overview.md",
-        "skills/workflow/aiverse-release-build/SKILL.md"
+        "skills/workflow/aiverse-release-build/SKILL.md",
+        "examples/web-walk-project/README.md",
+        "docs/renderbench-walk-web.md"
       ]
     },
     {
@@ -365,7 +367,9 @@
       "webgl2": "",
       "fallback": "",
       "docs": [
-        "docs/agents/using-aiverse.md"
+        "docs/agents/using-aiverse.md",
+        "examples/web-walk-project/README.md",
+        "docs/renderbench-walk-web.md"
       ]
     }
   ]

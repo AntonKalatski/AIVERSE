@@ -85,12 +85,16 @@ choosing a substitute, and say which substitute you chose.
   `beginScene(camera)` → `drawMesh` / `drawModel` → `render(pass, &prisma)` → scene VFX → `resolvePrisma()` → HUD.
   Pass `Prisma::configure` the game's and the map's **postfx objects**, not the enclosing documents.
   Native C++ gameplay packages: [docs/application-packages.md](../application-packages.md).
-  A minimal WebGL2 starter project is tracked in #482.
+- **A walk-through of your own scene** (no C++): copy [examples/web-walk-project](../../examples/web-walk-project/README.md).
+  It drives the engine's walk host from a `scene.json` recipe, builds with the `web-walk` CMake preset and stages for
+  static hosting (GitHub Pages) with `tools/web/stage_static.py`.
 
 ## 5. Verify
 
 - Look at the frame you built: capture it, and check the active effects instead of assuming them (PRISMA reports
   inactive effects and their reasons; `view_postfx`, `postfx_estimate` over MCP).
+- Walk-through scenes: `aiverse_scene_check scene.json` (every recipe problem at once) and fixed-pose stills with
+  `?start=...&capture` ([docs/renderbench-walk-web.md](../renderbench-walk-web.md)).
 - Web: `platform/web/smoke.mjs <build dir>` opens the build in headless Chromium and fails on console errors, a
   missing WebGL2 context or a blank frame.
 

@@ -5,6 +5,16 @@ demos. This page lists what a scene recipe (`scene.json`) and the page URL can c
 `apps/renderbench`, and how to take a fixed-view still for before/after comparisons. Added for 4.1.0
 after the external demo reports #484, #485 and #486.
 
+A copyable external project with this setup (CMake preset `web-walk`, starter scene, local server, GitHub Pages
+workflow): [examples/web-walk-project](../examples/web-walk-project/README.md).
+
+## Static hosting
+
+`python3 tools/web/stage_static.py <build dir> <site dir>` splits `index.data` into 8 MiB content-addressed,
+integrity-checked parts, adds a service worker that supplies COOP/COEP on hosts that cannot send headers
+(GitHub Pages; one reload on the first visit), `_headers` and `.nojekyll`. `tools/web/serve.py <dir>` serves a
+build locally with the headers; `--no-isolation` imitates GitHub Pages.
+
 ## Toolchain
 
 One Emscripten version: `platform/web/emscripten-version.txt` (CI and releases use the same one).

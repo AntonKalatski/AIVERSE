@@ -1774,6 +1774,8 @@ if(AIVERSE_BUILD_TOOLS AND NOT EMSCRIPTEN)
     if(AIVERSE_BUILD_TESTS)
         find_package(Python3 COMPONENTS Interpreter)
         if(Python3_FOUND)
+            add_test(NAME web_stage_static COMMAND ${Python3_EXECUTABLE}
+                ${CMAKE_CURRENT_SOURCE_DIR}/tests/web/stage_static_test.py ${CMAKE_CURRENT_SOURCE_DIR})
             add_test(NAME renderbench_scene_check COMMAND ${Python3_EXECUTABLE}
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/renderbench/scene_check_test.py $<TARGET_FILE:aiverse_scene_check> ${CMAKE_CURRENT_SOURCE_DIR})
         endif()
