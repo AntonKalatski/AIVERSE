@@ -82,6 +82,24 @@ Spatial spatialize(const ListenerPose& l, const Environment& env, const Distance
         }
     }
     s.send = env.reverb ? std::max(0.0f, (env.reverbNear + (env.reverbFar - env.reverbNear) * s.t) * d.reverb) : 0.0f;
+    if (env.binaural && s.distance > 1e-3f) {
+        // head model: ITD from the azimuth (Woodworth's 0.66 ms at 90 degrees, sine law), head shadow on the far ear,
+        // elevation from the listener's own up axis (below sounds duller), and only part of the level pan
+        const float up[3] = {r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]};
+        const float sinAz = std::clamp(lx / s.distance, -1.0f, 1.0f);
+        s.itd = 0.00066f * sinAz;
+        const float shadow = std::fabs(sinAz);
+        if (shadow > 0) {
+            const float fc = std::exp(std::log(kOpen) * (1 - shadow) + std::log(1800.0f) * shadow);
+            (sinAz > 0 ? s.cutoffL : s.cutoffR) = fc;
+        }
+        const float el = std::clamp((rel[0] * up[0] + rel[1] * up[1] + rel[2] * up[2]) / s.distance, -1.0f, 1.0f);
+        if (el < 0) {
+            const float bc = std::exp(std::log(kOpen) * (1 + el) + std::log(4000.0f) * -el);
+            s.cutoff = s.cutoff > 0 ? std::min(s.cutoff, bc) : bc;
+        }
+        s.pan *= 0.6f;
+    }
     return s;
 }
 
@@ -318,7 +336,7 @@ void Mixer::mixVoices(float* buf, float* send, int n) {
     for (auto& v : voices_) {
         if (!v.active) continue;
         const float base = v.volume * gains_[size_t(v.bus)] * masterCur_;
-        float g = base, pan = 0, lpT = 1, sendT = 0;
+        float g = base, pan = 0, lpT = 1, lpTR = 1, sendT = 0, itdT = 0;
         if (v.spatial) {
             const Spatial sp = spatialize(listener_, env_, v.distance, v.x, v.y, v.z);
             float pair = 1;
@@ -329,25 +347,50 @@ void Mixer::mixVoices(float* buf, float* send, int n) {
             }
             g = base * sp.gain * pair;
             pan = sp.pan;
-            lpT = lowpassCoef(sp.cutoff);
+            auto ear = [](float common, float own) { return common <= 0 ? own : own <= 0 ? common : std::min(common, own); };
+            lpT = lowpassCoef(ear(sp.cutoff, sp.cutoffL));
+            lpTR = lowpassCoef(ear(sp.cutoff, sp.cutoffR));
+            itdT = sp.itd;
+            if (env_.doppler > 0) {
+                // radial speed from the distance change since the last position update (positions arrive per game
+                // frame, blocks are shorter): hold the estimate between updates, relax to 1 when nothing moves
+                v.dopFrames += uint32_t(n);
+                if (sp.distance != v.lastDist) {
+                    if (v.lastDist >= 0 && v.dopFrames > 0) {
+                        const float c = env_.speedOfSound > 0 ? env_.speedOfSound : 343.0f;
+                        const float vr = (sp.distance - v.lastDist) * float(rate_) / float(v.dopFrames);
+                        v.dopTarget = std::fabs(vr) < 0.9f * c ? std::clamp(c / (c + vr * env_.doppler), 0.5f, 2.0f) : v.dopTarget;
+                    }
+                    v.lastDist = sp.distance;
+                    v.dopFrames = 0;
+                } else if (v.dopFrames > uint32_t(rate_ / 4)) {
+                    v.dopTarget = 1;
+                }
+                v.dop += (v.dopTarget - v.dop) * 0.2f;
+            } else {
+                v.dop = v.dopTarget = 1;
+            }
             // the reverb tail falls off slower than the direct sound: far sounds get relatively wetter
             // (master is applied to the reverb output instead, so mute also silences the tail)
             if (reverbOn) sendT = v.volume * gains_[size_t(v.bus)] * pair * std::sqrt(sp.gain) * sp.send;
         }
         pan = std::clamp(pan + v.pan, -1.0f, 1.0f);
         const float tl = g * std::min(1.0f, 1.0f - pan), tr = g * std::min(1.0f, 1.0f + pan);
-        if (v.fresh) { v.gl = tl; v.gr = tr; v.lp = lpT; v.send = sendT; v.fresh = false; }
-        if (v.paused && !v.stopping) { v.gl = tl; v.gr = tr; v.lp = lpT; v.send = sendT; continue; }   // holds its place, silent
+        if (v.fresh) { v.gl = tl; v.gr = tr; v.lp = lpT; v.lpR = lpTR; v.itd = itdT; v.send = sendT; v.fresh = false; }
+        if (v.paused && !v.stopping) { v.gl = tl; v.gr = tr; v.lp = lpT; v.lpR = lpTR; v.itd = itdT; v.send = sendT; continue; }   // holds its place, silent
         int k0 = 0;
         if (v.delay > 0) { // speed of sound: the voice waits before it starts
             const uint32_t skip = std::min<uint32_t>(v.delay, uint32_t(n));
             v.delay -= skip;
             k0 = int(skip);
-            if (k0 == n) { v.gl = tl; v.gr = tr; v.lp = lpT; v.send = sendT; continue; }
+            if (k0 == n) { v.gl = tl; v.gr = tr; v.lp = lpT; v.lpR = lpTR; v.itd = itdT; v.send = sendT; continue; }
         }
         const float span = float(n - k0);
         const float dl = (tl - v.gl) / span, dr = (tr - v.gr) / span, dlp = (lpT - v.lp) / span, ds = (sendT - v.send) / span;
-        float gl = v.gl, gr = v.gr, a = v.lp, sg = v.send;
+        const float dlpR = (lpTR - v.lpR) / span, ditd = (itdT - v.itd) / span;
+        float gl = v.gl, gr = v.gr, a = v.lp, aR = v.lpR, sg = v.send, itd = v.itd;
+        const bool binaural = itdT != 0 || v.itd != 0;
+        const double step = v.step * double(v.dop);
 
         const Clip& c = *v.clip;
         const int16_t* pcm = c.pcm.data();
@@ -359,21 +402,38 @@ void Mixer::mixVoices(float* buf, float* send, int n) {
                 if (v.loop) v.pos -= frames * std::floor(v.pos / frames);
                 else { done = true; break; }
             }
-            const size_t i0 = size_t(v.pos);
-            size_t i1 = i0 + 1;
-            if (double(i1) >= frames) i1 = v.loop ? 0 : i0;
-            const float t = float(v.pos - double(i0));
             float sl, sr;
-            if (stereo) {
-                sl = (float(pcm[i0 * 2]) + (float(pcm[i1 * 2]) - float(pcm[i0 * 2])) * t) * inv;
-                sr = (float(pcm[i0 * 2 + 1]) + (float(pcm[i1 * 2 + 1]) - float(pcm[i0 * 2 + 1])) * t) * inv;
+            if (!binaural) {
+                const size_t i0 = size_t(v.pos);
+                size_t i1 = i0 + 1;
+                if (double(i1) >= frames) i1 = v.loop ? 0 : i0;
+                const float t = float(v.pos - double(i0));
+                if (stereo) {
+                    sl = (float(pcm[i0 * 2]) + (float(pcm[i1 * 2]) - float(pcm[i0 * 2])) * t) * inv;
+                    sr = (float(pcm[i0 * 2 + 1]) + (float(pcm[i1 * 2 + 1]) - float(pcm[i0 * 2 + 1])) * t) * inv;
+                } else {
+                    sl = sr = (float(pcm[i0]) + (float(pcm[i1]) - float(pcm[i0])) * t) * inv;
+                }
             } else {
-                sl = sr = (float(pcm[i0]) + (float(pcm[i1]) - float(pcm[i0])) * t) * inv;
+                // interaural delay: the far ear reads the clip a fraction of a millisecond earlier in its timeline
+                auto at = [&](double p, int ch) -> float {
+                    if (p < 0) { if (!v.loop) return 0.0f; p += frames * std::ceil(-p / frames); }
+                    if (p >= frames) p = v.loop ? p - frames * std::floor(p / frames) : frames - 1;
+                    const size_t i0 = size_t(p);
+                    size_t i1 = i0 + 1;
+                    if (double(i1) >= frames) i1 = v.loop ? 0 : i0;
+                    const float t = float(p - double(i0));
+                    const int c = stereo ? 2 : 1, o = stereo ? ch : 0;
+                    return (float(pcm[i0 * size_t(c) + size_t(o)]) + (float(pcm[i1 * size_t(c) + size_t(o)]) - float(pcm[i0 * size_t(c) + size_t(o)])) * t) * inv;
+                };
+                const double lag = double(itd) * double(c.sampleRate);
+                sl = at(v.pos - std::max(0.0, lag), 0);
+                sr = at(v.pos - std::max(0.0, -lag), 1);
             }
-            gl += dl; gr += dr; a += dlp; sg += ds;
-            // two-pole low-pass (air absorption); a == 1 passes the signal unchanged
+            gl += dl; gr += dr; a += dlp; aR += dlpR; sg += ds; itd += ditd;
+            // two-pole low-pass (air absorption, head shadow per ear); a == 1 passes the signal unchanged
             v.f1l += a * (sl - v.f1l); v.f2l += a * (v.f1l - v.f2l);
-            v.f1r += a * (sr - v.f1r); v.f2r += a * (v.f1r - v.f2r);
+            v.f1r += aR * (sr - v.f1r); v.f2r += aR * (v.f1r - v.f2r);
             sl = v.f2l; sr = v.f2r;
             buf[k * 2] += sl * gl * v.fade;
             buf[k * 2 + 1] += sr * gr * v.fade;
@@ -383,9 +443,9 @@ void Mixer::mixVoices(float* buf, float* send, int n) {
                 if (v.fade >= 1.0f) { v.fade = 1.0f; v.fadeStep = 0; }
                 else if (v.fade <= 0.0f) { done = true; break; }
             }
-            v.pos += v.step;
+            v.pos += step;
         }
-        v.gl = tl; v.gr = tr; v.lp = lpT; v.send = sendT;
+        v.gl = tl; v.gr = tr; v.lp = lpT; v.lpR = lpTR; v.itd = itdT; v.send = sendT;
         if (done) { v.active = false; v.clip.reset(); }
     }
 }

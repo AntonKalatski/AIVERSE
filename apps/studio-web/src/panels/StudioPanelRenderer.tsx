@@ -72,6 +72,7 @@ import WorldPersistencePanel from './WorldPersistencePanel';
 import WorldExplorerPanel from './generated/WorldExplorerPanel';
 import SimulationProfilerPanel from './generated/SimulationProfilerPanel';
 import ComputeProfilerPanel from './generated/ComputeProfilerPanel';
+import SoundGeneratorPanel from './SoundGeneratorPanel';
 import LocalizationPanel from './generated/LocalizationPanel';
 import TimeTravelPanel from './generated/TimeTravelPanel';
 import TerraweaveGeneratorPanel from './generated/TerraweaveGeneratorPanel';
@@ -306,6 +307,7 @@ function renderBuiltinPanel(panel: StudioPanel, ctx: StudioPanelContext): ReactN
       case 'project_data': return <ProjectDataPanel snapshot={snapshot}/>;
       case 'plugin_manager': return <PluginManagerPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
       case 'motion_director': return <MotionDirectorPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''} showPanel={ctx.showPanel}/>;
+      case 'sound_generator': return <SoundGeneratorPanel key={snapshot?.project.path} projectPath={snapshot?.project.path ?? ''}/>;
       // AI_PANEL_CASES: add new panel renderers above this line.
       case 'game': return <GamePanel {...ctx}/>;
       case 'animation': return <AnimationTimeline key={snapshot?.project.path} route={ctx.animationRoute} snapshot={snapshot} showPanel={ctx.showPanel}/>;

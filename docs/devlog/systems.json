@@ -4396,6 +4396,15 @@
           "titleEn": "Screen reader for blind players",
           "text": "Экранный диктор читает элемент меню в фокусе, переходы и значения, повторяет последнюю фразу и читает экран целиком. Управление через действия InputFlow, голос встроенный или системный (VoiceOver, TalkBack, Web Speech, SAPI), настройки в разделе доступности.",
           "textEn": "A screen reader speaks the focused menu element, transitions and values, repeats the last phrase and reads the whole screen. It is driven by InputFlow actions, uses the built-in or the system voice (VoiceOver, TalkBack, Web Speech, SAPI), and its settings live in the accessibility options."
+        },
+        {
+          "id": "sound-generation",
+          "status": "in-progress",
+          "target": "4.1.0",
+          "title": "Генерация звука и музыки по описанию",
+          "titleEn": "Sound and music generated from a description",
+          "text": "Эффекты, эмбиент и адаптивная музыка по словам на русском или английском: встроенные провайдеры работают в любой сборке без сети, внешние модели подключаются через провайдер и запекаются в файлы. Звук для наушников с задержкой между ушами и эффектом Доплера, правка звука в MARKUP на паузе, панель Sound Generator в Studio.",
+          "textEn": "Effects, ambience and adaptive music from words in English or Russian: built-in providers run in any build without a network, external models plug in as providers and are baked into files. Headphone 3D sound with a per-ear delay and Doppler, sound edits in MARKUP on pause, a Sound Generator panel in Studio."
         }
       ]
     },

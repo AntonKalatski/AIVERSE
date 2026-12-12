@@ -35,6 +35,8 @@ class Json;
 
 namespace aiverse::audio {
 
+struct Playlist;   // AudioMixer.h
+
 enum class Bus : uint8_t { Sfx, Ui, Voice, Music, Ambient, Count };
 const char* busName(Bus b);
 bool busFromName(std::string_view name, Bus& out);
@@ -76,6 +78,12 @@ struct Environment {
     float reverbSize = 0.5f, reverbDamping = 0.5f;  // 0..1
     float reverbWet = 0.35f;                         // output level of the reverb
     float reverbNear = 0.05f, reverbFar = 0.6f;      // send at min / max distance
+    // 3D for headphones ("binaural": true): interaural time difference (up to ~0.66 ms), head shadow on the far ear
+    // and a duller sound from below, on top of a narrower level pan. Off by default (speakers: plain panning).
+    bool binaural = false;
+    // Doppler ("doppler": 0..2, 1 = physical): pitch rises while a source approaches and falls while it leaves, from
+    // the change of its distance per audio block; the speed of sound is `speedOfSound` or 343 units/s. 0 = off.
+    float doppler = 0;
 };
 
 // Which playing sound makes room when a limit (maxInstances or a group's max) is reached.
@@ -202,6 +210,13 @@ public:
     // replaced list for rollback. False (nothing changed) for an unknown sound, an empty list or a null clip.
     using ClipList = std::vector<std::shared_ptr<const Clip>>;
     bool replaceSoundClips(SoundId id, ClipList clips, ClipList* previous = nullptr);
+    // LivePatch / editors (main thread): build one music entry from its audio.json value (files read through `read`,
+    // "generate" rendered), read the playlist of a name, and replace it. A playing playlist of that name crossfades
+    // to the replacement; the next playMusic uses it. Null / false (nothing changed) on errors or unknown names.
+    using MusicHandle = std::shared_ptr<const Playlist>;
+    MusicHandle buildMusic(std::string_view name, const Json& def, const FileReader& read, std::string* error = nullptr) const;
+    MusicHandle musicPlaylist(std::string_view name) const;
+    bool replaceMusic(std::string_view name, MusicHandle playlist, float fadeSeconds = 0.5f);
 
     // ---- playback
     VoiceId play(SoundId id, const PlayParams& p = {});
@@ -258,6 +273,9 @@ public:
     bool busEnabled(Bus b) const;
     void setMuted(bool m);
     bool muted() const;
+    // Headphones: -1 = the bank's "spatial.binaural", 0 = speakers (plain panning), 1 = binaural 3D. Saved in settings.
+    void setHeadphones(int mode);
+    int headphones() const;
     // Background / focus loss: mobile apps must go quiet (and release the device on iOS/Android).
     void setPaused(bool p);
     bool paused() const;

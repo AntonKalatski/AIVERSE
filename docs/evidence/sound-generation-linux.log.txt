@@ -1,0 +1,50 @@
+  binaural lag 40 frames (expect ~32)
+  doppler: still 1000 Hz, approaching 1211 Hz, receding 851 Hz
+sound_gen_core: PASS
+livepatch sound-gen: PASS
+pack_sound_gen: PASS
+Sound generation MCP PASS
+[gfx] Vulkan ray tracing: VK_KHR_ray_query on llvmpipe (LLVM 20.1.2, 256 bits) (software), max instances 16777215, max triangles/BLAS 536870911
+[gfx] Vulkan experiments: gpuTiming=0 deps=wide depthStore=1
+COMPUTE GPU integer noise parity PASS (79872 points, 55449 valid, all bit-identical)
+COMPUTE GPU grid fields parity PASS
+COMPUTE GPU BC encoder parity PASS
+COMPUTE GPU map generation PASS (22784 noise points)
+COMPUTE GPU SDF bake PASS (tolerance 2e-6 x extent; worst 0.144738 of it)
+COMPUTE GPU flat vision PASS
+COMPUTE GPU caves PASS (8534 tie vertices finished on the CPU)
+COMPUTE GPU modeling volume mesh PASS
+COMPUTE GPU modeling mesh ops PASS
+COMPUTE GPU modeling field parity PASS (260924 nodes, max error 1.22096e-06)
+COMPUTE GPU modeling image/text PASS
+audio note render happy adventure/pad          frames   336000 notes    24  max err 5.96e-08  PSNR 158.7 dB
+audio note render happy adventure/bass         frames   336000 notes    16  max err 8.94e-08  PSNR 158.4 dB
+audio note render happy adventure/melody       frames   336000 notes    24  max err 5.96e-08  PSNR 158.4 dB
+audio note render happy adventure/drums        frames   336000 notes    49  max err 4.27e-06  PSNR 133.2 dB
+audio note render tense battle elect/pad       frames   284800 notes    12  max err 2.98e-08  PSNR 156.9 dB
+audio note render tense battle elect/bass      frames   284800 notes    32  max err 5.96e-08  PSNR 157.4 dB
+audio note render tense battle elect/melody    frames   284800 notes    18  max err 2.09e-05  PSNR 132.5 dB
+audio note render tense battle elect/drums     frames   284800 notes    42  max err 4.11e-06  PSNR 133.1 dB
+audio note render calm retro waltz/pad         frames   400000 notes    12  max err 2.98e-08  PSNR 156.0 dB
+audio note render calm retro waltz/bass        frames   400000 notes     4  max err 7.45e-08  PSNR 153.5 dB
+audio note render calm retro waltz/melody      frames   400000 notes    10  max err 3.38e-05  PSNR 127.7 dB
+audio note render calm retro waltz/drums       frames   400000 notes    20  max err 3.33e-06  PSNR 136.9 dB
+audio note render epic orchestral/pad          frames   429091 notes    12  max err 1.21e-05  PSNR 140.8 dB
+audio note render epic orchestral/bass         frames   429091 notes    16  max err 8.94e-08  PSNR 155.9 dB
+audio note render epic orchestral/melody       frames   429091 notes    18  max err 1.37e-05  PSNR 133.6 dB
+audio note render epic orchestral/drums        frames   429091 notes    25  max err 6.11e-06  PSNR 135.3 dB
+audio note render sad lofi/pad                 frames   518857 notes    32  max err 5.96e-08  PSNR 158.9 dB
+audio note render sad lofi/bass                frames   518857 notes     4  max err 8.94e-08  PSNR 158.3 dB
+audio note render sad lofi/melody              frames   518857 notes    16  max err 5.96e-08  PSNR 161.2 dB
+audio note render sad lofi/drums               frames   518857 notes    24  max err 3.31e-06  PSNR 138.2 dB
+audio note render mysterious ambient/pad       frames   464000 notes    16  max err 0.000107  PSNR 120.6 dB
+audio note render mysterious ambient/bass      frames   464000 notes    16  max err 8.94e-08  PSNR 156.1 dB
+audio note render mysterious ambient/melody    frames   464000 notes    18  max err 4.47e-08  PSNR 158.0 dB
+audio note render synthetic/chunked            frames   144000 notes   400  max err 0.000448  PSNR 105.3 dB
+audio note render: worst max err 0.000448, worst PSNR 105.3 dB (bound 2e-3, 70 dB)
+COMPUTE GPU twins PASS
+compute_twin_catalog: OK, 87 algorithms (47 bit-exact, 26 tolerance/conservative, 14 exempt), 37 support headers
+layers: OK
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+numeric mode debt: ok (419 files, 3582 uses of the fixed-point representation left)
+0 error(s), 0 warning(s)

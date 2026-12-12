@@ -1,0 +1,44 @@
+{
+  "id": "2026-12-12-sound-generation",
+  "date": "2026-12-12",
+  "system": "audio",
+  "title": "Звук и музыка по описанию, 3D-звук для наушников, правка звука в MARKUP",
+  "summary": "Эффекты, эмбиент и адаптивную музыку теперь можно получить из пары слов на русском или английском: «тяжёлый взрыв вдали», «tense battle, 140 bpm». Встроенные генераторы работают в любой сборке без сети, внешние модели подключаются как провайдеры.",
+  "body": [
+    "В audio.json у звука или музыкального плейлиста можно написать \"generate\" с описанием вместо файла. Эффекты собираются из примерно 30 видов звуков и модификаторов (тяжёлый, короткий, далёкий, ретро, металлический), каждый дубль становится вариацией. Музыка выходит слоями: пэд, бас, мелодия и ударные включаются по мере роста интенсивности боя, с сеткой тактов для переходов и стингеров.",
+    "Ноты музыки рендерятся формулой, где каждый сэмпл считается независимо, поэтому у рендера есть GPU-двойник: на Vulkan максимальная ошибка 4,5e-4 при допуске 2e-3.",
+    "Для наушников есть бинауральный режим: задержка между ушами до 0,66 мс, тень головы и приглушённый звук снизу, так что направление слышно, а не только лево и право. Движущиеся источники меняют высоту по эффекту Доплера.",
+    "На паузе в MARKUP агент может заменить звук или музыку по новому описанию (цели sound-gen: и music-gen:), игра сразу проигрывает результат, после Accept он записывается в audio.json. В Studio появилась панель Sound Generator: описание, дубли с осциллограммой, плеер слоёв с ползунком интенсивности, сохранение описанием, файлами или слоями синтезатора."
+  ],
+  "status": "in-progress",
+  "verified": "Linux, сборка Release: тесты генерации, микшера (бинауральная задержка, Доплер), LivePatch, пять операций через MCP с внешним провайдером-заглушкой, GPU-двойник на lavapipe; панель снята в Chromium поверх настоящего MCP.",
+  "limits": "Mac, Windows, телефоны и веб не запускались; нативная Studio не снималась; внешняя модель (пример для ElevenLabs) не запускалась без ключа; правка на паузе проверена юнит-тестами, не на устройстве.",
+  "branch": "claude/project-thread-fqlwc9",
+  "commit": "b7791514",
+  "author": "audio",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-sound-generation/studio-effect.jpg",
+      "caption": "Панель Sound Generator: «heavy distant explosion», три дубля",
+      "captionEn": "Sound Generator panel: \"heavy distant explosion\", three takes"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-sound-generation/studio-music.jpg",
+      "caption": "Музыка «tense battle, 140 bpm, minor»: четыре слоя и ползунок интенсивности",
+      "captionEn": "Music \"tense battle, 140 bpm, minor\": four layers and the intensity slider"
+    }
+  ],
+  "links": [
+    {"title": "audio.json: Sound generation", "href": "https://github.com/chromealex/AIVERSE/blob/main/docs/game-format.md"}
+  ],
+  "titleEn": "Sound and music from a description, headphone 3D sound, sound edits in MARKUP",
+  "summaryEn": "Effects, ambience and adaptive music now come from a few words in English or Russian: \"heavy distant explosion\", \"tense battle, 140 bpm\". The built-in generators run in any build without a network; external models plug in as providers.",
+  "bodyEn": [
+    "A sound or a music playlist in audio.json can carry \"generate\" with a description instead of a file. Effects are built from about 30 kinds of sound and modifiers (heavy, short, distant, retro, metallic); every take becomes a variation. Music comes as layers: pad, bass, melody and drums join as the fight intensity grows, with a bar grid for transitions and stingers.",
+    "Music notes are rendered by a formula where every sample is independent, so the renderer has a GPU twin: on Vulkan the worst error is 4.5e-4 against a bound of 2e-3.",
+    "Headphones get a binaural mode: up to 0.66 ms delay between the ears, head shadow and a duller sound from below, so direction is heard, not only left and right. Moving sources change pitch with the Doppler effect.",
+    "On pause in MARKUP an agent can replace a sound or music with a new description (targets sound-gen: and music-gen:); the game plays the result at once, and Accept writes it to audio.json. Studio has a Sound Generator panel: description, takes with waveforms, a layer player with an intensity slider, saving as a description, files or synth layers."
+  ],
+  "verifiedEn": "Linux, Release build: generation, mixer (binaural delay, Doppler), LivePatch tests, five operations over MCP with a stub external provider, GPU twin on lavapipe; the panel captured in Chromium on top of the real MCP.",
+  "limitsEn": "Mac, Windows, phones and web not run; native Studio not captured; the external model example (ElevenLabs) not run without a key; the pause edit verified by unit tests, not on a device."
+}

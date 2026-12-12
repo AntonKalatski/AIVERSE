@@ -1,0 +1,220 @@
+{
+  "schema": 1,
+  "id": "sound-generation",
+  "owner": "audio",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/client/GameClientLivePatch.cpp",
+    "apps/editor/core/SoundGenOps.cpp",
+    "apps/editor/core/SoundGenOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/SoundGeneratorPanel.css",
+    "apps/studio-web/src/panels/SoundGeneratorPanel.tsx",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/workspaces.ts",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "docs/agent-handoffs/sound-generation-stage1.md",
+    "docs/agents/feature-policy.json",
+    "docs/compute-gpu.md",
+    "docs/devlog/entries/2026-12-12-sound-generation.json",
+    "docs/devlog/live/entries.json",
+    "docs/devlog/live/site.json",
+    "docs/devlog/media/2026-12-12-sound-generation/studio-effect.jpg",
+    "docs/devlog/media/2026-12-12-sound-generation/studio-music.jpg",
+    "docs/devlog/systems.json",
+    "docs/evidence/sound-generation-linux.json",
+    "docs/evidence/sound-generation-linux.log.txt",
+    "docs/evidence/sound-generation-studio-web.json",
+    "docs/evidence/sound-generation-studio-web.log.txt",
+    "docs/evidence/sound-generation/README.md",
+    "docs/evidence/sound-generation/studio-effect.png",
+    "docs/evidence/sound-generation/studio-music.png",
+    "docs/features/sound-generation.json",
+    "docs/game-format.md",
+    "engine/audio/Audio.h",
+    "engine/audio/AudioEngine.cpp",
+    "engine/audio/AudioMixer.cpp",
+    "engine/audio/AudioMixer.h",
+    "engine/audio/Synth.h",
+    "engine/audio/gen/DescribeWords.cpp",
+    "engine/audio/gen/GpuNoteRender.h",
+    "engine/audio/gen/MusicCompose.cpp",
+    "engine/audio/gen/MusicCompose.h",
+    "engine/audio/gen/NoteRender.cpp",
+    "engine/audio/gen/NoteRender.h",
+    "engine/audio/gen/NoteRenderMath.h",
+    "engine/audio/gen/ProceduralSound.cpp",
+    "engine/audio/gen/ProceduralSound.h",
+    "engine/audio/gen/SoundDescribe.cpp",
+    "engine/audio/gen/SoundDescribe.h",
+    "engine/audio/gen/SoundProvider.h",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/livepatch/SoundGenHost.h",
+    "engine/livepatch/SoundGenPatch.h",
+    "skills/ui/aiverse-audio/SKILL.md",
+    "tests/audio/fake_sound_provider.py",
+    "tests/audio/sound_gen_core.cpp",
+    "tests/audio/sound_gen_mcp.py",
+    "tests/livepatch/pack_sound_gen_test.py",
+    "tests/livepatch/sound_gen_patch.cpp",
+    "tests/render/compute_gpu_audio_fixture.h",
+    "tests/render/compute_gpu_fixture.h",
+    "tools/agent_bridge/pack_sound_gen.py",
+    "tools/audio/providers/elevenlabs_sfx.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "Stage 1: effects/ambience/music from a description (built-in providers sfx.procedural, music.procedural), SoundProvider registry with process providers for external models (editor only, baked), audio.json \"generate\" for sounds and playlists, headphone binaural rendering and Doppler in the mixer, MARKUP sound-gen:/music-gen: LivePatch targets, 5 editor/MCP operations, Studio Sound Generator panel.",
+      "evidence": [
+        "docs/evidence/sound-generation-linux.json"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Presentation only: engine/audio/gen never touches simulation state. Providers follow the MotionProvider pattern; music becomes ordinary adaptive layers, effects ordinary clips. Note renderer has a tolerance GPU twin (audio.note_render); describe/synth/mixer are explicit GPU-TWIN exemptions (catalog rows). Layer, genre and numeric-mode guards pass.",
+      "evidence": [
+        "docs/evidence/sound-generation-linux.json",
+        "engine/compute/ComputeTwinCatalog.h"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "engine/audio/gen/SoundProvider.h, ProceduralSound.h (generateSound, generateForBank), SoundDescribe.h, MusicCompose.h, NoteRender.h, GpuNoteRender.h; AudioEngine::buildMusic/replaceMusic/setHeadphones; exercised by sound_gen_core.",
+      "evidence": [
+        "docs/evidence/sound-generation-linux.json"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-audio skill: 'Sound and music from a description' section (ops, modes, providers.json, MARKUP, headphones); skills audit passes.",
+      "evidence": [
+        "skills/ui/aiverse-audio/SKILL.md",
+        "docs/evidence/sound-generation-linux.json"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "audio_generate_providers/preview/sound/music/livepatch run end to end through aiversemcp in tests/audio/sound_gen_mcp.py (describe, synth and bake modes, fake process provider, refusals, LivePatch payload).",
+      "evidence": [
+        "docs/evidence/sound-generation-linux.json",
+        "tests/audio/sound_gen_mcp.py"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Sound Generator panel (on-demand, dock-right, gameplay group, studio-native tool group): describe, takes with waveform and playback, stem player with intensity, save describe/bake/synth, copy MARKUP patch. Typecheck and dock tests pass; Chromium capture through aiversemcp. Native Studio GUI not run on Linux.",
+      "evidence": [
+        "docs/evidence/sound-generation-studio-web.json",
+        "docs/evidence/sound-generation/studio-effect.png",
+        "docs/evidence/sound-generation/studio-music.png"
+      ]
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "No new ECS component: generated sounds live in audio.json and are edited through the Sound Generator panel and audio_generate_* ops; a native Studio inspector view of audio.json entries is not part of stage 1.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "audio.json \"generate\" entries are validated by loading the bank before writing; baked stems saved as WAV under sounds/gen and music/gen; headphones setting saved with audio settings.",
+      "evidence": [
+        "docs/evidence/sound-generation-linux.json"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph family.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Generation happens at bank load / in the editor; timings on phones not measured yet.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux only. Mac gate, Windows, Android, iOS, web not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new third-party code; external providers are separate processes configured per project.",
+      "evidence": [
+        "CMakeLists.txt"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "All generation and mixer tests run headless (offline AudioEngine).",
+      "evidence": [
+        "docs/evidence/sound-generation-linux.json"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "tools/audio/providers/elevenlabs_sfx.py example process provider (not run: needs its own key); tests/audio/fake_sound_provider.py.",
+      "evidence": [
+        "tools/audio/providers/elevenlabs_sfx.py"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "sound_gen_core, livepatch_sound_gen, pack_sound_gen, sound_gen_mcp, compute GPU twins on lavapipe (audio note render worst 4.48e-4 / 105.3 dB), Studio typecheck and dock tests.",
+      "evidence": [
+        "docs/evidence/sound-generation-linux.json",
+        "docs/evidence/sound-generation-studio-web.json"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff committed.",
+      "evidence": [
+        "docs/agent-handoffs/sound-generation-stage1.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/game-format.md audio.json: spatial binaural/doppler, sounds and music \"generate\", Sound generation section.",
+      "evidence": [
+        "docs/game-format.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Devlog entry and site publish after landing in main.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-audio"
+    ],
+    "mcp_tools": [
+      "audio_generate_livepatch",
+      "audio_generate_music",
+      "audio_generate_preview",
+      "audio_generate_providers",
+      "audio_generate_sound"
+    ],
+    "studio_panels": [
+      "sound_generator"
+    ],
+    "studio_methods": [
+      "studio.op"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/sound-generation-linux.json",
+    "docs/evidence/sound-generation-studio-web.json"
+  ]
+}
