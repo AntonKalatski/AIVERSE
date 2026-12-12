@@ -4318,7 +4318,26 @@
         "Make music that builds up with the battle.",
         "Shrink the build with per-platform compression."
       ],
-      "roadmap": []
+      "roadmap": [
+        {
+          "id": "speech-synthesis",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Синтез речи: голоса персонажей с синхронными губами",
+          "titleEn": "Speech synthesis: character voices with synced lips",
+          "text": "Любой персонаж говорит из текста прямо в движке, без сети и без записей: русский и английский, голоса с пресетами и сидом на каждого NPC, реплики из диалогов и LLM. Губы VIVID двигаются точно по фонемам, субтитры подсвечивают слова вовремя. У синтеза есть GPU-двойник, а для главных героев можно запечь голос внешней моделью.",
+          "textEn": "Any character speaks from text right in the engine, with no network and no recordings: Russian and English, voice presets plus a per-NPC seed, lines from dialogues and LLMs. VIVID lips follow the phonemes exactly and subtitles highlight each word on time. The synthesizer has a GPU twin, and lead characters can bake a voice from an external model."
+        },
+        {
+          "id": "screen-reader",
+          "status": "planned",
+          "target": "4.2.0",
+          "title": "Озвучка интерфейса для незрячих игроков",
+          "titleEn": "Screen reader for blind players",
+          "text": "Экранный диктор читает элемент меню в фокусе, переходы и значения, повторяет последнюю фразу и читает экран целиком. Управление через действия InputFlow, голос встроенный или системный (VoiceOver, TalkBack, Web Speech, SAPI), настройки в разделе доступности.",
+          "textEn": "A screen reader speaks the focused menu element, transitions and values, repeats the last phrase and reads the whole screen. It is driven by InputFlow actions, uses the built-in or the system voice (VoiceOver, TalkBack, Web Speech, SAPI), and its settings live in the accessibility options."
+        }
+      ]
     },
     {
       "id": "studio",
