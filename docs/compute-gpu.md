@@ -327,8 +327,9 @@ in integers (float mantissa times 10^6, then a rounding shift), and `edgeVertice
 trilinear lattice sampler instead of the cave field. Edges with samples beyond +-2e7 um (20 lattice units, where the
 int32 crossing arithmetic would overflow) are flagged like ties, and `gpuVolumeMeshCompact` recomputes them and the
 ties with the CPU sampler. Same lattice: samples bit-identical; measured on lavapipe and llvmpipe the mesh is
-identical too (positions and normals 0 error). The check stays Tolerance because the GPU float trilinear may differ in
-the last bit on other drivers. Whole GPU volume vs CPU mesh: area within 1e-3, triangle count within 1%.
+identical too (positions and normals 0 error); on Metal positions are exact and normals within 1.35e-4. The check
+stays Tolerance (positions exact except ties, normals 5e-4) because the GPU float trilinear may differ in the last
+bit on other drivers. Whole GPU volume vs CPU mesh: area within 1e-3, triangle count within 1%.
 
 `libraries/include/aiverselib/modeling/GpuMeshOps.h` (`GpuMeshOps`), twins of `MeshOps.h` (catalog
 `modeling.mesh_smooth`, `modeling.mesh_displace`, Tolerance `1e-5 + 1e-5 |p|`): one Jacobi step of Taubin smoothing per

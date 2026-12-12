@@ -249,7 +249,9 @@ inline void runModelingSdf(gfx::Device& d) {
                 maxNormal = std::max({maxNormal, std::abs(double(a.nx) - w.nx), std::abs(double(a.ny) - w.ny), std::abs(double(a.nz) - w.nz)});
             }
             require(got.indices == cpu.indices, std::string("volume mesh index layout ") + c.name, d);
-            if (maxPos > .0101 || off > 3 * ties || maxNormal > 1e-4)
+            // Normals come from integer gradients of the float trilinear probe; a driver whose float lerp differs in the
+            // last bit (Metal: 1.35e-4 on the noise case) moves a gradient by a micrometre, so the check allows 5e-4.
+            if (maxPos > .0101 || off > 3 * ties || maxNormal > 5e-4)
                 require(false, std::string("GPU volume mesh ") + c.name + " position error " + std::to_string(maxPos) + ", " + std::to_string(off) +
                                    " off by a centimetre (ties " + std::to_string(ties) + "), normal error " + std::to_string(maxNormal), d);
             // The whole GPU volume: field lattice on the GPU, then the mesh; geometric tolerance against the CPU mesh.
