@@ -155,7 +155,9 @@ def test_package(aiversemcp, templates_dir):
         os.makedirs(bin_dir)
         forget_source_dir(aiversemcp, os.path.join(bin_dir, "aiversemcp"), ROOT)
         zpath = subprocess.check_output([sys.executable, os.path.join(HERE, "package_engine.py"), "--platform", "linux",
-                                         "--bin", bin_dir, "--out", os.path.join(tmp, "dist")], text=True).strip()
+                                         "--bin", bin_dir, "--out", os.path.join(tmp, "dist"),
+                                         # a test build (not AIVERSE_PORTABLE_PATHS): the zip is private and deleted below
+                                         "--allow-local-paths"], text=True).strip()
         assert os.path.basename(zpath).endswith("-linux.zip"), zpath
         unpacked = os.path.join(tmp, "unpacked")
         unzip_with_modes(zpath, unpacked)
