@@ -5162,6 +5162,15 @@
           "titleEn": "Modeling: exporting sets to AIVERSE-PACKAGES",
           "text": "Экспорт моделей наборами в пакеты AIVERSE-PACKAGES.",
           "textEn": "Exporting models as sets into AIVERSE-PACKAGES packages."
+        },
+        {
+          "id": "studio-collab",
+          "status": "in-progress",
+          "target": "4.2.0",
+          "title": "Совместное редактирование в Studio",
+          "titleEn": "Collaborative editing in Studio",
+          "text": "Несколько людей и агентов правят одну сцену и один проект одновременно. Видны курсоры, выделение и камеры друг друга, у агента своя метка и статус. Правки сливаются сами по объектам, полям и тайлам рельефа, Ctrl+Z отменяет только свои правки, а разрыв сети не теряет работу.",
+          "textEn": "Several people and agents edit one scene and one project at the same time. Everyone sees each other's cursors, selections and cameras; an agent has its own badge and status. Edits merge by object, field and terrain tile, Ctrl+Z undoes only your own edits, and a dropped connection loses no work."
         }
       ],
       "enablesEn": [

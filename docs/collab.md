@@ -1,0 +1,57 @@
+# Collaborative editing in Studio (COLLAB, 4.2.0)
+
+Several people and agents edit one scene and one project at the same time. Everyone sees the
+others' cursors, selections and cameras; edits merge by object, field and terrain tile; undo is
+per author; a dropped connection loses no work.
+
+Roadmap: `studio` / `studio-collab` (target 4.2.0). Manifest: `docs/features/studio-collab.json`.
+
+## Model
+
+One Studio hosts a session and orders every edit (a sequence number per accepted operation).
+Every other participant keeps a replica of the document and sends operations. This is the
+"central order + per-field merge" model (as in Figma), not a full CRDT: a host exists anyway,
+the result is easy to reason about and every participant converges to the host's state.
+
+- **Document.** A JSON tree. Arrays of objects that carry a stable `id` are addressed by id,
+  never by position. Large grids (cells, heights, splat) are split into 32x32 tiles, each tile a
+  separate field, so brush strokes in different places never conflict.
+- **Operations.** `set` (a value at a path, `null` value removes the key), `insert` (an element
+  with an id into an id-keyed array, after an anchor id), `remove` (an element by id), `move`
+  (an element after an anchor id). Each operation carries its author and a client sequence number.
+- **Conflicts.** Resolved per path in host order: the later write wins. A removed element ignores
+  later writes into it. Two inserts into one array both survive (deterministic order by anchor,
+  then host order).
+- **Replica.** Confirmed state plus the participant's own pending operations, re-applied on top
+  of every confirmed remote operation (rebase). The host echoes each accepted operation, so a
+  participant knows when its own operation is confirmed.
+- **Undo per author.** Each participant keeps a stack of inverse operations for its own edits.
+  An undo skips paths that someone else changed after the edit and reports them.
+- **Presence.** Name, colour, kind (human / agent), world and 2D cursor, selection, camera,
+  focused panel and field, agent status. A separate channel without history, at most 20 Hz.
+
+## Code
+
+- `engine/collab/` (target `AIVERSE::collab`): document operations, host sequencer, replica,
+  per-author undo, presence and the wire codec. Genre-free; no Studio or library includes.
+  `GPU-TWIN: exempt — control and I/O (operation log, merge of authored documents), no bulk numeric work.`
+- Studio integration (`apps/studio-native`): `StudioSession::dispatch` turns the before/after
+  snapshot of an edit into operations and sends them to the host; remote operations are applied
+  to `MapDoc` without entering the local snapshot history.
+- Agents join through the existing agent link (`aiversemcp`) as named participants.
+- Input (follow participant, jump to cursor, invite) goes through InputFlow actions.
+
+## Stages
+
+| Stage | Content |
+| --- | --- |
+| C0 | Plan, roadmap item, feature manifest |
+| C1 | `engine/collab` core: operations, host order, per-field merge, replica with rebase, per-author undo, presence model; randomized convergence test |
+| C2 | Protocol and transport: host and participants, invite with key, encryption, reconnect with snapshot |
+| C3 | Studio scene: `MapData` as a document, `dispatch` sends operations, remote operations applied to `MapDoc`, own undo in collab mode |
+| C4 | Project files: JSON assets, materials and graphs as documents; binary assets by lease |
+| C5 | Presence in Studio: cursors, selections, cameras in Scene; avatars; Hierarchy/Inspector badges; InputFlow actions |
+| C6 | Agents as participants: name, undo, status, area lease; MCP `collab_*` tools; skill |
+| C7 | Host operation journal, crash recovery, History with authors |
+| C8 | Over the internet: WebSocket and room relay; web Studio as a participant |
+| C9 | Documentation, example, devlog with frames, roadmap done |

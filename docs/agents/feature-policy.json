@@ -2711,6 +2711,14 @@
         "id": "skill-search-gameplay"
       },
       "api_paths": []
+    },
+    "studio-collab": {
+      "requires": [],
+      "roadmap": {
+        "system": "studio",
+        "id": "studio-collab"
+      },
+      "api_paths": []
     }
   },
   "claims": []
