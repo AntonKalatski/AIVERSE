@@ -1,8 +1,8 @@
 // Voxel sandbox module + session tests (CTest: voxel_game): determinism, walking, digging and building,
 // saves, night mobs, and the authoritative session over a loopback connection.
 #include "engine/game/GameCore.h"
-#include "engine/voxel/VoxelSession.h"
-#include "engine/voxel/Project.h"
+#include "games/voxel-sandbox/native/VoxelSession.h"
+#include "games/voxel-sandbox/native/Project.h"
 #include <engine/systems/voxellight/VoxelLight.h>
 #include <fstream>
 #include <iostream>

@@ -33,7 +33,7 @@ on:
       - 'apps/client/main.cpp'
       - 'engine/game/HostSystems.cpp'
       - 'engine/actor/CMakeLists.txt'
-      - 'engine/voxel/CMakeLists.txt'
+      - 'games/voxel-sandbox/native/CMakeLists.txt'
       - 'tests/build/optional_host_factory.cpp'
       - 'tools/aiversebuild/SimModuleEvidence.h'
       - 'tools/aiversebuild/main.cpp'

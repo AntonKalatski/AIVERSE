@@ -1,4 +1,4 @@
-#include "../game/GameCore.h"
+#include "engine/game/GameCore.h"
 #include "VoxelSession.h"
 #include "engine/core/Hash.h"
 #include "engine/core/FixedMath.h"

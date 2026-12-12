@@ -2,8 +2,8 @@
 //   aiverse_voxel_server [--project DIR] [--port 27200] [--ticks N] [--loopback]
 // UDP on --port, WebSocket on --port + 1; one slot per map player; prints the checksum when --ticks ends the run.
 #include "engine/platform/TemplatesDir.h"
-#include "engine/voxel/VoxelSession.h"
-#include "engine/voxel/Project.h"
+#include "games/voxel-sandbox/native/VoxelSession.h"
+#include "games/voxel-sandbox/native/Project.h"
 #include "engine/net/Udp.h"
 #include "engine/net/WebSocket.h"
 #include <chrono>

@@ -28,7 +28,7 @@ GameClient* g_client = nullptr;
 int actorClientMain(int argc, char** argv);   // apps/actor/client.cpp
 #endif
 #if defined(AIVERSE_CLIENT_VOXEL)
-int voxelClientMain(int argc, char** argv);   // apps/voxel/client.cpp
+int voxelClientMain(int argc, char** argv);   // games/voxel-sandbox/apps/client.cpp
 #endif
 
 namespace {

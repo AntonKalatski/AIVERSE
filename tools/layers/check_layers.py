@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Layer check: a source file may include only its own layer or a lower one.
 
-    engine/  <  libraries/  <  modules/<name>/  <  apps/, tools/, tests/
+    engine/  <  libraries/  <  modules/<name>/  <  apps/, tools/, tests/, games/
 
 - engine/ and libraries/ never include modules/ or apps/ (no genre host under shared code);
 - one module never includes another module (modules/strategic -> modules/rts is debt);
@@ -38,7 +38,7 @@ def layer(rel):
         return (1, "libraries")
     if p[0] == "modules" and len(p) > 1:
         return (2, "modules/" + p[1])
-    if p[0] in ("apps", "tools", "tests", "examples", "platform", "plugins"):
+    if p[0] in ("apps", "tools", "tests", "examples", "platform", "plugins", "games"):
         return (3, p[0])
     return None
 

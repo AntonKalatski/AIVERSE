@@ -3,7 +3,7 @@
 // block world, hotbar inventory, fluids and falling blocks, day and night, hostile mobs at night, saves.
 // The world, light, generation, ticks and navigation come from the voxel library packages (docs/voxel.md);
 // this module is the authoritative game on top of them. Integers and Fixed only; all state lives in State.
-#include "../game/HostSystems.h"
+#include "engine/game/HostSystems.h"
 #include "engine/sim/Simulation.h"
 #include "engine/data/Json.h"
 #include "engine/core/Archive.h"

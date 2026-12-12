@@ -1,4 +1,5 @@
 #include "VoxelGame.h"
+#include "engine/game/GameCore.h"
 #include "engine/core/FixedMath.h"
 #include "engine/core/Archive.h"
 #include <engine/systems/voxel/VoxelData.h>
@@ -8,6 +9,7 @@
 #include <engine/systems/voxelticks/VoxelTicksData.h>
 #include <engine/systems/voxelticks/VoxelTicksPersistence.h>
 #include <set>
+#include <stdexcept>
 #include <tuple>
 namespace aiverse::voxelgame {
 using namespace lib::systems;
@@ -281,5 +283,20 @@ bool VoxelHost::serializeState(Simulation& sim,Archive& a){
         for(auto c:added)lightChunk(next.world,content_.blocks,c);}
     next.world.renderDirty.clear();next.world.edits.clear();
     s=std::move(next);return true;
+}
+}
+
+namespace aiverse::voxelgame {
+// The registration object (VoxelHostRegistration.cpp) names this; it pulls the module into every program
+// that links the game host.
+std::shared_ptr<game::HostSystems> makeVoxelHost() { return std::make_shared<VoxelHost>(); }
+
+VoxelHost* tryHost(Simulation& sim) {
+    auto* core = dynamic_cast<game::GameCore*>(&sim.module());
+    return core ? dynamic_cast<VoxelHost*>(core->systems()) : nullptr;
+}
+VoxelHost& host(Simulation& sim) {
+    if (auto* v = tryHost(sim)) return *v;
+    throw std::logic_error("voxelgame::host: the simulation does not run a voxel world");
 }
 }

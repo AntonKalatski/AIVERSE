@@ -4,9 +4,9 @@
 // Controls: mouse look (click to capture), WASD, Space jump / swim, Shift sprint, Ctrl sneak, LMB dig / hit,
 // RMB place, 1-9 or wheel pick a hotbar slot, F3 debug, Esc release the mouse.
 #include "engine/platform/TemplatesDir.h"
-#include "engine/voxel/VoxelSession.h"
-#include "engine/voxel/Project.h"
-#include "engine/voxel/view/VoxelView.h"
+#include "games/voxel-sandbox/native/VoxelSession.h"
+#include "games/voxel-sandbox/native/Project.h"
+#include "games/voxel-sandbox/native/view/VoxelView.h"
 #include "engine/net/Udp.h"
 #include "engine/net/WebSocket.h"
 #include "engine/platform/Platform.h"
