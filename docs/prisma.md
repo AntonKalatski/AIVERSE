@@ -4661,4 +4661,4 @@ Debug MARKUP may read the already encoded primary motion-reactive RGBA8 attachme
 path towards a far off-screen source gives fine noise instead of discrete copies of a bright mask.
 `shaftsOffscreenFade` (PrismaData) scales shaft visibility: full within NDC 1.3, zero at NDC 5.2 for a sun in
 front of the camera but far to the side; |w| keeps it continuous, so top-down cameras with the sun above and
-behind keep full shafts. Handoff `docs/handoffs/prisma-stage-sun-shafts-offscreen.md`.
+behind keep full shafts. <!-- internal:start -->Handoff `docs/handoffs/prisma-stage-sun-shafts-offscreen.md`.<!-- internal:end -->
