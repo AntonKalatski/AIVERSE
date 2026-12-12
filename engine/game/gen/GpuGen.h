@@ -101,6 +101,14 @@ uvec2 genGrad2(uint h,uvec2 x,uvec2 y){
     return genDiag(xSub(xNeg(x),y));
 }
 uvec2 genBlend(uvec2 a,uvec2 b,uint useB){uint m=0u-useB;return uvec2((a.x&~m)|(b.x&m),(a.y&~m)|(b.y&m));}
+// (v*c)>>16 with floor semantics, computed on the magnitude: Adreno returns a wrong high word for
+// lMul of a negative operand by a constant. floor(-M/2^16) = -ceil(M/2^16).
+uvec2 genScaleQ(uvec2 v,uint c){
+    uint n=v.y>>31u; uvec2 a=genBlend(v,xNeg(v),n);
+    uvec2 q=mul32(a.x,c); uvec2 m=uvec2(q.x,q.y+mul32(a.y,c).x);
+    uvec2 up=lShr(xAdd(m,uvec2(65535u,0u)),16u),dn=lShr(m,16u);
+    return genBlend(dn,xNeg(up),n);
+}
 uvec2 genGrad3(uint h,uvec2 x,uvec2 y,uvec2 z){
     // CPU switch on h%12: k<4 -> (x, y), k<8 -> (x, z), else (y, z); s=k&3 picks the signs.
     // Adreno (Galaxy A05s, Vulkan) got some corners wrong with selects / ifs here (gen noise gradient3), so
@@ -149,7 +157,7 @@ int genGradNoise3(uvec2 x,uvec2 y,uvec2 z,uint seed){
                     xSub(fx,L(dx*65536)),xSub(fy,L(dy*65536)),xSub(fz,L(dz*65536)));
     uvec2 a=genLerp(genLerp(c[0],c[1],u),genLerp(c[2],c[3],u),v);
     uvec2 b=genLerp(genLerp(c[4],c[5],u),genLerp(c[6],c[7],u),v);
-    return genClampQ(lAsr(lMul(genLerp(a,b,w),L(80000)),16u));
+    return genClampQ(genScaleQ(genLerp(a,b,w),80000u));
 }
 uvec2 genRidge(uvec2 n,int mixQ){
     if(mixQ<=0)return n;
