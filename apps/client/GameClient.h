@@ -252,6 +252,8 @@ public:
                                                        const std::string& buildSha, const std::string& projectHash,
                                                        std::string& why);
     std::string livePatchMaterialContext(const markup::Annotation&,const markup::SceneContext*) const;
+    // LivePatch Stage 39: game logic targets of the running match (modules, active Lua twins, code loading).
+    std::string livePatchLogicContext() const;
     void requestMarkupContext(std::uint64_t epoch) {
         markupContextRequested_=true;markupContextEpoch_=epoch;markupOpaqueCapture_.reset();markupContext_.reset();markupUiCoverage_.reset();markupReactiveCoverage_.reset();markupPostExecution_.reset();
     }

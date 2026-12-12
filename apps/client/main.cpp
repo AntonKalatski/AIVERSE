@@ -163,6 +163,7 @@ int aiverseMain(int argc, char** argv) {
         ,[](float panX,float panY,float zoom,float focusX,float focusY) {
             return g_client->markupCameraNavigate(panX,panY,zoom,focusX,focusY);
         }
+        ,[] { return g_client->livePatchLogicContext(); }
     });
     cb.frame = [](gfx::Device& d,double dt) {
         markupDevice=&d;

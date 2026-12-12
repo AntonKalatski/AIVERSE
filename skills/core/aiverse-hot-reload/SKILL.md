@@ -124,7 +124,7 @@ Use prisma-graph:PUBLICATION with exactly {publication,version,shaderGraph} (pos
 
 
 ### Carry-over and gameplay-Lua policy
-The running build is never the source of truth. After the device reports accepted, record the source change with livepatch_record_project_patch (repo-relative files + diff), apply it to the project branch, build and test, then livepatch_mark_project_patch applied → carried_over. Gameplay logic is C++ under native/ (docs/native-modules.md); Lua only for UI under ui/. Run tools/agent_bridge/lua_policy.py on the project. Mobile logic edits may use a preview-only Lua/data equivalent, never persisted. See LivePatch Stage 30.
+The running build is never the source of truth. After the device reports accepted, record the source change with livepatch_record_project_patch (repo-relative files + diff), apply it to the project branch, build and test, then livepatch_mark_project_patch applied → carried_over. Gameplay logic is C++ under native/ (docs/native-modules.md); Lua only for UI under ui/. Run tools/agent_bridge/lua_policy.py on the project. Mobile logic edits may use a preview-only data equivalent, or the module's Lua twin: send the edited native/<module>/<id>.twin.lua as Kind Logic target lua:<id> (payload = whole source, "static" = C++ again; docs/livepatch.md Stage 39), make the same edit in the C++ and carry both files over together. See LivePatch Stage 30.
 
 
 ### LivePatch object edits

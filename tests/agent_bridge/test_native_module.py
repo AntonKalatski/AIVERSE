@@ -20,6 +20,9 @@ PARAMS=["period:int=20:1","amount:fixed=1.5:0","unit:type=mushroom"]
 LOGIC={"SETUP":'state.values["pulse"] = 0;\n',
        "TICK":'const int64_t period = state.values.at("cfg.period");\n'
               'if (int64_t(sim.tick()) % period == 0) state.values["pulse"] += state.values.at("cfg.amount");\n'}
+TWIN_TICK=('if game.tick() % s.v["cfg.period"] == 0 then\n'
+           '  s.v.pulse = s.v.pulse + s.v["cfg.amount"]\n'
+           'end\n')
 
 
 def project(tmp,rules='// demo\n{\n  "types": {}\n}\n'):
@@ -54,6 +57,25 @@ class NativeModuleTests(unittest.TestCase):
                           {rel:new for rel,_,new in changes}["native/pulse/CMakeLists.txt"])
             rules={rel:new for rel,_,new in changes}["rules.json"]
             self.assertTrue(rules.startswith("// demo\n{\n  \"nativeModules\": [{\"id\": \"pulse\""))
+
+    def test_golden_twin_matches_generator(self):
+        # LivePatch Stage 39: the generator writes the Lua twin next to the C++; the goldens are the files that
+        # tests/livepatch/lua_twin.cpp runs against the C++ v1 and v2 modules.
+        with tempfile.TemporaryDirectory() as tmp:
+            params=[native_module.parse_param(x) for x in PARAMS]
+            p=project(tmp)
+            twin={rel:new for rel,_,new in native_module.generate(p,"pulse",params,"Pulse (LivePatch Stage 34 golden)",
+                                                                 LOGIC,TWIN_TICK)}["native/pulse/pulse.twin.lua"]
+            self.assertEqual(twin,(ROOT/"tests/livepatch/twins/pulse.twin.lua").read_text())
+            q=project(pathlib.Path(tmp)/"v2")
+            v2={rel:new for rel,_,new in native_module.generate(q,"pulse",params,"Pulse (LivePatch Stage 34 golden)",LOGIC,
+                                                               TWIN_TICK.replace("+ s.v","+ 2 * s.v"))}
+            self.assertEqual(v2["native/pulse/pulse.twin.lua"],(ROOT/"tests/livepatch/twins/pulse_v2.twin.lua").read_text())
+            write(p,native_module.generate(p,"pulse",params,None,LOGIC,TWIN_TICK))
+            again={rel:new for rel,_,new in native_module.generate(p,"pulse",[native_module.parse_param("period:int=10:1")])}
+            self.assertIn('s.v.pulse = s.v.pulse + s.v["cfg.amount"]',again["native/pulse/pulse.twin.lua"])  # kept
+            with self.assertRaises(native_module.GenError):
+                native_module.generate(p,"pulse",params,None,None,"-- LOGIC-TICK-END")
 
     def test_regeneration_keeps_logic_and_rules_entry(self):
         with tempfile.TemporaryDirectory() as tmp:

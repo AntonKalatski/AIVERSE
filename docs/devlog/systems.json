@@ -4325,6 +4325,16 @@
           "date": "2026-12-10"
         },
         {
+          "id": "livepatch-lua-twins",
+          "status": "in-progress",
+          "target": null,
+          "title": "LivePatch: Lua-близнецы C++-модулей для правки логики на телефоне",
+          "titleEn": "LivePatch: Lua twins of C++ modules to change logic on a phone",
+          "text": "У каждого C++-модуля игры может быть Lua-близнец с той же логикой. На Android, iOS и в вебе, где код не загружается, правка логики применяется на паузе через близнеца с предпросмотром, принятием и откатом, а та же правка уходит в C++ для следующей сборки. Тест сверяет близнеца с C++ на каждом тике, чтобы копии не расходились.",
+          "textEn": "Every game C++ module can have a Lua twin with the same logic. On Android, iOS and Web, which never load code, a logic edit applies while paused through the twin with preview, accept and rollback, and the same edit goes into the C++ for the next build. A test compares the twin with the C++ on every tick so the copies cannot drift apart.",
+          "date": "2026-12-12"
+        },
+        {
           "id": "livepatch-carry-over",
           "status": "done",
           "target": null,

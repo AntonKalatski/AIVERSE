@@ -2,7 +2,10 @@
 
 **Gameplay logic is C++** (owner rule, 2026-12-05): a project's match rules, victory conditions, player commands,
 event reactions and AI live in its `native/` modules. Lua is allowed only for UI logic (`ui/`, HUD documents, view
-scripts that present events) and for LivePatch previews that are never persisted (docs/livepatch.md, Stage 30).
+scripts that present events), for LivePatch previews that are never persisted (docs/livepatch.md, Stage 30) and,
+since 2026-12-12, for a module's Debug-only **Lua twin** (`native/<module>/<id>.twin.lua`, [Lua twins](#lua-twins-livepatch-debug-builds)):
+a duplicate of the C++ logic that a parity test keeps equal to it, used to change logic on paused phones. C++ stays
+the source of truth.
 `tools/agent_bridge/lua_policy.py <project>` flags simulation Lua. Existing Lua projects keep running while they are
 ported: the engine still executes rules `scripts`, and `tests/checksums/games/lua_lab` deliberately keeps them as the
 fixture of the Lua API that remains. Porting recipe: [Porting gameplay Lua](#porting-gameplay-lua-to-c).
@@ -86,7 +89,29 @@ With `-DAIVERSE_NATIVE_HOT_RELOAD=ON` each module is also built as `<build>/live
 desktop Debug client swaps to a rebuilt version through the LivePatch Logic target `code:<id>` (docs/livepatch.md,
 Stage 35). State stays in NativeState; implement `adoptState` when a new version renames or adds state values.
 Generated modules already contain the `AIVERSE_NATIVE_MODULE_EXPORT` entry. iOS, Android and Web never load code:
-they use the next build or the Stage 36 hot relaunch.
+they use the next build or the Stage 36 hot relaunch, or the module's Lua twin below.
+
+### Lua twins (LivePatch, Debug builds)
+
+`native/<module>/<id>.twin.lua` duplicates the module's gameplay hooks in deterministic simulation Lua. A running
+Debug build (also Android, iOS and Web, which never load code) switches the module to its twin, or to an edited twin,
+through the LivePatch Logic target `lua:<id>` at a paused tick; `static` switches back. Configuration, live edit
+fields, inspection and presentation stay C++. Keep the twin equal to the C++: the parity check runs both from one seed
+and compares `Simulation::stateChecksum()` every tick (example and harness: `tests/livepatch/lua_twin.cpp`,
+`tests/livepatch/twins/pulse.twin.lua`). A logic edit changes both files in the same project patch. Contract, hook
+signatures and the state proxy `s`: `engine/game/NativeLua.h` and docs/livepatch.md Stage 39. Check a whole project
+with `aiverse_headless --project DIR --lua-twin-parity` (both sides played by the same computer players; exit 0 when
+equal on every tick). `tools/agent_bridge/native_module.py new` writes the twin next to each generated module;
+`examples/native/income/income.twin.lua` is the twin of the income example.
+
+```lua
+-- native/pulse/pulse.twin.lua: same logic as PulseModule::tick
+function tick(s)
+  if game.tick() % s.v["cfg.period"] == 0 then
+    s.v.pulse = s.v.pulse + s.v["cfg.amount"]   -- fx values are stored raw
+  end
+end
+```
 
 ## Editor with project modules
 

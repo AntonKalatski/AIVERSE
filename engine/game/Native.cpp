@@ -1,5 +1,6 @@
 #include "Native.h"
 #include "GameCore.h"
+#include "NativeLua.h"
 #include <set>
 #include <stdexcept>
 
@@ -152,6 +153,7 @@ void NativeModules::load(GameCore& rts, Simulation& sim, const Json& rules,
             const std::string hash = j["code"].str();
             const auto it = entries_[i].code.find(hash);
             if (it == entries_[i].code.end()) return fail("code version " + hash + " is not loaded in this build");
+            if (entries_[i].luaSource != "static") return fail("the Lua twin is active: send lua:" + entries_[i].id + " static first");
             if (!compatibleCode(*entries_[i].code.at("static"), *it->second)) return fail("code version changes hooks, live edit fields or config reload support");
             const auto* store = s.world().resourceConst<NativeStore>();
             if (!store || i >= store->modules.size()) return fail("module state missing");
@@ -169,14 +171,85 @@ void NativeModules::load(GameCore& rts, Simulation& sim, const Json& rules,
                 if (!it->second->adoptState(rts, s, probe)) return false;
                 store->modules[i] = std::move(probe);
             }
-            entries_[i].instance = it->second;
             entries_[i].codeHash = state;
+            relink(i);
             return true;
         };
         if (!sim.registerLiveData(std::move(owner)))
             throw std::runtime_error("native module '" + entries_[i].id + "': code target is invalid");
     }
+#if !defined(AIVERSE_GAME_NO_USER_SCRIPTS)
+    // Stage 39: lua:<id> — run the module's Lua twin instead of its C++ hooks (Debug builds that cannot load code).
+    // Payload: the whole twin source, or "static" for the C++ hooks again. The source travels in the reload command,
+    // so replays and save states carry it.
+    for (size_t i = 0; i < entries_.size(); ++i) {
+        LiveDataOwner owner;
+        owner.target = "lua:" + entries_[i].id;
+        owner.title = "Native module " + entries_[i].id + " Lua twin";
+        owner.maxBytes = 256u * 1024u;
+        owner.save = [this, i](const Simulation&) { return entries_[i].luaSource; };
+        owner.fold = [this, &rts, i](const Simulation& s, const std::string&, std::string_view payload,
+                                     std::string& next, std::string* why) {
+            const std::string source(payload);
+            if (source == "static") { next = source; return true; }
+            if (entries_[i].codeHash != "static") {
+                if (why) *why = "a desktop code version is active: send code:" + entries_[i].id + " static first";
+                return false;
+            }
+            auto twin = luaTwinFor(i, source, why);
+            if (!twin) return false;
+            const auto* store = s.world().resourceConst<NativeStore>();
+            if (!store || i >= store->modules.size()) { if (why) *why = "module state missing"; return false; }
+            NativeState probe = store->modules[i];
+            if (!twin->adoptState(rts, const_cast<Simulation&>(s), probe)) {
+                if (why) *why = "the module refuses the current state";
+                return false;
+            }
+            next = source;
+            return true;
+        };
+        owner.install = [this, i](Simulation&, const std::string& state, bool) {
+            if (state != "static" && !luaTwinFor(i, state, nullptr)) return false;
+            entries_[i].luaSource = state;
+            relink(i);
+            return true;
+        };
+        if (!sim.registerLiveData(std::move(owner)))
+            throw std::runtime_error("native module '" + entries_[i].id + "': lua target is invalid");
+    }
+#endif
     sim.addSystem("nativeModules", [this, &rts](Simulation& s) { tick(rts, s); });
+}
+std::shared_ptr<NativeModule> NativeModules::luaTwinFor(size_t i, const std::string& source, std::string* why) {
+    auto& e = entries_[i];
+    const auto base = e.code.at(e.codeHash);
+    if (const auto it = e.luaCache.find(source); it != e.luaCache.end() && &luaTwinBase(*it->second) == base.get())
+        return it->second;
+    auto twin = makeLuaTwin(base, e.id, source, why);
+    if (!twin) return nullptr;
+    if (e.luaCache.size() >= 16) {   // keep the active twin, drop the rest
+        std::shared_ptr<NativeModule> active;
+        if (const auto it = e.luaCache.find(e.luaSource); it != e.luaCache.end()) active = it->second;
+        e.luaCache.clear();
+        if (active) e.luaCache.emplace(e.luaSource, std::move(active));
+    }
+    e.luaCache[source] = twin;
+    return twin;
+}
+void NativeModules::relink(size_t i) {
+    auto& e = entries_[i];
+    std::shared_ptr<NativeModule> twin;
+    if (e.luaSource != "static") twin = luaTwinFor(i, e.luaSource, nullptr);
+    e.instance = twin ? twin : e.code.at(e.codeHash);
+}
+uint64_t NativeModules::luaTwinErrors(const std::string& id, std::string* last) const {
+    for (const auto& e : entries_)
+        if (e.id == id) {
+            const auto status = luaTwinStatus(*e.instance);
+            if (last) *last = status.lastError;
+            return status.errors;
+        }
+    return 0;
 }
 bool NativeModules::compatibleCode(const NativeModule& a, const NativeModule& b) {
     std::vector<NativeModule::LiveEditDecl> fa, fb;

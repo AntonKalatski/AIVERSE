@@ -190,6 +190,13 @@ public:
         for (const auto& e : entries_) if (e.id == id) return e.codeHash;
         return {};
     }
+    // Stage 39: whether the Lua twin of module `id` runs instead of its C++ hooks (live data target lua:<id>), with
+    // its runtime error count (engine/game/NativeLua.h).
+    bool luaTwinActive(const std::string& id) const {
+        for (const auto& e : entries_) if (e.id == id) return e.luaSource != "static";
+        return false;
+    }
+    uint64_t luaTwinErrors(const std::string& id, std::string* last = nullptr) const;
     void unitSpeed(GameCore&, Simulation&, Entity, Fixed& add, Fixed& mul) const;
     bool allowSend(GameCore&, Simulation&, Entity from, Entity to) const;
     void damage(GameCore&, Simulation&, Entity target, Entity source, Fixed& dmg) const;
@@ -205,6 +212,8 @@ public:
                           Json& updatedExtra) const;
 private:
     static bool compatibleCode(const NativeModule& a, const NativeModule& b);
+    std::shared_ptr<NativeModule> luaTwinFor(size_t i, const std::string& source, std::string* why);
+    void relink(size_t i);
     uint32_t hooks_ = 0;
     struct Entry {
         std::string id, config;
@@ -215,6 +224,9 @@ private:
         // Kept for the lifetime of these modules: Lua functions and rollback may still refer to an older version.
         std::map<std::string, std::shared_ptr<NativeModule>> code{};
         std::string codeHash = "static";
+        // Stage 39: lua:<id> state ("static" = the C++ hooks run) and compiled twins by source (bounded).
+        std::string luaSource = "static";
+        std::map<std::string, std::shared_ptr<NativeModule>> luaCache{};
     };
     std::vector<Entry> entries_;
 };

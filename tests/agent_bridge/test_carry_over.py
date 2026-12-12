@@ -72,6 +72,33 @@ class CarryOverTests(unittest.TestCase):
             self.store.record_project_patch(self.agent,pid,[entry("rules.json"),entry("rules.json")],DIFF)
         self.assertTrue(project_path("maps/arena.json") and not project_path(""))
 
+    def test_lua_twin_travels_only_with_its_cpp(self):
+        # LivePatch Stage 39: native/<module>/<id>.twin.lua is carried with that module's C++ change, never alone.
+        pid="8"*32
+        self.patch(pid,"accepted")
+        for bad in ([entry("native/pulse/pulse.twin.lua")],
+                    [entry("native/pulse/pulse.twin.lua"),entry("native/other/Other.cpp")],
+                    [entry("native/pulse.twin.lua"),entry("native/sub/Pulse.cpp")],
+                    [entry("scripts/pulse.twin.lua"),entry("native/pulse/Pulse.cpp")]):
+            with self.assertRaises(BridgeError,msg=str(bad)):
+                self.store.record_project_patch(self.agent,pid,bad,DIFF)
+        ok=[entry("native/pulse/Pulse.cpp"),entry("native/pulse/pulse.twin.lua")]
+        self.assertEqual(self.store.record_project_patch(self.agent,pid,ok,DIFF)["status"],"proposed")
+        pid2="9"*32
+        self.patch(pid2,"accepted")
+        root=[entry("native/Income.cpp"),entry("native/income.twin.lua")]   # single module at the native/ root
+        self.assertEqual(self.store.record_project_patch(self.agent,pid2,root,DIFF)["status"],"proposed")
+
+    def test_lua_policy_twin_note(self):
+        root=pathlib.Path(self.tmp.name)/"twins"
+        (root/"native"/"pulse").mkdir(parents=True)
+        (root/"native"/"pulse"/"pulse.twin.lua").write_text("function tick(s) end\n")
+        (root/"rules.json").write_text("{}")
+        self.assertEqual([(f["level"],f["rule"]) for f in lua_policy.audit(root)],[("note","lua-twin")])
+        self.assertEqual(lua_policy.main([str(root)]),0)
+        (root/"rules.json").write_text(json.dumps({"scripts":["native/pulse/pulse.twin.lua"]}))
+        self.assertIn(("error","gameplay-lua"),[(f["level"],f["rule"]) for f in lua_policy.audit(root)])
+
     def test_lua_policy_audit(self):
         root=pathlib.Path(self.tmp.name)/"project"
         (root/"maps").mkdir(parents=True)

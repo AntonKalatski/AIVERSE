@@ -76,6 +76,8 @@ public:
         std::function<bool()> cameraAvailable{};
         std::function<std::function<bool()>()> cameraSnapshot{};
         std::function<bool(float,float,float,float,float)> cameraNavigate{};
+        // LivePatch Stage 39: game logic targets of this build for the agent task text (modules, Lua twins, code).
+        std::function<std::string()> logicContext{};
     };
     void bind(Authority a) {
         authority_=std::move(a);
@@ -796,6 +798,8 @@ private:
             *text+="Scheduler spawn: Kind Effect, spawn-effect:PUBLICATION, exact JSON {publication,version,particlesPerSecond,particlesPerMeter,particleLifetime,particleSpeed,spread}. Both rates [0,100000] particles (not bursts), lifetime (0,3600] seconds, speed [0,10000], spread [0,1]. Future births only, same paused-frame rule. Startup burst, seed, caps and current pose unchanged.\n";
             *text+="Program migration: Kind Effect, program-effect:PUBLICATION, exact JSON {publication,version,program}. Program is bounded validated particleProgram v1 Spawn/Update only; cannot introduce parameter lanes. Up to four retained private generations per eligible CPU/GPU-owned source, no raw shader or graph resource paths. ParticleProgram expressions support bounded {curve:[[t,value],...],t:expression} with 2..8 ordered normalized keys; default input ageNormalized. Curves can drive size, velocity components and tint, within GPU VM budgets. New births only; old particles retain old VM. One source appearance applies to all retained generations; each must draw or have a published empty stream before optical preview verification. Paused program-edit image unchanged; rollback before the next normal presentation frame.\n";
             *text+="Graph migration: Kind Effect, graph-effect:PUBLICATION, exact JSON {publication,version,graph,overrides}. Full v1/v2 graph, max 16 KiB plus 4 KiB overrides; GPU-compatible single emitter only; deterministic legacy sizeOverLife/color/drag curves supported without collision or random ranges. Existing names/slots retained, bounds may widen, new declared lanes get defaults; Data Interfaces unchanged. No external resources, collision, volume or unsupported GPU modules. If graphIsBase=true the listed graph is authoring reference; currentProgram is authoritative. New births only; rollback before normal frame.\n";
+            *text+="Game logic correction: Kind Logic. Targets: rules (rules tuning JSON), native:ID (module config JSON), lua:ID (the module's Lua twin: payload = the whole native/[MODULE/]ID.twin.lua source, deterministic simulation Lua, or static for the C++ hooks again), code:ID (desktop Debug hot reload only). A lua:ID edit is the preview form: make the same change in the module's C++, keep the twin equal (aiverse_headless --lua-twin-parity) and record both files in one project patch. On builds that cannot load code offer options preview,relaunch. Effects of logic show after Resume. See docs/livepatch.md Stage 39.\n";
+            if(authority_.logicContext)*text+=authority_.logicContext();
             *text+="Look correction: Kind Material, target look:TYPE_ID; payload {\"set\":{KEY:VALUE},\"remove\":[KEY]} over the type view authoring keys shape (built-in procedural shape), scale, color, materials ({\"*\":NAME} or {SLOT:NAME|{...}} with NAME from materials.json), assign (node glob -> material), variant, team, offset, yaw, height, forward, fit, center. Whole type, reloaded through the appearance hot-reload; a failed stage keeps the old look.\n";
             *text+="Object correction: Kind Object, target entity:INDEX:GEN (or world for spawn); payload {\"ops\":[...]}, at most 16 ops, all or nothing: set {component,field,value} for listed fields (Unit.type, Owner.player, Transform.pos, Unit.hp, ...), remove (entity), spawn {type,owner,point} on world; any registered persistent ECS component: add-component {component[,value|hex]}, set-component {component, slots {INDEX:INT} | value [INT...] | hex}, remove-component {component}. Slots are the component's io(Archive) primitives in order (Fixed = raw integer, 8-byte slots signed); keep the slot shape, use hex to change container lengths. Values must re-encode identically and pass the persistent ECS validators.\n";
             *text+="UI correction: Kind Ui, target ui:NAME (':' separates folders: ui:hud.rml, ui:screens:shop.rml, ui:hud:score.rml); payload = the whole new UTF-8 text of that RML, RCSS or document-loaded Lua file, at most 256 KiB (not ui/main.lua). Documents reload in place; rollback restores the previous text. Running instance only: record the file change with livepatch_record_project_patch.\n";
@@ -1318,6 +1322,10 @@ private:
                     ImGui::TextWrapped("Proposal: %s",bridge_.proposalDescription().c_str());
                     const bool choice=!bridge_.proposalOptions().empty();
                     if(!choice)ImGui::TextUnformatted("Agent proposal; preview while paused before accepting.");
+                    else if(bridge_.proposalEnvelope()&&bridge_.proposalEnvelope()->target.rfind("lua:",0)==0)
+                        ImGui::TextWrapped("Logic edit through the module's Lua twin: this build cannot load code. Check it "
+                            "now on this paused frame (the effect shows after Resume; the C++ change comes with the next "
+                            "build), or rebuild with the C++ change and check from this same tick.");
                     else ImGui::TextWrapped("Logic edit: this build cannot load code. Check its data equivalent now "
                         "(preview, never saved), or rebuild with the C++ change and check from this same tick.");
                     if((!choice||bridge_.offers("preview"))&&!refreshShot_&&!refreshRequested_&&

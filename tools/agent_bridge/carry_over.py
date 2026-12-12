@@ -26,7 +26,7 @@ import sys
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from store import BridgeError, Store, hex_id, project_path, target_id  # noqa: E402
+from store import BridgeError, Store, hex_id, project_path, target_id, twin_with_cpp  # noqa: E402
 
 
 class CarryError(RuntimeError):
@@ -48,8 +48,9 @@ def check_bundle(bundle):
         if not isinstance(f, dict) or set(f) != {"path", "sha256", "bytes"} or not project_path(f["path"]) \
                 or not hex_id(f["sha256"], 64) or type(f["bytes"]) is not int:
             raise CarryError(f"invalid manifest entry {f!r}")
-        if f["path"].endswith(".lua") and not f["path"].startswith("ui/"):
-            raise CarryError("gameplay Lua is not a valid final form; port it to a C++ native module")
+        if f["path"].endswith(".lua") and not f["path"].startswith("ui/") and not twin_with_cpp(f["path"], files):
+            raise CarryError("gameplay Lua is not a valid final form; port it to a C++ native module "
+                             "(a native/<module>/<id>.twin.lua Lua twin travels only with that module's C++ change)")
         if f["path"].endswith((".dll", ".dylib", ".so", ".exe", ".a", ".o")):
             raise CarryError("binaries are not project patches")
     try:

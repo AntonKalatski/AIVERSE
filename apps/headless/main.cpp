@@ -20,6 +20,7 @@
 #include "engine/sim/Replay.h"
 #include "engine/sim/Simulation.h"
 #include "engine/game/ComputerPlayer.h"
+#include "engine/livepatch/LuaTwinParity.h"
 #include "engine/game/GameCore.h"
 #include "engine/game/Tiles.h"
 #include "engine/game/Script.h"
@@ -95,6 +96,9 @@ struct Args {
     int benchFlow = -1;   // -1: rules default, 0: off, 1: on (minGroup 1)   // planets: body index for --bench-paths (default: first surface body)
     bool quiet = false;
     bool dump = false;    // print every player's objects by type at the end (data debugging)
+    bool luaTwinParity = false;   // --lua-twin-parity: C++ modules against their Lua twins (LivePatch Stage 39)
+    uint64_t twinTicks = 1200;    // --twin-ticks N: ticks of the parity run
+    bool requireTwins = false;    // --require-twins: a module without native/**/<id>.twin.lua fails the run
 };
 
 static void dumpTypes(Simulation& sim) {
@@ -682,6 +686,44 @@ static int replay(const Args& a) {
 
 #include "ActorRunner.h"
 
+// LivePatch Stage 39: every project module with a Lua twin (native/**/<id>.twin.lua) against its C++, same seed and
+// bots on both sides; prints "LUA TWIN PARITY {json}" and exits 0 only when the state hash stayed equal every tick.
+static int luaTwinParity(const Args& a) {
+    Json manifest = Json::parseFile(a.project + "/game.json");
+    const std::string rulesPath = a.project + "/" + manifest.getStr("rules", "rules.json");
+    const std::string mapPath = a.project + "/" + (a.map.empty() ? manifest["maps"][size_t(0)].getStr("file") : a.map);
+    const std::string module = manifest.getStr("module", "game");
+    const Json mapJson = loadMap(mapPath, a.project);
+    const Json rulesJson = loadRules(rulesPath, mapJson, a.project);
+    std::vector<std::string> ids;
+    for (const auto& item : rulesJson["nativeModules"].items())
+        if (item.isObject() && !item.getStr("id").empty()) ids.push_back(item.getStr("id"));
+    const auto twins = livepatch::findLuaTwins(a.project, ids);
+    SimConfig cfg;
+    cfg.seed = a.seed;
+    auto make = [&] {
+        auto sim = std::make_unique<Simulation>(cfg, makeModule(module));
+        sim->setup(rulesJson, mapJson);
+        return sim;
+    };
+    std::vector<game::ComputerPlayer> bots[2];
+    bool botsReady[2] = {false, false};
+    auto drive = [&](Simulation& sim, int side) {
+        if (!botsReady[side]) {
+            for (auto& p : sim.players()) bots[side].emplace_back(p.slot, a.seed);
+            botsReady[side] = true;
+        }
+        for (auto& b : bots[side]) b.update(sim);
+    };
+    const auto report = livepatch::runLuaTwinParity(make, twins, a.twinTicks, drive);
+    const bool ok = report.ok() && (!a.requireTwins || report.missing.empty()) && !report.twinned.empty();
+    Json j = report.toJson();
+    j.set("ok", Json::fromBool(ok));
+    j.set("seed", Json::number(int64_t(a.seed)));
+    std::printf("LUA TWIN PARITY %s\n", j.dump(-1).c_str());
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
     Args a;
     for (int i = 1; i < argc; ++i) {
@@ -700,6 +742,9 @@ int main(int argc, char** argv) {
         else if (k == "--verify-restore-ticks") { a.verifyRestore=true;a.restoreTicks=uint32_t(std::stoul(next())); }
         else if (k == "--replay") a.replay = next();
         else if (k == "--quiet") a.quiet = true;
+        else if (k == "--lua-twin-parity") a.luaTwinParity = true;
+        else if (k == "--twin-ticks") a.twinTicks = std::stoull(next());
+        else if (k == "--require-twins") a.requireTwins = true;
         else if (k == "--profile") a.profile = true;
         else if (k == "--tick-times") a.tickTimes = next();
         else if (k == "--checksum-log") a.checksumLog = next();
@@ -723,11 +768,12 @@ int main(int argc, char** argv) {
         else if (k == "--symmetry") a.symmetry = next();
         else if (k == "--gen-params") a.genParams = next();
         else if (k == "--gen-out") a.genOut = next();
-        else { std::printf("usage: aiverse_headless --project DIR [--map FILE] [--seed N] [--record F] [--save F --save-at S] [--load F] [--tick-times F] [--checksum-log F] [--verify-restore-at S --verify-restore-ticks N] [--generate PRESET [--players N] [--symmetry S] [--gen-params JSON] [--gen-out F]] | --replay F\n"); return 2; }
+        else { std::printf("usage: aiverse_headless --project DIR [--map FILE] [--seed N] [--record F] [--save F --save-at S] [--load F] [--tick-times F] [--checksum-log F] [--verify-restore-at S --verify-restore-ticks N] [--generate PRESET [--players N] [--symmetry S] [--gen-params JSON] [--gen-out F]] [--lua-twin-parity [--twin-ticks N] [--require-twins]] | --replay F\n"); return 2; }
     }
     if (a.verifyRestore && (!a.replay.empty() || a.benchPaths>0 || a.benchNav>0 || a.benchGroup>0 || a.maxSeconds==0)) { std::fprintf(stderr,"restore verification requires a normal match\n");return 2; }
     try {
         if(a.replay.empty()&&Json::parseFile(a.project+"/game.json").getStr("module","game")=="actor")return playFps(a);
+        if(a.luaTwinParity)return luaTwinParity(a);
         return a.replay.empty() ? play(a) : replay(a);
     }
     catch (const std::exception& e) { std::fprintf(stderr, "error: %s\n", e.what()); return 2; }
