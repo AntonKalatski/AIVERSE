@@ -445,6 +445,12 @@ public:
     bool restoreLiveGraph(uint64_t publication,uint64_t version,const PrismaGraphLiveTarget& prior,bool compositor){
         return dev_&&dev_->gpuHealthy()&&liveTuning_.restoreGraph(publication,version,prior,compositor);
     }
+    bool publishLiveStack(uint64_t publication,uint64_t version,const PrismaStackOverride& edit){
+        return dev_&&dev_->gpuHealthy()&&liveTuning_.publishStack(publication,version,edit);
+    }
+    bool restoreLiveStack(uint64_t publication,uint64_t version,const PrismaStackLiveTarget& prior){
+        return dev_&&dev_->gpuHealthy()&&liveTuning_.restoreStack(publication,version,prior);
+    }
     bool publishLiveOutput(uint64_t publication,uint64_t version,const Json& patch){return liveTuning_.publishOutput(publication,version,patch);}
     bool restoreLiveOutput(uint64_t publication,uint64_t version,const Json& prior){return liveTuning_.restoreOutput(publication,version,prior);}
     bool publishLiveTuning(uint64_t publication,uint64_t version,PrismaType type,const Json& patch){

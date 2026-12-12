@@ -310,7 +310,8 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
             return prepareLivePatchPrisma(candidate);
         },[this](const livepatch::PrismaOutputCandidate& candidate){return prepareLivePatchPrismaOutput(candidate);},
         [this](const livepatch::PrismaHdrCandidate& candidate){return prepareLivePatchPrismaHdr(candidate);},
-        [this](const livepatch::PrismaGraphCandidate& candidate){return prepareLivePatchPrismaGraph(candidate);});
+        [this](const livepatch::PrismaGraphCandidate& candidate){return prepareLivePatchPrismaGraph(candidate);},
+        [this](const livepatch::PrismaStackCandidate& candidate){return prepareLivePatchPrismaStack(candidate);});
     if(kind==livepatch::Kind::Texture)
         return std::make_unique<livepatch::TextureGraphAdapter>(
             [this](livepatch::MaterialAddress a,const livepatch::TextureCandidate& candidate){
@@ -656,6 +657,34 @@ std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchPrismaOutp
     return transaction;
 }
 
+std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchPrismaStack(const livepatch::PrismaStackCandidate& candidate){
+    using namespace livepatch;
+    if(!canRenderPausedPresentation()||!dev_||!dev_->gpuHealthy()||
+       !gpuDeviceLease_.validFor(*dev_)||runtimeTextureTask_||livePatchAppearanceActive_)return {};
+    const auto old=prisma_->liveTuning().stackTarget();
+    if(!old||old->publication!=candidate.publication||old->version!=candidate.version||
+       old->view!=3ULL||old->version>UINT64_MAX-2||candidate.edit.empty())return {};
+    auto* const owner=sim_.get();const auto tick=owner->tick();
+    auto safe=[this,owner,tick]{
+        return livePatchAppearanceActive_&&sim_.get()==owner&&sim_->tick()==tick&&
+            canRenderPausedPresentation()&&dev_&&dev_->gpuHealthy()&&gpuDeviceLease_.validFor(*dev_);
+    };
+    auto transaction=std::make_unique<TexturePreparation>(
+        [safe]{return safe()?Preparation::Ready:Preparation::Failed;},
+        [this,candidate,safe]{
+            if(!safe())return Mutation::Unchanged;
+            return prisma_->publishLiveStack(candidate.publication,candidate.version,candidate.edit)?
+                Mutation::Done:Mutation::Unchanged;
+        },
+        [this,old=*old,safe]{
+            if(!safe())return Mutation::Unchanged;
+            return prisma_->restoreLiveStack(old.publication,old.version+1,old)?Mutation::Done:Mutation::Unchanged;
+        },
+        [this]{livePatchAppearanceActive_=false;});
+    livePatchAppearanceActive_=true;
+    return transaction;
+}
+
 std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchPrismaGraph(const livepatch::PrismaGraphCandidate& candidate){
     using namespace livepatch;
     if(!canRenderPausedPresentation()||!dev_||!dev_->gpuHealthy()||
@@ -946,6 +975,24 @@ std::string GameClient::livePatchMaterialContext(const markup::Annotation& a,con
         // Current graph only when small; the authored source stays the reference.
         if(t->shaderGraph&&t->graph.dump(-1).size()<=4096)row.set("graph",t->graph);
         out+="\nPRISMA post graph: prisma-graph:"+std::to_string(t->publication)+" "+row.dump(-1)+"\n";++count;
+    }
+    if(const auto& t=prisma_->liveTuning().stackTarget();t){
+        Json row=Json::object();row.set("publication",Json::string(std::to_string(t->publication)));
+        row.set("version",Json::string(std::to_string(t->version)));row.set("active",Json::fromBool(t->active));
+        Json current=Json::array();
+        for(const auto& e:t->effects){
+            Json fx=Json::object();fx.set("effect",Json::string(render::prismaType(e.type).id));
+            fx.set("enabled",Json::fromBool(e.enabled));fx.set("encoded",Json::fromBool(e.encoded));
+            current.push(std::move(fx));
+        }
+        row.set("effects",std::move(current));
+        out+="\nPRISMA stack (add/enable/disable/remove effects; payload {publication,version,effects:{\"<id>\":true|false|null|{values}}}; "
+             "order is the fixed pipeline order): prisma-stack:"+std::to_string(t->publication)+" "+row.dump(-1)+"\n";
+        std::string addable;
+        for(const auto& d:render::prismaCatalog())if(render::prismaStackAddable(d.type)){
+            if(!addable.empty())addable+=",";addable+=d.id;
+        }
+        out+="PRISMA effects that can be added: "+addable+"\n";++count;
     }
     if(const auto& t=prisma_->liveTuning().outputTarget();t){
         Json row=Json::object();row.set("publication",Json::string(std::to_string(t->publication)));

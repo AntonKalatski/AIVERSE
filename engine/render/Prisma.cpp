@@ -1004,7 +1004,12 @@ void Prisma::applyCameraVolumes(const PrismaVolumeStack& stack, float3 eye, uint
     liveTuning_.apply(viewId_,settings_);
 }
 
-void Prisma::clearCameraVolumes() { liveTuning_.endView(); settings_ = baseSettings_; }
+void Prisma::clearCameraVolumes() {
+    // An overlay that leaves no active effect (or quality Off) skips the
+    // post chain: still close the stack receipt for this view.
+    if (!active()) liveTuning_.completeInactive(viewId_, settings_);
+    liveTuning_.endView(); settings_ = baseSettings_;
+}
 
 void Prisma::setViewExposureFreeze(uint64_t id, bool freeze) {
     viewExposureFreeze_[id] = freeze;

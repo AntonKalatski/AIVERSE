@@ -371,5 +371,75 @@ int main() {
     }
 
     std::printf("PRISMA volume profiles: %d failures\n",errors);
+    // prisma-stack: enable/disable/add/remove effects on the resolved copy.
+    {
+        auto bytes=[](const std::string& t){return std::span<const uint8_t>(reinterpret_cast<const uint8_t*>(t.data()),t.size());};
+        const auto profile=parsePrisma(Json::parse(R"({"effects":[{"type":"vignette","intensity":0.3},{"type":"colorGrade","saturation":1.2},{"type":"bloom","intensity":0.5}]})"),Json());
+        PrismaLiveTuning t;t.enable(3);
+        auto cam=profile;t.apply(3,cam);
+        t.complete(3,cam,false,[](PrismaType){return true;});
+        expect(t.stackTarget()&&t.stackTarget()->effects.size()==3&&t.stackTarget()->active,"stack observed");
+        const auto pub=t.stackTarget()->publication,ver=t.stackTarget()->version;
+        const auto prior=*t.stackTarget();
+        expect(livepatch::parsePrismaStackAddress("prisma-stack:7")==7&&!livepatch::parsePrismaStackAddress("prisma-stack:07")&&
+               !livepatch::parsePrismaAddress("prisma-stack:7"),"stack address");
+        const std::string doc="{\"publication\":\""+std::to_string(pub)+"\",\"version\":\""+std::to_string(ver)+
+            "\",\"effects\":{\"bloom\":false,\"vignette\":null,\"grain\":{\"intensity\":0.2},\"sharpen\":true}}";
+        auto c=livepatch::parsePrismaStackCandidate(bytes(doc));
+        expect(c&&c->edit.size()==4,"stack payload parsed");
+        expect(!livepatch::parsePrismaStackCandidate(bytes(R"({"publication":"1","version":"1","effects":{"nope":true}})")),"unknown effect refused");
+        expect(!livepatch::parsePrismaStackCandidate(bytes(R"({"publication":"1","version":"1","effects":{}})")),"empty stack edit refused");
+        expect(!livepatch::parsePrismaStackCandidate(bytes(R"({"publication":"1","version":"1","effects":{"shaderGraph":{}}})")),"graph add refused");
+        expect(!livepatch::parsePrismaStackCandidate(bytes(R"({"publication":"1","version":"1","effects":{"bloom":1}})")),"number refused");
+        expect(!livepatch::parsePrismaStackCandidate(bytes(R"({"publication":"1","version":"1","effects":{"grain":{"intensity":"x"}}})")),"strict values");
+        if(c){
+            expect(!t.publishStack(pub,ver+1,c->edit),"stale stack refused");
+            expect(t.publishStack(pub,ver,c->edit),"stack publish");
+            expect(!t.ready(),"stack pending");
+            cam=profile;t.apply(3,cam);
+            const auto* bloom=cam.find(PrismaType::Bloom);
+            expect(bloom&&!bloom->enabled,"bloom disabled, kept");
+            expect(!cam.find(PrismaType::Vignette),"vignette removed");
+            const auto* grain=cam.find(PrismaType::Grain);
+            expect(grain&&std::abs(grain->get("intensity")-0.2f)<1e-6f,"grain added with values");
+            expect(cam.find(PrismaType::Sharpen)&&cam.find(PrismaType::Sharpen)->enabled,"sharpen added with defaults");
+            bool sorted=true;
+            for(std::size_t i=1;i<cam.effects.size();++i)
+                sorted&=prismaCatalogIndex(cam.effects[i-1].type)<prismaCatalogIndex(cam.effects[i].type);
+            expect(sorted,"catalog order kept");
+            expect(profile.find(PrismaType::Vignette)&&profile.effects.size()==3,"base profile untouched");
+            auto other=profile;t.apply(4,other);
+            expect(other.effects.size()==3,"other view untouched");
+            cam=profile;t.apply(3,cam);
+            t.complete(3,cam,false,[](PrismaType ty){return ty!=PrismaType::Sharpen;});
+            expect(t.ready(),"stack receipt");
+            bool sharpenReported=false;
+            for(const auto& e:t.stackTarget()->effects)if(e.type==PrismaType::Sharpen)sharpenReported=!e.encoded;
+            expect(sharpenReported,"unencoded pass reported");
+            const auto now=*t.stackTarget();
+            expect(t.restoreStack(pub,now.version,prior),"stack rollback");
+            cam=profile;t.apply(3,cam);
+            expect(cam.effects.size()==3&&cam.find(PrismaType::Vignette)&&cam.find(PrismaType::Bloom)->enabled,"rollback restores stack");
+            t.complete(3,cam,false,[](PrismaType){return true;});
+            expect(t.ready(),"rollback receipt");
+            // Disabling everything skips the post chain: inactive receipt.
+            auto all=*livepatch::parsePrismaStackCandidate(bytes("{\"publication\":\""+std::to_string(pub)+"\",\"version\":\""+
+                std::to_string(t.stackTarget()->version)+"\",\"effects\":{\"bloom\":false,\"vignette\":false,\"colorGrade\":false}}"));
+            expect(t.publishStack(pub,t.stackTarget()->version,all.edit),"disable all");
+            cam=profile;t.apply(3,cam);
+            expect(!cam.anyActive(PrismaQuality::High),"nothing active");
+            t.completeInactive(3,cam);
+            expect(t.ready()&&t.stackTarget()&&!t.stackTarget()->active,"inactive receipt");
+            // An empty profile still gets a stack and can add an effect.
+            PrismaLiveTuning e;e.enable(3);PrismaSettings none;auto ec=none;e.apply(3,ec);e.completeInactive(3,ec);
+            expect(e.stackTarget()&&e.stackTarget()->effects.empty(),"empty stack observed");
+            PrismaStackOverride add;add[PrismaType::Vignette]={PrismaStackOp::Mode::Enable,{}};
+            expect(e.publishStack(e.stackTarget()->publication,e.stackTarget()->version,add),"add to empty");
+            ec=none;e.apply(3,ec);expect(ec.find(PrismaType::Vignette),"vignette added to empty profile");
+            PrismaStackOverride dlss;dlss[PrismaType::Dlss]={PrismaStackOp::Mode::Enable,{}};
+            e.complete(3,ec,false,[](PrismaType){return true;});
+            expect(!e.publishStack(e.stackTarget()->publication,e.stackTarget()->version,dlss),"external upscaler not addable");
+        }
+    }
     return errors ? 1 : 0;
 }

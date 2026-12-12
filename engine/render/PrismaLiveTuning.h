@@ -175,6 +175,54 @@ struct PrismaLiveTarget {
     Json values,priorOverride;
     bool hdr=false;
 };
+// prisma-stack:PUBLICATION. One operation per effect type: enable an
+// existing effect (or add it with defaults), disable it, remove it, or
+// add/replace it with explicit values. Applied to the camera-resolved copy
+// only, re-sorted into catalog (= physical pipeline) order.
+struct PrismaStackOp {
+    enum class Mode : uint8_t { Enable, Disable, Remove, Set };
+    Mode mode=Mode::Enable;
+    PrismaEffect effect;   // Set only
+};
+using PrismaStackOverride=std::map<PrismaType,PrismaStackOp>;
+// Effects that a stack edit can add or enable: not the post graph (its own
+// prisma-graph target), the external upscaler or hardware ray tracing.
+inline bool prismaStackAddable(PrismaType t)noexcept{
+    return t!=PrismaType::ShaderGraph&&t!=PrismaType::Dlss&&t!=PrismaType::RayTracedReflections&&t!=PrismaType::Count;
+}
+inline std::size_t prismaCatalogIndex(PrismaType t){
+    const auto& c=prismaCatalog();
+    for(std::size_t i=0;i<c.size();++i)if(c[i].type==t)return i;
+    return c.size();
+}
+inline void applyPrismaStack(PrismaSettings& settings,const PrismaStackOverride& stack){
+    if(stack.empty())return;
+    auto& fx=settings.effects;
+    for(const auto& [type,op]:stack){
+        auto it=std::find_if(fx.begin(),fx.end(),[t=type](const PrismaEffect& e){return e.type==t;});
+        switch(op.mode){
+        case PrismaStackOp::Mode::Remove: if(it!=fx.end())fx.erase(it);break;
+        case PrismaStackOp::Mode::Disable: if(it!=fx.end())it->enabled=false;break;
+        case PrismaStackOp::Mode::Enable:
+            if(it!=fx.end())it->enabled=true;
+            else if(prismaStackAddable(type))fx.push_back(defaultPrismaEffect(type));
+            break;
+        case PrismaStackOp::Mode::Set:
+            if(it!=fx.end())*it=op.effect;else fx.push_back(op.effect);
+            break;
+        }
+    }
+    std::stable_sort(fx.begin(),fx.end(),[](const PrismaEffect& a,const PrismaEffect& b){
+        return prismaCatalogIndex(a.type)<prismaCatalogIndex(b.type);
+    });
+}
+struct PrismaStackLiveTarget {
+    struct Entry { PrismaType type=PrismaType::ColorGrade; bool enabled=true,encoded=false; };
+    uint64_t publication=0,version=0,view=0;
+    std::vector<Entry> effects;          // resolved stack of this view, catalog order
+    PrismaStackOverride priorOverride;   // the whole stack overlay before the edit
+    bool active=false;                   // the post chain ran this frame
+};
 class PrismaLiveTuning {
 public:
     void enable(uint64_t view){
@@ -185,9 +233,9 @@ public:
             if(serial_.compare_exchange_weak(n,n+1,std::memory_order_relaxed)){publication_=n+1;return;}
         }
     }
-    void reset()noexcept{publication_=0;version_=1;view_=0;applied_=false;overrides_.clear();observed_.clear();pending_.reset();outputOverride_={};outputObserved_.reset();outputPending_=outputManualPending_=false;hdrOverride_.reset();hdrObserved_.reset();hdrPending_.reset();graphOverride_.reset();graphOverrideKey_.clear();compositorOverride_.reset();graphObserved_.reset();graphPending_.reset();}
+    void reset()noexcept{publication_=0;version_=1;view_=0;applied_=false;overrides_.clear();observed_.clear();pending_.reset();outputOverride_={};outputObserved_.reset();outputPending_=outputManualPending_=false;hdrOverride_.reset();hdrObserved_.reset();hdrPending_.reset();graphOverride_.reset();graphOverrideKey_.clear();compositorOverride_.reset();graphObserved_.reset();graphPending_.reset();stackOverride_.clear();stackObserved_.reset();stackPending_=false;}
     void retireView(uint64_t view)noexcept{if(publication_&&view==view_)reset();}
-    void invalidateObservation()noexcept{observed_.clear();outputObserved_.reset();hdrObserved_.reset();graphObserved_.reset();applied_=false;}
+    void invalidateObservation()noexcept{observed_.clear();outputObserved_.reset();hdrObserved_.reset();graphObserved_.reset();stackObserved_.reset();applied_=false;}
     const std::vector<PrismaLiveTarget>& targets()const noexcept{return observed_;}
     std::optional<PrismaLiveTarget> target(uint64_t publication,PrismaType type)const{
         for(const auto& t:observed_)if(t.publication==publication&&t.version==version_&&t.type==type)return t;
@@ -279,8 +327,9 @@ public:
     void apply(uint64_t view,PrismaSettings& settings){
         applied_=false;
         if(!publication_||view!=view_)return;
-        observed_.clear();outputObserved_.reset();hdrObserved_.reset();applied_=true;
+        observed_.clear();outputObserved_.reset();hdrObserved_.reset();stackObserved_.reset();applied_=true;
         if(hdrOverride_)settings.hdr=*hdrOverride_;
+        applyPrismaStack(settings,stackOverride_);
         // Replace only an existing graph/compositor of the resolved profile.
         if(graphOverride_)for(auto& effect:settings.effects)
             if(effect.type==PrismaType::ShaderGraph)effect.shaderGraph=*graphOverride_;
@@ -303,8 +352,37 @@ public:
                 it==overrides_.end()?Json::object():it->second,hdr});
             if(pending_&&*pending_==effect.type)pending_.reset();
         }
+        observeStack(settings,true,encoded);
     }
-    bool ready()const noexcept{return !pending_&&!outputPending_&&!hdrPending_&&!graphPending_;}
+    // The renderer skipped the post chain for this view (no active effect,
+    // quality Off): nothing was encoded, the resolved stack is still known.
+    void completeInactive(uint64_t view,const PrismaSettings& settings){
+        if(!publication_||view!=view_||!applied_)return;
+        applied_=false;
+        observeStack(settings,false,[](PrismaType){return false;});
+    }
+    const std::optional<PrismaStackLiveTarget>& stackTarget()const noexcept{return stackObserved_;}
+    bool stackPending()const noexcept{return stackPending_;}
+    bool publishStack(uint64_t publication,uint64_t version,const PrismaStackOverride& edit){
+        if(!stackObserved_||stackObserved_->publication!=publication||version_!=version||
+           version>UINT64_MAX-2||!ready()||edit.empty())return false;
+        for(const auto& [type,op]:edit){
+            if(type==PrismaType::Count)return false;
+            const bool present=std::any_of(stackObserved_->effects.begin(),stackObserved_->effects.end(),
+                [t=type](const auto& e){return e.type==t;});
+            if(op.mode==PrismaStackOp::Mode::Set&&(!prismaStackAddable(type)||op.effect.type!=type))return false;
+            if(op.mode==PrismaStackOp::Mode::Enable&&!present&&!prismaStackAddable(type))return false;
+        }
+        auto next=stackOverride_;
+        for(const auto& [type,op]:edit)next[type]=op;
+        stackOverride_.swap(next);++version_;stackPending_=true;invalidateObservation();return true;
+    }
+    bool restoreStack(uint64_t publication,uint64_t version,const PrismaStackLiveTarget& prior){
+        if(!publication||publication!=publication_||prior.publication!=publication||prior.view!=view_||
+           version!=version_||version==UINT64_MAX)return false;
+        stackOverride_=prior.priorOverride;++version_;stackPending_=true;invalidateObservation();return true;
+    }
+    bool ready()const noexcept{return !pending_&&!outputPending_&&!hdrPending_&&!graphPending_&&!stackPending_;}
     const std::optional<PrismaGraphLiveTarget>& graphTarget()const noexcept{return graphObserved_;}
     bool graphPending()const noexcept{return graphPending_.has_value();}
     // Exactly one of graph/compositor. The candidate was already compiled by
@@ -362,6 +440,14 @@ public:
         graphObserved_=std::move(t);
     }
 private:
+    template<class Encoded> void observeStack(const PrismaSettings& settings,bool active,const Encoded& encoded){
+        PrismaStackLiveTarget t{publication_,version_,view_,{},stackOverride_,active};
+        for(const auto& effect:settings.effects)
+            t.effects.push_back({effect.type,effect.enabled,effect.enabled&&active&&encoded(effect.type)});
+        // The overlay reached a rendered frame of this view: the receipt.
+        stackPending_=false;
+        stackObserved_=std::move(t);
+    }
     inline static std::atomic<uint64_t> serial_{0};
     uint64_t publication_=0,version_=1,view_=0;
     bool applied_=false;
@@ -383,5 +469,8 @@ private:
     std::shared_ptr<const PrismaCompositor> compositorOverride_;
     std::optional<PrismaGraphLiveTarget> graphObserved_;
     std::optional<GraphReceipt> graphPending_;
+    PrismaStackOverride stackOverride_;
+    std::optional<PrismaStackLiveTarget> stackObserved_;
+    bool stackPending_=false;
 };
 } // namespace aiverse::render

@@ -341,6 +341,7 @@ private:
     std::unique_ptr<livepatch::PreparedPatch> prepareLivePatchPrismaOutput(const livepatch::PrismaOutputCandidate&);
     std::unique_ptr<livepatch::PreparedPatch> prepareLivePatchPrismaHdr(const livepatch::PrismaHdrCandidate&);
     std::unique_ptr<livepatch::PreparedPatch> prepareLivePatchPrismaGraph(const livepatch::PrismaGraphCandidate&);
+    std::unique_ptr<livepatch::PreparedPatch> prepareLivePatchPrismaStack(const livepatch::PrismaStackCandidate&);
     bool markupContextRequested_=false;
     std::uint64_t markupContextEpoch_=0,markupOpaqueOnlyEpoch_=0;
     markup::OpaqueMetadataReadback::Ptr markupOpaqueCapture_;
