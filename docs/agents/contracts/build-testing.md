@@ -242,10 +242,13 @@ Ambient fill stays separate. Keep zero-default compatibility, HDR depth clipping
 - Web Release собирается с `-Oz` и LTO (`AIVERSE_WEB_OPTIMIZE_SIZE`, ON по
   умолчанию). Сравнивайте размеры только между сборками с одинаковым
   значением этой опции.
-- Проверено с Emscripten 3.1.50 (LLVM 18, binaryen 116): `wasm-opt -O3`
-  падал по переполнению стека в рабочих потоках binaryen; линковка проходит
-  с `BINARYEN_CORES=1` и `ulimit -s 8000000`. С emsdk-сборкой binaryen не
-  проверялось.
+- Версия Emscripten одна: `platform/web/emscripten-version.txt` (сейчас
+  6.0.13, её же ставят все workflow). `platform/cmake/WebToolchain.cmake`
+  при конфигурации останавливает сборку с другой мажорной версией и
+  печатает команду установки; другая минорная версия даёт предупреждение.
+  С 3.1.x линковка падает на `_emscripten_run_callback_on_thread`, а
+  страница — на `timeout_high is not defined`. Меняя версию, меняйте файл
+  и все `setup-emsdk` в `.github/workflows/` одним коммитом.
 
 Текущий контракт, список модулей и ограничения `auto`: `docs/overview.md`
 и `docs/agent-handoffs/client-binary-module-selection-2026-11-21.md`.

@@ -29,6 +29,7 @@ if(CMAKE_HOST_APPLE AND CMAKE_GENERATOR STREQUAL "Xcode" AND CMAKE_OSX_DEPLOYMEN
     endif()
 endif()
 project(AIVERSE VERSION 4.0.0 LANGUAGES C CXX)
+include(platform/cmake/WebToolchain.cmake)
 include(platform/cmake/WebExceptions.cmake)
 include(platform/cmake/WebShaderWarmup.cmake)
 if(EMSCRIPTEN AND AIVERSE_BUILD_RENDERBENCH)
@@ -2229,6 +2230,11 @@ function(aiverse_package_app target)
             target_link_options(${target} PRIVATE
                 "--preload-file=${AIVERSE_CONTENT_DIR}@/content"
                 "--preload-file=${AIVERSE_ENGINE_ASSETS}@/content/engine")
+            # index.data is written at link time: relink when a content file changes (#485, #486).
+            # CONFIGURE_DEPENDS re-globs on every build, so added files count too.
+            file(GLOB_RECURSE _aiverse_web_content CONFIGURE_DEPENDS LIST_DIRECTORIES false
+                "${AIVERSE_CONTENT_DIR}/*" "${AIVERSE_ENGINE_ASSETS}/*")
+            set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${_aiverse_web_content})
         endif()
         target_link_options(${target} PRIVATE "--shell-file=${CMAKE_CURRENT_SOURCE_DIR}/platform/web/shell.html")
         set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/platform/web/shell.html")
@@ -4939,6 +4945,10 @@ if(AIVERSE_BUILD_RENDERBENCH AND AIVERSE_DESKTOP)
     target_link_libraries(aiverse_walk_controls_test PRIVATE aiverse_engine aiverse_models)   # WalkSwitchBindings: render::Model
     aiverse_keep_test_asserts(aiverse_walk_controls_test)
     add_test(NAME walk_controls COMMAND aiverse_walk_controls_test)
+    add_executable(aiverse_walk_start_test tests/render/WalkStart.cpp)
+    target_include_directories(aiverse_walk_start_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    aiverse_keep_test_asserts(aiverse_walk_start_test)
+    add_test(NAME walk_start COMMAND aiverse_walk_start_test)
     add_executable(aiverse_camera_tour_test tests/render/CameraTour.cpp)
     target_link_libraries(aiverse_camera_tour_test PRIVATE aiverse_engine)
     aiverse_keep_test_asserts(aiverse_camera_tour_test)

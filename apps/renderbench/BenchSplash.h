@@ -127,6 +127,7 @@ struct BenchSplash {
     void frame(gfx::Device& d,Bench& bench,double dt) {
         const bool booting=boot.booting();
         const char* phase=boot.loading()?"load":boot.fading()?"fade":"walk";
+        bench.splashShowing=booting;   // walk --capture waits until the screen has faded out
         boot.frame(d,dt);
         // loading: every 8th frame; the fade: every frame; then 180 walking frames, every 3rd
         if(booting)captureFrame(d,phase,boot.loading()?8:1);

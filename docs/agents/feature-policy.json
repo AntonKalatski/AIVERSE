@@ -2593,6 +2593,14 @@
         "id": "agent-onboarding-discovery"
       },
       "api_paths": []
+    },
+    "web-walk-iteration": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "web-walk-iteration"
+      },
+      "api_paths": []
     }
   },
   "claims": []

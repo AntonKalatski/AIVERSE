@@ -61,6 +61,7 @@
 #include "engine/render/ModelVirtualTextureStreaming.h"
 #include "BenchTerra.h"
 #include "BenchWebExhibits.h"
+#include "WalkStart.h"
 
 namespace aiverse::bench {
 using namespace render;
@@ -82,6 +83,11 @@ struct Options {
     std::string nereidGovernorValidation; // test-only fixed tier schedule: fade|dual
     bool macroReview=false; // --macro-review: metric free-flight, presentation only
     bool walk=false; // --walk: first-person walking in a window until Esc (presentation only)
+    // --walk overrides (web: the same names as URL parameters, main.cpp): --start "x,y,z[,yawDeg[,pitchDeg]]"
+    // replaces walk.start / yawDegrees / pitchDegrees, --tier 0..2 the first graphics tier, and --capture FILE
+    // with --capture-frames N saves one frame after N walking frames once dynamic GI has converged (at most
+    // 4N frames), then exits: a fixed-view still for before/after comparisons without walking there.
+    std::string start; int tier=-1, captureFrames=120;
     // --walk loading screen (BenchSplash.h): --splash full|loading|off (default: full for the walk, loading with
     // --capture or the autopilot, off elsewhere); --splash-frames DIR saves the frames of the screen and its fade.
     std::string splash, splashFrames;
@@ -110,6 +116,7 @@ struct Options {
             else if(k=="--capture-each")o.captureEach=v;else if(k=="--video")o.videoDir=v;else if(k=="--video-fps")o.videoFps=std::stof(v);
             else if(k=="--splash"){if(v!="full"&&v!="loading"&&v!="off")throw std::runtime_error("--splash: full, loading or off");o.splash=v;}
             else if(k=="--splash-frames")o.splashFrames=v;
+            else if(k=="--start")o.start=v;else if(k=="--tier")o.tier=std::stoi(v);else if(k=="--capture-frames")o.captureFrames=std::stoi(v);
             else if(k=="--gfx"){if(v!="gl"&&v!="vulkan")throw std::runtime_error("--gfx: gl or vulkan");o.gfx=v;}
             else if(k=="--samples")o.samples=std::stoi(v);else if(k=="--camera")o.camera=std::stoi(v);
             else if(k=="--nereid-governor-validation")o.nereidGovernorValidation=v;
@@ -136,6 +143,10 @@ struct Options {
         if(o.walk){if(!o.tourPath.empty()||!o.captureSequence.empty())throw std::runtime_error("--walk cannot be combined with --tour or --sequence");
             if(o.camera<0)o.camera=0;o.previewSeconds=3600;o.motionSpeed=0;}
         if(!std::isfinite(o.tourStart)||o.tourStart<0)throw std::runtime_error("invalid tour start");
+        if(o.tier<-1||o.tier>2)throw std::runtime_error("--tier: 0 (Low), 1 (Medium) or 2 (High)");
+        if(o.captureFrames<1||o.captureFrames>100000)throw std::runtime_error("--capture-frames: 1..100000");
+        if(!o.start.empty()&&!o.walk)throw std::runtime_error("--start needs --walk");
+        if(!o.start.empty())(void)parseWalkStart(o.start);   // report a malformed value before loading
         if(!o.tourPath.empty()&&(!o.captureSequence.empty()||o.motionYaw!=0))throw std::runtime_error("tour cannot use frame-step validation motion or sequence capture");
         if(o.scene.empty()||o.warmup<1||o.samples<(std::getenv("AIVERSE_BENCH_QUICK")?1:30)||o.samples>100000||o.warmup>10000||o.camera < -1)throw std::runtime_error("require --scene; warmup 1..10000; samples 30..100000; camera >= 0 (or omit)");
         if(o.profile!="baseline"&&o.profile!="hdr"&&o.profile!="low"&&o.profile!="full")throw std::runtime_error("profile: baseline, hdr, full or low");
@@ -453,6 +464,15 @@ struct Bench {
 #else
         requestedGraphicsTier=platform::isTouchDevice()?0:options.profile=="low"?0:2;
 #endif
+        // Recipe walk.graphicsTier (0..2) replaces the platform default; touch devices stay on Low unless
+        // --tier / ?tier= asks explicitly.
+        if(config["walk"].has("graphicsTier")){
+            const double t=config["walk"]["graphicsTier"].toDouble(-1);
+            if(!(t==0||t==1||t==2))throw std::runtime_error("walk.graphicsTier must be 0, 1 or 2");
+            if(platform::isTouchDevice())std::fprintf(stderr,"[walk] walk.graphicsTier %d ignored on a touch device (Low); use ?tier= to force\n",int(t));
+            else requestedGraphicsTier=int(t);
+        }
+        if(options.tier>=0)requestedGraphicsTier=options.tier;
 #ifdef AIVERSE_MUSEUM_IOS
         int saved=-1;
         if(std::ifstream(std::filesystem::path(platform::userDataDir())/"museum-quality.txt")>>saved && saved>=0 && saved<=2)
@@ -618,8 +638,9 @@ struct Bench {
     };
     std::unique_ptr<InitState> initState;
     bool streamDuringStartup=false;
+    bool splashShowing=false;  // the loading screen or its fade covers the frame (BenchSplash.h)
     bool splashWarmUp=false;   // the warm-up step runs (the loading screen hides it); off: frame 0 settles as before
-    int interactiveDraws=0,exitAfterLoadFrames=0;
+    int interactiveDraws=0,exitAfterLoadFrames=0,walkCaptureFrames=0;
     double firstInteractiveSeconds=-1;   // process start .. first walking frame drawn (startup metric)
     bool prewarming=false;     // draw() behind the loading screen: no walking, kept out of the stall histogram
     static constexpr int kInitSteps=8;
@@ -1140,7 +1161,17 @@ struct Bench {
             for(auto* extra:{&streamedStatic.collision,&additions.collisionGeometry})   // streamed / baked exhibits collide
                 collision.triangles.insert(collision.triangles.end(),extra->triangles.begin(),extra->triangles.end());
             streamedStatic.collision=StaticShadowGeometry{};additions.collisionGeometry=StaticShadowGeometry{};
-            walk.initialize(config["walk"],collision,cameras.front().fovY);
+            Json walkSettings=config["walk"];
+            if(!options.start.empty()){   // --start / ?start=: spawn at a chosen pose (screenshots, regressions)
+                if(!walkSettings.isObject())walkSettings=Json::object();
+                const auto v=parseWalkStart(options.start);
+                Json p=Json::array();for(size_t i=0;i<3;++i)p.push(Json::number(v[i]));
+                walkSettings.set("start",p);
+                if(v.size()>3)walkSettings.set("yawDegrees",Json::number(v[3]));
+                if(v.size()>4)walkSettings.set("pitchDegrees",Json::number(v[4]));
+                std::fprintf(stderr,"[walk] start override %s\n",options.start.c_str());
+            }
+            walk.initialize(walkSettings,collision,cameras.front().fovY);
             walk.autopilot=std::getenv("AIVERSE_WALK_AUTOPILOT")!=nullptr&&!walk.waypoints.empty();
             walkEye=walk.flyEye;
             streamDuringStartup=config["walk"].getBool("streamDuringStartup",false) && !std::getenv("AIVERSE_METAL_SOURCE_CAPTURE");
@@ -1349,6 +1380,7 @@ struct Bench {
                 std::fprintf(stderr,"[bench] sun shadow cascade unavailable; using near shadow map\n");
             }else if(macroFallback)report.set("macroShadowFallbackCascade",Json::number(double(cascade.radius)));
         }
+        warnIgnoredSettings();
         PrismaSettings s;s.hdr=options.profile=="low"?HdrMode::Off:HdrMode::On;
         if(options.profile=="hdr"||options.profile=="full")s=parsePrisma(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","threshold":1.5,"intensity":0.25},{"type":"fxaa"}]})"),Json());
         if(options.profile=="full")s=parsePrisma(Json::parse(R"({"hdr":"on","effects":[{"type":"bloom","threshold":1.5,"intensity":0.25}]})"),Json());
@@ -1512,6 +1544,38 @@ struct Bench {
             return true;
         }
         return false;
+    }
+    // Recipe keys the selected profile or environment switches off are reported, never dropped silently
+    // (#485, #486). The web entry picks the profile from ?profile=, else the recipe's "webProfile", else hdr.
+    void warnIgnoredSettings() {
+        Json ignored=Json::array();
+        const auto note=[&](const std::string& key,const std::string& why){
+            std::fprintf(stderr,"[recipe] %s %s; ignored\n",key.c_str(),why.c_str());ignored.push(Json::string(key+": "+why));};
+        const std::string how=" (web: \"webProfile\": \"full\" in scene.json or ?profile=full; native: --profile full)";
+        if(options.profile!="full"){
+            if(config.has("volumetricLight")&&config["volumetricLight"].getBool("enabled",true))note("volumetricLight","requires profile=full, running "+options.profile+how);
+        }
+        if(options.profile=="low")
+            for(const char* key:{"postfx","planarMirrors","virtualTextures","probeGI","staticPointShadows","staticPointBounce","terra"})
+                if(config.has(key))note(key,"is off in profile=low");
+        bool autoEffect=false;
+        for(const auto& e:config["postfx"]["effects"].items())autoEffect|=e.getStr("type")=="autoExposure";
+        // "autoExposureEnabled": true turns the PRISMA auto-exposure switch on for this scene (the web build
+        // has no environment); AIVERSE_PRISMA_AUTO_EXPOSURE in the environment still wins.
+        if(config.getBool("autoExposureEnabled",false)){
+            if(!std::getenv("AIVERSE_PRISMA_AUTO_EXPOSURE")){
+#ifdef _WIN32
+                _putenv_s("AIVERSE_PRISMA_AUTO_EXPOSURE","1");
+#else
+                setenv("AIVERSE_PRISMA_AUTO_EXPOSURE","1",1);
+#endif
+                std::fprintf(stderr,"[recipe] autoExposureEnabled: PRISMA auto exposure on\n");}
+            else if(std::strcmp(std::getenv("AIVERSE_PRISMA_AUTO_EXPOSURE"),"1")!=0)note("autoExposureEnabled","is overridden by AIVERSE_PRISMA_AUTO_EXPOSURE in the environment");
+        }
+        const char* ae=std::getenv("AIVERSE_PRISMA_AUTO_EXPOSURE");
+        if(autoEffect&&!(ae&&std::strcmp(ae,"1")==0))note("postfx autoExposure","needs \"autoExposureEnabled\": true in the recipe or AIVERSE_PRISMA_AUTO_EXPOSURE=1");
+        if(autoEffect&&options.profile=="low")note("postfx autoExposure","needs HDR (profile hdr or full)");
+        if(ignored.size())report.set("ignoredSettings",ignored);
     }
     void fail(std::string s) {failed=true;done=true;error=std::move(s);std::fprintf(stderr,"benchmark: %s\n",error.c_str());}
     // Moving Luma lights for this frame: a pure function of the frame clock
@@ -1869,6 +1933,19 @@ struct Bench {
             if(sequencePending&&ms(validationCaptureStarted,Clock::now())>30000)
                 fail("NEREID validation capture completion timeout");
             return;
+        }
+        // --walk --capture: hold the start pose for captureFrames walking frames (and until dynamic GI has
+        // converged, at most 4x as long), then take the still through the regular capture path and finish.
+        if(options.walk&&!options.capture.empty()&&!prewarming&&!splashShowing&&view<int(cameras.size())){
+            ++walkCaptureFrames;
+            const bool settled=!dynamicGi.enabled||dynamicGi.converged;
+            if((walkCaptureFrames>=options.captureFrames&&settled)||walkCaptureFrames>=options.captureFrames*4){
+                std::fprintf(stderr,"[capture] walk still after %d frames (dynamic GI %s) at +%.2f s\n",walkCaptureFrames,
+                    !dynamicGi.enabled?"off":settled?"converged":"NOT converged: frame limit",secondsSinceProcessStart());
+                report.set("walkCaptureFrames",Json::number(int64_t(walkCaptureFrames)));
+                report.set("walkCaptureGiConverged",Json::fromBool(settled));
+                view=int(cameras.size());
+            }
         }
         if(exitAfterLoadFrames>0&&--exitAfterLoadFrames==0){   // AIVERSE_BENCH_EXIT_AFTER_LOAD: a few frames after the warm-up, finish
             std::fprintf(stderr,"[startup] exit after load at +%.2f s\n",secondsSinceProcessStart());view=int(cameras.size());}

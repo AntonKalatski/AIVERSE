@@ -8,7 +8,54 @@ std::string museumBundleScene();
 void museumMemorySample();
 #endif
 #include <chrono>
-#if defined(AIVERSE_MUSEUM_IOS) || defined(__EMSCRIPTEN__)
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include "engine/data/Json.h"
+#include <fstream>
+#include <set>
+#include <sstream>
+#include <vector>
+namespace {
+// Web entry arguments: the fixed walk defaults, then the page URL (platform/web/shell.html turns
+// ?k=v into --k v). Accepted: profile, start, tier, capture, capture-frames, freeze-time. Without
+// ?profile= the recipe's "webProfile" (baseline|hdr|full|low) is used, else hdr. Other keys warn.
+std::vector<std::string> webArgs(int argc,char** argv){
+    std::string profile="hdr";
+    {   std::ifstream f("/content/scene.json");std::stringstream text;text<<f.rdbuf();
+        try{const auto scene=aiverse::Json::parse(text.str());profile=scene.getStr("webProfile",profile);}catch(...){} }
+    std::vector<std::string> url;
+    static const std::set<std::string> valued={"--profile","--start","--tier","--capture-frames","--freeze-time"};
+    for(int i=1;i<argc;++i){
+        const std::string k=argv[i];
+        const bool hasValue=i+1<argc&&std::string(argv[i+1]).rfind("--",0)!=0;
+        if(k=="--capture"){url.push_back(k);url.push_back(hasValue?argv[++i]:"/tmp/capture.ppm");continue;}
+        if(valued.count(k)&&hasValue){
+            if(k=="--profile")profile=argv[++i];else{url.push_back(k);url.push_back(argv[++i]);}
+            continue;
+        }
+        std::fprintf(stderr,"[renderbench] URL parameter %s ignored (accepted: profile, start, tier, capture, capture-frames, freeze-time)\n",k.c_str());
+        if(hasValue)++i;
+    }
+    std::vector<std::string> a={"Museum","--scene","/content/scene.json","--walk","--profile",profile,"--output","/tmp/museum.json"};
+    a.insert(a.end(),url.begin(),url.end());
+    std::fprintf(stderr,"[renderbench] web profile %s%s\n",profile.c_str(),url.empty()?"":" with URL overrides");
+    return a;
+}
+// --capture on the web: the still lands in the in-memory file system; hand it to the page as
+// window.aiverseCapture (PPM bytes) and an "aiverse-capture" event, plus a console line for tools.
+void publishWebCapture(const std::string& path){
+    EM_ASM({
+        try{
+            const bytes=FS.readFile(UTF8ToString($0));
+            window.aiverseCapture=bytes;
+            window.dispatchEvent(new CustomEvent('aiverse-capture',{detail:{bytes:bytes}}));
+            console.log('[capture] ready: window.aiverseCapture ('+bytes.length+' bytes, PPM)');
+        }catch(e){console.error('[capture] not available: '+e);}
+    },path.c_str());
+}
+}
+int aiverseMain(int argc, char** argv) {
+#elif defined(AIVERSE_MUSEUM_IOS)
 int aiverseMain(int, char**) {
 #else
 int aiverseMain(int argc,char** argv) {
@@ -32,8 +79,9 @@ int aiverseMain(int argc,char** argv) {
 #elif defined(__EMSCRIPTEN__)
         // Bound the full HDR attachment set independently of Retina backing resolution.
         setenv("AIVERSE_WEB_MAX_PIXELS","1440000",0);
-        const char* args[]={"Museum","--scene","/content/scene.json","--walk","--profile","hdr","--output","/tmp/museum.json"};
-        auto options=aiverse::bench::Options::parse(8,args);
+        const auto web=webArgs(argc,argv);
+        std::vector<const char*> args;for(const auto& a:web)args.push_back(a.c_str());
+        auto options=aiverse::bench::Options::parse(int(args.size()),args.data());
 #else
         auto options=aiverse::bench::Options::parse(argc,argv);
 #endif
@@ -100,7 +148,13 @@ int aiverseMain(int argc,char** argv) {
                 }
                 previous = start;
             }
-            if(bench.done)aiverse::platform::requestQuit();
+            if(bench.done){
+#ifdef __EMSCRIPTEN__
+                static bool published=false;
+                if(!published&&bench.captured){published=true;publishWebCapture(bench.options.capture);}
+#endif
+                aiverse::platform::requestQuit();
+            }
         };
         cb.event=[&](const aiverse::platform::Event& e){
             if(splash.active&&splash.boot.loading()){   // loading: only the window close / Esc reach the demo

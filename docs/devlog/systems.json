@@ -6132,6 +6132,16 @@
           "text": "Режим after-first-frame недолго был умолчанием для 4.1.0, но замеры на Nord 2 (issue #427) показали: карта видна на 2,8 с раньше, зато следующие 3,3 с идёт на 2–3 FPS, а плавной становится тогда же, что и с all. Умолчание снова all; after-first-frame остаётся настройкой проекта shaderWarmup.",
           "textEn": "after-first-frame was briefly the 4.1.0 default, but Nord 2 measurements (issue #427) showed the map 2.8 s sooner followed by 3.3 s at 2-3 FPS, smooth at about the same time as all. The default is all again; after-first-frame stays a project shaderWarmup setting.",
           "date": "2026-12-12"
+        },
+        {
+          "id": "web-walk-iteration",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Веб-итерации walk-сцен: URL-параметры, снимки, предупреждения",
+          "titleEn": "Web walk iteration: URL parameters, stills, warnings",
+          "text": "Одна версия Emscripten с ранней проверкой, контент сцены как зависимость линковки, URL-параметры start/tier/profile/capture, ключи walk.graphicsTier, webProfile и autoExposureEnabled, предупреждения о проигнорированных настройках рецепта и снимок с фиксированной точки.",
+          "textEn": "One Emscripten version checked at configure time, scene content as a link dependency, start/tier/profile/capture URL parameters, walk.graphicsTier, webProfile and autoExposureEnabled recipe keys, warnings for ignored recipe settings and fixed-view stills."
         }
       ]
     },
