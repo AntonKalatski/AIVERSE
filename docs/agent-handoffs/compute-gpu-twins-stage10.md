@@ -26,3 +26,11 @@ grows to cm), so the scenes avoid them (comment in the fixture).
 NOT RUN: Metal (new body never compiled by the Metal compiler), Android, Mac quick gate, cloth demo on a window.
 
 Next: Mac gate (cloth_gpu_parity_metal needs -DAIVERSE_ENABLE_CLOTH=ON -DAIVERSE_SPATIUM_METAL_GPU_TESTS=ON).
+
+Fix forward (Mac quick gate on main 04fad0a4: cloth_gpu_parity_metal crashed in the full run with
+`-[NSTaggedPointerString width]` in MetalDevice::beginFrameInternal; alone it passed). Cause: engine/cloth is a
+subdirectory, and the top-level `-fobjc-arc` source property for engine/gfx/metal/GfxMetal.mm is directory-scoped, so
+the cloth runner compiled the backend without ARC: it did not retain the CAMetalLayer, which the ARC runner may
+release after its last use. engine/cloth/CMakeLists.txt now sets `-fobjc-arc` on GfxMetal.mm for this directory, and
+the cloth / bake Metal runners hold the layer with `objc_precise_lifetime`. Not reproducible here (no Metal); needs
+the Mac gate.

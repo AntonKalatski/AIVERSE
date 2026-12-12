@@ -6,7 +6,8 @@ bool readContentFile(const std::string&,std::string& out){out.clear();return fal
 }
 int main() {
     @autoreleasepool {
-        auto layer=[CAMetalLayer layer];
+        // Keep the layer alive for the whole run: the device stores it as its surface.
+        CAMetalLayer* __attribute__((objc_precise_lifetime)) layer=[CAMetalLayer layer];
         layer.device=MTLCreateSystemDefaultDevice();
         if(!layer.device)return 77;
         layer.drawableSize=CGSizeMake(8,8);

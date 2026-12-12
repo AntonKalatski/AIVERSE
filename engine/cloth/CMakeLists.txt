@@ -59,7 +59,11 @@ if(AIVERSE_BUILD_TESTS)
     if(APPLE AND AIVERSE_SPATIUM_METAL_GPU_TESTS)
         add_executable(aiverse_cloth_gpu_parity_metal ${PROJECT_SOURCE_DIR}/tests/cloth/gpu_parity_metal.mm ${PROJECT_SOURCE_DIR}/engine/gfx/metal/GfxMetal.mm)
         target_compile_features(aiverse_cloth_gpu_parity_metal PRIVATE cxx_std_20)
-        set_source_files_properties(${PROJECT_SOURCE_DIR}/tests/cloth/gpu_parity_metal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+        # Source properties are directory-scoped: the top-level "-fobjc-arc" for GfxMetal.mm does not reach this
+        # subdirectory. Without it the backend is compiled as manual retain/release and does not retain the layer,
+        # which the ARC runner may release after its last use (Mac gate: -[NSTaggedPointerString width] in beginFrame).
+        set_source_files_properties(${PROJECT_SOURCE_DIR}/tests/cloth/gpu_parity_metal.mm ${PROJECT_SOURCE_DIR}/engine/gfx/metal/GfxMetal.mm
+            PROPERTIES COMPILE_FLAGS "-fobjc-arc")
         target_link_libraries(aiverse_cloth_gpu_parity_metal PRIVATE AIVERSE::cloth_render "-framework Metal" "-framework QuartzCore" "-framework Foundation")
         add_test(NAME cloth_gpu_parity_metal COMMAND aiverse_cloth_gpu_parity_metal)
         set_tests_properties(cloth_gpu_parity_metal PROPERTIES LABELS "GPU;METAL;CLOTH" TIMEOUT 600 SKIP_RETURN_CODE 77)
