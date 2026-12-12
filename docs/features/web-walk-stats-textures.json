@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "id": "web-walk-stats-textures",
+  "owner": "build",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "apps/renderbench/Bench.h",
+    "apps/renderbench/FrameStalls.h",
+    "apps/renderbench/GpuPassStats.h",
+    "apps/renderbench/RecipeCheck.h",
+    "apps/renderbench/WalkBar.h",
+    "apps/renderbench/main.cpp",
+    "docs/agents/feature-policy.json",
+    "docs/agents/render-resources.md",
+    "docs/devlog/systems.json",
+    "docs/renderbench-scene-reference.md",
+    "docs/renderbench-walk-web.md",
+    "apps/renderbench/WalkStats.h",
+    "docs/agent-handoffs/web-walk-stats-textures-initial.md",
+    "docs/evidence/web-walk-iteration/stats-texture-budget.png",
+    "docs/features/web-walk-stats-textures.json",
+    "engine/render/ModelTextureBudget.h",
+    "tests/render/ModelTextureBudget.cpp",
+    "tests/render/WalkStats.cpp",
+    "tests/web/smoke_hints_test.mjs",
+    "tools/web/smoke.mjs",
+    "docs/features/web-walk-stats-textures.json",
+    "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "smoke.mjs, WalkStats overlay with FrameStalls/GpuPassStats hooks, ModelTextureBudget applied before upload.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Presentation and tooling only; no ECS or simulation state. Texture budget is a CPU pass over loaded Model images before upload, reusing the VT box reduction; render-resources note added.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "render::applyModelTextureBudget, bench::WalkStats, --stats, --texture-mib.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The change introduces no new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The change introduces no new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The change introduces no new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The change introduces no new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "The change introduces no new persistence surface.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The change introduces no new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Overlay reads existing timings; budget runs once per image at load. Not measured.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Web (headless Chromium) checked; native and Metal not run here. Mac quick gate pending.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Playwright for smoke.mjs (as other repo browser tests).",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "The change introduces no new headless surface.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md commands.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "CTest walk_stats, model_texture_budget, web_smoke_hints pass when run directly; browser runs in the handoff. No test report file recorded.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "docs/agent-handoffs/web-walk-stats-textures-initial.md",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/renderbench-walk-web.md, docs/agents/render-resources.md.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Roadmap target 4.1.0; capture docs/evidence/web-walk-iteration/stats-texture-budget.png.",
+      "evidence": [
+        "docs/agent-handoffs/web-walk-stats-textures-initial.md"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

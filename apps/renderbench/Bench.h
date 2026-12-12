@@ -3,6 +3,8 @@
 #include "engine/render/MeshOcclusionCache.h"
 #include "LightCacheKey.h"
 #include "GeometryInputs.h"
+#include "WalkStats.h"
+#include "engine/render/ModelTextureBudget.h"
 #include "engine/render/ProbeEnvironment.h"
 #include "engine/render/LightGridCache.h"
 #include "engine/platform/Platform.h"
@@ -91,6 +93,8 @@ struct Options {
     // 4N frames), then exits: a fixed-view still for before/after comparisons without walking there.
     std::string start; int tier=-1, captureFrames=120;
     bool still=false;   // --still / ?still: no walk.bodyCam motion (steady review, like --capture)
+    int textureMiB=-1;   // --texture-mib / ?texture-mib=: model texture budget (ModelTextureBudget.h; recipe textureBudgetMiB), 0 = off
+    bool stats=false;   // --stats / ?stats: walk performance overlay (WalkStats.h; recipe walk.stats)
     // --walk loading screen (BenchSplash.h): --splash full|loading|off (default: full for the walk, loading with
     // --capture or the autopilot, off elsewhere); --splash-frames DIR saves the frames of the screen and its fade.
     std::string splash, splashFrames;
@@ -108,7 +112,7 @@ struct Options {
     static Options parse(int argc,const char* const* argv) {
         Options o;
         for(int i=1;i<argc;++i) {
-            std::string k=argv[i];if(k=="--benchmark-tour"){o.benchmarkTour=true;continue;}if(k=="--walk"){o.walk=true;continue;}if(k=="--still"){o.still=true;continue;}if(k=="--macro-review"){o.macroReview=true;continue;}if(k=="--nereid-capture-only"){o.nereidCaptureOnly=true;continue;}if(k=="--nereid-no-range-culling"){o.nereidRangeCulling=false;continue;}if(k=="--nereid-no-range-batching"){o.nereidRangeBatching=false;continue;}if(k=="--nereid-no-native-capture-transfer"){o.nereidCaptureTransferDisabled=true;continue;}if(k=="--nereid-no-capture-demand-culling"){o.nereidCaptureDemandDisabled=true;continue;}
+            std::string k=argv[i];if(k=="--benchmark-tour"){o.benchmarkTour=true;continue;}if(k=="--walk"){o.walk=true;continue;}if(k=="--still"){o.still=true;continue;}if(k=="--stats"){o.stats=true;continue;}if(k=="--macro-review"){o.macroReview=true;continue;}if(k=="--nereid-capture-only"){o.nereidCaptureOnly=true;continue;}if(k=="--nereid-no-range-culling"){o.nereidRangeCulling=false;continue;}if(k=="--nereid-no-range-batching"){o.nereidRangeBatching=false;continue;}if(k=="--nereid-no-native-capture-transfer"){o.nereidCaptureTransferDisabled=true;continue;}if(k=="--nereid-no-capture-demand-culling"){o.nereidCaptureDemandDisabled=true;continue;}
             if(i+1>=argc)throw std::runtime_error("missing option value: "+k);
             std::string v=argv[++i];
             if(k=="--read-light-cache")o.readLightCache=v;else if(k=="--write-light-cache")o.writeLightCache=v;else if(k=="--scene")o.scene=v;else if(k=="--output")o.output=v;else if(k=="--profile")o.profile=v;
@@ -119,7 +123,7 @@ struct Options {
             else if(k=="--capture-each")o.captureEach=v;else if(k=="--video")o.videoDir=v;else if(k=="--video-fps")o.videoFps=std::stof(v);
             else if(k=="--splash"){if(v!="full"&&v!="loading"&&v!="off")throw std::runtime_error("--splash: full, loading or off");o.splash=v;}
             else if(k=="--splash-frames")o.splashFrames=v;
-            else if(k=="--start")o.start=v;else if(k=="--tier")o.tier=std::stoi(v);else if(k=="--capture-frames")o.captureFrames=std::stoi(v);
+            else if(k=="--start")o.start=v;else if(k=="--texture-mib")o.textureMiB=std::stoi(v);else if(k=="--tier")o.tier=std::stoi(v);else if(k=="--capture-frames")o.captureFrames=std::stoi(v);
             else if(k=="--gfx"){if(v!="gl"&&v!="vulkan")throw std::runtime_error("--gfx: gl or vulkan");o.gfx=v;}
             else if(k=="--samples")o.samples=std::stoi(v);else if(k=="--camera")o.camera=std::stoi(v);
             else if(k=="--nereid-governor-validation")o.nereidGovernorValidation=v;
@@ -149,6 +153,7 @@ struct Options {
         if(o.tier<-1||o.tier>2)throw std::runtime_error("--tier: 0 (Low), 1 (Medium) or 2 (High)");
         if(o.captureFrames<1||o.captureFrames>100000)throw std::runtime_error("--capture-frames: 1..100000");
         if(!o.start.empty()&&!o.walk)throw std::runtime_error("--start needs --walk");
+        if(o.textureMiB< -1||o.textureMiB>65536)throw std::runtime_error("--texture-mib: 0..65536 (0 = no budget)");
         if(!o.start.empty()&&!isWalkPoseName(o.start))(void)parseWalkStart(o.start);   // report a malformed value before loading (names resolve against walk.poses)
         if(!o.tourPath.empty()&&(!o.captureSequence.empty()||o.motionYaw!=0))throw std::runtime_error("tour cannot use frame-step validation motion or sequence capture");
         if(o.scene.empty()||o.warmup<1||o.samples<(std::getenv("AIVERSE_BENCH_QUICK")?1:30)||o.samples>100000||o.warmup>10000||o.camera < -1)throw std::runtime_error("require --scene; warmup 1..10000; samples 30..100000; camera >= 0 (or omit)");
@@ -512,6 +517,24 @@ struct Bench {
         walkBar.shown=config["walk"].getBool("controlBar",true);
         walkBar.hideWhenLocked=config["walk"].getBool("hideBarWhenLocked",false);
         walkBar.crosshair=config["walk"].getBool("crosshair",true);
+        if(options.stats||config["walk"].getBool("stats",false)) {   // performance overlay: CPU sections, pacing, GPU passes
+            gpuPasses.requested=true;   // per-pass GPU timeline where the device has one (Metal)
+            stalls.onFrame=[this](double interval,const std::vector<std::pair<std::string,double>>& cpu){walkStats.frame(interval,cpu);};
+            gpuPasses.onFrame=[this](const std::map<std::string,float>& labels){walkStats.gpuFrame(labels);};
+            walkBar.overlay=[this,gpuName=d.info().name.substr(0,56)]{
+                const ImGuiViewport* vp=ImGui::GetMainViewport();
+                ImGui::SetNextWindowPos(ImVec2(vp->Pos.x+10,vp->Pos.y+10+platform::safeAreaInsets().top),ImGuiCond_Always);
+                ImGui::SetNextWindowBgAlpha(.55f);
+                if(ImGui::Begin("##walkstats",nullptr,ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoMove|
+                                ImGuiWindowFlags_NoSavedSettings|ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoNav|ImGuiWindowFlags_NoInputs)) {
+                    ImGui::Text("%s · profile %s",gpuName.c_str(),options.profile.c_str());
+                    for(const auto& line:walkStats.lines(gpuPasses.enabled))ImGui::TextUnformatted(line.c_str());
+                    if(!textureSummary.empty())ImGui::TextUnformatted(textureSummary.c_str());
+                }
+                ImGui::End();
+            };
+            std::fprintf(stderr,"[walk] stats overlay on\n");
+        }
         if(const auto f=config["walk"].getStr("font");!f.empty())font=f;
         if(!walkBar.init(d,font))std::fprintf(stderr,"walk: control bar unavailable (%s); keys 1-4 still work\n",d.lastError().c_str());
         if(timeOfDay.takeChange())applyTimeOfDay(timeOfDay.now);
@@ -576,6 +599,9 @@ struct Bench {
     int drawableCaptureWidth=0,drawableCaptureHeight=0; // mobile drawable may exceed internal HDR size
     int videoFrames=0; // --video: frames written
     std::vector<float> walkFrameMs; // --walk: wall-clock time between frames
+    bool textureBudgetDone=false;
+    std::string textureSummary;     // one line for the stats overlay   // initUpload: budget applied to the main model once
+    WalkStats walkStats;            // --stats / walk.stats overlay
     Json lightCacheInputs;          // autoLightCache: geometry inputs of the bake being written (<cache>.inputs.json)
     GpuPassStats gpuPasses;         // AIVERSE_GPU_PASSES=1: per-encoder GPU timeline (GpuPassStats.h)
     FrameStalls stalls;             // --walk (or AIVERSE_FRAME_STALLS=1): frames > 25 ms with their owner-thread breakdown
@@ -1241,9 +1267,35 @@ struct Bench {
             walk.onKeyDown=[this](platform::Key k){if(k==platform::Key::L)lodExhibit.toggle();};
         }
     }
+    // Texture budget (issue #484): before the main model's first upload, lower its largest RGBA8 images until the
+    // estimate fits (--texture-mib, ?texture-mib=, recipe textureBudgetMiB). Always reports what is resident.
+    void applyTextureBudget() {
+        const int mib=options.textureMiB>=0?options.textureMiB:int(config["textureBudgetMiB"].toDouble(0));
+        const auto r=render::applyModelTextureBudget({model.get()},uint64_t(std::max(0,mib))<<20);
+        auto MiB=[](uint64_t b){return Json::number(double(b)/1048576.0,1);};
+        Json o=Json::object();o.set("budgetMiB",Json::number(int64_t(mib)));
+        o.set("estimatedMiBBefore",MiB(r.estimatedBytesBefore));o.set("estimatedMiBAfter",MiB(r.estimatedBytesAfter));
+        o.set("maxDimension",Json::number(int64_t(r.maxDimension)));o.set("images",Json::number(int64_t(r.images)));
+        o.set("reduced",Json::number(int64_t(r.reduced)));o.set("compressedKept",Json::number(int64_t(r.compressedKept)));
+        o.set("notReducible",Json::number(int64_t(r.notReducible)));o.set("reason",Json::string(r.reason));
+        o.set("scope",Json::string("main model; additions and streamed models are not budgeted"));
+        Json largest=Json::array();
+        for(const auto& e:r.largest){Json x=Json::object();x.set("name",Json::string(e.name));
+            x.set("size",Json::string(std::to_string(e.width)+"x"+std::to_string(e.height)));
+            if(e.width!=e.sourceWidth||e.height!=e.sourceHeight)x.set("source",Json::string(std::to_string(e.sourceWidth)+"x"+std::to_string(e.sourceHeight)));
+            x.set("MiB",MiB(e.bytes));x.set("compressed",Json::fromBool(e.compressed));x.set("mipmaps",Json::string("built with the texture at upload"));largest.push(x);}
+        o.set("largest",largest);report.set("textureBudget",o);
+        char line[160];std::snprintf(line,sizeof line,"textures (main model): %.1f MiB, %zu images%s",double(r.estimatedBytesAfter)/1048576.0,r.images,
+            mib>0?(", budget "+std::to_string(mib)+" MiB, "+std::to_string(r.reduced)+" reduced"+(r.maxDimension?" to <= "+std::to_string(r.maxDimension)+" px":"")).c_str():", no budget");
+        textureSummary=line;
+        if(mib>0)std::fprintf(stderr,"[textures] budget %d MiB: %.1f -> %.1f MiB, %zu of %zu images reduced%s%s\n",mib,
+            double(r.estimatedBytesBefore)/1048576.0,double(r.estimatedBytesAfter)/1048576.0,r.reduced,r.images,
+            r.maxDimension?(" to <= "+std::to_string(r.maxDimension)+" px").c_str():"",r.reason.empty()?"":(" ("+r.reason+")").c_str());
+    }
     // Step 6: the main model's textures a slice per call (walk), then its buffers and the renderer settings.
     bool initUpload(gfx::Device& d) {
         auto& st=*initState;
+        if(!textureBudgetDone){textureBudgetDone=true;applyTextureBudget();}
         if(!st.uploaded) {
             if(splashWarmUp&&!st.slices.step(d,*model,uint64_t(96)<<20))return false;   // ~96 MB of textures per frame
             if(!uploadModel(d,*model))throw std::runtime_error("model upload failed: "+d.lastError());

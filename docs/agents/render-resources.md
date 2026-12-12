@@ -1403,3 +1403,13 @@ Handoff: `docs/handoffs/museum-strata-stream-stalls-2026-11-30.md`.
 Blocks are bit-identical to the CPU. `nextMip` is `GPU-TWIN: exempt — baked texture output, not sim state;
 tolerance-verified`: it filters in float with `pow`, which GPUs do not round like the CPU; the fixture requires each
 channel within 2 units and PSNR >= 50 dB of the CPU mip. Tests: `compute_gpu_*` (docs/compute-gpu.md).
+
+### Model texture budget before upload (2026-12-12, issue #484, target 4.1.0)
+
+`engine/render/ModelTextureBudget.h` `applyModelTextureBudget(models, budgetBytes)` estimates GPU bytes of
+loaded Models (RGBA8 + mips, compressed blocks as stored) and, over budget, halves the largest reducible RGBA8
+images (2x2 box, same as the VT coarse fallback) in the CPU Model before `uploadModel`. It never touches images
+that already have a GPU texture, borrowed textures, `ModelTextureCache` leases, VT fallbacks, HDR or compressed
+images (reported as kept / not reducible). Renderbench applies it to the main model (`textureBudgetMiB`,
+`--texture-mib`, `?texture-mib=`; report `textureBudget`). `GPU-TWIN: exempt — load-time asset preparation`.
+CTest `model_texture_budget`. Additions and streamed models are not budgeted yet.

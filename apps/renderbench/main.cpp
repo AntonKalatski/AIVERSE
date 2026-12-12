@@ -17,24 +17,24 @@ void museumMemorySample();
 #include <vector>
 namespace {
 // Web entry arguments: the fixed walk defaults, then the page URL (platform/web/shell.html turns
-// ?k=v into --k v). Accepted: profile, start, tier, still, capture, capture-frames, freeze-time. Without
+// ?k=v into --k v). Accepted: profile, start, tier, still, stats, texture-mib, capture, capture-frames, freeze-time. Without
 // ?profile= the recipe's "webProfile" (baseline|hdr|full|low) is used, else hdr. Other keys warn.
 std::vector<std::string> webArgs(int argc,char** argv){
     std::string profile="hdr";
     {   std::ifstream f("/content/scene.json");std::stringstream text;text<<f.rdbuf();
         try{const auto scene=aiverse::Json::parse(text.str());profile=scene.getStr("webProfile",profile);}catch(...){} }
     std::vector<std::string> url;
-    static const std::set<std::string> valued={"--profile","--start","--tier","--capture-frames","--freeze-time"};
+    static const std::set<std::string> valued={"--profile","--start","--tier","--capture-frames","--freeze-time","--texture-mib"};
     for(int i=1;i<argc;++i){
         const std::string k=argv[i];
         const bool hasValue=i+1<argc&&std::string(argv[i+1]).rfind("--",0)!=0;
         if(k=="--capture"){url.push_back(k);url.push_back(hasValue?argv[++i]:"/tmp/capture.ppm");continue;}
-        if(k=="--still"){url.push_back(k);if(hasValue)++i;continue;}   // ?still or ?still=1
+        if(k=="--still"||k=="--stats"){url.push_back(k);if(hasValue)++i;continue;}   // ?still / ?stats (=1 optional)
         if(valued.count(k)&&hasValue){
             if(k=="--profile")profile=argv[++i];else{url.push_back(k);url.push_back(argv[++i]);}
             continue;
         }
-        std::fprintf(stderr,"[renderbench] URL parameter %s ignored (accepted: profile, start, tier, still, capture, capture-frames, freeze-time)\n",k.c_str());
+        std::fprintf(stderr,"[renderbench] URL parameter %s ignored (accepted: profile, start, tier, still, stats, capture, capture-frames, freeze-time, texture-mib)\n",k.c_str());
         if(hasValue)++i;
     }
     std::vector<std::string> a={"Museum","--scene","/content/scene.json","--walk","--profile",profile,"--output","/tmp/museum.json"};

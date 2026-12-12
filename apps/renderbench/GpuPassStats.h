@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -24,10 +25,11 @@ struct GpuPassStats {
     std::vector<float> frameMs;
     std::map<std::string, std::vector<float>> perLabel;   // per frame where the label ran: summed ms
     std::map<std::string, uint64_t> encoders;
+    std::function<void(const std::map<std::string, float>&)> onFrame;   // walk stats overlay
 
     void configure() {
         const char* env = std::getenv("AIVERSE_GPU_PASSES");
-        requested = env && *env == '1';
+        requested = requested || (env && *env == '1');   // the walk stats overlay may have asked already
     }
     void poll(gfx::Device& d, FrameStalls& stalls, bool count) {
         if(!requested) return;
@@ -50,6 +52,7 @@ struct GpuPassStats {
                     if(e.delta>0)active.push_back(e.i);else active.erase(std::find(active.begin(),active.end(),e.i));
                 }
             }
+            if(onFrame) onFrame(sum);
             for(const auto& p : f.passes) ++encoders[p.label];
             dropped += f.dropped;
             if(count) {

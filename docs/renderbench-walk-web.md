@@ -35,6 +35,24 @@ The content folder is preloaded into `index.data` at link time. Every file in it
 `engine/assets`) is a link dependency, so editing `scene.json` or a texture and running `ninja` again
 relinks; no need to delete `index.html`. Only the link step runs, not the C++ compile.
 
+### Startup smoke test
+
+After a toolchain change (or any build you are about to publish), check that the Wasm runtime, heap views,
+cross-origin isolation, WebGL2 and shader linking work in a real browser, on a cold and a repeat visit:
+
+```sh
+python3 tools/web/serve.py "$BUILD_ROOT/web-walk" --port 8000 &
+node tools/web/smoke.mjs --url http://127.0.0.1:8000/ --json smoke.json
+```
+
+It prints the time to the first interactive frame for both visits and exits 1 on a page error, a WebGL error or
+no interactive frame within `--timeout`. Known failures come with the fix, for example a custom host reading
+`Module.HEAPF32` after an Emscripten update (export the heap views it reads with
+`-sEXPORTED_RUNTIME_METHODS=HEAPF32,HEAPU8`), the Emscripten 3.1.x `timeout_high` failure, missing COOP/COEP,
+or a wrong `.wasm` MIME type. For a custom host without the renderbench `[init] warm-up` line, ready means
+`Module.calledRun` and a WebGL2 canvas; pass `--ready '<regex>'` for your own console line.
+`tools/agents/consumer_check.py --target web` checks the installed `emcc` against the tested version first.
+
 ## URL parameters (web)
 
 `platform/web/shell.html` turns `?key=value` into `--key value`. The walk entry accepts:
@@ -42,15 +60,17 @@ relinks; no need to delete `index.html`. Only the link step runs, not the C++ co
 | Parameter | Effect |
 |---|---|
 | `profile=baseline\|hdr\|full\|low` | Render profile. Without it the recipe's `webProfile` is used, else `hdr`. |
-| `start=x,y,z[,yaw[,pitch]]` | Spawn position in metres (feet on the ground), yaw and pitch in degrees. Replaces `walk.start`, `walk.yawDegrees`, `walk.pitchDegrees`. |
+| `start=x,y,z[,yaw[,pitch]]` or `start=<pose>` | Spawn position in metres (feet on the ground), yaw and pitch in degrees, or a named pose from `walk.poses`. Replaces `walk.start`, `walk.yawDegrees`, `walk.pitchDegrees`. |
 | `tier=0\|1\|2` | First graphics tier (Low, Medium, High), also on touch devices. |
 | `still` | No `walk.bodyCam` motion (steady review). Stills (`capture`) are always steady. |
+| `stats` | Performance overlay (also recipe `walk.stats`): frame pacing p50 / p95, CPU sections of the frame, GPU time per pass where the device has a per-pass GPU timeline (not WebGL2: the overlay says so), texture memory. |
+| `texture-mib=N` | Texture budget of the main model in MiB (also recipe `textureBudgetMiB`): larger RGBA8 images are halved before upload until the estimate fits. See "Texture memory". |
 | `capture[=path]` | Take one still and stop (see below). |
 | `capture-frames=N` | Walking frames before the still (default 120). |
 | `freeze-time=seconds` | Hold the scene clock (animated lights, water) for comparable stills. |
 
 Any other parameter prints `URL parameter --x ignored` in the console. Native runs take the same
-names as command-line options (`--start`, `--tier`, `--capture`, `--capture-frames`).
+names as command-line options (`--start`, `--tier`, `--stats`, `--texture-mib`, `--capture`, `--capture-frames`).
 
 ## Recipe keys
 
@@ -99,6 +119,19 @@ const ppm = await page.evaluate(() => Array.from(window.aiverseCapture));
 
 Software GL (headless Chrome with SwiftShader) runs at a few frames per second: keep `capture-frames`
 low there and compare stills from the same GPU only.
+
+## Texture memory
+
+Large textures can exhaust GPU memory on phones and small laptops. `textureBudgetMiB` (recipe) or
+`?texture-mib=N` sets a budget for the main model's textures, estimated as RGBA8 with a full mip chain.
+Over budget, the largest RGBA8 images are halved (2x2 box filter) before the first upload until the estimate
+fits, so no texture is ever bound before its mips exist and nothing is swapped mid-walk. KTX2 / DDS
+block-compressed images and HDR images are kept and counted. The console prints
+`[textures] budget N MiB: A -> B MiB, k of n images reduced to <= D px`, the report has `textureBudget`
+(before / after, max dimension, the largest images with source and resident size) and `?stats` shows the
+resident total. Additions (`models`) and streamed models are not budgeted yet. Compare stills with and without
+a budget from the same pose to see the detail you give up:
+`docs/evidence/web-walk-iteration/stats-texture-budget.png` (21.3 MiB checker texture, budget 1 MiB: 256 px).
 
 ## Regression captures
 

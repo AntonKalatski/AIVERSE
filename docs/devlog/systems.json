@@ -6212,6 +6212,16 @@
           "titleEn": "Web walk regression captures and stale geometry",
           "text": "Именованные позы walk.poses и ?start=имя; tools/web/walk_regress.mjs снимает позы в браузере до и после правки и сравнивает картинку (PSNR, доля изменённых пикселей) и темп кадров p50/p95. Отчёт прогона доступен странице как window.aiverseReport. Кэш запечённого света учитывает всё содержимое файлов геометрии: перестановка вершин без изменения размера запекает свет заново, а консоль и отчёт называют изменённые файлы. Таблица неполадок освещения для веба.",
           "textEn": "Named poses walk.poses and ?start=name; tools/web/walk_regress.mjs captures the poses in the browser before and after an edit and compares images (PSNR, changed pixels) and frame pacing p50/p95. The run report reaches the page as window.aiverseReport. The baked light cache covers the whole content of geometry files: a same-size vertex reorder bakes again, and the console and report name the changed files. Web lighting troubleshooting table."
+        },
+        {
+          "id": "web-walk-stats-textures",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Оверлей производительности, бюджет текстур и проверка запуска в браузере",
+          "titleEn": "Performance overlay, texture budget and browser startup check",
+          "text": "?stats в веб-прогулке показывает темп кадров p50/p95, CPU-секции кадра и время GPU по проходам там, где устройство его даёт (на WebGL2 оверлей честно пишет, что нет). Бюджет памяти текстур (?texture-mib=, textureBudgetMiB) уменьшает крупные текстуры до первой загрузки и пишет в отчёт исходный и итоговый размер. tools/web/smoke.mjs проверяет холодный и повторный запуск в браузере и для известных сбоев (кучи Emscripten, изоляция, MIME wasm, шейдеры) сразу предлагает исправление.",
+          "textEn": "?stats in the web walk shows frame pacing p50/p95, the CPU sections of the frame and GPU time per pass where the device has it (on WebGL2 the overlay says it is unavailable). A texture memory budget (?texture-mib=, textureBudgetMiB) reduces large textures before the first upload and reports source and resident sizes. tools/web/smoke.mjs checks a cold and a repeat browser start and gives the fix for known failures (Emscripten heap views, isolation, wasm MIME type, shaders)."
         }
       ]
     },
