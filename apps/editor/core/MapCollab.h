@@ -25,8 +25,8 @@ public:
     static bool decode(const Json& doc, MapData& out, std::string* err = nullptr);
 
 private:
-    struct Layer { int w = 0, h = 0; size_t elem = 0; std::vector<uint8_t> raw; Json tiles = Json::object(); };
-    Json encodeLayer(const std::string& name, int w, int h, size_t elem, const std::vector<uint8_t>& raw, uint8_t fill);
+    struct Layer { int w = 0, h = 0; size_t elem = 0; std::vector<uint8_t> data; Json tiles = Json::object(); };
+    Json encodeLayer(const std::string& name, int w, int h, size_t elem, const std::vector<uint8_t>& data, uint8_t fill);
     std::map<std::string, Layer> cache_;
 };
 

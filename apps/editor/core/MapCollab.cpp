@@ -19,7 +19,7 @@ std::vector<uint8_t> bytesOf(const std::vector<int16_t>& v) {
     return out;
 }
 
-struct LayerView { int w = 0, h = 0; size_t elem = 0; uint8_t fill = 0; std::vector<uint8_t> raw; };
+struct LayerView { int w = 0, h = 0; size_t elem = 0; uint8_t fill = 0; std::vector<uint8_t> data; };
 
 // Reads a tiled layer; false on any inconsistency (sizes, tile keys, tile lengths).
 bool readLayer(const Json& j, LayerView& out, std::string* err) {
@@ -28,7 +28,7 @@ bool readLayer(const Json& j, LayerView& out, std::string* err) {
     if (w < 1 || h < 1 || w > 16385 || h > 16385 || (e != 1 && e != 2 && e != 4) || fill < 0 || fill > 255)
         return fail("bad grid layer header");
     out.w = int(w); out.h = int(h); out.elem = size_t(e); out.fill = uint8_t(fill);
-    out.raw.assign(size_t(w) * size_t(h) * out.elem, out.fill);
+    out.data.assign(size_t(w) * size_t(h) * out.elem, out.fill);
     const int T = MapCollabCodec::kTile;
     std::vector<uint8_t> bytes;
     for (const auto& [k, v] : j["t"].members()) {
@@ -40,18 +40,18 @@ bool readLayer(const Json& j, LayerView& out, std::string* err) {
         const int x0 = tx * T, y0 = ty * T, tw = std::min(T, out.w - x0), th = std::min(T, out.h - y0);
         if (!base64Decode(v.str(), bytes) || bytes.size() != size_t(tw) * size_t(th) * out.elem) return fail("bad grid tile bytes");
         for (int y = 0; y < th; ++y)
-            std::memcpy(out.raw.data() + (size_t(y0 + y) * size_t(out.w) + size_t(x0)) * out.elem,
+            std::memcpy(out.data.data() + (size_t(y0 + y) * size_t(out.w) + size_t(x0)) * out.elem,
                         bytes.data() + size_t(y) * size_t(tw) * out.elem, size_t(tw) * out.elem);
     }
     return true;
 }
 
 template <class T> void fillFrom(const LayerView& l, std::vector<T>& out) {
-    out.resize(l.raw.size() / sizeof(T));
+    out.resize(l.data.size() / sizeof(T));
     if constexpr (sizeof(T) == 2) {
-        for (size_t i = 0; i < out.size(); ++i) out[i] = T(int16_t(uint16_t(l.raw[2 * i]) | uint16_t(l.raw[2 * i + 1]) << 8));
+        for (size_t i = 0; i < out.size(); ++i) out[i] = T(int16_t(uint16_t(l.data[2 * i]) | uint16_t(l.data[2 * i + 1]) << 8));
     } else {
-        std::memcpy(out.data(), l.raw.data(), l.raw.size());
+        std::memcpy(out.data(), l.data.data(), l.data.size());
     }
 }
 } // namespace
@@ -95,9 +95,9 @@ bool base64Decode(const std::string& s, std::vector<uint8_t>& out) {
     return true;
 }
 
-Json MapCollabCodec::encodeLayer(const std::string& name, int w, int h, size_t elem, const std::vector<uint8_t>& raw, uint8_t fill) {
+Json MapCollabCodec::encodeLayer(const std::string& name, int w, int h, size_t elem, const std::vector<uint8_t>& data, uint8_t fill) {
     Layer& c = cache_[name];
-    const bool reuse = c.w == w && c.h == h && c.elem == elem && c.raw.size() == raw.size();
+    const bool reuse = c.w == w && c.h == h && c.elem == elem && c.data.size() == data.size();
     if (!reuse) c.tiles = Json::object();
     const int T = kTile;
     Json tiles = Json::object();
@@ -108,8 +108,8 @@ Json MapCollabCodec::encodeLayer(const std::string& name, int w, int h, size_t e
             bool same = reuse, plain = true;
             for (int y = 0; y < th; ++y) {
                 const size_t at = (size_t(y0 + y) * size_t(w) + size_t(x0)) * elem, n = size_t(tw) * elem;
-                if (same && std::memcmp(raw.data() + at, c.raw.data() + at, n) != 0) same = false;
-                if (plain) for (size_t k = 0; k < n; ++k) if (raw[at + k] != fill) { plain = false; break; }
+                if (same && std::memcmp(data.data() + at, c.data.data() + at, n) != 0) same = false;
+                if (plain) for (size_t k = 0; k < n; ++k) if (data[at + k] != fill) { plain = false; break; }
                 if (!same && !plain) break;
             }
             if (plain) continue;
@@ -118,12 +118,12 @@ Json MapCollabCodec::encodeLayer(const std::string& name, int w, int h, size_t e
             bytes.reserve(size_t(tw) * size_t(th) * elem);
             for (int y = 0; y < th; ++y) {
                 const size_t at = (size_t(y0 + y) * size_t(w) + size_t(x0)) * elem;
-                bytes.insert(bytes.end(), raw.begin() + long(at), raw.begin() + long(at + size_t(tw) * elem));
+                bytes.insert(bytes.end(), data.begin() + long(at), data.begin() + long(at + size_t(tw) * elem));
             }
             tiles.set(key, Json::string(base64Encode(bytes.data(), bytes.size())));
         }
     }
-    c.w = w; c.h = h; c.elem = elem; c.raw = raw; c.tiles = tiles;
+    c.w = w; c.h = h; c.elem = elem; c.data = data; c.tiles = tiles;
     Json j = Json::object();
     j.set("w", Json::number(int64_t(w)));
     j.set("h", Json::number(int64_t(h)));
@@ -202,7 +202,7 @@ bool MapCollabCodec::decode(const Json& doc, MapData& out, std::string* err) {
         if (k > 0 && k <= 16) {
             const int M1 = d.w * int(k) + 1, N1 = d.h * int(k) + 1;
             if (layer("detail", M1, N1, 2)) { d.detailScale = int(k); fillFrom(l, d.detail); }
-            if (d.detailScale && layer("detailSplat", M1, N1, 4)) d.detailSplat = l.raw;
+            if (d.detailScale && layer("detailSplat", M1, N1, 4)) d.detailSplat = l.data;
         }
         d.detailFile = g.getStr("detailFile");
     } catch (const std::exception& e) {
