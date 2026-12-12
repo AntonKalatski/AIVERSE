@@ -5,6 +5,7 @@
 #include <cmath>
 #include "../../game/GameData.h"
 #include "../../platform/Platform.h"
+#include "../../platform/KeyNames.h"
 #if defined(__GNUC__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wmisleading-indentation"   // the library header's one-line else (not ours to restyle)
@@ -19,18 +20,8 @@ namespace aiverse::game {
 namespace {
 constexpr float kPi = 3.14159265358979f;
 
-int parseKey(const std::string& s) {
-    using platform::Key;
-    if (s.size() == 1 && s[0] >= 'A' && s[0] <= 'Z') return int(Key::A) + (s[0] - 'A');
-    if (s.size() == 1 && s[0] >= 'a' && s[0] <= 'z') return int(Key::A) + (s[0] - 'a');
-    if (s.size() == 1 && s[0] >= '0' && s[0] <= '9') return int(Key::Num0) + (s[0] - '0');
-    if (s == "Space") return int(Key::Space);
-    if (s == "Shift") return int(Key::LeftShift);
-    if (s == "Ctrl") return int(Key::LeftCtrl);
-    if (s == "Tab") return int(Key::Tab);
-    if (s == "Enter") return int(Key::Enter);
-    return 0;
-}
+// Shared key names (engine/platform/KeyNames.h, the same table as InputFlow action assets); 0 = no key.
+int parseKey(const std::string& s) { return int(platform::keyFromName(s)); }
 void readPair(const Json& j, float* out) {
     if (j.isArray() && j.items().size() >= 2) { out[0] = float(j[0].toDouble(out[0])); out[1] = float(j[1].toDouble(out[1])); }
 }

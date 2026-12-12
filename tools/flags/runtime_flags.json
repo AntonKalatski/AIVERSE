@@ -781,6 +781,10 @@
    "area": "apps/renderbench",
    "summary": ""
   },
+  "AIVERSE_MODS_DIR": {
+   "area": "apps/client",
+   "summary": "mod authors' folder"
+  },
   "AIVERSE_MORPH_TEXTURE_MIB": {
    "area": "engine/render",
    "summary": ""
@@ -1205,6 +1209,22 @@
    "area": "apps/studio-native",
    "summary": ""
   },
+  "AIVERSE_TELEMETRY_ENDPOINT": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_TELEMETRY_INTERVAL": {
+   "area": "engine/services",
+   "summary": ""
+  },
+  "AIVERSE_TELEMETRY_READ_TOKEN": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
+  "AIVERSE_TELEMETRY_SERVER": {
+   "area": "apps/studio-native",
+   "summary": ""
+  },
   "AIVERSE_TEMPLATES_DIR": {
    "area": "engine/platform",
    "summary": ""
@@ -1248,6 +1268,10 @@
   "AIVERSE_UI_SAVE_DIR": {
    "area": "apps/client",
    "summary": "previews / tests: never the real save"
+  },
+  "AIVERSE_UI_TEXT_REPORT": {
+   "area": "engine/ui",
+   "summary": ""
   },
   "AIVERSE_UNIT_SHADOWS": {
    "area": "engine/render",

@@ -6547,6 +6547,16 @@
           "titleEn": "Telemetry from players' devices",
           "text": "С согласия игрока игра собирает темп кадров p50/p95, память, падения со стеками, нагрев и троттлинг на реальных телефонах и компьютерах. Без личных данных и путей файловой системы. Эталонный сервер сбора, панель «Телеметрия устройств» в Studio и MCP-операция, чтобы агент видел самые частые падения и устройства, где игра тормозит.",
           "textEn": "With the player's consent the game collects frame pacing p50/p95, memory, crashes with stacks, heat and throttling on real phones and computers. No personal data and no file system paths. A reference collection server, a Device Telemetry window in Studio and an MCP operation so an agent sees the most frequent crashes and the devices where the game is slow."
+        },
+        {
+          "id": "engine-refactor-4-1",
+          "status": "done",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Рефакторинг движка: одна копия общих алгоритмов и проверки слоёв",
+          "titleEn": "Engine refactor: one copy of shared algorithms and layer checks",
+          "text": "Воксельная песочница вынесена из движка в games/; одна копия хэшей, CRC-32/PNG/base64/SHA-256, сплайнов Catmull-Rom и пула потоков; ярусы папок движка и каталог флагов AIVERSE_* проверяются в CI; одна таблица имён клавиш для InputFlow.",
+          "textEn": "The voxel sandbox moved out of the engine into games/; one copy of the hashes, CRC-32/PNG/base64/SHA-256, Catmull-Rom splines and the worker pool; engine folder tiers and the AIVERSE_* flag catalog are checked in CI; one key-name table for InputFlow."
         }
       ]
     },

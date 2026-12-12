@@ -991,6 +991,19 @@
       },
       "api_paths": []
     },
+    "engine-refactor-4-1": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "engine-refactor-4-1"
+      },
+      "api_paths": [
+        "engine/core/HashPrimitives.h",
+        "engine/core/WorkerPool.h",
+        "engine/data/Checksums.h",
+        "engine/platform/KeyNames.h"
+      ]
+    },
     "motionweave-walk-cycle-loop": {
       "requires": [],
       "roadmap": {
