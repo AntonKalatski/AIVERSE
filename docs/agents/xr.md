@@ -26,10 +26,14 @@ or `engine/render/OpenXrStereo.*`. InputFlow rules (`docs/agents/inputflow.md`) 
 | `engine/platform/XrSimulator.h` | ≤ 52 synthetic joints per frame for tests |
 | `engine/xr/OpenXrBindings.h` | static data read once per session |
 | `engine/xr/OpenXrInput.*` | runtime queries only, no bulk computation |
+| `engine/xr/XrRig.h` | one rig per local player, a few commands per tick |
 
 Planned and to be recorded here when they land: throw velocity (ring buffer of 8–16 poses), teleport arc (≤ 2 arcs
 × 32 segments, Box3D queries), AR plane triangulation (convex ≤ 64 vertices, a few times per second). AR depth
 occlusion and the camera background are render passes and are compared to reference frames by PSNR.
+
+Every exempt file has a row in `engine/compute/ComputeTwinCatalog.h` (area `xr`). Before each landing run
+`python3 tools/compute/check_twin_catalog.py` and `python3 tools/numeric/check_numeric_mode.py`.
 
 ## Verification without hardware
 
@@ -61,3 +65,18 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   focused sync path, hand tracking on a real runtime.
 - Next: X2b Android OpenXR GLES host (Quest, Pico, Android XR) and haptics through `engine/platform/Haptics.h`;
   X3 XR rig in ECS.
+
+### X3 — XR rig in ECS (2026-12-12)
+- `engine/xr/XrRig.h`: simulation component `XrRig` (move speed = server speed limit, snap/smooth turn, turn mode,
+  local user) on an entity with `Transform`; `XrRigCommand` (floor displacement, turn) applied by
+  `applyXrRigCommands(world, commands, tickSeconds)`: dead/foreign entities ignored, displacement clamped to
+  moveSpeed × tick + 5 %, turn clamped, yaw wrapped in turns. `xrReal()` quantises floats at the command boundary
+  (same bits for the same input in both numeric modes). Presentation `XrRigDriver`: head-relative move from the
+  `Move` action, snap turn with hysteresis or smooth turn from `Turn`, rig-space head/grip/aim poses (hands fall
+  back to the palm joint), `recenter()`, `worldPose()`, comfort `vignette()` 0..1 (rises at once, fades out).
+- `engine/xr/XrRigPersistence.h`: `io(Archive&, XrRig&)`, `registerXrRigPersistence(sim)` (schema
+  `aiverse.xr.rig` v1).
+- Checks: `xr_rig` (root CMake) PASS; also built in the float numeric mode (`-DAIVERSE_NUMERIC_FLOAT=1`) and with
+  Clang: PASS. NOT RUN: a game using the rig, collision with the world while moving (Character integration comes
+  with X5 teleport validation), vignette in PRISMA, Studio/MCP (X10).
+- Next: X4 grab and throw.

@@ -1,0 +1,11 @@
+{
+  "sha": "e5194a5306aeb56b493be21c42fd141be74168bc",
+  "argv": [
+    "bash",
+    "-c",
+    "c++ -std=c++20 -Wall -Wextra -Werror -pedantic -I . -I libraries/include tests/xr/xr_rig_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/xr_rig_tests && /tmp/xr_rig_tests && c++ -std=c++20 -Wall -Wextra -Werror -pedantic -DAIVERSE_NUMERIC_FLOAT=1 -I . -I libraries/include tests/xr/xr_rig_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/xr_rig_tests_float && /tmp/xr_rig_tests_float"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-rig-x3-linux.log.txt",
+  "sha256": "1fe07c08183123467d2e49800d733467b4f585c5bee0b1e4ec5fca509a3a4771"
+}

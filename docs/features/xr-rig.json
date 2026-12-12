@@ -1,0 +1,146 @@
+{
+  "schema": 1,
+  "id": "xr-rig",
+  "owner": "xr",
+  "changed_paths": [
+    "CMakeLists.txt",
+    "docs/agents/xr.md",
+    "docs/enhanced-input.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/xr/XrRig.h",
+    "engine/xr/XrRigPersistence.h",
+    "tests/xr/xr_rig_tests.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": true,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage X3: XrRig component, validated commands, presentation driver, persistence. No game consumer yet.",
+      "evidence": [
+        "engine/xr/XrRig.h"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Rig position/yaw is ECS state changed only by validated commands in the tick; poses stay presentation; input via InputFlow actions; quantised at the boundary; no fixed point hard-wired (Real).",
+      "evidence": [
+        "engine/xr/XrRig.h",
+        "docs/agents/xr.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "XrRig, XrRigCommand, applyXrRigCommands, XrRigDriver, registerXrRigPersistence public.",
+      "evidence": [
+        "engine/xr/XrRig.h"
+      ]
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "XR skill aiverse-xr comes with stage X10.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "XR MCP tools in X10.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Studio rig inspector in X10.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "XrRig inspector fields in X10.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "XrRig io round-trip in tests/xr/xr_rig_tests.cpp; schema aiverse.xr.rig v1.",
+      "evidence": [
+        "engine/xr/XrRigPersistence.h",
+        "tests/xr/xr_rig_tests.cpp"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph involved.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "O(commands) per tick; no benchmark.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Linux GCC/Clang, both numeric modes; others not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "Engine core ECS, Fixed, InputFlow headers only.",
+      "evidence": [
+        "engine/xr/XrRig.h"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "applyXrRigCommands runs in a headless World (test has no window or device).",
+      "evidence": [
+        "tests/xr/xr_rig_tests.cpp"
+      ]
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Docs snippet; sample scene in X11.",
+      "evidence": [
+        "docs/enhanced-input.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "xr_rig at e5194a53 on Linux GCC -Werror -pedantic in the deterministic and float numeric modes (tools/agents/evidence.py); Clang run manually; macOS not run.",
+      "evidence": [
+        "docs/evidence/xr-rig-x3-linux.json",
+        "tests/xr/xr_rig_tests.cpp"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "X3 entry in docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/enhanced-input.md XR section, docs/agents/xr.md.",
+      "evidence": [
+        "docs/agents/xr.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "Not visible yet; captures with X4-X11.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-input"
+    ],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/xr-rig-x3-linux.json"
+  ]
+}

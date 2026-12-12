@@ -3442,6 +3442,11 @@ if(AIVERSE_BUILD_TESTS AND NOT AIVERSE_PLATFORM STREQUAL "web")
         add_test(NAME xr_openxr_input COMMAND aiverse_openxr_input_tests)
         set_tests_properties(xr_openxr_input PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 60)
     endif()
+    # XR stage X3: rig commands in the ECS tick (both numeric modes follow the build) and the presentation driver.
+    add_executable(aiverse_xr_rig_tests tests/xr/xr_rig_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp)
+    target_include_directories(aiverse_xr_rig_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)
+    target_compile_features(aiverse_xr_rig_tests PRIVATE cxx_std_20)
+    add_test(NAME xr_rig COMMAND aiverse_xr_rig_tests)
 endif()
 
 # The game client's core (GameClient: menus, script UI, view scripts, input, audio): AiverseGame's

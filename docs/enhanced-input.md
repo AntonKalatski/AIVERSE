@@ -561,8 +561,11 @@ xr.focusLost();                     // headset off / XR focus lost: Canceled for
   `XR_EXT_hand_tracking` joints and vibrates controllers (`vibrate(hand, amplitude, seconds, hz)`). With LENS
   OpenXR output, call `OpenXrStereo::attachInput(&xr)`; every `frame()` then submits controllers, hands and the head
   pose, and focus loss cancels held actions.
+- Rig (stage X3, `engine/xr/XrRig.h`): ECS `XrRig` + `Transform` moves only through validated `XrRigCommand`s;
+  `XrRigDriver` turns `Move`/`Turn` into commands, keeps head and hand poses in rig space, recenters and reports
+  a comfort vignette.
 - Not yet (next stages, see the 4.2.0 roadmap item `xr-ar` and `docs/agents/xr.md`): Android OpenXR host, WebXR
-  input sources, the ECS rig, grab/throw, teleport, in-world UI and AR.
+  input sources, grab/throw, teleport, in-world UI and AR.
 
 ## Canonical InputFlow native API
 

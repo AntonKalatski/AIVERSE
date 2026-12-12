@@ -7,7 +7,7 @@
 //
 // Columns of AIVERSE_COMPUTE_TWINS(X): X(id, area, cpu, gpu, check)
 //   id     stable dotted id, `<area>.<algorithm>`; used in profiles, saved policies and MCP. Never rename.
-//   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation, modeling, world).
+//   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation, modeling, world, xr).
 //   area   owning area (spatial, nav, noise, grid, texture, gen, bake, vision, caverns, cloth, fx, vivid, animation, modeling, video).
 //   cpu    repository-relative header of the CPU reference.
 //   gpu    repository-relative header of the GPU twin; "" when exempt.
@@ -125,7 +125,12 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("ui.text_fit", "ui", "engine/ui/UiTextFit.cpp", "", Exempt) \
     X("sim.replay_keyframes", "sim", "engine/sim/ReplayKeyframes.h", "", Exempt) \
     X("render.texture_budget", "render", "engine/render/ModelTextureBudget.h", "", Exempt) \
-    X("modeling.asset_pack", "modeling", "libraries/modeling/AssetPack.cpp", "", Exempt)
+    X("modeling.asset_pack", "modeling", "libraries/modeling/AssetPack.cpp", "", Exempt) \
+    X("xr.hand_gestures", "xr", "engine/platform/input/XrInput.h", "", Exempt) \
+    X("xr.simulator", "xr", "engine/platform/XrSimulator.h", "", Exempt) \
+    X("xr.openxr_bindings", "xr", "engine/xr/OpenXrBindings.h", "", Exempt) \
+    X("xr.openxr_input", "xr", "engine/xr/OpenXrInput.h", "", Exempt) \
+    X("xr.rig", "xr", "engine/xr/XrRig.h", "", Exempt)
 
 struct TwinInfo {
     std::string_view id, area, cpu, gpu;

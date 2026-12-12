@@ -2041,6 +2041,19 @@
         "engine/xr/OpenXrBindings.h"
       ]
     },
+    "xr-rig": {
+      "requires": [
+        "inputflow-xr"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/xr/XrRig.h",
+        "engine/xr/XrRigPersistence.h"
+      ]
+    },
     "macro-slab-shader-scope": {
       "requires": [],
       "roadmap": {
