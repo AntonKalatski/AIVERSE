@@ -644,7 +644,14 @@ void GameView::animate(EntityAnim& st, const SceneObject& o, float dt, const Map
 namespace aiverse::game {
 // LivePatch entity look (Stage 40): GameView.h.
 bool GameView::setEntityLook(uint64_t entity, uint16_t entityType, const std::optional<EntityLook>& look) {
-    if (!look) { entityLooks_.erase(entity); return true; }
+    if (!look) { entityLooks_.erase(entity); entityMaterials_.erase(entity); return true; }
+    if (!look->materials.empty()) {
+        const auto names = materialLibraryNames();
+        for (const auto& [slot, name] : look->materials) {
+            (void)slot;
+            if (std::find(names.begin(), names.end(), name) == names.end()) return false;
+        }
+    }
     const int shown = look->type >= 0 ? look->type : int(entityType);
     if (!rules_ || shown < 0 || size_t(shown) >= rules_->types.size() || !typeLoaded(uint16_t(shown))) return false;
     if (size_t(shown) >= looks_.size()) return false;
@@ -652,6 +659,7 @@ bool GameView::setEntityLook(uint64_t entity, uint16_t entityType, const std::op
     for (float s : {look->scale.x, look->scale.y, look->scale.z}) if (!(s >= 0.05f && s <= 20.f)) return false;
     if (look->type >= 0 && rules_->types[size_t(shown)].structure != rules_->types[entityType].structure) return false;
     entityLooks_[entity] = *look;
+    entityMaterials_.erase(entity);   // rebuilt for the drawn choice on the next draw
     return true;
 }
 

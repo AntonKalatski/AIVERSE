@@ -55,6 +55,15 @@ int main() {
     check(cleared && cleared->empty(), "nulls clear");
     for (const char* bad : {R"({"type":"nope"})", R"({"variant":1.5})", R"({"scale":[0,1,1]})", R"({"tint":1})", "{}"})
         check(!applyEntityLookEdit(std::nullopt, bytes(bad), find), bad);
+    // Stage 43: this object's own materials.
+    auto mats = applyEntityLookEdit(std::nullopt, bytes(R"({"materials":{"*":"gold","Body":"stone"}})"), find);
+    check(mats && mats->materials.size() == 2 && mats->materials.at("*") == "gold" && !mats->empty(), "entity materials");
+    auto one = applyEntityLookEdit(mats, bytes(R"({"materials":{"Body":null}})"), find);
+    check(one && one->materials.size() == 1 && one->materials.count("*") == 1, "null removes one slot");
+    auto none = applyEntityLookEdit(one, bytes(R"({"materials":null})"), find);
+    check(none && none->empty(), "null clears every per-object material");
+    for (const char* bad : {R"({"materials":{"*":3}})", R"({"materials":{}})", R"({"materials":{"":"gold"}})", R"({"materials":"gold"})"})
+        check(!applyEntityLookEdit(std::nullopt, bytes(bad), find), bad);
     std::map<std::uint64_t, EntityLookValue> table;
     EntityLookHost eh{
         [] { return true; },

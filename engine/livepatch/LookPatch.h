@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 // LivePatch Stage 40 — type appearance authoring (Kind Material, target look:<type id>). The payload edits the
 // rules type's existing "view" authoring block (docs/view.md): named materials from materials.json per slot or for
 // all slots ("materials": {"*": "steel", "Body": {...}}), node assignments ("assign"), the model variant, team
@@ -135,7 +136,11 @@ namespace aiverse::livepatch {
 struct EntityLookValue {
     int type = -1, variant = -1;
     float scale[3] = {1, 1, 1};
-    bool empty() const { return type < 0 && variant < 0 && scale[0] == 1 && scale[1] == 1 && scale[2] == 1; }
+    // Stage 43: this object's own materials: material slot name (or "*" = every slot) -> materials.json name.
+    std::map<std::string, std::string> materials;
+    bool empty() const {
+        return type < 0 && variant < 0 && scale[0] == 1 && scale[1] == 1 && scale[2] == 1 && materials.empty();
+    }
 };
 inline std::optional<std::pair<std::uint32_t, std::uint32_t>> parseEntityLookAddress(std::string_view s) {
     if (!s.starts_with("entity-look:")) return {};
@@ -189,6 +194,16 @@ inline std::optional<EntityLookValue> applyEntityLookEdit(const std::optional<En
                     const double n = value[i].toDouble(-1);
                     if (!(n >= 0.05 && n <= 20)) return {};
                     v.scale[i] = float(n);
+                }
+            } else if (k == "materials") {
+                // {SLOT|"*": NAME|null}; null on the whole key clears every per-object material.
+                if (value.isNull()) { v.materials.clear(); continue; }
+                if (!value.isObject() || value.size() == 0 || value.size() > 32) return {};
+                for (const auto& [slot, name] : value.members()) {
+                    if (slot.empty() || slot.size() > 128) return {};
+                    if (name.isNull()) { v.materials.erase(slot); continue; }
+                    if (!name.isString() || name.str().empty() || name.str().size() > 128) return {};
+                    v.materials[slot] = name.str();
                 }
             } else return {};
         }

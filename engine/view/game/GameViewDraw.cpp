@@ -218,6 +218,9 @@ void GameView::drawObject(Renderer3D& r, EntityAnim& st, const SceneObject& o, f
     d.geometry = appearance ? appearance->geometry : show->geometry;
     d.world = reusePlacement ? cached.world : base * st.objXf * show->fix;
     d.materials = appearance ? &appearance->materials : &show->materials;
+    // Stage 43: this object's own materials (MARKUP entity-look), same slots, so node assignments still hold.
+    if (!tintOverride && o.entity.valid() && !entityLooks_.empty())
+        if (const auto* own = entityMaterialsFor(o, t, d.model, *d.materials)) d.materials = own;
     const auto* assigned=appearance ? &appearance->nodeMaterial : &show->nodeMaterial;
     d.nodeMaterial = assigned->empty() ? nullptr : assigned;
     d.variant = appearance ? appearance->variant : show->variant;
@@ -701,4 +704,27 @@ void GameView::drawPreview(Renderer3D& r, uint16_t type, uint8_t owner, double t
         });
 }
 
+
+const std::vector<render::Material>* GameView::entityMaterialsFor(const SceneObject& o, const UnitType& t,
+        const render::Model* model, const std::vector<render::Material>& base) {
+    const auto look = entityLooks_.find(o.entity.packed());
+    if (look == entityLooks_.end() || look->second.materials.empty() || !model || !dev_) return nullptr;
+    auto& cache = entityMaterials_[o.entity.packed()];
+    if (cache.model == model && cache.source == static_cast<const void*>(&base) && cache.materials.size() == base.size())
+        return &cache.materials;
+    cache.model = model;
+    cache.source = &base;
+    cache.materials = base;
+    const auto& wanted = look->second.materials;
+    const auto all = wanted.find("*");
+    // Textures of the library material attach to the shown model, like the type's own "materials" authoring.
+    auto& owner = const_cast<render::Model&>(*model);
+    for (auto& material : cache.materials) {
+        auto it = wanted.find(material.name);
+        if (it == wanted.end()) it = all;
+        if (it == wanted.end()) continue;
+        applyMaterial(*dev_, t, owner, material, Json::string(it->second));
+    }
+    return &cache.materials;
+}
 } // namespace aiverse::game

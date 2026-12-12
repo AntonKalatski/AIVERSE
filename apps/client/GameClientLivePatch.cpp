@@ -405,6 +405,7 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
             if(!l)return std::nullopt;
             livepatch::EntityLookValue v;v.type=l->type;v.variant=l->variant;
             v.scale[0]=l->scale.x;v.scale[1]=l->scale.y;v.scale[2]=l->scale.z;
+            v.materials=l->materials;
             return v;
         },
         [this,owner](livepatch::EntityLookHost::Address a,const std::optional<livepatch::EntityLookValue>& v){
@@ -413,7 +414,7 @@ std::unique_ptr<livepatch::Adapter> GameClient::makeLivePatchMaterialAdapter(liv
             const auto* u=owner->world().tryGetConst<Unit>(e);
             if(!u)return false;
             std::optional<GameView::EntityLook> look;
-            if(v){look.emplace();look->type=v->type;look->variant=v->variant;look->scale={v->scale[0],v->scale[1],v->scale[2]};}
+            if(v){look.emplace();look->type=v->type;look->variant=v->variant;look->scale={v->scale[0],v->scale[1],v->scale[2]};look->materials=v->materials;}
             if(!view_->setEntityLook(e.packed(),u->type,look))return false;
             livePatchObjectSceneDirty_=true;   // re-extract the paused scene with the new look
             return true;

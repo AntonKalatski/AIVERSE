@@ -444,6 +444,8 @@ public:
     struct EntityLook {
         int type = -1, variant = -1;
         render::float3 scale{1, 1, 1};
+        // This object's own materials: slot name (or "*") -> materials.json name. Presentation only.
+        std::map<std::string, std::string> materials;
     };
     // Validates (type loaded, variant within the shown type's choices); false leaves the table unchanged.
     bool setEntityLook(uint64_t entity, uint16_t entityType, const std::optional<EntityLook>& look);
@@ -1152,6 +1154,11 @@ private:
 
     const Rules* rules_ = nullptr;
     std::unordered_map<uint64_t, EntityLook> entityLooks_;
+    // Stage 43: per-object material vectors built for the drawn choice (rebuilt when the shown model changes).
+    struct EntityMaterials { const render::Model* model = nullptr; const void* source = nullptr; std::vector<render::Material> materials; };
+    std::unordered_map<uint64_t, EntityMaterials> entityMaterials_;
+    const std::vector<render::Material>* entityMaterialsFor(const SceneObject& o, const UnitType& t, const render::Model* model,
+                                                            const std::vector<render::Material>& base);
     render::FileReader read_;
     // LivePatch model source overrides (path -> bytes); copied into reader lambdas by shared pointer.
     std::shared_ptr<const std::map<std::string, std::shared_ptr<const std::string>>> modelOverrides_;

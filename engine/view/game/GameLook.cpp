@@ -773,6 +773,7 @@ size_t GameView::reloadModelSources(const std::vector<std::string>& sources) {
     // Rebind only previously resident appearances. Unloaded editor types
     // continue to load on demand from fresh sources.
     for(const auto type:rebuild)loadType(type);
+    if(invalidated)entityMaterials_.clear();   // per-object materials rebuild for the new models
     return invalidated;
 }
 
@@ -998,6 +999,7 @@ bool GameView::reloadAppearanceTypes(const std::set<size_t>& types,
         return false;
     }
     if(staged.empty()||stageOnly)return true;   // stageOnly: staged models and images are retired unpublished
+    entityMaterials_.clear();   // per-object materials rebuild against the published looks
     try {
         // Check all cache keys and prepare shared GPU cache map nodes
         // BEFORE the first live Model image vector is modified. This
