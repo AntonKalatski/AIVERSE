@@ -113,7 +113,11 @@ if(TARGET aiverse_studio)
         add_dependencies(aiverse_studio aiverse_studio_build_tool)
     endif()
     if(TARGET aiverse_client)
-        target_compile_definitions(aiverse_studio PRIVATE AIVERSE_STUDIO_GAME_CLIENT="$<TARGET_FILE:aiverse_client>")
+        # Dev fallback to the build tree's client; release packages (AIVERSE_PORTABLE_PATHS) use only the bundled
+        # Helpers/AiverseGame.app, so no build path is compiled in.
+        if(NOT AIVERSE_PORTABLE_PATHS)
+            target_compile_definitions(aiverse_studio PRIVATE AIVERSE_STUDIO_GAME_CLIENT="$<TARGET_FILE:aiverse_client>")
+        endif()
         add_dependencies(aiverse_studio aiverse_client)
         if(APPLE)
             add_custom_target(aiverse_studio_game_player
