@@ -40,7 +40,11 @@
     "tests/render/compute_gpu_neural_fixture.h",
     "tests/render/compute_gpu_fixture.h",
     "docs/compute-gpu.md",
-    "docs/agent-handoffs/neural-inference-n2.md"
+    "docs/agent-handoffs/neural-inference-n2.md",
+    "engine/neural/NeuralQuant.h",
+    "tests/neural/fixtures/quant_policy.onnx",
+    "tests/neural/fixtures/quant_policy.ref",
+    "docs/agent-handoffs/neural-inference-n3.md"
   ],
   "traits": {
     "editable": true,
@@ -170,6 +174,9 @@
   "test_reports": [
     "docs/evidence/neural-inference-n2-cpu.json",
     "docs/evidence/neural-inference-n2-vulkan.json",
-    "docs/evidence/neural-inference-n2-gles.json"
+    "docs/evidence/neural-inference-n2-gles.json",
+    "docs/evidence/neural-inference-n3-cpu.json",
+    "docs/evidence/neural-inference-n3-vulkan.json",
+    "docs/evidence/neural-inference-n3-gles.json"
   ]
 }

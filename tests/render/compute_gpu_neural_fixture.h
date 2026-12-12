@@ -12,7 +12,8 @@
 // space), Gather (run-time indices), Pad (all modes), Resize (linear, nearest, coordinate modes), every pointwise op,
 // LSTM (bidirectional) and GRU (both reset modes). One model also runs with a tiny dispatch split to cover kernels
 // that need several dispatches.
-// Check (Tolerance, float32): |gpu - cpu| <= 1e-4 + 1e-3 |cpu| per output element.
+// Check (Tolerance, float32): |gpu - cpu| <= 1e-4 + 1e-3 |cpu| per output element. The quantized model (deterministic
+// mode: QuantizeLinear, QLinearConv, QLinearMatMul, DequantizeLinear, MaxPool, ArgMax) must match bit for bit.
 namespace aiverse::computegpu::test {
 namespace neural_twin {
 using namespace aiverse::neural;
@@ -34,6 +35,32 @@ struct ModelBuilder {
         t.shape = s;
         t.floats.resize(size_t(elementCount(s)));
         for (float& f : t.floats) f = lo + (hi - lo) * float(rng.next() % 100000) / 100000.f;
+        m.initializers.push_back(t);
+        return t.name;
+    }
+    // Integer tensor of type `type` with values in [lo, hi].
+    std::string qtensor(const Shape& s, DType type, int64_t lo, int64_t hi) {
+        TensorData t;
+        t.name = "q" + std::to_string(counter++);
+        t.type = type;
+        t.shape = s;
+        t.ints.resize(size_t(elementCount(s)));
+        for (int64_t& v : t.ints) v = rng.range(lo, hi);
+        m.initializers.push_back(t);
+        return t.name;
+    }
+    std::string scalarF(float v) {
+        TensorData t;
+        t.name = "f" + std::to_string(counter++);
+        t.floats = {v};
+        m.initializers.push_back(t);
+        return t.name;
+    }
+    std::string floats(const Shape& s, std::vector<float> v) {
+        TensorData t;
+        t.name = "f" + std::to_string(counter++);
+        t.shape = s;
+        t.floats = std::move(v);
         m.initializers.push_back(t);
         return t.name;
     }
@@ -188,16 +215,63 @@ inline ModelBuilder recurrent() {
     return b;
 }
 
-inline void compareModel(gfx::Device& d, const char* name, ModelBuilder b, uint32_t split = 0) {
+// Quantized model for the deterministic mode: per-tensor / per-channel / per-column scales, uint8 and int8 outputs,
+// multipliers above and below 2^-32 (both requantization branches of the GLSL 64-bit emulation), clamping.
+inline ModelBuilder quantized() {
+    ModelBuilder b;
+    using M = ModelBuilder;
+    const auto x = b.input("x", {2, 4, 10, 9});
+    const auto xs = b.scalarF(1.f / 100.f), xz = b.qtensor({}, DType::UInt8, 120, 130);
+    const auto xq = b.op("QuantizeLinear", {x, xs, xz});
+    // conv 1: per-channel int8 weights, int32 bias, uint8 output
+    const auto c1s = b.scalarF(0.02f), c1z = b.qtensor({}, DType::UInt8, 90, 110);
+    std::vector<float> w1s(8);
+    for (size_t i = 0; i < w1s.size(); ++i) w1s[i] = 0.001f * float(1 + i);
+    const auto c1 = b.op("QLinearConv", {xq, xs, xz, b.qtensor({8, 4, 3, 3}, DType::Int8, -127, 127), b.floats({8}, w1s),
+                                         b.qtensor({8}, DType::Int8, 0, 0), c1s, c1z, b.qtensor({8}, DType::Int32, -3000, 3000)},
+                         {M::ais("kernel_shape", {3, 3}), M::ais("pads", {1, 1, 1, 1}), M::ais("strides", {2, 1})});
+    b.output(c1);
+    const auto mp = b.op("MaxPool", {c1}, {M::ais("kernel_shape", {2, 2}), M::ais("strides", {1, 2})});
+    // conv 2: grouped, per-tensor uint8 weights with zero point, int8 output, large multiplier (n < 32)
+    const auto c2s = b.scalarF(0.0004f), c2z = b.qtensor({}, DType::Int8, -5, 5);
+    const auto c2 = b.op("QLinearConv", {mp, c1s, c1z, b.qtensor({6, 4, 2, 2}, DType::UInt8, 0, 255), b.scalarF(0.01f),
+                                         b.qtensor({}, DType::UInt8, 125, 131), c2s, c2z},
+                         {M::ais("kernel_shape", {2, 2}), M::ai("group", 2)});
+    b.output(c2);
+    const auto fl = b.op("Flatten", {c2});
+    // matmul: per-column int8 weights, uint8 output
+    const int64_t K = 6 * 3 * 3;   // c1 [2,8,5,9] -> pool [2,8,4,4] -> c2 [2,6,3,3]
+    std::vector<float> ms(7);
+    for (size_t i = 0; i < ms.size(); ++i) ms[i] = 0.003f * float(1 + i);
+    const auto ys = b.scalarF(0.05f), yz = b.qtensor({}, DType::UInt8, 128, 128);
+    const auto yq = b.op("QLinearMatMul", {fl, c2s, c2z, b.qtensor({K, 7}, DType::Int8, -127, 127), b.floats({7}, ms),
+                                           b.qtensor({7}, DType::Int8, -3, 3), ys, yz});
+    b.output(yq);
+    b.output(b.op("DequantizeLinear", {yq, ys, yz}));
+    b.output(b.op("ArgMax", {yq}, {M::ai("axis", 1)}));
+    // per-axis quantize to int8 and back
+    std::vector<float> ax(4);
+    for (size_t i = 0; i < ax.size(); ++i) ax[i] = 0.004f * float(1 + i);
+    const auto axs = b.floats({4}, ax), axz = b.qtensor({4}, DType::Int8, -10, 10);
+    const auto q8 = b.op("QuantizeLinear", {x, axs, axz}, {M::ai("axis", 1)});
+    b.output(q8);
+    b.output(b.op("DequantizeLinear", {q8, axs, axz}, {M::ai("axis", 1)}));
+    return b;
+}
+
+inline void compareModel(gfx::Device& d, const char* name, ModelBuilder b, uint32_t split = 0, bool exact = false) {
     SessionOptions cpuOpt;
+    cpuOpt.deterministic = exact;
     for (const auto& [n, s] : b.feeds) cpuOpt.inputShapes.push_back({n, s});
     SessionOptions gpuOpt = cpuOpt;
     gpuOpt.backend = Backend::Gpu;
     gpuOpt.device = &d;
     NeuralSession cpu, gpu;
     std::string error;
-    require(cpu.create(b.m, cpuOpt, error), std::string("neural ") + name + " CPU plan: " + error, d);
-    require(gpu.create(b.m, gpuOpt, error), std::string("neural ") + name + " GPU plan: " + error, d);
+    const bool cpuOk = cpu.create(b.m, cpuOpt, error);
+    require(cpuOk, std::string("neural ") + name + " CPU plan: " + error, d);
+    const bool gpuOk = gpu.create(b.m, gpuOpt, error);
+    require(gpuOk, std::string("neural ") + name + " GPU plan: " + error, d);
     require(gpu.onGpu(), std::string("neural ") + name + " not on the GPU", d);
     Rng r(1000 + uint64_t(name[0]));
     for (const auto& [n, s] : b.feeds) {
@@ -233,14 +307,15 @@ inline void compareModel(gfx::Device& d, const char* name, ModelBuilder b, uint3
         for (size_t i = 0; i < a.size(); ++i) {
             const double err = std::fabs(double(a[i]) - double(g[i]));
             const bool bothNan = std::isnan(a[i]) && std::isnan(g[i]);
-            if (!bothNan && !(err <= 1e-4 + 1e-3 * std::fabs(double(a[i]))))
+            const bool sameBits = std::memcmp(&a[i], &g[i], 4) == 0;
+            if (exact ? !sameBits : (!bothNan && !(err <= 1e-4 + 1e-3 * std::fabs(double(a[i])))))
                 throw std::runtime_error(std::string("neural ") + name + " output " + io.name + "[" + std::to_string(i) + "] gpu " +
                                          std::to_string(g[i]) + " cpu " + std::to_string(a[i]));
             if (!bothNan) worst = std::max(worst, err);
             ++checked;
         }
     }
-    std::cout << "COMPUTE GPU neural " << name << (split ? " (split dispatch)" : "") << " PASS: " << cpu.plan().steps.size() << " steps, "
+ std::cout << "COMPUTE GPU neural " << name << (split ? " (split dispatch)" : "") << (exact ? " (deterministic, bit-exact)" : "") << " PASS: " << cpu.plan().steps.size() << " steps, "
               << checked << " outputs, max err " << worst << '\n';
 }
 } // namespace neural_twin
@@ -258,5 +333,7 @@ inline void runNeural(gfx::Device& d) {
     compareModel(d, "pointwise", pointwise());
     compareModel(d, "recurrent", recurrent());
     compareModel(d, "conv", conv(), 97);
+    compareModel(d, "quantized", quantized(), 0, true);
+    compareModel(d, "quantized", quantized(), 53, true);
 }
 } // namespace aiverse::computegpu::test

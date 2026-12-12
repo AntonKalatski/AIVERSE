@@ -6,10 +6,13 @@
 // (activations, read-write), addressed by StepParams::slot exactly like the CPU StepMemory. Kernels with more output
 // elements than one dispatch allows run as several dispatches with a base index.
 //
-// Check: Tolerance (float32; GPU exp / tanh / pow and fused multiply-add differ from the C library). Fixture
+// Integer kernels (Quantize, QMatMul, QConv; NeuralQuant.h): integer accumulation and requantization (GLSL builds the
+// 64-bit product with imulExtended / uaddCarry, Metal uses long) and one rounded float multiply: BitExact.
+// Float kernels check: Tolerance (float32; GPU exp / tanh / pow and fused multiply-add differ from the C library). Fixture
 // tests/render/compute_gpu_neural_fixture.h: every kernel kind and the fixture models are compared element by element,
 // |gpu - cpu| <= 1e-4 + 1e-3 |cpu| (stated in docs/neural.md); the integer path (stage N3) is bit-exact.
-// Catalog: neural.gemm, neural.conv, neural.pointwise, neural.reduce, neural.layout, neural.recurrent.
+// Catalog: neural.gemm, neural.conv, neural.pointwise, neural.reduce, neural.layout, neural.recurrent (Tolerance),
+// neural.int_gemm, neural.quantize (BitExact).
 #pragma once
 #include "NeuralOps.h"
 #include "NeuralSession.h"
@@ -129,6 +132,22 @@ int resizeNearest(int mode,float x,int len){
     return max(0,min(len-1,k));
 }
 float clipG(float v,float c){return c>0.0?max(-c,min(c,v)):v;}
+int clampQ(int v,bool u){return u?max(0,min(255,v)):max(-128,min(127,v));}
+#define LDI(s,k) int(LD(s,k))
+#define LDB(s,k) floatBitsToInt(LD(s,k))
+#ifdef __METAL_VERSION__
+#define RINT(x) rint(x)
+int requant(int acc,int m,int n){long pr=long(acc)*long(m)+(long(1)<<(n-1));return int(pr>>n);}
+#else
+#define RINT(x) roundEven(x)
+int requant(int acc,int m,int n){
+    int hi;int lo;imulExtended(acc,m,hi,lo);
+    uint addLo=n-1<32?(1u<<uint(n-1)):0u;uint addHi=n-1>=32?(1u<<uint(n-33)):0u;
+    uint c;uint l=uaddCarry(uint(lo),addLo,c);int h=hi+int(addHi)+int(c);
+    if(n>=32)return h>>(n-32);
+    return int((uint(h)<<uint(32-n))|(l>>uint(n)));
+}
+#endif
 )S";
 
 inline constexpr char kHead[] = "    uint e=i+p.head.z;\n    if(e>=p.head.x)return;\n";
@@ -446,6 +465,56 @@ inline constexpr char kGru[] = R"S(
     ST(SLOT(7),((t*D+dir)*B+b)*H+h,hn);
 )S";
 
+inline constexpr char kQuantize[] = R"S(
+    uint c=PI(1)>1?(e/uint(PI(2)))%uint(PI(1)):0u;
+    float sc=LD(SLOT(1),c);int zp=LDI(SLOT(2),c);
+    if(PI(0)==0){
+        float t=LD(SLOT(0),e)*sc;
+        ST(SLOT(7),e,float(clampQ(int(RINT(t))+zp,PI(3)!=0)));
+    }else{
+        ST(SLOT(7),e,float(LDI(SLOT(0),e)-zp)*sc);
+    }
+)S";
+
+inline constexpr char kQMatMul[] = R"S(
+    uint M=uint(PI(0));uint N=uint(PI(1));uint K=uint(PI(2));
+    uint n=e%N;uint mm=(e/N)%M;
+    uint rem=e/(N*M);uint ba=0u;uint bb=0u;
+    for(int d=PI(3)-1;d>=0;--d){uint s=uint(PI(8+d));uint k=rem%s;rem/=s;ba+=k*uint(PI(16+d));bb+=k*uint(PI(24+d));}
+    uint col=PI(7)!=0?n:0u;
+    int za=PI(4);int zb=LDI(SLOT(2),col);
+    uint sa=SLOT(0);uint sb=SLOT(1);
+    int acc=0;
+    for(uint k=0u;k<K;++k)acc+=(LDI(sa,ba+mm*K+k)-za)*(LDI(sb,bb+k*N+n)-zb);
+    int y=requant(acc,LDB(SLOT(3),col),LDB(SLOT(4),col))+PI(5);
+    ST(SLOT(7),e,float(clampQ(y,PI(6)!=0)));
+)S";
+
+inline constexpr char kQConv[] = R"S(
+    int C=PI(1);int H=PI(2);int Wd=PI(3);int M=PI(4);int OH=PI(5);int OW=PI(6);int kH=PI(7);int kW=PI(8);
+    int ow=int(e%uint(OW));int oh=int((e/uint(OW))%uint(OH));
+    int mo=int((e/uint(OW*OH))%uint(M));int n=int(e/uint(OW*OH*M));
+    int G=PI(15);int Cg=C/G;int Mg=M/G;int g=mo/Mg;
+    uint ch=PI(20)!=0?uint(mo):0u;
+    int zx=PI(17);int zw=LDI(SLOT(5),ch);
+    uint sx=SLOT(0);uint sw=SLOT(1);
+    int acc=PI(16)!=0?LDB(SLOT(2),uint(mo)):0;
+    for(int c=0;c<Cg;++c){
+        int ci=g*Cg+c;
+        for(int kh=0;kh<kH;++kh){
+            int ih=oh*PI(9)-PI(11)+kh*PI(13);
+            if(ih<0||ih>=H)continue;
+            for(int kw=0;kw<kW;++kw){
+                int iw=ow*PI(10)-PI(12)+kw*PI(14);
+                if(iw<0||iw>=Wd)continue;
+                acc+=(LDI(sx,uint(((n*C+ci)*H+ih)*Wd+iw))-zx)*(LDI(sw,uint(((mo*Cg+c)*kH+kh)*kW+kw))-zw);
+            }
+        }
+    }
+    int y=requant(acc,LDB(SLOT(3),ch),LDB(SLOT(4),ch))+PI(18);
+    ST(SLOT(7),e,float(clampQ(y,PI(19)!=0)));
+)S";
+
 // Body per Kernel value (index = Kernel).
 inline const char* body(Kernel k) {
     switch (k) {
@@ -463,6 +532,9 @@ inline const char* body(Kernel k) {
     case Kernel::Resize: return kResize;
     case Kernel::LstmStep: return kLstm;
     case Kernel::GruStep: return kGru;
+    case Kernel::Quantize: return kQuantize;
+    case Kernel::QMatMul: return kQMatMul;
+    case Kernel::QConv: return kQConv;
     default: return nullptr;
     }
 }

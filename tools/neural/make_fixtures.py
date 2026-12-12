@@ -187,6 +187,34 @@ def main():
         N('Squeeze', ['us'], ['y'], axes=[1])],
         {'x': x}, ['y', 'sm'], [init('w16', w16)], opset=11)
 
+    # 9. quantized (QOperator) model: QuantizeLinear -> QLinearConv (per-channel int8 w, int32 bias) -> MaxPool ->
+    #    Flatten -> QLinearMatMul (per-column) -> sigmoid LUT via Gather -> DequantizeLinear; plus ArgMax on uint8.
+    x = f32(2, 3, 8, 8)
+    wq = rng.integers(-127, 128, size=(6, 3, 3, 3)).astype(np.int8)
+    wsc = rng.uniform(0.002, 0.01, size=6).astype(np.float32)
+    bq = rng.integers(-2000, 2000, size=6).astype(np.int32)
+    mq = rng.integers(-127, 128, size=(6 * 4 * 4, 5)).astype(np.int8)
+    msc = rng.uniform(0.002, 0.01, size=5).astype(np.float32)
+    lut = np.clip(np.round(255.0 / (1.0 + np.exp(-(np.arange(256) - 128) / 16.0))), 0, 255).astype(np.uint8)
+    save('quant_policy', [
+        N('QuantizeLinear', ['x', 'xs', 'xz'], ['xq']),
+        N('QLinearConv', ['xq', 'xs', 'xz', 'w', 'ws', 'wz', 'cs', 'cz', 'b'], ['c'], kernel_shape=[3, 3], pads=[1, 1, 1, 1]),
+        N('MaxPool', ['c'], ['mp'], kernel_shape=[2, 2], strides=[2, 2]),
+        N('Flatten', ['mp'], ['fl']),
+        N('QLinearMatMul', ['fl', 'cs', 'cz', 'm', 'ms', 'mz', 'ys', 'yz'], ['yq']),
+        N('Cast', ['yq'], ['yi'], to=TensorProto.INT64),
+        N('Gather', ['lut', 'yi'], ['sq'], axis=0),
+        N('DequantizeLinear', ['sq', 'ss', 'sz'], ['sig']),
+        N('DequantizeLinear', ['yq', 'ys', 'yz'], ['logits']),
+        N('ArgMax', ['yq'], ['act'], axis=1, keepdims=0)],
+        {'x': x}, ['yq', 'logits', 'sig', 'act', 'c'],
+        [init('xs', np.array(1 / 127.0, np.float32)), init('xz', np.array(128, np.uint8)),
+         init('w', wq), init('ws', wsc), init('wz', np.zeros(6, np.int8)), init('cs', np.array(0.03, np.float32)),
+         init('cz', np.array(100, np.uint8)), init('b', bq), init('m', mq), init('ms', msc), init('mz', np.zeros(5, np.int8)),
+         init('ys', np.array(0.2, np.float32)), init('yz', np.array(128, np.uint8)), init('lut', lut),
+         init('ss', np.array(1 / 255.0, np.float32)), init('sz', np.array(0, np.uint8))],
+        opset=13, out_types={'yq': TensorProto.UINT8, 'act': TensorProto.INT64, 'c': TensorProto.UINT8})
+
 
 if __name__ == '__main__':
     sys.exit(main())

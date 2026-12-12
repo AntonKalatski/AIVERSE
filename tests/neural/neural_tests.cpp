@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -51,13 +52,19 @@ std::vector<RefTensor> readRef(const std::string& path) {
 // |cpu - ort| <= atol + rtol |ort|; ORT uses exact erf / fused kernels, SYNAPSE its own fixed-order float math.
 constexpr float kAtol = 2e-5f, kRtol = 2e-4f;
 
-void runFixture(const std::string& dir, const std::string& name, bool fuse = true) {
+// Per-output absolute tolerance override (quantized outputs: onnxruntime requantizes with a float multiplier, SYNAPSE with
+// an integer one, so one 8-bit step of difference is allowed).
+std::map<std::string, double> gAtol;
+size_t gMismatchAllowed = 0;
+
+void runFixture(const std::string& dir, const std::string& name, bool fuse = true, bool deterministic = false) {
     NeuralModel model;
     std::string error;
     if (!loadOnnx(readFile(dir + "/" + name + ".onnx"), model, error)) { check(false, name + ": " + error); return; }
     const auto ref = readRef(dir + "/" + name + ".ref");
     SessionOptions opt;
     opt.fuseActivations = fuse;
+    opt.deterministic = deterministic;
     for (const RefTensor& t : ref)
         if (t.kind == 0) opt.inputShapes.push_back({t.name, t.shape});
     NeuralSession s;
@@ -77,10 +84,14 @@ void runFixture(const std::string& dir, const std::string& name, bool fuse = tru
         check(*shape == t.shape, name + ": shape of " + t.name);
         const auto out = s.output(t.name);
         if (out.size() != t.data.size()) continue;
+        const auto ov = gAtol.find(t.name);
+        size_t mismatches = 0;
         for (size_t i = 0; i < out.size(); ++i) {
             const double err = std::fabs(double(out[i]) - double(t.data[i]));
             worst = std::max(worst, err);
-            if (!(err <= kAtol + kRtol * std::fabs(t.data[i]))) {
+            const bool ok = ov != gAtol.end() ? err <= ov->second : err <= kAtol + kRtol * std::fabs(t.data[i]);
+            if (!ok && ++mismatches <= gMismatchAllowed) continue;
+            if (!ok) {
                 check(false, name + ": " + t.name + "[" + std::to_string(i) + "] = " + std::to_string(out[i]) + ", onnxruntime " + std::to_string(t.data[i]));
                 break;
             }
@@ -185,6 +196,29 @@ int main(int argc, char** argv) {
     for (const char* f : {"mlp_policy", "cnn_pose", "conv1d_vocoder", "attention_block", "image_ops", "reduce_pointwise", "recurrent", "legacy_fp16"})
         runFixture(dir, f);
     runFixture(dir, "cnn_pose", false);
+    // quantized model: one 8-bit step against onnxruntime (float requantization); the argmax may flip where two
+    // logits are one step apart, at most one sample of the batch.
+    gAtol = {{"yq", 1.0}, {"c", 1.0}, {"logits", 0.2 + 1e-6}, {"sig", 0.03}, {"act", 4.0}};
+    runFixture(dir, "quant_policy", true, true);
+    gAtol.clear();
+    {   // deterministic mode refuses float arithmetic and lists it
+        NeuralModel m;
+        std::string error;
+        loadOnnx(readFile(dir + "/mlp_policy.onnx"), m, error);
+        SessionOptions o;
+        o.deterministic = true;
+        NeuralSession s;
+        check(!s.create(m, o, error) && error.find("Gemm") != std::string::npos && error.find("Softmax") != std::string::npos,
+              "deterministic mode refuses float operators: " + error);
+    }
+    {   // integer multiplier: r = M / 2^n within 2^-31 relative
+        for (double r : {0.75, 1e-3, 3.2e-5, 1.0 / 3.0, 0.0123456789}) {
+            const QuantMultiplier q = quantizeMultiplier(r);
+            check(std::fabs(double(q.m) / std::ldexp(1.0, q.n) - r) <= r * 1e-9, "quantizeMultiplier " + std::to_string(r));
+        }
+        check(requantize(1000, 1 << 30, 31) == 500 && requantize(-1001, 1 << 30, 31) == -500 && requantize(3, 1 << 30, 31) == 2,
+              "requantize rounds half up");
+    }
     if (failures) { std::cout << "SYNAPSE neural tests: " << failures << " failure(s)\n"; return 1; }
     std::cout << "SYNAPSE neural tests PASS\n";
     return 0;

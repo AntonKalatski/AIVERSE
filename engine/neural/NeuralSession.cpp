@@ -80,6 +80,8 @@ struct Value {
     uint32_t bufferOffset = 0;          // offset inside the buffer (aliases of a slice are not used; always 0)
     int64_t count() const { return elementCount(shape); }
     double at(size_t i) const { return init ? init->at(i) : data[i]; }
+    bool bitsInt = false;               // data are int32 values stored bit for bit in W (multipliers, int32 bias)
+    bool qUnsigned = false;             // quantized tensor holds uint8 values
 };
 
 struct Buffer {
@@ -133,6 +135,16 @@ public:
             std::string list;
             for (const std::string& s : unsupported) list += (list.empty() ? "" : ", ") + s;
             fail("unsupported operators: " + list);
+        }
+        if (opt_.deterministic) {
+            std::vector<std::string> inexact;
+            for (const Node& n : m_.nodes)
+                if (!exact(n) && std::find(inexact.begin(), inexact.end(), n.opType) == inexact.end()) inexact.push_back(n.opType);
+            if (!inexact.empty()) {
+                std::string list;
+                for (const std::string& s : inexact) list += (list.empty() ? "" : ", ") + s;
+                fail("deterministic mode accepts only bit-exact operators; quantize the model (quantizeModel) or remove: " + list);
+            }
         }
         consumers_.clear();
         for (const Node& n : m_.nodes)
@@ -196,9 +208,24 @@ private:
             "GlobalMaxPool", "ReduceMean", "ReduceSum", "ReduceMax", "ReduceMin", "ReduceProd", "ReduceSumSquare",
             "ReduceL1", "ReduceL2", "ReduceLogSumExp", "ArgMax", "ArgMin", "Reshape", "Flatten", "Squeeze", "Unsqueeze",
             "Transpose", "Concat", "Split", "Slice", "Gather", "Expand", "Tile", "Pad", "Resize", "Upsample",
-            "DepthToSpace", "SpaceToDepth", "Shape", "Size", "Constant", "ConstantOfShape", "Range", "LSTM", "GRU"};
+            "DepthToSpace", "SpaceToDepth", "Shape", "Size", "Constant", "ConstantOfShape", "Range", "LSTM", "GRU",
+            "QuantizeLinear", "DequantizeLinear", "QLinearMatMul", "QLinearConv"};
         for (const char* k : kOps)
             if (op == k) return true;
+        return false;
+    }
+
+    // Operators whose results are bit-identical on every CPU and GPU (integer arithmetic, exact comparisons and data
+    // movement). Constant-only nodes are folded at plan time on the planning machine and are allowed too.
+    bool exact(const Node& n) const {
+        static const char* kExact[] = {
+            "QuantizeLinear", "DequantizeLinear", "QLinearMatMul", "QLinearConv", "Reshape", "Flatten", "Squeeze", "Unsqueeze",
+            "Transpose", "Concat", "Split", "Slice", "Gather", "Expand", "Tile", "DepthToSpace", "SpaceToDepth", "Identity",
+            "Dropout", "Cast", "ArgMax", "ArgMin", "Relu", "Clip", "Max", "Min", "Equal", "Less", "Greater", "LessOrEqual",
+            "GreaterOrEqual", "And", "Or", "Not", "Where", "Neg", "Abs", "Sign", "Floor", "Ceil", "Round", "MaxPool",
+            "GlobalMaxPool", "ReduceMax", "ReduceMin", "Pad", "Shape", "Size", "Constant", "ConstantOfShape", "Range"};
+        for (const char* k : kExact)
+            if (n.opType == k) return true;
         return false;
     }
 
@@ -223,6 +250,7 @@ private:
             v.weightOffset = int64_t(plan_.weights.size());
             const size_t n = size_t(v.count());
             if (v.init && !v.init->isInt()) plan_.weights.insert(plan_.weights.end(), v.init->floats.begin(), v.init->floats.end());
+            else if (v.bitsInt) for (size_t i = 0; i < n; ++i) plan_.weights.push_back(fromBitsI(int32_t(std::llround(v.at(i)))));
             else for (size_t i = 0; i < n; ++i) plan_.weights.push_back(float(v.at(i)));
             if (n == 0) plan_.weights.push_back(0);
         }
@@ -496,6 +524,9 @@ private:
         if (op == "ConstantOfShape") return opConstantOfShape(n);
         if (op == "Range") return opRange(n);
         if (op == "LSTM" || op == "GRU") return opRecurrent(n, op == "GRU");
+        if (op == "QuantizeLinear" || op == "DequantizeLinear") return opQuantize(n, op == "DequantizeLinear");
+        if (op == "QLinearMatMul") return opQMatMul(n);
+        if (op == "QLinearConv") return opQConv(n);
         fail("operator not implemented");
     }
 
@@ -1324,6 +1355,159 @@ private:
         const SlotRef s = in(n.inputs[0]);
         const SlotRef d = out(n.outputs[0], os, val(n.inputs[0]).isInt);
         copy(s, d, region, ss, contiguousStrides(region), 0, 0);
+    }
+
+    // ---- quantized operators (NeuralQuant.h) ----------------------------------------------------------------------
+    // Constant int32 values stored bit for bit in W.
+    std::string bitsConst(const std::string& name, std::vector<int32_t> v) {
+        Value c;
+        c.shape = {int64_t(v.size())};
+        c.isInt = true;
+        c.isConst = true;
+        c.bitsInt = true;
+        c.data.assign(v.begin(), v.end());
+        values_[name] = std::move(c);
+        return name;
+    }
+    bool zpUnsigned(const Node& n, size_t k) const {
+        if (!n.hasInput(k)) return true;   // no zero point: uint8
+        auto it = values_.find(n.inputs[k]);
+        if (it == values_.end()) return true;
+        if (it->second.init) return it->second.init->type == DType::UInt8;
+        return it->second.qUnsigned;
+    }
+
+    void opQuantize(const Node& n, bool dequantize) {
+        if (folding_) fail("constant quantized tensors must be stored quantized");
+        const Value& x = val(n.inputs[0]);
+        const Shape xs = x.shape;
+        const auto scale = constValues(n.inputs[1]);
+        std::vector<double> zp = has(n, 2) ? constValues(n.inputs[2]) : std::vector<double>(scale.size(), 0.0);
+        int64_t ax = scale.size() > 1 ? normAxis(n.attrInt("axis", 1), xs.size()) : 0;
+        StepParams p;
+        p.kernel = uint32_t(Kernel::Quantize);
+        p.count = uint32_t(elementCount(xs));
+        p.i[0] = dequantize ? 1 : 0;
+        p.i[1] = int32_t(scale.size());
+        p.i[2] = scale.size() > 1 ? int32_t(elementCount(std::span(xs).subspan(size_t(ax) + 1))) : 1;
+        const bool uns = dequantize ? (x.qUnsigned || (x.init && x.init->type == DType::UInt8)) : zpUnsigned(n, 2);
+        p.i[3] = uns ? 1 : 0;
+        std::vector<double> s2(scale.size());
+        for (size_t i = 0; i < scale.size(); ++i) s2[i] = dequantize ? double(float(scale[i])) : double(float(1.0 / scale[i]));
+        const std::string sn = n.outputs[0] + "#qscale", zn = n.outputs[0] + "#qzp";
+        const int64_t channels = int64_t(s2.size());   // not inside the calls below: argument order is unspecified
+        constant(sn, {channels}, std::move(s2), false);
+        constant(zn, {channels}, std::move(zp), true);
+        std::array<SlotRef, 8> r{};
+        r[0] = in(n.inputs[0]);
+        r[1] = in(sn);
+        r[2] = in(zn);
+        r[7] = out(n.outputs[0], xs, !dequantize);
+        values_[n.outputs[0]].qUnsigned = !dequantize && uns;
+        emit(p, r);
+    }
+
+    // Multipliers / shifts for a * b / y scales (per column / channel when b is per channel).
+    void multipliers(const std::string& base, double sa, const std::vector<double>& sb, double sy) {
+        std::vector<int32_t> ms, ns;
+        for (double b : sb) {
+            const QuantMultiplier q = quantizeMultiplier(sa * b / sy);
+            ms.push_back(q.m);
+            ns.push_back(q.n);
+        }
+        bitsConst(base + "#qm", ms);
+        bitsConst(base + "#qn", ns);
+    }
+
+    void opQMatMul(const Node& n) {
+        // inputs: a, a_scale, a_zp, b, b_scale, b_zp, y_scale, y_zp
+        const Shape as = val(n.inputs[0]).shape, bs = val(n.inputs[3]).shape;
+        if (as.size() < 2 || bs.size() < 2) fail("inputs must be at least 2-D");
+        const int64_t M = as[as.size() - 2], K = as.back(), N = bs.back();
+        if (bs[bs.size() - 2] != K) fail("inner dimensions differ");
+        const Shape ab(as.begin(), as.end() - 2), bb(bs.begin(), bs.end() - 2);
+        const Shape batch = broadcastShapes(ab, bb);
+        if (batch.size() > 6) fail("batch rank above 6");
+        const double sa = constValues(n.inputs[1])[0], sy = constValues(n.inputs[6])[0];
+        const auto sb = constValues(n.inputs[4]);
+        const int32_t za = int32_t(constValues(n.inputs[2])[0]), zy = int32_t(constValues(n.inputs[7])[0]);
+        auto zb = constValues(n.inputs[5]);
+        if (sb.size() != 1 && int64_t(sb.size()) != N) fail("b_scale must be a scalar or one value per column");
+        if (zb.size() != sb.size()) zb.assign(sb.size(), zb.empty() ? 0.0 : zb[0]);
+        Shape os = batch;
+        os.push_back(M);
+        os.push_back(N);
+        StepParams p;
+        p.kernel = uint32_t(Kernel::QMatMul);
+        p.count = uint32_t(elementCount(os));
+        p.i[0] = int32_t(M); p.i[1] = int32_t(N); p.i[2] = int32_t(K); p.i[3] = int32_t(batch.size());
+        p.i[4] = za; p.i[5] = zy; p.i[6] = zpUnsigned(n, 7) ? 1 : 0; p.i[7] = sb.size() > 1 ? 1 : 0;
+        const auto sta = broadcastStrides(ab, batch), stb = broadcastStrides(bb, batch);
+        for (size_t d = 0; d < batch.size(); ++d) {
+            p.i[8 + d] = int32_t(batch[d]);
+            p.i[16 + d] = int32_t(sta[d] * M * K);
+            p.i[24 + d] = int32_t(stb[d] * K * N);
+        }
+        const std::string base = n.outputs[0];
+        multipliers(base, sa, sb, sy);
+        const std::string zbn = base + "#qzb";
+        constant(zbn, {int64_t(zb.size())}, zb, true);
+        std::array<SlotRef, 8> r{};
+        r[0] = in(n.inputs[0]);
+        r[1] = in(n.inputs[3]);
+        r[2] = in(zbn);
+        r[3] = in(base + "#qm");
+        r[4] = in(base + "#qn");
+        plan_.multiplyAdds += uint64_t(p.count) * uint64_t(K);
+        r[7] = out(n.outputs[0], os, true);
+        values_[n.outputs[0]].qUnsigned = p.i[6] != 0;
+        emit(p, r);
+    }
+
+    void opQConv(const Node& n) {
+        // inputs: x, x_scale, x_zp, w, w_scale, w_zp, y_scale, y_zp, B (int32)
+        const Shape xs = val(n.inputs[0]).shape, ws = val(n.inputs[3]).shape;
+        if (xs.size() < 3 || xs.size() > 4) fail("input must be [N, C, W] or [N, C, H, W]");
+        const size_t spatial = xs.size() - 2;
+        const Window w = window(n, spatial, xs, n.attrInts("kernel_shape", std::vector<int64_t>(ws.begin() + 2, ws.end())), false);
+        const int64_t N = xs[0], C = xs[1], H = spatial == 1 ? 1 : xs[2], W = xs.back(), G = n.attrInt("group", 1), M = ws[0];
+        if (ws[1] * G != C) fail("weight does not match the channels / group");
+        const int64_t OH = (H + w.pT + w.pB - (w.dH * (w.kH - 1) + 1)) / w.sH + 1;
+        const int64_t OW = (W + w.pL + w.pR - (w.dW * (w.kW - 1) + 1)) / w.sW + 1;
+        const double sx = constValues(n.inputs[1])[0], sy = constValues(n.inputs[6])[0];
+        const auto sw = constValues(n.inputs[4]);
+        auto zw = constValues(n.inputs[5]);
+        if (sw.size() != 1 && int64_t(sw.size()) != M) fail("w_scale must be a scalar or one value per output channel");
+        if (zw.size() != sw.size()) zw.assign(sw.size(), zw.empty() ? 0.0 : zw[0]);
+        StepParams p;
+        p.kernel = uint32_t(Kernel::QConv);
+        p.count = uint32_t(N * M * OH * OW);
+        const int64_t v[] = {N, C, H, W, M, OH, OW, w.kH, w.kW, w.sH, w.sW, w.pT, w.pL, w.dH, w.dW, G};
+        for (int k = 0; k < 16; ++k) p.i[size_t(k)] = int32_t(v[k]);
+        p.i[17] = int32_t(constValues(n.inputs[2])[0]);
+        p.i[18] = int32_t(constValues(n.inputs[7])[0]);
+        p.i[19] = zpUnsigned(n, 7) ? 1 : 0;
+        p.i[20] = sw.size() > 1 ? 1 : 0;
+        const std::string base = n.outputs[0];
+        multipliers(base, sx, sw, sy);
+        const std::string zwn = base + "#qzw";
+        constant(zwn, {int64_t(zw.size())}, zw, true);
+        std::array<SlotRef, 8> r{};
+        r[0] = in(n.inputs[0]);
+        r[1] = in(n.inputs[3]);
+        if (has(n, 8)) {
+            const auto b = constInts(n.inputs[8]);
+            std::vector<int32_t> bi(b.begin(), b.end());
+            r[2] = in(bitsConst(base + "#qbias", bi));
+            p.i[16] = 1;
+        }
+        r[3] = in(base + "#qm");
+        r[4] = in(base + "#qn");
+        r[5] = in(zwn);
+        plan_.multiplyAdds += uint64_t(p.count) * uint64_t(C / G * w.kH * w.kW);
+        r[7] = out(n.outputs[0], spatial == 1 ? Shape{N, M, OW} : Shape{N, M, OH, OW}, true);
+        values_[n.outputs[0]].qUnsigned = p.i[19] != 0;
+        emit(p, r);
     }
 
     void opRecurrent(const Node& n, bool gru) {

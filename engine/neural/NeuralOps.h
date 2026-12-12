@@ -41,6 +41,9 @@ enum class Kernel : uint32_t {
     Resize,         // nearest / linear resize of the last two axes
     LstmStep,       // one time step of one LSTM direction
     GruStep,        // one time step of one GRU direction
+    Quantize,       // QuantizeLinear / DequantizeLinear (NeuralQuant.h, bit-exact)
+    QMatMul,        // QLinearMatMul: int8 / uint8 x int8 / uint8 -> int32, integer requantization (bit-exact)
+    QConv,          // QLinearConv (bit-exact)
     Count
 };
 
@@ -585,9 +588,16 @@ template <class T> inline void runElement(const StepParams& p, const StepMemory<
     case Kernel::Resize: elemResize(p, m, idx); break;
     case Kernel::LstmStep: elemLstmStep(p, m, idx); break;
     case Kernel::GruStep: elemGruStep(p, m, idx); break;
+    case Kernel::Quantize: elemQuantize(p, m, idx); break;
+    case Kernel::QMatMul: elemQMatMul(p, m, idx); break;
+    case Kernel::QConv: elemQConv(p, m, idx); break;
     default: break;
     }
 }
+
+template <class T> void elemQuantize(const StepParams& p, const StepMemory<T>& m, uint32_t idx);
+template <class T> void elemQMatMul(const StepParams& p, const StepMemory<T>& m, uint32_t idx);
+template <class T> void elemQConv(const StepParams& p, const StepMemory<T>& m, uint32_t idx);
 
 // CPU reference of one step: every output element in index order.
 template <class T> inline void runStep(const StepParams& p, const StepMemory<T>& m) {
@@ -607,6 +617,9 @@ template <class T> inline void runStep(const StepParams& p, const StepMemory<T>&
     case Kernel::Resize: loop(elemResize<T>); break;
     case Kernel::LstmStep: loop(elemLstmStep<T>); break;
     case Kernel::GruStep: loop(elemGruStep<T>); break;
+    case Kernel::Quantize: loop(elemQuantize<T>); break;
+    case Kernel::QMatMul: loop(elemQMatMul<T>); break;
+    case Kernel::QConv: loop(elemQConv<T>); break;
     default: break;
     }
 }
@@ -620,8 +633,12 @@ inline constexpr const char* kernelTwinId(Kernel k) {
     case Kernel::Pool: case Kernel::RowStats: case Kernel::RowApply: case Kernel::Reduce: return "neural.reduce";
     case Kernel::Copy: case Kernel::Gather: case Kernel::Pad: case Kernel::Resize: return "neural.layout";
     case Kernel::LstmStep: case Kernel::GruStep: return "neural.recurrent";
+    case Kernel::Quantize: return "neural.quantize";
+    case Kernel::QMatMul: case Kernel::QConv: return "neural.int_gemm";
     default: return "";
     }
 }
 
 }  // namespace aiverse::neural
+
+#include "NeuralQuant.h"

@@ -71,7 +71,8 @@ operators and reads back only the outputs.
 | `neural.reduce` | Softmax, LogSoftmax, LayerNormalization, BatchNormalization, MaxPool, AveragePool, GlobalAveragePool, ReduceMean/Sum/Max, ArgMax | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
 | `neural.layout` | Reshape, Flatten, Squeeze, Unsqueeze, Transpose, Concat, Split, Slice, Gather, Resize (nearest / linear), DepthToSpace, Pad | `NeuralOps.h` | `GpuNeural.h` | Tolerance (exact for pure data movement) |
 | `neural.recurrent` | LSTM, GRU (one thread per hidden unit per step; steps are sequential) | `NeuralOps.h` | `GpuNeural.h` | Tolerance |
-| `neural.int_gemm` | quantized Gemm/MatMul/Conv (int8 x int8 -> int32, requantize) | `engine/neural/NeuralQuant.h` | `engine/neural/GpuNeuralQuant.h` | BitExact |
+| `neural.int_gemm` | QLinearMatMul, QLinearConv (int8/uint8 x int8/uint8 -> int32, fixed-point requantize, per-tensor or per-channel) | `engine/neural/NeuralQuant.h` | `engine/neural/GpuNeural.h` | BitExact |
+| `neural.quantize` | QuantizeLinear, DequantizeLinear (round half to even, saturate) | `engine/neural/NeuralQuant.h` | `engine/neural/GpuNeural.h` | BitExact |
 
 Shape-only operators (Shape, Constant, ConstantOfShape, Identity, Cast of constants) are folded at load time.
 
@@ -93,7 +94,15 @@ Shape-only operators (Shape, Constant, ConstantOfShape, Identity, Cast of consta
 N0 done (main 1a32f350). N1 done on the branch: ONNX reader, planner, CPU reference of the operator set, `neural_tests` against onnxruntime outputs.
 N2 done on the branch: `GpuNeural.h` twins of all 14 kernel kinds, `NeuralSession` GPU path (`SessionOptions::backend` Gpu / Auto
 with `device`; `run()` opens its own frame, `encodeGpu()` / `fetchGpu()` for a caller's frame). Check `|gpu - cpu| <= 1e-4 +
-1e-3 |cpu|`, measured max error 4.8e-7 on lavapipe (Vulkan) and llvmpipe (GLES 3.1); Metal NOT RUN (Mac). Next: N3 integer path.
+1e-3 |cpu|`, measured max error 4.8e-7 on lavapipe (Vulkan) and llvmpipe (GLES 3.1); Metal NOT RUN (Mac).
+N3 done on the branch: integer path in the standard ONNX QOperator form (QuantizeLinear, DequantizeLinear, QLinearMatMul,
+QLinearConv). int32 accumulation in a fixed order, requantization `(acc * M + 2^(n-1)) >> n` with `M` in [2^30, 2^31)
+derived once from the float scale ratio (`quantizeMultiplier`), GLSL via `imulExtended` / `uaddCarry`, MSL via `long`.
+`SessionOptions::deterministic` accepts only bit-exact operators (the integer ops plus pure data movement, Relu, Add/Sub/Mul
+of integers) and refuses float math such as Gemm or Softmax with an error naming the node. Fixture `quant_policy`: CPU
+equals onnxruntime bit for bit; GPU equals CPU bit for bit on lavapipe and llvmpipe, also with split dispatch. Float models
+are quantized offline (onnxruntime static quantization, QOperator format, with a calibration set); the training/export
+script in `tools/neural/` (N4) wraps that step. Next: N4 ECS policies.
 
 ### Accuracy against onnxruntime
 

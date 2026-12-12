@@ -38,6 +38,11 @@ struct SessionOptions {
     std::vector<std::pair<std::string, Shape>> inputShapes;
     int64_t defaultDim = 1;   // value for unknown dimensions not given above (batch = 1)
     bool fuseActivations = true;
+    // Deterministic numeric mode: only operators whose CPU and GPU results are bit-identical on every machine are
+    // accepted (quantized QLinearMatMul / QLinearConv, Quantize / DequantizeLinear, data movement, max pooling,
+    // comparisons, ReLU / Clip / ArgMax); any float arithmetic operator is refused with a list. Use quantizeModel()
+    // (NeuralQuantize.h) to turn a float policy into such a model.
+    bool deterministic = false;
     // GPU device for Backend::Gpu / Auto (a compute device, e.g. compute::ComputeRuntime::device()). The session opens
     // its own frame on it in run(); use encodeGpu() to record into a frame the caller already opened.
     gfx::Device* device = nullptr;

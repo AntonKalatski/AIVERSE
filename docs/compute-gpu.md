@@ -373,7 +373,8 @@ order-dependent spacing test. Fixture: `tests/render/compute_gpu_terrain_brush_f
 order, operands in a constant buffer W and an activation arena A addressed like the CPU `StepMemory`. Steps larger than
 one dispatch run as several dispatches with a base index. Check: `|gpu - cpu| <= 1e-4 + 1e-3 |cpu|`
 (`tests/render/compute_gpu_neural_fixture.h`); measured on lavapipe and llvmpipe: max error 4.8e-7. The integer path for
-the deterministic mode (`neural.int_gemm`, BitExact) follows in stage N3. Planning and ONNX parsing are control / I/O code
+the deterministic mode (`neural.int_gemm`, `neural.quantize`, BitExact) uses the same bodies: int32 accumulation and
+fixed-point requantize, GPU output compared bit for bit (lavapipe, llvmpipe: identical, also with split dispatch). Planning and ONNX parsing are control / I/O code
 outside the rule. Details: `docs/neural.md`.
 
 ## Cave density and mesh
