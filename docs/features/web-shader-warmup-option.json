@@ -16,7 +16,10 @@
     ".github/workflows/web-shader-warmup-contract.yml",
     "aiverse-release-build",
     "docs/startup-loading.md",
-    "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+    "docs/agent-handoffs/web-shader-warmup-option-initial.md",
+    "skills/workflow/aiverse-release-build/SKILL.md",
+    "docs/devlog/systems.json",
+    "docs/agent-handoffs/web-shader-warmup-default-after-first-frame.md"
   ],
   "traits": {
     "editable": false,
@@ -27,14 +30,15 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Build option packaging.targets.web.shaderWarmup (all|visible|after-first-frame): aiversebuild --shader-warmup / MCP build_start shaderWarmup -> CMake AIVERSE_WEB_SHADER_WARMUP -> ClientLoading.cpp. On sliced web loading (no KHR_parallel_shader_compile) types outside the chosen set are queued and linked after the first map frame, one program per frame (GameClient::framePostLoadWarm). Client --shader-warmup / URL ?shader-warmup= overrides at run time.",
+      "note": "Build option packaging.targets.web.shaderWarmup (all|visible|after-first-frame): aiversebuild --shader-warmup / MCP build_start shaderWarmup -> CMake AIVERSE_WEB_SHADER_WARMUP -> ClientLoading.cpp. On sliced web loading (no KHR_parallel_shader_compile) types outside the chosen set are queued and linked after the first map frame, one program per frame (GameClient::framePostLoadWarm). Client --shader-warmup / URL ?shader-warmup= overrides at run time. Default since 4.1.0: after-first-frame (kWebShaderWarmupDefault, CMake cache default, ClientLoading fallback define 2).",
       "evidence": [
-        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md",
+        "docs/agent-handoffs/web-shader-warmup-default-after-first-frame.md"
       ]
     },
     "architecture": {
       "status": "pass",
-      "note": "Reuses the existing loading link budget (beginLoadingShaderWarmup) and Renderer3D model pipeline jobs; no new renderer path. Default all keeps the previous behaviour.",
+      "note": "Reuses the existing loading link budget (beginLoadingShaderWarmup) and Renderer3D model pipeline jobs; no new renderer path. Default after-first-frame (4.1.0); all keeps the previous behaviour as a project setting.",
       "evidence": [
         "docs/agent-handoffs/web-shader-warmup-option-initial.md"
       ]
@@ -55,7 +59,7 @@
     },
     "mcp": {
       "status": "pass",
-      "note": "build_start gains shaderWarmup (enum all, visible, after-first-frame).",
+      "note": "build_start gains shaderWarmup (enum all, visible, after-first-frame; default after-first-frame since 4.1.0).",
       "evidence": [
         "docs/agent-handoffs/web-shader-warmup-option-initial.md"
       ]
@@ -115,9 +119,10 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "tests/build/web-shader-warmup/settings.cpp (JSON setting, override, invalid values) passes; workflow web-shader-warmup-contract. Web build and Chromium smoke without KHR_parallel_shader_compile per mode: see handoff.",
+      "note": "tests/build/web-shader-warmup/settings.cpp (JSON setting, override, invalid values) passes; workflow web-shader-warmup-contract. Web build and Chromium smoke without KHR_parallel_shader_compile per mode: see handoff. 4.1.0: settings.cpp expects the after-first-frame default.",
       "evidence": [
-        "docs/agent-handoffs/web-shader-warmup-option-initial.md"
+        "docs/agent-handoffs/web-shader-warmup-option-initial.md",
+        "docs/agent-handoffs/web-shader-warmup-default-after-first-frame.md"
       ]
     },
     "handoff": {

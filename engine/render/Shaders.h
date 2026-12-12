@@ -577,6 +577,9 @@ namespace aiverse::render::shaders {
     "        // Magnified (a texel spans several pixels): the bilinear blend of four hard tests prints each\n" \
     "        // texel as a stair step along a blade's shadow edge. Filter at least 1.5 texels there.\n" \
     "        r = clamp(penumbra, min(r, u_shadow.w * (magnified ? 1.5 : 0.5)), r);\n" \
+    "        // Never blur beyond the blocker search: a pixel whose search missed the caster is lit, its neighbour\n" \
+    "        // one texel closer would spread the shadow up to shadowSoftness, so the edge drew the search pattern.\n" \
+    "        r = min(r, searchR);\n" \
     "        if (stablePlane && !magnified && diffusion <= 0.0 && r <= u_shadow.w) return sunPlaneCoverage(uv, d, gradient);\n" \
     "    }\n" \
     "    // Per-pixel rotation requires temporal resolve; without it the noise remains visible as stipple.\n" \
@@ -814,6 +817,9 @@ namespace aiverse::render::shaders {
     "        // Magnified (a texel spans several pixels): the bilinear blend of four hard tests prints each\n" \
     "        // texel as a stair step along a blade's shadow edge. Filter at least 1.5 texels there.\n" \
     "        r = clamp(penumbra, min(r, f.shadow.w * (magnified ? 1.5 : 0.5)), r);\n" \
+    "        // Never blur beyond the blocker search: a pixel whose search missed the caster is lit, its neighbour\n" \
+    "        // one texel closer would spread the shadow up to shadowSoftness, so the edge drew the search pattern.\n" \
+    "        r = min(r, searchR);\n" \
     "        if (stablePlane && !magnified && diffusion <= 0.0 && r <= f.shadow.w) return sunPlaneCoverage(sm, uv, d, gradient);\n" \
     "    }\n" \
     "    // Receiver-only spread approximates surface fibres; it never changes caster geometry.\n" \

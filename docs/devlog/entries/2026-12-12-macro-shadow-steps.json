@@ -1,0 +1,48 @@
+{
+  "id": "2026-12-12-macro-shadow-steps",
+  "date": "2026-12-12",
+  "system": "render",
+  "title": "Тени травы крупным планом без ступенек",
+  "summary": "На крупных планах MACRO края теней травинок на травинках и на почве больше не ступенчатые, а у оснований травинок появилась плотная контактная тень.",
+  "body": [
+    "Мягкость тени солнца (PCSS) больше не выходит за радиус поиска блокеров. Раньше поиск охватывал шесть текселей карты тени, а размытие доходило до shadowSoftness, примерно в 12 раз шире, поэтому край тени повторял узор выборок поиска вокруг травинки. Правка одна для GLSL и Metal, без кода под конкретную сцену.",
+    "Тени травинок на травинках стали темнее и чётче, у оснований на почве больше нет освещённых просветов. Время GPU в обеих музейных сценах не выросло."
+  ],
+  "status": "done",
+  "verified": "Metal, Apple M3 Ultra: музейные сцены v-r06 и soil-daylight, камеры 0–5 до и после; тесты sun_vsm_renderer_casters_metal и macro_* 21 из 21. Веб-сборка компилирует GLSL-вариант.",
+  "limits": "Широкие мягкие полутени от далёких объектов на мелкой карте теперь ограничены шестью текселями. Нативные Vulkan/GL и Android не запускались.",
+  "branch": "main",
+  "commit": "3a345798",
+  "author": "render",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-macro-shadow-steps/blades-before-after.jpg",
+      "caption": "Травинки: до (слева) и после",
+      "captionEn": "Blades: before (left) and after"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-macro-shadow-steps/soil-before-after.jpg",
+      "caption": "Почва: ступенчатые пятна до и мягкие тени после",
+      "captionEn": "Soil: stepped patches before, soft blade shadows after"
+    },
+    {
+      "src": "docs/devlog/media/2026-12-12-macro-shadow-steps/contact-before-after.jpg",
+      "caption": "Основания травинок с 40 мм: до и после",
+      "captionEn": "Blade bases from 40 mm: before and after"
+    }
+  ],
+  "links": [
+    {
+      "title": "MACRO",
+      "href": "docs/macro.md"
+    }
+  ],
+  "titleEn": "Close-up grass shadows without stair steps",
+  "summaryEn": "In MACRO close-ups, blade shadows on blades and on the soil no longer have stepped edges, and blade bases get a solid contact shadow.",
+  "bodyEn": [
+    "The sun shadow softness (PCSS) no longer reaches beyond the blocker search. The search covered six shadow-map texels while the blur went up to shadowSoftness, about 12 times wider, so the shadow edge traced the search pattern around each blade. One change for GLSL and Metal, no scene-specific code.",
+    "Blade shadows on blades are darker and sharper, and the soil at blade bases no longer has lit gaps. GPU time in both museum scenes did not grow."
+  ],
+  "verifiedEn": "Metal, Apple M3 Ultra: museum scenes v-r06 and soil-daylight, cameras 0-5 before and after; sun_vsm_renderer_casters_metal and macro_* tests 21 of 21. The web build compiles the GLSL variant.",
+  "limitsEn": "Wide soft penumbrae from distant casters on a fine map are now limited to six texels. Native Vulkan/GL and Android were not run."
+}

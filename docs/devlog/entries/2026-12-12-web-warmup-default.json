@@ -1,0 +1,38 @@
+{
+  "id": "2026-12-12-web-warmup-default",
+  "date": "2026-12-12",
+  "system": "build",
+  "title": "Веб: карта видна раньше по умолчанию",
+  "summary": "Веб-сборки теперь по умолчанию линкуют шейдеры моделей после первого кадра карты. В браузерах без параллельной компиляции шейдеров (Chrome на Android) карта появляется примерно вдвое быстрее.",
+  "body": [
+    "Значение по умолчанию packaging.targets.web.shaderWarmup теперь after-first-frame (issue #427). Проекту, которому нужна прежняя загрузка без подтормаживаний в первые секунды, достаточно поставить shaderWarmup: all.",
+    "В Chromium без KHR_parallel_shader_compile на карте valley первый кадр появился через 3,2 с вместо 6,6 с."
+  ],
+  "status": "done",
+  "verified": "Linux: Emscripten 6.0.13, сборка с -Werror; смоук в Chromium с расширением и без него, тест настроек.",
+  "limits": "На реальных телефонах время пока не измерено.",
+  "branch": "main",
+  "commit": "8486d432",
+  "author": "build",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-12-web-warmup-default/first-frame.jpg",
+      "caption": "Первый кадр карты в Chromium без параллельной компиляции шейдеров",
+      "captionEn": "First map frame in Chromium without parallel shader compile"
+    }
+  ],
+  "links": [
+    {
+      "title": "Startup loading",
+      "href": "docs/startup-loading.md"
+    }
+  ],
+  "titleEn": "Web: the map shows sooner by default",
+  "summaryEn": "Web builds now link model shaders after the first map frame by default. In browsers without parallel shader compile (Chrome on Android) the map appears about twice as fast.",
+  "bodyEn": [
+    "The default of packaging.targets.web.shaderWarmup is now after-first-frame (issue #427). A project that wants the previous loading without hitches in the first seconds sets shaderWarmup: all.",
+    "In Chromium without KHR_parallel_shader_compile, on the valley map, the first frame came after 3.2 s instead of 6.6 s."
+  ],
+  "verifiedEn": "Linux: Emscripten 6.0.13, build with -Werror; Chromium smoke with and without the extension, settings test.",
+  "limitsEn": "Not timed on real phones yet."
+}

@@ -385,7 +385,7 @@ private:
     // (AIVERSE_WEB_SHADER_WARMUP; URL env.AIVERSE_SHADER_WARMUP overrides) decides which model types link before the
     // first map frame. Types left out are linked after it, one program per frame (postLoadWarmTypes_).
     enum class ShaderWarmup : uint8_t { All, Visible, AfterFirstFrame };
-    ShaderWarmup shaderWarmup_ = ShaderWarmup::All;
+    ShaderWarmup shaderWarmup_ = ShaderWarmup::AfterFirstFrame;
     std::vector<bool> firstViewTypes_;
     std::vector<uint16_t> postLoadWarmTypes_;
     bool postLoadWarming_ = false;

@@ -12,10 +12,12 @@ static bool rejects(const Json& game,const std::string& override){
     return false;
 }
 int main(){
-    // No setting, or a setting for another target: the previous behaviour (all).
+    // No setting, or a setting for another target: the default (after-first-frame since 4.1.0, #427).
     for(const char* json:{"{}",R"({"packaging":{"targets":{"linux":{"shaderWarmup":"visible"}}}})"}){
-        if(webShaderWarmupMode(Json::parse(json),"")!="all")return 1;
+        if(webShaderWarmupMode(Json::parse(json),"")!="after-first-frame")return 1;
     }
+    if(std::string(aiverse::build::kWebShaderWarmupDefault)!="after-first-frame")return 9;
+    if(webShaderWarmupCmakeVars(Json::parse("{}"),"")!=" -DAIVERSE_WEB_SHADER_WARMUP=after-first-frame")return 10;
     for(const char* mode:{"all","visible","after-first-frame"}){
         if(webShaderWarmupMode(web(std::string("\"")+mode+"\""),"")!=mode)return 2;
         // --shader-warmup wins over game.json.

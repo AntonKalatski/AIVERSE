@@ -2,9 +2,9 @@
 #include "GameClient.h"
 #include "engine/view/game/GameView.h"
 #include <algorithm>
-// Build option packaging.targets.web.shaderWarmup (aiversebuild): 0 all, 1 visible, 2 after-first-frame.
+// Build option packaging.targets.web.shaderWarmup (aiversebuild): 0 all, 1 visible, 2 after-first-frame (default, #427).
 #if !defined(AIVERSE_WEB_SHADER_WARMUP)
-#define AIVERSE_WEB_SHADER_WARMUP 0
+#define AIVERSE_WEB_SHADER_WARMUP 2
 #endif
 #include <cstdio>
 #include <cstdlib>
