@@ -1,11 +1,13 @@
 # Full post-merge native validation: one Release build with the editor and HDR tests, then every
-# registered CTest case, on each push to main (and on demand via workflow_dispatch).
+# registered CTest case, nightly on main (and on demand via workflow_dispatch). It used to run on
+# each push to main, where merges every few minutes cancelled every 2-hour run before it finished
+# and held a scarce hosted macOS runner; ci.yml covers each push.
 name: AIVERSE post-merge full validation
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
+  schedule:
+    - cron: '0 2 * * *'
 
 permissions:
   contents: read

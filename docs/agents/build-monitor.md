@@ -49,3 +49,24 @@ AIVERSE macOS Terminal UI is **NOT RUN**. Guide:
 `docs/aiverse-build-monitor.md`; handoff:
 `docs/agent-handoffs/physis-stage76-build-monitor-diagnostics-2026-11-19.md`.
 
+
+## CI on main: no cancellation, compiler cache, own macOS runner (2026-12-12, 4.1.0)
+
+Roadmap `build/ci-main-stable`. Before this change every CI run on `main` was cancelled by the next
+merge (pushes every 3-10 minutes, a full run takes about two hours including runner queueing), so
+`main` never had a finished run.
+
+- `ci.yml` concurrency keeps `cancel-in-progress` for branches and PRs but not for `main`: one run
+  proceeds and GitHub keeps only the newest pending run, so each finished run covers all pushes up
+  to its commit. Do not turn cancellation back on for `main`.
+- `ci.yml` ignores pushes/PRs that touch only `site/**` or media files.
+- Linux, MinGW, Android and Steam-plugin jobs restore a ccache cache (`hendrikmuhs/ccache-action`);
+  only `main` saves it, PRs read it. CMakeLists already uses ccache as the launcher when it is on PATH.
+  Windows MSVC (Visual Studio generator) and Web are not cached.
+- `aiverse-postmerge-full-validation.yml` runs nightly (02:00 UTC) and on demand, no longer per push.
+- Flake hunting: dispatch `ci.yml` with `repeat_tests=<ctest regex>` to repeat those tests up to 50
+  times on Windows MSVC (open case: `render_model_parallel_jobs` exits 0xc0000409 on Windows only).
+- Own macOS runner: `.github/scripts/setup-mac-runner.sh` installs a runner named and labelled
+  `aiverse-mac` on the build volume. The `macos` and `plugins-ios` jobs use it for push and dispatch
+  runs once the repository variable `AIVERSE_MAC_RUNNER` is `1`; otherwise they stay on `macos-15`.
+  Pull requests never run on the own Mac (public repository, fork PRs).

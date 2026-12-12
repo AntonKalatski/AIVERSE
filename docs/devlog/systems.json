@@ -5149,6 +5149,16 @@
       ],
       "roadmap": [
         {
+          "id": "ci-main-stable",
+          "status": "in-progress",
+          "date": "2026-12-12",
+          "target": null,
+          "title": "Стабильный CI на main и свой macOS-раннер",
+          "titleEn": "Stable CI on main and an own macOS runner",
+          "text": "Прогоны CI на main больше не отменяют друг друга: идёт один прогон и ждёт самый свежий. PR только с документацией не запускают сборку, кеш компилятора ускоряет повторные сборки, macOS-джобы для main идут на собственном раннере.",
+          "textEn": "CI runs on main no longer cancel each other: one run proceeds and the newest push waits. Documentation-only PRs skip the build, a compiler cache speeds up repeat builds, and macOS jobs for main run on an own runner."
+        },
+        {
           "id": "gamecore-view-modules",
           "status": "in-progress",
           "date": "2026-12-11",
