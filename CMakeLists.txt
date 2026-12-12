@@ -2586,7 +2586,7 @@ endif()
 if(AIVERSE_BUILD_EDITOR OR AIVERSE_BUILD_TOOLS OR AIVERSE_BUILD_STUDIO_HTML5)
     # Editor core: project/map documents and the operation registry shared by the editor and aiversemcp.
     add_library(aiverse_editor_core STATIC apps/editor/core/MapDoc.cpp apps/editor/core/MapDocPlanet.cpp apps/editor/core/Workspace.cpp apps/editor/core/StudioPlayTools.cpp apps/editor/core/Net.cpp apps/editor/core/McpInstall.cpp apps/editor/core/Projects.cpp
-    apps/editor/core/DataOps.cpp apps/editor/core/BalanceOps.cpp apps/editor/core/NumberOps.cpp apps/editor/core/HapticsOps.cpp apps/editor/core/ShellCommand.cpp
+    apps/editor/core/DataOps.cpp apps/editor/core/BalanceOps.cpp apps/editor/core/NumberOps.cpp apps/editor/core/HapticsOps.cpp apps/editor/core/XrOps.cpp apps/editor/core/ShellCommand.cpp
     apps/editor/core/SimTools.cpp apps/editor/core/ScenarioOps.cpp apps/editor/core/SchemaOps.cpp apps/editor/core/PruneOps.cpp apps/editor/core/CampaignOps.cpp apps/editor/core/StrategicOps.cpp
     apps/editor/core/ToolchainOps.cpp apps/editor/core/CloudBuildOps.cpp apps/editor/core/WorldInspect.cpp)   # scenario_run, rules_lint, rules_schema keys
     target_link_libraries(aiverse_editor_core PUBLIC aiverse_game aiverse_pack) # Studio history uses shared SHA-256
@@ -3563,6 +3563,11 @@ if(AIVERSE_BUILD_TESTS AND NOT AIVERSE_PLATFORM STREQUAL "web")
     target_include_directories(aiverse_xr_webxr_protocol_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)
     target_compile_features(aiverse_xr_webxr_protocol_tests PRIVATE cxx_std_20)
     add_test(NAME xr_webxr_protocol COMMAND aiverse_xr_webxr_protocol_tests ${CMAKE_CURRENT_SOURCE_DIR}/tests/xr/fixtures/webxr_frames.json)
+    # XR stage X10b: tool helpers behind the xr_* MCP ops.
+    add_executable(aiverse_xr_tools_tests tests/xr/xr_tools_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp)
+    target_include_directories(aiverse_xr_tools_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/libraries/include)
+    target_compile_features(aiverse_xr_tools_tests PRIVATE cxx_std_20)
+    add_test(NAME xr_tools COMMAND aiverse_xr_tools_tests)
     find_program(AIVERSE_XR_NODE node)
     if(AIVERSE_XR_NODE)
         add_test(NAME xr_webxr_pack COMMAND ${AIVERSE_XR_NODE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/xr/webxr_pack.mjs)

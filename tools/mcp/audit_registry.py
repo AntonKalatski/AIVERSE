@@ -23,6 +23,7 @@ REQUIRED = {
     "lighting": ("light_list", "scene_light_create", "lightbake_get", "lightbake_set", "lightbake_bake", "lightbake_status"),
     "physis": ("physis_get", "physis_set"),
     "haptics": ("haptics_get", "haptics_validate", "haptics_set", "haptics_preview"),
+    "xr": ("xr_bindings", "xr_ar_recording_info", "xr_ar_recording_hit"),
     "lockstep": ("lockstep_project_get", "lockstep_project_set", "lockstep_replay_verify", "lockstep_desync_report", "lockstep_desync_diff"),
     "mods": ("mods_policy_get", "mods_policy_set", "mods_resolve", "mods_preview_file", "mods_new", "mods_manifest_update"),
     "playtest": ("playtest_run", "playtest_report_get"),

@@ -1,0 +1,2 @@
+XR tools: recording info, recording hit test, reference bindings passed
+XR tools: recording info, recording hit test, reference bindings passed

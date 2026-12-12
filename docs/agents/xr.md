@@ -32,6 +32,7 @@ or `engine/render/OpenXrStereo.*`. InputFlow rules (`docs/agents/inputflow.md`) 
 | `engine/xr/XrWorldUi.h` | a handful of panels × two hands of ray/plane tests per frame |
 | `engine/xr/ArSession.h` | tens of planes with ≤ 64-vertex convex outlines (fan triangulation), a few updates per second |
 | `engine/xr/WebXrProtocol.h` | decodes one small buffer per frame (I/O) |
+| `engine/xr/XrTools.h` | tool-time inspection of small recordings (I/O) |
 
 Planned and to be recorded here when they land: AR plane triangulation (convex ≤ 64 vertices, a few times per second). AR depth
 occlusion and the camera background are render passes and are compared to reference frames by PSNR.
@@ -164,3 +165,13 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   teleport, world UI, AR session, WebXR), with do-nots; registered in `tools/skills/catalog.py` and regenerated
   `skills/catalog.json` (`catalog.py check` passes; search "vr headset teleport" ranks it first).
 - Next: X10b MCP ops and Studio panels (rig/grabbable/teleporter/panel inspectors, AR recording playback).
+
+### X10b — MCP ops (2026-12-12)
+- `engine/xr/XrTools.h`: `arRecordingInfo()`, `arRecordingHit()`, `xrReferenceBindings()` (pure, no device, no files).
+- `apps/editor/core/XrOps.{h,cpp}`: `xr_bindings`, `xr_ar_recording_info`, `xr_ar_recording_hit` (read-only; paths
+  stay inside the game folder), registered in `Workspace.cpp`, Studio tool group `xr` in
+  `apps/studio-native/StudioTools.h`, family `xr` in `tools/mcp/audit_registry.py`.
+- Checks: `xr_tools` PASS (GCC -Werror -pedantic in Fixed and float modes); `XrOps.cpp` compiled with
+  `-fsyntax-only -Werror`. NOT RUN: a built `aiversemcp` (editor core is not built in the cloud container) and the
+  `audit_registry.py` xr family — needs the Mac/CI build.
+- Next: Studio inspectors for XrRig / XrGrabbable / XrTeleporter / XrWorldPanel, X9b web host, X8 native AR.
