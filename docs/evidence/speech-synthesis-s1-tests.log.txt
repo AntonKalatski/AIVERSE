@@ -1,0 +1,4 @@
+formants: i F2 0.042, a F2 0.005, u F2 0.000; a F1 0.680, i F1 0.001
+fricatives: s hi 0.983, sh hi 0.017; z/s low 40965.0
+pitch: male 115 Hz, female 210 Hz
+speech tests: 58 passed, 0 failed

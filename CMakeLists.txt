@@ -973,6 +973,17 @@ elseif(AIVERSE_PLATFORM STREQUAL "linux" OR AIVERSE_PLATFORM STREQUAL "android")
     endif()
 endif()
 
+# VOCE speech synthesis (presentation only): text -> phonemes -> prosody -> closed-form harmonic + noise renderer.
+add_library(aiverse_speech STATIC engine/audio/speech/SpeechText.cpp engine/audio/speech/SpeechRender.cpp)
+target_include_directories(aiverse_speech PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(aiverse_speech PUBLIC cxx_std_20)
+target_link_libraries(aiverse_audio PUBLIC aiverse_speech)
+if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
+    add_executable(aiverse_speech_tests tests/speech/speech_test.cpp)
+    target_link_libraries(aiverse_speech_tests PRIVATE aiverse_speech)
+    add_test(NAME speech COMMAND aiverse_speech_tests)
+endif()
+
 add_library(aiverse_game_audio STATIC engine/audio/GameAudio.cpp engine/audio/AudioScriptSound.cpp)
 target_link_libraries(aiverse_game_audio PUBLIC aiverse_game aiverse_audio)
 

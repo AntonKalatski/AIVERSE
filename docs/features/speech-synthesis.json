@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "id": "speech-synthesis",
+  "owner": "audio",
+  "changed_paths": [
+    "engine/audio/speech/Speech.h",
+    "engine/audio/speech/SpeechText.cpp",
+    "engine/audio/speech/SpeechRender.cpp",
+    "tests/speech/speech_test.cpp",
+    "CMakeLists.txt",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "Stage S1 of S0-S8: CPU core (text front end RU/EN, prosody, voices, closed-form renderer, visemes, word times) landed on the branch; audio/ECS/UI integration pending (S3-S5).",
+      "evidence": [
+        "engine/audio/speech/Speech.h"
+      ]
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Presentation-only engine/audio/speech, no libraries/ includes, viseme order shared with vivid::Viseme; GPU twin audio.speech_render pending (S2).",
+      "evidence": [
+        "engine/audio/speech/Speech.h"
+      ]
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "S1 core tests pass on Linux gcc (58/58, docs/evidence/speech-synthesis-s1-tests.json); integration, GPU twin and platform tests pending.",
+      "evidence": [
+        "tests/speech/speech_test.cpp",
+        "docs/evidence/speech-synthesis-s1-tests.json"
+      ]
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Stage handoffs per stage; S1 done.",
+      "evidence": [
+        "docs/agent-handoffs/speech-synthesis-s1-2026-12-12.md"
+      ]
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/speech-synthesis-s1-tests.json"
+  ]
+}
