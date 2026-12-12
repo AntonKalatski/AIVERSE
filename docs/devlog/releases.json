@@ -11,7 +11,13 @@
     "summaryEn": "Headlines of 4.1.0: the modeling library, Motion Director guided animation, smaller builds, Studio plugins from the catalog (Human Creator, Simulation SDK), asset packs, the whole engine in float mode and stronger build protection.",
     "note": "Planned number of the next tag: system cards say a feature in main 'will appear' in it. The integrator updates this when the release is tagged (then the entry moves into releases). Optional summary/summaryEn show on the release page; versions after it go into \"later\"."
   },
-  "later": [],
+  "later": [
+    {
+      "version": "4.2.0",
+      "summary": "Главное в 4.2.0: полная разрушаемость SHATTER.",
+      "summaryEn": "Headline of 4.2.0: full destructibility with SHATTER."
+    }
+  ],
   "releases": [
     {
       "version": "4.0.0",
