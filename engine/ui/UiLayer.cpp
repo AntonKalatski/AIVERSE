@@ -1,4 +1,5 @@
 #include "UiLayer.h"
+#include "UiScreenReader.h"
 
 #include <RmlUi/Core.h>
 #include <RmlUi/Debugger.h>
@@ -141,6 +142,7 @@ int toRmlMods(uint8_t m) {
 } // namespace
 
 struct UiLayer::Impl {
+    ScreenReader reader;   // VOCE S5: reads focus, hover and live regions when enabled
     UiSystem system;
     UiFiles files;
     UiRenderer renderer;
@@ -434,7 +436,10 @@ void UiLayer::update() {
         if (Rml::ElementDocument* d = c.GetDocument(i); d && d->IsClassSet("rtl") != impl_->rtl) d->SetClass("rtl", impl_->rtl);
     c.Update();
     syncTextInput(); // focus changed by a script or a closed document
+    impl_->reader.update(&c);
 }
+
+ScreenReader& UiLayer::screenReader() { return impl_->reader; }
 
 bool UiLayer::setLinearBlending(bool on) {
     if (!impl_) return false;

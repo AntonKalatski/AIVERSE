@@ -4390,7 +4390,7 @@
         },
         {
           "id": "screen-reader",
-          "status": "planned",
+          "status": "in-progress",
           "target": "4.2.0",
           "title": "Озвучка интерфейса для незрячих игроков",
           "titleEn": "Screen reader for blind players",

@@ -51,6 +51,7 @@ void stopTextInput() {}
 bool textInputActive() { return false; }
 }
 int testFontEffects(Rml::RenderManager& manager);
+int testScreenReader(aiverse::ui::UiLayer& ui);
 int main() {
     int errors = 0;
     auto check = [&](bool ok, const char* name) { if(!ok) { std::fprintf(stderr,"FAIL: %s\n",name); ++errors; } };
@@ -117,6 +118,7 @@ int main() {
             check(el->GetLocalProperty(Rml::PropertyId::Opacity)==nullptr,"removing the style attribute drops its properties");
         }
     }
+    check(testScreenReader(ui)==0,"screen reader");
     ui.shutdown(); check(dev.alive==0,"UI texture cleanup");
     check(ui.init(dev,nullptr,read),"reinitialize for another play session");
     ui.shutdown(); check(dev.alive==0,"second session texture cleanup");

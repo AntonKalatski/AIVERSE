@@ -5,8 +5,8 @@ follow the phonemes, subtitles know when each word is spoken, and the same voice
 (screen reader, release 4.2.0). Presentation only: the simulation never waits for or reads speech.
 
 Status: stages S1 (synthesizer), S2 (GPU twin), S3 (audio engine, `audio.json`, Lua) and S4 (talking characters:
-speaker queues, subtitles, VIVID lips) are in `main`. The screen reader (S5), external and neural voices (S6) and
-Studio / MCP (S7) follow.
+speaker queues, subtitles, VIVID lips) and S5 (screen reader for the UI) are in `main`. Platform text-to-speech,
+external and neural voices (S6) and Studio / MCP (S7) follow.
 
 ## Quick start
 
@@ -65,6 +65,35 @@ Lips: `speech.state(voice).visemes` are six weights in `vivid::Viseme` order;
 instead of snapping to the strongest one). Renderbench VIVID recipes take `"speech": {"text", "voice", "seed",
 "start", "period", "wav"}` to make a bust talk in captures (`apps/renderbench/VividHumans.h`).
 
+## Screen reader
+
+The game client reads its RmlUi documents aloud for blind and low-vision players (`engine/ui/UiScreenReader.h`,
+owned by `ui::UiLayer::screenReader()`). Off by default. Turn it on with **Ctrl+Alt+R** on any screen (InputFlow
+action `Accessibility.ToggleReader`; **Ctrl+Alt+Space** = `Accessibility.ReadAgain`, **Ctrl+Alt+A** =
+`Accessibility.ReadScreen` reads all text on the screen), from UI Lua with
+`game.screenReader(true)`, as a game default with `game.json` `"accessibility": {"screenReader": true}`, or for a test
+run with `AIVERSE_SCREEN_READER=1`. The player's choice is saved in `accessibility.cfg` in the user data folder.
+
+What it reads: the focused element when Tab, a gamepad or a script moves focus, the element under the pointer
+(`screenReaderHover`), and `aria-live` regions when their text changes (`assertive` cuts in). Each element is read as
+name, role, value and state: «Громкость музыки, ползунок, 40», "Subtitles, checkbox, checked, unavailable". Typing in
+a field is not echoed; a password is never read. Role words are Russian or English after the UI language.
+
+Make a document readable:
+
+| Markup | Effect |
+|---|---|
+| `aria-label="Settings"` | name of an icon-only control |
+| `aria-labelledby="id"` | name from another element's text (slider captions) |
+| `alt`, `title`, `placeholder` | names for images, tooltips, empty fields |
+| `role="button"`, `aria-checked`, `aria-valuenow`, `aria-valuetext`, `aria-disabled` | for custom widgets made of divs |
+| `aria-hidden="true"` | decoration skipped with its children |
+| `aria-live="polite"` / `"assertive"` | toasts, timers, alerts read when they change |
+
+`<button>`, `<a>`, `<input>` (checkbox, radio, range, text), `<select>`, `<textarea>`, `<img>`, `<h1>`..`<h6>` and
+elements with `onclick` / `data-event-click` get their roles without markup. Lines go to the voice `narrator` in
+`audio.json` `"speech"` (default voice otherwise) as one speaker, so a new focus cuts the previous line.
+
 ## Text
 
 - Russian and English, chosen per word by script, so mixed lines work.
@@ -99,5 +128,6 @@ Formant synthesis is clear but sounds synthetic. Lead characters will be able to
 ## Tests
 
 `ctest -R speech` (front end, prosody, spectra, determinism, visemes), `ctest -R speech_audio` (audio engine,
-`audio.json`, cache, 3D, speaker queues and captions), `ctest -R speech_lua` (Lua `sound` speech calls), `vivid_face`
+`audio.json`, cache, 3D, speaker queues and captions), `ctest -R speech_lua` (Lua `sound` speech calls), `aiverse_ui_viewport_tests` (screen reader over RmlUi documents),
+`ctest -R screen_reader_input` (shortcuts), `vivid_face`
 (viseme blending), `compute_gpu_vulkan` / `_gles` / `_metal` (GPU twin).

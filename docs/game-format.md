@@ -76,6 +76,10 @@ sRGB-encoded layer and one full-screen pass composites it over the scene in line
 nothing). GPUs without sRGB render targets silently keep the default. Code: `engine/ui/UiColor.h` (curves, key),
 `UiLinear.*` (layer + composite, GLSL and MSL), RHI `PixelFormat::RGBA8_sRGB`, `Device::copyColor`.
 
+Optional `"accessibility"` block: `{"screenReader": false, "screenReaderHover": true}` sets the default of the screen
+reader that reads the UI aloud (VOCE, [docs/speech.md](speech.md#screen-reader)); the player's own choice (Ctrl+Alt+R,
+Lua `game.screenReader(on)`) is saved and wins.
+
 Optional `"camera"` block (2D games, see "2D games" below):
 `{"projection": "ortho", "pitch": 90, "yaw": 0, "fov": 43, "zoom": 20, "zoomMin": 8, "zoomMax": 40, "pixelsPerCell": 32, "rotate": false}`.
 The block may start from a preset (`{"preset": "overhead-pixel"}`; list: [camera-behaviors.md](camera-behaviors.md)).
@@ -549,7 +553,8 @@ leaving a match stops only voices on the `sfx` bus.
 `"speech"`: voices for lines synthesized from text (VOCE): `{"voices": {"guard": {"preset": "male", "vary": true}},
 "sound": "speech", "cache": 64}`. With this section the bank gets a built-in `speech` sound (voice bus, 8 at once,
 music ducked by 40 %) unless it defines one. Lua `sound.say(text, {voice, seed, x, z})`; keys and presets in
-[docs/speech.md](speech.md).
+[docs/speech.md](speech.md). The game client adds an empty section when the bank has none, so the screen reader always
+has a voice; a voice named `narrator` reads the UI when present.
 
 ### spatial — 3D sound and distance
 

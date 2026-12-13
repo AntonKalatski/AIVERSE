@@ -80,6 +80,7 @@ private:
 
 void GameClient::initUi() {
     if (!ui_.init(*dev_, "fonts/ui.ttf")) { error_ = "ui: init failed"; return; }
+    setupScreenReader();
     {   // game.json "ui": {"blend": "linear"}: translucent UI blends in linear light (before any image loads)
         std::string err;
         if (ui::parseUiBlend(manifest_, &err) == ui::UiBlend::Linear) ui_.setLinearBlending(true);

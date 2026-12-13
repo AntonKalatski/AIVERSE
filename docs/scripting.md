@@ -855,6 +855,8 @@ Match view handlers may register `ui.on("keydown", function(e) ... end)`. The pa
 
 For a positional loop use `local h = sound.play("machinery", {x=12, z=5, y=1, loop=true})`. Move it with `sound.set(h, {x=13,z=5,y=1})`; stop it with `sound.stop(h, 0.2)`. Coordinates are world units, and omitted y defaults to zero.
 
+UI Lua `game.announce(text[, interrupt])` reads a message aloud when the player has the screen reader on (returns false otherwise) and `game.screenReader([on])` reads or changes that setting ([docs/speech.md](speech.md#screen-reader)); documents mark changing text with `aria-live="polite"` or `"assertive"` instead.
+
 `game.message(player, text, x, z, duration, style)` accepts optional display seconds and one project CSS class; use nil coordinates for a HUD-only line. Player 0 broadcasts. View scripts can use `view.notice(text, {duration=5, style="warning"})`; UI Lua supports `game.notice(text, 5, "warning")`. The Messages button reopens match history with newest lines first, including chat and system notices.
 
 In-match chat from the Messages panel travels in the simulation command stream. Use `on("chat", function(e) ... end)` in simulation scripts to handle `e.player` and `e.text` deterministically; view scripts can use `view.on("chat", fn)`. Each message is one line of UTF-8, up to 256 bytes. Lobby chat uses its existing relay.

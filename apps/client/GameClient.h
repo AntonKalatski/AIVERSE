@@ -84,6 +84,7 @@
 #include "ClientTelemetry.h"
 #include "ClientGamepad.h"
 #include "ClientInputRouting.h"
+#include "ScreenReaderInput.h"
 #include "engine/view/game/GameViewScript.h"
 #include "engine/compute/ComputeRuntime.h"
 
@@ -789,6 +790,9 @@ private:
     bool messageLogOpen_ = false;
 
     // input
+    ScreenReaderInput readerInput_;      // Ctrl+Alt+R / Ctrl+Alt+Space: screen reader on/off, read again (any screen)
+    void setupScreenReader();            // narrator -> VOCE, saved setting, UI language
+    void setScreenReader(bool on, bool save);
     ClientInputRouting inputShortcuts_;  // presentation-only semantic Actions -> validated Commands
     std::vector<Entity> selection_;
     std::array<std::vector<Entity>, 10> groups_;

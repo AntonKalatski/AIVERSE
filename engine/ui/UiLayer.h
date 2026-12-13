@@ -25,6 +25,8 @@ typedef struct lua_State lua_State;
 
 namespace aiverse::ui {
 
+class ScreenReader;
+
 class UiLayer {
 public:
     UiLayer();
@@ -119,6 +121,8 @@ public:
     float dpRatio() const;              // framebuffer pixels per dp
     bool textInputFocused() const;
     void toggleDebugger();              // RmlUi visual debugger (F8 in the client)
+    // Screen reader (engine/ui/UiScreenReader.h): off by default; the host sets its narrator and settings.
+    ScreenReader& screenReader();
 
     struct Impl;
 private:

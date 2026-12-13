@@ -1,6 +1,7 @@
 // GameClient input: platform events, picking, selection, commands and their acknowledgements, notices
 // and simulation event processing. Split from GameClient.cpp (build memory).
 #include <algorithm>
+#include "engine/ui/UiScreenReader.h"
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -224,6 +225,11 @@ void GameClient::event(const Event& incoming) {
         (e.type == EventType::MouseMove || e.type == EventType::MouseDown || e.type == EventType::MouseUp ||
          e.type == EventType::MouseWheel) && platform::pointerLocked();
     if (encounterPointer && e.type == EventType::MouseWheel) return;
+    for (const std::string& a : readerInput_.onEvent(e)) {   // screen reader shortcuts work on every screen
+        if (a == "Accessibility.ToggleReader") setScreenReader(!ui_.screenReader().enabled(), true);
+        else if (a == "Accessibility.ReadScreen") ui_.screenReader().readScreen(ui_.context());
+        else ui_.screenReader().readAgain();
+    }
     bool uiWants = !encounterPointer && ui_.handleEvent(e);
     if (e.type == EventType::FocusLost) {
         telemetry_.flush();   // the OS may kill a backgrounded app: send / store what was measured

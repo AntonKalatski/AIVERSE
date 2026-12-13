@@ -1,0 +1,9 @@
+{
+  "sha": "f372502ce8677137f34676384a856458358812f9",
+  "argv": [
+    "/tmp/bspeech/aiverse_ui_viewport_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/speech-synthesis-s5-ui-tests.log.txt",
+  "sha256": "6a6569a6c9038524b0ca40b7ae57e740cd4e367ce47f54958c0005a1823e4ab0"
+}

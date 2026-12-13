@@ -1,4 +1,5 @@
 #include "engine/ui/UiLanguage.h"
+#include "engine/ui/UiScreenReader.h"
 #include "engine/ui/RaceHud.h"
 #include "engine/platform/WindowSettings.h"
 #include "engine/platform/Haptics.h"
@@ -317,6 +318,7 @@ void GameClient::initAudio() {
     if (platform::readContentFile(manifest_.getStr("audio", "audio.json"), text)) { // a game without audio.json is silent
         try {
             Json bank = Json::parse(text);
+            if (!bank.has("speech")) bank.set("speech", Json::object());   // VOCE default voice for the screen reader
             world::addPhysisNatureSounds(bank);   // synth fallbacks unless audio.json has its own
             world::addPhysisTornadoSounds(bank);
             std::string err;
@@ -386,6 +388,48 @@ void GameClient::hapticSimEvent(const SimEvent& ev) {
         if (r.who == "self" ? !mine : r.who == "target" ? !target : !(mine || target || mod().isVisible(*sim_, human_, ev.pos))) continue;
         const float magnitude = r.magnitude == "value" ? float(ev.value) : r.magnitude == "fixed" ? float(double(ev.value) / 65536.0) : 1.f;
         haptics.triggerRule(index, magnitude);
+    }
+}
+
+// Screen reader (VOCE S5): lines go to the "narrator" voice (default voice when audio.json defines none) as one
+// speaker, so a new focus cuts the previous line. Setting: <userData>/accessibility.cfg, game.json
+// "accessibility": {"screenReader": true} as the default, AIVERSE_SCREEN_READER=1 to force it on.
+static constexpr uint64_t kScreenReaderSpeaker = 0x5C2EE9EADE2ull;
+void GameClient::setupScreenReader() {
+    ui::ScreenReader& sr = ui_.screenReader();
+    sr.setNarrator([this](const std::string& text, bool interrupt) {
+        audio::SpeakOrder o;
+        o.speaker = kScreenReaderSpeaker;
+        o.voice = scriptSoundImpl_.speech().voice("narrator") ? "narrator" : "";
+        o.text = text;
+        o.interrupt = interrupt;
+        o.priority = 10;
+        scriptSoundImpl_.speech().speak(std::move(o));
+    });
+    ui::ScreenReaderSettings rs;
+    rs.lang = loc_.language();
+    rs.enabled = manifest_["accessibility"].getBool("screenReader", false);
+    rs.hover = manifest_["accessibility"].getBool("screenReaderHover", true);
+    std::ifstream f(platform::userDataDir() + "/accessibility.cfg");
+    for (std::string k; f >> k;) {
+        int v = 0;
+        if (!(f >> v)) break;
+        if (k == "screenReader") rs.enabled = v != 0;
+        else if (k == "screenReaderHover") rs.hover = v != 0;
+    }
+    if (const char* env = std::getenv("AIVERSE_SCREEN_READER")) rs.enabled = std::string(env) != "0";
+    sr.setSettings(rs);
+}
+void GameClient::setScreenReader(bool on, bool save) {
+    ui::ScreenReader& sr = ui_.screenReader();
+    auto rs = sr.settings();
+    if (rs.enabled == on) return;
+    if (!on) sr.announce(loc_.language().rfind("ru", 0) == 0 ? "Экранный диктор выключен" : "Screen reader off", true);
+    rs.enabled = on;
+    sr.setSettings(rs);
+    if (save) {
+        std::ofstream f(platform::userDataDir() + "/accessibility.cfg");
+        if (f) f << "screenReader " << (on ? 1 : 0) << "\nscreenReaderHover " << (rs.hover ? 1 : 0) << "\n";
     }
 }
 
@@ -476,6 +520,7 @@ void GameClient::applyLanguage(const std::string& tag, bool save) {
     langNames_.clear();
     for (auto& l : langs_.available) langNames_.push_back(i18n::languageSelfName(reader, l));
     gameName_ = loc_.trOr("game.name", manifest_.getStr("name", "AIVERSE"));
+    if (ui_.context()) { auto rs = ui_.screenReader().settings(); rs.lang = loc_.language(); ui_.screenReader().setSettings(rs); }
     if (!platform::hostedView()) platform::setTitle(gameName_);   // hosted: the editor keeps its title
     rules_ = loadRules(rulesJson_);
     localizeRules(rules_, loc_);

@@ -31,7 +31,19 @@
     "engine/character/vivid/Face.cpp",
     "tests/vivid/face.cpp",
     "apps/renderbench/VividHumans.h",
-    "tests/speech/speech_lua_test.cpp"
+    "tests/speech/speech_lua_test.cpp",
+    "engine/ui/UiScreenReader.h",
+    "engine/ui/UiScreenReader.cpp",
+    "engine/ui/UiLayer.h",
+    "engine/ui/UiLayer.cpp",
+    "tests/ui_screen_reader.cpp",
+    "tests/ui_viewport.cpp",
+    "apps/client/ScreenReaderInput.h",
+    "apps/client/GameClient.h",
+    "apps/client/GameClientInput.cpp",
+    "apps/client/ClientScript.cpp",
+    "apps/client/ClientUi.cpp",
+    "tests/speech/screen_reader_input_test.cpp"
   ],
   "traits": {
     "editable": true,
@@ -166,6 +178,8 @@
     "docs/evidence/speech-synthesis-s2-gpu-vulkan.json",
     "docs/evidence/speech-synthesis-s3-audio-tests.json",
     "docs/evidence/speech-synthesis-s4-audio-tests.json",
-    "docs/evidence/speech-synthesis-s4-lua-tests.json"
+    "docs/evidence/speech-synthesis-s4-lua-tests.json",
+    "docs/evidence/speech-synthesis-s5-ui-tests.json",
+    "docs/evidence/speech-synthesis-s5-input-tests.json"
   ]
 }
