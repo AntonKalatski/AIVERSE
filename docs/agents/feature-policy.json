@@ -2671,6 +2671,14 @@
       },
       "api_paths": []
     },
+    "export-sources-configure": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "export-sources-configure"
+      },
+      "api_paths": []
+    },
     "emscripten-6-ci-release": {
       "requires": [],
       "roadmap": {

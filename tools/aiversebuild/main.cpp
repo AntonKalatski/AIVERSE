@@ -1167,6 +1167,8 @@ aiverse::build::BrandingContext branding(const Game& g, const Options& o) {
 void exportSources(const Options& o, const fs::path& dst) {
     for (const char* d : {"engine", "third_party", "platform", "libraries"}) copyDir(o.engine / d, dst / d);
     copyDir(o.engine / "apps" / "client", dst / "apps" / "client");
+    // Desktop actor projects compile apps/actor/client.cpp into the game client (engine/actor/CMakeLists.txt).
+    if (fs::exists(o.engine / "apps" / "actor")) copyDir(o.engine / "apps" / "actor", dst / "apps" / "actor");
     if(fs::exists(o.engine / "tools" / "metal")) copyDir(o.engine / "tools" / "metal", dst / "tools" / "metal"); // optional post-link shader compilation
     copyFile(o.engine / "CMakeLists.txt", dst / "CMakeLists.txt");
     copyFile(o.engine / "LICENSE", dst / "LICENSE");

@@ -5552,6 +5552,16 @@
           "textEn": "On every push to main the own Mac captures the named walk poses of scene recipes and compares frame time and the image with a baseline. A noticeable slowdown or image change fails the check; the baseline changes only on request."
         },
         {
+          "id": "export-sources-configure",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Экспорт игры снова конфигурируется на всех платформах",
+          "titleEn": "Game exports configure again on every platform",
+          "text": "Сборка игры копирует только часть движка, а корневой CMakeLists.txt ссылался на инструменты и тесты вне неё, и экспорт не конфигурировался. Такие цели теперь подключаются, только если их файлы есть, клиент actor-проектов входит в экспорт, а тест export_configure проверяет конфигурацию экспорта в CI.",
+          "textEn": "A game build copies only part of the engine, and the root CMakeLists.txt referenced tools and tests outside it, so exports failed to configure. Such targets are now added only when their files exist, the actor client is part of the export, and the export_configure test checks the export configure in CI."
+        },
+        {
           "id": "ci-main-stable",
           "status": "in-progress",
           "date": "2026-12-12",

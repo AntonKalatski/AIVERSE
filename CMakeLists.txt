@@ -927,7 +927,8 @@ add_library(aiverse_collab STATIC
     engine/collab/Relay.cpp)
 target_link_libraries(aiverse_collab PUBLIC aiverse_net)
 add_library(AIVERSE::collab ALIAS aiverse_collab)
-if(NOT EMSCRIPTEN)
+# tools/ is not part of a game's exported sources (aiversebuild exportSources): the relay is an engine-tree tool.
+if(NOT EMSCRIPTEN AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/collab/relay_main.cpp")
     # Room relay for sessions over the internet, run by the game developer on their own machine (docs/collab.md C8).
     add_executable(aiverse_collab_relay tools/collab/relay_main.cpp)
     target_link_libraries(aiverse_collab_relay PRIVATE aiverse_collab)
@@ -1221,7 +1222,8 @@ if(NOT EMSCRIPTEN)
     add_library(aiverse_voice_relay_server STATIC engine/voice/VoiceRelayServer.cpp)
     target_link_libraries(aiverse_voice_relay_server PUBLIC aiverse_voice_relay aiverse_net)
     add_library(AIVERSE::voice_relay_server ALIAS aiverse_voice_relay_server)
-    if(NOT ANDROID AND NOT IOS)
+    # apps/voicerelay is not part of a game's exported sources (aiversebuild exportSources).
+    if(NOT ANDROID AND NOT IOS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/apps/voicerelay/main.cpp")
         add_executable(aiverse_voice_relay_app apps/voicerelay/main.cpp)
         set_target_properties(aiverse_voice_relay_app PROPERTIES OUTPUT_NAME aiverse_voicerelay)
         target_link_libraries(aiverse_voice_relay_app PRIVATE aiverse_voice_relay_server)
@@ -2267,6 +2269,8 @@ if(AIVERSE_VULKAN)
     target_link_libraries(aiverse_gfx_vulkan PRIVATE aiverse_glslang PUBLIC ${CMAKE_DL_LIBS})
     # WebGPU web backend (docs/webgpu.md): host-only GLSL -> SPIR-V step of the offline WGSL translator.
     # Never linked into a game or the wasm; Tint (SPIR-V -> WGSL) runs after it, see tools/webgpu/.
+    # tools/ and tests/ are absent from a game's exported sources (aiversebuild exportSources).
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/webgpu/glsl_webgpu_spv.cpp")
     if(AIVERSE_BUILD_TESTS)
         add_executable(aiverse_glsl_webgpu_spv tools/webgpu/glsl_webgpu_spv.cpp)
     else()
@@ -2274,6 +2278,7 @@ if(AIVERSE_VULKAN)
     endif()
     target_compile_features(aiverse_glsl_webgpu_spv PRIVATE cxx_std_20)
     target_link_libraries(aiverse_glsl_webgpu_spv PRIVATE aiverse_glslang)
+    endif()
     if(AIVERSE_BUILD_TESTS AND Python3_Interpreter_FOUND)
         add_test(NAME webgpu_glsl_prepare
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/webgpu/check_webgpu_prepare.py"
@@ -2281,9 +2286,11 @@ if(AIVERSE_VULKAN)
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/webgpu/fixture_webgpu_prepare.comp.glsl")
     endif()
     # Smoke app programs -> shader corpus without a GPU (tools/webgpu/smoke.mjs packs their WGSL).
-    add_executable(aiverse_webgpu_smoke_corpus EXCLUDE_FROM_ALL tests/webgpu/webgpu_smoke_corpus.cpp engine/gfx/vulkan/VkGlslText.cpp)
-    target_include_directories(aiverse_webgpu_smoke_corpus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_compile_features(aiverse_webgpu_smoke_corpus PRIVATE cxx_std_20)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/webgpu/webgpu_smoke_corpus.cpp")
+        add_executable(aiverse_webgpu_smoke_corpus EXCLUDE_FROM_ALL tests/webgpu/webgpu_smoke_corpus.cpp engine/gfx/vulkan/VkGlslText.cpp)
+        target_include_directories(aiverse_webgpu_smoke_corpus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_compile_features(aiverse_webgpu_smoke_corpus PRIVATE cxx_std_20)
+    endif()
     if(AIVERSE_BUILD_TESTS)   # offscreen device; skips without a Vulkan driver (CI: Mesa lavapipe)
         add_executable(aiverse_vulkan_two_pass_hiz_tests tests/render/vulkan_two_pass_hiz.cpp)
         target_link_libraries(aiverse_vulkan_two_pass_hiz_tests PRIVATE aiverse_gfx_vulkan aiverse_glslang)
@@ -3813,6 +3820,12 @@ if(AIVERSE_BUILD_TESTS AND Python3_Interpreter_FOUND)
     else()
         add_test(NAME release_tools COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/release/test_release.py)
     endif()
+    # A game's exported sources (aiversebuild exportSources) configure on their own: every target of the root
+    # CMakeLists.txt must have its files in the exported set or be guarded (symlinked tree: not on Windows).
+    if(NOT WIN32)
+        add_test(NAME export_configure COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/build/export_configure_test.py)
+        set_tests_properties(export_configure PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 600 LABELS "Build")
+    endif()
 endif()
 
 # Project import (shared Python pipeline + editor/MCP bridge).
@@ -4532,7 +4545,9 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_test(NAME ecs_fixed_regeneration_policy_test
         COMMAND aiverse_ecs_fixed_regeneration_policy_test)
 endif()
-add_subdirectory(games/voxel-sandbox/native games/voxel-sandbox)   # a game's own code, outside the engine
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/games/voxel-sandbox/native/CMakeLists.txt")   # absent in exported game builds
+    add_subdirectory(games/voxel-sandbox/native games/voxel-sandbox)   # a game's own code, outside the engine
+endif()
 
 # Opt-in end-to-end reusable library host, excluded from normal builds.
 option(AIVERSE_BUILD_LIBRARY_SHOWCASE "Build native library integration showcase" OFF)
