@@ -1641,13 +1641,22 @@ private:
         ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(p.x+r,p.y+h*.5f),r,color);
         ImGui::Dummy(ImVec2(r*2.4f,h));ImGui::SameLine(0,ImGui::GetFontSize()*.3f);
     }
+    // Phone landscape (touch, wider than tall): the whole MARKUP UI is drawn smaller so the bars stay
+    // thin and leave the frame visible (user 2026-12-13: "нужно компактнее").
     void draw() {
+        const auto d=ImGui::GetIO().DisplaySize;
+        const bool phoneLandscape=platform::isTouchDevice()&&!(d.y>d.x*1.1f);
+        if(phoneLandscape)ImGui::PushFont(nullptr,ImGui::GetStyle().FontSizeBase*.8f);
+        drawLayout();
+        if(phoneLandscape)ImGui::PopFont();
+    }
+    void drawLayout() {
         const auto display=ImGui::GetIO().DisplaySize;
         const bool touch=platform::isTouchDevice();
         const auto in=platform::safeAreaInsets();
         const float kb=platform::softKeyboardHeight();
-        const float em=ImGui::GetFontSize(),pad=em*.8f;
         const bool portrait=display.y>display.x*1.1f;
+        const float em=ImGui::GetFontSize(),pad=em*(touch&&!portrait?.45f:.8f);
         std::vector<markup::ViewRect> occluders;
         bool active=false;ImVec2 textMin{},textMax{};
         const auto trackText=[&]{if(ImGui::IsItemActive()){active=true;textMin=ImGui::GetItemRectMin();textMax=ImGui::GetItemRectMax();}};
@@ -1655,17 +1664,22 @@ private:
         const bool narrow=display.x<em*34;
         const bool sideTools=touch&&!portrait;
         // Tool buttons shrink to fit one row on a narrow screen (8 buttons with spacing).
-        const float topH=ImGui::GetFrameHeight()*1.35f+em*1.2f+pad;
+        const float topH=ImGui::GetFrameHeight()*(sideTools?1.1f:1.35f)+em*(sideTools?.9f:1.2f)+pad;
         // Phone landscape: tools become a right rail spanning below the top bar to the bottom.
         const float toolSide=sideTools?
-            std::min(ImGui::GetFrameHeight()*1.35f,(display.y-in.top-in.bottom-topH-pad-kb-em*1.2f)/8.f-ImGui::GetStyle().ItemSpacing.y):
+            std::min(ImGui::GetFrameHeight()*1.1f,(display.y-in.top-in.bottom-topH-pad-kb-em*1.2f)/8.f-ImGui::GetStyle().ItemSpacing.y):
             std::min(ImGui::GetFrameHeight()*1.35f,(display.x-in.left-in.right-2*pad-em*1.2f)/8.f-ImGui::GetStyle().ItemSpacing.x);
         const float bar=toolSide+em*1.2f;
         const bool shortScreen=display.y<em*22;
         const float composerH=narrow?ImGui::GetFrameHeight()*3.4f+em*1.4f:
+            sideTools?ImGui::GetFrameHeight()*1.25f+em*.9f:
             shortScreen?ImGui::GetFrameHeight()*1.6f+em:ImGui::GetFrameHeight()*(touch?2.2f:2.f)+em;
         // Portrait lists mark notes under the frame. A fixed reservation keeps the frame from
         // moving while the user draws (the list scrolls past three marks).
+        // Phone landscape (touch, tools on the right rail): short labels in the top bar so the status pill
+        // and the frame actions never meet, and the Agent panel starts closed (it opens over the frame).
+        const bool compact=narrow||sideTools;
+        if(!agentPanelChosen_)agentPanel_=!touch;
         const std::size_t noteRows=portrait?3:0;
         const float notesH=noteRows?float(noteRows)*(ImGui::GetFrameHeight()+ImGui::GetStyle().ItemSpacing.y)+em+pad:0;
         // 1) Canvas: frozen frame, accent border, redactions and marks.
@@ -1679,6 +1693,12 @@ private:
         if(portrait) {
             areaMin.y+=ImGui::GetFrameHeight()+pad*2.5f;
             areaMax.y-=bar+composerH+pad*3+kb+notesH;
+        } else if(sideTools) {
+            // Phone landscape: the frame sits between the top bar, the composer and the tool rail,
+            // so no panel covers the picture of the game.
+            areaMin.y+=topH;
+            areaMax.y-=composerH+pad*2+kb;
+            areaMax.x-=bar+pad;
         }
         const ImVec2 area(std::max(1.f,areaMax.x-areaMin.x),std::max(1.f,areaMax.y-areaMin.y));
         const float scale=std::max(0.001f,std::min(area.x/float(key_.width),area.y/float(key_.height)));
@@ -1799,7 +1819,7 @@ private:
         {
             Glass g("##markup-status",ImVec2(in.left+pad,in.top+pad),ImVec2(0,0),occluders);
             dot(Accent);
-            if(narrow)ImGui::TextUnformatted("MARKUP");
+            if(compact)ImGui::TextUnformatted("MARKUP");
             else if(tick_)ImGui::Text("MARKUP \xC2\xB7 paused \xC2\xB7 tick %llu",static_cast<unsigned long long>(*tick_));
             else ImGui::TextUnformatted("MARKUP \xC2\xB7 paused");
             const auto ev=evidence();
@@ -1807,7 +1827,7 @@ private:
             ImGui::SameLine(0,em);
             dot(ok?IM_COL32(111,220,154,255):IM_COL32(107,115,128,255));
             ImGui::PushStyleColor(ImGuiCol_Text,ImVec4(.67f,.71f,.76f,1));
-            char chip[48];std::snprintf(chip,sizeof chip,narrow?"%d/%zu":"%d/%zu evidence",int(ok),ev.size());
+            char chip[48];std::snprintf(chip,sizeof chip,compact?"%d/%zu":"%d/%zu evidence",int(ok),ev.size());
             ImGui::TextUnformatted(chip);
             ImGui::PopStyleColor();
             const bool hovered=ImGui::IsItemHovered();
@@ -1824,7 +1844,7 @@ private:
         {
             Glass g("##markup-frame",ImVec2(display.x-in.right-pad,in.top+pad),ImVec2(1,0),occluders);
             // Narrow screens: smaller actions so they clear the status pill.
-            const float h=ImGui::GetFrameHeight()*(narrow?1.1f:1.35f);
+            const float h=ImGui::GetFrameHeight()*(compact?1.1f:1.35f);
             if(clipIndex_<0&&iconButton("##refresh",Icon::Refresh,false,"Refresh paused frame",h)&&!refreshShot_&&!session_.activeStroke()
 #if defined(AIVERSE_BRIDGE_ORIGIN)
                &&patchSession_.phase()!=livepatch::Phase::Staged&&patchAction_==PatchAction::None
@@ -1839,15 +1859,23 @@ private:
                 ImGui::SameLine();
             }
 #if defined(AIVERSE_BRIDGE_ORIGIN)
-            if(ImGui::Button(agentPanel_?"Agent \xE2\x96\xB4":"Agent \xE2\x96\xBE",ImVec2(0,h)))agentPanel_=!agentPanel_;
+            // The font has no arrow glyphs (a box with "?" on phones): draw the open/closed triangle.
+            if(ImGui::Button("Agent    ##agent",ImVec2(0,h))){agentPanel_=!agentPanel_;agentPanelChosen_=true;}
+            {
+                const auto mn=ImGui::GetItemRectMin(),mx=ImGui::GetItemRectMax();
+                const float t=em*.28f,cx=mx.x-ImGui::GetStyle().FramePadding.x-t,cy=(mn.y+mx.y)*.5f;
+                const ImU32 c=ImGui::GetColorU32(ImGuiCol_Text);
+                if(agentPanel_)ImGui::GetWindowDrawList()->AddTriangleFilled(ImVec2(cx-t,cy+t*.5f),ImVec2(cx+t,cy+t*.5f),ImVec2(cx,cy-t*.6f),c);
+                else ImGui::GetWindowDrawList()->AddTriangleFilled(ImVec2(cx-t,cy-t*.5f),ImVec2(cx+t,cy-t*.5f),ImVec2(cx,cy+t*.6f),c);
+            }
             ImGui::SameLine();
 #endif
             if(cameraAllowed()) {
-                if(narrow?iconButton("##camera",Icon::Camera,false,"Move the map camera",h):ImGui::Button("Camera",ImVec2(0,h)))startCamera();
-                if(!narrow&&ImGui::IsItemHovered())ImGui::SetTooltip("Move the map camera (match stays paused), then capture a new frame. Resume puts the camera back.");
+                if(compact?iconButton("##camera",Icon::Camera,false,"Move the map camera",h):ImGui::Button("Camera",ImVec2(0,h)))startCamera();
+                if(!compact&&ImGui::IsItemHovered())ImGui::SetTooltip("Move the map camera (match stays paused), then capture a new frame. Resume puts the camera back.");
                 ImGui::SameLine();
             }
-            close=ImGui::Button(narrow?"Resume":"Close & resume",ImVec2(0,h));
+            close=ImGui::Button(compact?"Resume":"Close & resume",ImVec2(0,h));
         }
         // 4) Clip scrubber (only when frames were recorded).
         const float composerBottom=display.y-in.bottom-pad-kb;
@@ -1894,7 +1922,7 @@ private:
                 std::min(display.x-in.left-in.right-2*pad,portrait?1e9f:std::max(em*28,display.x*.55f));
             Glass g("##markup-composer",sideTools?ImVec2(in.left+pad,composerBottom):ImVec2(display.x*.5f,composerBottom),
                     sideTools?ImVec2(0,1):ImVec2(.5f,1),occluders,ImVec2(w,composerH));
-            const float bh=ImGui::GetFrameHeight()*(shortScreen?1.15f:touch?1.6f:1.45f);
+            const float bh=ImGui::GetFrameHeight()*(sideTools?1.1f:shortScreen?1.15f:touch?1.6f:1.45f);
             const char* primary=
 #if defined(AIVERSE_BRIDGE_ORIGIN)
                 bridge_.paired()&&clipIndex_<0?nullptr:
@@ -1965,10 +1993,11 @@ private:
 #if defined(AIVERSE_BRIDGE_ORIGIN)
         // 7) Agent panel: pairing, Send to Agent, proposals, developer edits and history.
         if(agentPanel_) {
-            const float top=in.top+pad*2+ImGui::GetFrameHeight()*1.35f+em;
+            const float top=sideTools?in.top+topH:in.top+pad*2+ImGui::GetFrameHeight()*1.35f+em;
             const ImVec2 sz=portrait?ImVec2(display.x-in.left-in.right-2*pad,std::max(em*8,toolbarBottom-bar-pad-top)):
                 ImVec2(std::min(em*24,display.x*.4f),std::max(em*8,(sideTools?composerBottom-composerH:toolbarBottom-bar)-pad-top));
-            Glass g("##markup-agent",ImVec2(display.x-in.right-pad,top),ImVec2(1,0),occluders,sz,.92f);
+            // Phone landscape: left of the tool rail, never over it.
+            Glass g("##markup-agent",ImVec2(display.x-in.right-pad-(sideTools?bar+pad:0.f),top),ImVec2(1,0),occluders,sz,.92f);
             if(clipIndex_<0)drawBridge(active,textMin,textMax);
             else ImGui::TextWrapped("Historical clip: local copy/save only; return to live frame for Agent Bridge and edits.");
         }
@@ -2207,6 +2236,7 @@ private:
     bool initialized_=false,layerCreated_=false,textInput_=false,cleanupPending_=false,focused_=true,showEvidence_=false;
 #if defined(AIVERSE_BRIDGE_ORIGIN)
     bool agentPanel_=true;
+    bool agentPanelChosen_=false;   // until the user toggles it: open on desktop, closed on touch screens
 #endif
     std::array<char,markup::Session::MaxCommentBytes+1> comment_{};
     std::vector<std::array<char,markup::MaxNoteBytes+1>> noteBuf_;
