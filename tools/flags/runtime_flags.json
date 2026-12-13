@@ -145,6 +145,18 @@
    "area": "apps/client",
    "summary": ""
   },
+  "AIVERSE_CAPTURE_PITCH": {
+   "area": "apps/modelview",
+   "summary": "model capture camera pitch, radians (default 0.3)"
+  },
+  "AIVERSE_CAPTURE_SIZE": {
+   "area": "apps/modelview",
+   "summary": "model capture side in pixels, 64-4096 (default 512)"
+  },
+  "AIVERSE_CAPTURE_YAW": {
+   "area": "apps/modelview",
+   "summary": "model capture camera yaw, radians (default 0.55)"
+  },
   "AIVERSE_CITY": {
    "area": "apps/client",
    "summary": ""
@@ -1037,6 +1049,10 @@
    "area": "engine/platform",
    "summary": ""
   },
+  "AIVERSE_SCREEN_READER": {
+   "area": "apps/client",
+   "summary": "0 = screen reader off, anything else = on (overrides saved setting)"
+  },
   "AIVERSE_SCRIPT_LOG": {
    "area": "apps/client",
    "summary": "view scripts' log lines too (\"[view]\" / \"[view error]\")"
@@ -1044,6 +1060,10 @@
   "AIVERSE_SEED": {
    "area": "apps/client",
    "summary": "testing: reproducible matches"
+  },
+  "AIVERSE_SHADER_CORPUS_DIR": {
+   "area": "engine/gfx",
+   "summary": "folder to dump compiled GLSL + SPIR-V shader corpus (off when unset)"
   },
   "AIVERSE_SHADER_WARMUP": {
    "area": "apps/client",
