@@ -17,6 +17,7 @@
     "docs/features/agent-windows-no-focus.json",
     "docs/game-format.md",
     "docs/ru/game-format.md",
+    "docs/runtime-flags.md",
     "engine/platform/WindowPresence.h",
     "engine/platform/linux/PlatformLinux.cpp",
     "engine/platform/macos/PlatformMac.mm",
@@ -24,6 +25,7 @@
     "run-tests.sh",
     "skills/verification/aiverse-visual-qa/SKILL.md",
     "tests/tests_editor.cpp",
+    "tools/flags/runtime_flags.json",
     "tools/importers/unity_ui/test_import.py",
     "tools/mcp/main.cpp",
     "tools/renderbench/run.py"

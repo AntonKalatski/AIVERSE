@@ -59,7 +59,7 @@
   },
   "AIVERSE_BACKGROUND": {
    "area": "engine/platform",
-   "summary": ""
+   "summary": "never activate, not even on a click; macOS: window off screen, no Dock icon (WindowPresence.h)"
   },
   "AIVERSE_BAKED": {
    "area": "engine/render",
@@ -856,6 +856,10 @@
   "AIVERSE_NIGHT": {
    "area": "engine/view",
    "summary": ""
+  },
+  "AIVERSE_NO_FOCUS": {
+   "area": "engine/platform",
+   "summary": "agent / test runs: window shown but never takes keyboard focus (WindowPresence.h)"
   },
   "AIVERSE_OSK": {
    "area": "engine/ui",
