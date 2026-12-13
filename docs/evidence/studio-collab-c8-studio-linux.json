@@ -1,0 +1,9 @@
+{
+  "sha": "0cbcb3dfb5d072a0fa359aebefd361631ba117fc",
+  "argv": [
+    "/tmp/cbuild/aiverse_collab_studio_tests"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-collab-c8-studio-linux.log.txt",
+  "sha256": "86e0d4ec49c0aec70dcbe45dbe29bb170234fa8b7b46b9b338a27b23a8e4fe6d"
+}

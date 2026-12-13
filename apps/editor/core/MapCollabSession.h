@@ -15,6 +15,7 @@
 #include "apps/editor/core/MapCollabFiles.h"
 #include "apps/editor/core/MapCollabJournal.h"
 #include "engine/collab/Link.h"
+#include "engine/collab/Relay.h"
 
 namespace aiverse::editor {
 
@@ -27,6 +28,9 @@ public:
     // Starts hosting the open map. `address` is what others dial ("" = this machine's LAN address);
     // port 0 = the default (47390), or a free one when it is taken. Returns status() with the invite.
     Json host(MapDoc& map, const std::string& address, uint16_t port, bool loopbackOnly, const Identity& who);
+    // Over the internet (C8): host through a room relay the developer runs (tools/collab, aiverse_collab_relay).
+    // Set before host(); "" = LAN. Accepts "ws://host:port", "host:port" or "host" (default relay port).
+    void setRelay(const std::string& relay) { relay_ = relay; }
     // Joins with an invite; the open map is replaced by the session's map at the first welcome.
     Json join(const std::string& invite, const Identity& who, collab::ParticipantLink::Connect connect = {});
     void leave();
@@ -81,6 +85,8 @@ private:
     size_t filesBackedUp_ = 0;
 
     std::unique_ptr<collab::HostServer> server_;
+    std::unique_ptr<collab::RelayHost> relayHost_;
+    std::string relay_, relayUrl_;
     std::unique_ptr<collab::Client> client_;
     std::unique_ptr<collab::ParticipantLink> link_;
     collab::Invite invite_;

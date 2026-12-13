@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, historyRow, recoveryText, filesSummary, peerLeases, parseInvite, maskInvite, safeColor, initials, linkState, onlinePeers, peerActivity, selectionIndex, changeAuthor, recentChanges, canFollow } from '../src/panels/collabLogic.ts';
+import { relayError, ago, historyRow, recoveryText, filesSummary, peerLeases, parseInvite, maskInvite, safeColor, initials, linkState, onlinePeers, peerActivity, selectionIndex, changeAuthor, recentChanges, canFollow } from '../src/panels/collabLogic.ts';
 
 const KEY = 'ab'.repeat(32);
 const status = {active:true, hosting:true, link:'joined', actor:1, invite:`aiverse-collab:1:192.168.1.5:47390#${KEY}`,
@@ -92,4 +92,15 @@ test('crash recovery prompt and history rows', () => {
   assert.equal(ago(undefined, now), 'at an unknown time');
   assert.equal(historyRow({seq:1, actor:2, name:'Anna', label:'Move tree'}), 'Anna · Move tree');
   assert.equal(historyRow({seq:2, actor:2, name:'Anna', by:'Claude', label:''}), 'Claude (agent of Anna) · Edit');
+});
+
+test('relay address check', () => {
+  assert.equal(relayError(''), '');
+  assert.equal(relayError('relay.example.org:47391'), '');
+  assert.equal(relayError('ws://relay.example.org/'), '');
+  assert.equal(relayError('[::1]:9'), '');
+  assert.match(relayError('wss://relay.example.org'), /without TLS/);
+  assert.match(relayError('relay.example.org/room'), /host:port/);
+  assert.match(relayError('user@relay'), /host:port/);
+  assert.match(relayError('http://x'), /host:port/);
 });

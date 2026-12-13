@@ -480,6 +480,7 @@ export interface StudioCollabPeerState {selection?:string[];camera?:{pos:number[
 export interface StudioCollabPeer {actor:number;name:string;color:string;kind:'human'|'agent'|string;online:boolean;state:StudioCollabPeerState}
 export interface StudioCollabChange {seq:number;actor:number;by?:string;label:string}
 export interface StudioCollabStatus {active:boolean;hosting?:boolean;invite?:string;address?:string;online?:number;
+  relay?:{url:string;registered:boolean;error?:string};
   link?:'joined'|'connecting'|'offline';actor?:number;seq?:number;pending?:number;canUndo?:boolean;canRedo?:boolean;undoLabel?:string;
   agentCanUndo?:boolean;agentCanRedo?:boolean;recent?:StudioCollabChange[];peers?:StudioCollabPeer[];error?:string;
   files?:{shared:number;written:number;backedUp:number;backupFolder?:string;error?:string};
@@ -805,7 +806,7 @@ export interface StudioParams {
   'studio.worldProcessAreaBatchResize': {scope?:StudioGraphDocumentScope;entityIds:string[];axis:'x'|'z'|'both';pivot:'shared'|'individual'|'custom';scaleNumerator:number;scaleDenominator:number;scaleNumeratorZ?:number;scaleDenominatorZ?:number;pivotXcm?:number|null;pivotZcm?:number|null};
   'studio.wind':Record<string,never>;
   'studio.collabStatus':Record<string,never>;
-  'studio.collabHost':StudioCollabIdentity&{address?:string;port?:number;loopbackOnly?:boolean;recover?:boolean};
+  'studio.collabHost':StudioCollabIdentity&{address?:string;port?:number;loopbackOnly?:boolean;recover?:boolean;relay?:string};
   'studio.collabJoin':StudioCollabIdentity&{invite:string};
   'studio.collabLeave':Record<string,never>;
   'studio.collabPresence':{state:Pick<StudioCollabPeerState,'panel'|'field'|'status'>};

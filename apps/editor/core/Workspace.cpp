@@ -1118,8 +1118,8 @@ void Workspace::registerCoreOps() {
     // Studio's agent (own undo stack, its name on every change, its status shown to everyone).
     addLinked("collab_status","Collaborative session of the linked Studio: link state, participants with cursors/selections/status, recent changes with authors, invite (host only).",
         R"({"type":"object","properties":{},"additionalProperties":false})",requireStudioLink);
-    addLinked("collab_host","Start hosting the open map as a collaborative session; returns the invite others join with. address: what others dial (default: this machine's LAN address); port 0 = 47390 or a free one.",
-        R"({"type":"object","properties":{"address":{"type":"string"},"port":{"type":"integer","minimum":0,"maximum":65535},"loopbackOnly":{"type":"boolean"},"name":{"type":"string"}},"additionalProperties":false})",requireStudioLink);
+    addLinked("collab_host","Start hosting the open map as a collaborative session; returns the invite others join with. address: what others dial (default: this machine's LAN address); port 0 = 47390 or a free one. relay: host:port of the developer's own aiverse_collab_relay to host over the internet instead of the LAN.",
+        R"({"type":"object","properties":{"address":{"type":"string"},"port":{"type":"integer","minimum":0,"maximum":65535},"loopbackOnly":{"type":"boolean"},"relay":{"type":"string"},"name":{"type":"string"}},"additionalProperties":false})",requireStudioLink);
     addLinked("collab_join","Join a collaborative session with an invite (aiverse-collab:1:...); the linked Studio's map is replaced by the session map.",
         R"({"type":"object","properties":{"invite":{"type":"string"},"name":{"type":"string"}},"required":["invite"],"additionalProperties":false})",requireStudioLink);
     addLinked("collab_leave","Leave the collaborative session (the map keeps its current state).",

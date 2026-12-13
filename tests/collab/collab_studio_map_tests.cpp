@@ -346,6 +346,45 @@ void testJournalRecovery() {
     fs::remove_all(base);
 }
 
+void testThroughRelay() {
+    collab::RelayServer relay;
+    if (!relay.listen(0, true)) { std::printf("relay listen unavailable; skipped\n"); return; }
+    MapDoc hostMap, joinMap;
+    buildMap(hostMap);
+    MapCollabSession host, guest;
+    host.setRelay("127.0.0.1:" + std::to_string(relay.port()));
+    const Json st = host.host(hostMap, "", 0, false, {"Anna", "human", ""});
+    CHECK(st.getStr("invite").find("aiverse-collab:1:relay+ws://127.0.0.1:") == 0);
+    guest.join(st.getStr("invite"), {"Bo", "human", ""});
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(6);
+    while (std::chrono::steady_clock::now() < deadline) {
+        const uint64_t now = net::nowMs();
+        relay.poll(now);
+        host.sync(hostMap, true, "Edit", now);
+        guest.sync(joinMap, true, "Edit", now);
+        relay.poll(now);
+        if (guest.status().getStr("link") == "joined" && joinMap.data.w == 70) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    CHECK(host.status()["relay"].getBool("registered") && host.status()["relay"].getStr("url").rfind("ws://127.0.0.1:", 0) == 0);
+    CHECK(sameGrids(hostMap.data, joinMap.data) && sameEntities(hostMap.data, joinMap.data));
+    joinMap.beginEdit(); joinMap.data.entities[0].x = 33.0f; joinMap.touched();
+    const auto deadline2 = std::chrono::steady_clock::now() + std::chrono::seconds(4);
+    while (std::chrono::steady_clock::now() < deadline2 && std::abs(hostMap.data.entities[0].x - 33.0f) > 0.01f) {
+        const uint64_t now = net::nowMs();
+        relay.poll(now); host.sync(hostMap, true, "Edit", now); guest.sync(joinMap, true, "Edit", now); relay.poll(now);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    CHECK(std::abs(hostMap.data.entities[0].x - 33.0f) < 0.01f);
+    guest.leave(); host.leave();
+    // Bad relay addresses are refused before anything opens.
+    MapCollabSession bad;
+    bad.setRelay("wss://relay.example.org/x");
+    bool refused = false;
+    try { bad.host(hostMap, "", 0, false, {"Anna", "human", ""}); } catch (const std::exception&) { refused = true; }
+    CHECK(refused && !bad.active());
+}
+
 void testPresenceHelpers() {
     uint8_t rgb[3] = {1, 2, 3};
     CHECK(parseCollabColor("#4F8cff", rgb) && rgb[0] == 0x4f && rgb[1] == 0x8c && rgb[2] == 0xff);
@@ -398,6 +437,7 @@ int main() {
     testFilesUnit();
     testFilesTwoStudios();
     testJournalRecovery();
+    testThroughRelay();
     testTwoStudios();
     std::printf("collab studio map tests passed\n");
     return 0;

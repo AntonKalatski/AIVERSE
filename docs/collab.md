@@ -109,6 +109,27 @@ Participants keep their replicas, so a participant can also take over: Leave, th
 `studio.collabHistory {limit}` returns the session history with authors, newest first (the host: up to 1000
 journaled changes; a participant: its recent 64), shown under **Show full history** in the panel.
 
+## Over the internet (C8)
+
+No AIVERSE server is involved. The developer runs the room relay `aiverse_collab_relay` (built with the engine;
+`tools/collab/relay_main.cpp`, default port 47391) on any machine the participants can reach: their own VPS, a
+home server with a forwarded port. The hosting Studio enters the relay address in the Collaboration panel
+("Over the internet, through my relay"; `studio.collabHost {relay}`, MCP `collab_host {relay}`), keeps one
+WebSocket to it and registers a random 128-bit room; the invite becomes
+`aiverse-collab:1:relay+ws://<relay>:<port>/<room>#<key>`. Participants join with it as usual. The relay only
+forwards bytes between the host and each participant (`engine/collab/Relay.h`): every frame is sealed end to end
+with the invite key, so the relay can neither read nor change the session, and someone without the key is refused
+by the host exactly as on a LAN. The relay refuses a second host for a live room, unknown rooms, more than 32
+participants per room and oversized messages; when the relay or the host's link drops, the host registers the room
+again and participants reconnect on their own. The native client speaks ws:// only (no TLS), which is safe here
+because of the end-to-end sealing; put the relay behind a TLS proxy only if browsers need it.
+
+    aiverse_collab_relay --port 47391          # on your server; open TCP 47391
+    # Studio A: Collaboration > Over the internet > relay.example.org:47391 > Start session, send the invite
+    # Studio B: Collaboration > Join > paste the invite
+
+The web Studio is not a participant yet: the HTML5 build of Studio has no native session (planned with C9 or later).
+
 ## Agents (C6)
 
 An agent works inside a session through the linked Studio's agent link. Every map tool it calls is synced as
@@ -130,5 +151,5 @@ tools are refused while in a session.
 | C5 | Presence in Studio: selections and cameras in Scene, follow a participant's camera, Collaboration panel (host/join/invite, participants, own undo, changes with authors), Hierarchy dots |
 | C6 | Agents as participants: name, undo, status, area lease; MCP `collab_*` tools; skill |
 | C7 | Host journal (`collab-journal.jsonl`), restore after a crash, full session history with authors |
-| C8 | Over the internet: WebSocket and room relay; web Studio as a participant |
+| C8 | Over the internet: self-hosted room relay `aiverse_collab_relay` (end-to-end sealed, reconnects); web Studio as a participant still open |
 | C9 | Documentation, example, devlog with frames, roadmap done |

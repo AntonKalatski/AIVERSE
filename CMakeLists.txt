@@ -923,9 +923,15 @@ endif()
 add_library(aiverse_collab STATIC
     engine/collab/Document.cpp
     engine/collab/Session.cpp
-    engine/collab/Link.cpp)
+    engine/collab/Link.cpp
+    engine/collab/Relay.cpp)
 target_link_libraries(aiverse_collab PUBLIC aiverse_net)
 add_library(AIVERSE::collab ALIAS aiverse_collab)
+if(NOT EMSCRIPTEN)
+    # Room relay for sessions over the internet, run by the game developer on their own machine (docs/collab.md C8).
+    add_executable(aiverse_collab_relay tools/collab/relay_main.cpp)
+    target_link_libraries(aiverse_collab_relay PRIVATE aiverse_collab)
+endif()
 if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_executable(aiverse_collab_tests tests/collab/collab_tests.cpp)
     target_link_libraries(aiverse_collab_tests PRIVATE aiverse_collab)
@@ -933,6 +939,9 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
     add_executable(aiverse_collab_link_tests tests/collab/collab_link_tests.cpp)
     target_link_libraries(aiverse_collab_link_tests PRIVATE aiverse_collab)
     add_test(NAME collab_link_tests COMMAND aiverse_collab_link_tests)
+    add_executable(aiverse_collab_relay_tests tests/collab/collab_relay_tests.cpp)
+    target_link_libraries(aiverse_collab_relay_tests PRIVATE aiverse_collab)
+    add_test(NAME collab_relay_tests COMMAND aiverse_collab_relay_tests)
 endif()
 
 # gRPC client + protobuf codegen (agent-grpc, docs/grpc.md). Libraries are opt-in (EXCLUDE_FROM_ALL);

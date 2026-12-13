@@ -50,7 +50,11 @@
     "apps/editor/core/MapCollabFiles.h",
     "apps/editor/core/MapCollabFiles.cpp",
     "apps/editor/core/MapCollabJournal.h",
-    "apps/editor/core/MapCollabJournal.cpp"
+    "apps/editor/core/MapCollabJournal.cpp",
+    "engine/collab/Relay.h",
+    "engine/collab/Relay.cpp",
+    "tools/collab/relay_main.cpp",
+    "tests/collab/collab_relay_tests.cpp"
   ],
   "traits": {
     "editable": true,
@@ -203,6 +207,11 @@
     "docs/evidence/studio-collab-c4-typecheck-linux.json",
     "docs/evidence/studio-collab-c7-studio-linux.json",
     "docs/evidence/studio-collab-c7-web-linux.json",
-    "docs/evidence/studio-collab-c7-typecheck-linux.json"
+    "docs/evidence/studio-collab-c7-typecheck-linux.json",
+    "docs/evidence/studio-collab-c8-relay-linux.json",
+    "docs/evidence/studio-collab-c8-studio-linux.json",
+    "docs/evidence/studio-collab-c8-web-linux.json",
+    "docs/evidence/studio-collab-c8-typecheck-linux.json",
+    "docs/evidence/studio-collab-c8-mcp-linux.json"
   ]
 }

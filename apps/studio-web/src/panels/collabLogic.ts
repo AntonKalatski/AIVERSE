@@ -136,3 +136,13 @@ export function historyRow(e: StudioCollabHistoryEntry): string {
   const who = e.by ? `${e.by} (agent of ${e.name || 'participant'})` : (e.name || `Participant ${e.actor}`);
   return `${who} · ${e.label || 'Edit'}`;
 }
+
+/** Relay field check before hosting: host[:port], optional ws://; wss and paths are refused natively. */
+export function relayError(text: string): string {
+  const t = text.trim();
+  if (!t) return '';
+  if (/^wss:\/\//i.test(t)) return 'Studio connects to the relay without TLS (ws://); frames are end-to-end encrypted anyway.';
+  const rest = t.replace(/^ws:\/\//i, '').replace(/\/+$/, '');
+  if (!rest || /[\/@\s]/.test(rest) || rest.includes('://')) return 'Use host or host:port, for example relay.example.org:47391.';
+  return '';
+}

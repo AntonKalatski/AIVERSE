@@ -1790,6 +1790,7 @@ Json StudioSession::collabRequest(const std::string& method,const Json& params){
         const int64_t port=params.getInt("port",0);
         if(port<0||port>65535)throw std::runtime_error("Invalid port");
         collab_.setProjectDir(ws_.project.dir);
+        collab_.setRelay(params.getStr("relay"));
         if(params.getBool("recover")){
             Json st=collab_.hostRecovered(ws_.map,params.getStr("address"),uint16_t(port),params.getBool("loopbackOnly",false),identity());
             dropOrdinalFlags();

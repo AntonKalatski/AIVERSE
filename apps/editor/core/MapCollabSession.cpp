@@ -93,13 +93,33 @@ Json MapCollabSession::host(MapDoc& map, const std::string& address, uint16_t po
     if (files_.enabled()) doc.set("files", files_.scan());
     auto key = net::randomKey();
     auto server = std::make_unique<collab::HostServer>(doc, key);
-    const uint16_t wanted = port ? port : collab::kDefaultPort;
-    if (!server->listen(wanted, loopbackOnly) && !server->listen(0, loopbackOnly))
-        throw std::runtime_error("Cannot open a port for the collaborative session");
-    const std::string host = !address.empty() ? address : (loopbackOnly ? std::string("127.0.0.1") : primaryLanAddress());
-    invite_.address = "ws://" + host + ":" + std::to_string(server->port());
+    relayUrl_.clear();
+    if (!relay_.empty()) {   // over the internet: the room relay is the only way in
+        std::string r = relay_;
+        if (r.rfind("ws://", 0) == 0) r = r.substr(5);
+        while (!r.empty() && r.back() == '/') r.pop_back();
+        if (r.empty() || r.find('/') != std::string::npos || r.find("://") != std::string::npos || r.find('@') != std::string::npos)
+            throw std::runtime_error("Relay address must look like relay.example.org:47391 (wss is not supported natively)");
+        const bool bracketed = r[0] == '[';
+        const size_t colon = r.rfind(':');
+        if (bracketed ? r.find("]:") == std::string::npos : colon == std::string::npos)
+            r += ":" + std::to_string(collab::kDefaultRelayPort);
+        relayUrl_ = "ws://" + r;
+        invite_.address = "relay+" + relayUrl_ + "/" + collab::newRoomId();
+    } else {
+        const uint16_t wanted = port ? port : collab::kDefaultPort;
+        if (!server->listen(wanted, loopbackOnly) && !server->listen(0, loopbackOnly))
+            throw std::runtime_error("Cannot open a port for the collaborative session");
+        const std::string host = !address.empty() ? address : (loopbackOnly ? std::string("127.0.0.1") : primaryLanAddress());
+        invite_.address = "ws://" + host + ":" + std::to_string(server->port());
+    }
     invite_.key = key;
     server_ = std::move(server);
+    if (!relayUrl_.empty()) {
+        std::string url, room;
+        collab::parseRelayAddress(invite_.address, url, room);
+        relayHost_ = std::make_unique<collab::RelayHost>(*server_, url, room);
+    }
     if (journal_.open(projectDir_, journalMapPath(map), doc, wallMs())) {
         server_->host().onAccepted = [this](uint64_t seq, const collab::Change& c) {
             const auto& people = server_->host().participants();
@@ -130,6 +150,8 @@ Json MapCollabSession::join(const std::string& text, const Identity& who, collab
     invite_ = inv;
     codec_ = {};
     client_ = std::make_unique<collab::Client>(who.name, who.kind, who.color);
+    if (!connect && inv.address.rfind("relay+", 0) == 0)
+        connect = [](const std::string& address) { return collab::connectViaRelay(address); };
     link_ = std::make_unique<collab::ParticipantLink>(*client_, inv, std::move(connect));
     files_.reset(projectDir_, sessionStamp());
     filesError_.clear(); filesBackedUp_ = 0;
@@ -143,7 +165,9 @@ void MapCollabSession::leave() {
     if (link_) link_->disconnect();
     link_.reset();
     client_.reset();
+    relayHost_.reset();
     server_.reset();
+    relayUrl_.clear();
     hasShared_ = false;
     shared_ = Json();
     invite_ = {};
@@ -201,7 +225,9 @@ Json MapCollabSession::history(size_t limit) const {
 void MapCollabSession::pump(uint64_t now) {
     if (!link_) return;
     link_->poll(now);
+    if (relayHost_) relayHost_->poll(now);
     if (server_) { server_->poll(now); link_->poll(now); }
+    if (relayHost_) relayHost_->poll(now);
 }
 
 void MapCollabSession::applyRemote(MapDoc& map) {
@@ -317,6 +343,13 @@ Json MapCollabSession::status() const {
         s.set("invite", Json::string(invite_.text()));
         s.set("address", Json::string(invite_.address));
         s.set("online", Json::number(int64_t(server_->host().online())));
+        if (relayHost_) {
+            Json r = Json::object();
+            r.set("url", Json::string(relayUrl_));
+            r.set("registered", Json::fromBool(relayHost_->registered()));
+            if (!relayHost_->error().empty()) r.set("error", Json::string(relayHost_->error()));
+            s.set("relay", std::move(r));
+        }
     }
     const char* state = link_->state() == collab::ParticipantLink::State::Joined ? "joined"
                       : link_->state() == collab::ParticipantLink::State::Connecting ? "connecting" : "offline";
