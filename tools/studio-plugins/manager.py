@@ -643,7 +643,10 @@ def stage_folder(folder, manifest, stage_root):
     try:
         verify(stage)
     except ValueError as error:
-        raise ValueError(str(error) + " (run sdk.py digest after editing)") from error
+        crlf = any(b"\r\n" in (folder / name).read_bytes() for name in files)
+        hint = (" (files have CRLF line endings: check out with LF, e.g. git core.autocrlf=false, or run sdk.py digest)"
+                if crlf else " (run sdk.py digest after editing)")
+        raise ValueError(str(error) + hint) from error
     return plugin_id, info, stage
 
 

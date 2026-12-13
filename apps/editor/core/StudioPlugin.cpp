@@ -739,6 +739,10 @@ Json studioPluginRuntime() {
         auto item=Json::object();
         item.set("id",Json::string(u.id));
         item.set("version",Json::string(u.version));
+        // revision: digests of the UI module and style; pages restart a running plugin when it changes, so a Dev mode
+        // reload with an unchanged version still runs the new code.
+        const auto& entry=u.info["entry"];
+        item.set("revision",Json::string(u.info["files"].getStr(entry.getStr("ui"))+":"+u.info["files"].getStr(entry.getStr("style"))));
         item.set("title",Json::string(u.title));
         item.set("ready",Json::fromBool(u.reason.empty()));
         item.set("reason",Json::string(u.reason));

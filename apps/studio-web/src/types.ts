@@ -368,6 +368,8 @@ export interface StudioPluginRuntimeInfo {
     trust: 'trusted' | 'sandboxed'; permissions: string[];
     /** JS operations the plugin declares (contributes.ops); MCP reaches them while the plugin runs. */
     ops?: string[];
+    /** Digests of the UI module and style: a running plugin restarts when they change, even with the same version. */
+    revision?: string;
     /** What activate(studio) did in the Studio page (reported by the page; agent link calls only). */
     page?: { state: string; error: string } }[];
 }

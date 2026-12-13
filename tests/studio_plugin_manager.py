@@ -386,6 +386,10 @@ with tempfile.TemporaryDirectory() as tmp:
     # An edit without a new digest is refused with the fix; after `sdk.py digest` reload picks it up.
     (example / "main.js").write_text((example / "main.js").read_text(encoding="utf-8") + "\n// edited\n", encoding="utf-8")
     fails("reload_local", "hello-studio", text="sdk.py digest")
+    script = (example / "main.js").read_bytes()
+    (example / "main.js").write_bytes(script.replace(b"\n", b"\r\n"))
+    fails("reload_local", "hello-studio", text="CRLF line endings")
+    (example / "main.js").write_bytes(script)
     info = json.loads((example / "plugin.json").read_text(encoding="utf-8"))
     info["version"] = "1.0.1"
     (example / "plugin.json").write_text(json.dumps(info), encoding="utf-8")

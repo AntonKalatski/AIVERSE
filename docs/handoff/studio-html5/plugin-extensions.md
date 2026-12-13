@@ -324,6 +324,11 @@ folder plugins skip the catalog, signatures and review). Agents cannot switch it
   requires already-installed dependencies, and places the package like a catalog install (sandboxed or trusted).
   The folder is remembered in `state.json` `local` {id: folder}; the plugin shows a **Local** badge and
   **Reload from folder** (`reload_local`). Catalog updates are not offered for a folder install.
+- `studio_plugin_runtime` / `studio.pluginRuntime` give each plugin a `revision` (digests of its UI module and
+  style); a page restarts a running plugin when it changes, so Reload from folder runs the new code even when the
+  version stayed the same.
+- Digests are over exact bytes: `.gitattributes` keeps `examples/studio-plugins/**` LF on checkout, and a mismatch on
+  a file with CRLF line endings says so.
 - Turning Dev mode off disables every folder plugin and the plugins that require one; they stay installed, and
   enabling them needs Dev mode on again. Removing a plugin drops its folder record.
 - `tools/studio-plugins/sdk.py`: `digest FOLDER` fills `files` with the sha256 of the listed and entry files (run it

@@ -42,7 +42,7 @@ const STARTS_KEY = 'aiverse.plugins.starting';
 const SKIP_KEY = 'aiverse.plugins.skipped';
 export const SAFE_MODE_KEY = 'aiverse.plugins.safeMode';
 
-interface Running { version: string; module: PluginModule; disposables: (Disposable | (() => void))[] }
+interface Running { version: string; revision: string; module: PluginModule; disposables: (Disposable | (() => void))[] }
 
 export function createPluginRuntime(host: RuntimeHost) {
   const running = new Map<string, Running>();
@@ -100,7 +100,7 @@ export function createPluginRuntime(host: RuntimeHost) {
       return;
     }
     const disposables: (Disposable | (() => void))[] = [];
-    const entry: Running = { version: plugin.version, module: {}, disposables };
+    const entry: Running = { version: plugin.version, revision: plugin.revision ?? '', module: {}, disposables };
     const stamp = beginStart(key);
     try {
       const source = await host.module(plugin.id);
@@ -139,7 +139,7 @@ export function createPluginRuntime(host: RuntimeHost) {
     const wanted = new Map(info.plugins.map(p => [p.id, p]));
     for (const id of [...running.keys()]) {
       const p = wanted.get(id);
-      if (safeMode || !p || !p.ready || p.version !== running.get(id)!.version || force.includes(id)) await stop(id);
+      if (safeMode || !p || !p.ready || p.version !== running.get(id)!.version || (p.revision ?? '') !== running.get(id)!.revision || force.includes(id)) await stop(id);
     }
     for (const id of [...states.keys()]) if (!wanted.has(id)) states.delete(id);
     for (const p of info.plugins) {
