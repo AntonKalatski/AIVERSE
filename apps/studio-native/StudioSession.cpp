@@ -1765,13 +1765,37 @@ Json StudioSession::collabRequest(const std::string& method,const Json& params){
         who.color=params.getStr("color");
         return who;
     };
-    if(method=="studio.collabStatus")return collab_.status();
+    if(method=="studio.collabStatus"){
+        Json st=collab_.status();
+        if(!collab_.active()&&!ws_.project.dir.empty()){
+            collab_.setProjectDir(ws_.project.dir);
+            Json r=collab_.recovery();
+            if(r.size())st.set("recovery",std::move(r));
+        }
+        return st;
+    }
+    if(method=="studio.collabHistory"){
+        const int64_t limit=params.getInt("limit",200);
+        Json out=Json::object();
+        out.set("entries",collab_.history(size_t(std::clamp<int64_t>(limit,1,1000))));
+        return out;
+    }
+    if(method=="studio.collabDiscardRecovery"){
+        if(collab_.active())throw std::runtime_error("Leave the session first");
+        collab_.setProjectDir(ws_.project.dir);collab_.discardRecovery();return collab_.status();
+    }
     if(method=="studio.collabHost"){
         if(ws_.project.dir.empty())throw std::runtime_error("Open a project first");
         if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
         const int64_t port=params.getInt("port",0);
         if(port<0||port>65535)throw std::runtime_error("Invalid port");
         collab_.setProjectDir(ws_.project.dir);
+        if(params.getBool("recover")){
+            Json st=collab_.hostRecovered(ws_.map,params.getStr("address"),uint16_t(port),params.getBool("loopbackOnly",false),identity());
+            dropOrdinalFlags();
+            if(!selected_.empty()&&!documentHas(selected_))clearSelection();
+            return st;
+        }
         return collab_.host(ws_.map,params.getStr("address"),uint16_t(port),params.getBool("loopbackOnly",false),identity());
     }
     if(method=="studio.collabJoin"){

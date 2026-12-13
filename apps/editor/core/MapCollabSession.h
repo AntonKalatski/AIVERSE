@@ -13,6 +13,7 @@
 #include <string>
 #include "apps/editor/core/MapCollab.h"
 #include "apps/editor/core/MapCollabFiles.h"
+#include "apps/editor/core/MapCollabJournal.h"
 #include "engine/collab/Link.h"
 
 namespace aiverse::editor {
@@ -29,6 +30,14 @@ public:
     // Joins with an invite; the open map is replaced by the session's map at the first welcome.
     Json join(const std::string& invite, const Identity& who, collab::ParticipantLink::Connect connect = {});
     void leave();
+    // C7 crash recovery. A hosted session journals every accepted change in the project; a clean leave deletes
+    // the journal. recovery() describes one left by a session that did not end cleanly ({} when none):
+    // {map, changes, startedMs, lastMs}. hostRecovered() restores the map (and shared files) from it and hosts.
+    Json recovery() const;
+    Json hostRecovered(MapDoc& map, const std::string& address, uint16_t port, bool loopbackOnly, const Identity& who);
+    void discardRecovery() { CollabJournal::discard(projectDir_); }
+    // Session history with authors, newest first: the host's journal (up to 1000), a participant's recent changes.
+    Json history(size_t limit = 200) const;
     // Project whose content/ JSON documents are shared too (C4). Set before host() / join(); "" = map only.
     void setProjectDir(const std::string& dir) { projectDir_ = dir; }
     // Grows each time files from others were written (or removed) on disk: the host then reloads panels.
@@ -66,6 +75,8 @@ private:
     static Json withPart(const Json& doc, const char* key, const Json& value);
     std::string projectDir_;
     CollabProjectFiles files_;
+    CollabJournal journal_;
+    std::string journalMapPath(const MapDoc& map) const;
     std::string filesError_;
     size_t filesBackedUp_ = 0;
 

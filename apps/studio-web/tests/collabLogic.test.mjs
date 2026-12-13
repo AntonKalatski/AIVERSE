@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filesSummary, peerLeases, parseInvite, maskInvite, safeColor, initials, linkState, onlinePeers, peerActivity, selectionIndex, changeAuthor, recentChanges, canFollow } from '../src/panels/collabLogic.ts';
+import { ago, historyRow, recoveryText, filesSummary, peerLeases, parseInvite, maskInvite, safeColor, initials, linkState, onlinePeers, peerActivity, selectionIndex, changeAuthor, recentChanges, canFollow } from '../src/panels/collabLogic.ts';
 
 const KEY = 'ab'.repeat(32);
 const status = {active:true, hosting:true, link:'joined', actor:1, invite:`aiverse-collab:1:192.168.1.5:47390#${KEY}`,
@@ -78,4 +78,18 @@ test('leases and file summary', () => {
   assert.equal(filesSummary({...status, files:{shared:12, written:3, backedUp:0}}), '12 JSON documents under content/ shared, 3 updated from others');
   assert.equal(filesSummary({...status, files:{shared:1, written:0, backedUp:0}}), '1 JSON document under content/ shared');
   assert.equal(filesSummary({active:false}), '');
+});
+
+test('crash recovery prompt and history rows', () => {
+  const now = 1_000_000_000;
+  assert.equal(recoveryText({active:false, recovery:{map:'maps/level.json', changes:12, lastMs:now - 5*60*1000}}, now),
+    'A session on maps/level.json stopped without leaving (12 changes, last 5 min ago).');
+  assert.equal(recoveryText({active:false, recovery:{map:'m', changes:1, lastMs:now - 10}}, now), 'A session on m stopped without leaving (1 change, last just now).');
+  assert.match(recoveryText({active:false, recovery:{error:'damaged'}}), /cannot be restored: damaged/);
+  assert.equal(recoveryText({active:true, recovery:{map:'m'}}), '');
+  assert.equal(recoveryText({active:false}), '');
+  assert.equal(ago(now - 3*3600*1000, now), '3 h ago');
+  assert.equal(ago(undefined, now), 'at an unknown time');
+  assert.equal(historyRow({seq:1, actor:2, name:'Anna', label:'Move tree'}), 'Anna · Move tree');
+  assert.equal(historyRow({seq:2, actor:2, name:'Anna', by:'Claude', label:''}), 'Claude (agent of Anna) · Edit');
 });

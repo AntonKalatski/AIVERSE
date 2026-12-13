@@ -1,4 +1,4 @@
-import type { StudioCollabChange, StudioCollabPeer, StudioCollabStatus } from '../types';
+import type { StudioCollabChange, StudioCollabHistoryEntry, StudioCollabPeer, StudioCollabStatus } from '../types';
 
 /** Collaborative session panel logic (docs/collab.md, C5). Pure: tested in tests/collabLogic.test.mjs. */
 
@@ -111,4 +111,28 @@ export function filesSummary(status: StudioCollabStatus | null): string {
   if (!status?.active || !f) return '';
   const docs = f.shared === 1 ? '1 JSON document' : `${f.shared} JSON documents`;
   return `${docs} under content/ shared` + (f.written ? `, ${f.written} updated from others` : '');
+}
+
+/** Unfinished hosted session left by a crash, for the restore prompt ('' when there is none). */
+export function recoveryText(status: StudioCollabStatus | null, now = Date.now()): string {
+  const r = status?.recovery;
+  if (!r || status?.active) return '';
+  if (r.error) return `A session journal was found but cannot be restored: ${r.error}`;
+  const changes = r.changes === 1 ? '1 change' : `${r.changes ?? 0} changes`;
+  return `A session on ${r.map || 'this map'} stopped without leaving (${changes}, last ${ago(r.lastMs, now)}).`;
+}
+
+export function ago(ms: number | undefined, now = Date.now()): string {
+  if (!ms || !Number.isFinite(ms)) return 'at an unknown time';
+  const s = Math.max(0, Math.round((now - ms) / 1000));
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} d ago`;
+}
+
+/** One history row: "Anna · Move tree" or "Claude (agent of Anna) · Agent · entity_create". */
+export function historyRow(e: StudioCollabHistoryEntry): string {
+  const who = e.by ? `${e.by} (agent of ${e.name || 'participant'})` : (e.name || `Participant ${e.actor}`);
+  return `${who} · ${e.label || 'Edit'}`;
 }

@@ -1,5 +1,7 @@
 #include "apps/editor/core/MapCollabSession.h"
+#include <chrono>
 #include <ctime>
+#include <filesystem>
 #include <stdexcept>
 #ifdef _WIN32
 #include <winsock2.h>
@@ -56,7 +58,20 @@ std::string sessionStamp() {
     std::strftime(buf, sizeof buf, "%Y%m%d-%H%M%S", &tm);
     return buf;
 }
+int64_t wallMs() {
+    return int64_t(std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count());
+}
 } // namespace
+
+std::string MapCollabSession::journalMapPath(const MapDoc& map) const {
+    if (map.path.empty() || projectDir_.empty()) return map.path;
+    std::error_code ec;
+    const auto rel = std::filesystem::weakly_canonical(map.path, ec)
+                         .lexically_relative(std::filesystem::weakly_canonical(projectDir_, ec));
+    const std::string text = rel.generic_string();
+    return ec || text.empty() || text.rfind("..", 0) == 0 ? std::filesystem::path(map.path).filename().string() : text;
+}
 
 Json MapCollabSession::withPart(const Json& doc, const char* key, const Json& value) {
     Json out = doc.isObject() ? doc : Json::object();
@@ -85,6 +100,14 @@ Json MapCollabSession::host(MapDoc& map, const std::string& address, uint16_t po
     invite_.address = "ws://" + host + ":" + std::to_string(server->port());
     invite_.key = key;
     server_ = std::move(server);
+    if (journal_.open(projectDir_, journalMapPath(map), doc, wallMs())) {
+        server_->host().onAccepted = [this](uint64_t seq, const collab::Change& c) {
+            const auto& people = server_->host().participants();
+            const auto it = people.find(c.actor);
+            journal_.append(seq, c, it != people.end() ? it->second.name : "Participant " + std::to_string(c.actor),
+                            wallMs(), server_->host().document());
+        };
+    }
     client_ = std::make_unique<collab::Client>(who.name, who.kind, who.color);
     collab::Invite local = invite_;
     local.address = "loopback";
@@ -116,6 +139,7 @@ Json MapCollabSession::join(const std::string& text, const Identity& who, collab
 }
 
 void MapCollabSession::leave() {
+    if (server_) journal_.close(true);   // a clean leave: nothing to recover
     if (link_) link_->disconnect();
     link_.reset();
     client_.reset();
@@ -125,6 +149,53 @@ void MapCollabSession::leave() {
     invite_ = {};
     presence_ = Json::object();
     files_.reset("", "");
+}
+
+Json MapCollabSession::recovery() const {
+    Json out = Json::object();
+    if (active() || !CollabJournal::exists(projectDir_)) return out;
+    CollabJournal::Recovered r;
+    std::string err;
+    if (!CollabJournal::read(projectDir_, r, &err)) { out.set("error", Json::string(err)); return out; }
+    out.set("map", Json::string(r.mapPath));
+    out.set("changes", Json::number(int64_t(r.changes)));
+    out.set("startedMs", Json::number(r.startedMs));
+    out.set("lastMs", Json::number(r.lastMs));
+    return out;
+}
+
+Json MapCollabSession::hostRecovered(MapDoc& map, const std::string& address, uint16_t port, bool loopbackOnly,
+                                     const Identity& who) {
+    if (active()) throw std::runtime_error("Leave the current collaborative session first");
+    CollabJournal::Recovered r;
+    std::string err;
+    if (!CollabJournal::read(projectDir_, r, &err)) throw std::runtime_error("Cannot restore the session: " + err);
+    if (r.mapPath != journalMapPath(map)) throw std::runtime_error("Open the session's map first: " + r.mapPath);
+    MapData data;
+    if (!MapCollabCodec::decode(r.document, data, &err)) throw std::runtime_error("Cannot restore the session map: " + err);
+    if (!projectDir_.empty() && r.document["files"].isObject()) {   // restore shared files before hosting scans them
+        CollabProjectFiles restore;
+        restore.reset(projectDir_, sessionStamp() + "-restore");
+        restore.apply(Json(), r.document["files"], true);
+    }
+    map.replaceData(std::move(data));
+    return host(map, address, port, loopbackOnly, who);
+}
+
+Json MapCollabSession::history(size_t limit) const {
+    if (server_) return collabHistoryJson(journal_.history(), limit);
+    std::deque<CollabHistoryEntry> h;
+    if (client_) {
+        for (const auto& c : client_->recent()) {
+            CollabHistoryEntry e;
+            e.seq = c.seq; e.actor = c.actor; e.by = c.by; e.label = c.label;
+            const auto& peers = client_->peers();
+            const auto it = peers.find(c.actor);
+            e.name = c.actor == client_->actor() ? std::string("You") : it != peers.end() ? it->second.name : "Participant " + std::to_string(c.actor);
+            h.push_back(std::move(e));
+        }
+    }
+    return collabHistoryJson(h, limit);
 }
 
 void MapCollabSession::pump(uint64_t now) {

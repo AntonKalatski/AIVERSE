@@ -48,7 +48,9 @@
     "apps/studio-web/tests/nested-dock.mjs",
     "apps/studio-web/package.json",
     "apps/editor/core/MapCollabFiles.h",
-    "apps/editor/core/MapCollabFiles.cpp"
+    "apps/editor/core/MapCollabFiles.cpp",
+    "apps/editor/core/MapCollabJournal.h",
+    "apps/editor/core/MapCollabJournal.cpp"
   ],
   "traits": {
     "editable": true,
@@ -198,6 +200,9 @@
     "docs/evidence/studio-collab-c5-typecheck-linux.json",
     "docs/evidence/studio-collab-c4-studio-linux.json",
     "docs/evidence/studio-collab-c4-web-linux.json",
-    "docs/evidence/studio-collab-c4-typecheck-linux.json"
+    "docs/evidence/studio-collab-c4-typecheck-linux.json",
+    "docs/evidence/studio-collab-c7-studio-linux.json",
+    "docs/evidence/studio-collab-c7-web-linux.json",
+    "docs/evidence/studio-collab-c7-typecheck-linux.json"
   ]
 }

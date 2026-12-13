@@ -7,6 +7,8 @@
 #include "apps/editor/core/MapCollab.h"
 #include "apps/editor/core/MapCollabSession.h"
 #include "apps/editor/core/MapCollabPresence.h"
+#include "apps/editor/core/MapCollabJournal.h"
+#include <memory>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -279,6 +281,71 @@ void testFilesTwoStudios() {
     fs::remove_all(base);
 }
 
+void testJournalRecovery() {
+    const fs::path base = fs::temp_directory_path() / ("aiverse-collab-journal-" + std::to_string(std::random_device{}()));
+    fs::remove_all(base);
+    const fs::path project = base / "game";
+    fs::create_directories(project / "maps");
+    writeFile(project / "content/mat.json", R"({"tint":1})");
+    MapDoc hostMap, joinMap;
+    buildMap(hostMap);
+    hostMap.path = (project / "maps/level.json").string();
+    MapData expected;
+    {
+        auto host = std::make_unique<MapCollabSession>();
+        MapCollabSession guest;
+        host->setProjectDir(project.string());
+        Json st;
+        try { st = host->host(hostMap, "127.0.0.1", 0, true, {"Anna", "human", ""}); }
+        catch (const std::exception& e) { std::printf("collab host unavailable (%s); skipped\n", e.what()); fs::remove_all(base); return; }
+        CHECK(CollabJournal::exists(project.string()));
+        guest.join(st.getStr("invite"), {"Bo", "human", ""});
+        spin(*host, hostMap, guest, joinMap, 5000, [&] { return guest.status().getStr("link") == "joined" && joinMap.data.w == 70; });
+        joinMap.beginEdit(); joinMap.data.entities[0].x = 21.5f; joinMap.paint(1, 1, 1, '~'); joinMap.touched();
+        spin(*host, hostMap, guest, joinMap, 3000, [&] { return std::abs(hostMap.data.entities[0].x - 21.5f) < 0.01f; });
+        hostMap.beginEdit(); hostMap.data.entities[1].owner = 3; hostMap.touched();
+        spin(*host, hostMap, guest, joinMap, 3000, [&] { return joinMap.data.entities[1].owner == 3; });
+        // History with authors, newest first.
+        const Json h = host->history();
+        CHECK(h.size() >= 2 && h[0].getStr("name") == "Anna" && h[1].getStr("name") == "Bo");
+        const Json gh = guest.history();
+        CHECK(gh.size() >= 2 && gh[0].getStr("name") == "Anna" && gh[1].getStr("name") == "You");
+        expected = hostMap.data;
+        guest.leave();
+        host.reset();   // the hosting Studio "crashes": no leave, the journal stays
+    }
+    // A torn last line (power cut mid-write) is ignored.
+    { std::ofstream(CollabJournal::pathFor(project.string()), std::ios::binary | std::ios::app) << R"({"seq":99,"t":1,"ch)"; }
+    MapDoc restored;
+    restored.reset(8, 8);
+    restored.path = (project / "maps/level.json").string();
+    MapCollabSession again;
+    again.setProjectDir(project.string());
+    const Json rec = again.recovery();
+    CHECK(rec.getStr("map") == "maps/level.json" && rec.getInt("changes") >= 2);
+    MapDoc wrong; wrong.reset(4, 4); wrong.path = (project / "maps/other.json").string();
+    bool refused = false;
+    try { again.hostRecovered(wrong, "127.0.0.1", 0, true, {"Anna", "human", ""}); } catch (const std::exception&) { refused = true; }
+    CHECK(refused && !again.active());
+    fs::remove(project / "content/mat.json");   // lost with the crash: restored from the journal
+    again.hostRecovered(restored, "127.0.0.1", 0, true, {"Anna", "human", ""});
+    CHECK(again.active() && sameGrids(restored.data, expected) && sameEntities(restored.data, expected));
+    CHECK(std::abs(restored.data.entities[0].x - 21.5f) < 0.01f && restored.data.entities[1].owner == 3);
+    CHECK(readJson(project / "content/mat.json").getInt("tint") == 1);
+    again.leave();   // clean end removes the journal
+    CHECK(!CollabJournal::exists(project.string()) && again.recovery().size() == 0);
+
+    // A damaged middle line is reported, not half-applied.
+    fs::create_directories(project / ".aiverse-cache");
+    writeFile(CollabJournal::pathFor(project.string()), R"({"type":"aiverse-collab-journal","v":1,"map":"m","doc":{"map":{}}})" "\n{oops\n{}\n");
+    CollabJournal::Recovered r;
+    std::string err;
+    CHECK(!CollabJournal::read(project.string(), r, &err) && err.find("damaged") != std::string::npos);
+    writeFile(CollabJournal::pathFor(project.string()), "{}\n");
+    CHECK(!CollabJournal::read(project.string(), r, &err));
+    fs::remove_all(base);
+}
+
 void testPresenceHelpers() {
     uint8_t rgb[3] = {1, 2, 3};
     CHECK(parseCollabColor("#4F8cff", rgb) && rgb[0] == 0x4f && rgb[1] == 0x8c && rgb[2] == 0xff);
@@ -330,6 +397,7 @@ int main() {
     testPresenceHelpers();
     testFilesUnit();
     testFilesTwoStudios();
+    testJournalRecovery();
     testTwoStudios();
     std::printf("collab studio map tests passed\n");
     return 0;

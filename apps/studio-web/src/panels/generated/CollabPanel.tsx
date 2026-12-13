@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, Eye, LogOut, Radio, Redo2, Undo2, UserPlus, Users, Video, VideoOff } from 'lucide-react';
-import type { StudioCollabPeer, StudioCollabStatus, StudioSnapshot } from '../../types';
+import { Copy, Eye, History, LogOut, RotateCcw, Trash2, Radio, Redo2, Undo2, UserPlus, Users, Video, VideoOff } from 'lucide-react';
+import type { StudioCollabHistoryEntry, StudioCollabPeer, StudioCollabStatus, StudioSnapshot } from '../../types';
 import { invoke, nativeConnected, onNativeEvent } from '../../bridge';
 import { copyText } from '../../clipboard';
 import {
   StudioPanel, StudioSection, StudioBadge, StudioAlert, StudioEmptyState, StudioButton, StudioField,
   StudioInput, StudioTextarea, StudioCheckbox
 } from '../../ui';
-import { canFollow, changeAuthor, filesSummary, peerLeases, initials, linkState, maskInvite, onlinePeers, parseInvite, peerActivity, recentChanges, safeColor } from '../collabLogic';
+import { ago, canFollow, changeAuthor, filesSummary, historyRow, peerLeases, recoveryText, initials, linkState, maskInvite, onlinePeers, parseInvite, peerActivity, recentChanges, safeColor } from '../collabLogic';
 import './CollabPanel.css';
 
 const NAME_KEY = 'aiverse.studio.collab.name';
@@ -25,6 +25,7 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
   const [invite, setInvite] = useState('');
   const [localOnly, setLocalOnly] = useState(false);
   const [following, setFollowing] = useState(0);
+  const [history, setHistory] = useState<StudioCollabHistoryEntry[] | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [note, setNote] = useState('');
   const native = nativeConnected();
   const projectLoaded = Boolean(snapshot?.project.path);
@@ -49,6 +50,9 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
     return { name: trimmed || 'Studio', kind: 'human' as const };
   };
   const host = () => run(() => invoke('studio.collabHost', { ...identity(), loopbackOnly: localOnly }));
+  const restore = () => run(() => invoke('studio.collabHost', { ...identity(), loopbackOnly: localOnly, recover: true }));
+  const discard = () => run(() => invoke('studio.collabDiscardRecovery', {}));
+  const loadHistory = () => run(async () => { setHistory((await invoke('studio.collabHistory', { limit: 200 })).entries); });
   const parsed = parseInvite(invite);
   const join = () => run(async () => { const s = await invoke('studio.collabJoin', { ...identity(), invite: invite.trim() }); setInvite(''); return s; });
   const leave = () => run(async () => { setFollowing(0); return invoke('studio.collabLeave', {}); });
@@ -79,6 +83,16 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
        !projectLoaded ? <StudioEmptyState icon={<Users size={22}/>} title="No project"
           description="Open a project first. People who join must open the same project."/> :
        !active ? <>
+        {recoveryText(status) && <StudioAlert tone="warning" title="Unfinished session">
+          {recoveryText(status)}
+          {!status?.recovery?.error && <> Restoring brings back the map and shared files as of the last accepted change and
+            starts hosting again; people join with the new invite.</>}
+          <div className="collab-actions">
+            {!status?.recovery?.error && <StudioButton size="sm" variant="primary" disabled={busy} onClick={() => void restore()}>
+              <RotateCcw size={13}/> Restore and host</StudioButton>}
+            <StudioButton size="sm" variant="ghost" disabled={busy} onClick={() => void discard()}><Trash2 size={13}/> Discard</StudioButton>
+          </div>
+        </StudioAlert>}
         <StudioSection title="You">
           <StudioField label="Your name" htmlFor="collab-name" hint="Shown to the others next to your cursor, selection and changes">
             <StudioInput id="collab-name" maxLength={64} value={name} placeholder="Studio" onChange={e => setName(e.currentTarget.value)}/>
@@ -154,6 +168,11 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
               <span className="collab-change-what">{c.label || 'Edit'}</span>
             </li>; })}
           </ol> : <p className="collab-hint">No changes yet.</p>}
+          <StudioButton size="sm" variant="ghost" disabled={busy} onClick={() => void loadHistory()}><History size={13}/>
+            {history ? 'Refresh full history' : 'Show full history'}</StudioButton>
+          {history && (history.length ? <ol className="collab-history">
+            {history.map(e => <li key={e.seq}><span className="collab-muted">{ago(e.time)}</span> {historyRow(e)}</li>)}
+          </ol> : <p className="collab-hint">No history yet.</p>)}
         </StudioSection>
         <StudioButton variant="ghost" disabled={busy} onClick={() => void leave()}><LogOut size={14}/> Leave session</StudioButton>
        </>}

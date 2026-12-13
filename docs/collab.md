@@ -94,6 +94,21 @@ activity (agent status, status line, selection) and View / Follow buttons, own U
 with authors. Hierarchy rows show coloured dots for objects other participants have selected. The host emits
 `collab.changed` whenever someone's presence changes.
 
+## Journal, crash recovery and history (C7)
+
+The hosting Studio journals the session in `<project>/.aiverse-cache/collab-journal.jsonl`
+(`apps/editor/core/MapCollabJournal.h`): a header with the session document (map + shared files) and the open
+map's project-relative path, then one flushed line per accepted change (sequence, time, author name, agent name,
+label, operations). Every 2000 changes the header is rewritten from the current document. The session key is never
+written. A clean **Leave session** deletes the journal. When the host stops without leaving (crash, power cut, quit),
+`studio.collabStatus` reports `recovery {map, changes, startedMs, lastMs}` and the Collaboration panel offers
+**Restore and host** (`studio.collabHost {recover: true}`: restores the map and shared files as of the last accepted
+change and hosts again with a new invite) or **Discard** (`studio.collabDiscardRecovery`). A torn last line is
+ignored; any other damage is reported and nothing is applied. The session must be restored on the same map.
+Participants keep their replicas, so a participant can also take over: Leave, then Start session from its copy.
+`studio.collabHistory {limit}` returns the session history with authors, newest first (the host: up to 1000
+journaled changes; a participant: its recent 64), shown under **Show full history** in the panel.
+
 ## Agents (C6)
 
 An agent works inside a session through the linked Studio's agent link. Every map tool it calls is synced as
@@ -114,6 +129,6 @@ tools are refused while in a session.
 | C4 | Project files: `content/**/*.json` (materials, graphs, data) merged per field, atomic writes, backups on replace/delete; binary assets announced by lease |
 | C5 | Presence in Studio: selections and cameras in Scene, follow a participant's camera, Collaboration panel (host/join/invite, participants, own undo, changes with authors), Hierarchy dots |
 | C6 | Agents as participants: name, undo, status, area lease; MCP `collab_*` tools; skill |
-| C7 | Host operation journal, crash recovery, History with authors |
+| C7 | Host journal (`collab-journal.jsonl`), restore after a crash, full session history with authors |
 | C8 | Over the internet: WebSocket and room relay; web Studio as a participant |
 | C9 | Documentation, example, devlog with frames, roadmap done |

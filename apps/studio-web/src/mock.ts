@@ -114,7 +114,7 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
   }
   if(method==='studio.windSet')throw Error('Wind preview requires the native host');
   if(method==='studio.collabStatus')return {active:false} as StudioResult['studio.collabStatus'];
-  if(method==='studio.collabHost'||method==='studio.collabJoin'||method==='studio.collabLeave'||method==='studio.collabPresence'||method==='studio.collabFollow')
+  if(method==='studio.collabHost'||method==='studio.collabJoin'||method==='studio.collabLeave'||method==='studio.collabPresence'||method==='studio.collabFollow'||method==='studio.collabHistory'||method==='studio.collabDiscardRecovery')
     throw Error('Collaborative sessions require the native Studio host');
   if(method==='studio.nereidFlow')return {surfaces:[],computed:[]};
   if(method==='studio.nereidFlowSet')throw Error('NEREID flow editing requires the native host');
