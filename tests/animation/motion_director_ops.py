@@ -1,10 +1,14 @@
 """Motion Director stage G3: motion_* operations end to end through the headless Workspace (aiverse_modeling CLI),
 with native reopen between calls: create/get/set/undo/redo with revisions, validation, sampling, providers,
-generation into an authoring model through modeling_edit, and humanoid retarget to a second rig.
+generation into an authoring model through modeling_edit, and humanoid retarget to a second rig. G7: the neural
+provider is listed, an external provider (examples/animation/motion-provider) runs from the user's provider home and
+its clip is audited by the host (missed targets reported), safe mode and project-escaping model paths are refused.
 
 Usage: motion_director_ops.py <aiverse_modeling-binary> <engine-root>"""
 import json
 import math
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,19 +36,23 @@ def skeleton(prefix='', scale=1.0):
             'clips': [], 'skins': [], 'graph': None}
 
 
-with tempfile.TemporaryDirectory() as tmp:
+with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as home:
     project = Path(tmp)
+    env = dict(os.environ, AIVERSE_MOTION_PROVIDER_HOME=home)
+    env.pop('AIVERSE_STUDIO_SAFE_MODE', None)
     (project / 'game.json').write_text('{"name":"Motion","id":"motion","maps":[]}')
     (project / 'rules.json').write_text('{"types":{"object":{}}}')
 
-    def call(op, **kw):
+    def call(op, environment=None, **kw):
         line = json.dumps({'op': op, 'arguments': kw})
-        p = subprocess.run([cli, tmp, root], text=True, input=line + '\n', capture_output=True, check=True, timeout=60)
+        p = subprocess.run([cli, tmp, root], text=True, input=line + '\n', capture_output=True, check=True, timeout=120,
+                           env=environment or env)
         return json.loads(p.stdout.splitlines()[-1])
 
     providers = call('motion_providers')['providers']
-    assert [p['id'] for p in providers] == ['director.stub'], providers
+    assert [p['id'] for p in providers] == ['director.stub', 'neural.locomotion'], providers
     assert providers[0]['capabilities']['effectors'] and not providers[0]['capabilities']['prompts']
+    assert not providers[0]['external'] and not providers[1]['external']
 
     assert call('modeling_create', name='hero', document=skeleton())['revision'] == 1
     assert call('modeling_create', name='giant', document=skeleton('rig_', 1.3))['revision'] == 1
@@ -101,10 +109,43 @@ with tempfile.TemporaryDirectory() as tmp:
     assert gen_ret['mode'] == 'generic', gen_ret
     assert 'error' in call('motion_retarget', source='hero', clip='Missing', target='giant', expectedRevision=3)
 
-    undone = call('motion_undo', name='reach', expectedRevision=2)
-    assert undone['revision'] == 3 and undone['document'] == first
-    redone = call('motion_redo', name='reach', expectedRevision=3)
-    assert redone['revision'] == 4 and redone['document'] == doc
+    # G7 external provider: the example script from the user's provider home, never from the project.
+    example = Path(root) / 'examples' / 'animation' / 'motion-provider'
+    shutil.copy(example / 'sway_provider.py', home)
+    manifest = json.loads((example / 'sway.provider.json').read_text())
+    manifest['command'] = [sys.executable, '-I', str(Path(home) / 'sway_provider.py')]
+    (Path(home) / 'sway.provider.json').write_text(json.dumps(manifest))
+    (Path(home) / 'broken.provider.json').write_text('{"id":"director.evil","command":["x"]}')
+    listed = call('motion_providers')
+    ids = [p['id'] for p in listed['providers']]
+    assert 'example.sway' in ids and next(p for p in listed['providers'] if p['id'] == 'example.sway')['external'], listed
+    assert [e['file'] for e in listed['externalErrors']] == ['broken.provider.json'], listed['externalErrors']
+    safe = call('motion_providers', environment=dict(env, AIVERSE_STUDIO_SAFE_MODE='1'))
+    assert 'example.sway' not in [p['id'] for p in safe['providers']], 'safe mode loads no external provider'
+    (project / 'motion' / 'evil.provider.json').write_text(json.dumps(manifest | {'id': 'project.evil'}))
+    assert 'project.evil' not in ids, 'project files never register providers'
+
+    ext_doc = dict(doc, provider='example.sway', providerParams={'sway': 0.2})
+    assert call('motion_set', name='reach', expectedRevision=2, document=ext_doc)['revision'] == 3
+    ext = call('motion_generate', name='reach', dryRun=True)
+    assert ext.get('ok') and ext['provider'] == 'example.sway' and ext['audited'], ext
+    ext_met = {c['id']: c for c in ext['constraints']}
+    assert not ext_met['wave']['met'], 'audit reports the target the example ignores'
+    assert ext['maxRootError'] < 1e-3, ext['maxRootError']
+    spine = next(c for c in ext['value']['channels'] if c['node'] == 'spine')
+    assert max(abs(v[2]) for v in spine['values']) > 0.09, 'sway reaches the clip'
+
+    neural_doc = dict(doc, provider='neural.locomotion', providerParams={'model': '../outside.onnx'})
+    assert call('motion_set', name='reach', expectedRevision=3, document=neural_doc)['revision'] == 4
+    assert 'escapes the project' in call('motion_generate', name='reach', dryRun=True)['error']
+    back = call('motion_undo', name='reach', expectedRevision=4)
+    back = call('motion_undo', name='reach', expectedRevision=back['revision'])
+    assert back['document'] == doc, back['document']
+
+    undone = call('motion_undo', name='reach', expectedRevision=back['revision'])
+    assert undone['revision'] == back['revision'] + 1 and undone['document'] == first
+    redone = call('motion_redo', name='reach', expectedRevision=undone['revision'])
+    assert redone['revision'] == undone['revision'] + 1 and redone['document'] == doc
     assert call('motion_list')['sequences'] == ['reach']
     assert (project / 'motion' / 'reach.motion.json').is_file()
-print('motion_* operations: create/get/set/undo/redo, validate, sample, providers, generate, retarget passed')
+print('motion_* operations: create/get/set/undo/redo, validate, sample, providers, generate, retarget, neural/external providers with host audit passed')

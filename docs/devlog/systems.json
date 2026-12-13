@@ -2308,12 +2308,13 @@
         },
         {
           "id": "motion-director",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-13",
           "target": "4.1.0",
           "title": "Управляемая анимация: таймлайн, целевые точки, траектории",
           "titleEn": "Guided animation: timeline, target points, root paths",
-          "text": "Редактор движений для релиза 4.1.0: дорожки таймлайна, целевые точки для рук и ног, сплайн-траектория корня, ключевые позы, ретаргет на скелет проекта и интерфейс провайдера движения, к которому позже подключится генеративная модель. Готовы документ последовательности и траектория с параметризацией по длине дуги.",
-          "textEn": "A motion editor for release 4.1.0: timeline tracks, target points for hands and feet, a spline root path, key poses, retargeting to the project skeleton and a motion provider interface that a generative model will plug into later. The sequence document and the arc-length parameterised root path are done."
+          "text": "Редактор движений в Studio: таймлайн секвенсора, цели для рук, ног и таза, сплайн-траектория корня, ключевые позы, подсказки и ретаргет. Провайдеры движения: встроенный, нейросетевой и внешние программы; клипы проверяются Studio. Точки и цели перетаскиваются в видах сверху и сбоку, расчёт кадров имеет GPU-двойник.",
+          "textEn": "A motion editor in Studio: sequencer timeline, targets for hands, feet and pelvis, a spline root path, key poses, prompts and retargeting. Motion providers: built-in, neural and external programs, with clips checked by Studio. Points and targets drag in top and side views, and frame evaluation has a GPU twin."
         },
         {
           "id": "video-mocap",

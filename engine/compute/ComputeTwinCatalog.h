@@ -161,6 +161,7 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("modeling.joint_sweep", "modeling", "libraries/include/aiverselib/modeling/JointSweep.h", "libraries/include/aiverselib/modeling/GpuJointSweep.h", Tolerance) \
     X("modeling.joints", "modeling", "libraries/modeling/Joints.cpp", "", Exempt) \
     X("animation.motion_path", "animation", "engine/animation/director/MotionPath.h", "", Exempt) \
+    X("animation.director_frame_eval", "animation", "engine/animation/director/StubMotionProvider.h", "engine/animation/director/GpuMotionEval.h", Tolerance) \
     X("net.desync_report", "net", "engine/net/lockstep/Desync.h", "", Exempt) \
     X("net.time_travel", "net", "engine/net/lockstep/TimeTravel.h", "", Exempt) \
     X("playtest.observer", "playtest", "engine/playtest/Playtest.cpp", "", Exempt) \

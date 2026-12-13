@@ -89,4 +89,54 @@ inline Json clipToAuthoringJson(const render::AnimClip& clip, const render::Mode
     return out;
 }
 
+// Inverse of clipToAuthoringJson for clips that come from outside (external providers): channels name nodes by
+// name, "linear" or "step" interpolation, times strictly increasing within [0, duration]. Rejects unknown nodes and
+// malformed values instead of skipping them.
+inline bool clipFromAuthoringJson(const Json& j, const render::Model& m, float duration, render::AnimClip& out, std::string& error) {
+    out = {};
+    out.name = j.getStr("id", "motion");
+    out.duration = duration;
+    if (!j["channels"].isArray()) { error = "clip has no channels array"; return false; }
+    constexpr size_t kMaxKeys = 1u << 22;
+    size_t total = 0;
+    for (const auto& ch : j["channels"].items()) {
+        const std::string node = ch.getStr("node"), path = ch.getStr("path"), interp = ch.getStr("interpolation", "linear");
+        render::AnimChannel c;
+        c.node = -1;
+        for (size_t n = 0; n < m.nodes.size(); ++n) if (m.nodes[n].name == node) { c.node = int(n); break; }
+        if (c.node < 0) { error = "clip channel names unknown node '" + node + "'"; return false; }
+        if (path == "translation") c.path = render::AnimChannel::Translation;
+        else if (path == "rotation") c.path = render::AnimChannel::Rotation;
+        else if (path == "scale") c.path = render::AnimChannel::Scale;
+        else { error = "clip channel path must be translation, rotation or scale"; return false; }
+        if (interp == "step") c.interp = render::AnimChannel::Step;
+        else if (interp == "linear") c.interp = render::AnimChannel::Linear;
+        else { error = "clip channel interpolation must be linear or step"; return false; }
+        const size_t comps = c.path == render::AnimChannel::Rotation ? 4 : 3;
+        c.comps = uint8_t(comps);
+        const Json &times = ch["times"], &values = ch["values"];
+        if (!times.isArray() || !values.isArray() || times.size() == 0 || times.size() != values.size()) {
+            error = "clip channel '" + node + "' needs equal non-empty times and values"; return false;
+        }
+        total += times.size();
+        if (total > kMaxKeys) { error = "clip has too many keys"; return false; }
+        for (size_t k = 0; k < times.size(); ++k) {
+            const float t = float(times[k].toDouble(-1));
+            if (!(t >= 0 && t <= duration + 1e-4f) || (!c.times.empty() && t <= c.times.back())) {
+                error = "clip channel '" + node + "' times must increase within the duration"; return false;
+            }
+            c.times.push_back(t);
+            const Json& v = values[k];
+            if (!v.isArray() || v.size() != comps) { error = "clip channel '" + node + "' value has the wrong size"; return false; }
+            for (size_t i = 0; i < comps; ++i) {
+                const double x = v[i].toDouble(NAN);
+                if (!std::isfinite(x)) { error = "clip channel '" + node + "' has a non-finite value"; return false; }
+                c.values.push_back(float(x));
+            }
+        }
+        out.channels.push_back(std::move(c));
+    }
+    return true;
+}
+
 } // namespace aiverse::animation::director

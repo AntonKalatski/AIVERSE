@@ -555,8 +555,8 @@ Owner rules:
   the `animation_*` authoring transaction. Curve formulas come from `engine/core/CurveKernels.h`, shared with the
   deterministic `FixedCurves.h` (whose results stay bit-identical; `animation_motion_director_core` pins them).
 - Presentation only: float math, never simulation state, never a genre dependency.
-- Build flag `AIVERSE_MOTION_DIRECTOR` (CMake, default OFF until 4.1.0): gates editor operations, MCP tools and the Studio
-  panel. With the flag OFF behaviour is unchanged. The header-only core and its tests build in every configuration.
+- Build flag `AIVERSE_MOTION_DIRECTOR` (CMake, default ON since 4.1.0; OFF in 4.0.0): gates editor operations, MCP tools
+  and the Studio panel. An OFF build drops them and otherwise behaves the same (`animation_motion_director_flag_off`). The header-only core and its tests build in every configuration.
 - Stage plan: G0 manifest/roadmap/schema; G1 core document, root path, track sampling; G2 `MotionProvider` + registry +
   stub; G3 retarget/bake, editor ops and MCP `motion_*`, skill; G4 Studio sequencer panel; G5 viewport gizmos for path
   points and targets via InputFlow; G6 GPU twin of batched frame evaluation (tolerance, presentation); G7 external
@@ -568,7 +568,7 @@ GPU twin table:
 |---|---|---|
 | `MotionPath::build` arc-length table | `GPU-TWIN: exempt` | Editor authoring: one path per edit, at most 1024 × 16 samples, rebuilt only when a point moves. |
 | Sequence track sampling (`sampleRoot`, `sampleEffector`, `keyPoseBlendAt`) | control code | Per-frame lookups, no bulk work; the bulk per-frame pose solve gets its twin in G6. |
-| `StubMotionProvider` frame evaluation (clips + key poses + root + IK per frame) | `GPU-TWIN: pending` (G6) | Bulk work (frames × bones); CPU reference until the G6 twin lands, compared by tolerance (presentation). |
+| `StubMotionProvider` frame evaluation (clips + key poses + root + IK per frame), CPU reference `evaluateStubFrame` | twin `GpuMotionEval.h` (`animation.director_frame_eval`, Tolerance) | One thread per frame, same steps as the CPU (clip sampling step/linear/cubic, key-pose overrides + blend, root, FK, translate / two-bone IK / rotation effectors). Bounds: translation ≤ 1e-4 m, rotation ≤ 0.02°, scale ≤ 1e-5; measured on lavapipe/llvmpipe 0 m / 0.0063° / 0. Tests `aiverse_motion_director_gpu_{vulkan,gles,metal}`. |
 
 Provider rules (G2): providers implement `MotionProvider` (`engine/animation/director/MotionProvider.h`) and register in
 `MotionProviderRegistry`; `generateMotion` validates the sequence first. A provider reports every constraint it measured
@@ -584,8 +584,8 @@ stored as `<project>/motion/<name>.motion.json` = `{revision, document, undo, re
 revision required, undo works); `dryRun` previews constraint errors without writing. Retarget reuses
 `HumanoidRetargeter` (auto when both rigs have Hips and ≥10 suggested roles) or `GenericRetargetMap` (bone paths +
 aliases). Shared pose → clip → authoring JSON conversion: `engine/animation/director/ClipBake.h`. With the flag OFF none
-of these sources are compiled and `tools/list` is unchanged; the MCP family baseline in `tools/mcp/audit_registry.py`
-is therefore not extended until the flag defaults ON in 4.1.0.
+of these sources are compiled and `tools/list` has no `motion_*`; since the flag defaults ON (4.1.0) the family
+`motion_director` is part of the MCP baseline in `tools/mcp/audit_registry.py`.
 
 Studio (G4): panel id `motion_director` (`apps/studio-web/src/panels/MotionDirectorPanel.tsx`), group "animation",
 on-demand (not in the default dock). It is gated: `nestedDock.ts` `GATED_PANELS` keeps it out of menus, the palette,
@@ -598,6 +598,21 @@ edited as ordinary widgets (no pointer gesture resolver; viewport gizmos come wi
 draft until Save (`motion_set` with `expectedRevision`); undo/redo are the sequence history ops. The top-down overlay
 uses `motion_sample` on the unsaved draft. Generate runs `motion_generate` (dry run report, then write with the model
 revision).
+
+AI and external providers (G7): the editor registers `director.stub`, `neural.locomotion` (SYNAPSE,
+`NeuralLocomotionProvider.h`, target `aiverse_neural_motion`; `providerParams.model` is a project-relative `.onnx`,
+resolved inside the project, absolute or escaping paths refused) and external providers from manifests
+`*.provider.json` in the user's provider home (`AIVERSE_MOTION_PROVIDER_HOME`, else `~/.aiverse/MotionProviders`,
+`%LOCALAPPDATA%\AIVERSE\MotionProviders`). Projects never carry provider commands; `AIVERSE_STUDIO_SAFE_MODE=1` loads
+none; ids `director.*` / `neural.*` are reserved. The adapter `ExternalMotionProvider.h` speaks protocol
+`aiverse.motion/1` (request JSON on stdin, reply `{"ok", "clip", "notifies"}` on stdout); the engine never starts a
+process: the host passes a runner (editor: `shellOpen` without a console window, request in a temp file, watchdog for
+timeout/cancel, 64 MB reply cap). Every non-stub clip is measured by the host with `StubMotionProvider::audit` (same
+tolerances as the stub), so a provider cannot report a missed target as met; `motion_generate` returns `audited`.
+`motion_providers {reload}` rescans manifests and lists `external` + `externalErrors`. Example provider:
+`examples/animation/motion-provider/` (`sway_provider.py`, `sway.provider.json`). Studio: provider picker with Rescan,
+capability badges, external badge, neural model/speed fields, JSON parameters box; the report says when Studio measured
+the clip.
 
 ## Video mocap (MIMIC) — motion capture from ordinary video and a webcam (release 4.2.0, started 2026-12-12)
 
