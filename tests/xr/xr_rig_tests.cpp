@@ -14,6 +14,7 @@ namespace conf = aiverse::platform::inputflow_config;
 using aiverse::Real;
 #define CHECK(x) do { if (!(x)) { std::cerr << "XR rig failed line " << __LINE__ << ": " #x "\n"; std::abort(); } } while (false)
 static bool near(double a, double b, double eps = 1e-3) { return std::abs(a - b) <= eps; }
+static constexpr float kHalfPi = 1.57079632679489662f;   // no M_PI: MSVC needs _USE_MATH_DEFINES
 static ei::XrQuat yawQ(float a) { return {0, std::sin(a / 2), 0, std::cos(a / 2)}; }
 
 int main() {
@@ -68,7 +69,7 @@ int main() {
     ax::XrRig tuning;
     ax::XrRigDriver driver(rig);
     ei::XrFrame f;
-    f.head = {{0.3f, 1.7f, -0.2f}, yawQ(float(M_PI) / 2), true};  // looking left (−X)
+    f.head = {{0.3f, 1.7f, -0.2f}, yawQ(kHalfPi), true};  // looking left (−X)
     f.controllers[0].active = f.controllers[1].active = true;
     f.controllers[0].grip = {{-0.2f, 1.2f, -0.4f}, {}, true};
     f.controllers[0].axis(ei::XrAxis::ThumbstickY) = 1;            // push forward
@@ -109,7 +110,7 @@ int main() {
     CHECK(near(head.position.x, 0) && near(head.position.z, 0) && near(head.position.y, 1.7f));
     CHECK(near(ax::XrRigDriver::yawOf(head), 0));
     // World pose: rig at (5,0,5) turned a quarter left; a hand 0.5 m in front of the head ends up at −X of the rig.
-    f.controllers[0].grip = {{0.3f - 0.5f, 1.2f, -0.2f}, yawQ(float(M_PI) / 2), true};  // 0.5 m along the recentered forward (−X in raw space)
+    f.controllers[0].grip = {{0.3f - 0.5f, 1.2f, -0.2f}, yawQ(kHalfPi), true};  // 0.5 m along the recentered forward (−X in raw space)
     xr.submit(f); input.update(0.016f);
     driver.update(input, xr, tuning, 0.25f, 0.016f);
     const auto w = driver.worldPose(ax::XrNode::LeftGrip, {5, 0, 5}, 0.25f);
