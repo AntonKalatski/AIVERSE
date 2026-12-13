@@ -1,0 +1,141 @@
+{
+  "schema": 1,
+  "id": "splat-spz-empty-array-memcpy",
+  "owner": "render",
+  "changed_paths": [
+    "engine/render/splat/SplatSpz.cpp",
+    "tests/render/splat_import.cpp",
+    "docs/agents/feature-policy.json"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "readLegacy in engine/render/splat/SplatSpz.cpp skips empty arrays, so it no longer calls memcpy with the null data() of the empty SH array at SH degree 0.",
+      "evidence": [
+        "docs/agent-handoffs/splat-spz-empty-array-memcpy-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "One guard line in the existing reader; no new code paths.",
+      "evidence": [
+        "docs/agent-handoffs/splat-spz-empty-array-memcpy-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "The native importSplats regression covers SPZ versions 2 to 4, including legacy degree zero and malformed input. No public API change.",
+      "evidence": [
+        "tests/render/splat_import.cpp",
+        "docs/evidence/pr563-mac-41.log.txt"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "The reader checks emptiness once per packed array (six checks per file). It skips one empty copy at degree zero. Review confirms zero new allocations, unchanged nonempty byte counts and no GPU work.",
+      "evidence": [
+        "engine/render/splat/SplatSpz.cpp",
+        "tests/render/splat_import.cpp"
+      ]
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "macOS arm64 Debug: splat_import and modeling_edges passed. The import matrix covers 40 splats per case, SPZ v2, v3 and v4 at degrees 0, 2 and 3. No GPU backend or mobile build tested here.",
+      "evidence": [
+        "docs/agent-handoffs/splat-spz-empty-array-memcpy-initial.md",
+        "docs/evidence/pr563-mac-41.json",
+        "docs/evidence/pr563-mac-41.log.txt"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/splat-spz-empty-array-memcpy-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Importer change; no headless runner change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "pass",
+      "note": "macOS arm64 Debug: splat_import and modeling_edges passed. The import matrix covers 40 splats per case, SPZ v2, v3 and v4 at degrees 0, 2 and 3. No GPU backend or mobile build tested here.",
+      "evidence": [
+        "docs/agent-handoffs/splat-spz-empty-array-memcpy-initial.md",
+        "docs/evidence/pr563-mac-41.json",
+        "docs/evidence/pr563-mac-41.log.txt"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/splat-spz-empty-array-memcpy-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "The handoff records the cause and the fix; no user-facing documentation changes.",
+      "evidence": [
+        "docs/agent-handoffs/splat-spz-empty-array-memcpy-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": [
+    "docs/evidence/pr563-mac-41.json"
+  ]
+}

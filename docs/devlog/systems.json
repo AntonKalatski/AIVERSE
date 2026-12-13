@@ -7224,6 +7224,16 @@
           "date": "2026-12-12"
         },
         {
+          "id": "splat-spz-empty-array-memcpy",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "SPLAT: чтение старых SPZ без memcpy в пустой массив",
+          "titleEn": "SPLAT: no memcpy into an empty array when reading legacy SPZ",
+          "text": "Чтение старых SPZ (v1–v3) пропускает пустые массивы. При степени SH 0 массив SH пуст, и memcpy в его нулевой указатель был неопределённым поведением (UBSan).",
+          "textEn": "The legacy SPZ (v1-v3) reader skips empty arrays. At SH degree 0 the SH array is empty, and memcpy into its null data pointer was undefined behaviour (UBSan nonnull-attribute). Decoded data is unchanged."
+        },
+        {
           "id": "reel-video-playback",
           "status": "in-progress",
           "target": "4.2.0",

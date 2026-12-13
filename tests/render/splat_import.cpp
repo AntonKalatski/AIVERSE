@@ -306,6 +306,8 @@ void testDotSplat() {
 void testSpz() {
     const auto refs = makeRefs(40);
     for (int version : {2, 3, 4}) {
+        // Degree 0 in legacy v2/v3 leaves the SH array empty: the sanitizer regression for
+        // memcpy into a null data() pointer (UBSan nonnull-attribute).
         for (int degree : {0, 2, 3}) {
             const auto bytes = writeSpz(refs, degree, version);
             AIVERSE_TEST_CHECK(detectSplatFormat("scan.spz", bytes) == SplatFormat::Spz);
