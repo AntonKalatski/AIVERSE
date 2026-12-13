@@ -29,9 +29,10 @@ def run(tmp: Path, *extra, **env):
     e = dict(os.environ, **{k: str(v) for k, v in env.items()})
     e.pop("GITHUB_STEP_SUMMARY", None)
     e.pop("GITHUB_ACTIONS", None)
-    cmd = [sys.executable, str(TOOL), "--renderbench", str(tmp / "fake.py"), "--out", str(tmp / "cur"),
+    # Relative binary path on purpose: the tool must resolve it before changing to the recipe folder.
+    cmd = [sys.executable, str(TOOL), "--renderbench", "fake.py", "--out", str(tmp / "cur"),
            "--baseline", str(tmp / "base"), "--scene", str(tmp / "scene" / "scene.json"), *extra]
-    p = subprocess.run(cmd, capture_output=True, text=True, env=e)
+    p = subprocess.run(cmd, capture_output=True, text=True, env=e, cwd=tmp)
     return p.returncode, p.stdout + p.stderr
 
 

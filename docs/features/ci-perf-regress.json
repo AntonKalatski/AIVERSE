@@ -14,7 +14,8 @@
     "docs/devlog/systems.json",
     "docs/devlog/live/site.json",
     "docs/features/ci-perf-regress.json",
-    "docs/agent-handoffs/ci-perf-regress-stage1-2026-12-12.md"
+    "docs/agent-handoffs/ci-perf-regress-stage1-2026-12-12.md",
+    "docs/agent-handoffs/ci-perf-regress-stage2-2026-12-13.md"
   ],
   "traits": {
     "editable": false,
@@ -25,7 +26,7 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "tools/perf/pose_regress.py runs native renderbench per walk pose and compares frame pacing and stills with a stored baseline; perf-regress.yml runs it on aiverse-mac per push to main.",
+      "note": "tools/perf/pose_regress.py runs native renderbench per walk pose and compares frame pacing and stills with a stored baseline; perf-regress.yml runs it on aiverse-mac per push to main. Stage 2: renderbench path resolved before running in the recipe folder (first Mac run failed with a relative path).",
       "evidence": [
         "docs/agent-handoffs/ci-perf-regress-stage1-2026-12-12.md"
       ]
@@ -118,7 +119,8 @@
       "status": "pass",
       "note": "docs/agent-handoffs/ci-perf-regress-stage1-2026-12-12.md",
       "evidence": [
-        "docs/agent-handoffs/ci-perf-regress-stage1-2026-12-12.md"
+        "docs/agent-handoffs/ci-perf-regress-stage1-2026-12-12.md",
+        "docs/agent-handoffs/ci-perf-regress-stage2-2026-12-13.md"
       ]
     },
     "documentation": {

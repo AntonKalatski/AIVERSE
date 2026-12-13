@@ -204,6 +204,8 @@ def main() -> int:
     ap.add_argument("--max-p95", type=float, default=0.20, help="allowed relative p95 growth")
     ap.add_argument("--min-ms", type=float, default=1.0, help="ignore growth smaller than this (ms)")
     args = ap.parse_args()
+    # Poses run with the recipe folder as working directory: a relative binary path would break there.
+    args.renderbench = str(Path(args.renderbench).resolve())
 
     recipes = [p.resolve() for p in (args.scene or find_recipes())]
     if not recipes:
