@@ -13,7 +13,8 @@ Owner: audio + platform (system voices). Branch `claude/project-thread-56mb4r`. 
 - `python3 tools/agents/evidence.py --id speech-synthesis-s5b-system-speech -- $BUILD_ROOT/aiverse_system_speech_tests`: 7 passed (fake `spd-say` records argv: text with shell metacharacters is one argument, `-l ru`, `-C` before the next line, empty text refused).
 - `python3 tools/agents/evidence.py --id speech-synthesis-s5b-ui-tests -- $BUILD_ROOT/aiverse_ui_viewport_tests`: screen reader 0 failures (adds the aria-describedby check).
 - `i18n_text` passed; a Python check confirms `pause.on` / `pause.screen_reader` in all 9 tables. Client objects (GameClient, ClientUi, GameClientInput, ClientScript) and `aiverse_runtime` (Linux backend) compile.
-- NOT RUN: Apple, Windows and Web backends were not compiled here (no toolchains in the container); Mac quick gate requested through the coordinator. No device runs.
+- After landing (main 3edf6ae0): Windows backend compiles with MinGW-w64 g++ (`-std=c++20 -c`), undefined imports only CoCreateInstance / CoInitializeEx (ole32, linked) and MultiByteToWideChar / SystemParametersInfoW (default libs). Web backend compiles and links with emsdk latest; a test program in node reports no system voice (fallback path), in headless Chromium (Playwright) `systemSpeechAvailable() == 1`, `systemSpeak` returns true.
+- NOT RUN: Apple backend (Mac quick gate queued by the coordinator), MSVC build, real voices on devices.
 
 ## Next
 - Android TextToSpeech backend (needs a Java listener in the Android activity glue), then S6 external / SYNAPSE voices, S7 Studio / MCP / skill, S8 web demo.
