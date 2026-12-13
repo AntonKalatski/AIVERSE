@@ -8,7 +8,7 @@
 #include <fstream>
 #include <string>
 #include <vector>
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/livepatch/NativeParity.h"
 #include "engine/pack/Sha256.h"
 #endif
@@ -84,7 +84,7 @@ bool GameClient::writeMatchFile(const std::string& slot, bool replay) {
     error_.clear();
     return true;
 }
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 
 std::optional<markup::ReproPoint> GameClient::markupReproPoint() {
     // Local authority only, like replay slots: never a network/city/playback session.
@@ -199,7 +199,7 @@ bool GameClient::startMatch(size_t idx, const Json& initialVars, const MatchFile
         if (!file) cityPrepare(rules, map);
         Hasher content;
         content.str(rules.dump()); content.str(map.dump());
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         // LivePatch Stage 36: a relaunch restores into the rebuilt build, whose carried-over commit may change rules
         // (a module's config); the save-state load below still checks the World it restores.
         const bool relaunchRestore = livePatchRelaunchRestoring_;
@@ -342,7 +342,7 @@ bool GameClient::startMatch(size_t idx, const Json& initialVars, const MatchFile
         else view_->setWorld(vm);
         view_->setTerrainMaterial(vm["terrainMaterial"], mod().state(*sim_).grid.w, mod().state(*sim_).grid.h);
         view_->setTerrainDetail(vm);
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         livePatchTerrainMap_=vm;livePatchTerrain_.reset();   // terrain edits on pause start from this map
 #endif
     }

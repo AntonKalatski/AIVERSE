@@ -100,3 +100,14 @@
 .build__cloud-jobs .build__cloud-err{flex-basis:100%;padding-left:19px;color:var(--au-danger)}
 .build__cloud-jobs li.is-success>svg{color:var(--au-success)}
 .build__cloud-jobs li.is-failure>svg{color:var(--au-danger)}
+
+/* MARKUP in Release: a development back door, shown in red (docs/markup.md "MARKUP in a Release build"). */
+.build__markup .build__danger-icon { color: var(--au-danger, #e5484d); flex: none; }
+.build__markup.is-danger { border-color: var(--au-danger, #e5484d); }
+.build__danger-row { align-items: center; gap: 6px; }
+.build__danger-list { margin: 4px 0 0; padding-left: 18px; }
+.build__danger-list li + li { margin-top: 4px; }
+.build__markup summary{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:600}
+.build__markup summary .au-badge{margin-left:auto}
+.build__markup[open]{grid-column:1/-1;max-height:none}
+.build__markup .build__note{overflow-wrap:anywhere}

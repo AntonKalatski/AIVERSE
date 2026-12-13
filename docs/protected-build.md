@@ -24,7 +24,8 @@ what each mode does and costs, anti-debug), through MCP `set_manifest {path: "pr
 protected build without changing `game.json`: `aiversebuild --protect` / MCP `build_start {protect: true}`.
 
 Release only: a Debug build of a protected project is built unprotected (MARKUP, LivePatch and the Agent
-Bridge keep working); an explicit `--protect` with Debug is an error.
+Bridge keep working); an explicit `--protect` with Debug is an error. "MARKUP in a Release build" (`game.json`
+`markup.release`, docs/markup.md) and protection exclude each other: Studio, `aiversebuild`, MCP and CMake refuse both at once.
 
 ## Modes
 

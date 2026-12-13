@@ -559,7 +559,7 @@ void setClipboardText(const std::string& s) {
     if (env->ExceptionCheck()) env->ExceptionClear();
     env->DeleteLocalRef(cls);
 }
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 bool setClipboardPng(const std::vector<uint8_t>& png) {
     if (png.empty() || png.size()>16u*1024u*1024u) return false;
     if (!g_app || !g_app->activity) return false;

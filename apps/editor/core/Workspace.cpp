@@ -2163,15 +2163,21 @@ void Workspace::registerCoreOps() {
     // ---------------------------------------------------------------- build
     add("build_start", "Package the open game for a platform in the background: macos, ios, android, web, windows, linux, all. Poll build_status. "
         "A missing toolchain ends the build with exit code 3 and a log line AIVERSE_MISSING_TOOLCHAIN <target>: <ids> (toolchain_check / toolchain_install).",
-        R"({"properties": {"target": {"type": "string"}, "config": {"type": "string", "enum": ["Debug", "Release"]}, "installMissing": {"type": "boolean", "description": "install missing toolchains first, see toolchain_check"}, "markup": {"type": "boolean", "description": "Debug build with MARKUP Send to Agent: uses the running Agent Bridge profile (tools/agent_bridge/run_bridge.py); refused for Release"}, "protect": {"type": "boolean", "description": "Release-only protected build (encrypted content, stripped symbols) even if game.json protection.encryptAssets is off; mode, key source and key server come from game.json protection, see set_manifest path protection and docs/protected-build.md; refused for Debug"}, "shaderWarmup": {"type": "string", "enum": ["all", "visible", "after-first-frame"], "description": "web only: which model shaders link before the first map frame in browsers without KHR_parallel_shader_compile (Android Chrome); overrides game.json packaging.targets.web.shaderWarmup, default all"}}, "required": ["target"]})",
+        R"({"properties": {"target": {"type": "string"}, "config": {"type": "string", "enum": ["Debug", "Release"]}, "installMissing": {"type": "boolean", "description": "install missing toolchains first, see toolchain_check"}, "markup": {"type": "boolean", "description": "build with MARKUP Send to Agent: uses the running Agent Bridge profile (tools/agent_bridge/run_bridge.py); Debug unless MARKUP in Release is on: markupRelease or game.json markup.release"}, "markupRelease": {"type": "boolean", "description": "Release build that still carries MARKUP, LivePatch and the Agent Bridge client, for testers only: never publish it; refused with protect or a protected project, game.json protection.encryptAssets; game.json markup.release, set in the Studio Build window, does the same, see docs/markup.md"}, "protect": {"type": "boolean", "description": "Release-only protected build (encrypted content, stripped symbols) even if game.json protection.encryptAssets is off; mode, key source and key server come from game.json protection, see set_manifest path protection and docs/protected-build.md; refused for Debug"}, "shaderWarmup": {"type": "string", "enum": ["all", "visible", "after-first-frame"], "description": "web only: which model shaders link before the first map frame in browsers without KHR_parallel_shader_compile (Android Chrome); overrides game.json packaging.targets.web.shaderWarmup, default all"}}, "required": ["target"]})",
         [this](const Json& p) {
             const bool markup = p.getBool("markup");
-            if (markup && ps(p, "config", "Debug") != "Debug") throw std::runtime_error("markup: MARKUP is Debug-only, never in Release");
+            const bool markupRelease = p.getBool("markupRelease") || project.manifest["markup"].getBool("release", false);
+            const std::string config = ps(p, "config", markup && !p.getBool("markupRelease") ? "Debug" : "Release");
+            if (markup && config != "Debug" && !markupRelease)
+                throw std::runtime_error("markup: MARKUP is Debug-only unless MARKUP in Release is on (markupRelease or game.json markup.release)");
             const bool protect = p.getBool("protect");
-            if (protect && (markup || ps(p, "config", "Release") != "Release"))
+            if (protect && (markup || config != "Release"))
                 throw std::runtime_error("protect: protected builds are Release-only (never with MARKUP / Debug)");
+            if (config == "Release" && markupRelease && (protect || project.manifest["protection"].getBool("encryptAssets", false)))
+                throw std::runtime_error("markupRelease: MARKUP in Release cannot be combined with the protected build; turn one of them off");
             std::string extra = p.getBool("installMissing") ? "--install-missing" : "";
             if (markup) extra += std::string(extra.empty() ? "" : " ") + "--markup";
+            if (p.getBool("markupRelease")) extra += std::string(extra.empty() ? "" : " ") + "--markup-release";
             if (protect) extra += std::string(extra.empty() ? "" : " ") + "--protect";
             if (p.has("shaderWarmup")) {
                 const std::string w = ps(p, "shaderWarmup");
@@ -2179,7 +2185,7 @@ void Workspace::registerCoreOps() {
                     throw std::runtime_error("shaderWarmup: expected all, visible or after-first-frame");
                 extra += std::string(extra.empty() ? "" : " ") + "--shader-warmup " + w;
             }
-            startBuild(ps(p, "target"), markup ? "Debug" : ps(p, "config", "Release"), extra);
+            startBuild(ps(p, "target"), config, extra);
             Json r = ok();
             r.set("summary", str("Сборка " + ps(p, "target") + " запущена"));
             return r;

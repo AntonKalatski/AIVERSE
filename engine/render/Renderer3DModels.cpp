@@ -2427,7 +2427,7 @@ void Renderer3D::drawModelImpl(const ModelDraw& d,bool captureVsm) {
                         while (itemIndex < packet.items.size() &&
                                packet.items[itemIndex].sourceNode == n) {
                             ModelItem item = packet.items[itemIndex++];
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
                             item.markupEntity=d.markupEntity;
                             item.markupAuthoredToken=d.markupAuthoredToken;
 #endif
@@ -2784,7 +2784,7 @@ void Renderer3D::drawModelImpl(const ModelDraw& d,bool captureVsm) {
             it.nodeIndex=uint32_t(n);
             it.meshIndex=uint32_t(meshIndex);
             it.drawInvocation=drawInvocation;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
             it.markupEntity=d.markupEntity;
             it.markupAuthoredToken=d.markupAuthoredToken;
 #endif
@@ -3247,7 +3247,7 @@ bool Renderer3D::canBindMacroTileCustom(const macro::SelectedOpaqueCommand& comm
         bool(customOpaque_[command.sourceSlot].selected)&&bool(customOpaque_[command.sourceSlot].bind);
 }
 
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 bool Renderer3D::bindMarkupOpaqueModel(const macro::SelectedOpaqueCommand& command,std::uint32_t token) {
     // Reuse the native-centre PBR metadata permutation at identity crop.
     // No rerun of game/view update or independent LOD/material selection.

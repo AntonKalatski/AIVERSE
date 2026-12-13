@@ -3,7 +3,7 @@
 // linear light. Private to UiLayer.
 #pragma once
 #include "engine/gfx/Gfx.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupUiCoverage.h"
 #endif
 
@@ -18,7 +18,7 @@ public:
 
     // Begins the layer pass (cleared to transparent), sized w x h.
     bool beginLayer(int w, int h);
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Only between the completed layer pass and the existing composite.
     std::shared_ptr<markup::UiAlphaEvidence> captureMarkupAlpha(markup::FrameKey frame);
 #endif

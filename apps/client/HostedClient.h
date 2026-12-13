@@ -15,7 +15,7 @@
 #include "engine/gfx/Gfx.h"
 #include "engine/render/RenderDeviceLifetime.h"
 #include "engine/platform/Platform.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupUiCoverage.h"
 #endif
 
@@ -86,7 +86,7 @@ public:
     std::string errorText() const;
     bool canControl() const;
     bool canDebug() const;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Debug-only redraw through the existing serialized-state checked presentation path.
     bool canRefreshMarkupPresentation();
     bool refreshMarkupPresentation(std::uint64_t epoch,int w,int h,float pointsW,float pointsH,bool touch,const platform::Insets& safe);
@@ -104,7 +104,7 @@ public:
 
 private:
     friend class aiverse::studio::StudioGameSurface;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     bool studioObjectPatchLocked() const noexcept;
     bool studioObjectPatchBarrier();
     bool withStudioObjectPatch(const std::function<bool()>& operation);

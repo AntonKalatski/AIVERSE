@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 #include "GameClient.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "ClientFx.h"
 #include "engine/livepatch/NativeParity.h"
 #include "engine/livepatch/UiPatch.h"
@@ -38,7 +38,7 @@ using i18n::Args;
 
 namespace aiverse::client {
 
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 
 void GameClient::captureMarkupContext(const render::Camera& camera,std::uint64_t serial,
                                       float width,float height) {
@@ -1409,7 +1409,7 @@ std::string GameClient::livePatchMaterialContext(const markup::Annotation& a,con
 }
 #endif
 
-#if !defined(NDEBUG)   // declared with the other MARKUP hooks (GameClient.h)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)   // declared with the other MARKUP hooks (GameClient.h)
 std::string GameClient::livePatchLogicContext() const {
     if(!sim_)return {};
     auto* core=dynamic_cast<game::GameCore*>(&sim_->module());

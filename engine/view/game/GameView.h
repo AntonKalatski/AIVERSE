@@ -475,7 +475,7 @@ public:
     // owns publication; this adapter only resolves an already resident choice.
     using GraphMaterialTargetInfo=GameViewGraphMaterialTargetInfo;   // GameViewTypes.h
     std::optional<GraphMaterialTargetInfo> graphMaterialTarget(size_t type,size_t choice,size_t material) const;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Scalar edits of already-resident plain PBR appearance. No image
     // ownership change, no animation reset, exact optimistic publication.
     struct ScalarPbrState {

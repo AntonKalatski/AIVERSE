@@ -50,7 +50,7 @@
 #include "MacroScreenDemand.h"
 #include "MacroAnalytic.h"
 #include "MacroSelectedCommands.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupOpaqueCapture.h"
 #include "engine/markup/MarkupReactiveCoverage.h"
 #endif
@@ -529,7 +529,7 @@ struct ModelDraw {
     // Stable per-instance identity ONLY for certified CPU STRATA receiver replay.
     // Does not enable ordinary motion, static packet or persistent GPU scene caches.
     uint64_t macroReceiverPersistentId = 0;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Explicit ECS identity for debug ownership; never infer from cache/attachment IDs.
     std::optional<std::uint64_t> markupEntity{};
     std::optional<std::uint32_t> markupAuthoredToken{};
@@ -2334,7 +2334,7 @@ public:
     const std::array<uint64_t,4>& macroGranularDetailDraws()const noexcept{return macroGranularDetailDraws_;}
     uint64_t macroSlabDraws()const noexcept{return macroSlabDraws_;}
     uint32_t macroOpaqueReplayBlockers()const noexcept{return macroSelectedCommands_.blockers();}
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // One primary-view request, after beginScene and before render. World
     // identity is supplied by the host; local session epoch qualifies it.
     void requestMarkupOpaqueCapture(std::uint64_t epoch,std::uint64_t world,int w,int h) {
@@ -2772,7 +2772,7 @@ private:
         // real renderer-selected mesh and source primitive ordinals.
         uint32_t nodeIndex=0,meshIndex=0,primitiveIndex=0;
         uint64_t drawInvocation=0;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         std::optional<std::uint64_t> markupEntity{};
         std::optional<std::uint32_t> markupAuthoredToken{};
 #endif
@@ -3661,7 +3661,7 @@ private:
     bool modelSubmissionMainEncoded_=false;
     macro::ScreenDemandCollector macroTileDemandCollector_;
     macro::SelectedOpaqueCommands macroSelectedCommands_;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     struct MarkupOpaqueRequest {
         std::uint64_t epoch=0,world=0;
         int width=0,height=0;

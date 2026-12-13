@@ -2,7 +2,7 @@
 #pragma once
 #include <RmlUi/Core/FontEngineInterface.h>
 #include <RmlUi/Core/RenderInterface.h>
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupUiCoverage.h"
 #endif
 
@@ -31,7 +31,7 @@ public:
     bool setLinear(bool on);
     bool linear() const { return linear_; }
     uint32_t draws() const { return draws_; }   // geometry drawn since beginFrame
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     void setMarkupCoverage(markup::UiCoverage* coverage) noexcept { markupCoverage_=coverage; }
 #endif
     using ImageSource = std::function<bool(const std::string& path, int& w, int& h, std::vector<unsigned char>& rgba)>;
@@ -71,7 +71,7 @@ private:
     gfx::ShaderHandle linShader_;
     gfx::PipelineHandle linPipeline_;
     bool linear_ = false;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     markup::UiCoverage* markupCoverage_=nullptr; // synchronous render only
 #endif
     uint32_t draws_ = 0;

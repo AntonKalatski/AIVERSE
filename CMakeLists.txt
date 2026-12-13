@@ -127,6 +127,21 @@ if(EMSCRIPTEN)
     endif()
 endif()
 
+# MARKUP in a Release build (docs/markup.md "MARKUP in a Release build", Studio Build window, game.json
+# "markup.release"): compiles MARKUP, LivePatch and (with the bridge identity) the Agent Bridge client into
+# Release so testers can mark problems on the real build and send them to the agent. Off by default. It opens
+# a development back door (live edits of the running game, a network client to the bridge), so it never goes
+# together with the protected build: both at once stop the configure. The MARKUP code is guarded with
+# "!defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)"; Debug builds are unchanged.
+set(AIVERSE_MARKUP_RELEASE OFF CACHE BOOL "MARKUP, LivePatch and the Agent Bridge client in Release builds (development risk)")
+if(AIVERSE_MARKUP_RELEASE)
+    if(AIVERSE_PROTECTED_KEY OR AIVERSE_PROTECT_STRIP OR AIVERSE_PROTECT_SERVER_URL)
+        message(FATAL_ERROR "AIVERSE_MARKUP_RELEASE cannot be combined with the protected build: MARKUP opens live edits and the Agent Bridge in the shipped binary")
+    endif()
+    add_compile_definitions(AIVERSE_MARKUP_RELEASE=1)
+    message(WARNING "MARKUP in Release: this build carries MARKUP, LivePatch and the Agent Bridge client. Do not publish it.")
+endif()
+
 # Protected build, Stage 3 (docs/protected-build.md): make a shipped binary harder to read.
 # Set by aiversebuild when protection is on; OFF leaves every build byte-for-byte as before and
 # never touches Debug. Hidden default visibility shrinks the symbol surface a reverse-engineer
@@ -2552,10 +2567,10 @@ if(AIVERSE_BUILD_CLIENT)
             message(FATAL_ERROR "Invalid Agent Bridge identity")
         endif()
         target_compile_definitions(${AIVERSE_CLIENT_TARGET} PRIVATE
-            "$<$<CONFIG:Debug>:AIVERSE_BRIDGE_ORIGIN=\"${AIVERSE_BRIDGE_ORIGIN}\">"
-            "$<$<CONFIG:Debug>:AIVERSE_BRIDGE_BUILD=\"${AIVERSE_BRIDGE_BUILD}\">"
-            "$<$<CONFIG:Debug>:AIVERSE_BRIDGE_PROJECT=\"${AIVERSE_BRIDGE_PROJECT}\">")
-        target_link_libraries(${AIVERSE_CLIENT_TARGET} PRIVATE "$<$<CONFIG:Debug>:aiverse_meta_codec>")
+            "$<$<OR:$<CONFIG:Debug>,$<BOOL:${AIVERSE_MARKUP_RELEASE}>>:AIVERSE_BRIDGE_ORIGIN=\"${AIVERSE_BRIDGE_ORIGIN}\">"
+            "$<$<OR:$<CONFIG:Debug>,$<BOOL:${AIVERSE_MARKUP_RELEASE}>>:AIVERSE_BRIDGE_BUILD=\"${AIVERSE_BRIDGE_BUILD}\">"
+            "$<$<OR:$<CONFIG:Debug>,$<BOOL:${AIVERSE_MARKUP_RELEASE}>>:AIVERSE_BRIDGE_PROJECT=\"${AIVERSE_BRIDGE_PROJECT}\">")
+        target_link_libraries(${AIVERSE_CLIENT_TARGET} PRIVATE "$<$<OR:$<CONFIG:Debug>,$<BOOL:${AIVERSE_MARKUP_RELEASE}>>:aiverse_meta_codec>")
     endif()
     # Mach-O keeps otherwise unused functions from directly linked client
     # objects unless dead stripping is requested explicitly. Static archives

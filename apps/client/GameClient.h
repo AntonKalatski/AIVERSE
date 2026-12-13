@@ -42,7 +42,7 @@
 #include "engine/render/BakedLighting.h"
 #include "engine/render/QualityGovernor.h"
 #include "engine/render/SunShadowCascadeSettings.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupSession.h"
 #include "engine/markup/MarkupOpaqueCapture.h"
 #include "engine/markup/MarkupRepro.h"
@@ -256,7 +256,7 @@ public:
     // the pause / resume messages, other players' notices). The sim stays at the stop tick.
     void markupNetKeepAlive() { if (netMatch_ && net_) { bool advanced = false; updateNet(0, advanced); } }
     size_t hostMapIndex() const{return mapIndex_;}
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Debug-only, one-shot presentation frame under the existing local pause.
     bool canRenderPausedPresentation() const;
     bool renderPausedPresentation(gfx::Device& dev);
@@ -322,7 +322,7 @@ public:
 private:
     bool appendRuntimeGraphImageRoots(const render::Model& model,
         std::vector<std::span<const render::Material>>& roots)const;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     bool pausedPresentation_=false,pausedPresentationFault_=false;
     bool livePatchAppearanceActive_=false;
     livepatch::StudioObjectAuthority studioObjectAuthority_;
@@ -444,7 +444,7 @@ private:
     void selectSameType(Entity e);
     void command(uint16_t type, float sx, float sy, bool queue);
     void issue(Command c) {
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         if(pausedPresentation_||pausedPresentationFault_)return;
 #endif
         c.player = human_;

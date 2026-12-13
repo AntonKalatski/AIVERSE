@@ -1,7 +1,7 @@
 #pragma once
 // Standalone development-build adapter. The engine model is independent of
 // the game host; callers supply the existing local pause authority.
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupSession.h"
 #include "engine/livepatch/PausedFrame.h"
 #if defined(AIVERSE_BRIDGE_ORIGIN)

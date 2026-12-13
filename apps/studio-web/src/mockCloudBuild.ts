@@ -16,7 +16,7 @@ export function mockBuildPanel(method: string, projectPath: string): unknown {
     project: projectPath, targets: [{id: 'web', name: 'Web', built: false}, {id: 'android', name: 'Android', built: false}, {id: 'ios', name: 'iOS', built: false}],
     toolFound: true, outDir: 'Builds', running: false, label: '', exitCode: 0, runs: 0, dirty: false,
     identity: {name: 'Iron and Gold', id: 'com.example.ironandgold', version: '1.0.0', build: 1, orientation: 'landscape'},
-    protection: null, protectionRevision: 'demo', gameWindow: null, windowRevision: 'demo',
+    protection: null, protectionRevision: 'demo', markup: null, markupRevision: 'demo', gameWindow: null, windowRevision: 'demo',
   };
   if (method === 'studio.buildLog') return {run: 0, from: 0, next: 0, text: '', size: 0, running: false, label: '', exitCode: 0, cancelled: false, runs: 0, logFile: ''};
   if (method === 'studio.buildToolchain') return {target: 'web', host: 'browser', hostSupported: false, hostNote: 'Local builds need the native Studio', ok: false, missing: [], requirements: []};

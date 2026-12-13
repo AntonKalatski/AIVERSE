@@ -4568,6 +4568,16 @@
           "date": "2026-12-12"
         },
         {
+          "id": "markup-in-release",
+          "status": "done",
+          "target": "4.1.0",
+          "title": "MARKUP в Release-сборке для тестеров (галка с красным предупреждением)",
+          "titleEn": "MARKUP in a Release build for testers (checkbox with a red warning)",
+          "text": "Галка в окне сборки Studio включает MARKUP, LivePatch и Agent Bridge в Release-сборке; рядом красный знак и риски; вместе с защищённой сборкой запрещено.",
+          "textEn": "A Studio Build window checkbox puts MARKUP, LivePatch and the Agent Bridge into the Release build; a red sign and the risks next to it; refused together with the protected build.",
+          "date": "2026-12-12"
+        },
+        {
           "id": "markup-multiplayer-edits",
           "status": "done",
           "target": "4.1.0",

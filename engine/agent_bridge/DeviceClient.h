@@ -1,7 +1,7 @@
 #pragma once
 // Universal Debug-only client using the existing platform HTTPS transport.
 // No game authority or automatic application of downloaded proposals.
-#if !defined(NDEBUG) && defined(AIVERSE_BRIDGE_ORIGIN)
+#if (!defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)) && defined(AIVERSE_BRIDGE_ORIGIN)
 #include "engine/data/Json.h"
 #include "engine/livepatch/LivePatchSession.h"
 #include "ProposalAuth.h"

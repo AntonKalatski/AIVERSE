@@ -203,7 +203,7 @@ void syncUserData();
 // pasted last (Ctrl/Cmd+V is delivered after the browser handed over the pasted text).
 std::string clipboardText();
 void setClipboardText(const std::string& s);
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 // Development image clipboard. PNG is encoded by the caller; unsupported
 // hosts return false without replacing existing clipboard content.
 #if defined(__APPLE__) || defined(_WIN32) || defined(__ANDROID__)

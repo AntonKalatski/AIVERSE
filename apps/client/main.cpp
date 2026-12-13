@@ -13,7 +13,7 @@
 #include "HostBoot.h"
 #include "engine/platform/EngineDir.h"
 #include "GameClient.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "MarkupDebugHost.h"
 #endif
 
@@ -96,7 +96,7 @@ int aiverseMain(int argc, char** argv) {
     cb.frame = [](gfx::Device& d, double dt) { boot.frame(d, dt); };
     cb.event = [](const Event& e) { boot.event(e); };
     cb.shutdown = [] { boot.shutdown(); };
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Packaged Debug uses the same standalone entry point. No Studio bridge
     // or development machine connection is necessary.
     static MarkupDebugHost markup;

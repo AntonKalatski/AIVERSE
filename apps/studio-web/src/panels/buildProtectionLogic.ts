@@ -76,10 +76,11 @@ export const ANTIDEBUG_INFO = 'The game refuses to open its content while a debu
   'leave it off while you profile or debug a Release build yourself.';
 
 /** Warnings for the selected platform and configuration. */
-export function protectionNotes(p: StudioProtection, target: string, config: string): string[] {
+export function protectionNotes(p: StudioProtection, target: string, config: string, markupRelease = false): string[] {
   const notes: string[] = [];
   const mode = protectionMode(p);
   if (mode === 'off') return notes;
+  if (markupRelease) notes.push('MARKUP in Release is on: a protected build cannot carry MARKUP, LivePatch and the Agent Bridge. Turn MARKUP in Release off to apply protection.');
   if (config === 'Debug') notes.push('Debug builds are never protected (MARKUP, LivePatch and Agent Bridge stay available). Choose Release to build protected.');
   if (mode === 'strengthened' && target === 'web') notes.push('Web builds cannot use the online key yet: the Web build will stop. Use Basic for Web.');
   if (mode === 'strengthened' && !validKeyServer(p.keyServer)) notes.push('Enter the key server address: https://… (plain http only for localhost testing).');

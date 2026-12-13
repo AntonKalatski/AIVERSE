@@ -30,12 +30,13 @@ function ProtectionForm({info, project, target, config, disabled, saved, failed,
   const mode = protectionMode(draft);
   const changes = protectionDiff(savedSettings, draft);
   const dirty = Object.keys(changes).length > 0;
-  const notes = protectionNotes(draft, target, config);
+  const markupRelease = info.markup?.release === true;
+  const notes = protectionNotes(draft, target, config, markupRelease);
   const serverInvalid = mode === 'strengthened' && !validKeyServer(draft.keyServer);
   const locked = disabled || working || info.protectionRevision === undefined;
   const set = (next: Partial<StudioProtection>) => setDraft(previous => ({...previous, ...next}));
   const apply = async () => {
-    if (locked || !dirty || serverInvalid) return;
+    if (locked || !dirty || serverInvalid || (info.markup?.release === true && mode !== 'off')) return;
     setWorking(true);
     try {
       const next = await invoke('studio.buildProtection', {project, revision: info.protectionRevision!, changes});
@@ -80,7 +81,7 @@ function ProtectionForm({info, project, target, config, disabled, saved, failed,
     </>}
     {notes.map(note => <StudioAlert key={note} tone="warning">{note}</StudioAlert>)}
     <div className="au-row">
-      <StudioButton size="sm" variant="primary" disabled={!dirty || serverInvalid} loading={working} onClick={() => void apply()}>
+      <StudioButton size="sm" variant="primary" disabled={!dirty || serverInvalid || (markupRelease && mode !== 'off')} loading={working} onClick={() => void apply()}>
         Apply protection settings</StudioButton>
       {dirty && <StudioButton size="sm" onClick={() => setDraft(savedSettings)}>Discard</StudioButton>}
     </div>

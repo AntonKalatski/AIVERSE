@@ -253,7 +253,7 @@ void setClipboardText(const std::string& s) {
     CloseClipboard();
 }
 
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 bool setClipboardPng(const std::vector<uint8_t>& png) {
     if (png.empty() || png.size()>32u*1024u*1024u) return false;
     const UINT format=RegisterClipboardFormatW(L"PNG");

@@ -1,6 +1,16 @@
 # MARKUP — visual feedback for agents
 
-Development-only, genre-independent tooling; not a gameplay system and not a second ECS store. Intended for Studio Game, Scene, and native client windows. Release builds must exclude the host, overlay and transport; the standalone model is not yet linked to any target.
+Development-only, genre-independent tooling; not a gameplay system and not a second ECS store. Intended for Studio Game, Scene, and native client windows. Release builds exclude the host, overlay and transport, unless the project turns on "MARKUP in a Release build" (below) for testers; the standalone model is not yet linked to any target.
+
+## MARKUP in a Release build (4.1.0, 2026-12-12)
+
+User rule: a checkbox "MARKUP in Release build" with a red danger sign, so testers can mark a problem on the real Release build and send it to the agent.
+
+- Where: Studio Build window, card "MARKUP in Release" (red warning sign, the risks listed under the checkbox); `game.json` `"markup": {"release": true}`; `aiversebuild --markup-release`; MCP `build_start {markupRelease: true}` (with `markup: true` and the bridge running it also has Send to Agent). Off by default.
+- What it does: the Release build is compiled with `AIVERSE_MARKUP_RELEASE` (CMake option of the same name). Every MARKUP guard is `!defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)`, so the Release build carries the MARKUP host and overlay, LivePatch and, with the bridge identity, the Agent Bridge client; the engine itself stays optimised (asserts stay off). With the bridge CA, the Android release APK trusts the bridge certificate too (`src/release` network security config). Debug builds are unchanged.
+- Risks (shown in Studio and printed in red by `aiversebuild`): anyone who runs the build can pause the game and change it live, and the build talks to the bridge computer and trusts its certificate. Never publish it or hand it to players.
+- Never together with the protected build: Studio refuses to turn on either while the other is on, `aiversebuild` stops with an error, MCP `build_start` refuses, and CMake stops if `AIVERSE_MARKUP_RELEASE` meets any `AIVERSE_PROTECT*` variable.
+- Not covered in Release: the Android image clipboard provider stays in the debug source set (Copy for agent on Android needs a Debug build; Send to Agent works).
 
 ## Owner rule: no rebuild (2026-12-12)
 

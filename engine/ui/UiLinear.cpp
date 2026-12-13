@@ -1,6 +1,6 @@
 #include "engine/gfx/MetalShaderSource.h"
 #include "UiLinear.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupUiAlphaReadback.h"
 #endif
 
@@ -147,7 +147,7 @@ bool UiLinearComposite::beginLayer(int w, int h) {
     return true;
 }
 
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 std::shared_ptr<markup::UiAlphaEvidence> UiLinearComposite::captureMarkupAlpha(markup::FrameKey frame) {
     if(!dev_||w_!=int(frame.width)||h_!=int(frame.height))return {};
     return markup::scheduleUiAlphaReadback(*dev_,frame,layer_);

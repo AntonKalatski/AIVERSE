@@ -2,7 +2,7 @@
 #include <atomic>
 #include "LodDebugPalette.h"
 #include "Renderer3D.h"
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 #include "engine/markup/MarkupReactiveReadback.h"
 #endif
 #include "SunShadowReceiverFeedback.h"
@@ -895,7 +895,7 @@ void Renderer3D::beginScene(const Camera& cam, int fbW, int fbH) {
     macroRefusals_.clear();macroDetailDraws_={};macroThinDetailDraws_={};macroGranularDetailDraws_={};macroWindDetailDraws_={};macroTemporalStamp_={};macroTemporalIdentityStamp_={};macroRigidMotion_={};macroTemporalTracking_=false;macroPortableReplaySeen_=false;
     macroReceiverFrame_={};macroReceiverSources_.clear();macroReceiverMrtPass_=nullptr;
     macroSelectedCommands_.clear();macroTileActiveViewEpoch_=0;macroLocalTileStats_={};
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     markupOpaqueRequest_={};markupOpaqueResult_.reset();
     markupReactiveRequest_={};markupReactiveResult_.reset();
 #endif
@@ -988,7 +988,7 @@ void Renderer3D::discardSceneCpuSubmission() noexcept {
     macroSurfaceRayMainPass_=false;macroSurfaceRayWidth_=macroSurfaceRayHeight_=0;
     macroReceiverFrame_={};macroReceiverSources_.clear();macroReceiverMrtPass_=nullptr;
     macroSelectedCommands_.clear();macroTileActiveViewEpoch_=0;macroLocalTileStats_={};
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     markupOpaqueRequest_={};markupOpaqueResult_.reset();
     markupReactiveRequest_={};markupReactiveResult_.reset();
 #endif
@@ -2405,7 +2405,7 @@ void Renderer3D::renderCurrentFrameReactiveMask(
     PostProcess& post, ObjectMotionHistory& history,
     gfx::TextureHandle sceneDepth, int w, int h) {
     if (!dev_ || !sceneDepth.valid()) return;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     std::uint32_t markupWaterDraws=0;
 #endif
     struct MotionU { float current[16], previous[16], params[4]; };
@@ -2791,7 +2791,7 @@ void Renderer3D::renderCurrentFrameReactiveMask(
                 dev_->drawIndexed(ranged?item.waterIndexCount:item.mesh->indexCount,
                                   ranged?item.waterFirstIndex:0);
                 ++objectMotionStats_.reactiveMeshDraws;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
                 if(markupReactiveRequest_.valid()&&(item.flags&kDrawWaterSurface))++markupWaterDraws;
 #endif
             }
@@ -2922,7 +2922,7 @@ void Renderer3D::renderCurrentFrameReactiveMask(
             ++objectMotionStats_.reactiveCallbacks;
         }
         dev_->endPass();
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         if(markupReactiveRequest_.valid()&&w>0&&h>0&&
            markupReactiveRequest_.width==std::uint32_t(w)&&markupReactiveRequest_.height==std::uint32_t(h)) {
             const markup::ReactiveDrawCounts counts{
@@ -3497,7 +3497,7 @@ void Renderer3D::resolvePrisma() {
     closeSunVsmColour();
     if(dev_)checkGpuDevice(*dev_);
     if (!post_) {
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
         markupReactiveRequest_={};
 #endif
         sceneDepthConsumer_={};resolvedDepthSource_={};
@@ -3551,7 +3551,7 @@ void Renderer3D::resolvePrisma() {
         !checkedPlan.valid()||(checkedReceiverFrame_.complete()&&checkedReceiverPost_==post&&checkedModelMacroReceiversComplete()));
     checkedReceiverFrame_.clear();checkedReceiverPost_=nullptr;cancelCheckedModelMacroReceivers();
     renderObjectMotionVectors(*post);
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     markupReactiveRequest_={};
 #endif
     PostFrame f{viewProj_, camPos_, lighting,
@@ -4304,7 +4304,7 @@ void Renderer3D::runMacroLocalTiles(const MacroOpaqueTileContext& ctx){
     macroLocalTileStats_.drawAttempts=macro::maxSelectedOpaqueReplayDraws-draws.remainingDraws;
 }
 
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
 void Renderer3D::captureMarkupOpaque(const gfx::PassDesc& mainPass,int w,int h) {
     const auto request=std::exchange(markupOpaqueRequest_,{});
     if(!dev_||!targetRetirement_||!request.epoch||!request.world||
@@ -4724,7 +4724,7 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
         tris_.empty()&&lines_.empty()&&planarMirrors_.empty()&&
         macro::temporalReceiverBudget(sw,sh,modelItems_.size());
     bool markupInventory=false;
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     // Refuse when arming the shared receipt could change native HiZ/LOD
     // selection or interfere with another opaque replay consumer.
     markupInventory=markupOpaqueRequest_.epoch&&markupOpaqueRequest_.world&&
@@ -5155,7 +5155,7 @@ void Renderer3D::render(const gfx::PassDesc& screenPass, PostProcess* post) {
         macroSelectedCommands_.block(macro::SelectedOpaqueBlocker::Mirror);
     drawPlanarMirrorSurface();   // opaque: before translucent meshes, so glass in front stays on top
     const bool macroCommandsComplete=macroSelectedCommands_.seal();
-#if !defined(NDEBUG)
+#if !defined(NDEBUG) || defined(AIVERSE_MARKUP_RELEASE)
     if(markupInventory&&macroCommandsComplete)captureMarkupOpaque(mainPass,sw,sh);
     markupOpaqueRequest_={};
 #endif
