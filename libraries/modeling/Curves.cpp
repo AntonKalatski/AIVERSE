@@ -164,9 +164,15 @@ ModelVertex vertex(float3 p, float3 n, float2 uv) {
     v.uv = uv;
     return v;
 }
+// Degenerate: two corners coincide exactly (pole and axis points), or the area is ~0. The exact test comes first: with
+// fused multiply-add (arm64, -ffp-contract) cross(b - a, c - a) of a triangle with b == c is not exactly zero.
+bool degenerate(float3 a, float3 b, float3 c) {
+    auto same = [](float3 p, float3 q) { return p.x == q.x && p.y == q.y && p.z == q.z; };
+    return same(a, b) || same(b, c) || same(a, c) || length(cross(b - a, c - a)) < 1e-10f;
+}
 void flatTriangle(Mesh &m, float3 a, float3 b, float3 c, float2 ua, float2 ub, float2 uc) {
+    if (degenerate(a, b, c)) return;
     auto n = cross(b - a, c - a);
-    if (length(n) < 1e-10f) return;
     n = normalize(n);
     emitTriangle(m, {vertex(a, n, ua), vertex(b, n, ub), vertex(c, n, uc)});
 }
@@ -218,7 +224,7 @@ void emitGrid(Mesh &m, const Grid &g) {
                     flatTriangle(m, pos(tri[0]), pos(tri[1]), pos(tri[2]), uv(tri[0]), uv(tri[1]), uv(tri[2]));
                     continue;
                 }
-                if (length(cross(pos(tri[1]) - pos(tri[0]), pos(tri[2]) - pos(tri[0]))) < 1e-10f) continue;
+                if (degenerate(pos(tri[0]), pos(tri[1]), pos(tri[2]))) continue;
                 std::array<ModelVertex, 3> t;
                 for (int i = 0; i < 3; ++i) {
                     const auto [jj, kk] = c[tri[i]];
