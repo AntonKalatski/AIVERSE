@@ -3,7 +3,7 @@
   "date": "2026-12-04",
   "system": "studio",
   "branch": "feature/aiv20261204_forma_modeling",
-  "status": "in-progress",
+  "status": "done",
   "title": "Из Forma в редактор моделей",
   "titleEn": "From Forma to the model editor",
   "summary": "Сцену Forma можно перенести в Studio и менять материалы отдельных деталей.",

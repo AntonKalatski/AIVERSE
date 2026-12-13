@@ -1,0 +1,37 @@
+{
+  "id": "2026-12-13-livepatch-web-wasm",
+  "date": "2026-12-13",
+  "system": "studio",
+  "title": "Правка логики в веб-сборке: замер подгрузки модулей WebAssembly",
+  "titleEn": "Logic edits in web builds: loadable WebAssembly modules measured",
+  "summary": "В веб-сборке Debug логику правят на паузе через Lua-близнеца модуля, а правку C++ переносят пересборкой с того же тика. Подгрузку обновлённого C++-модуля как модуля WebAssembly мы замерили: она работает, но делает Debug-сборку на треть тяжелее.",
+  "summaryEn": "A web Debug build changes logic on pause through the module's Lua twin, and a C++ change moves through a rebuild that resumes from the same tick. Loading an updated C++ module as a WebAssembly side module is now measured: it works, but makes the Debug build a third heavier.",
+  "body": [
+    "Тест горячей подмены кода модуля, который на десктопе проверяет code:<id>, собран в WebAssembly и проходит: движок загружает новую версию модуля через dlopen, проверяет ABI и версию компилятора, меняет код на границе тика с сохранением состояния модуля и откатывается назад.",
+    "Debug-сборка игры с подгрузкой модулей (-fPIC и MAIN_MODULE) играет матч в Chromium. Её index.wasm без отладочной информации весит 81 МБ против 60 МБ, сжатый 19 против 15 МБ, а компилируется в браузере за 360 мс против 225 мс. Release-сборки это не затрагивает.",
+    "Lua-близнецы уже дают мгновенную правку логики в браузере, поэтому подгрузка C++-модулей в вебе станет отдельной опцией Debug-сборки в 4.2.0. Скрипт замера лежит в репозитории, его можно повторить на любой версии emsdk."
+  ],
+  "bodyEn": [
+    "The module code swap test that covers code:<id> on desktop is built to WebAssembly and passes: the engine loads the new module version through dlopen, checks the ABI and the compiler version, swaps the code at a tick boundary keeping the module state, and rolls back.",
+    "A Debug game build with module loading (-fPIC and MAIN_MODULE) plays a match in Chromium. Its stripped index.wasm is 81 MB instead of 60 MB, 19 MB instead of 15 MB compressed, and it compiles in the browser in 360 ms instead of 225 ms. Release builds are not affected.",
+    "Lua twins already give instant logic edits in the browser, so loading C++ modules on the web becomes a separate Debug build option in 4.2.0. The measurement script is in the repository and can be rerun with any emsdk version."
+  ],
+  "status": "done",
+  "verified": "Linux, emsdk 6.0.13, шаблон skirmish, Debug: тест livepatch_hot в WebAssembly (node), smoke-тест обеих сборок в headless Chromium до первого кадра карты, размеры и время компиляции index.wasm.",
+  "verifiedEn": "Linux, emsdk 6.0.13, skirmish template, Debug: the livepatch_hot test in WebAssembly (node), a smoke test of both builds in headless Chromium up to the first map frame, index.wasm sizes and compile time.",
+  "limits": "Доставка модуля в браузер из моста агента и сборка модуля агентом под emsdk ещё не сделаны, это пункт roadmap на 4.2.0.",
+  "limitsEn": "Delivering the module into the browser from the Agent Bridge and building it with emsdk in the agent tools are not done yet; that is a 4.2.0 roadmap item.",
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-livepatch-web-wasm/dynamic-debug-match.jpg",
+      "caption": "Веб-сборка Debug с подгрузкой модулей WebAssembly играет матч в Chromium",
+      "captionEn": "The web Debug build with loadable WebAssembly modules plays a match in Chromium"
+    }
+  ],
+  "links": [
+    {"title": "LivePatch", "href": "docs/livepatch.md"},
+    {"title": "Native modules", "href": "docs/native-modules.md"}
+  ],
+  "author": "studio",
+  "branch": "claude/project-thread-ico1sy"
+}

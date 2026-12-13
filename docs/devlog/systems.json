@@ -4441,12 +4441,13 @@
         },
         {
           "id": "sound-generation",
-          "status": "in-progress",
+          "status": "done",
           "target": "4.1.0",
           "title": "Генерация звука и музыки по описанию",
           "titleEn": "Sound and music generated from a description",
           "text": "Эффекты, эмбиент и адаптивная музыка по словам на русском или английском: встроенные провайдеры работают в любой сборке без сети, внешние модели подключаются через провайдер и запекаются в файлы. Звук для наушников с задержкой между ушами и эффектом Доплера, правка звука в MARKUP на паузе, панель Sound Generator в Studio.",
-          "textEn": "Effects, ambience and adaptive music from words in English or Russian: built-in providers run in any build without a network, external models plug in as providers and are baked into files. Headphone 3D sound with a per-ear delay and Doppler, sound edits in MARKUP on pause, a Sound Generator panel in Studio."
+          "textEn": "Effects, ambience and adaptive music from words in English or Russian: built-in providers run in any build without a network, external models plug in as providers and are baked into files. Headphone 3D sound with a per-ear delay and Doppler, sound edits in MARKUP on pause, a Sound Generator panel in Studio.",
+          "date": "2026-12-13"
         }
       ]
     },
@@ -4651,13 +4652,13 @@
         },
         {
           "id": "livepatch-lua-twins",
-          "status": "in-progress",
+          "status": "done",
           "target": "4.1.0",
           "title": "LivePatch: Lua-близнецы C++-модулей для правки логики на телефоне",
           "titleEn": "LivePatch: Lua twins of C++ modules to change logic on a phone",
           "text": "У каждого C++-модуля игры может быть Lua-близнец с той же логикой. На Android, iOS и в вебе, где код не загружается, правка логики применяется на паузе через близнеца с предпросмотром, принятием и откатом, а та же правка уходит в C++ для следующей сборки. Тест сверяет близнеца с C++ на каждом тике, чтобы копии не расходились.",
           "textEn": "Every game C++ module can have a Lua twin with the same logic. On Android, iOS and Web, which never load code, a logic edit applies while paused through the twin with preview, accept and rollback, and the same edit goes into the C++ for the next build. A test compares the twin with the C++ on every tick so the copies cannot drift apart.",
-          "date": "2026-12-12"
+          "date": "2026-12-13"
         },
         {
           "id": "livepatch-carry-over",
@@ -4681,12 +4682,22 @@
         },
         {
           "id": "livepatch-web-wasm",
-          "status": "in-progress",
+          "status": "done",
           "target": "4.1.0",
-          "title": "LivePatch: правки логики в веб-сборке через WebAssembly",
-          "titleEn": "LivePatch: logic edits in web builds through WebAssembly",
-          "text": "Подключение обновлённого кода в веб-сборке как модуля WebAssembly. Пока решено использовать в браузере тот же путь, что на телефонах: пересборка и продолжение с того же тика. Замер подключаемых модулей WebAssembly ещё впереди.",
-          "textEn": "Loading updated code into a web build as a WebAssembly module. For now the browser uses the same path as phones: rebuild and resume from the same tick. Measuring loadable WebAssembly modules is still ahead."
+          "title": "LivePatch: правки логики в веб-сборке",
+          "titleEn": "LivePatch: logic edits in web builds",
+          "text": "В веб-сборке Debug логика правится на паузе через Lua-близнеца модуля, а правка C++ уходит в пересборку и продолжение с того же тика. Замер подгрузки модулей WebAssembly сделан: тест подмены кода модуля проходит в WebAssembly, сборка с подгрузкой играет матч в Chromium и весит на 35 % больше.",
+          "textEn": "A web Debug build changes logic on pause through the module's Lua twin, and the C++ change goes through a rebuild that resumes from the same tick. Loadable WebAssembly modules are measured: the module code swap test passes in WebAssembly, the dynamic build plays a match in Chromium and is 35 % larger.",
+          "date": "2026-12-13"
+        },
+        {
+          "id": "livepatch-web-code",
+          "status": "planned",
+          "target": "4.2.0",
+          "title": "LivePatch: подгрузка C++-модулей в веб-сборке Debug",
+          "titleEn": "LivePatch: loading C++ modules into a web Debug build",
+          "text": "Отдельная опция Debug-сборки для веба: обновлённый модуль собирается как модуль WebAssembly, приходит из моста агента по хешу и подменяет код на паузе, как на десктопе.",
+          "textEn": "An opt-in web Debug flavour: the updated module is built as a WebAssembly side module, arrives from the Agent Bridge by its hash and swaps the code on pause, as on desktop."
         },
         {
           "id": "livepatch-mobile-relaunch",
@@ -5192,13 +5203,14 @@
           "textEn": "AgentRun shortened agent texts, tool inputs and errors to 120-400 bytes with substr, which can cut a Cyrillic (or any multi-byte) character in half and show a broken character before the ellipsis. clip() now uses utf8Prefix, the helper the wizard idea cut uses since #436."
         },
         {
-          "status": "in-progress",
+          "status": "done",
           "title": "Импорт моделей Forma",
           "titleEn": "Forma model import",
           "text": "Перенос деталей и материалов из Forma в редактируемый документ модели.",
           "textEn": "Import Forma parts and materials into an editable model document.",
           "id": "forma-modeling",
-          "target": "4.1.0"
+          "target": "4.1.0",
+          "date": "2026-12-13"
         },
         {
           "id": "modeling-library",
@@ -5469,12 +5481,13 @@
       "roadmap": [
         {
           "id": "forma-modeling",
-          "status": "in-progress",
+          "status": "done",
           "target": "4.1.0",
           "title": "Импорт сцен Forma в редактируемые модели",
           "titleEn": "Importing Forma scenes as editable models",
-          "text": "Сцены Forma открываются в рабочем пространстве моделирования Studio как именованные части с PBR-материалами, повторный импорт сохраняет ручные правки, модель экспортируется в GLB. В игре новой зависимости нет. Проверено на Mac; общий тестовый прогон перед слиянием ещё впереди.",
-          "textEn": "Forma scenes open in the Studio Modeling workspace as named parts with PBR materials, reimport keeps manual revisions, and the model exports to GLB. The game gains no new dependency. Verified on a Mac; the shared test run before merging is still ahead."
+          "text": "Сцены Forma открываются в рабочем пространстве моделирования Studio как именованные части с PBR-материалами, повторный импорт сохраняет ручные правки, модель экспортируется в GLB. В игре новой зависимости нет. Проверено на Mac, тест modeling_forma входит в общий прогон.",
+          "textEn": "Forma scenes open in the Studio Modeling workspace as named parts with PBR materials, reimport keeps manual revisions, and the model exports to GLB. The game gains no new dependency. Verified on a Mac; the modeling_forma test is part of the shared test run.",
+          "date": "2026-12-13"
         },
         {
           "id": "bim-ifc",

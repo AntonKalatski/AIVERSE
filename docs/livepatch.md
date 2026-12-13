@@ -360,6 +360,27 @@ Relaunch on Web and other same-package rebuilds: when the owner chooses "Rebuild
 
 A rebuilt Debug build served from the same origin, or installed over the same package, restores it at start (Stage 36 restore path) without an adb copy. A bundle written by the same build SHA (the old build restarted before the rebuild) is left in place for the rebuilt build and is not consumed. The bridge upload remains the agent's copy, and `relaunch.py android-deploy` still covers clean installs.
 
+## Stage 37 measured — side modules in a Web Debug build (2026-12-13)
+
+Measured with `tools/agent_bridge/web_side_module_probe.sh` (replaces the Mac job named above) on Linux, emsdk 6.0.13, the skirmish template, Debug, main 17e42d61 with the MARKUP fix 36a50039, repeated by the script on main ffce6e20 with the same sizes. Two builds of the same checkout: the normal Web Debug build, and a dynamic one where every object is compiled with `-fPIC` and the client is linked with `-sMAIN_MODULE=1`.
+
+- **dlopen works with the engine's own loader.** `tests/livepatch/native_hot.cpp` (the desktop `livepatch_hot` test) linked against the dynamic engine libraries, with the Emscripten platform gate of `engine/game/NativeHotReload.cpp` opened, loads the v2 pulse module built with `-sSIDE_MODULE=1` and passes in node: ABI, layout and toolchain checks, module id check, `offerCode`, the `code:pulse` swap at the tick boundary with NativeState kept, checksum, rollback to the static code, replay and save-state refusal without the version. The side module resolves engine C++ symbols (GameCore, Simulation, Json, libc++) from the main module, so `MAIN_MODULE=2` export lists are not needed. Toolchain identity is the emscripten clang + libc++ version string, which matches whenever the module and the game come from the same emsdk.
+- **The dynamic client plays.** `platform/web/smoke.mjs` with `AIVERSE_SMOKE_REQUIRE_MATCH=1` passes for both builds in headless Chromium (spectated bot match, first map frame, map assets ready in 750 vs 818 ms).
+- **Cost, Debug only** (Release is not affected; it keeps `-Oz` and LTO):
+
+| | static Debug | dynamic Debug | change |
+|---|---|---|---|
+| index.wasm with debug info | 641.6 MB | 689.5 MB | +7 % |
+| index.wasm stripped (`llvm-strip --strip-all`) | 60.2 MB | 81.0 MB | +35 % |
+| same, gzip -6 | 15.1 MB | 19.1 MB | +26 % |
+| index.js | 0.40 MB | 1.15 MB | +0.75 MB |
+| `WebAssembly.compile` of the stripped module (node 24, 3 runs) | 220-235 ms | 350-385 ms | +60 % |
+| pulse side module (Debug, `-g`) | | 0.62 MB | |
+
+- **Link gotcha.** `-sMAIN_MODULE=1` links every archive whole, so an archive CMake repeats on the link line for ordering (`libaiverse_render2d.a`) defines its symbols twice and the link fails. The probe links once more with repeated archives removed; a real build flavour must link each archive once (for example as object libraries or with a deduplicated link line).
+
+Conclusion: loading updated module code in a Web Debug build is technically sound and the cost is moderate for a Debug-only, opt-in flavour. Today a Web Debug build changes logic on pause through the module's Lua twin (`lua:<id>`, Stage 39) and moves the C++ change through the relaunch path above. What would make `code:<id>` work in the browser: the opt-in dynamic flavour in CMake (`AIVERSE_NATIVE_HOT_RELOAD` on Emscripten: `-fPIC`, `-sMAIN_MODULE=1`, archives linked once), the loader gate opened under it and `.wasm` accepted by `offerNativeCodeFolder`, the side module fetched by its hash from the Agent Bridge into the in-memory `livepatch-modules` folder before the swap (packets keep naming a hash only), and the agent tools building the module with the same emsdk.
+
 ## Stage 38 — UI documents and UI Lua (Kind Ui); MARKUP end-to-end check of every live kind
 
 Before this stage `Kind::Ui` existed in the enum, the bridge and the authenticated envelope, but the game client had no adapter: a UI proposal was refused as unsupported.
