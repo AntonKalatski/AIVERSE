@@ -30,7 +30,7 @@ int main() {
     {
         auto& t = world.add<aiverse::Transform>(panel);
         t.pos = {r(0.5f), r(1.4f), r(-1.2f)};
-        t.yaw = aiverse::Fixed::fromRatio(1, 8);  // turned 45° left
+        t.yaw = aiverse::Real::fromRatio(1, 8);  // turned 45° left
     }
     world.add<ax::XrWorldPanel>(panel).pitch = Real::fromRatio(1, 24);  // tilted 15° up
     const auto panels = ax::collectXrPanels(world);

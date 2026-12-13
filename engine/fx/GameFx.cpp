@@ -35,7 +35,7 @@ int readLimit(const Json& object, const char* key, int fallback, int maximum,
     return fallback;
 }
 
-float fl(Fixed f) { return float(f.toDouble()); }
+float fl(Real f) { return float(f.toDouble()); }
 float3 toF(const Vec3& v) { return {fl(v.x), fl(v.y), fl(v.z)}; }
 
 } // namespace
@@ -59,11 +59,11 @@ GameFx::Binding GameFx::resolve(const Json& v, const std::string& where) {
                 warnings_.push_back(where + ": unknown field '" + k + "'");
         name = v["effect"].str();
         b.beam = v.getStr("mode") == "beam";
-        b.lifetime = std::clamp(float(v.getFx("lifetime", Fixed::fromRatio(1,5)).toDouble()), .001f, 60.f);
+        b.lifetime = std::clamp(float(v.getFx("lifetime", Real::fromRatio(1,5)).toDouble()), .001f, 60.f);
         b.beamColor = uint32_t(v.getInt("color", b.beamColor));
         b.height = float(v.getFx("height").toDouble());
-        b.scale = float(v.getFx("scale", Fixed::fromInt(1)).toDouble());
-        b.below = float(v.getFx("below", Fixed::fromRatio(1, 2)).toDouble());
+        b.scale = float(v.getFx("scale", Real::fromInt(1)).toDouble());
+        b.below = float(v.getFx("below", Real::fromRatio(1, 2)).toDouble());
         b.teamColor = v.getBool("teamColor");
         b.upright = v.getBool("upright");
         b.clear = v.getBool("clear");
@@ -213,7 +213,7 @@ const GameFx::Binding& GameFx::trailFor(int type, int weapon) const {
         const auto& bound = types_[size_t(type)].weapons;   // empty when fx.json binds no weapons
         if (weapon >= 0 && size_t(weapon) < bound.size()) return bound[size_t(weapon)].trail.set ? bound[size_t(weapon)].trail : lookup(type, FxCue::Trail);   // the projectile's own weapon
         for (size_t w = 0; w < ut.weapons.size() && w < bound.size(); ++w)   // the projectile weapon's trail
-            if (ut.weapons[w].projectileSpeed > Fixed{} && bound[w].trail.set) return bound[w].trail;
+            if (ut.weapons[w].projectileSpeed > Real{} && bound[w].trail.set) return bound[w].trail;
     }
     return lookup(type, FxCue::Trail);
 }

@@ -3196,8 +3196,8 @@
         },
         {
           "id": "fixed-point-float-engine",
-          "status": "planned",
-          "date": null,
+          "status": "done",
+          "date": "2026-12-13",
           "target": "4.1.0",
           "title": "Весь движок во float-режиме",
           "titleEn": "The whole engine in float mode",

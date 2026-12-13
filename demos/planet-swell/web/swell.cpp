@@ -65,10 +65,10 @@ void frame(gfx::Device& dev, double dt) {
         tickFraction -= steps;
     }
     auto& waves = world.get<nw::WaterSphereWavesComponent>(ocean);
-    waves.amplitude = Fixed::fromRatio(amplitude, 100);
-    const auto time = Fixed::fromRatio(tick, 60);
+    waves.amplitude = Real::fromRatio(amplitude, 100);
+    const auto time = Real::fromRatio(tick, 60);
     const auto& sea = world.get<nw::WaterSphereComponent>(ocean);
-    const auto sample = nw::sampleWaterSphere(ocean, sea, {Fixed{},sea.surfaceRadius,Fixed{}}, &waves, time);
+    const auto sample = nw::sampleWaterSphere(ocean, sea, {Real{},sea.surfaceRadius,Real{}}, &waves, time);
     auto& pose = world.get<Transform>(marker);
     pose.pos = sample.surfacePoint;
     const auto swell = nw::sphereSwellFrame(waves, time);

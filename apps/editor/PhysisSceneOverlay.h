@@ -64,22 +64,22 @@ inline void drawPhysisSceneOverlay(Editor& editor, const Viewport& vp,
         // Only a handful of projected rings near the camera; hard cap prevents
         // accidentally drawing thousands of debug circles per editor frame.
         int drawn = 0;
-        const auto ring = [&](aiverse::Vec3 center, aiverse::Fixed radius,
+        const auto ring = [&](aiverse::Vec3 center, aiverse::Real radius,
                               ImU32 color) {
-            if (++drawn > 32 || radius <= aiverse::Fixed{}) return;
+            if (++drawn > 32 || radius <= aiverse::Real{}) return;
             ImVec2 points[48];
             for (int i = 0; i < 48; ++i) {
                 const double a = double(i) * 6.283185307179586 / 48.0;
                 const aiverse::Vec3 p{
-                    center.x + aiverse::Fixed::fromRaw(std::int64_t(std::cos(a) * radius.raw)),
+                    center.x + aiverse::fromQ16(std::int64_t(std::cos(a) * q16(radius))),
                     center.y,
-                    center.z + aiverse::Fixed::fromRaw(std::int64_t(std::sin(a) * radius.raw))
+                    center.z + aiverse::fromQ16(std::int64_t(std::sin(a) * q16(radius)))
                 };
                 if (!project(p, points[i])) return;
             }
             draw->AddPolyline(points, 48, color, ImDrawFlags_Closed, 1.5f);
         };
-        eachPhysisOverlayVolume(world,state->tick,[&](Vec3 center,Fixed radius,physis::DebugColor c){
+        eachPhysisOverlayVolume(world,state->tick,[&](Vec3 center,Real radius,physis::DebugColor c){
             ring(center,radius,IM_COL32(c.r,c.g,c.b,c.a));
         });
     }

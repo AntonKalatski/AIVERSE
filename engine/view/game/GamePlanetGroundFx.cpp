@@ -437,8 +437,8 @@ bool GamePlanetGroundFx::draw(gfx::Device& dev, Renderer3D& r, const PlanetRende
                 if (d != memD_[i]) { memD_[i] = d; rockChanged = true; dirtyCell(c, kDD | kDT | kDM, true); }
                 uint8_t pb = 0;
                 if (memM_[i] && d && size_t(d - 1) < rules.diggables.size()) {
-                    const Fixed hard = rules.diggables[size_t(d - 1)].hardness;
-                    if (hard.raw > 0 && g.digHp[i] < hard) pb = uint8_t(1 + std::clamp(int((1.0 - (g.digHp[i] / hard).toDouble()) * 15.0), 0, 15));
+                    const Real hard = rules.diggables[size_t(d - 1)].hardness;
+                    if (hard > Real{} && g.digHp[i] < hard) pb = uint8_t(1 + std::clamp(int((1.0 - (g.digHp[i] / hard).toDouble()) * 15.0), 0, 15));
                 }
                 if (pb != memP_[i]) { memP_[i] = pb; dirtyCell(c, kDM, false); }
             }

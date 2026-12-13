@@ -18,7 +18,7 @@ public:
     // Neighbour list per agent: `stride` = K + 1 uints (count, then index | 0x80000000 for responsibility 1/2).
     // Returns false (and leaves `out` unspecified) when the device cannot run the batch; the caller then uses the CPU.
     bool run(gfx::Device& d, compute::ComputeProfiler* profiler, std::span<const GpuOrcaAgent> agents,
-             std::span<const uint32_t> neighbours, uint32_t k, Fixed invTimeHorizon, Fixed invDt, std::vector<Vec2>& out) {
+             std::span<const uint32_t> neighbours, uint32_t k, Real invTimeHorizon, Real invDt, std::vector<Vec2>& out) {
         const uint32_t n = uint32_t(agents.size());
         if (!n || !k || k > kGpuOrcaMaxNeighbours || n > kMaxGpuQueryEntries || neighbours.size() != size_t(n) * (k + 1))
             return false;

@@ -57,7 +57,7 @@ static void windFracturesAProxyExactlyOnce() {
             "stress not sampled on authoritative climate tick");
     require(first.windLoadN > 100_fx &&
             first.bendingMomentNm > 100_fx &&
-            first.aerodynamicForceN.x > Fixed{},
+            first.aerodynamicForceN.x > Real{},
             "wind force or bending moment missing");
     require(first.fractured && first.newlyFractured &&
             first.accumulatedDamage == 1_fx,
@@ -122,7 +122,7 @@ static void fireExposureUsesNatureContactNotWater() {
                 "fire exposure could not read nature contact");
     }
     const auto exposed = world.get<pn::NatureStressOutputComponent>(shrub);
-    require(exposed.windLoadN == Fixed{} && exposed.fractured,
+    require(exposed.windLoadN == Real{} && exposed.fractured,
             "fire should cause persistent damage without wind");
     require(exposed.accumulatedDamage == 1_fx,
             "fire should reach bounded fatigue threshold");

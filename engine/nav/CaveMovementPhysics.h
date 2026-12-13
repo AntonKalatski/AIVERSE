@@ -31,8 +31,8 @@ inline CaveMovementCollision makeCaveMovementPhysics(
         Entity entity,terraweave::caverns::PointCm from,
         terraweave::caverns::PointCm to,
         const terraweave::caverns::CaveAgentProfile& profile)->bool {
-        const auto cm=[](int64_t v){return Fixed::fromRatio(v,100);};
-        const Fixed halfHeight=Fixed::fromRatio(profile.heightCm,200);
+        const auto cm=[](int64_t v){return Real::fromRatio(v,100);};
+        const Real halfHeight=Real::fromRatio(profile.heightCm,200);
         const Vec3 start{cm(from.x),cm(from.y)+halfHeight,cm(from.z)};
         const Vec3 destination{cm(to.x),cm(to.y)+halfHeight,cm(to.z)};
         const Vec3 delta=destination-start;
@@ -51,7 +51,7 @@ inline CaveMovementCollision makeCaveMovementPhysics(
             physics::QueryFilter filter;
             filter.mask=config.box3dMask;
             filter.ignore=selfBody?selfBody(entity):physics::kNoBody;
-            const auto f=[](Fixed x){return float(x.toDouble());};
+            const auto f=[](Real x){return float(x.toDouble());};
             const b3Vec3 a{f(start.x),f(start.y),f(start.z)};
             const b3Vec3 d{f(delta.x),f(delta.y),f(delta.z)};
             if(box3d->raycast(a,d,filter).body!=physics::kNoBody)

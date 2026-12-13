@@ -13,10 +13,10 @@ void testPaletteAndInvalid() {
     DiagnosticRaster raster;
     raster.width = 2;
     raster.height = 2;
-    raster.rawValues = {0, Fixed::fromInt(1).raw, Fixed::fromInt(2).raw, Fixed::fromInt(3).raw};
+    raster.rawValues = {0, q16(Real::fromInt(1)), q16(Real::fromInt(2)), q16(Real::fromInt(3))};
     raster.valid = {1, 0, 1, 1};
     raster.minRaw = 0;
-    raster.maxRaw = Fixed::fromInt(3).raw;
+    raster.maxRaw = q16(Real::fromInt(3));
     CHECK(diagnosticColor(raster, 1) == empty);
     CHECK(diagnosticColor(raster, 50) == empty);
     CHECK((debugColor(0) == DebugColor{27, 33, 103, 255}));
@@ -51,12 +51,12 @@ void testReadOnlyRasterForEditor() {
     CHECK(raster.sampleCount == 16);
     CHECK(diagnosticColor(raster, 0).a == 0);
     CHECK(diagnosticColor(raster, 7).a == 255);
-    CHECK(raster.minRaw == 0 && raster.maxRaw == Fixed::kOne);
+    CHECK(raster.minRaw == 0 && raster.maxRaw == kQ16One);
     CHECK(world.resourceConst<State>()->tick == 0);
     CHECK(world.get<HazardCell>(cellAt(world, -2,-2)).fire == 1_fx);
     const auto first = raster.rawValues;
     // New live changes do not bleed into a pinned index / editor preview.
-    world.get<HazardCell>(cellAt(world,-2,-2)).fire = Fixed{};
+    world.get<HazardCell>(cellAt(world,-2,-2)).fire = Real{};
     CHECK(sampleDiagnosticRasterIndexed(index,request,raster));
     CHECK(raster.rawValues == first);
     FieldSpatialIndex rebuilt(world);

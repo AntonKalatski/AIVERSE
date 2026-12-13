@@ -41,7 +41,7 @@ int rTimeLeft(lua_State* L, Vm& vm) {
     RaidStore* st = r ? r->store(*vm.sim) : nullptr;
     if (!st || !st->endTick) { lua_pushnil(L); return 1; }
     const uint32_t now = vm.sim->tick();
-    pushFx(L, Fixed::fromInt(int64_t(st->endTick > now ? st->endTick - now : 0)) / int64_t(vm.sim->tickRate()));
+    pushFx(L, Real::fromInt(int64_t(st->endTick > now ? st->endTick - now : 0)) / int64_t(vm.sim->tickRate()));
     return 1;
 }
 int rPlayers(lua_State* L, Vm& vm) {
@@ -192,13 +192,13 @@ int rGive(lua_State* L, Vm& vm) {
     return 1;
 }
 int rSpawnLoot(lua_State* L, Vm& vm) {
-    Raid* r; Fixed x, z; int64_t slot = 0;
+    Raid* r; Real x, z; int64_t slot = 0;
     if (!needRaid(vm, r)) return -1;
     if (lua_type(L, 1) != LUA_TSTRING) return fail(vm, "loot table id (string) expected");
     const int t = r->rules().findLoot(lua_tostring(L, 1));
     if (t < 0) return fail(vm, std::string("unknown loot table '") + lua_tostring(L, 1) + "'");
     if (!argFx(L, vm, 2, x, "x") || !argFx(L, vm, 3, z, "z") || (!lua_isnoneornil(L, 4) && !argInt(L, vm, 4, slot, "player"))) return -1;
-    lua_pushinteger(L, r->spawnLoot(*vm.sim, t, {x, Fixed{}, z}, uint8_t(std::clamp<int64_t>(slot, 0, 255))));
+    lua_pushinteger(L, r->spawnLoot(*vm.sim, t, {x, Real{}, z}, uint8_t(std::clamp<int64_t>(slot, 0, 255))));
     return 1;
 }
 

@@ -18,8 +18,8 @@ struct ScenarioConfig {
     int64_t boss=0;                       // 0: the first boss of the data
     uint32_t maxTicks=6000,reaction=4,heroAttackEvery=10;
     int64_t heroHp=1000,heroDamage=40,bossMaxHp=6000,addHp=60,addAttack=0;   // addAttack 0: adds deal no damage
-    Fixed heroSpeed=Fixed::fromRatio(1,4),heroRadius=Fixed::fromRatio(1,2),heroRange=9_fx,heroIdeal=6_fx;  // per tick / metres
-    Fixed bossSpeed=Fixed::fromRatio(1,10),bossRadius=Fixed::fromRatio(3,2),bossReach=Fixed::fromRatio(5,2),addSpeed=Fixed::fromRatio(3,20),addRadius=Fixed::fromRatio(2,5);
+    Real heroSpeed=Real::fromRatio(1,4),heroRadius=Real::fromRatio(1,2),heroRange=9_fx,heroIdeal=6_fx;  // per tick / metres
+    Real bossSpeed=Real::fromRatio(1,10),bossRadius=Real::fromRatio(3,2),bossReach=Real::fromRatio(5,2),addSpeed=Real::fromRatio(3,20),addRadius=Real::fromRatio(2,5);
     uint32_t bossStatusImmunity=statusKindBit(StatusKind::Stun)|statusKindBit(StatusKind::Root);
     bool log=true;
 };
@@ -31,14 +31,14 @@ struct ScenarioReport {
 namespace detail {
 struct ScenarioAdd {int64_t id=0,hp=0;uint32_t wave=0;Vec2 position{};MobState mob;bool alive=true;};
 struct ScenarioCast {TelegraphInstance t;bool boss=true,threatened=false;int64_t damageMilli=1000;bool hitHero=false;};
-inline Vec2 moveBy(Vec2 p,Vec2 dir,Fixed step){return p+dir*step;}
+inline Vec2 moveBy(Vec2 p,Vec2 dir,Real step){return p+dir*step;}
 }
 inline ScenarioReport runBossScenario(const EncounterData& data,const ScenarioConfig& cfg,uint64_t seed){
     using namespace detail;ScenarioReport rep;
     auto bossIt=cfg.boss?data.bosses.find(cfg.boss):data.bosses.begin();
     if(bossIt==data.bosses.end()||cfg.heroHp<=0||cfg.bossMaxHp<=0||(cfg.addAttack&&!data.attacks.contains(cfg.addAttack))){rep.log.push_back("invalid scenario");return rep;}
     const int64_t heroId=1,bossId=2;int64_t nextId=100,nextCast=1;Random rng(seed,0x5bd1e995u);
-    Vec2 hero{{},{}},boss{{},Fixed::fromInt(14)};int64_t heroHp=cfg.heroHp,bossHp=cfg.bossMaxHp;
+    Vec2 hero{{},{}},boss{{},Real::fromInt(14)};int64_t heroHp=cfg.heroHp,bossHp=cfg.bossMaxHp;
     StatusActorState heroStatus,bossStatus;setStatusImmunity(bossStatus,cfg.bossStatusImmunity,{});
     BossState brain;brain.boss=bossIt->first;std::vector<ScenarioAdd> adds;std::vector<ScenarioCast> casts;
     uint32_t heroCooldown=0;
@@ -109,22 +109,22 @@ inline ScenarioReport runBossScenario(const EncounterData& data,const ScenarioCo
         casts.erase(std::remove_if(casts.begin(),casts.end(),[](const ScenarioCast& c){return !c.t.live;}),casts.end());
         if(heroHp<=0){rep.heroDefeated=true;say(t,"hero defeated");break;}
         // 5. Hero: dodge visible windups, otherwise keep the ideal distance; shoot adds close by, else the boss.
-        Fixed speed=cfg.heroSpeed*Fixed::fromRatio(hs->speedMilli,1000);
+        Real speed=cfg.heroSpeed*Real::fromRatio(hs->speedMilli,1000);
         Vec2 move{};bool dodging=false;
         for(const auto& c:casts){
             auto view=telegraphView(data.attacks,c.t,t);
             if(view.phase!=AttackPhase::Windup||t-c.t.started<cfg.reaction)continue;
             const auto& def=data.attacks.at(c.t.attack);if(!areaHits(def.area,c.t.pose,hero,cfg.heroRadius))continue;
             dodging=true;
-            if(def.area.shape==AreaShape::Line){auto right=areaRight(c.t.pose.yaw);auto side=(hero-c.t.pose.origin).dot(right)<Fixed{}?-1_fx:1_fx;move+=right*side;}
-            else if(def.area.shape==AreaShape::Ring){auto out=hero-c.t.pose.origin;auto d=out.length();move+=d.raw?(d<(def.area.radius+def.area.inner)/2?out/d*-1_fx:out/d):Vec2{1_fx,{}};}
-            else{auto out=hero-c.t.pose.origin;auto d=out.length();move+=d.raw?out/d:areaRight(c.t.pose.yaw);}
+            if(def.area.shape==AreaShape::Line){auto right=areaRight(c.t.pose.yaw);auto side=(hero-c.t.pose.origin).dot(right)<Real{}?-1_fx:1_fx;move+=right*side;}
+            else if(def.area.shape==AreaShape::Ring){auto out=hero-c.t.pose.origin;auto d=out.length();move+=q16(d)?(d<(def.area.radius+def.area.inner)/2?out/d*-1_fx:out/d):Vec2{1_fx,{}};}
+            else{auto out=hero-c.t.pose.origin;auto d=out.length();move+=q16(d)?out/d:areaRight(c.t.pose.yaw);}
         }
         if(!dodging){
             auto to=boss-hero;auto d=to.length();
-            if(d.raw&&d>cfg.heroIdeal+1_fx)move=to/d;else if(d.raw&&d<cfg.heroIdeal-1_fx)move=to/d*-1_fx;
+            if(q16(d)&&d>cfg.heroIdeal+1_fx)move=to/d;else if(q16(d)&&d<cfg.heroIdeal-1_fx)move=to/d*-1_fx;
         }
-        if(auto l=move.length();l.raw>0&&!hs->stunned)hero=hero+move/l*speed;
+        if(auto l=move.length();l > Real{}&&!hs->stunned)hero=hero+move/l*speed;
         if(heroCooldown>0)--heroCooldown;
         if(!hs->stunned&&heroCooldown==0){
             ScenarioAdd* pick=nullptr;for(auto& a:adds)if(a.alive&&(a.position-hero).lengthSq()<=16_fx&&(!pick||(a.position-hero).lengthSq()<(pick->position-hero).lengthSq()))pick=&a;
@@ -133,7 +133,7 @@ inline ScenarioReport runBossScenario(const EncounterData& data,const ScenarioCo
         }
         // 6. Boss walks to the hero unless an attack holds its pose.
         bool locked=false;for(const auto& c:casts)if(c.boss&&telegraphLocksMovement(data.attacks,c.t,t))locked=true;
-        if(!locked){auto to=hero-boss;auto d=to.length();if(d>cfg.bossReach)boss=boss+to/d*(cfg.bossSpeed*Fixed::fromRatio(step->speedMilli,1000));}
+        if(!locked){auto to=hero-boss;auto d=to.length();if(d>cfg.bossReach)boss=boss+to/d*(cfg.bossSpeed*Real::fromRatio(step->speedMilli,1000));}
         // 7. Checksum of everything that decides the outcome.
         Hasher h;h.u64(rep.hash);h.u32(t);h.fx(hero.x);h.fx(hero.y);h.fx(boss.x);h.fx(boss.y);h.i64(heroHp);h.i64(bossHp);
         hashEncounterState(h,brain);hashEncounterState(h,heroStatus);for(const auto& c:casts)hashEncounterState(h,c.t);

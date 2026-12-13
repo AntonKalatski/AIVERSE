@@ -282,7 +282,7 @@ inline TerrainPatch cutCaveTerrainPatch(TerrainPatch patch,
         if(!std::isfinite(cm)||std::abs(cm)>100000000.)throw std::out_of_range("Caverns cut fixed extent");
         // Round once to the native Q16 lattice, preserving original
         // Fixed terrain vertices as well as canonical shared intersections.
-        return Fixed::fromRaw(int64_t(std::llround(cm*(double(Fixed::kOne)/100.))));
+        return fromQ16(int64_t(std::llround(cm*(double(kQ16One)/100.))));
     };
     const auto point=[&](CutVertexCm p){return Vec3{fixed(p.x),fixed(p.y),fixed(p.z)};};
     for(const auto& t:cut.triangles){

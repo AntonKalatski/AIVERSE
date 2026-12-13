@@ -53,20 +53,20 @@ TEST(raid_point_cycle_channel_contest_interrupt) {
     run(*sim, 1.2);
     CHECK(st.points[0].phase == uint8_t(game::RaidPointPhase::Open));
     run(*sim, 1);
-    CHECK(st.channels.size() == 1 && st.channels[0].player == 1 && st.channels[0].progress.raw > 0);
+    CHECK(st.channels.size() == 1 && st.channels[0].player == 1 && st.channels[0].progress > Real{});
     // a hostile raider walks in: the channel is blocked (contest "block")
     Entity r2 = findType(*sim, "runner", 2);
     sim->world().get<Transform>(r2).pos = cellAt(21, 9);
-    const Fixed before = st.channels[0].progress;
+    const Real before = st.channels[0].progress;
     run(*sim, 0.5);
     CHECK(raidStore(*sim).channels[0].progress == before);
     // damage interrupts (interruptOnDamage default true) - the hostile raider shoots
     CHECK(raidStore(*sim).players[0].status == uint8_t(game::RaidStatus::InRaid));
     sim->world().get<Transform>(r2).pos = cellAt(4.5, 4.5);
     Entity r1 = findType(*sim, "runner", 1);
-    sim->world().get<game::Unit>(r1).hp = sim->world().get<game::Unit>(r1).hp - Fixed::fromInt(10);
+    sim->world().get<game::Unit>(r1).hp = sim->world().get<game::Unit>(r1).hp - Real::fromInt(10);
     run(*sim, 0.1);
-    CHECK(raidStore(*sim).channels.empty() || raidStore(*sim).channels[0].progress < Fixed::fromRatio(1, 5));
+    CHECK(raidStore(*sim).channels.empty() || raidStore(*sim).channels[0].progress < Real::fromRatio(1, 5));
     run(*sim, 2.5);
     auto& p1 = *raidStore(*sim).find(1);
     CHECK(p1.status == uint8_t(game::RaidStatus::Extracted) && p1.point == 0);
@@ -97,7 +97,7 @@ TEST(raid_crate_loot_pickup_objective_and_death_drop) {
     auto& st = raidStore(*sim);
     CHECK(st.find(1)->objDone[0] == 1);   // collect objective: carried counts
     // death: the bag drops (loseOnDeath "drop"), the player is out, the receipt lists the loss
-    sim->world().get<game::Unit>(r1).hp = Fixed{};
+    sim->world().get<game::Unit>(r1).hp = Real{};
     sim->world().get<game::Unit>(r1).lastAttacker = 2;
     run(*sim, 0.1);
     auto& p1 = *raidStore(*sim).find(1);
@@ -230,7 +230,7 @@ TEST(raid_defend_objective_fails_the_raid_when_destroyed) {
     auto& p1 = *raidStore(*sim).find(1);
     CHECK(p1.status == uint8_t(game::RaidStatus::InRaid) && p1.objProgress[0] == 1 && p1.objDone[0] == 0);
     CHECK(raidStore(*sim).find(2)->objProgress[0] == 0);   // the other side has nothing to defend
-    sim->world().get<game::Unit>(findType(*sim, "cargo", 1)).hp = Fixed{};
+    sim->world().get<game::Unit>(findType(*sim, "cargo", 1)).hp = Real{};
     run(*sim, 0.2);
     CHECK(p1.status == uint8_t(game::RaidStatus::Failed) && p1.objDone[0] == 2);
     const Json r = Json::parse(mod(*sim).raid()->receiptJson(*sim, p1));

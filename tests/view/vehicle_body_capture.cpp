@@ -57,12 +57,12 @@ int aiverseMain(int argc, char** argv) {
     // A soft road car (real controller parameters, no anti-roll bar): visible but physical dive and roll.
     lm::VehicleControllerDef def;
     auto& sp = def.wheeled.suspension;
-    sp.stiffness = Fixed::fromInt(18000); sp.damping = Fixed::fromInt(2200); sp.travel = Fixed::fromRatio(25, 100);
-    def.wheeled.cgHeight = Fixed::fromRatio(6, 10);
-    const Fixed dt = Fixed::fromRatio(1, 60), kerbHeight = Fixed::fromRatio(12, 100);
+    sp.stiffness = Real::fromInt(18000); sp.damping = Real::fromInt(2200); sp.travel = Real::fromRatio(25, 100);
+    def.wheeled.cgHeight = Real::fromRatio(6, 10);
+    const Real dt = Real::fromRatio(1, 60), kerbHeight = Real::fromRatio(12, 100);
 
     // Drive: full throttle for 3 s, then full brake; from the brake on, the front-right wheel is on the kerb.
-    auto s = lm::makeVehicleState(def, {}, Fixed{});
+    auto s = lm::makeVehicleState(def, {}, Real{});
     uint32_t t = 0;
     for (; t < 180; ++t) lm::stepVehicle(def, s, t, dt, {1_fx}, {});
     lm::VehicleContacts kerb; kerb.wheels.assign(def.wheeled.wheels.size(), lm::VehicleWheelContact{});
@@ -81,7 +81,7 @@ int aiverseMain(int argc, char** argv) {
                 diving.pose.wheelLift[0], diving.pose.wheelLift[1], diving.pose.wheelLift[2], diving.pose.wheelLift[3], float(kerbHeight.toDouble()));
     diving.ground = {0, 0, 0};
     Car parked; parked.ground = {-2.6f, 0, 4.6f};   // screen left of the diving car from the camera below
-    parked.pose = view::vehicleBodyPose(def, lm::makeVehicleState(def, {}, Fixed{}));
+    parked.pose = view::vehicleBodyPose(def, lm::makeVehicleState(def, {}, Real{}));
 
     render::Renderer3D renderer; gfx::Device* device = nullptr;
     render::Model body = makeBox({0.85f, 0.18f, 0.15f, 1}), reference = makeBox({0.55f, 0.6f, 0.68f, 1}), wheel = makeBox({0.06f, 0.06f, 0.07f, 1}),

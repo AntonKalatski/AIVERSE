@@ -28,13 +28,13 @@ class StudioWorldProcessDiagnostics {
         if(!ecs.alive(e))return {};
         const auto* t=ecs.tryGetConst<Transform>(e);
         if(!t)return {};
-        constexpr int64_t step=32*Fixed::kOne;
+        constexpr int64_t step=32*kQ16One;
         auto cell=[](int64_t raw)->std::optional<int32_t>{
             const auto q=raw/step-(raw%step<0?1:0);
             if(q<INT32_MIN||q>INT32_MAX)return {};
             return int32_t(q);
         };
-        const auto x=cell(t->pos.x.raw),z=cell(t->pos.z.raw);
+        const auto x=cell(q16(t->pos.x)),z=cell(q16(t->pos.z));
         if(!x||!z)return {};
         return world::Cell{*x,0,*z};
     }

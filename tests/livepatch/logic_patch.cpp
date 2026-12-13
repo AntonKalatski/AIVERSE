@@ -21,13 +21,13 @@ void check(bool ok, const char* what) {
     if (!ok) { std::cerr << "FAIL: " << what << '\n'; ++failures; }
 }
 
-struct Acc { Fixed value{}; };
+struct Acc { Real value{}; };
 
 // Toy module: one owner "toy.gain" (state: decimal gain that a system multiplies in every tick) and one owner
 // "toy.blob" (state: any bytes; install keeps their length, used by the system) to exercise multi-chunk payloads.
 class ToyModule final : public GameModule {
 public:
-    Fixed gain = Fixed::fromInt(1);
+    Real gain = Real::fromInt(1);
     std::size_t blob = 0;
     int liveInstalls = 0, restoreInstalls = 0, leaked = 0;
     std::string name() const override { return "toy"; }
@@ -36,24 +36,24 @@ public:
         sim.world().add<Acc>(e, Acc{});
         sim.addSystem("toy.acc", [this](Simulation& s) {
             s.world().each<Acc>([&](Entity, Acc& a) {
-                a.value = a.value + gain + Fixed::fromInt(int64_t(blob % 7)) + Fixed::fromInt(int64_t(s.rng().next() % 3));
+                a.value = a.value + gain + Real::fromInt(int64_t(blob % 7)) + Real::fromInt(int64_t(s.rng().next() % 3));
             });
         });
         LiveDataOwner g;
         g.target = "toy.gain";
         g.title = "Gain";
         g.maxBytes = 64;
-        g.save = [this](const Simulation&) { return std::to_string(gain.raw); };
+        g.save = [this](const Simulation&) { return std::to_string(q16(gain)); };
         g.fold = [](const Simulation&, const std::string&, std::string_view p, std::string& next, std::string* why) {
             try {
                 const Json j = Json::parse(std::string(p));
-                if (!j.isNumber() || j.fx().raw <= 0) { if (why) *why = "gain > 0"; return false; }
-                next = std::to_string(j.fx().raw);
+                if (!j.isNumber() || j.fx() <= Real{}) { if (why) *why = "gain > 0"; return false; }
+                next = std::to_string(q16(j.fx()));
                 return true;
             } catch (...) { if (why) *why = "json"; return false; }
         };
         g.install = [this](Simulation&, const std::string& state, bool live) {
-            gain = Fixed::fromRaw(std::stoll(state));
+            gain = fromQ16(std::stoll(state));
             (live ? liveInstalls : restoreInstalls)++;
             return true;
         };
@@ -80,11 +80,11 @@ public:
     }
     bool serializeState(Simulation& sim, Archive& a) override {
         std::vector<int64_t> values;
-        if (a.writing()) sim.world().each<Acc>([&](Entity, Acc& x) { values.push_back(x.value.raw); });
+        if (a.writing()) sim.world().each<Acc>([&](Entity, Acc& x) { values.push_back(q16(x.value)); });
         a(values);
         if (!a.writing()) {
             std::size_t i = 0;
-            sim.world().each<Acc>([&](Entity, Acc& x) { if (i < values.size()) x.value = Fixed::fromRaw(values[i++]); });
+            sim.world().each<Acc>([&](Entity, Acc& x) { if (i < values.size()) x.value = fromQ16(values[i++]); });
         }
         return true;
     }
@@ -151,12 +151,12 @@ void toyTests() {
     SimSnapshot before;
     c->saveState(before);
     check(c->applyLiveData("toy.gain", "2.5") == LiveEditResult::Ok, "reload applies");
-    check(mod(*c).gain == Fixed::fromRatio(5, 2) && mod(*c).liveInstalls == 1, "installed live");
+    check(mod(*c).gain == Real::fromRatio(5, 2) && mod(*c).liveInstalls == 1, "installed live");
     check(c->checksum() != h0 && c->liveDataChanged("toy.gain"), "reload changes the checksum");
     check(c->executedCommands().size() == e0 + 1 && c->executedCommands().back().tick == c->tick() &&
           c->executedCommands().back().player == 0, "recorded at the current tick as player 0");
     c->loadState(before);
-    check(c->checksum() == h0 && mod(*c).gain == Fixed::fromInt(1) && !c->liveDataChanged("toy.gain") &&
+    check(c->checksum() == h0 && mod(*c).gain == Real::fromInt(1) && !c->liveDataChanged("toy.gain") &&
           mod(*c).restoreInstalls == 1, "loadState restores the owner");
 
     // Busy tick and hosted sessions refuse.
@@ -189,10 +189,10 @@ void toyTests() {
     env.patchId = std::string(32, '6');
     check(session.stage(barrier, env, payload, allow, adapter) == Result::Ok, "stage");
     check(c->checksum() == h0, "staging does not mutate");
-    check(session.preview(barrier, env.patchId) == Result::Ok && m.gain == Fixed::fromInt(4), "preview installs");
+    check(session.preview(barrier, env.patchId) == Result::Ok && m.gain == Real::fromInt(4), "preview installs");
     check(adapter.last() && adapter.last()->expectedChecksum() == c->checksum(), "expected checksum");
     check(session.rollback(barrier, env.patchId) == Result::Ok, "rollback");
-    check(c->checksum() == h0 && m.gain == Fixed::fromInt(1) && c->executedCommands().size() == e0, "rollback exact");
+    check(c->checksum() == h0 && m.gain == Real::fromInt(1) && c->executedCommands().size() == e0, "rollback exact");
     Envelope env2 = env; env2.patchId = std::string(32, '3'); env2.baseRevision = session.revision();
     check(session.stage(barrier, env2, payload, allow, adapter) == Result::Ok &&
           session.preview(barrier, env2.patchId) == Result::Ok && session.accept(barrier, env2.patchId) == Result::Ok,
@@ -207,7 +207,7 @@ void toyTests() {
     auto d = toy();
     for (const auto& cmd : c->executedCommands()) d->inject(cmd);
     while (d->tick() < c->tick()) d->step();
-    check(d->checksum() == c->checksum() && mod(*d).gain == Fixed::fromInt(4) && mod(*d).blob == 70003,
+    check(d->checksum() == c->checksum() && mod(*d).gain == Real::fromInt(4) && mod(*d).blob == 70003,
           "replay of the command stream reproduces the reloads");
     check(mod(*d).leaked == 0, "reload never reaches the module");
 
@@ -215,7 +215,7 @@ void toyTests() {
     auto loaded = toy();
     std::string err;
     check(!saved.empty() && loaded->deserialize(saved, &err) && loaded->checksum() == c->checksum() &&
-          mod(*loaded).gain == Fixed::fromInt(4) && mod(*loaded).blob == 70003, "save state reinstalls the reloads");
+          mod(*loaded).gain == Real::fromInt(4) && mod(*loaded).blob == 70003, "save state reinstalls the reloads");
     check(mod(*loaded).liveInstalls == 0, "save load installs without migration");
     for (int i = 0; i < 4; ++i) { loaded->step(); c->step(); }
     check(loaded->checksum() == c->checksum(), "loaded game continues identically");
@@ -291,25 +291,25 @@ void gameCoreTests() {
     a->saveState(snap);
     check(a->applyLiveData("rules", tune, &why) == LiveEditResult::Ok, "rules tuning applies");
     if (!why.empty()) std::cerr << "  owner: " << why << '\n';
-    check(types[size_t(unit)].speed == Fixed::fromRatio(7, 2) && types[size_t(unit)].sight == Fixed::fromInt(5) &&
-          types[size_t(shooter)].weapons[0].damage == Fixed::fromInt(3), "tuned values live");
+    check(types[size_t(unit)].speed == Real::fromRatio(7, 2) && types[size_t(unit)].sight == Real::fromInt(5) &&
+          types[size_t(shooter)].weapons[0].damage == Real::fromInt(3), "tuned values live");
     check(types.data() == typesBefore, "rules are updated in place");
     check(a->checksum() != h0 && a->liveDataChanged("rules"), "tuning is part of the checksum");
     a->loadState(snap);
-    check(a->checksum() == h0 && types[size_t(unit)].sight != Fixed::fromInt(5), "loadState restores the rules");
+    check(a->checksum() == h0 && types[size_t(unit)].sight != Real::fromInt(5), "loadState restores the rules");
     check(a->applyLiveData("rules", tune) == LiveEditResult::Ok, "rules tuning applies again");
     for (int i = 0; i < 15; ++i) a->step();
     for (const auto& cmd : a->executedCommands()) if (cmd.type == kLiveEditCommand) b->inject(cmd);
     for (int i = 0; i < 15; ++i) b->step();
     check(a->checksum() == b->checksum() &&
-          static_cast<game::GameCore&>(b->module()).rules().types[size_t(unit)].speed == Fixed::fromRatio(7, 2),
+          static_cast<game::GameCore&>(b->module()).rules().types[size_t(unit)].speed == Real::fromRatio(7, 2),
           "GameCore replay with a recorded rules reload matches");
     const std::string saved = a->serialize();
     auto loaded = make();
     std::string err;
     check(!saved.empty() && loaded->deserialize(saved, &err) && loaded->checksum() == a->checksum() &&
           static_cast<game::GameCore&>(loaded->module()).rules().types[size_t(shooter)].weapons[0].damage ==
-              Fixed::fromInt(3),
+              Real::fromInt(3),
           "save state with a rules reload loads with the tuned rules");
     if (!err.empty()) std::cerr << "  load: " << err << '\n';
 }

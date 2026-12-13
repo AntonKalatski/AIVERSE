@@ -52,8 +52,8 @@ int main(){
     check(s->checksum()==reverse->checksum(),"registration order changed hash");
     auto legacy=make(false);
     const std::string legacyBytes=legacy->serialize();
-    check(uint8_t(legacyBytes[4])==9,"legacy format changed");
-    check(uint8_t(s->serialize()[4])==10,"native save not version 10");
+    check(uint8_t(legacyBytes[4])==(aiverse::kDeterministicSimulation?9:15),"legacy format changed");
+    check(uint8_t(s->serialize()[4])==(aiverse::kDeterministicSimulation?10:15),"native save not version 10");
     Entity e=static_cast<Host&>(s->module()).entity;
     s->world().get<Ammo>(e).current=7;
     s->world().resource<Funds>()->value=555;

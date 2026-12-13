@@ -36,7 +36,7 @@ static void exercise() {
     };
     auto eligible=[](const Target& t) {return t.life==1 && t.health>0;};
     auto bounds=[](const Target& t) {return t.hitbox;};
-    auto select=[&](Fixed cutoff) {
+    auto select=[&](Real cutoff) {
         return lg::selectClosestHitscanCandidate(
             snapshots,eye,delta,cutoff,eligible,bounds);
     };
@@ -57,7 +57,7 @@ static void exercise() {
     const auto dispatch=[&](bool accepted) {
         if(!accepted)return;
         lg::resolveOrderedProjectileImpact(
-            {kNullEntity,shooter,actor,eye+delta*first.fraction,25_fx,Fixed{}},
+            {kNullEntity,shooter,actor,eye+delta*first.fraction,25_fx,Real{}},
             [&](Entity target) {
                 check(target==actor,"wrong ECS target for hitscan");
                 applied+=25;
@@ -69,7 +69,7 @@ static void exercise() {
                       "hitscan after-direct hook ran before direct damage");
                 ++afterDirectCalls;
             },
-            [](Vec3,Fixed,auto&&) {throw std::runtime_error("unexpected hitscan splash");},
+            [](Vec3,Real,auto&&) {throw std::runtime_error("unexpected hitscan splash");},
             [](Entity) {return false;},
             [](Entity) {throw std::runtime_error("unexpected splash damage");});
     };
@@ -85,10 +85,10 @@ static void exercise() {
     snapshots[1].health=0;
     const auto third=select(1_fx);
     check(third && third.target==&snapshots[2] &&
-          third.fraction==Fixed::fromRatio(1,2),
+          third.fraction==Real::fromRatio(1,2),
           "nearest valid historical pose was not selected");
-    const auto blocked=select(Fixed::fromRatio(1,5));
-    check(!blocked && blocked.fraction==Fixed::fromRatio(1,5),
+    const auto blocked=select(Real::fromRatio(1,5));
+    check(!blocked && blocked.fraction==Real::fromRatio(1,5),
           "occlusion cutoff failed to reject targets behind the obstacle");
     applied=0;
     dispatch(bool(blocked));

@@ -25,7 +25,7 @@ inline bool planetSnowLess(const PlanetSnowKey& a,const PlanetSnowKey& b) {
 }
 struct PlanetSnowCell {
     PlanetSnowKey key;
-    Fixed referenceRadius{};
+    Real referenceRadius{};
     int32_t faceSize=0;
     AreaSnowColumn column{};
 };
@@ -46,7 +46,7 @@ struct PlanetSnowSite {
 struct PlanetSnowWeather {
     PlanetSnowKey key; // must match the requested canonical snow site
     uint64_t climateTick=0;
-    Fixed snowfall{},temperature{},freezingPoint{};
+    Real snowfall{},temperature{},freezingPoint{};
     // Explicit owner-mapped body-local Cartesian metres/sec, not planar
     // PHYSIS X/Z values or orbit/world render coordinates.
     Vec3 wind{};
@@ -91,7 +91,7 @@ inline bool resolve(const game::Surface& s,const PlanetSnowKey& key,int& body,in
     if(body<0)return false;
     const auto& b=s.bodies[size_t(body)];
     if((b.kind!=game::BodyKind::Planet&&b.kind!=game::BodyKind::Moon)||
-       b.radius<=Fixed{}||b.radius>Fixed::fromInt(1500)||b.faceSize<=0||
+       b.radius<=Real{}||b.radius>Real::fromInt(1500)||b.faceSize<=0||
        b.faceSize>s.W||b.faceSize>s.H/6||b.rowBase<0||
        int64_t(b.rowBase)+int64_t(b.faceSize)*6>s.H||
        s.cubeOf(body).faceSize()!=b.faceSize||
@@ -115,9 +115,9 @@ inline uint64_t isqrt(uint64_t value) noexcept {
 }
 struct Millimetres {int64_t x=0,y=0,z=0;};
 inline Millimetres mm(Vec3 p) noexcept {
-    const auto q=[](Fixed v){
-        const auto n=v.raw*1000;
-        return n>=0?(n+Fixed::kOne/2)/Fixed::kOne:-((-n+Fixed::kOne/2)/Fixed::kOne);
+    const auto q=[](Real v){
+        const auto n=q16(v)*1000;
+        return n>=0?(n+kQ16One/2)/kQ16One:-((-n+kQ16One/2)/kQ16One);
     };
     return {q(p.x),q(p.y),q(p.z)};
 }
@@ -143,8 +143,8 @@ inline uint64_t referenceArea(const game::Surface& s,int body,const PlanetSnowKe
     return (twiceTriangleAreaMm2(a,b,d)+twiceTriangleAreaMm2(a,d,c)+100)/200;
 }
 inline bool weatherValid(const PlanetSnowWeather& w,const PlanetSnowKey& key,uint64_t tick) noexcept {
-    const auto temp=Fixed::fromInt(80),wind=Fixed::fromInt(100);
-    return w.key==key&&w.climateTick==tick&&w.snowfall>=Fixed{}&&w.snowfall<=Fixed::fromInt(1)&&
+    const auto temp=Real::fromInt(80),wind=Real::fromInt(100);
+    return w.key==key&&w.climateTick==tick&&w.snowfall>=Real{}&&w.snowfall<=Real::fromInt(1)&&
         w.temperature>=-temp&&w.temperature<=temp&&w.freezingPoint>=-temp&&w.freezingPoint<=temp&&
         w.wind.x>=-wind&&w.wind.x<=wind&&w.wind.y>=-wind&&w.wind.y<=wind&&w.wind.z>=-wind&&w.wind.z<=wind;
 }
@@ -181,22 +181,22 @@ inline bool collect(const World& world,const game::Surface& surface,
 inline PlanetSnowSite siteAt(const game::Surface& s,const Work& w) {
     return {w.cell.key,w.body,w.global,s.cellCenter(w.global),s.cellDir(w.global)};
 }
-inline std::pair<int,Fixed> downwind(const game::Surface& s,const Work& source,Vec3 wind) {
+inline std::pair<int,Real> downwind(const game::Surface& s,const Work& source,Vec3 wind) {
     const auto radial=s.cellDir(source.global);
     // Remove radial component; this is a transport-direction policy, not
     // gravity or an angular momentum simulation.
     wind=wind-radial*wind.dot(radial);
-    int target=-1;Fixed best{};
+    int target=-1;Real best{};
     for(int k=0;k<4;++k){
         const int next=s.neighbor(source.global,k);
         if(next<0||int64_t(next)>=int64_t(s.W)*s.H||s.bodyOfCell(next)!=source.body)continue;
         const auto tangent=spatial::sphereTangentToward(radial,s.cellDir(next));
         const auto speed=wind.dot(tangent);
-        if(speed>best||(speed==best&&speed>Fixed{}&&(target<0||next<target))){
+        if(speed>best||(speed==best&&speed>Real{}&&(target<0||next<target))){
             best=speed;target=next;
         }
     }
-    return {target,fxClamp(best,Fixed{},Fixed::fromInt(100))};
+    return {target,fxClamp(best,Real{},Real::fromInt(100))};
 }
 } // namespace planet_snow_detail
 
@@ -220,7 +220,7 @@ inline bool readMappedPlanetSnowWeather(const World& world,const PlanetSnowSite&
     const auto* material=world.tryGetConst<SurfaceMaterial>(mapping.climateCell);
     PlanetSnowWeather next;
     next.key=site.key;next.climateTick=tick;next.snowfall=air->snow;next.temperature=air->temperature;
-    next.freezingPoint=material?material->simulation.freezingPoint:Fixed{};
+    next.freezingPoint=material?material->simulation.freezingPoint:Real{};
     next.wind=mapping.bodyWind;
     if(!planet_snow_detail::weatherValid(next,site.key,tick))return false;
     output=std::move(next);return true;
@@ -335,7 +335,7 @@ inline bool samplePlanetSnowpack(const World& world,const game::Surface& surface
     const auto& a=c->column;
     next.areaCm2=a.areaCm2;next.water=a.water;next.melted=a.melted;
     next.snow={areaSnowDepth(a.water,a.areaCm2),areaSnowDepth(a.bulk,a.areaCm2),
-               areaSnowDensity(a),Fixed::fromRaw(int64_t(a.melted/a.areaCm2)),state->lastTick,state->lastTick};
+               areaSnowDensity(a),fromQ16(int64_t(a.melted/a.areaCm2)),state->lastTick,state->lastTick};
     next.snowTop=next.site.ground+next.site.up*next.snow.depth;
     output=std::move(next);return true;
 }

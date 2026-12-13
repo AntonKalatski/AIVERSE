@@ -538,7 +538,7 @@ bake::CapturedBake StudioScene::collectLightBake(const editor::MapDoc& doc,const
         const int type = rules.findType(doc.data.entities[size_t(index)].type);
         if (type >= 0) {
             const auto& unit = rules.types[size_t(type)];
-            if ((!unit.structure && unit.speed > Fixed{}) || (unit.layer & game::kLayerAir)) continue;
+            if ((!unit.structure && unit.speed > Real{}) || (unit.layer & game::kLayerAir)) continue;
         }
         const auto& model = *instance.model;
         bake::CapturedBake::Draw draw;
@@ -2466,7 +2466,7 @@ bool StudioScene::planetBrushPoint(double x,double y,double w,double h,const edi
     if(index<0 || dot(hit,hit)<1e-8f)return false;
     const auto unit=normalize(hit);
     spatial::CubeSphere cube(planetPreview_->faceSize);
-    int face;Fixed a,b;
+    int face;Real a,b;
     cube.faceFromDir({StudioPlanetPreview::fixed(unit.x),StudioPlanetPreview::fixed(unit.y),StudioPlanetPreview::fixed(unit.z)},face,a,b);
     elevation=StudioPlanetPreview::height(doc.data.bodies[size_t(index)],face,float(a.toDouble()),float(b.toDouble()),baseTerrainView_);
     return true;
@@ -3396,7 +3396,7 @@ Json StudioScene::pickCaveGlobe(float x,float y,float width,float height,const e
     if(!hit)return out;
     out.set("hit",Json::fromBool(true));out.set("body",Json::string(globeBody_));
     out.set("face",Json::number(int64_t(hit->face)));
-    out.set("aQ16",Json::number(hit->a.raw));out.set("bQ16",Json::number(hit->b.raw));
+    out.set("aQ16",Json::number(q16(hit->a)));out.set("bQ16",Json::number(q16(hit->b)));
     out.set("regionId",Json::string(hit->regionId));
     out.set("mapRevisionText",Json::string(std::to_string(doc.revision)));
     return out;
@@ -3645,7 +3645,7 @@ std::optional<float3> StudioScene::natureGroundPoint(float x,float y,float width
     if(!std::isfinite(t))return {};
     return origin+direction*t;
 }
-static void drawFieldOutline(Renderer3D& renderer,Vec3 center,Fixed radius,physis::DebugColor c) {
+static void drawFieldOutline(Renderer3D& renderer,Vec3 center,Real radius,physis::DebugColor c) {
     const float r=float(radius.toDouble()), y=float(center.y.toDouble());
     const auto point=[&](int i){
         const float angle=float(i%48)*6.28318530718f/48.f;
@@ -3726,8 +3726,8 @@ Json StudioScene::drawNature(int width,int height,StudioNaturePreview& state,con
         drawHeatmapTiles(renderer_,state.overlay.tiles,state.overlay.alpha);
         overlayTiles=int(state.overlay.tiles.size());
         if (state.overlay.drawVolumes) {
-            editor::eachPhysisOverlayVolume(source,view.display.tick(),[&](Vec3 center,Fixed radius,physis::DebugColor c){
-                if (overlayVolumes>=32 || radius<=Fixed{}) return;
+            editor::eachPhysisOverlayVolume(source,view.display.tick(),[&](Vec3 center,Real radius,physis::DebugColor c){
+                if (overlayVolumes>=32 || radius<=Real{}) return;
                 drawFieldOutline(renderer_,center,radius,c);
                 ++overlayVolumes;
             });
@@ -3744,7 +3744,7 @@ Json StudioScene::drawNature(int width,int height,StudioNaturePreview& state,con
     stats.set("overlayTiles",Json::number(int64_t(overlayTiles)));
     const auto& forestTiles = view.forest.tiles();
     const auto toPoint = [](const auto& v) {
-        const auto metres = [](float f) { return Fixed::fromRatio(std::llround(f * 100.), 100); };
+        const auto metres = [](float f) { return Real::fromRatio(std::llround(f * 100.), 100); };
         return aiverse::Vec3{metres(v.x), metres(v.y), metres(v.z)};
     };
     const auto start = toPoint(renderer_.cameraPos());
@@ -5881,9 +5881,9 @@ void StudioScene::framePlanet(int width,int height,const editor::MapDoc& doc,con
                     const int face=int(at.getInt("face",-1));
                     const auto x=at["x"].fx(),y=at["y"].fx();
                     const int n=planetPreview_->faceSize;
-                    if(face>=0&&face<6&&x>=Fixed{}&&y>=Fixed{}&&x<=Fixed::fromInt(n)&&y<=Fixed::fromInt(n)){
+                    if(face>=0&&face<6&&x>=Real{}&&y>=Real{}&&x<=Real::fromInt(n)&&y<=Real::fromInt(n)){
                         spatial::CubeSphere cube(n);const auto dir=cube.dirFromFace(face,x,y);
-                        int canonical;Fixed ca,cb;cube.faceFromDir(dir,canonical,ca,cb);
+                        int canonical;Real ca,cb;cube.faceFromDir(dir,canonical,ca,cb);
                         Vec3 east,south;spatial::CubeSphere::faceTangents(canonical,dir,east,south);
                         const auto& bodyDoc=doc.data.bodies[size_t(body)];
                         const float height=StudioPlanetPreview::height(bodyDoc,face,float(x.toDouble()),float(y.toDouble()),baseTerrainView_);
@@ -6511,7 +6511,7 @@ void StudioScene::framePlanet(int width,int height,const editor::MapDoc& doc,con
         for(int i=0;i<=64;++i){
             const float phase=i*6.2831853f/64;
             const auto dir=up*std::cos(angle)+(east*std::cos(phase)+north*std::sin(phase))*std::sin(angle);
-            int face;Fixed a,b;
+            int face;Real a,b;
             cube.faceFromDir({StudioPlanetPreview::fixed(dir.x),StudioPlanetPreview::fixed(dir.y),StudioPlanetPreview::fixed(dir.z)},face,a,b);
             const auto point=dir*(planetPreview_->radius+StudioPlanetPreview::height(body,face,float(a.toDouble()),float(b.toDouble()),baseTerrainView_)+.05f);
             if(i)renderer_.line(previous,point,rgba(120,200,255,230));

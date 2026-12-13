@@ -11,24 +11,24 @@ namespace aiverse::lib::nereid {
 // Acceleration includes buoyancy and drag but NOT ordinary gravity.
 // The host keeps its canonical velocity and supplies a per-tick input.
 struct WaterBuoyancyComponent {
-    Fixed buoyancyAcceleration=20_fx; // m/s^2 at full immersion
-    Fixed linearDrag=2_fx;            // 1/s; accelerates toward water flow
-    Fixed immersionHeight=2_fx;       // metres for full immersion
+    Real buoyancyAcceleration=20_fx; // m/s^2 at full immersion
+    Real linearDrag=2_fx;            // 1/s; accelerates toward water flow
+    Real immersionHeight=2_fx;       // metres for full immersion
     bool enabled=true;
 };
 struct WaterVelocityInputComponent {Vec3 velocity{};};
 struct WaterForceComponent {
     Vec3 acceleration{};
-    Fixed immersedFraction{};
+    Real immersedFraction{};
     uint32_t sampledTick=0;
 };
 
 inline bool validBuoyancy(const WaterBuoyancyComponent& b) {
-    return b.enabled && b.immersionHeight>Fixed{} &&
+    return b.enabled && b.immersionHeight>Real{} &&
            b.immersionHeight<=10000_fx &&
-           b.buoyancyAcceleration>=Fixed{} &&
+           b.buoyancyAcceleration>=Real{} &&
            b.buoyancyAcceleration<=1000_fx &&
-           b.linearDrag>=Fixed{} && b.linearDrag<=1000_fx;
+           b.linearDrag>=Real{} && b.linearDrag<=1000_fx;
 }
 
 // Pure, deterministic: no fluid GPU readback, games or backend physics.
@@ -39,10 +39,10 @@ inline WaterForceComponent computeWaterForces(const WaterSample& sample,
     WaterForceComponent out;
     if(!sample.found || !sample.submerged || !validBuoyancy(params))return out;
     out.immersedFraction=fxClamp(sample.depth/params.immersionHeight,
-                                Fixed{},1_fx);
+                                Real{},1_fx);
     const Vec3 relative=velocity-sample.flow;
-    out.acceleration=Vec3{Fixed{},params.buoyancyAcceleration*out.immersedFraction,
-                          Fixed{}} +
+    out.acceleration=Vec3{Real{},params.buoyancyAcceleration*out.immersedFraction,
+                          Real{}} +
                      relative*(-params.linearDrag*out.immersedFraction);
     return out;
 }

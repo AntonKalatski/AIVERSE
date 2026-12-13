@@ -8,30 +8,30 @@
 
 namespace aiverse::world {
 namespace {
-Fixed component(Vec3 v,int a) { return a==0?v.x:a==1?v.y:v.z; }
+Real component(Vec3 v,int a) { return a==0?v.x:a==1?v.y:v.z; }
 }
 bool overlaps(const Bounds& a,const Bounds& b) {
     return a.min.x<=b.max.x && a.max.x>=b.min.x && a.min.y<=b.max.y && a.max.y>=b.min.y && a.min.z<=b.max.z && a.max.z>=b.min.z;
 }
-bool intersect(Vec3 start,Vec3 delta,const Bounds& b,Fixed& t,Vec3& normal) {
-    Fixed enter{},leave=1_fx; normal={};
+bool intersect(Vec3 start,Vec3 delta,const Bounds& b,Real& t,Vec3& normal) {
+    Real enter{},leave=1_fx; normal={};
     for(int a=0;a<3;++a) {
         auto p=component(start,a),d=component(delta,a),lo=component(b.min,a),hi=component(b.max,a);
-        if(d.raw==0) { if(p<lo || p>hi)return false; continue; }
-        auto first=(lo-p)/d,last=(hi-p)/d; Fixed sign=-1_fx;
+        if(d == Real{}) { if(p<lo || p>hi)return false; continue; }
+        auto first=(lo-p)/d,last=(hi-p)/d; Real sign=-1_fx;
         if(first>last) { std::swap(first,last);sign=1_fx; }
         if(first>=enter) { enter=first;normal={};if(a==0)normal.x=sign;else if(a==1)normal.y=sign;else normal.z=sign; }
         leave=fxMin(leave,last);
         if(enter>leave)return false;
     }
-    if(leave<Fixed{} || enter>1_fx)return false;
+    if(leave<Real{} || enter>1_fx)return false;
     t=enter;return true;
 }
 SpatialWorld::Index::Bounds SpatialWorld::rawBounds(Bounds b) {
-    return {{b.min.x.raw,b.min.y.raw,b.min.z.raw},{b.max.x.raw,b.max.y.raw,b.max.z.raw}};
+    return {{q16(b.min.x),q16(b.min.y),q16(b.min.z)},{q16(b.max.x),q16(b.max.y),q16(b.max.z)}};
 }
 Cell SpatialWorld::cell(Vec3 p) const {
-    const auto c=index_.cellOf({p.x.raw,p.y.raw,p.z.raw});
+    const auto c=index_.cellOf({q16(p.x),q16(p.y),q16(p.z)});
     return {int32_t(c[0]),int32_t(c[1]),int32_t(c[2])};
 }
 uint64_t SpatialWorld::nextMutationVersion() {
@@ -53,7 +53,7 @@ bool SpatialWorld::publishCopyIfCurrent(SpatialWorld&& candidate,uint64_t expect
 }
 bool SpatialWorld::applyBoxBatch(const std::vector<BoxUpdate>& updates) {
     constexpr size_t kMaxUpdates=4096,kMaxMemberships=262144,kMaxCellsPerBox=4096;
-    constexpr auto limit=Fixed::fromInt(1000000);
+    constexpr auto limit=Real::fromInt(1000000);
     if(updates.size()>kMaxUpdates)return false;
     if(updates.empty())return true;
     // Cell memberships a box occupies in the shared grid; boxes above the
@@ -93,7 +93,7 @@ bool SpatialWorld::applyBoxBatch(const std::vector<BoxUpdate>& updates) {
     return true;
 }
 bool SpatialWorld::add(Collider c) {
-    constexpr auto limit=Fixed::fromInt(1000000);
+    constexpr auto limit=Real::fromInt(1000000);
     for(auto p:{c.bounds.min,c.bounds.max})if(p.x< -limit||p.x>limit||p.y< -limit||p.y>limit||p.z< -limit||p.z>limit)return false;
     if(c.id==0||c.bounds.min.x>=c.bounds.max.x||c.bounds.min.y>=c.bounds.max.y||c.bounds.min.z>=c.bounds.max.z)return false;
     remove(c.id);
@@ -133,8 +133,8 @@ std::vector<uint32_t> SpatialWorld::castCandidates(Vec3 p,Vec3 end,Vec3 half,con
     const auto raw=rawBounds(swept);
     const int64_t span=index_.cellSize();
     std::array<int64_t,3> lo{},hi{};
-    const std::array<int64_t,3> from{p.x.raw,p.y.raw,p.z.raw},to{end.x.raw,end.y.raw,end.z.raw},
-        extent{half.x.raw,half.y.raw,half.z.raw};
+    const std::array<int64_t,3> from{q16(p.x),q16(p.y),q16(p.z)},to{q16(end.x),q16(end.y),q16(end.z)},
+        extent{q16(half.x),q16(half.y),q16(half.z)};
     bool usable=true;
     for(size_t a=0;a<3;++a)
         usable=usable&&raw.min[a]<=raw.max[a]&&extent[a]>=0&&extent[a]<coordinateLimit&&
@@ -148,7 +148,7 @@ std::vector<uint32_t> SpatialWorld::castCandidates(Vec3 p,Vec3 end,Vec3 half,con
     uint64_t longest=0;
     for(size_t a=0;a<3;++a)longest=std::max(longest,spatial::exactAbsDiff(to[a],from[a]));
     if(longest>=uint64_t(coordinateLimit))return query(swept);
-    const int64_t margin=int64_t((longest+uint64_t(maxTriangleExtentRaw_))>>10)+Fixed::kOne/16;
+    const int64_t margin=int64_t((longest+uint64_t(maxTriangleExtentRaw_))>>10)+kQ16One/16;
     std::array<int64_t,3> grow{};
     uint64_t walk=1,neighbourhood=1;
     for(size_t a=0;a<3;++a){
@@ -199,7 +199,7 @@ Hit SpatialWorld::cast(Vec3 p,Vec3 delta,Vec3 half) const {
     return hit;
 }
 Vec3 relativeTo(Vec3 p,Cell c,int size) {
-    return p-Vec3{Fixed::fromInt(int64_t(c.x)*size),Fixed::fromInt(int64_t(c.y)*size),Fixed::fromInt(int64_t(c.z)*size)};
+    return p-Vec3{Real::fromInt(int64_t(c.x)*size),Real::fromInt(int64_t(c.y)*size),Real::fromInt(int64_t(c.z)*size)};
 }
 void Streamer::pump(size_t budget,const Load& load,const Unload& unload) {
     // Load first: a failed replacement must not destroy still-useful resident content.

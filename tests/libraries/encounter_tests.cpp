@@ -1,3 +1,4 @@
+#include "tests/NumericCheck.h"
 // boss-encounters: telegraph areas and lifecycle, statuses, boss phases / patterns / enrage / adds, schedule and
 // rotation, mob behaviour states, persistence, JSON data and the headless hero-vs-boss reference fight.
 #include <aiverselib/mechanics/EncounterData.h>
@@ -14,21 +15,21 @@ template<class State> void roundtrip(const State& s){
     auto bytes=save(s);CHECK(!bytes.empty());State copy;CHECK(load(bytes,copy));CHECK(save(copy)==bytes);CHECK(encounterHash(copy)==encounterHash(s));
     CHECK(!load(bytes+"x",copy));CHECK(!load(bytes.substr(0,bytes.size()-1),copy));
 }
-Vec2 v(int64_t x,int64_t z){return {Fixed::fromInt(x),Fixed::fromInt(z)};}
-Vec2 vm(int64_t x,int64_t z){return {Fixed::fromRatio(x,1000),Fixed::fromRatio(z,1000)};}
+Vec2 v(int64_t x,int64_t z){return {Real::fromInt(x),Real::fromInt(z)};}
+Vec2 vm(int64_t x,int64_t z){return {Real::fromRatio(x,1000),Real::fromRatio(z,1000)};}
 void areas(){
     AreaDef c;c.radius=2_fx;AreaPose at{v(0,0),{}};
     CHECK(areaHits(c,at,v(2,0),{}));CHECK(!areaHits(c,at,vm(2001,0),{}));CHECK(areaHits(c,at,v(3,0),1_fx));   // touching counts
     AreaDef ring;ring.shape=AreaShape::Ring;ring.radius=5_fx;ring.inner=3_fx;
     CHECK(!areaHits(ring,at,v(0,2),{}));CHECK(areaHits(ring,at,v(0,4),{}));CHECK(areaHits(ring,at,v(0,2),1_fx));CHECK(!areaHits(ring,at,v(0,6),{}));
-    AreaDef cone;cone.shape=AreaShape::Cone;cone.radius=5_fx;cone.halfAngle=Fixed::fromRatio(1,8);    // 90 degrees total, facing +Z
+    AreaDef cone;cone.shape=AreaShape::Cone;cone.radius=5_fx;cone.halfAngle=Real::fromRatio(1,8);    // 90 degrees total, facing +Z
     CHECK(areaHits(cone,at,v(0,4),{}));CHECK(areaHits(cone,at,v(2,3),{}));CHECK(!areaHits(cone,at,v(4,1),{}));CHECK(!areaHits(cone,at,v(0,-1),{}));
-    CHECK(areaHits(cone,at,vm(0,-300),Fixed::fromRatio(1,2)));                                          // apex inside the body
+    CHECK(areaHits(cone,at,vm(0,-300),Real::fromRatio(1,2)));                                          // apex inside the body
     CHECK(areaHits(cone,at,v(4,1),3_fx));CHECK(!areaHits(cone,at,v(4,1),2_fx));                                                               // edge segment
-    AreaPose east{v(0,0),Fixed::fromRatio(1,4)};CHECK(areaHits(cone,east,v(4,0),{}));CHECK(!areaHits(cone,east,v(0,4),{}));
+    AreaPose east{v(0,0),Real::fromRatio(1,4)};CHECK(areaHits(cone,east,v(4,0),{}));CHECK(!areaHits(cone,east,v(0,4),{}));
     AreaDef line;line.shape=AreaShape::Line;line.length=10_fx;line.halfWidth=1_fx;
     CHECK(areaHits(line,at,v(1,9),{}));CHECK(!areaHits(line,at,v(2,5),{}));CHECK(areaHits(line,at,v(2,5),1_fx));CHECK(!areaHits(line,at,v(0,-2),{}));
-    CHECK(!areaHits(line,at,v(0,8),{},Fixed::fromRatio(1,2)));CHECK(areaHits(line,at,v(0,4),{},Fixed::fromRatio(1,2)));   // sweep reach
+    CHECK(!areaHits(line,at,v(0,8),{},Real::fromRatio(1,2)));CHECK(areaHits(line,at,v(0,4),{},Real::fromRatio(1,2)));   // sweep reach
     CHECK(areaFalloffMilli(c,at,v(1,0))==500);CHECK(areaFalloffMilli(line,at,v(0,5))==500);CHECK(areaFalloffMilli(ring,at,v(0,4))==0);
     AreaDef bad;bad.radius={};CHECK(!valid(bad));CHECK(!areaHits(bad,at,v(0,0),1_fx));CHECK(!areaHits(c,at,v(0,0),-1_fx));
 }
@@ -36,8 +37,8 @@ TelegraphSet oneAttack(TelegraphDef d){d.id=1;return {{1,d}};}
 void lifecycle(){
     TelegraphDef d;d.area.radius=2_fx;d.anchor=AreaAnchor::Aim;d.windup=3;d.active=1;d.recovery=2;d.damage=50;d.statuses={7};
     auto defs=oneAttack(d);CasterPose caster{v(0,0),{},true};
-    auto s=beginTelegraph(defs,1,10,100,5,2,caster,v(0,6),9);CHECK(s&&s->pose.origin==v(0,6));
-    std::array<TelegraphTarget,3> targets{{{9,1,v(0,7),Fixed::fromRatio(1,2)},{5,2,v(0,6),1_fx},{8,2,v(1,6),{}}}};   // 5 = caster, 8 = ally
+    auto s=beginTelegraph(defs,1,10,100,5,2,caster,v(0,6),9);CHECK(s&&aiverse::test::vecNear(s->pose.origin,v(0,6),1e-9));
+    std::array<TelegraphTarget,3> targets{{{9,1,v(0,7),Real::fromRatio(1,2)},{5,2,v(0,6),1_fx},{8,2,v(1,6),{}}}};   // 5 = caster, 8 = ally
     std::vector<TelegraphEvent> all;std::vector<uint32_t> strikeTicks;
     for(uint32_t t=100;t<=106;++t){
         auto r=stepTelegraph(defs,*s,t,caster,{},targets);if(t<=106)CHECK(r);
@@ -64,11 +65,11 @@ void lifecycle(){
     roundtrip(*released);
     // Range clamp, frozen vs tracking aim.
     d.minRange=7_fx;d.maxRange=15_fx;d.trackAim=false;auto clamp=oneAttack(d);
-    CHECK(beginTelegraph(clamp,1,1,0,5,2,caster,v(0,3))->pose.origin==v(0,7));CHECK(beginTelegraph(clamp,1,1,0,5,2,caster,v(0,30))->pose.origin==v(0,15));
-    auto frozen=beginTelegraph(clamp,1,1,0,5,2,caster,v(0,10));stepTelegraph(clamp,*frozen,1,caster,v(10,0),targets);CHECK(frozen->pose.origin==v(0,10));
+    CHECK(aiverse::test::vecNear(beginTelegraph(clamp,1,1,0,5,2,caster,v(0,3))->pose.origin,v(0,7),1e-9));CHECK(aiverse::test::vecNear(beginTelegraph(clamp,1,1,0,5,2,caster,v(0,30))->pose.origin,v(0,15),1e-9));
+    auto frozen=beginTelegraph(clamp,1,1,0,5,2,caster,v(0,10));stepTelegraph(clamp,*frozen,1,caster,v(10,0),targets);CHECK(aiverse::test::vecNear(frozen->pose.origin,v(0,10),1e-9));
     d.trackAim=true;auto track=oneAttack(d);auto moving=beginTelegraph(track,1,1,0,5,2,caster,v(0,10));
-    stepTelegraph(track,*moving,1,caster,v(10,0),targets);CHECK(moving->pose.origin==v(10,0));
-    stepTelegraph(track,*moving,3,caster,v(0,12),targets);CHECK(moving->pose.origin==v(10,0));        // released: aim fixed
+    stepTelegraph(track,*moving,1,caster,v(10,0),targets);CHECK(aiverse::test::vecNear(moving->pose.origin,v(10,0),1e-9));
+    stepTelegraph(track,*moving,3,caster,v(0,12),targets);CHECK(aiverse::test::vecNear(moving->pose.origin,v(10,0),1e-9));        // released: aim fixed
     // Periodic ground: strikes every interval while active, the same target each time.
     TelegraphDef g;g.area.radius=3_fx;g.windup=2;g.active=6;g.interval=2;g.recovery=0;g.damage=10;g.oncePerTarget=false;g.cancelOnSourceDeath=false;
     auto ground=oneAttack(g);auto burn=beginTelegraph(ground,1,1,0,5,2,caster,v(0,0));int hits=0;
@@ -76,7 +77,7 @@ void lifecycle(){
     for(uint32_t t=0;t<10&&burn->live;++t){auto x=stepTelegraph(ground,*burn,t,{v(0,0),{},t<4},{},one);CHECK(x);hits+=int(x->hits.size());}
     CHECK(hits==3);
     // Falloff, cone from an offset, sweeping charge.
-    TelegraphDef slam;slam.area.radius=4_fx;slam.offset={Fixed::fromRatio(-3,2),Fixed::fromRatio(5,2)};slam.windup=0;slam.recovery=0;slam.damage=80;slam.damageMin=40;slam.falloff=true;
+    TelegraphDef slam;slam.area.radius=4_fx;slam.offset={Real::fromRatio(-3,2),Real::fromRatio(5,2)};slam.windup=0;slam.recovery=0;slam.damage=80;slam.damageMin=40;slam.falloff=true;
     auto slams=oneAttack(slam);auto left=beginTelegraph(slams,1,1,0,5,2,caster,v(0,10));CHECK(left->pose.origin==vm(-1500,2500));
     std::array<TelegraphTarget,1> edge{{{9,1,vm(500,2500),{}}}};CHECK(stepTelegraph(slams,*left,0,caster,{},edge)->hits.at(0).damage==60);
     TelegraphDef charge;charge.area.shape=AreaShape::Line;charge.area.length=10_fx;charge.area.halfWidth=1_fx;charge.sweep=true;charge.windup=2;charge.active=5;charge.recovery=0;charge.damage=90;
@@ -130,7 +131,7 @@ BossDef testBoss(){
 struct Driver {
     BossSet bosses;TelegraphSet attacks;BossState s;Random rng{3};uint32_t busyUntil=0;std::vector<int64_t> chosen;std::vector<BossEvent> events;
     std::optional<BossStep> tick(uint32_t t,int64_t hp,int64_t dist,std::span<const uint32_t> alive={}){
-        BossInput in;in.hp=hp;in.maxHp=1000;in.targetDistance=Fixed::fromInt(dist);in.busy=t<busyUntil;in.aliveAdds=alive;
+        BossInput in;in.hp=hp;in.maxHp=1000;in.targetDistance=Real::fromInt(dist);in.busy=t<busyUntil;in.aliveAdds=alive;
         auto r=stepBoss(bosses,attacks,s,t,in,rng);if(!r)return r;
         for(const auto& e:r->events)events.push_back(e);
         if(r->attack){chosen.push_back(r->attack);busyUntil=t+1+telegraphLength(attacks.at(r->attack));}
@@ -227,7 +228,7 @@ void mobs(){
     self.movementLocked=true;std::array<MobCandidate,1> away{{{10,v(0,5)}}};d=stepMob(c,s,6,self,away,{},rng,yes);CHECK(d->target==10&&d->desired==Vec2{});self.movementLocked=false;
     // Lose the target beyond loseRange, then wander after the delay (deterministic with the same seed).
     std::array<MobCandidate,1> gone{{{10,v(0,20)}}};d=stepMob(c,s,7,self,gone,{},rng,yes);CHECK(d->mode==MobMode::Idle&&d->target==0);
-    d=stepMob(c,s,12,self,{},{},rng,yes);CHECK(d->mode==MobMode::Wander);auto dist=(d->goal-self.anchor).length();CHECK(dist>=c.wanderMin-Fixed::fromRatio(1,100)&&dist<=c.wanderMax+Fixed::fromRatio(1,100));
+    d=stepMob(c,s,12,self,{},{},rng,yes);CHECK(d->mode==MobMode::Wander);auto dist=(d->goal-self.anchor).length();CHECK(dist>=c.wanderMin-Real::fromRatio(1,100)&&dist<=c.wanderMax+Real::fromRatio(1,100));
     MobState s2=s;Random rngCopy(9);(void)rngCopy;
     int calls=0;MobState blocked;Random r2(9);auto none=[&](Vec2,Vec2){++calls;return false;};
     stepMob(c,blocked,0,self,{},{},r2,none);CHECK(calls==int(c.wanderAttempts)&&blocked.mode==MobMode::Idle);
@@ -242,17 +243,17 @@ void mobs(){
     weak.hpMilli=600;d=stepMob(fc,f,2,weak,threat,{},rng,yes);CHECK(d->mode==MobMode::Hunt);
     // Swarm pressure: separation pushes apart, coincident pairs split by id, the result stays <= 1.
     MobBehaviourConfig sc=c;MobSelf a{1,v(0,0),v(0,0),v(0,0)};
-    std::array<MobNeighbour,1> right{{{2,vm(500,0),Fixed::fromRatio(1,2)}}};auto corr=swarmCorrection(sc,a,v(0,1),right);CHECK(corr.x<Fixed{});
-    std::array<MobNeighbour,1> same{{{2,v(0,0),Fixed::fromRatio(1,2)}}};MobSelf b{2,v(0,0),v(0,0),v(0,0)};std::array<MobNeighbour,1> sameA{{{1,v(0,0),Fixed::fromRatio(1,2)}}};
-    auto ca=swarmCorrection(sc,a,v(0,1),same),cb=swarmCorrection(sc,b,v(0,1),sameA);CHECK(ca.x==-cb.x&&ca.y==-cb.y&&ca.x.raw!=0);
-    MobState crowd;std::array<MobCandidate,1> goal{{{10,v(0,8)}}};d=stepMob(c,crowd,0,a,goal,right,rng,yes);CHECK(d->correction.x<Fixed{}&&d->desired.length()<=1_fx+Fixed::fromRaw(4));
+    std::array<MobNeighbour,1> right{{{2,vm(500,0),Real::fromRatio(1,2)}}};auto corr=swarmCorrection(sc,a,v(0,1),right);CHECK(corr.x<Real{});
+    std::array<MobNeighbour,1> same{{{2,v(0,0),Real::fromRatio(1,2)}}};MobSelf b{2,v(0,0),v(0,0),v(0,0)};std::array<MobNeighbour,1> sameA{{{1,v(0,0),Real::fromRatio(1,2)}}};
+    auto ca=swarmCorrection(sc,a,v(0,1),same),cb=swarmCorrection(sc,b,v(0,1),sameA);CHECK(ca.x==-cb.x&&ca.y==-cb.y&&ca.x != Real{});
+    MobState crowd;std::array<MobCandidate,1> goal{{{10,v(0,8)}}};d=stepMob(c,crowd,0,a,goal,right,rng,yes);CHECK(d->correction.x<Real{}&&d->desired.length()<=1_fx+fromQ16(4));
     roundtrip(s2);roundtrip(leash);
     std::array<MobCandidate,2> dupes{{{10,v(0,1)},{10,v(0,2)}}};auto keep=save(crowd);CHECK(!stepMob(c,crowd,1,a,dupes,{},rng,yes)&&save(crowd)==keep);
 }
 void data(const std::string& root){
     auto source=Json::parseFile(root+"/examples/libraries/mechanics/boss-encounter.json");auto d=readEncounterData(source);
     CHECK(d.ticksPerSecond==20&&d.statuses.size()==3&&d.attacks.size()==8&&d.bosses.size()==3&&d.schedule.windows.size()==3&&d.schedule.rotation);
-    CHECK(d.attacks.at(1).area.shape==AreaShape::Cone&&d.attacks.at(1).area.halfAngle==Fixed::fromRatio(167,1000)&&d.attacks.at(5).sweep&&d.bosses.at(1).phases.size()==3);
+    CHECK(d.attacks.at(1).area.shape==AreaShape::Cone&&d.attacks.at(1).area.halfAngle==Real::fromRatio(167,1000)&&d.attacks.at(5).sweep&&d.bosses.at(1).phases.size()==3);
     CHECK(d.statuses.at(1).stacking==StatusStacking::Reject&&d.statuses.at(2).stacking==StatusStacking::Independent&&d.mob.aggroRange==30_fx);
     CHECK(encounterDataHash(source)==encounterDataHash(Json::parseFile(root+"/examples/libraries/mechanics/boss-encounter.json")));
     auto expectError=[](const char* text,const std::string& needle){
@@ -284,7 +285,7 @@ void decals(){
     auto tri=telegraphDecal(v,0.05f,false,{},48);CHECK(!tri.empty()&&tri.size()%3==0);
     float maxFill=0;for(const auto& x:tri)if(x.rgba==TelegraphColors{}.enemyFill)maxFill=std::max(maxFill,std::sqrt(x.x*x.x+x.z*x.z));CHECK(maxFill>0.99f&&maxFill<1.01f);
     v.shape=AreaShape::Line;v.length=10_fx;v.halfWidth=1_fx;CHECK(telegraphDecal(v,0,true).size()==12);
-    v.shape=AreaShape::Cone;v.halfAngle=Fixed::fromRatio(1,8);v.progressMilli=0;CHECK(!telegraphDecal(v,0,true).empty());
+    v.shape=AreaShape::Cone;v.halfAngle=Real::fromRatio(1,8);v.progressMilli=0;CHECK(!telegraphDecal(v,0,true).empty());
     v.live=false;CHECK(telegraphDecal(v,0,true).empty());
 }
 }

@@ -60,7 +60,7 @@ int rPresence(lua_State* L, Vm& vm) {
     const uint8_t slot = uint8_t(intArg(L, 1));
     int flags = 0;
     w.each<Unit, Owner>([&](Entity, Unit& u, Owner& o) {
-        if (o.player != slot || u.hp.raw <= 0) return;
+        if (o.player != slot || u.hp <= Real{}) return;
         const UnitType& t = R.types[u.type];
         if (!t.countsForVictory) return;
         flags |= kPresAny;
@@ -110,7 +110,7 @@ int rSetWinner(lua_State* L, Vm& vm) { vm.module->state(*vm.sim).winnerTeam = in
 // ---------------------------------------------------------------- generic primitives
 Entity entArg(lua_State* L, int idx) { Entity e; argEntity(L, idx, e); return e; }
 void pushV3(lua_State* L, Vec3 v) { pushFx(L, v.x); pushFx(L, v.y); pushFx(L, v.z); }
-Fixed fxArg(lua_State* L, int idx) { Fixed* f = testFx(L, idx); return f ? *f : Fixed::fromInt(intArg(L, idx)); }
+Real fxArg(lua_State* L, int idx) { Real* f = testFx(L, idx); return f ? *f : Real::fromInt(intArg(L, idx)); }
 int rRngUnit(lua_State* L, Vm& vm) { pushFx(L, vm.sim->rng().unit()); return 1; }
 int rRngBelow(lua_State* L, Vm& vm) { lua_pushinteger(L, vm.sim->rng().below(uint32_t(intArg(L, 1)))); return 1; }
 // rts.emit(type, player, a, b, value, x, y, z): a SimEvent exactly like the C++ systems emit
@@ -159,7 +159,7 @@ int rOrder(lua_State* L, Vm& vm) {
     if (!w.alive(e) || !w.has<Orders>(e)) { lua_pushboolean(L, 0); return 1; }
     Order o;
     o.type = OrderType(intArg(L, 2));
-    o.point = {fxArg(L, 3), Fixed{}, fxArg(L, 4)};
+    o.point = {fxArg(L, 3), Real{}, fxArg(L, 4)};
     o.param = int32_t(intArg(L, 5));
     if (!lua_isnoneornil(L, 6)) o.target = entArg(L, 6);
     o.flow = lua_toboolean(L, 8);   // shared flow fields (movement.flowField)
@@ -243,7 +243,7 @@ int rLaneWaveSources(lua_State* L, Vm& vm) {
 }
 int rWaveClock(lua_State* L, Vm& vm) {
     CTX;
-    lua_pushinteger(L, R.waveClock.raw > 0 ? (R.waveClock * int64_t(sim.tickRate())).toInt() : -1);   // -1: no lane waves
+    lua_pushinteger(L, R.waveClock > Real{} ? (R.waveClock * int64_t(sim.tickRate())).toInt() : -1);   // -1: no lane waves
     return 1;
 }
 int rNextWaveTick(lua_State* L, Vm& vm) {
@@ -258,15 +258,15 @@ int rWaveObjective(lua_State* L, Vm& vm) {
     const uint8_t player = uint8_t(intArg(L, 1));
     const Vec3 from{fxArg(L, 2), fxArg(L, 3), fxArg(L, 4)};
     Vec3 best = from;
-    Fixed bestD{};
+    Real bestD{};
     int bestRank = 9;
     bool found = false;
     w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-        if (!m.hostile(sim, player, o.player) || o.player == kHostileNeutral || u.hp.raw <= 0) return;
+        if (!m.hostile(sim, player, o.player) || o.player == kHostileNeutral || u.hp <= Real{}) return;
         const UnitType& ut = R.types[u.type];
         if (!ut.countsForVictory) return;
         int rank = ut.key ? 0 : ut.structure ? 1 : 2;
-        Fixed d = dist2D(t.pos, from);
+        Real d = dist2D(t.pos, from);
         if (!found || rank < bestRank || (rank == bestRank && d < bestD)) { best = t.pos; bestD = d; bestRank = rank; found = true; }
     });
     if (!found) return 0;
@@ -494,7 +494,7 @@ int rTrigCount(lua_State* L, Vm& vm) {
     const uint8_t player = uint8_t(intArg(L, 3));
     int n = 0;
     w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-        if (u.hp.raw <= 0 || !c.filter.matches(R, u.type) || !playerMatches(sim, m, c.player, o.player, player)) return;
+        if (u.hp <= Real{} || !c.filter.matches(R, u.type) || !playerMatches(sim, m, c.player, o.player, player)) return;
         if (c.area >= 0 && !m.triggers().areas[size_t(c.area)].contains(t.pos)) return;
         ++n;
     });
@@ -512,7 +512,7 @@ int rTrigTargets(lua_State* L, Vm& vm) {
     else {
         std::vector<uint8_t> players = resolvePlayers(sim, m, a.player, player);
         w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
-            if (u.hp.raw <= 0 || !a.filter.matches(R, u.type)) return;
+            if (u.hp <= Real{} || !a.filter.matches(R, u.type)) return;
             if (std::find(players.begin(), players.end(), o.player) == players.end()) return;
             if (a.area >= 0 && !m.triggers().areas[size_t(a.area)].contains(t.pos)) return;
             out.push_back(e);
@@ -544,7 +544,7 @@ int rTrigAreaUpdate(lua_State* L, Vm& vm) {
     std::vector<uint64_t> now;
     std::vector<std::pair<Entity, uint8_t>> entered;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
-        if (u.hp.raw <= 0 || !d.filter.matches(R, u.type) || !playerMatches(sim, m, d.player, o.player, o.player)) return;
+        if (u.hp <= Real{} || !d.filter.matches(R, u.type) || !playerMatches(sim, m, d.player, o.player, o.player)) return;
         if (!ar.contains(t.pos)) return;
         now.push_back(e.packed());
         entered.push_back({e, o.player});
@@ -621,15 +621,15 @@ int rVar(lua_State* L, Vm& vm) {
     if (!k) return 0;
     if (!lua_isnone(L, 2)) { vars[k] = fxArg(L, 2); pushFx(L, vars[k]); return 1; }
     auto it = vars.find(k);
-    pushFx(L, it == vars.end() ? Fixed{} : it->second);
+    pushFx(L, it == vars.end() ? Real{} : it->second);
     return 1;
 }
-int rAddVar(lua_State* L, Vm& vm) { Fixed& x = vm.module->state(*vm.sim).trig.vars[lua_tostring(L, 1) ? lua_tostring(L, 1) : ""]; x += fxArg(L, 2); return 0; }
+int rAddVar(lua_State* L, Vm& vm) { Real& x = vm.module->state(*vm.sim).trig.vars[lua_tostring(L, 1) ? lua_tostring(L, 1) : ""]; x += fxArg(L, 2); return 0; }
 int rPlayerSlots(lua_State* L, Vm& vm) { lua_pushinteger(L, lua_Integer(vm.module->state(*vm.sim).players.size())); return 1; }
 int rStock(lua_State* L, Vm& vm) {   // (player, res [, set]): raw stock (no caps)
     auto& gs = vm.module->state(*vm.sim);
     const size_t p = size_t(intArg(L, 1)), r = size_t(intArg(L, 2));
-    if (p >= gs.players.size() || r >= gs.players[p].stock.size()) { pushFx(L, Fixed{}); return 1; }
+    if (p >= gs.players.size() || r >= gs.players[p].stock.size()) { pushFx(L, Real{}); return 1; }
     if (!lua_isnone(L, 3)) gs.players[p].stock[r] = fxArg(L, 3);
     pushFx(L, gs.players[p].stock[r]);
     return 1;
@@ -714,10 +714,10 @@ int rNearestEnemyStructure(lua_State* L, Vm& vm) {
     CTX;
     const uint8_t owner = uint8_t(intArg(L, 1));
     const Vec3 np{fxArg(L, 2), fxArg(L, 3), fxArg(L, 4)};
-    Entity best; Fixed bestD{};
+    Entity best; Real bestD{};
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
         if (!m.hostile(sim, owner, o.player) || o.player == kHostileNeutral || !R.types[u.type].structure) return;
-        Fixed dd = dist2D(t.pos, np);
+        Real dd = dist2D(t.pos, np);
         if (!best.valid() || dd < bestD) { best = e; bestD = dd; }
     });
     if (!best.valid()) return 0;
@@ -748,7 +748,7 @@ int rSetProduction(lua_State* L, Vm& vm) {    // (e, coefficient): replaces the 
     if (auto* b = vm.sim->world().tryGet<Buffs>(entArg(L, 1))) {
         constexpr uint16_t kTag = 0xFFFE;
         b->list.erase(std::remove_if(b->list.begin(), b->list.end(), [](const Buff& x) { return x.stat == Stat::ProductionSpeed && x.sourceType == kTag; }), b->list.end());
-        b->list.push_back({Stat::ProductionSpeed, Fixed{}, fxArg(L, 2), 0xFFFFFFFFu, kTag});
+        b->list.push_back({Stat::ProductionSpeed, Real{}, fxArg(L, 2), 0xFFFFFFFFu, kTag});
     }
     return 0;
 }
@@ -756,7 +756,7 @@ int rHostile(lua_State* L, Vm& vm) { lua_pushboolean(L, vm.module->hostile(*vm.s
 int rRatio(lua_State* L, Vm&) {
     const int64_t den = intArg(L, 2);
     if (den == 0) return luaL_argerror(L, 2, "non-zero integer expected");   // integer division by zero would crash
-    pushFx(L, Fixed::fromRatio(intArg(L, 1), den)); return 1;
+    pushFx(L, Real::fromRatio(intArg(L, 1), den)); return 1;
 }
 
 // ---------------------------------------------------------------- commands (lua/commands.lua)

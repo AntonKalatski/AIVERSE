@@ -5,8 +5,8 @@ namespace aiverse::lib::nereid {
 struct WaterRiverGradeComponent {
     Vec2 origin{};
     Vec2 risePerMetre{}; // signed dY/dX,dY/dZ; downhill is negative gradient
-    Fixed responseSeconds=5_fx; // linear drag relaxation: v_terminal = g*S*tau
-    Fixed maxSpeed=10_fx;
+    Real responseSeconds=5_fx; // linear drag relaxation: v_terminal = g*S*tau
+    Real maxSpeed=10_fx;
     bool automaticCurrent=true;
     bool enabled=true;
 };
@@ -16,7 +16,7 @@ inline bool validWaterRiverGrade(const WaterRiverGradeComponent& g){
         fxAbs(g.risePerMetre.x)<=1_fx && fxAbs(g.risePerMetre.y)<=1_fx &&
         g.responseSeconds>0_fx && g.responseSeconds<=60_fx && g.maxSpeed>0_fx && g.maxSpeed<=100_fx;
 }
-inline Fixed waterGradeOffset(const WaterRiverGradeComponent& g,Vec3 position){
+inline Real waterGradeOffset(const WaterRiverGradeComponent& g,Vec3 position){
     return (position.x-g.origin.x)*g.risePerMetre.x+(position.z-g.origin.y)*g.risePerMetre.y;
 }
 inline WaterBodyComponent gradedWaterBody(const WaterBodyComponent& body,
@@ -25,10 +25,10 @@ inline WaterBodyComponent gradedWaterBody(const WaterBodyComponent& body,
     auto result=body;const auto offset=waterGradeOffset(*grade,position);
     result.surfaceY+=offset;result.bottomY+=offset;
     if(grade->automaticCurrent){
-        Vec2 velocity=grade->risePerMetre*(-Fixed::fromRatio(981,100)*grade->responseSeconds);
+        Vec2 velocity=grade->risePerMetre*(-Real::fromRatio(981,100)*grade->responseSeconds);
         if(geometry&&geometry->kind==WaterGeometryKind::RiverSpline&&validWaterGeometry(*geometry)){
-            Fixed best=Fixed::fromInt(1000000000);Vec2 tangent{};
-            for(size_t i=1;i<geometry->points.size();++i){const auto& a=geometry->points[i-1];const auto& b=geometry->points[i];const Vec2 delta{b.x-a.x,b.z-a.z},from{position.x-a.x,position.z-a.z};const auto length=delta.lengthSq();if(length<=Fixed{})continue;const auto t=fxClamp(from.dot(delta)/length,0_fx,1_fx);const auto distance=(from-delta*t).lengthSq();if(distance<best){best=distance;tangent=delta/delta.length();}}
+            Real best=Real::fromInt(1000000000);Vec2 tangent{};
+            for(size_t i=1;i<geometry->points.size();++i){const auto& a=geometry->points[i-1];const auto& b=geometry->points[i];const Vec2 delta{b.x-a.x,b.z-a.z},from{position.x-a.x,position.z-a.z};const auto length=delta.lengthSq();if(length<=Real{})continue;const auto t=fxClamp(from.dot(delta)/length,0_fx,1_fx);const auto distance=(from-delta*t).lengthSq();if(distance<best){best=distance;tangent=delta/delta.length();}}
             velocity=tangent*velocity.dot(tangent);
         }
         const auto speed=velocity.length();

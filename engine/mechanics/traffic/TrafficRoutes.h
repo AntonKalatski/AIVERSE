@@ -16,14 +16,14 @@
 
 namespace aiverse::lib::mechanics {
 
-inline Fixed trafficCarriageway(const TrafficNet& net, const TrafficPiece& p) {
-    return trafficKerbAcross(net, p, 1) - trafficKerbAcross(net, p, -1) - Fixed::fromInt(1);
+inline Real trafficCarriageway(const TrafficNet& net, const TrafficPiece& p) {
+    return trafficKerbAcross(net, p, 1) - trafficKerbAcross(net, p, -1) - Real::fromInt(1);
 }
 
 // junction: where the vehicle is; incoming: the side it entered by (never chosen); from / destination: piece
 // indices; fallback: the side the ordinary router chose. Returns a side (kTrafficWest..kTrafficSouth).
 inline int trafficWideExit(const TrafficNet& net, int junction, int incoming, int from, int destination, int fallback,
-                           Fixed minWidth = Fixed::fromInt(4)) {
+                           Real minWidth = Real::fromInt(4)) {
     if (from == destination || junction < 0 || junction >= int(net.junctions.size())) return fallback;
     const std::size_t sink = net.junctions.size();
     Graph graph(sink + 1);
@@ -59,9 +59,9 @@ inline int trafficWideExit(const TrafficNet& net, int junction, int incoming, in
 
 struct TrafficDetourConfig {
     int radius = 24;                              // lattice half size in steps
-    Fixed step = Fixed::fromRatio(1, 4);          // lattice step, cells
-    Fixed goalTolerance = Fixed::fromRatio(3, 2); // the nearest reachable point must be this close to the goal
-    Fixed maxLeg = Fixed::fromInt(2);             // longest straight leg after simplification
+    Real step = Real::fromRatio(1, 4);          // lattice step, cells
+    Real goalTolerance = Real::fromRatio(3, 2); // the nearest reachable point must be this close to the goal
+    Real maxLeg = Real::fromInt(2);             // longest straight leg after simplification
     int samplesPerCell = 8;                       // line-of-sight samples
 };
 
@@ -91,10 +91,10 @@ std::vector<Vec2> trafficLocalDetour(Vec2 start, Vec2 goal, Clear clear, const T
     auto paths = bfs(graph, std::size_t(origin));
     if (!paths) return {};
     int target = -1;
-    Fixed best = Fixed::fromInt(100000);
+    Real best = Real::fromInt(100000);
     for (int i = 0; i < count; ++i)
         if (paths->distance[std::size_t(i)] != kUnreachable) {
-            const Fixed d = (point(i) - goal).lengthSq();
+            const Real d = (point(i) - goal).lengthSq();
             if (d < best) { best = d; target = i; }
         }
     if (target < 0 || best > c.goalTolerance * c.goalTolerance) return {};
@@ -105,7 +105,7 @@ std::vector<Vec2> trafficLocalDetour(Vec2 start, Vec2 goal, Clear clear, const T
     auto visible = [&](Vec2 a, Vec2 b) {
         const auto delta = b - a;
         const int samples = std::max(1, int((delta.length() * c.samplesPerCell).floorInt() + 1));
-        for (int i = 1; i <= samples; ++i) if (!clear(a + delta * Fixed::fromRatio(i, samples))) return false;
+        for (int i = 1; i <= samples; ++i) if (!clear(a + delta * Real::fromRatio(i, samples))) return false;
         return true;
     };
     std::vector<Vec2> simple{start};

@@ -64,17 +64,17 @@ inline bool cavePlanetDispatchPositionMatches(const CaveSimulationPosition& read
     if(!read)return false;
     const auto actual=read(world,entity);Vec3 native;
     return actual&&physics::physisVec3(state.position,native)&&
-        (*actual-native).length()<=Fixed::fromRatio(1,100);
+        (*actual-native).length()<=Real::fromRatio(1,100);
 }
 inline CavePlanetDispatchResult dispatchCavePlanetMotor(
         CavePlanetRuntimeFrame& runtime,physics::Scene& scene,World& world,Entity entity,
         const std::shared_ptr<const game::Surface>& surface,const physics::CharacterParams& params,
-        physics::CharacterState& state,physics::BodyHandle proxy,uint32_t tick,Fixed dt,
+        physics::CharacterState& state,physics::BodyHandle proxy,uint32_t tick,Real dt,
         const CavePlanetMotorDispatchInput& input){
     using R=CavePlanetDispatchResult;
     if(!surface||!world.alive(entity)||!runtime.ownsPhysicsScene(scene)||runtime.recoveryRequired()||
        !scene.valid(proxy)||scene.motion(proxy)!=physics::Motion::Kinematic||!physics::validParams(params)||
-       !input.publishPosition||!input.position||dt<=Fixed{}||
+       !input.publishPosition||!input.position||dt<=Real{}||
        std::abs(float(dt.toDouble())-scene.dt())>.00002f)return R::Refused;
     bool published=false;
     const auto recover=[&](){runtime.quarantineNativeMotion();return R::Recovery;};
@@ -82,7 +82,7 @@ inline CavePlanetDispatchResult dispatchCavePlanetMotor(
         if(!cavePlanetDispatchPositionMatches(input.position,world,entity,state))return R::Refused;
         Vec3 actualProxy,nativePosition;
         if(!physics::physisVec3(scene.position(proxy),actualProxy)||!physics::physisVec3(state.position,nativePosition)||
-           (actualProxy-nativePosition).length()>Fixed::fromRatio(1,100))return R::Refused;
+           (actualProxy-nativePosition).length()>Real::fromRatio(1,100))return R::Refused;
         const auto* travel=world.tryGetConst<CavePlanetTravel>(entity);
         if(!travel||!validCavePlanetTravel(*travel))return R::Refused;
         const auto motor=cavePlanetTravelMotor(world,entity);

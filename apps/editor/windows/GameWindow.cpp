@@ -551,7 +551,7 @@ private:
                         if (std::find(b.begin(), b.end(), uint16_t(place)) != b.end()) { c.units = {e}; break; }
                     }
                 const float sx = ed.snapCoord(x, place), sz = ed.snapCoord(z, place);
-                c.point = {Fixed::fromRatio(int64_t(sx * 256), 256), Fixed{}, Fixed::fromRatio(int64_t(sz * 256), 256)};
+                c.point = {Real::fromRatio(int64_t(sx * 256), 256), Real{}, Real::fromRatio(int64_t(sz * 256), 256)};
                 if (!c.units.empty()) ed.issueCommand(c);
                 if (!io.KeyShift) gameHud_.clearPlace();
             }
@@ -582,7 +582,7 @@ private:
                 Command c;
                 c.type = game::kCmdSmart;
                 c.units = ed.gameSelection;
-                c.point = {Fixed::fromRatio(int64_t(x * 256), 256), Fixed{}, Fixed::fromRatio(int64_t(z * 256), 256)};
+                c.point = {Real::fromRatio(int64_t(x * 256), 256), Real{}, Real::fromRatio(int64_t(z * 256), 256)};
                 c.target = pickSim(io.MousePos.x, io.MousePos.y);
                 if (io.KeyShift) c.flags = aiverse::kCmdQueue;
                 ed.issueCommand(c);
@@ -639,7 +639,7 @@ private:
                 auto p=point();
                 if(targetWorld&&std::hypot(io.MousePos.x-scriptDragStart_.x,io.MousePos.y-scriptDragStart_.y)>=6){
                 Command c;c.type=game::kCmdPlayerAbility;c.param=scriptPointAbility_;
-                c.point={Fixed::fromRatio(int64_t(p.x*256),256),Fixed{},Fixed::fromRatio(int64_t(p.z*256),256)};
+                c.point={Real::fromRatio(int64_t(p.x*256),256),Real{},Real::fromRatio(int64_t(p.z*256),256)};
                 ed.issueCommand(c);}
                 scriptPointAbility_=-1;buttons=true;
             }
@@ -715,7 +715,7 @@ private:
             c.type = game::kCmdScript; c.param = i; c.units = ed.gameSelection;
             for (size_t a = 0; a < d.args.size(); ++a) {
                 const auto& ad = d.args[a];
-                if (ad.kind == game::ScriptArgDef::Point) { if (int(a) == d.pick && !havePt) return; c.args.push_back(pt.x.raw); c.args.push_back(pt.z.raw); }
+                if (ad.kind == game::ScriptArgDef::Point) { if (int(a) == d.pick && !havePt) return; c.args.push_back(q16(pt.x)); c.args.push_back(q16(pt.z)); }
                 else if (ad.kind == game::ScriptArgDef::Unit || ad.kind == game::ScriptArgDef::Entity) { if (int(a) == d.pick && !target.valid()) return; c.args.push_back(int64_t(target.packed())); }
                 else c.args.push_back(ad.def);
             }
@@ -728,7 +728,7 @@ private:
             float x, z;
             Vec3 pt{};
             const bool have = ed.groundAt(vp_, ed.gameCam, io.MousePos.x, io.MousePos.y, x, z);
-            if (have) pt = {Fixed::fromRatio(int64_t(x * 256), 256), Fixed{}, Fixed::fromRatio(int64_t(z * 256), 256)};
+            if (have) pt = {Real::fromRatio(int64_t(x * 256), 256), Real{}, Real::fromRatio(int64_t(z * 256), 256)};
             Entity t;
             float best = 1e9f;
             if (have) w.each<game::Unit, Transform>([&](Entity e, game::Unit& u, Transform& tr) {
@@ -744,8 +744,8 @@ private:
         if (const int tap = game::mapClickCommand(cs); !used && pending_ < 0 && tap >= 0 && vp_.hovered && actionMouseClicked("Select",ImGuiMouseButton_Left)) {
             float x, z;
             if (ed.groundAt(vp_, ed.gameCam, io.MousePos.x, io.MousePos.y, x, z)) {
-                if (se->commandCooldown(*sim, me, tap).raw <= 0)
-                    send(tap, kNullEntity, Vec3{Fixed::fromRatio(int64_t(x * 256), 256), Fixed{}, Fixed::fromRatio(int64_t(z * 256), 256)}, true);
+                if (se->commandCooldown(*sim, me, tap) <= Real{})
+                    send(tap, kNullEntity, Vec3{Real::fromRatio(int64_t(x * 256), 256), Real{}, Real::fromRatio(int64_t(z * 256), 256)}, true);
                 used = true;
             }
         }
@@ -757,20 +757,20 @@ private:
                 if (h.size() != 1 || !std::isalnum(static_cast<unsigned char>(h[0]))) continue;
                 const char c = char(std::toupper(static_cast<unsigned char>(h[0])));
                 const ImGuiKey key = c >= 'A' ? ImGuiKey(ImGuiKey_A + (c - 'A')) : ImGuiKey(ImGuiKey_0 + (c - '0'));
-                if (ImGui::IsKeyPressed(key, false) && se->commandCooldown(*sim, me, i).raw <= 0) start(i);
+                if (ImGui::IsKeyPressed(key, false) && se->commandCooldown(*sim, me, i) <= Real{}) start(i);
             }
         if (shown.empty()) return used;
         const float bw = 170, bh = ImGui::GetFrameHeight();
         float y = bottom - 8 - float(shown.size()) * (bh + 4);
         for (int i : shown) {
             const auto& d = cs[size_t(i)];
-            const Fixed cd = se->commandCooldown(*sim, me, i);
+            const Real cd = se->commandCooldown(*sim, me, i);
             std::string label = d.label + (d.hotkey.empty() ? "" : "  [" + d.hotkey + "]");
-            if (cd.raw > 0) { char b[24]; std::snprintf(b, sizeof b, "  %.0f s", cd.toDouble() + 0.5); label += b; }
+            if (cd > Real{}) { char b[24]; std::snprintf(b, sizeof b, "  %.0f s", cd.toDouble() + 0.5); label += b; }
             if (pending_ == i) label = "> " + label;
             ImGui::SetCursorScreenPos(ImVec2(right - bw - 8, y));
             ImGui::PushID(i);
-            ImGui::BeginDisabled(cd.raw > 0);
+            ImGui::BeginDisabled(cd > Real{});
             if (ImGui::Button(label.c_str(), ImVec2(bw, bh))) { start(i); used = true; }
             ImGui::EndDisabled();
             if (!d.tip.empty()) ImGui::SetItemTooltip("%s", d.tip.c_str());

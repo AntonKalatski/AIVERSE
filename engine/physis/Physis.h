@@ -19,22 +19,22 @@ namespace aiverse::physis {
 struct Cell {
     std::int32_t x = 0;
     std::int32_t z = 0;
-    Fixed elevation{};
+    Real elevation{};
 };
 
 struct Atmosphere {
-    Fixed temperature = Fixed::fromInt(15);  // degrees Celsius
-    Fixed humidity = Fixed::fromRatio(1, 2); // relative 0..1
-    Fixed pressure = Fixed::fromInt(1013);   // hPa (reserved for later simulation)
+    Real temperature = Real::fromInt(15);  // degrees Celsius
+    Real humidity = Real::fromRatio(1, 2); // relative 0..1
+    Real pressure = Real::fromInt(1013);   // hPa (reserved for later simulation)
     Vec2 wind{};                            // x/z metres per second
-    Fixed rain{};                          // rate normalized 0..1
-    Fixed snow{};                          // rate normalized 0..1
+    Real rain{};                          // rate normalized 0..1
+    Real snow{};                          // rate normalized 0..1
 };
 
 struct Surface {
-    Fixed wetness{};   // normalized 0..1, authoritative; renderers consume it
-    Fixed snowpack{};  // metres of snow water-equivalent (simplified accumulation)
-    Fixed ice{};       // normalized 0..1; freezing surface coverage
+    Real wetness{};   // normalized 0..1, authoritative; renderers consume it
+    Real snowpack{};  // metres of snow water-equivalent (simplified accumulation)
+    Real ice{};       // normalized 0..1; freezing surface coverage
 };
 
 struct Settings {
@@ -44,8 +44,8 @@ struct Settings {
     std::int32_t height = 16;
     std::int32_t cellSizeMeters = 128;
     std::uint64_t seed = 1;
-    Fixed baseTemperature = Fixed::fromInt(15);
-    Fixed baseHumidity = Fixed::fromRatio(1, 2);
+    Real baseTemperature = Real::fromInt(15);
+    Real baseHumidity = Real::fromRatio(1, 2);
 };
 
 // Both state and cell components live in aiverse::World and participate in
@@ -86,7 +86,7 @@ inline void initialize(World& world, const Settings& config = {}) {
         config.cellSizeMeters <= 0 ||
         std::int64_t(config.originX) + config.width > std::numeric_limits<std::int32_t>::max() ||
         std::int64_t(config.originZ) + config.height > std::numeric_limits<std::int32_t>::max() ||
-        config.baseHumidity < Fixed{} || config.baseHumidity > Fixed::fromInt(1)) {
+        config.baseHumidity < Real{} || config.baseHumidity > Real::fromInt(1)) {
         throw std::invalid_argument("invalid PHYSIS grid or climate settings");
     }
 
@@ -105,9 +105,9 @@ inline void initialize(World& world, const Settings& config = {}) {
             const auto humidityNoise = std::int64_t((key >> 10) & 1023ull) - 512;
             Atmosphere atmosphere;
             atmosphere.temperature = fxClamp(config.baseTemperature +
-                Fixed::fromRaw(temperatureNoise * 64), Fixed::fromInt(-80), Fixed::fromInt(80));
+                fromQ16(temperatureNoise * 64), Real::fromInt(-80), Real::fromInt(80));
             atmosphere.humidity = fxClamp(config.baseHumidity +
-                Fixed::fromRaw(humidityNoise * 16), Fixed{}, Fixed::fromInt(1));
+                fromQ16(humidityNoise * 16), Real{}, Real::fromInt(1));
             world.add<Atmosphere>(entity, atmosphere);
             world.add<Surface>(entity, Surface{});
             state.cells.push_back(entity);
@@ -159,23 +159,23 @@ inline bool sample(const World& world, std::int32_t x, std::int32_t z, Sample& o
 // NOT a physical weather-front solver, regional climate or fluid simulation.
 // Optional deterministic forcing from independent climate / environmental modules.
 struct Forcing {
-    Fixed temperatureOffset{};
-    Fixed humidityOffset{};
-    Fixed pressureOffset{};
+    Real temperatureOffset{};
+    Real humidityOffset{};
+    Real pressureOffset{};
     Vec2 wind{};
-    Fixed precipitationBoost{};
+    Real precipitationBoost{};
 };
 
 // Opt-in material response coefficients. Default values preserve the Stage-1
 // rain/snow accumulation rates. All coefficients are per fixed simulation tick.
 struct SurfaceParameters {
-    Fixed wettingRate = Fixed::fromRatio(1, 16);
-    Fixed dryingRate = Fixed::fromRatio(1, 256);
-    Fixed snowAccumulationRate = Fixed::fromRatio(1, 128);
-    Fixed meltRate = Fixed::fromRatio(1, 128);
-    Fixed freezingRate = Fixed::fromRatio(1, 32);
-    Fixed thawingRate = Fixed::fromRatio(1, 32);
-    Fixed freezingPoint{};
+    Real wettingRate = Real::fromRatio(1, 16);
+    Real dryingRate = Real::fromRatio(1, 256);
+    Real snowAccumulationRate = Real::fromRatio(1, 128);
+    Real meltRate = Real::fromRatio(1, 128);
+    Real freezingRate = Real::fromRatio(1, 32);
+    Real thawingRate = Real::fromRatio(1, 32);
+    Real freezingPoint{};
 };
 
 // Opt in before simulation starts. Existing Surface.snowpack remains the
@@ -189,7 +189,7 @@ inline void initializeSnowpack(World& world,const SnowpackConfig& config={}) {
     const World& read=world;
     for(const Entity e:state->cells){
         const auto* surface=read.tryGetConst<Surface>(e);
-        if(!surface||surface->snowpack<Fixed{}||surface->snowpack>snowpackMaxSWE||
+        if(!surface||surface->snowpack<Real{}||surface->snowpack>snowpackMaxSWE||
            read.tryGetConst<SnowpackLayer>(e))
             throw std::logic_error("PHYSIS invalid initial snowpack cell");
     }
@@ -205,7 +205,7 @@ inline void initializeSnowpack(World& world,const SnowpackConfig& config={}) {
 // last snow geometry; the melt amount is zero if not produced this tick.
 // No implicit fallback from snowpack SWE to physical snow thickness.
 struct SnowSurfaceSample {
-    Fixed waterEquivalent{},depth{},density{},meltedSWE{};
+    Real waterEquivalent{},depth{},density{},meltedSWE{};
     uint64_t climateTick=0,layerTick=0;
 };
 inline bool snowSurfaceAt(const World& world,Entity e,SnowSurfaceSample& output) {
@@ -218,7 +218,7 @@ inline bool snowSurfaceAt(const World& world,Entity e,SnowSurfaceSample& output)
        layer->lastTick>climate->tick||snow->lastTick!=climate->tick)
         return false;
     output={surface->snowpack,layer->depth,snowDensity({surface->snowpack,layer->depth}),
-        layer->lastTick==climate->tick?layer->meltedSWE:Fixed{},climate->tick,layer->lastTick};
+        layer->lastTick==climate->tick?layer->meltedSWE:Real{},climate->tick,layer->lastTick};
     return true;
 }
 inline bool snowSurfaceAt(const World& world,Vec3 position,SnowSurfaceSample& output) {
@@ -234,7 +234,7 @@ namespace detail_snowpack {
 struct Work {
     SnowColumn original{},next{};
     SnowpackLayer layer{};
-    Fixed request{};
+    Real request{};
     std::size_t target=0;
     bool active=false;
 };
@@ -269,7 +269,7 @@ inline void advanceSnowpack(World& world,SurfaceProvider&& getParameters) {
     const auto* mask=read.resourceConst<ActiveChunks>();
     const auto& cells=climate->cells;
     std::vector<detail_snowpack::Work> work(cells.size());
-    const auto maxTemp=Fixed::fromInt(80),maxWind=Fixed::fromInt(100);
+    const auto maxTemp=Real::fromInt(80),maxWind=Real::fromInt(100);
     for(std::size_t i=0;i<cells.size();++i){
         auto& w=work[i];w.target=i;
         if(!cellSimulated(mask,climate->settings.width,i)||!read.alive(cells[i]))continue;
@@ -287,16 +287,16 @@ inline void advanceSnowpack(World& world,SurfaceProvider&& getParameters) {
         const auto wx=fxClamp(air->wind.x,-maxWind,maxWind);
         const auto wz=fxClamp(air->wind.y,-maxWind,maxWind);
         const bool alongX=fxAbs(wx)>=fxAbs(wz); // deterministic tie policy
-        const Fixed speed=alongX?wx:wz;
-        const Fixed warm=fxClamp(air->temperature,-maxTemp,maxTemp)-
+        const Real speed=alongX?wx:wz;
+        const Real warm=fxClamp(air->temperature,-maxTemp,maxTemp)-
                          fxClamp(params.freezingPoint,-maxTemp,maxTemp);
         w.request=advanceSnowColumn(w.original,w.layer,{air->snow,warm,fxAbs(speed)},config);
         w.next=w.original;w.layer.lastTick=nextTick;
-        if(w.request>Fixed{}){
-            if(alongX&&speed>Fixed{}&&i%width+1<width)w.target=i+1;
-            else if(alongX&&speed<Fixed{}&&i%width>0)w.target=i-1;
-            else if(!alongX&&speed>Fixed{}&&i/width+1<height)w.target=i+width;
-            else if(!alongX&&speed<Fixed{}&&i/width>0)w.target=i-width;
+        if(w.request>Real{}){
+            if(alongX&&speed>Real{}&&i%width+1<width)w.target=i+1;
+            else if(alongX&&speed<Real{}&&i%width>0)w.target=i-1;
+            else if(!alongX&&speed>Real{}&&i/width+1<height)w.target=i+width;
+            else if(!alongX&&speed<Real{}&&i/width>0)w.target=i-width;
         }
     }
     for(std::size_t i=0;i<work.size();++i){
@@ -346,16 +346,16 @@ inline void advanceSurface(World& world, SurfaceProvider&& getParameters) {
         const SurfaceParameters parameters = getParameters(*coord);
         surface->wetness = fxClamp(
             surface->wetness + atmosphere->rain * parameters.wettingRate -
-            parameters.dryingRate, Fixed{}, Fixed::fromInt(1));
+            parameters.dryingRate, Real{}, Real::fromInt(1));
         const bool frozen = atmosphere->temperature <= parameters.freezingPoint;
         if(!advancedSnow)surface->snowpack = fxClamp(
             surface->snowpack + atmosphere->snow * parameters.snowAccumulationRate -
-            (frozen ? Fixed{} : parameters.meltRate),
-            Fixed{}, Fixed::fromInt(10));
+            (frozen ? Real{} : parameters.meltRate),
+            Real{}, Real::fromInt(10));
         surface->ice = fxClamp(
             surface->ice + (frozen ? surface->wetness * parameters.freezingRate :
                             -parameters.thawingRate),
-            Fixed{}, Fixed::fromInt(1));
+            Real{}, Real::fromInt(1));
     }
     });
 }
@@ -397,28 +397,28 @@ inline void advanceWith(World& world, ForcingProvider&& getForcing,
         atmosphere->temperature = fxClamp(
             atmosphere->temperature + (baselineTemperature + forcing.temperatureOffset -
                  atmosphere->temperature) / 64 +
-                Fixed::fromRaw(a * 8), Fixed::fromInt(-80), Fixed::fromInt(80));
+                fromQ16(a * 8), Real::fromInt(-80), Real::fromInt(80));
         atmosphere->humidity = fxClamp(
             atmosphere->humidity + (fxClamp(baselineHumidity + forcing.humidityOffset,
-                 Fixed{}, Fixed::fromInt(1)) - atmosphere->humidity) / 32 +
-                Fixed::fromRaw(b * 4), Fixed{}, Fixed::fromInt(1));
+                 Real{}, Real::fromInt(1)) - atmosphere->humidity) / 32 +
+                fromQ16(b * 4), Real{}, Real::fromInt(1));
         atmosphere->wind.x = fxClamp(
             atmosphere->wind.x + (forcing.wind.x - atmosphere->wind.x) / 32 +
-                Fixed::fromRaw(b * 32),
-            Fixed::fromInt(-30), Fixed::fromInt(30));
+                fromQ16(b * 32),
+            Real::fromInt(-30), Real::fromInt(30));
         atmosphere->wind.y = fxClamp(
             atmosphere->wind.y + (forcing.wind.y - atmosphere->wind.y) / 32 +
-                Fixed::fromRaw(c * 32),
-            Fixed::fromInt(-30), Fixed::fromInt(30));
+                fromQ16(c * 32),
+            Real::fromInt(-30), Real::fromInt(30));
         atmosphere->pressure = fxClamp(
-            atmosphere->pressure + (Fixed::fromInt(1013) + forcing.pressureOffset -
+            atmosphere->pressure + (Real::fromInt(1013) + forcing.pressureOffset -
                 atmosphere->pressure) / 64,
-            Fixed::fromInt(800), Fixed::fromInt(1200));
+            Real::fromInt(800), Real::fromInt(1200));
         const auto precipitation = fxClamp(
-            (atmosphere->humidity - Fixed::fromRatio(3, 4)) * 4 + forcing.precipitationBoost,
-            Fixed{}, Fixed::fromInt(1));
-        atmosphere->rain = atmosphere->temperature > Fixed{} ? precipitation : Fixed{};
-        atmosphere->snow = atmosphere->temperature <= Fixed{} ? precipitation : Fixed{};
+            (atmosphere->humidity - Real::fromRatio(3, 4)) * 4 + forcing.precipitationBoost,
+            Real{}, Real::fromInt(1));
+        atmosphere->rain = atmosphere->temperature > Real{} ? precipitation : Real{};
+        atmosphere->snow = atmosphere->temperature <= Real{} ? precipitation : Real{};
     }
     });
     advanceSurface(world, getSurfaceParameters);

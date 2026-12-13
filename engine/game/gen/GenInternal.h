@@ -56,7 +56,7 @@ struct Ctx {
     Ctx(const game::Rules& r, const Json& rj) : R(r), rulesJson(rj) {}
     int ci(int x, int y) const { return y * w + x; }
     bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
-    int32_t pq(const char* k, int32_t def) const { const Json& v = P[k]; return v.isNumber() ? int32_t(v.fx().raw) : def; }
+    int32_t pq(const char* k, int32_t def) const { const Json& v = P[k]; return v.isNumber() ? int32_t(q16(v.fx())) : def; }
     int pint(const char* k, int def) const { const Json& v = P[k]; return v.isNumber() ? int(v.integer(def)) : def; }
     bool pbool(const char* k, bool def) const { return P[k].type() == Json::Type::Bool ? P[k].boolean(def) : def; }
     std::string pstr(const char* k, const std::string& def) const { return P[k].isString() ? P[k].str() : def; }

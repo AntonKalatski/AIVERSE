@@ -10,7 +10,7 @@
 using namespace aiverse;
 namespace g=aiverse::game;
 namespace fixture {
-struct Counter { int32_t ticks=3; Fixed bonus=Fixed::fromRatio(1,2); };
+struct Counter { int32_t ticks=3; Real bonus=Real::fromRatio(1,2); };
 struct Ledger { int64_t processed=11; };
 struct Rogue { int value=7; };
 void io(Archive& a,Counter& v){a(v.ticks,v.bonus);}
@@ -31,7 +31,7 @@ public:
         auto* resource=s.world().resource<Ledger>();
         if(!component || !resource)throw std::logic_error("native ECS state missing");
         ++component->ticks;
-        component->bonus+=Fixed::fromRatio(1,4);
+        component->bonus+=Real::fromRatio(1,4);
         resource->processed+=component->ticks;
     }
 };
@@ -76,7 +76,7 @@ int main(){
     check(sim->world().get<fixture::Counter>(e).ticks==11,"native tick missed");
     const uint64_t expected=sim->checksum();
     const std::string bytes=sim->serialize();
-    check(bytes.size()>8 && uint8_t(bytes[4])==10,"native unit save not v10");
+    check(bytes.size()>8 && uint8_t(bytes[4])==(aiverse::kDeterministicSimulation?10:15),"native unit save not v10");
     auto loaded=make(true);std::string error;
     check(loaded->deserialize(bytes,&error),"unit/native reload: "+error);
     check(loaded->checksum()==expected,"reloaded checksum mismatch");
@@ -98,7 +98,7 @@ int main(){
     check(rogue->serialize().empty(),"unregistered native pool was saved");
     auto legacy=make(false);
     const std::string old=legacy->serialize();
-    check(old.size()>8 && uint8_t(old[4])==9,"unit project without native changed v9");
+    check(old.size()>8 && uint8_t(old[4])==(aiverse::kDeterministicSimulation?9:15),"unit project without native changed v9");
     check(!loaded->deserialize(old,&error),"native simulation accepted missing v10 state");
     const std::string before=loaded->serialize();
     const uint64_t hash=loaded->checksum();

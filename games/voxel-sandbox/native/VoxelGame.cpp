@@ -14,13 +14,13 @@
 namespace aiverse::voxelgame {
 using namespace lib::systems;
 namespace {
-Fixed ratio(int64_t a,int64_t b){return Fixed::fromRatio(a,b);}
+Real ratio(int64_t a,int64_t b){return Real::fromRatio(a,b);}
 int64_t dist2(int cx,int cz,const Vec3& p){int64_t px=p.x.floorInt()>>4,pz=p.z.floorInt()>>4;return (cx-px)*(cx-px)+(cz-pz)*(cz-pz);}
 BlockPos cellOf(const Vec3& p){return {int32_t(p.x.floorInt()),int32_t(p.y.floorInt()),int32_t(p.z.floorInt())};}
-bool rayBox(Vec3 o,Vec3 d,const VoxelBox& b,Fixed& t){
-    Fixed lo{},hi=1_fx;
+bool rayBox(Vec3 o,Vec3 d,const VoxelBox& b,Real& t){
+    Real lo{},hi=1_fx;
     for(int a=0;a<3;++a){auto oa=voxelAxis(o,a),da=voxelAxis(d,a),mn=voxelAxis(b.min,a),mx=voxelAxis(b.max,a);
-        if(da.raw==0){if(oa<mn||oa>mx)return false;continue;}
+        if(da == Real{}){if(oa<mn||oa>mx)return false;continue;}
         auto t1=(mn-oa)/da,t2=(mx-oa)/da;if(t1>t2)std::swap(t1,t2);if(t1>lo)lo=t1;if(t2<hi)hi=t2;if(lo>hi)return false;}
     t=lo;return true;
 }
@@ -28,13 +28,13 @@ bool overlaps(const VoxelBox& a,const VoxelBox& b){return a.min.x<b.max.x&&a.max
 }
 Command command(uint8_t player,const Input& in){
     Command c;c.player=player;c.type=kInputCommand;c.seq=in.sequence;
-    c.args={in.forward,in.right,in.yaw.raw,in.pitch.raw,int64_t(in.buttons),int64_t(in.slot),int64_t(in.sequence)};return c;
+    c.args={in.forward,in.right,q16(in.yaw),q16(in.pitch),int64_t(in.buttons),int64_t(in.slot),int64_t(in.sequence)};return c;
 }
 bool decodeInput(const Command& c,Input& out){
     if(c.type!=kInputCommand||c.args.size()!=7)return false;const auto& a=c.args;
     if(a[0]< -1000||a[0]>1000||a[1]< -1000||a[1]>1000||a[4]<0||a[4]>31||a[5]<0||a[5]>kHotbar||a[6]<0||a[6]>INT32_MAX)return false;
     if(a[2]< -(int64_t(1)<<20)||a[2]>(int64_t(1)<<20)||a[3]< -(int64_t(1)<<16)||a[3]>(int64_t(1)<<16))return false;
-    out.forward=int32_t(a[0]);out.right=int32_t(a[1]);out.yaw=Fixed::fromRaw(a[2]);out.pitch=Fixed::fromRaw(a[3]);
+    out.forward=int32_t(a[0]);out.right=int32_t(a[1]);out.yaw=fromQ16(a[2]);out.pitch=fromQ16(a[3]);
     out.buttons=uint32_t(a[4]);out.slot=uint8_t(a[5]);out.sequence=uint32_t(a[6]);return true;
 }
 Content readContent(const Json& rules){
@@ -57,7 +57,7 @@ Content readContent(const Json& rules){
 }
 VoxelBox playerBox(Vec3 p,const MotorConfig& m){return {{p.x-m.radius,p.y,p.z-m.radius},{p.x+m.radius,p.y+m.height,p.z+m.radius}};}
 VoxelBox mobBox(Vec3 p){auto r=ratio(3,10);return {{p.x-r,p.y,p.z-r},{p.x+r,p.y+ratio(19,10),p.z+r}};}
-Vec3 lookDirection(Fixed yaw,Fixed pitch){auto cp=fxCosTurns(pitch);return {fxSinTurns(yaw)*cp,fxSinTurns(pitch),fxCosTurns(yaw)*cp};}
+Vec3 lookDirection(Real yaw,Real pitch){auto cp=fxCosTurns(pitch);return {fxSinTurns(yaw)*cp,fxSinTurns(pitch),fxCosTurns(yaw)*cp};}
 uint8_t skyDarkening(uint64_t time,uint32_t dayTicks){
     // Day: first half (sunrise -> sunset), night: second half; smooth ramps of 1/12 day at dusk and dawn.
     int64_t t=int64_t(time%dayTicks),ramp=std::max<int64_t>(1,dayTicks/12),half=int64_t(dayTicks/2);
@@ -65,40 +65,40 @@ uint8_t skyDarkening(uint64_t time,uint32_t dayTicks){
     if(t<int64_t(dayTicks)-ramp/2)return 11;return uint8_t(11-(t-(int64_t(dayTicks)-ramp/2))*11/ramp);
 }
 float daylight(uint64_t time,uint32_t dayTicks){return 1.0f-0.8f*float(skyDarkening(time,dayTicks))/11.0f;}
-void movePlayer(Player& p,const Input& in,const Config& c,const VoxelWorld& w,const BlockRegistry& r,Fixed dt){
+void movePlayer(Player& p,const Input& in,const Config& c,const VoxelWorld& w,const BlockRegistry& r,Real dt){
     const auto& m=c.motor;
     p.yaw=in.yaw;p.pitch=std::clamp(in.pitch,-ratio(248,1000),ratio(248,1000));
     auto fluidAt=[&](Vec3 at){auto b=w.block(cellOf(at));return b&&r[*b].fluid;};
     p.inFluid=fluidAt(p.pos+Vec3{{},ratio(4,10),{}})||fluidAt(p.pos+Vec3{{},m.eye,{}});
-    Fixed sy=fxSinTurns(p.yaw),cy=fxCosTurns(p.yaw);
-    Vec3 wish{sy*Fixed::fromRatio(in.forward,1000)-cy*Fixed::fromRatio(in.right,1000),{},cy*Fixed::fromRatio(in.forward,1000)+sy*Fixed::fromRatio(in.right,1000)};
+    Real sy=fxSinTurns(p.yaw),cy=fxCosTurns(p.yaw);
+    Vec3 wish{sy*Real::fromRatio(in.forward,1000)-cy*Real::fromRatio(in.right,1000),{},cy*Real::fromRatio(in.forward,1000)+sy*Real::fromRatio(in.right,1000)};
     if(wish.lengthSq()>1_fx)wish=fxNormalize(wish);
-    Fixed speed=(in.buttons&Sprint)?m.sprintSpeed:m.speed;if(in.buttons&Sneak)speed=speed*ratio(3,10);if(p.inFluid)speed=speed*ratio(6,10);
+    Real speed=(in.buttons&Sprint)?m.sprintSpeed:m.speed;if(in.buttons&Sneak)speed=speed*ratio(3,10);if(p.inFluid)speed=speed*ratio(6,10);
     p.vel.x=wish.x*speed;p.vel.z=wish.z*speed;
     if(p.inFluid){p.vel.y-=m.gravity*ratio(1,4)*dt;if(p.vel.y< -2_fx)p.vel.y=-2_fx;if(in.buttons&Jump)p.vel.y=m.swimSpeed;}
     else{p.vel.y-=m.gravity*dt;if(p.vel.y< -50_fx)p.vel.y=-50_fx;if((in.buttons&Jump)&&p.grounded)p.vel.y=m.jumpSpeed;}
-    Vec3 delta=p.vel*dt;bool wasGrounded=p.grounded;Fixed fallSpeed=-p.vel.y;
+    Vec3 delta=p.vel*dt;bool wasGrounded=p.grounded;Real fallSpeed=-p.vel.y;
     auto box=playerBox(p.pos,m);auto res=voxelMoveBox(w,r,box,delta);
     // Step up one block when walking into a ledge (no manual jump needed on stairs and slopes).
     if((res.hit[0]||res.hit[2])&&wasGrounded&&!p.inFluid&&!(in.buttons&Sneak)){
-        auto up=voxelMoveBox(w,r,box,{Fixed{},1_fx,Fixed{}});
-        if(up.delta.y==1_fx){auto raised=playerBox(p.pos+Vec3{{},1_fx,{}},m);auto side=voxelMoveBox(w,r,raised,{delta.x,Fixed{},delta.z});
+        auto up=voxelMoveBox(w,r,box,{Real{},1_fx,Real{}});
+        if(up.delta.y==1_fx){auto raised=playerBox(p.pos+Vec3{{},1_fx,{}},m);auto side=voxelMoveBox(w,r,raised,{delta.x,Real{},delta.z});
             auto gain=fxAbs(side.delta.x)+fxAbs(side.delta.z),before=fxAbs(res.delta.x)+fxAbs(res.delta.z);
-            if(gain>before+ratio(1,100)){auto moved=p.pos+Vec3{side.delta.x,1_fx,side.delta.z};auto down=voxelMoveBox(w,r,playerBox(moved,m),{Fixed{},-1_fx,Fixed{}});
+            if(gain>before+ratio(1,100)){auto moved=p.pos+Vec3{side.delta.x,1_fx,side.delta.z};auto down=voxelMoveBox(w,r,playerBox(moved,m),{Real{},-1_fx,Real{}});
                 res.delta={side.delta.x,1_fx+down.delta.y,side.delta.z};res.hit[1]=true;res.grounded=true;}}}
     // Sneaking does not walk off edges.
-    if((in.buttons&Sneak)&&wasGrounded&&!p.inFluid){auto moved=playerBox(p.pos+Vec3{res.delta.x,Fixed{},res.delta.z},m);if(!voxelGrounded(w,r,moved,ratio(6,10))){res.delta.x={};res.delta.z={};}}
+    if((in.buttons&Sneak)&&wasGrounded&&!p.inFluid){auto moved=playerBox(p.pos+Vec3{res.delta.x,Real{},res.delta.z},m);if(!voxelGrounded(w,r,moved,ratio(6,10))){res.delta.x={};res.delta.z={};}}
     p.pos+=res.delta;
     if(res.hit[1])p.vel.y={};
-    p.grounded=res.grounded||(p.vel.y<=Fixed{}&&voxelGrounded(w,r,playerBox(p.pos,m)));
-    p.fallFrom=(!wasGrounded&&p.grounded&&!p.inFluid)?fallSpeed:Fixed{}; // landing speed (fall damage)
+    p.grounded=res.grounded||(p.vel.y<=Real{}&&voxelGrounded(w,r,playerBox(p.pos,m)));
+    p.fallFrom=(!wasGrounded&&p.grounded&&!p.inFluid)?fallSpeed:Real{}; // landing speed (fall damage)
 }
 Target target(const Player& p,const State& s,const Config& c,const BlockRegistry& r){
     Target out;auto eye=p.pos+Vec3{{},c.motor.eye,{}};auto ray=lookDirection(p.yaw,p.pitch)*c.reach;
     auto hit=voxelRaycast(s.world,r,eye,ray,[](BlockId id,const BlockDef& d){return id!=kAir&&!d.fluid;});
-    Fixed best=2_fx;
+    Real best=2_fx;
     if(hit.hit){out.block=true;out.pos=hit.block;out.before=hit.before;out.face=hit.face;best=hit.t;}
-    for(const auto& m:s.mobs){Fixed t;if(rayBox(eye,ray,mobBox(m.pos),t)&&t<best){best=t;out.mob=m.id;out.block=false;}}
+    for(const auto& m:s.mobs){Real t;if(rayBox(eye,ray,mobBox(m.pos),t)&&t<best){best=t;out.mob=m.id;out.block=false;}}
     out.distance=best*c.reach;return out;
 }
 void VoxelHost::setup(Simulation& sim,const Json& rules,const Json& map){
@@ -111,7 +111,7 @@ void VoxelHost::setup(Simulation& sim,const Json& rules,const Json& map){
         if(dx*dx+dz*dz<=content_.config.simRadius*content_.config.simRadius)ensureColumn(s,(sx>>4)+dx,(sz>>4)+dz);
     int32_t top=content_.bounds.maxChunkY*16+15,y=top;
     while(y>content_.bounds.minChunkY*16&&!content_.blocks[s.world.blockOr({sx,y,sz},kAir)].solid)--y;
-    s.spawn={Fixed::fromInt(sx)+ratio(1,2),Fixed::fromInt(y+1),Fixed::fromInt(sz)+ratio(1,2)};
+    s.spawn={Real::fromInt(sx)+ratio(1,2),Real::fromInt(y+1),Real::fromInt(sz)+ratio(1,2)};
     for(size_t i=0;i<n;++i){Player p;p.slot=uint8_t(i+1);p.pos=s.spawn;p.health=int32_t(content_.config.playerHealth);
         for(size_t k=0;k<content_.config.startItems.size();++k)p.hotbar[k]=content_.config.startItems[k];s.players.push_back(p);}
     sim.world().setResource<State>(std::move(s));
@@ -161,13 +161,13 @@ void VoxelHost::tickPlayer(Simulation& sim,State& s,Player& p){
     if(p.health<=0){if(s.time>=p.respawnAt){p.health=int32_t(cfg.playerHealth);p.pos=s.spawn;p.vel={};p.hasBreaking=false;}return;}
     auto& in=p.input;if(in.slot>=1&&in.slot<=kHotbar)p.selected=uint8_t(in.slot-1);
     if(!s.world.loaded(chunkOf(cellOf(p.pos))))return; // wait for the column under the player
-    movePlayer(p,in,cfg,s.world,r,Fixed::fromRatio(1,cfg.tickRate));
+    movePlayer(p,in,cfg,s.world,r,Real::fromRatio(1,cfg.tickRate));
     if(p.fallFrom>cfg.motor.fallSafe&&!cfg.creative){p.health-=int32_t(((p.fallFrom-cfg.motor.fallSafe)/ratio(3,1)).floorInt()+1);p.hurtAt=uint32_t(s.time);}
     uint32_t pressed=in.buttons&~p.lastButtons;p.lastButtons=in.buttons;
     auto t=target(p,s,cfg,r);
     if((in.buttons&Break)&&t.mob){
         if(s.time>=p.attackReadyAt){p.attackReadyAt=uint32_t(s.time)+10;p.hasBreaking=false;
-            for(auto& m:s.mobs)if(m.id==t.mob){m.health-=5;m.hurtAt=uint32_t(s.time);auto push=lookDirection(p.yaw,Fixed{})*6_fx;m.vel={push.x,4_fx,push.z};}}
+            for(auto& m:s.mobs)if(m.id==t.mob){m.health-=5;m.hurtAt=uint32_t(s.time);auto push=lookDirection(p.yaw,Real{})*6_fx;m.vel={push.x,4_fx,push.z};}}
     } else if((in.buttons&Break)&&t.block){
         auto id=s.world.blockOr(t.pos,kAir);const auto& d=r[id];
         if(!d.unbreakable){
@@ -183,7 +183,7 @@ void VoxelHost::tickPlayer(Simulation& sim,State& s,Player& p){
         auto& st=p.hotbar[p.selected];
         if(st.count&&st.block){
             const auto& d=r[st.block];auto there=s.world.block(t.before);
-            VoxelBox cell{{Fixed::fromInt(t.before.x),Fixed::fromInt(t.before.y),Fixed::fromInt(t.before.z)},{Fixed::fromInt(t.before.x+1),Fixed::fromInt(t.before.y+1),Fixed::fromInt(t.before.z+1)}};
+            VoxelBox cell{{Real::fromInt(t.before.x),Real::fromInt(t.before.y),Real::fromInt(t.before.z)},{Real::fromInt(t.before.x+1),Real::fromInt(t.before.y+1),Real::fromInt(t.before.z+1)}};
             bool blocked=false;if(d.solid){for(const auto& o:s.players)if(o.health>0&&overlaps(cell,playerBox(o.pos,cfg.motor)))blocked=true;for(const auto& m:s.mobs)if(overlaps(cell,mobBox(m.pos)))blocked=true;}
             if(there&&r[*there].replaceable&&!blocked){
                 auto old=s.world.set(t.before,st.block,0,r);
@@ -200,14 +200,14 @@ void VoxelHost::tickMobs(Simulation& sim,State& s){
         const auto& who=*alive[sim.rng().below(uint32_t(alive.size()))];
         lib::bots::VoxelSpawnRule rule;rule.maxLight=7;rule.skyDarkening=dark;rule.radius=24;rule.minDistance=12;rule.verticalRange=12;rule.attempts=24;
         auto spots=lib::bots::voxelSpawnSpots(s.world,r,agent,rule,cellOf(who.pos),1,sim.rng());
-        for(auto sp:spots){Mob m;m.id=s.nextMob++;m.pos=Vec3{Fixed::fromInt(sp.x)+ratio(1,2),Fixed::fromInt(sp.y),Fixed::fromInt(sp.z)+ratio(1,2)};m.health=int32_t(cfg.mobHealth);m.repathAt=uint32_t(s.time)+m.id%20;s.mobs.push_back(m);}
+        for(auto sp:spots){Mob m;m.id=s.nextMob++;m.pos=Vec3{Real::fromInt(sp.x)+ratio(1,2),Real::fromInt(sp.y),Real::fromInt(sp.z)+ratio(1,2)};m.health=int32_t(cfg.mobHealth);m.repathAt=uint32_t(s.time)+m.id%20;s.mobs.push_back(m);}
     }
     Config mobCfg=cfg;mobCfg.motor.speed=cfg.mobSpeed;mobCfg.motor.height=ratio(19,10);
     for(auto& m:s.mobs){
         // Daylight burns mobs standing under open sky.
         auto head=cellOf(m.pos+Vec3{{},ratio(17,10),{}});
         if(dark<4&&skyLight(s.world.light(head))>=12&&s.time%10==0)m.health-=1;
-        const Player* tgt=nullptr;Fixed best=40_fx*40_fx;
+        const Player* tgt=nullptr;Real best=40_fx*40_fx;
         for(auto* p:alive){auto d=(p->pos-m.pos).lengthSq();if(d<best){best=d;tgt=p;}}
         Input in;
         if(tgt){
@@ -215,7 +215,7 @@ void VoxelHost::tickMobs(Simulation& sim,State& s){
             if(s.time>=m.repathAt){m.repathAt=uint32_t(s.time)+40;auto res=lib::bots::voxelPath(s.world,r,agent,cellOf(m.pos),cellOf(tgt->pos),1);
                 m.path=res?res->path:std::vector<BlockPos>{};m.pathIndex=m.path.size()>1?1:0;}
             Vec3 goal=tgt->pos;
-            if(m.pathIndex<m.path.size()){auto wp=m.path[m.pathIndex];goal={Fixed::fromInt(wp.x)+ratio(1,2),Fixed::fromInt(wp.y),Fixed::fromInt(wp.z)+ratio(1,2)};
+            if(m.pathIndex<m.path.size()){auto wp=m.path[m.pathIndex];goal={Real::fromInt(wp.x)+ratio(1,2),Real::fromInt(wp.y),Real::fromInt(wp.z)+ratio(1,2)};
                 auto dxz=Vec3{goal.x-m.pos.x,{},goal.z-m.pos.z};if(dxz.lengthSq()<ratio(9,100))++m.pathIndex;}
             auto dir=Vec3{goal.x-m.pos.x,{},goal.z-m.pos.z};
             if(dir.lengthSq()>ratio(1,100)){in.yaw=fxAtan2Turns(dir.x,dir.z);in.forward=1000;m.yaw=in.yaw;}
@@ -229,8 +229,8 @@ void VoxelHost::tickMobs(Simulation& sim,State& s){
         // Knockback decays; otherwise the motor drives the mob like a player.
         bool knocked=m.hurtAt+6>s.time;
         if(!s.world.loaded(chunkOf(cellOf(m.pos))))continue;
-        movePlayer(body,in,mobCfg,s.world,r,Fixed::fromRatio(1,cfg.tickRate));
-        if(knocked){auto kb=voxelMoveBox(s.world,r,mobBox(body.pos),Vec3{m.vel.x,Fixed{},m.vel.z}*Fixed::fromRatio(1,cfg.tickRate));body.pos+=kb.delta;m.vel=m.vel*ratio(8,10);}else m.vel={};
+        movePlayer(body,in,mobCfg,s.world,r,Real::fromRatio(1,cfg.tickRate));
+        if(knocked){auto kb=voxelMoveBox(s.world,r,mobBox(body.pos),Vec3{m.vel.x,Real{},m.vel.z}*Real::fromRatio(1,cfg.tickRate));body.pos+=kb.delta;m.vel=m.vel*ratio(8,10);}else m.vel={};
         m.pos=body.pos;m.grounded=body.grounded;if(!knocked)m.vel.y=body.vel.y;
     }
     s.mobs.erase(std::remove_if(s.mobs.begin(),s.mobs.end(),[&](const Mob& m){

@@ -90,7 +90,7 @@ struct Args {
     uint32_t restoreAt = 0, restoreTicks = 100; // bounded forward interval, then both restoration paths
     int benchPaths = 0;   // >0: time that many path queries (HPA* vs plain A*) and exit
     int benchClear = 0;   // --bench-nav: clearance (cells) of the queries
-    Fixed benchRatio;     // --bench-ratio: hybrid maze ratio for --bench-nav (default: rules)
+    Real benchRatio;     // --bench-ratio: hybrid maze ratio for --bench-nav (default: rules)
     int benchNav = 0;     // >0: compare path modes (grid / navmesh / hybrid) on that many queries + per-tile solver report
     int benchBody = -1;
     std::string checksumLog; // --checksum-log FILE: "tick checksum" every checksum interval (tools/determinism/diff.py)
@@ -228,7 +228,7 @@ static int benchNav(Simulation& sim, const Args& a) {
     if (g.surf) { std::printf("--bench-nav: flat maps only (planets keep the grid / HPA*)\n"); return 2; }
     const uint8_t layer = game::kLayerGround;
     const uint8_t keep = g.pathMode;
-    if (a.benchRatio.raw > 0) g.hybridMazeRatio = a.benchRatio;
+    if (a.benchRatio > Real{}) g.hybridMazeRatio = a.benchRatio;
     Random rng(a.seed);
     std::vector<std::pair<Vec3, Vec3>> q;
     for (int tries = 0; int(q.size()) < a.benchNav && tries < a.benchNav * 1000; ++tries) {
@@ -284,7 +284,7 @@ static int benchNav(Simulation& sim, const Args& a) {
     const double edges[] = {0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 1.01};
     Bucket buckets[9];
     std::vector<Vec3> path;
-    nav::Query nq; nq.margin = Fixed::fromRatio(1, 2); nq.yTolerance = Fixed::fromInt(1 << 20); nq.maxVisits = 4 * 16 * 16;
+    nav::Query nq; nq.margin = Real::fromRatio(1, 2); nq.yTolerance = Real::fromInt(1 << 20); nq.maxVisits = 4 * 16 * 16;
     const size_t stride = std::max<size_t>(1, tiles.tileCount() / 512);   // big maps: a sample of the tiles
     for (size_t i = 0; i < tiles.tileCount(); i += stride) {
         const auto ti = tiles.tileInfo(i);
@@ -348,7 +348,7 @@ static int benchGroup(Simulation& sim, const Args& a) {
     int type = -1;
     for (size_t t = 0; t < m->rules().types.size() && type < 0; ++t) {
         const auto& ut = m->rules().types[t];
-        if (!ut.structure && ut.speed.raw > 0 && !(ut.layer & game::kLayerAir) && !ut.weapons.empty() && ut.radius <= Fixed::fromRatio(1, 2) && !ut.worker) type = int(t);
+        if (!ut.structure && ut.speed > Real{} && !(ut.layer & game::kLayerAir) && !ut.weapons.empty() && ut.radius <= Real::fromRatio(1, 2) && !ut.worker) type = int(t);
     }
     if (type < 0) { std::printf("no unit type\n"); return 1; }
     const uint8_t layer = m->rules().types[size_t(type)].pathLayer;
@@ -380,7 +380,7 @@ static int benchGroup(Simulation& sim, const Args& a) {
     c.point = g.centerOf(goal);
     const Vec3 goalPos = c.point;
     // arrived = inside the area a crowd of this size occupies (~0.8 x 0.8 units per body) plus a margin
-    const Fixed arriveR = Fixed::fromRatio(int64_t(std::sqrt(double(a.benchGroup)) * 60) + 600, 100);
+    const Real arriveR = Real::fromRatio(int64_t(std::sqrt(double(a.benchGroup)) * 60) + 600, 100);
     sim.submit(c);
     auto clock = [] { return int64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()); };
     g.clockNs = clock;
@@ -396,7 +396,7 @@ static int benchGroup(Simulation& sim, const Args& a) {
         peakPathNs = std::max(peakPathNs, g.pathNs - before);
         peakFields = std::max(peakFields, g.flowCount()); peakBytes = std::max(peakBytes, g.flowBytes());
         if (t % 20 == 0 && a.quiet == false && t % 400 == 0) {
-            Fixed sum{};
+            Real sum{};
             int alive = 0;
             for (Entity e : c.units) if (sim.world().alive(e)) { sum += (sim.world().get<Transform>(e).pos - goalPos).length(); ++alive; }
             std::printf("  t=%3us mean distance to goal %.1f\n", t / sim.tickRate(), alive ? (sum / alive).toDouble() : 0.0);
@@ -882,7 +882,7 @@ int main(int argc, char** argv) {
         else if (k == "--bench-paths") a.benchPaths = std::stoi(next());
         else if (k == "--bench-nav") a.benchNav = std::stoi(next());
         else if (k == "--bench-clear") a.benchClear = std::stoi(next());
-        else if (k == "--bench-ratio") a.benchRatio = Fixed::parse(next());
+        else if (k == "--bench-ratio") a.benchRatio = Real::parse(next());
         else if (k == "--bench-body") a.benchBody = std::stoi(next());
         else if (k == "--bench-group") a.benchGroup = std::stoi(next());
         else if (k == "--bench-flow") a.benchFlow = next() == "on" ? 1 : 0;

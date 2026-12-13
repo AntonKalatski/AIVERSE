@@ -18,10 +18,10 @@ namespace aiverse::lib::mechanics {
 namespace detail_ecology_data {
 using namespace detail_settlement_json;
 inline constexpr std::array<std::pair<std::string_view,Awareness>,4> kAwareness{{{"unaware",Awareness::Unaware},{"suspicious",Awareness::Suspicious},{"searching",Awareness::Searching},{"alert",Awareness::Alert}}};
-inline Fixed metres(const Json& j,const char* key,const std::string& path,Fixed fallback){return j.has(key)?Fixed::fromRatio(integer(j[key],path+"."+key,0,1000000),1000):fallback;}
+inline Real metres(const Json& j,const char* key,const std::string& path,Real fallback){return j.has(key)?Real::fromRatio(integer(j[key],path+"."+key,0,1000000),1000):fallback;}
 inline Vec2 point(const Json& j,const std::string& path){
     if(!j.isArray()||j.size()!=2)throw JsonError(path+": expected [x, z] in milli-metres");
-    return {Fixed::fromRatio(integer(j[0],path+"[0]",-1000000000,1000000000),1000),Fixed::fromRatio(integer(j[1],path+"[1]",-1000000000,1000000000),1000)};
+    return {Real::fromRatio(integer(j[0],path+"[0]",-1000000000,1000000000),1000),Real::fromRatio(integer(j[1],path+"[1]",-1000000000,1000000000),1000)};
 }
 }
 inline EcologyDefs readEcologyDefinitions(const Json& j){

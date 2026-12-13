@@ -17,64 +17,64 @@ namespace aiverse::lib::mechanics {
 inline constexpr std::size_t kMobMaxCandidates=4096,kMobMaxNeighbours=256;
 enum class MobMode:uint8_t {Idle,Wander,Hunt,Flee,Return};
 struct MobBehaviourConfig {
-    Fixed aggroRange=12_fx,loseRange=16_fx,stopDistance=Fixed::fromRatio(3,2),switchMargin=1_fx;
-    Fixed wanderMin=2_fx,wanderMax=6_fx,arriveRadius=Fixed::fromRatio(1,2),leashRadius{};   // leash 0: off
+    Real aggroRange=12_fx,loseRange=16_fx,stopDistance=Real::fromRatio(3,2),switchMargin=1_fx;
+    Real wanderMin=2_fx,wanderMax=6_fx,arriveRadius=Real::fromRatio(1,2),leashRadius{};   // leash 0: off
     uint32_t wanderDelay=20,wanderLegTicks=100,wanderAttempts=10;
-    int64_t fleeBelowMilli=0,fleeRecoverMilli=0;Fixed fleeRange=8_fx;uint32_t fleeTicks=60;   // fleeBelowMilli 0: never flees
+    int64_t fleeBelowMilli=0,fleeRecoverMilli=0;Real fleeRange=8_fx;uint32_t fleeTicks=60;   // fleeBelowMilli 0: never flees
     bool wander=true;
     // Swarm: spacing = (r1 + r2) * spacingMilli; side-step look-ahead in metres; correction <= desired * correctionMilli.
-    int64_t spacingMilli=1100,correctionMilli=750;Fixed lookAhead=1_fx;uint32_t maxNeighbours=8;
+    int64_t spacingMilli=1100,correctionMilli=750;Real lookAhead=1_fx;uint32_t maxNeighbours=8;
 };
 inline bool valid(const MobBehaviourConfig& c){
-    auto len=[](Fixed v){return v>=Fixed{}&&v<=kCombatCoordLimit;};
+    auto len=[](Real v){return v>=Real{}&&v<=kCombatCoordLimit;};
     return len(c.aggroRange)&&len(c.loseRange)&&c.loseRange>=c.aggroRange&&len(c.stopDistance)&&len(c.switchMargin)&&len(c.wanderMin)&&len(c.wanderMax)
-        &&c.wanderMax>=c.wanderMin&&c.arriveRadius>Fixed{}&&len(c.leashRadius)&&c.wanderDelay<=36000&&c.wanderLegTicks>0&&c.wanderLegTicks<=36000
+        &&c.wanderMax>=c.wanderMin&&c.arriveRadius>Real{}&&len(c.leashRadius)&&c.wanderDelay<=36000&&c.wanderLegTicks>0&&c.wanderLegTicks<=36000
         &&c.wanderAttempts>0&&c.wanderAttempts<=32&&c.fleeBelowMilli>=0&&c.fleeBelowMilli<=1000&&c.fleeRecoverMilli>=c.fleeBelowMilli&&c.fleeRecoverMilli<=1000
         &&len(c.fleeRange)&&c.fleeTicks<=36000&&c.spacingMilli>0&&c.spacingMilli<=10000&&c.correctionMilli>=0&&c.correctionMilli<=1000&&len(c.lookAhead)
         &&c.maxNeighbours<=kMobMaxNeighbours;
 }
 // committed: target of an attack in progress (kept while it lives); priority: a target this mob prefers (personal
 // boss -> its participant's hero); movementLocked: attack pose / stun (direction zero, target kept).
-struct MobSelf {int64_t id=0;Vec2 position{},home{},anchor{};Fixed radius=Fixed::fromRatio(1,2);int64_t hpMilli=1000,committed=0,priority=0;bool movementLocked=false;};
+struct MobSelf {int64_t id=0;Vec2 position{},home{},anchor{};Real radius=Real::fromRatio(1,2);int64_t hpMilli=1000,committed=0,priority=0;bool movementLocked=false;};
 struct MobCandidate {int64_t id=0;Vec2 position{};bool hostile=true,targetable=true;};   // visibility-authorized only
-struct MobNeighbour {int64_t id=0;Vec2 position{};Fixed radius=Fixed::fromRatio(1,2);};
+struct MobNeighbour {int64_t id=0;Vec2 position{};Real radius=Real::fromRatio(1,2);};
 struct MobState {MobMode mode=MobMode::Idle;int64_t target=0;Vec2 goal{},legFrom{};uint32_t until=0,lastTick=0;bool initialized=false;};
 struct MobDecision {MobMode mode=MobMode::Idle;int64_t target=0;Vec2 desired{},goal{},correction{};bool approach=false,switched=false;};
 namespace detail {
-inline Vec2 normalOr(Vec2 v,Vec2 fallback){auto l=v.length();return l.raw==0?fallback:v/l;}
-inline Vec2 capLength(Vec2 v,Fixed m){auto l=v.length();return l>m&&l.raw>0?v*(m/l):v;}
+inline Vec2 normalOr(Vec2 v,Vec2 fallback){auto l=v.length();return l == Real{}?fallback:v/l;}
+inline Vec2 capLength(Vec2 v,Real m){auto l=v.length();return l>m&&l > Real{}?v*(m/l):v;}
 inline bool mobInputsValid(const MobSelf& self,std::span<const MobCandidate> c,std::span<const MobNeighbour> n){
-    if(self.id<=0||!areaBounded(self.position)||!areaBounded(self.home)||!areaBounded(self.anchor)||self.radius<Fixed{}||self.radius>kCombatSizeLimit
+    if(self.id<=0||!areaBounded(self.position)||!areaBounded(self.home)||!areaBounded(self.anchor)||self.radius<Real{}||self.radius>kCombatSizeLimit
         ||self.hpMilli<0||self.hpMilli>1000||self.committed<0||self.priority<0||c.size()>kMobMaxCandidates||n.size()>kMobMaxNeighbours)return false;
     std::vector<int64_t> ids;for(const auto& x:c){if(x.id<=0||!areaBounded(x.position))return false;ids.push_back(x.id);}
     std::sort(ids.begin(),ids.end());if(std::adjacent_find(ids.begin(),ids.end())!=ids.end())return false;
-    for(const auto& x:n)if(x.id<=0||!areaBounded(x.position)||x.radius<Fixed{}||x.radius>kCombatSizeLimit)return false;
+    for(const auto& x:n)if(x.id<=0||!areaBounded(x.position)||x.radius<Real{}||x.radius>kCombatSizeLimit)return false;
     return true;
 }
 }
 // Crowd correction for a desired direction : neighbours nearest first (ties by id),
 // at most maxNeighbours; coincident pairs split by id without RNG. Returns the correction to add.
 inline Vec2 swarmCorrection(const MobBehaviourConfig& c,const MobSelf& self,Vec2 desired,std::span<const MobNeighbour> neighbours){
-    auto magnitude=desired.length();if(magnitude.raw==0||c.maxNeighbours==0)return {};
+    auto magnitude=desired.length();if(magnitude == Real{}||c.maxNeighbours==0)return {};
     auto forward=desired/magnitude;Vec2 right{forward.y,-forward.x};
     std::vector<const MobNeighbour*> nearby;for(const auto& n:neighbours)if(n.id!=self.id)nearby.push_back(&n);
     std::sort(nearby.begin(),nearby.end(),[&](auto a,auto b){auto da=(a->position-self.position).lengthSq(),db=(b->position-self.position).lengthSq();return da<db||(da==db&&a->id<b->id);});
     if(nearby.size()>c.maxNeighbours)nearby.resize(c.maxNeighbours);
-    Vec2 sum{};const Fixed diag=Fixed::fromRatio(70710678,100000000);
+    Vec2 sum{};const Real diag=Real::fromRatio(70710678,100000000);
     for(auto n:nearby){
-        auto delta=self.position-n->position;auto distance=delta.length();auto spacing=(self.radius+n->radius)*Fixed::fromRatio(c.spacingMilli,1000);
-        if(spacing.raw<=0)continue;
-        if(distance.raw==0){auto sign=self.id<n->id?1_fx:-1_fx;sum+=Vec2{diag,diag}*sign;continue;}
+        auto delta=self.position-n->position;auto distance=delta.length();auto spacing=(self.radius+n->radius)*Real::fromRatio(c.spacingMilli,1000);
+        if(spacing <= Real{})continue;
+        if(distance == Real{}){auto sign=self.id<n->id?1_fx:-1_fx;sum+=Vec2{diag,diag}*sign;continue;}
         if(distance<spacing)sum+=delta/distance*(1_fx-distance/spacing);
         auto ahead=-delta.dot(forward),lateral=delta.dot(right);
-        if(ahead>Fixed{}&&ahead<spacing+c.lookAhead&&fxAbs(lateral)<spacing){
-            auto side=fxAbs(lateral)>spacing*Fixed::fromRatio(1,10)?(lateral<Fixed{}?-1_fx:1_fx):1_fx;
-            auto fade=c.lookAhead.raw>0?1_fx-fxMax(Fixed{},ahead-spacing)/c.lookAhead:1_fx;
+        if(ahead>Real{}&&ahead<spacing+c.lookAhead&&fxAbs(lateral)<spacing){
+            auto side=fxAbs(lateral)>spacing*Real::fromRatio(1,10)?(lateral<Real{}?-1_fx:1_fx):1_fx;
+            auto fade=c.lookAhead > Real{}?1_fx-fxMax(Real{},ahead-spacing)/c.lookAhead:1_fx;
             sum+=right*(side*(1_fx-fxAbs(lateral)/spacing)*fade);
         }
     }
-    auto length=sum.length();if(length.raw==0)return {};
-    return sum/fxMax(1_fx,length)*(magnitude*Fixed::fromRatio(c.correctionMilli,1000));
+    auto length=sum.length();if(length == Real{})return {};
+    return sum/fxMax(1_fx,length)*(magnitude*Real::fromRatio(c.correctionMilli,1000));
 }
 // Once per mob per tick. walkable(from, to) is the owner's line test (grid raycast / navmesh); wander draws
 // rng.unit() twice per attempt. Invalid input or a repeated/backwards tick returns nullopt, state unchanged.
@@ -86,7 +86,7 @@ std::optional<MobDecision> stepMob(const MobBehaviourConfig& c,MobState& state,u
     auto find=[&](int64_t id)->const MobCandidate*{if(!id)return nullptr;for(const auto& x:candidates)if(x.id==id&&x.hostile&&x.targetable)return &x;return nullptr;};
     auto distSq=[&](Vec2 p){return (p-self.position).lengthSq();};
     // Leash: return home first; targets are ignored until the mob is back .
-    if(c.leashRadius>Fixed{}&&(s.mode==MobMode::Return||distSq(self.home)>c.leashRadius*c.leashRadius)&&!find(self.committed)){
+    if(c.leashRadius>Real{}&&(s.mode==MobMode::Return||distSq(self.home)>c.leashRadius*c.leashRadius)&&!find(self.committed)){
         if(distSq(self.home)<=c.arriveRadius*c.arriveRadius){s.mode=MobMode::Idle;s.until=tick+c.wanderDelay;}
         else{s.mode=MobMode::Return;s.target=0;s.goal=self.home;}
     }
@@ -100,7 +100,7 @@ std::optional<MobDecision> stepMob(const MobBehaviourConfig& c,MobState& state,u
             bool keep=s.mode==MobMode::Flee&&threat&&self.hpMilli<c.fleeRecoverMilli&&tick<s.until;
             if(start||keep){
                 if(start){s.mode=MobMode::Flee;s.until=tick+c.fleeTicks;}
-                s.target=threat->id;auto away=detail::normalOr(self.position-threat->position,areaForward(Fixed::fromRatio(self.id%360,360)));
+                s.target=threat->id;auto away=detail::normalOr(self.position-threat->position,areaForward(Real::fromRatio(self.id%360,360)));
                 s.goal=self.position+away*c.fleeRange;
             }else if(s.mode==MobMode::Flee){s.mode=MobMode::Idle;s.target=0;s.until=tick+c.wanderDelay;}
         }
@@ -112,7 +112,7 @@ std::optional<MobDecision> stepMob(const MobBehaviourConfig& c,MobState& state,u
                 if(current&&s.mode==MobMode::Hunt&&distSq(current->position)<=c.loseRange*c.loseRange){
                     t=current;
                     if(nearest&&nearest!=current){auto keepWithin=current->position-self.position;auto margin=keepWithin.length()-c.switchMargin;
-                        if(margin>Fixed{}&&distSq(nearest->position)<margin*margin)t=nearest;}
+                        if(margin>Real{}&&distSq(nearest->position)<margin*margin)t=nearest;}
                 }else t=nearest;
             }
             if(t){s.mode=MobMode::Hunt;s.target=t->id;s.goal=t->position;}
@@ -121,7 +121,7 @@ std::optional<MobDecision> stepMob(const MobBehaviourConfig& c,MobState& state,u
     }
     // Wander when nothing else to do: a reachable point in the [wanderMin, wanderMax] ring around the anchor.
     if((s.mode==MobMode::Idle||s.mode==MobMode::Wander)&&c.wander){
-        bool arrived=s.mode==MobMode::Wander&&(distSq(s.goal)<=c.arriveRadius*c.arriveRadius||(s.goal-self.position).dot(s.goal-s.legFrom)<=Fixed{}||tick>=s.until);
+        bool arrived=s.mode==MobMode::Wander&&(distSq(s.goal)<=c.arriveRadius*c.arriveRadius||(s.goal-self.position).dot(s.goal-s.legFrom)<=Real{}||tick>=s.until);
         if(arrived){s.mode=MobMode::Idle;s.until=tick+c.wanderDelay;}
         if(s.mode==MobMode::Idle&&tick>=s.until){
             auto inner=c.wanderMin*c.wanderMin,outer=c.wanderMax*c.wanderMax;
@@ -135,7 +135,7 @@ std::optional<MobDecision> stepMob(const MobBehaviourConfig& c,MobState& state,u
     if(s.mode!=MobMode::Idle&&!self.movementLocked){
         auto to=s.goal-self.position;auto d=to.length();
         out.approach=s.mode!=MobMode::Hunt||d>c.stopDistance;
-        if(out.approach&&d.raw>0)out.desired=to/d;
+        if(out.approach&&d > Real{})out.desired=to/d;
     }
     if(out.approach){out.correction=swarmCorrection(c,self,out.desired,neighbours);out.desired=detail::capLength(out.desired+out.correction,1_fx);}
     state=std::move(s);return out;

@@ -58,7 +58,7 @@ TEST(grid_fields_kernels_effects_and_determinism) {
     // the burning cells block movement (blockMove above 90)
     CHECK(!m.state(*sim).grid.passable(18, 8, game::kLayerGround));
     Entity grunt = findType(*sim, "grunt", 1);
-    const Fixed hp0 = sim->world().get<game::Unit>(grunt).hp;
+    const Real hp0 = sim->world().get<game::Unit>(grunt).hp;
     run(*sim, 4);
     // fire spread (fuel field), the first cells burnt out (consume -> out 0, fuel gone)
     int burning = 0, ash = 0;
@@ -81,7 +81,7 @@ TEST(grid_fields_kernels_effects_and_determinism) {
     CHECK(gf->layers(creep) == 3);
     CHECK(gf->get(*sim, creep, 3, 3, 1) > 20 && gf->get(*sim, creep, 3, 3, 2) == 0);
     CHECK(gf->get(*sim, creep, 21, 13, 2) > 20);
-    CHECK(stockOf(*sim, 1, "gold") > Fixed{});
+    CHECK(stockOf(*sim, 1, "gold") > Real{});
     // determinism: two runs with the same seed, a different seed differs
     auto runSum = [](uint64_t seed) {
         auto s = makeSimJson(kFieldRules, fieldMap(), seed);

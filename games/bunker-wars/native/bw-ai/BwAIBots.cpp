@@ -5,13 +5,13 @@
 namespace aiverse::game {
 
 namespace {
-constexpr Fixed kOne = Fixed::fromInt(1);
-int ceilInt(Fixed f) { return int((f + Fixed::fromRaw(Fixed::kOne - 1)).floorInt()); }
-int truncInt(Fixed f) { return int(f.toInt()); }
-Fixed lerp(Fixed a, Fixed b, Fixed t) { return a + (b - a) * t; }
+constexpr Real kOne = Real::fromInt(1);
+int ceilInt(Real f) { return int((f + fromQ16(kQ16One - 1)).floorInt()); }
+int truncInt(Real f) { return int(f.toInt()); }
+Real lerp(Real a, Real b, Real t) { return a + (b - a) * t; }
 
-Fixed maxRouteLen(BwAI::Ctx& c) {
-    Fixed best{};
+Real maxRouteLen(BwAI::Ctx& c) {
+    Real best{};
     const int n = int(c.world().pts.size());
     for (int i = 0; i < n; ++i) for (int j = i + 1; j < n; ++j) best = fxMax(best, c.dist(i, j));
     return best;
@@ -42,30 +42,30 @@ int BwImpl::needCount(Ctx& c, int source, int target) {
     if (source < 0 || target < 0) return 0;
     const BwPoint& s = W.pts[size_t(source)];
     const BwPoint& t = W.pts[size_t(target)];
-    const Fixed speed = W.players[s.owner].speed;
+    const Real speed = W.players[s.owner].speed;
     const UnitType& tt = c.R.types[t.type];
-    Fixed incTime = tt.spawnInterval;
-    if (incTime.raw <= 0) incTime = kOne;
+    Real incTime = tt.spawnInterval;
+    if (incTime <= Real{}) incTime = kOne;
     if (!c.route(source, target)) return 0;
-    const Fixed d = c.dist(source, target);
-    const Fixed maxD = fxMax(maxRouteLen(c), kOne);
-    const Fixed distanceFactor = kOne + d / maxD / 2;
-    Fixed distanceCount = d / speed / incTime;
+    const Real d = c.dist(source, target);
+    const Real maxD = fxMax(maxRouteLen(c), kOne);
+    const Real distanceFactor = kOne + d / maxD / 2;
+    Real distanceCount = d / speed / incTime;
     const int mx = t.max - t.value;
-    if (mx >= 0) distanceCount = fxClamp(distanceCount, Fixed{}, Fixed::fromInt(mx));
+    if (mx >= 0) distanceCount = fxClamp(distanceCount, Real{}, Real::fromInt(mx));
     // CalculateNeedCount
-    const Fixed coef = t.def / W.players[s.owner].damage;
-    Fixed damage = Fixed::fromInt(t.value) * coef;
-    damage += Fixed::fromInt(c.towerKillsOnRoute(source, target, int(damage.floorInt()), c.me()));
+    const Real coef = t.def / W.players[s.owner].damage;
+    Real damage = Real::fromInt(t.value) * coef;
+    damage += Real::fromInt(c.towerKillsOnRoute(source, target, int(damage.floorInt()), c.me()));
     const int su = std::max(1, W.players[s.owner].units);
-    const Fixed global = c.neutral(t.owner) ? kOne : Fixed::fromInt(W.players[t.owner].units) / int64_t(su);
+    const Real global = c.neutral(t.owner) ? kOne : Real::fromInt(W.players[t.owner].units) / int64_t(su);
     return ceilInt(damage * global * distanceFactor + distanceCount);
 }
 
 // ======================================================================= Ashley
 namespace {
-int unitsPercent(int value, Fixed share) {
-    int n = int((Fixed::fromInt(value) * share).floorInt());
+int unitsPercent(int value, Real share) {
+    int n = int((Real::fromInt(value) * share).floorInt());
     if (n == 0 && value > 0) n = 1;
     return n;
 }
@@ -81,7 +81,7 @@ void BwImpl::ashley(Ctx& c) {
     BwAI& ai = c.ai;
     ai.ashleyTimer_ += c.dt;
     if (ai.ashleyTimer_ < kOne) return;
-    ai.ashleyTimer_ = Fixed{};
+    ai.ashleyTimer_ = Real{};
     BwWorld& W = c.world();
     const int n = int(W.pts.size());
     ai.activeTargets_.erase(std::remove_if(ai.activeTargets_.begin(), ai.activeTargets_.end(), [&](auto& t) { return t.second <= W.time; }), ai.activeTargets_.end());
@@ -123,7 +123,7 @@ void BwImpl::ashley(Ctx& c) {
     // TryToApply: a quarter, a half, three quarters of every delegate
     bool applied = false;
     if (target >= 0) {
-        for (Fixed share : {Fixed::fromRatio(1, 4), Fixed::fromRatio(1, 2), Fixed::fromRatio(3, 4)}) {
+        for (Real share : {Real::fromRatio(1, 4), Real::fromRatio(1, 2), Real::fromRatio(3, 4)}) {
             int army = 0;
             for (int s : delegates) army += unitsPercent(W.pts[size_t(s)].value, share);
             if (army < minReq) continue;
@@ -133,7 +133,7 @@ void BwImpl::ashley(Ctx& c) {
                 c.sendPercent(s, target, share);
                 out = true;
             }
-            if (out) ai.activeTargets_.push_back({W.pts[size_t(target)].e, W.time + Fixed::fromInt(5)});
+            if (out) ai.activeTargets_.push_back({W.pts[size_t(target)].e, W.time + Real::fromInt(5)});
             applied = out;
             break;
         }
@@ -190,21 +190,21 @@ int reservedFor(BwAI::Ctx& c, int point) {
 }
 
 // GetUnitsIncreaseCount: units a house breeds in `time`
-Fixed unitsIncrease(BwAI::Ctx& c, int i, Fixed time, bool useLimit = true) {
+Real unitsIncrease(BwAI::Ctx& c, int i, Real time, bool useLimit = true) {
     BwWorld& W = c.world();
     const BwPoint& p = W.pts[size_t(i)];
-    if (p.role != BwRole::House) return Fixed{};
-    if (p.max == 0 || (p.max <= p.value && useLimit)) return Fixed{};
-    if (p.prod.raw <= 0) return Fixed{};
-    const Fixed restored = c.prof.increaseUnitsCoefficient * p.prod * time;
+    if (p.role != BwRole::House) return Real{};
+    if (p.max == 0 || (p.max <= p.value && useLimit)) return Real{};
+    if (p.prod <= Real{}) return Real{};
+    const Real restored = c.prof.increaseUnitsCoefficient * p.prod * time;
     if (!useLimit) return restored;
     const BwPlayer& o = W.players[p.owner];
-    const Fixed limit = fxMax(Fixed{}, Fixed::fromInt(std::min(p.max - p.value, o.maxUnits - o.units)));
-    return fxClamp(restored, Fixed{}, limit);
+    const Real limit = fxMax(Real{}, Real::fromInt(std::min(p.max - p.value, o.maxUnits - o.units)));
+    return fxClamp(restored, Real{}, limit);
 }
 
-Fixed avgLength(BwAI::Ctx& c, int i, bool neutralOnly) {
-    Fixed sum{}; int n = 0;
+Real avgLength(BwAI::Ctx& c, int i, bool neutralOnly) {
+    Real sum{}; int n = 0;
     const uint8_t owner = c.world().pts[size_t(i)].owner;
     for (auto& d : c.ai.bScanData_) {
         if (d.point == i) continue;
@@ -217,34 +217,34 @@ Fixed avgLength(BwAI::Ctx& c, int i, bool neutralOnly) {
 }
 
 // GetAverage{Damage,Defense}ToPoint over the arrival timing of every other point
-Fixed timedValue(BwAI::Ctx& c, const BP& target, bool damage, Fixed& firstTime) {
+Real timedValue(BwAI::Ctx& c, const BP& target, bool damage, Real& firstTime) {
     BwWorld& W = c.world();
-    firstTime = Fixed{};
-    std::map<Fixed, int> timing;   // BW SortedDictionary: equal times overwrite
+    firstTime = Real{};
+    std::map<Real, int> timing;   // BW SortedDictionary: equal times overwrite
     for (auto& d : c.ai.bScanData_) {
         if (d.point == target.point || !c.route(d.point, target.point)) continue;
         timing[c.dist(d.point, target.point) / W.players[W.pts[size_t(d.point)].owner].speed] = d.point;
     }
     const uint8_t towner = W.pts[size_t(target.point)].owner;
-    const Fixed tdef = W.pts[size_t(target.point)].def;
-    Fixed sum{}, minTime{};
+    const Real tdef = W.pts[size_t(target.point)].def;
+    Real sum{}, minTime{};
     for (auto& [time, src] : timing) {
-        if (minTime.raw <= 0) minTime = time;
+        if (minTime <= Real{}) minTime = time;
         const BwPoint& sp = W.pts[size_t(src)];
         if (c.neutral(sp.owner)) continue;
         bool match;
         if (damage) match = c.neutral(towner) ? c.ally(sp.owner, c.me()) : !c.ally(sp.owner, towner);
         else match = c.neutral(towner) ? !c.ally(sp.owner, c.me()) : c.ally(sp.owner, towner);
         if (!match) continue;
-        if (firstTime.raw <= 0) firstTime = time;
-        Fixed k = time.raw > 0 ? minTime / time : kOne;
+        if (firstTime <= Real{}) firstTime = time;
+        Real k = time > Real{} ? minTime / time : kOne;
         k = k * k * k * k * k;
         const BP* sd = dataOf(c.ai, src);
-        Fixed value = damage ? (sd ? sd->real : Fixed{}) - (sd ? sd->incomeDamage : Fixed{}) / sp.def
-                             : Fixed::fromInt(sp.value) - (sd ? sd->incomeDamage : Fixed{}) / tdef;
-        value = fxMax(value, Fixed{});
-        if (value.raw > 0) value -= Fixed::fromInt(c.towerKillsOnRoute(src, target.point, truncInt(value), sp.owner));
-        value = fxMax(value, Fixed{});
+        Real value = damage ? (sd ? sd->real : Real{}) - (sd ? sd->incomeDamage : Real{}) / sp.def
+                             : Real::fromInt(sp.value) - (sd ? sd->incomeDamage : Real{}) / tdef;
+        value = fxMax(value, Real{});
+        if (value > Real{}) value -= Real::fromInt(c.towerKillsOnRoute(src, target.point, truncInt(value), sp.owner));
+        value = fxMax(value, Real{});
         sum += k * (damage ? value * W.players[sp.owner].damage : value * tdef);
     }
     return damage ? sum : sum * tdef;
@@ -256,22 +256,22 @@ void scan(BwAI::Ctx& c) {
     const int n = int(W.pts.size());
     ai.bMaxRoute_ = fxMax(maxRouteLen(c), kOne);
     ai.bScanData_.clear();
-    const Fixed myDmg = W.players[c.me()].damage;
+    const Real myDmg = W.players[c.me()].damage;
     for (int i = 0; i < n; ++i) {
         if (ai.hasIgnore_ && std::find(ai.ignore_.begin(), ai.ignore_.end(), i) != ai.ignore_.end()) continue;
         const BwPoint& p = W.pts[size_t(i)];
         BP d; d.point = i;
-        Fixed near = kBwInf;
+        Real near = kBwInf;
         for (int q = 0; q < n; ++q) if (c.route(i, q)) near = fxMin(near, c.dist(i, q));
         d.nearest = near;
-        Fixed value = Fixed::fromInt(p.value);
+        Real value = Real::fromInt(p.value);
         if (!c.neutral(p.owner) && !c.ally(c.me(), p.owner)) value += unitsIncrease(c, i, c.prof.attack.delay);
         d.timeToAttack = d.timeToDefence = kBwInf;
         for (auto& g : W.groups) {
             if (c.ally(g.owner, c.me()) && g.fake) continue;
-            if (!g.closed() && g.from == i) value -= Fixed::fromInt(g.need());
+            if (!g.closed() && g.from == i) value -= Real::fromInt(g.need());
             if (g.to != i) continue;
-            const Fixed t = g.minDist / W.players[g.owner].speed;
+            const Real t = g.minDist / W.players[g.owner].speed;
             if (c.ally(g.owner, p.owner)) {
                 d.incomeDefenseCount += g.need();
                 d.incomeDefense += p.def * g.need();
@@ -281,23 +281,23 @@ void scan(BwAI::Ctx& c) {
                 d.timeToAttack = fxMin(d.timeToAttack, t);
                 if (g.owner == c.me()) {
                     d.myAttack += myDmg * g.count;
-                    d.waveDuration = fxMax(d.waveDuration, Fixed::fromInt(g.need()) / W.releaseRate);
+                    d.waveDuration = fxMax(d.waveDuration, Real::fromInt(g.need()) / W.releaseRate);
                 }
             }
         }
-        value = fxMax(Fixed{}, value);
+        value = fxMax(Real{}, value);
         d.real = value;
         d.attackValue = W.players[p.owner].damage * value;
-        d.protection = Fixed::fromInt(p.value) * p.def;
+        d.protection = Real::fromInt(p.value) * p.def;
         for (int j = 0; j < n; ++j) {
             if (j == i || !c.route(j, i)) continue;
             const BwPoint& s = W.pts[size_t(j)];
-            Fixed val = Fixed::fromInt(s.value);
+            Real val = Real::fromInt(s.value);
             if (!c.ally(s.owner, p.owner)) val += unitsIncrease(c, j, c.prof.attack.delay);
-            val = fxMax(Fixed{}, val);
-            const Fixed len = c.dist(j, i);
-            val = fxMax(Fixed{}, val - Fixed::fromInt(c.towerKillsOnRoute(j, i, truncInt(val), s.owner)));
-            const Fixed dv = (ai.bMaxRoute_ - len - d.nearest) / ai.bMaxRoute_;
+            val = fxMax(Real{}, val);
+            const Real len = c.dist(j, i);
+            val = fxMax(Real{}, val - Real::fromInt(c.towerKillsOnRoute(j, i, truncInt(val), s.owner)));
+            const Real dv = (ai.bMaxRoute_ - len - d.nearest) / ai.bMaxRoute_;
             if (c.ally(s.owner, p.owner)) { if (!c.neutral(p.owner)) d.potDefense += p.def * val * dv; }
             else if (!c.neutral(s.owner)) d.potDamage += W.players[s.owner].damage * val * dv;
             if (s.owner == c.me() && !c.ally(p.owner, s.owner)) d.potByMe += myDmg * val * dv;
@@ -314,18 +314,18 @@ void scan(BwAI::Ctx& c) {
             for (auto& b : ai.bScanData_) {
                 if (b.point <= a.point || !c.ally(W.pts[size_t(b.point)].owner, c.me()) || !c.route(a.point, b.point)) continue;
                 c.towerKillsOnRoute(a.point, b.point, 0, c.me(), &byTower);
-                for (auto& [k, kills] : byTower) if (k == d.point) d.danger += Fixed::fromInt(kills);
+                for (auto& [k, kills] : byTower) if (k == d.point) d.danger += Real::fromInt(kills);
             }
         }
     }
     ai.bAttacks_ = 0;
-    for (auto& d : ai.bScanData_) if (d.myAttack.raw > 0) ++ai.bAttacks_;
+    for (auto& d : ai.bScanData_) if (d.myAttack > Real{}) ++ai.bAttacks_;
     for (auto& d : ai.bScanData_) {
         d.avgLenEnemies = avgLength(c, d.point, true);
         d.reserved = reservedFor(c, d.point);
-        Fixed t1, t2;
-        d.potDamageT = lerp(timedValue(c, d, true, t1), Fixed{}, ai.bError_);
-        d.potDefenseT = lerp(timedValue(c, d, false, t2), Fixed{}, ai.bError_);
+        Real t1, t2;
+        d.potDamageT = lerp(timedValue(c, d, true, t1), Real{}, ai.bError_);
+        d.potDefenseT = lerp(timedValue(c, d, false, t2), Real{}, ai.bError_);
         d.minTimeEnemies = t1; d.minTimeAllies = t2;
     }
     // clusters: own points reachable from each other cheaper than the way to the enemy
@@ -348,7 +348,7 @@ void scan(BwAI::Ctx& c) {
     }
 }
 
-struct Move { int src = -1, target = -1, count = 0, damage = 0; Fixed length = kBwInf, time{}, potDamage{}, potDefense{}, minTimeEnemies{}, minTimeAllies{}; bool route = false; };
+struct Move { int src = -1, target = -1, count = 0, damage = 0; Real length = kBwInf, time{}, potDamage{}, potDefense{}, minTimeEnemies{}, minTimeAllies{}; bool route = false; };
 
 bool addTask(BwAI::Ctx& c, std::vector<Move>& moves, int target, uint8_t type) {
     BwAI& ai = c.ai;
@@ -362,9 +362,9 @@ bool addTask(BwAI::Ctx& c, std::vector<Move>& moves, int target, uint8_t type) {
     const Entity te = W.pts[size_t(target)].e;
     ai.tasks_.erase(std::remove_if(ai.tasks_.begin(), ai.tasks_.end(), [&](auto& t) { return t.target == te; }), ai.tasks_.end());
     BwAI::Task t; t.type = type; t.target = te;
-    Fixed maxT{};
+    Real maxT{};
     for (auto& mv : moves) maxT = fxMax(maxT, mv.time);
-    for (auto& mv : moves) t.src.push_back({W.pts[size_t(mv.src)].e, mv.count, type == 1 ? Fixed{} : maxT - mv.time});
+    for (auto& mv : moves) t.src.push_back({W.pts[size_t(mv.src)].e, mv.count, type == 1 ? Real{} : maxT - mv.time});
     ai.tasks_.push_back(t);
     return true;
 }
@@ -373,18 +373,18 @@ bool clusterDefense(BwAI::Ctx& c, const std::vector<int>& cl) {
     BwAI& ai = c.ai;
     BwWorld& W = c.world();
     std::vector<int> needIn, able;
-    for (int k : cl) if (ai.bScanData_[size_t(k)].fullDefense().raw < 0) needIn.push_back(k);
+    for (int k : cl) if (ai.bScanData_[size_t(k)].fullDefense() < Real{}) needIn.push_back(k);
     std::stable_sort(needIn.begin(), needIn.end(), [&](int a, int b) { return ai.bScanData_[size_t(a)].fullDefense() > ai.bScanData_[size_t(b)].fullDefense(); });
     if (needIn.empty()) return false;
-    for (int k : cl) if (std::find(needIn.begin(), needIn.end(), k) == needIn.end() && ai.bScanData_[size_t(k)].fullDefense().raw > 0) able.push_back(k);
+    for (int k : cl) if (std::find(needIn.begin(), needIn.end(), k) == needIn.end() && ai.bScanData_[size_t(k)].fullDefense() > Real{}) able.push_back(k);
     if (able.empty()) return false;
     const auto& par = c.prof.defense;
-    const Fixed speed = W.players[c.me()].speed;
+    const Real speed = W.players[c.me()].speed;
     bool moved = false;
     for (int nk : needIn) {
         const BP& pd = ai.bScanData_[size_t(nk)];
         const BwPoint& tp = W.pts[size_t(pd.point)];
-        const Fixed needCount = -pd.fullDefense() / tp.def + Fixed::fromInt(10);
+        const Real needCount = -pd.fullDefense() / tp.def + Real::fromInt(10);
         std::vector<Move> cmds;
         for (int ak : able) {
             const BP& x = ai.bScanData_[size_t(ak)];
@@ -392,20 +392,20 @@ bool clusterDefense(BwAI::Ctx& c, const std::vector<int>& cl) {
             Move mv; mv.src = x.point; mv.route = c.route(x.point, pd.point);
             mv.length = mv.route ? c.dist(x.point, pd.point) : kBwInf;
             mv.time = mv.length / speed;
-            mv.count = x.incomeDamage.raw > 0 ? truncInt(x.real - Fixed::fromInt(x.reserved) - x.incomeDamage / xp.def) : truncInt(x.real) - x.reserved;
+            mv.count = x.incomeDamage > Real{} ? truncInt(x.real - Real::fromInt(x.reserved) - x.incomeDamage / xp.def) : truncInt(x.real) - x.reserved;
             mv.damage = mv.route ? c.towerKillsOnRoute(x.point, pd.point, mv.count, c.me()) : 0;
             if (mv.damage > 0 ? mv.count - mv.damage <= 8 : mv.count <= 0) continue;
-            if (mv.count < par.minCount || Fixed::fromInt(mv.count) < Fixed::fromInt(xp.value) * par.minPercent / 100) continue;
+            if (mv.count < par.minCount || Real::fromInt(mv.count) < Real::fromInt(xp.value) * par.minPercent / 100) continue;
             cmds.push_back(mv);
         }
         if (par.maxBuildings > 0 && int(cmds.size()) > par.maxBuildings) cmds.resize(size_t(par.maxBuildings));
         int sum = 0, needN = 0;
         for (size_t j = 0; j < cmds.size(); ++j) {
             sum += cmds[j].count;
-            if (Fixed::fromInt(sum) >= needCount) {
+            if (Real::fromInt(sum) >= needCount) {
                 Move& mv = cmds[j];
                 mv.count -= sum - truncInt(needCount);
-                mv.count = std::max(mv.count, truncInt(Fixed::fromInt(W.pts[size_t(mv.src)].value) * par.minPercent / 100));
+                mv.count = std::max(mv.count, truncInt(Real::fromInt(W.pts[size_t(mv.src)].value) * par.minPercent / 100));
                 mv.count = std::max(mv.count, par.minCount);
                 needN = int(j) + 1;
                 break;
@@ -423,29 +423,29 @@ bool clusterSupport(BwAI::Ctx& c, const std::vector<int>& cl) {
     BwAI& ai = c.ai;
     BwWorld& W = c.world();
     if (cl.size() <= 1) return false;
-    Fixed myCount{}, avg{};
+    Real myCount{}, avg{};
     for (int k : cl) { myCount += ai.bScanData_[size_t(k)].real; avg += ai.bScanData_[size_t(k)].potDamageT; }
     avg = avg / int64_t(cl.size());
-    if (avg.raw <= 0) return false;   // BW: NaN differences, nothing qualifies
-    struct D { int k; Fixed diff; };
+    if (avg <= Real{}) return false;   // BW: NaN differences, nothing qualifies
+    struct D { int k; Real diff; };
     std::vector<D> donors, weak;
     for (int k : cl) {
         const BP& x = ai.bScanData_[size_t(k)];
-        const Fixed diff = (avg - x.potDamageT) * myCount / avg;
-        if (x.incomeDamage.raw > 0) continue;
-        if (diff.raw > 0) donors.push_back({k, diff});
-        if (diff <= Fixed::fromInt(-16)) weak.push_back({k, diff});
+        const Real diff = (avg - x.potDamageT) * myCount / avg;
+        if (x.incomeDamage > Real{}) continue;
+        if (diff > Real{}) donors.push_back({k, diff});
+        if (diff <= Real::fromInt(-16)) weak.push_back({k, diff});
     }
     if (donors.empty() || weak.empty()) return false;
     std::stable_sort(weak.begin(), weak.end(), [](const D& a, const D& b) { return a.diff < b.diff; });
-    const Fixed speed = W.players[c.me()].speed;
+    const Real speed = W.players[c.me()].speed;
     for (auto& wk : weak) {
         const int wp = ai.bScanData_[size_t(wk.k)].point;
-        Fixed need = -wk.diff;
+        Real need = -wk.diff;
         std::vector<D> pers = donors;
         std::stable_sort(pers.begin(), pers.end(), [&](const D& a, const D& b) {
             const int pa = ai.bScanData_[size_t(a.k)].point, pb = ai.bScanData_[size_t(b.k)].point;
-            const Fixed la = c.route(wp, pa) ? c.dist(wp, pa) : kBwInf, lb = c.route(wp, pb) ? c.dist(wp, pb) : kBwInf;
+            const Real la = c.route(wp, pa) ? c.dist(wp, pa) : kBwInf, lb = c.route(wp, pb) ? c.dist(wp, pb) : kBwInf;
             return la < lb;
         });
         std::stable_sort(pers.begin(), pers.end(), [&](const D& a, const D& b) {
@@ -458,7 +458,7 @@ bool clusterSupport(BwAI::Ctx& c, const std::vector<int>& cl) {
             Move mv; mv.src = x.point; mv.route = c.route(x.point, wp);
             mv.length = mv.route ? c.dist(x.point, wp) : kBwInf;
             mv.time = mv.length / speed;
-            mv.count = truncInt(fxMin(Fixed::fromInt(W.pts[size_t(x.point)].value - 20), need - Fixed::fromInt(20)));
+            mv.count = truncInt(fxMin(Real::fromInt(W.pts[size_t(x.point)].value - 20), need - Real::fromInt(20)));
             mv.damage = mv.route ? c.towerKillsOnRoute(x.point, wp, mv.count, c.me()) : 0;
             if (mv.count - mv.damage >= mv.count / 2 && mv.count - mv.damage >= 8) mvs.push_back(mv);
         }
@@ -466,8 +466,8 @@ bool clusterSupport(BwAI::Ctx& c, const std::vector<int>& cl) {
         size_t k = 0;
         for (size_t j = 0; j < mvs.size(); ++j) {
             k = j + 1;
-            need -= Fixed::fromInt(mvs[j].count);
-            if (need.raw <= 0) { mvs[j].count += truncInt(need); break; }
+            need -= Real::fromInt(mvs[j].count);
+            if (need <= Real{}) { mvs[j].count += truncInt(need); break; }
         }
         mvs.resize(k);
         if (addTask(c, mvs, wp, 1)) return true;
@@ -479,7 +479,7 @@ bool doSupport(BwAI::Ctx& c) {
     if (!c.ai.enableRelocation_) return false;
     for (auto& cl : c.ai.bClusters_) {
         bool under = false;
-        for (int k : cl) if (c.ai.bScanData_[size_t(k)].incomeDamage.raw > 0) under = true;
+        for (int k : cl) if (c.ai.bScanData_[size_t(k)].incomeDamage > Real{}) under = true;
         if (!under && clusterSupport(c, cl)) return true;
     }
     return false;
@@ -488,10 +488,10 @@ bool doSupport(BwAI::Ctx& c) {
 bool attackCountValid(BwAI::Ctx& c) { return c.prof.maxAttackTargets <= 0 || c.ai.bAttacks_ < c.prof.maxAttackTargets; }
 
 // CalcAdditionalDefenseByMorale: the defender reaches its next morale level while it holds (engine morale = perUnit stock)
-Fixed moraleDefense(BwAI::Ctx& c, const BP& d) {
+Real moraleDefense(BwAI::Ctx& c, const BP& d) {
     const BwPoint& p = c.world().pts[size_t(d.point)];
-    if (c.R.perUnitResources.empty() || c.neutral(p.owner) || p.defNext.raw <= 0) return Fixed{};
-    return fxMax(Fixed{}, (d.incomeDefense + d.protection) * p.def / p.defNext);
+    if (c.R.perUnitResources.empty() || c.neutral(p.owner) || p.defNext <= Real{}) return Real{};
+    return fxMax(Real{}, (d.incomeDefense + d.protection) * p.def / p.defNext);
 }
 
 bool clusterAttack(BwAI::Ctx& c, const std::vector<int>& cl) {
@@ -508,12 +508,12 @@ bool clusterAttack(BwAI::Ctx& c, const std::vector<int>& cl) {
     }
     if (ai.hasIgnore_) targets.erase(std::remove_if(targets.begin(), targets.end(), [&](int k) { return std::find(ai.ignore_.begin(), ai.ignore_.end(), ai.bScanData_[size_t(k)].point) != ai.ignore_.end(); }), targets.end());
     std::stable_sort(targets.begin(), targets.end(), [&](int a, int b) { return ai.bScanData_[size_t(a)].minTimeEnemies > ai.bScanData_[size_t(b)].minTimeEnemies; });
-    const Fixed speed = W.players[c.me()].speed, myDmg = W.players[c.me()].damage;
+    const Real speed = W.players[c.me()].speed, myDmg = W.players[c.me()].damage;
     const auto& par = c.prof.attack;
     std::vector<std::vector<Move>> pre;
     for (int tk : targets) {
         const BP tgt = ai.bScanData_[size_t(tk)];
-        if (tgt.incomeDamage.raw > 0) continue;
+        if (tgt.incomeDamage > Real{}) continue;
         bool tasked = false;
         for (auto& t : ai.tasks_) if (t.target == W.pts[size_t(tgt.point)].e) tasked = true;
         if (tasked || std::find(cl.begin(), cl.end(), tk) != cl.end()) continue;
@@ -523,8 +523,8 @@ bool clusterAttack(BwAI::Ctx& c, const std::vector<int>& cl) {
             Move mv; mv.src = x.point; mv.target = tgt.point; mv.route = c.route(tgt.point, x.point);
             mv.length = mv.route ? c.dist(tgt.point, x.point) : kBwInf;
             mv.time = mv.length / speed;
-            mv.count = truncInt(x.real - Fixed::fromInt(x.reserved));
-            if (!ai.hasObjSources_ && x.incomeDamage.raw > 0) mv.count = xp.def.raw <= 0 ? 0 : std::max(mv.count, truncInt(x.fullDefense() / xp.def) / 2);
+            mv.count = truncInt(x.real - Real::fromInt(x.reserved));
+            if (!ai.hasObjSources_ && x.incomeDamage > Real{}) mv.count = xp.def <= Real{} ? 0 : std::max(mv.count, truncInt(x.fullDefense() / xp.def) / 2);
             mv.damage = mv.route ? c.towerKillsOnRoute(x.point, tgt.point, mv.count, c.me()) : 0;
             mv.potDamage = x.potDamageT; mv.potDefense = x.potDefenseT; mv.minTimeEnemies = x.minTimeEnemies; mv.minTimeAllies = x.minTimeAllies;
             return mv;
@@ -533,11 +533,11 @@ bool clusterAttack(BwAI::Ctx& c, const std::vector<int>& cl) {
             for (int k : cl) {
                 const BP& x = ai.bScanData_[size_t(k)];
                 const BwPoint& xp = W.pts[size_t(x.point)];
-                if (!(x.real > Fixed::fromInt(x.reserved))) continue;
-                if (!(x.fullDefense().raw > 0 || (x.fullDefense().raw < 0 && x.incomeDefense.raw <= 0))) continue;
+                if (!(x.real > Real::fromInt(x.reserved))) continue;
+                if (!(x.fullDefense() > Real{} || (x.fullDefense() < Real{} && x.incomeDefense <= Real{}))) continue;
                 if (!(x.potDefenseT + x.protection - xp.def * x.reserved > x.potDamageT)) continue;
                 Move mv = make(x);
-                if (!mv.route || mv.count < par.minCount || Fixed::fromInt(mv.count) < Fixed::fromInt(xp.value) * par.minPercent / 100) continue;
+                if (!mv.route || mv.count < par.minCount || Real::fromInt(mv.count) < Real::fromInt(xp.value) * par.minPercent / 100) continue;
                 able.push_back(mv);
             }
             std::stable_sort(able.begin(), able.end(), [](const Move& a, const Move& b) { return a.minTimeEnemies > b.minTimeEnemies; });
@@ -550,18 +550,18 @@ bool clusterAttack(BwAI::Ctx& c, const std::vector<int>& cl) {
         }
         if (able.empty()) continue;
         if (!ai.useAllUnitsForAttack_) {
-            int maxDamage = 0; Fixed maxTime{};
+            int maxDamage = 0; Real maxTime{};
             for (auto& mv : able) { maxDamage += mv.damage; maxTime = fxMax(maxTime, mv.time); }
-            Fixed inc = unitsIncrease(c, tgt.point, maxTime + ai.bAttack_, c.neutral(W.pts[size_t(tgt.point)].owner));
-            inc = lerp(inc, Fixed{}, ai.bError_);
-            const Fixed defn = W.pts[size_t(tgt.point)].def;
-            Fixed full = tgt.fullDefense() + inc * defn;
-            const Fixed waves = Fixed::fromInt(ceilInt(full / myDmg / 8));
-            const Fixed attackTime = waves * Fixed::fromInt(8) / W.releaseRate;
+            Real inc = unitsIncrease(c, tgt.point, maxTime + ai.bAttack_, c.neutral(W.pts[size_t(tgt.point)].owner));
+            inc = lerp(inc, Real{}, ai.bError_);
+            const Real defn = W.pts[size_t(tgt.point)].def;
+            Real full = tgt.fullDefense() + inc * defn;
+            const Real waves = Real::fromInt(ceilInt(full / myDmg / 8));
+            const Real attackTime = waves * Real::fromInt(8) / W.releaseRate;
             full += unitsIncrease(c, tgt.point, attackTime, false) * defn;
             if (tgt.minTimeAllies <= tgt.minTimeEnemies) full += tgt.potDefenseT;
-            Fixed attackValue = -Fixed::fromInt(maxDamage) * myDmg;
-            full += lerp(moraleDefense(c, tgt), Fixed{}, ai.bError_);
+            Real attackValue = -Real::fromInt(maxDamage) * myDmg;
+            full += lerp(moraleDefense(c, tgt), Real{}, ai.bError_);
             full += defn * c.prof.additionalAttackCount;
             size_t k = 0;
             for (size_t j = 0; j < able.size(); ++j) {
@@ -569,7 +569,7 @@ bool clusterAttack(BwAI::Ctx& c, const std::vector<int>& cl) {
                 attackValue += myDmg * mv.count;
                 if (attackValue >= full) {
                     mv.count -= truncInt((attackValue - full) / myDmg) - 1;
-                    mv.count = std::max(mv.count, truncInt(Fixed::fromInt(W.pts[size_t(mv.src)].value) * par.minPercent / 100));
+                    mv.count = std::max(mv.count, truncInt(Real::fromInt(W.pts[size_t(mv.src)].value) * par.minPercent / 100));
                     mv.count = std::max(mv.count, par.minCount);
                     k = j + 1;
                     break;
@@ -585,10 +585,10 @@ bool clusterAttack(BwAI::Ctx& c, const std::vector<int>& cl) {
     const int myUnits = std::max(1, W.players[c.me()].units);
     std::stable_sort(pre.begin(), pre.end(), [&](const std::vector<Move>& a, const std::vector<Move>& b) {
         auto w = [&](const std::vector<Move>& v) {
-            Fixed len{}; int cnt = 0;
+            Real len{}; int cnt = 0;
             for (auto& mv : v) { len += mv.length; cnt += mv.count; }
             len = len / int64_t(v.size());
-            return len / ai.bMaxRoute_ * (Fixed::fromInt(std::max(cnt, 1)) / int64_t(myUnits));
+            return len / ai.bMaxRoute_ * (Real::fromInt(std::max(cnt, 1)) / int64_t(myUnits));
         };
         return w(a) < w(b);
     });
@@ -611,18 +611,18 @@ bool doUpgrade(BwAI::Ctx& c) {
     const bool noTower = c.prof.deniedConvertRoles & (1u << unsigned(BwRole::Tower));
     for (int k : ai.bMine_) {
         const BP& d = ai.bScanData_[size_t(k)];
-        if (d.incomeDamage.raw > 0 || d.fullDefense().raw <= 0) continue;
+        if (d.incomeDamage > Real{} || d.fullDefense() <= Real{}) continue;
         BwPoint& p = W.pts[size_t(d.point)];
-        if (p.nextLevel < 0 || d.real <= Fixed::fromInt(p.upgradeCost)) continue;
-        const Fixed safety = d.potDamage.raw <= 0 ? Fixed::fromInt(100)
-                             : (d.potDefense + (d.real - Fixed::fromInt(p.upgradeCost)) * p.def - d.incomeDamage) / d.potDamage;
-        if (safety <= Fixed::fromRatio(6, 5)) continue;
+        if (p.nextLevel < 0 || d.real <= Real::fromInt(p.upgradeCost)) continue;
+        const Real safety = d.potDamage <= Real{} ? Real::fromInt(100)
+                             : (d.potDefense + (d.real - Real::fromInt(p.upgradeCost)) * p.def - d.incomeDamage) / d.potDamage;
+        if (safety <= Real::fromRatio(6, 5)) continue;
         auto can = [&](int type, int cost) { return type >= 0 && !p.upgrading && p.value >= cost + d.reserved; };
         if (p.role == BwRole::House) {
             if (d.potDefenseT < d.potDamageT) continue;
             if (!noHouse && can(p.nextLevel, p.upgradeCost)) { c.upgrade(d.point, p.nextLevel); return true; }
         } else if (p.role == BwRole::Tower) {
-            if (!c.prof.disablePointsConvertation && !noHouse && safety >= Fixed::fromInt(2)) {
+            if (!c.prof.disablePointsConvertation && !noHouse && safety >= Real::fromInt(2)) {
                 const int t = p.convertTo[int(BwRole::House)];
                 if (can(t, p.convertCost[int(BwRole::House)])) { c.upgrade(d.point, t); return true; }
             } else if (!noTower && can(p.nextLevel, p.upgradeCost)) { c.upgrade(d.point, p.nextLevel); return true; }
@@ -639,16 +639,16 @@ void runTasks(BwAI::Ctx& c) {
         if (tp < 0) { t.src.clear(); continue; }
         if (t.type == 0 && ai.attackTesting_) {   // AttackPoint.TestAttack
             bool ready = false;
-            for (auto& s : t.src) if (s.timer - c.dt <= Fixed{}) ready = true;
+            for (auto& s : t.src) if (s.timer - c.dt <= Real{}) ready = true;
             if (ready) {
                 if (c.ally(W.pts[size_t(tp)].owner, c.me())) t.src.clear();
                 else if (BP* td = dataOf(ai, tp)) {
-                    Fixed dmg{};
+                    Real dmg{};
                     for (auto& s : t.src) {
                         const int sp = W.pointOf(s.from);
                         if (sp < 0 || W.pts[size_t(sp)].owner != c.me()) continue;
                         BP* sd = dataOf(ai, sp);
-                        if (sd && sd->fullDefense().raw <= 0) continue;
+                        if (sd && sd->fullDefense() <= Real{}) continue;
                         dmg += W.players[c.me()].damage * s.count;
                     }
                     if (dmg < td->fullDefense()) t.src.clear();
@@ -658,12 +658,12 @@ void runTasks(BwAI::Ctx& c) {
         for (auto& s : t.src) {
             s.timer -= c.dt;
             const int sp = W.pointOf(s.from);
-            if (s.timer.raw <= 0 && sp >= 0 && W.pts[size_t(sp)].owner == c.me()) {
+            if (s.timer <= Real{} && sp >= 0 && W.pts[size_t(sp)].owner == c.me()) {
                 c.send(sp, tp, std::min(s.count, W.pts[size_t(sp)].value));
-                ai.bError_ = Fixed{};   // MoveUnits resets the error
+                ai.bError_ = Real{};   // MoveUnits resets the error
             }
         }
-        t.src.erase(std::remove_if(t.src.begin(), t.src.end(), [](const BwAI::TaskSrc& s) { return s.timer.raw <= 0; }), t.src.end());
+        t.src.erase(std::remove_if(t.src.begin(), t.src.end(), [](const BwAI::TaskSrc& s) { return s.timer <= Real{}; }), t.src.end());
     }
     ai.tasks_.erase(std::remove_if(ai.tasks_.begin(), ai.tasks_.end(), [](const BwAI::Task& t) { return t.src.empty(); }), ai.tasks_.end());
 }
@@ -682,24 +682,24 @@ void BwImpl::bishop(Ctx& c) {
             wait = !any;
         }
         if (!wait) {
-            if (ai.bAwait_.raw < 0) ai.bAwait_ = fxMax(p.firstActionDelay, Fixed{});
+            if (ai.bAwait_ < Real{}) ai.bAwait_ = fxMax(p.firstActionDelay, Real{});
             ai.bAwait_ -= c.dt;
-            if (ai.bAwait_.raw > 0) wait = true;
+            if (ai.bAwait_ > Real{}) wait = true;
             else ai.bReady_ = true;
         }
     }
     if (!wait) {
         ai.bScan_ -= c.dt;
-        if (ai.bScan_.raw <= 0 || ai.bScanData_.empty()) { ai.bScan_ = p.analyzePeriod; scan(c); }
+        if (ai.bScan_ <= Real{} || ai.bScanData_.empty()) { ai.bScan_ = p.analyzePeriod; scan(c); }
         ai.bDefense_ -= c.dt;
-        if (ai.bDefense_.raw <= 0) {
+        if (ai.bDefense_ <= Real{}) {
             ai.bDefense_ = p.defense.delay;
             ai.bDefense_ += ai.rng_.unit() * (ai.bDefense_ / 2);
             if (ai.enableDefense_) for (auto& cl : ai.bClusters_) if (clusterDefense(c, cl)) break;
             doSupport(c);
         }
         ai.bAttack_ -= c.dt;
-        if (ai.bAttack_.raw <= 0) {
+        if (ai.bAttack_ <= Real{}) {
             ai.bAttack_ = p.attack.delay;
             ai.bAttack_ += ai.rng_.unit() * (ai.bAttack_ / 2);
             if (attackCountValid(c) && (ai.enableAttack_ || ai.hasObjSources_)) {
@@ -708,8 +708,8 @@ void BwImpl::bishop(Ctx& c) {
             }
         }
         ai.bUpgrade_ -= c.dt;
-        if (ai.bUpgrade_.raw <= 0) { ai.bUpgrade_ = p.upgradePeriod; doUpgrade(c); }
-        ai.bError_ = fxClamp(ai.bError_ + c.dt * p.errorPercentPerSecond / 100, Fixed{}, kOne);
+        if (ai.bUpgrade_ <= Real{}) { ai.bUpgrade_ = p.upgradePeriod; doUpgrade(c); }
+        ai.bError_ = fxClamp(ai.bError_ + c.dt * p.errorPercentPerSecond / 100, Real{}, kOne);
     }
     runTasks(c);
 }

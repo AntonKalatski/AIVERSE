@@ -17,8 +17,8 @@ using namespace game;
 using namespace aiverse::roads;   // spline roads (engine/roads)
 
 namespace {
-Fixed fx(float v) { return Fixed::fromRaw(int64_t(std::llround(double(v) * 65536.0))); }
-float fl(Fixed v) { return float(v.toDouble()); }
+Real fx(float v) { return fromQ16(int64_t(std::llround(double(v) * 65536.0))); }
+float fl(Real v) { return float(v.toDouble()); }
 Vec2 v2(float x, float z) { return {fx(x), fx(z)}; }
 const char* const kCats[] = {"city", "rural", "highway", "path"};
 const char* const kCatNames[] = {"Город", "Загород", "Шоссе", "Дорожки"};
@@ -111,7 +111,7 @@ private:
     // drawing
     int step_ = 0;                     // 0 nothing, 1 start set, 2 (curve) control set
     roads::Snap start_;
-    Fixed startY_{};
+    Real startY_{};
     Vec2 ctrl_{};
     bool haveTangent_ = false;
     Vec2 tangent_{};                    // free mode: the direction the last road ended with
@@ -145,7 +145,7 @@ private:
         rev_ = ed.doc().revision;
         try { net_ = roads::read(ed.doc(), types_); err_.clear(); }
         catch (const std::exception& e) { net_ = RoadNetwork{}; err_ = e.what(); }
-        geom_ = buildRoadGeometry(net_, types_, {}, Fixed::fromRatio(1, 2), roadCellMeters(ed.ws().project.rulesJson["roadTypes"]));
+        geom_ = buildRoadGeometry(net_, types_, {}, Real::fromRatio(1, 2), roadCellMeters(ed.ws().project.rulesJson["roadTypes"]));
         if (net_.nodeIndex(selNode_) < 0) selNode_ = -1;
         if (net_.edgeIndex(selEdge_) < 0) selEdge_ = -1;
     }
@@ -153,7 +153,7 @@ private:
 
     roads::Snap snapAt(Editor& ed, float x, float z, bool shift) {
         const RoadTypeDef* t = typeOf(type_);
-        const Fixed radius = fx(std::max(1.0f, t ? fl(t->halfWidth()) * 0.8f : 1.5f));
+        const Real radius = fx(std::max(1.0f, t ? fl(t->halfWidth()) * 0.8f : 1.5f));
         roads::Snap s = roads::snap(net_, geom_, v2(x, z), radius);
         if (s.kind == roads::Snap::None) {
             float px = x, pz = z;
@@ -242,21 +242,21 @@ private:
         s.attachA = fromLanes_;
         if (lanes_) { RoadAttach at; if (pickLanes(end, at, false)) s.attachB = at; }
         const Vec2 A = startPoint(), B = end.p;
-        if ((B - A).length() < Fixed::fromRatio(1, 2)) return false;
+        if ((B - A).length() < Real::fromRatio(1, 2)) return false;
         if (mode_ == 1 && step_ == 2) { s.curved = true; roads::quadraticToCubic(A, ctrl_, B, s.c1, s.c2); }
         else if (mode_ == 2 && haveTangent_) {
-            const Fixed d = (B - A).length() / 2;
+            const Real d = (B - A).length() / 2;
             roads::quadraticToCubic(A, A + tangent_ * d, B, s.c1, s.c2);
             s.curved = true;
         } else if (s.attachA.edge >= 0 && haveTangent_) {   // a lane branch leaves tangent to its road
-            const Fixed d = (B - A).length() / 2;
+            const Real d = (B - A).length() / 2;
             roads::quadraticToCubic(A, A + tangent_ * d, B, s.c1, s.c2);
             s.curved = true;
         }
         if (s.curved) {
             s.heights = true;
             s.y1 = s.ya + (s.yb - s.ya) / 3;
-            s.y2 = s.ya + (s.yb - s.ya) * Fixed::fromRatio(2, 3);
+            s.y2 = s.ya + (s.yb - s.ya) * Real::fromRatio(2, 3);
         }
         return true;
     }
@@ -273,8 +273,8 @@ private:
                 if (s.attachA.edge >= 0) {
                     const RoadEdge& P = net_.edges[size_t(s.attachA.edge)];
                     const RoadTypeDef& pt = types_[size_t(P.typeIndex)];
-                    const Fixed off = (roadLaneOffset(pt, s.attachA.dir * (P.reversed ? -1 : 1), s.attachA.lane0) + roadLaneOffset(pt, s.attachA.dir * (P.reversed ? -1 : 1), s.attachA.lane1)) / 2;
-                    Fixed along, lat;
+                    const Real off = (roadLaneOffset(pt, s.attachA.dir * (P.reversed ? -1 : 1), s.attachA.lane0) + roadLaneOffset(pt, s.attachA.dir * (P.reversed ? -1 : 1), s.attachA.lane1)) / 2;
+                    Real along, lat;
                     roadProject(geom_.edges[size_t(s.attachA.edge)], a.p, along, lat);
                     const RoadSample r = roadSampleAt(geom_.edges[size_t(s.attachA.edge)], along);
                     a.p = r.p + roadNormal(r.t) * off;
@@ -283,7 +283,7 @@ private:
                 RoadEdge e;
                 e.id = 1; e.a = 1; e.b = 2; e.type = type_; e.typeIndex = findRoadType(types_, type_);
                 e.curved = s.curved; e.c1 = s.c1; e.c2 = s.c2;
-                e.y1 = s.curved ? s.y1 : s.ya + (s.yb - s.ya) / 3; e.y2 = s.curved ? s.y2 : s.ya + (s.yb - s.ya) * Fixed::fromRatio(2, 3);
+                e.y1 = s.curved ? s.y1 : s.ya + (s.yb - s.ya) / 3; e.y2 = s.curved ? s.y2 : s.ya + (s.yb - s.ya) * Real::fromRatio(2, 3);
                 if (s.attachA.edge >= 0) { e.c1 = e.curved ? e.c1 + (a.p - startPoint()) : e.c1; }
                 n.edges.push_back(e);
                 g.on = true; g.net = n; g.ok = true;
@@ -576,7 +576,7 @@ private:
         ImDrawList* dl = ImGui::GetForegroundDrawList();
         dl->PushClipRect(ImVec2(vp.originX, vp.originY), ImVec2(vp.originX + vp.pointsW, vp.originY + vp.pointsH), true);
         const float k = 1.0f / cm(ed);
-        auto toScreen = [&](Vec2 p, Fixed y, ImVec2& out) {
+        auto toScreen = [&](Vec2 p, Real y, ImVec2& out) {
             const float x = fl(p.x), z = fl(p.y);
             render::float2 s;
             if (!ed.sceneCam.worldToScreen({x, ed.view().heightAt(ed.editGrid(), x, z) + fl(y) * k + 0.05f, z}, vp.pointsW, vp.pointsH, s)) return false;
@@ -588,7 +588,7 @@ private:
             ImVec2 s;
             if (!toScreen(d.p, d.y, s)) continue;
             dl->AddCircleFilled(s, d.id == selNode_ ? 6.0f : 4.0f, d.id == selNode_ ? selCol : nodeCol);
-            if (d.y.raw) { char b[32]; std::snprintf(b, sizeof b, "%.1f м", fl(d.y)); dl->AddText(ImVec2(s.x + 6, s.y - 14), IM_COL32(255, 255, 255, 220), b); }
+            if (q16(d.y)) { char b[32]; std::snprintf(b, sizeof b, "%.1f м", fl(d.y)); dl->AddText(ImVec2(s.x + 6, s.y - 14), IM_COL32(255, 255, 255, 220), b); }
         }
         // selected edge: centre line and the control polygon
         if (selEdge_ >= 0) {

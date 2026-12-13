@@ -23,7 +23,7 @@ public:
         world.add<lg::LocomotionParametersComponent>(mover);
         world.add<lg::LocomotionStateComponent>(mover);
         lg::MotionInput intent;
-        intent.wish={1_fx,Fixed{}};
+        intent.wish={1_fx,Real{}};
         intent.grounded=true;
         intent.jumpPressed=true;
         world.add<lg::LocomotionInputComponent>(mover,lg::LocomotionInputComponent{intent});
@@ -37,12 +37,12 @@ public:
         const auto* i=world.tryGetConst<lg::LocomotionInputComponent>(mover);
         const auto* o=world.tryGetConst<lg::LocomotionOutputComponent>(mover);
         require(s&&i&&o,"missing ECS locomotion components");
-        hash.i64(s->value.velocity.x.raw);hash.i64(s->value.velocity.y.raw);
-        hash.i64(s->value.velocity.z.raw);hash.u32(s->value.jumps);
+        hash.i64(q16(s->value.velocity.x));hash.i64(q16(s->value.velocity.y));
+        hash.i64(q16(s->value.velocity.z));hash.u32(s->value.jumps);
         hash.u32(s->value.lastTick);hash.u32(s->value.jumpTick);
         hash.u32(s->value.initialized?1:0);
         hash.u32(i->value.jumpPressed?1:0);hash.u32(i->value.grounded?1:0);
-        hash.i64(o->value.velocity.x.raw);hash.i64(o->value.velocity.y.raw);
+        hash.i64(q16(o->value.velocity.x));hash.i64(q16(o->value.velocity.y));
         hash.u32(o->tick);hash.u32(o->accepted?1:0);
     }
     int result(Simulation&)override{return 0;}
@@ -65,7 +65,7 @@ uint64_t exercise(bool cow) {
             // Tick dt is quantized to Fixed; 1/20 is not exact in Q16.
             // The deterministic expected delta is acceleration * sim.dt(),
             // not the ideal-number ratio 3/2.
-            const Fixed stepAcceleration=lg::MotionConfig{}.acceleration*sim.dt();
+            const Real stepAcceleration=lg::MotionConfig{}.acceleration*sim.dt();
             require(state&&state->value.velocity.x==stepAcceleration,
                     "wrong initial ground acceleration");
             require(output&&output->accepted&&output->value.jumped,"jump result lost");
@@ -80,8 +80,8 @@ uint64_t exercise(bool cow) {
         const auto* output=world.tryGetConst<lg::LocomotionOutputComponent>(host->mover);
         // Per-tick fixed-point vector normalization can add a few raw
         // rounding units, so compare against the quantized three-tick rate.
-        const Fixed threeSteps=lg::MotionConfig{}.acceleration*sim.dt()*3;
-        require(state&&fxAbs(state->value.velocity.x-threeSteps)<=Fixed::fromRaw(16),
+        const Real threeSteps=lg::MotionConfig{}.acceleration*sim.dt()*3;
+        require(state&&fxAbs(state->value.velocity.x-threeSteps)<=fromQ16(16),
                 "three ticks of horizontal acceleration mismatch");
         require(output&&output->accepted&&output->tick==2,
                 "locomotion output not published at tick 2");

@@ -10,9 +10,9 @@ namespace aiverse::actor {
 namespace {
 Vec3 position(const Json& j) {
     if(!j.isArray()||j.size()!=3)throw JsonError("actor object: expected position [x,y,z]");
-    Vec3 v;Fixed* coordinates[]={&v.x,&v.y,&v.z};for(size_t i=0;i<3;++i){if(!j[i].isNumber()||fxAbs(j[i].fx())>100000_fx)throw JsonError("actor object: invalid coordinate");*coordinates[i]=j[i].fx();}return v;
+    Vec3 v;Real* coordinates[]={&v.x,&v.y,&v.z};for(size_t i=0;i<3;++i){if(!j[i].isNumber()||fxAbs(j[i].fx())>100000_fx)throw JsonError("actor object: invalid coordinate");*coordinates[i]=j[i].fx();}return v;
 }
-bool near(Vec3 a,Vec3 b,Fixed radius){return (a-b).lengthSq()<=radius*radius;}
+bool near(Vec3 a,Vec3 b,Real radius){return (a-b).lengthSq()<=radius*radius;}
 bool inside(Vec3 p,const world::Bounds& b){return p.x>=b.min.x&&p.x<=b.max.x&&p.y>=b.min.y&&p.y<=b.max.y&&p.z>=b.min.z&&p.z<=b.max.z;}
 std::optional<lib::gameplay::ItemType> item(int64_t id){if(id<1||id>9)return {};return lib::gameplay::ItemType{id,20,1,0};}
 bool bag(std::vector<Item>& bag,int32_t type,int32_t count,size_t slots=12) {
@@ -44,7 +44,7 @@ void ActorHost::setupSystems(Simulation& sim,const Json& map) {
         for(size_t slot=1;slot<=characterCount(sim);++slot)if(character(sim,uint8_t(slot)).team==1){s.match.carrier=uint8_t(slot);break;}
     }
     for(const auto& box:map["colliders"].items())if(box.has("penetration")) {
-        if(!box["penetration"].isNumber()||box["penetration"].fx()<=Fixed{}||box["penetration"].fx()>10_fx)throw JsonError("actor collider.penetration: expected (0,10]");
+        if(!box["penetration"].isNumber()||box["penetration"].fx()<=Real{}||box["penetration"].fx()>10_fx)throw JsonError("actor collider.penetration: expected (0,10]");
         penetrable_[uint32_t(box.getInt("id"))]=box["penetration"].fx();
     }
     auto array=[&](const char* key,size_t limit){if(map.has(key)&&(!map[key].isArray()||map[key].size()>limit))throw JsonError(std::string("actor.")+key+": invalid array size");};
@@ -112,7 +112,7 @@ void ActorHost::damageVehicle(Simulation& sim,uint8_t source,uint32_t vehicleId,
     if(!v->health&&v->driver){auto driver=character(sim,v->driver);sim.world().notifyComponentChange<Vehicle>(vehicleEntity(sim,vehicleId));sim.world().notifyComponentChange<CharacterBody>(driver.entity);v->driver=0;driver.vehicle=0;damage(sim,source,driver,1000);}
 }
 bool ActorHost::traceShot(Simulation& sim,uint8_t source,Vec3 eye,Vec3 delta,int32_t amount,const WeaponConfig& weapon,const std::vector<HitPose>* rewind,Projectile* projectile) {
-    Fixed best=1_fx;uint8_t victim=0;std::optional<HitPose> pose;
+    Real best=1_fx;uint8_t victim=0;std::optional<HitPose> pose;
     // Rewind pose selection comes from the tick history; the nearest-hit policy is the shared ECS one.
     // Resolved inline to keep the per-shooter damage / event order and the rewind.
     std::vector<HitPose> live;
@@ -170,16 +170,16 @@ bool ActorHost::traceShot(Simulation& sim,uint8_t source,Vec3 eye,Vec3 delta,int
     if(vehicleId){damageVehicle(sim,source,vehicleId,amount);return true;}
     if(!victim)return blocked;
     bool head=false;
-    if(config_.systems.enabled&&pose){auto height=stanceHeight(*pose,config_.motor);auto relative=point.y-pose->pos.y;head=relative>height*Fixed::fromRatio(4,5);if(head)amount=int32_t((Fixed::fromInt(amount)*weapon.headMultiplier).floorInt());else if(relative<height*Fixed::fromRatio(2,5))amount=int32_t((Fixed::fromInt(amount)*weapon.limbMultiplier).floorInt());}
+    if(config_.systems.enabled&&pose){auto height=stanceHeight(*pose,config_.motor);auto relative=point.y-pose->pos.y;head=relative>height*Real::fromRatio(4,5);if(head)amount=int32_t((Real::fromInt(amount)*weapon.headMultiplier).floorInt());else if(relative<height*Real::fromRatio(2,5))amount=int32_t((Real::fromInt(amount)*weapon.limbMultiplier).floorInt());}
     // Accepted direct hits go through the shared ordered ECS impact policy; head / limb modifiers, armor,
     // knockdown, kill and replay side effects stay in damage(). A ray has no splash or deferred on-hit stage.
     const Entity victimEntity=characterEntity(sim,victim);
     lib::mechanics::resolveOrderedProjectileImpact(
         {kNullEntity,characterEntity(sim,source),victimEntity,point,
-         Fixed::fromInt(amount),Fixed{}},
+         Real::fromInt(amount),Real{}},
         [&](Entity) { damage(sim,source,character(sim,victim),amount,head); },
         [](Entity) {},
-        [](Vec3,Fixed,auto&&) {},
+        [](Vec3,Real,auto&&) {},
         [](Entity) {return false;},
         [](Entity) {});
     return true;
@@ -197,7 +197,7 @@ void ActorHost::action(Simulation& sim,CharacterRef a,Action kind,uint32_t argum
     if(kind==Action::Frag||kind==Action::Smoke||kind==Action::Flash) {
         if(w.countExisting<Projectile>()>=kMaxProjectiles||!bag(a.bag,kind==Action::Frag?3:kind==Action::Smoke?4:5,-1))return;
         uint8_t grenade=kind==Action::Frag?1:kind==Action::Smoke?2:3;
-        auto eye=a.pos+Vec3{{},stanceHeight(a,config_.motor)-Fixed::fromRatio(1,10),{}};
+        auto eye=a.pos+Vec3{{},stanceHeight(a,config_.motor)-Real::fromRatio(1,10),{}};
         spawnProjectile(sim,Projectile{s.nextObject++,now+c.grenadeFuse,a.slot,
             grenade,eye,direction(a.yaw,a.pitch)*15_fx+Vec3{{},3_fx,{}},
             100,{},0});
@@ -210,11 +210,11 @@ void ActorHost::action(Simulation& sim,CharacterRef a,Action kind,uint32_t argum
     if(kind==Action::Attach){if(argument<6||argument>8||!(a.owned&(1u<<a.weaponIndex)))return;auto bit=uint8_t(1u<<(argument-6));if(!(a.attachments[a.weaponIndex]&bit)&&bag(a.bag,int32_t(argument),-1))a.attachments[a.weaponIndex]|=bit;return;}
     if(kind==Action::Vault) {
         if(!a.grounded||a.prone)return;
-        auto dir=direction(a.yaw,{})*2_fx;auto wall=collision_.cast(a.pos+Vec3{{},Fixed::fromRatio(1,2),{}},dir);
+        auto dir=direction(a.yaw,{})*2_fx;auto wall=collision_.cast(a.pos+Vec3{{},Real::fromRatio(1,2),{}},dir);
         if(!wall.hit)return;
         auto top=collision_.colliders().at(wall.id).bounds.max.y;
-        auto up=top-a.pos.y+Fixed::fromRatio(1,10);
-        if(up<=Fixed{}||up>Fixed::fromRatio(15,10))return;
+        auto up=top-a.pos.y+Real::fromRatio(1,10);
+        if(up<=Real{}||up>Real::fromRatio(15,10))return;
         auto height=stanceHeight(a,config_.motor);Vec3 center=a.pos+Vec3{{},height/2,{}},half{config_.motor.radius,height/2,config_.motor.radius};
         if(collision_.cast(center,{{},up,{}},half).hit||collision_.cast(center+Vec3{{},up,{}},dir,half).hit)return;
         a.pos+=Vec3{{},up,{}}+dir;a.velocity={};
@@ -239,8 +239,8 @@ void ActorHost::action(Simulation& sim,CharacterRef a,Action kind,uint32_t argum
     if(a.vehicle&&vehicleInteract(sim,a))return;
     if(a.vehicle){
         if(auto* v=w.tryGet<Vehicle>(vehicleEntity(sim,a.vehicle))){
-            HitPose exit=HitPose::of(a);exit.pos=v->pos+Vec3{2_fx,Fixed::fromRatio(1,10),{}};
-            auto box=actorBounds(exit,config_.motor);box.min.y+=Fixed::fromRatio(1,100);if(collision_.blocked(box))return;
+            HitPose exit=HitPose::of(a);exit.pos=v->pos+Vec3{2_fx,Real::fromRatio(1,10),{}};
+            auto box=actorBounds(exit,config_.motor);box.min.y+=Real::fromRatio(1,100);if(collision_.blocked(box))return;
             w.notifyComponentChange<CharacterBody>(a.entity);
             w.notifyComponentChange<Vehicle>(vehicleEntity(sim,a.vehicle));
             a.pos=exit.pos;v->driver=0;a.vehicle=0;
@@ -292,14 +292,14 @@ void ActorHost::action(Simulation& sim,CharacterRef a,Action kind,uint32_t argum
 }
 void ActorHost::actorSystems(Simulation& sim,CharacterRef a,Input& input) {
     auto& s=state(sim);World& w=sim.world();auto now=sim.tick();const auto& c=config_.systems;
-    a.recoil=fxMax(Fixed{},a.recoil-Fixed::fromRatio(1,config_.tickRate*5));a.aiming=(input.buttons&Aim)!=0;
+    a.recoil=fxMax(Real{},a.recoil-Real::fromRatio(1,config_.tickRate*5));a.aiming=(input.buttons&Aim)!=0;
     if(a.downed&&now>=a.bleedUntil){damage(sim,0,a,1000);input={};return;}
     bool frozen=config_.mode=="bomb"&&(s.match.end||now<s.match.start+c.freezeTicks);
     a.frozen=frozen;
     if(input.action!=Action::None&&(!frozen||input.action==Action::Buy))action(sim,a,input.action,input.argument);
     a.input.action=Action::None;
     if(a.activeAction!=Action::None) {
-        bool valid=near(a.pos,a.actionOrigin,Fixed::fromRatio(1,2))&&!(input.buttons&Fire)&&!input.forward&&!input.right;
+        bool valid=near(a.pos,a.actionOrigin,Real::fromRatio(1,2))&&!(input.buttons&Fire)&&!input.forward&&!input.right;
         if(a.activeAction==Action::Heal)valid&=has(a.bag,1)&&a.health<100;
         if(a.activeAction==Action::Plant)valid&=!s.match.planted&&s.match.carrier==a.slot;
         if(a.activeAction==Action::Interact&&a.actionTarget){const auto target=character(sim,uint8_t(a.actionTarget));valid&=target.downed&&target.health>0&&near(a.pos,target.pos,c.interactRange)&&!collision_.cast(a.pos+Vec3{{},1_fx,{}},target.pos-a.pos).hit;}
@@ -315,7 +315,7 @@ void ActorHost::actorSystems(Simulation& sim,CharacterRef a,Input& input) {
     if(a.climbing){bool in=false;for(auto ladder:ladders_)in|=inside(a.pos,ladder);if(!in)a.climbing=false;}
     if(a.vehicle&&!vehicleDrive(sim,a.vehicle))if(auto* vp=w.tryGet<Vehicle>(vehicleEntity(sim,a.vehicle))) {
         auto& v=*vp;
-        if(!frozen){v.yaw+=Fixed::fromRatio(input.right,1000)*sim.dt()/4;auto delta=direction(v.yaw,{})*v.speed*Fixed::fromRatio(input.forward,1000)*sim.dt();auto hit=collision_.cast(v.pos+Vec3{{},1_fx,{}},delta,{1_fx,1_fx,2_fx});v.pos+=delta*(hit.hit?fxMax(Fixed{},hit.fraction-Fixed::fromRatio(1,100)):1_fx);v.pos.x=fxClamp(v.pos.x,-config_.worldLimit,config_.worldLimit);v.pos.z=fxClamp(v.pos.z,-config_.worldLimit,config_.worldLimit);v.velocity=delta/sim.dt();}
+        if(!frozen){v.yaw+=Real::fromRatio(input.right,1000)*sim.dt()/4;auto delta=direction(v.yaw,{})*v.speed*Real::fromRatio(input.forward,1000)*sim.dt();auto hit=collision_.cast(v.pos+Vec3{{},1_fx,{}},delta,{1_fx,1_fx,2_fx});v.pos+=delta*(hit.hit?fxMax(Real{},hit.fraction-Real::fromRatio(1,100)):1_fx);v.pos.x=fxClamp(v.pos.x,-config_.worldLimit,config_.worldLimit);v.pos.z=fxClamp(v.pos.z,-config_.worldLimit,config_.worldLimit);v.velocity=delta/sim.dt();}
         a.pos=v.pos+Vec3{{},1_fx,{}};a.velocity=v.velocity;
         if(!reportRegionMoveIfCrossed(sim,a.entity) ||
            !reportRegionMoveIfCrossed(sim,vehicleEntity(sim,a.vehicle)))
@@ -337,14 +337,14 @@ bool ActorHost::stepOrdinaryProjectile(Simulation& sim,Projectile& p) {
     if(p.kind==0) {
         auto delta=p.velocity*sim.dt();
         auto length=delta.length();
-        if(length>p.remaining&&length>Fixed{})
+        if(length>p.remaining&&length>Real{})
             delta=delta*(p.remaining/length);
         remove=traceShot(sim,p.owner,p.pos,delta,p.damage,
                          config_.weapons[p.weapon],nullptr,&p);
         p.pos+=delta;
         p.remaining-=length;
         p.velocity.y-=config_.weapons[p.weapon].bulletGravity*sim.dt();
-        remove|=p.remaining<=Fixed{}||now>=p.expires;
+        remove|=p.remaining<=Real{}||now>=p.expires;
     } else if(p.kind==4) {
         remove=now>=p.expires;
     } else if(now<p.expires) {
@@ -361,7 +361,7 @@ bool ActorHost::stepOrdinaryProjectile(Simulation& sim,Projectile& p) {
                 auto target=character(sim,uint8_t(k));
                 if(target.health<=0)continue;
                 auto eye=target.pos+Vec3{{},stanceHeight(target,config_.motor)
-                                                  -Fixed::fromRatio(1,10),{}};
+                                                  -Real::fromRatio(1,10),{}};
                 auto delta=eye-p.pos;
                 auto distance=delta.length();
                 auto radius=p.kind==1?c.blastRadius:c.flashRadius;
@@ -371,7 +371,7 @@ bool ActorHost::stepOrdinaryProjectile(Simulation& sim,Projectile& p) {
                            int32_t((100_fx*(1_fx-distance/radius)).floorInt()));
                 else {
                     auto facing=direction(target.yaw,target.pitch).dot(Vec3{}-delta);
-                    auto duration=facing>Fixed{}?c.flashTicks:c.flashTicks/4;
+                    auto duration=facing>Real{}?c.flashTicks:c.flashTicks/4;
                     target.blindUntil=std::max(target.blindUntil,now+duration);
                 }
             }

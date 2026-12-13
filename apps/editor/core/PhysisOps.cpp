@@ -72,10 +72,10 @@ Json readFrame(const World& world, const DiagnosticRequest& req, DebugPalette pa
     for (size_t i = 0; i < raster.valid.size(); ++i) {
         const auto c = diagnosticColor(raster,i,palette);
         colors.push(Json::number(int64_t((c.r << 16) | (c.g << 8) | c.b)));
-        values.push(raster.valid[i] ? Json::number(Fixed::fromRaw(raster.rawValues[i]).toDouble(),6) : Json{});
+        values.push(raster.valid[i] ? Json::number(fromQ16(raster.rawValues[i]).toDouble(),6) : Json{});
     }
     const auto* state = world.resourceConst<State>();
-    auto ring = [&](const char* kind, Vec3 center, Fixed radius) {
+    auto ring = [&](const char* kind, Vec3 center, Real radius) {
         const double metres = state->settings.cellSizeMeters;
         Json row = Json::object();
         row.set("kind",Json::string(kind));

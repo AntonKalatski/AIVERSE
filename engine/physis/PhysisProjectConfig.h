@@ -46,18 +46,18 @@ inline std::optional<InstallOptions> optionsFromMap(const Json& map) {
     options.climate.height = std::int32_t(integer(grid,"height",1,1024));
     options.climate.cellSizeMeters = std::int32_t(integer(grid,"cellSizeMeters",1,100000));
     options.climate.seed = std::uint64_t(integer(grid,"seed",0,2147483647));
-    const auto numeric = [&](const char* key, Fixed lo, Fixed hi) -> Fixed {
+    const auto numeric = [&](const char* key, Real lo, Real hi) -> Real {
         const auto& value = climate[key];
         if (!value.isNumber())
             throw std::invalid_argument(std::string("PHYSIS climate number required: ") + key);
-        const Fixed fixed = value.fx();
+        const Real fixed = value.fx();
         if (fixed < lo || fixed > hi)
             throw std::out_of_range(std::string("PHYSIS climate bounds: ") + key);
         return fixed;
     };
     options.climate.baseTemperature = numeric("baseTemperature",
-                                             Fixed::fromInt(-80), Fixed::fromInt(80));
-    options.climate.baseHumidity = numeric("baseHumidity", Fixed{}, Fixed::fromInt(1));
+                                             Real::fromInt(-80), Real::fromInt(80));
+    options.climate.baseHumidity = numeric("baseHumidity", Real{}, Real::fromInt(1));
     const auto readFlag = [&](const char* key) {
         const auto& j = config[key];
         if (!j.isNull() && j.type() != Json::Type::Bool)
@@ -110,10 +110,10 @@ inline std::optional<InstallOptions> optionsFromMap(const Json& map) {
     // Optional fire / flood coefficients (DisasterConfig, per tick).
     if (const Json& dc = config["disasterConfig"]; !dc.isNull()) {
         if (!dc.isObject()) throw std::invalid_argument("PHYSIS disasterConfig must be an object");
-        const auto rate = [&](const char* key, Fixed& field) {
+        const auto rate = [&](const char* key, Real& field) {
             const Json& v = dc[key];
             if (v.isNull()) return;
-            if (!v.isNumber() || v.fx() < Fixed{} || v.fx() > Fixed::fromInt(1))
+            if (!v.isNumber() || v.fx() < Real{} || v.fx() > Real::fromInt(1))
                 throw std::invalid_argument(std::string("PHYSIS disasterConfig 0..1 number: ") + key);
             field = v.fx();
         };
@@ -139,11 +139,11 @@ inline std::optional<InstallOptions> optionsFromMap(const Json& map) {
                 !a["radiusMeters"].isNumber())
                 throw std::invalid_argument("PHYSIS anchor needs x, z, radiusMeters");
             ActivityAnchor anchor;
-            anchor.position = {a["x"].fx(), Fixed{}, a["z"].fx()};
+            anchor.position = {a["x"].fx(), Real{}, a["z"].fx()};
             anchor.radiusMeters = a["radiusMeters"].fx();
-            if (anchor.radiusMeters <= Fixed{} || anchor.radiusMeters > Fixed::fromInt(1000000) ||
-                fxAbs(anchor.position.x) > Fixed::fromInt(100000000) ||
-                fxAbs(anchor.position.z) > Fixed::fromInt(100000000))
+            if (anchor.radiusMeters <= Real{} || anchor.radiusMeters > Real::fromInt(1000000) ||
+                fxAbs(anchor.position.x) > Real::fromInt(100000000) ||
+                fxAbs(anchor.position.z) > Real::fromInt(100000000))
                 throw std::out_of_range("PHYSIS anchor bounds");
             options.anchors.push_back(anchor);
         }
@@ -179,12 +179,12 @@ inline void clearFuelOnWater(Simulation& sim, const Json& physisBlock) {
     for (const Entity e : state->cells) {
         const auto* c = sim.world().tryGetConst<Cell>(e);
         if (!c) continue;
-        const Fixed x = Fixed::fromInt(std::int64_t(c->x) * cs) + Fixed::fromRatio(cs, 2);
-        const Fixed z = Fixed::fromInt(std::int64_t(c->z) * cs) + Fixed::fromRatio(cs, 2);
-        if (sim.module().environmentWaterDepth(sim, x, z) >= Fixed::fromRatio(1, 5)) wet.push_back(e);
+        const Real x = Real::fromInt(std::int64_t(c->x) * cs) + Real::fromRatio(cs, 2);
+        const Real z = Real::fromInt(std::int64_t(c->z) * cs) + Real::fromRatio(cs, 2);
+        if (sim.module().environmentWaterDepth(sim, x, z) >= Real::fromRatio(1, 5)) wet.push_back(e);
     }
     for (const Entity e : wet)
-        if (auto* hz = sim.world().tryGet<HazardCell>(e)) { hz->fuel = Fixed{}; hz->fire = Fixed{}; }
+        if (auto* hz = sim.world().tryGet<HazardCell>(e)) { hz->fuel = Real{}; hz->fire = Real{}; }
 }
 
 // Authored fires: stateless, applied after the tick whose climate tick

@@ -15,11 +15,11 @@ static int failures = 0;
 #define CHECK(cond) do{if(!(cond)){++failures;std::fprintf(stderr,"FAIL %s:%d %s\n",__FILE__,__LINE__,#cond);if(failures>30)std::exit(1);}}while(0)
 
 namespace {
-Fixed fx(int a, int b = 1) { return Fixed::fromRatio(a, b); }
+Real fx(int a, int b = 1) { return Real::fromRatio(a, b); }
 struct Rng { uint64_t s; explicit Rng(uint64_t v) : s(v * 0x9e3779b97f4a7c15ull + 7) {} uint32_t next() { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return uint32_t(s >> 11); } };
-double D(Fixed f) { return f.toDouble(); }
+double D(Real f) { return f.toDouble(); }
 
-bool feasible(const CircleNavigation& nav, const CircleRoute& r, Fixed skin) {
+bool feasible(const CircleNavigation& nav, const CircleRoute& r, Real skin) {
     const auto& cs = nav.circles();
     for (const auto& st : r.steps) {
         if (st.link != kCircleNone) continue;
@@ -69,13 +69,13 @@ void randomScenes() {
     for (int sc = 0; sc < 40; ++sc) {
         std::vector<NavCircle> cs;
         const int n = 4 + int(rng.next() % 20);
-        for (int i = 0; i < n; ++i) cs.push_back({{Fixed::fromRaw(int64_t(rng.next() % (40 << 16))), Fixed::fromRaw(int64_t(rng.next() % (40 << 16)))}, Fixed::fromRaw(int64_t(16384 + rng.next() % (4 << 16)))});
+        for (int i = 0; i < n; ++i) cs.push_back({{fromQ16(int64_t(rng.next() % (40 << 16))), fromQ16(int64_t(rng.next() % (40 << 16)))}, fromQ16(int64_t(16384 + rng.next() % (4 << 16)))});
         CircleNavigation nav;
         CircleNavConfig cfg; cfg.agentRadius = fx(1, 4);
         CHECK(nav.build(cs, cfg));
         for (int q = 0; q < 6; ++q) {
-            const Vec2 a{Fixed::fromRaw(int64_t(rng.next() % (40 << 16))), Fixed::fromRaw(int64_t(rng.next() % (40 << 16)))};
-            const Vec2 b{Fixed::fromRaw(int64_t(rng.next() % (40 << 16))), Fixed::fromRaw(int64_t(rng.next() % (40 << 16)))};
+            const Vec2 a{fromQ16(int64_t(rng.next() % (40 << 16))), fromQ16(int64_t(rng.next() % (40 << 16)))};
+            const Vec2 b{fromQ16(int64_t(rng.next() % (40 << 16))), fromQ16(int64_t(rng.next() % (40 << 16)))};
             const auto r = nav.findPath(a, b);
             // Dijkstra over the same graph
             const auto T = nav.tables({a, b});

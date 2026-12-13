@@ -327,13 +327,13 @@ inline MapHydration hydrateMap(Simulation& sim,const Json& map,
             throw std::invalid_argument("World Processes: EVOLVE area requires numeric map X/Z");
         const auto quantized=[](const Json& source)->std::int64_t{
             const auto coordinate=source.fx(); // exact canonical game Fixed quantization
-            if(coordinate.raw>Fixed::kOne*1000000ll||
-               coordinate.raw< -Fixed::kOne*1000000ll)
+            if(q16(coordinate)>kQ16One*1000000ll||
+               q16(coordinate)< -kQ16One*1000000ll)
                 throw std::invalid_argument("World Processes: EVOLVE center outside bounds");
             // Round to nearest centimetre, ties away from zero, as Studio does.
-            const auto scaled=coordinate.raw*100;
-            return scaled>=0?(scaled+Fixed::kOne/2)/Fixed::kOne:
-                             (scaled-Fixed::kOne/2)/Fixed::kOne;
+            const auto scaled=q16(coordinate)*100;
+            return scaled>=0?(scaled+kQ16One/2)/kQ16One:
+                             (scaled-kQ16One/2)/kQ16One;
         };
         auto area=sim.world().get<evolve::Area>(placed[i]);
         area.centerXcm=quantized(position[0])+area.centerXcm;

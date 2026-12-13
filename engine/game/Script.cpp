@@ -111,27 +111,30 @@ void Vm::close() { if (L) lua_close(L); L = nullptr; }
 
 // ================================================================= fx
 
-void pushFx(lua_State* L, Fixed v) {
-    auto* p = static_cast<int64_t*>(lua_newuserdatauv(L, sizeof(int64_t), 0));
-    *p = v.raw;
+void pushFx(lua_State* L, Real v) {
+    auto* p = static_cast<Real*>(lua_newuserdatauv(L, sizeof(Real), 0));
+    *p = v;
     luaL_setmetatable(L, kFxMeta);
 }
 
-Fixed* testFx(lua_State* L, int idx) {
-    return static_cast<Fixed*>(luaL_testudata(L, idx, kFxMeta));
+Real* testFx(lua_State* L, int idx) {
+    return static_cast<Real*>(luaL_testudata(L, idx, kFxMeta));
 }
 
 namespace {
 constexpr int64_t kMaxFxInt = int64_t(1) << 46;
-Fixed fromDouble(double d) { return Fixed::fromRaw(int64_t(d * double(Fixed::kOne))); } // view scripts only
+Real fromDouble(double d) {   // view scripts only
+    if constexpr (kDeterministicSimulation) return fromQ16(int64_t(d * double(kQ16One)));
+    else return realFromDouble(d);
+}
 }
 
-bool argFx(lua_State* L, Vm& vm, int idx, Fixed& out, const char* what) {
-    if (Fixed* f = testFx(L, idx)) { out = *f; return true; }
+bool argFx(lua_State* L, Vm& vm, int idx, Real& out, const char* what) {
+    if (Real* f = testFx(L, idx)) { out = *f; return true; }
     if (lua_isinteger(L, idx)) {
         lua_Integer i = lua_tointeger(L, idx);
         if (i > kMaxFxInt || i < -kMaxFxInt) { vm.err = std::string(what) + ": number out of range"; return false; }
-        out = Fixed::fromInt(i);
+        out = Real::fromInt(i);
         return true;
     }
     if (lua_type(L, idx) == LUA_TNUMBER) {
@@ -143,30 +146,30 @@ bool argFx(lua_State* L, Vm& vm, int idx, Fixed& out, const char* what) {
     return false;
 }
 
-bool optFx(lua_State* L, Vm& vm, int idx, Fixed& out, Fixed def, const char* what) {
+bool optFx(lua_State* L, Vm& vm, int idx, Real& out, Real def, const char* what) {
     if (lua_isnoneornil(L, idx)) { out = def; return true; }
     return argFx(L, vm, idx, out, what);
 }
 
 bool argInt(lua_State* L, Vm& vm, int idx, int64_t& out, const char* what) {
     if (lua_isinteger(L, idx)) { out = lua_tointeger(L, idx); return true; }
-    if (Fixed* f = testFx(L, idx)) { out = f->floorInt(); return true; }
+    if (Real* f = testFx(L, idx)) { out = f->floorInt(); return true; }
     if (lua_type(L, idx) == LUA_TNUMBER && vm.mode == Mode::View) { out = int64_t(lua_tonumber(L, idx)); return true; }
     vm.err = std::string(what) + (lua_type(L, idx) == LUA_TNUMBER ? ": got a float - use integers" : ": integer expected");
     return false;
 }
 
 double toDouble(lua_State* L, int idx) {
-    if (Fixed* f = testFx(L, idx)) return f->toDouble();
+    if (Real* f = testFx(L, idx)) return f->toDouble();
     return lua_tonumber(L, idx);
 }
 
-std::string fxText(Fixed v) {
+std::string fxText(Real v) {
     // integer-only: identical text on every platform (no printf of doubles)
-    const bool neg = v.raw < 0;
-    uint64_t r = neg ? uint64_t(0) - uint64_t(v.raw) : uint64_t(v.raw);
-    uint64_t ip = r >> Fixed::kFracBits;
-    uint64_t frac = ((r & uint64_t(Fixed::kOne - 1)) * 10000 + uint64_t(Fixed::kOne / 2)) >> Fixed::kFracBits; // 4 decimals
+    const bool neg = v < Real{};
+    uint64_t r = neg ? uint64_t(0) - uint64_t(q16(v)) : uint64_t(q16(v));
+    uint64_t ip = r >> kQ16FracBits;
+    uint64_t frac = ((r & uint64_t(kQ16One - 1)) * 10000 + uint64_t(kQ16One / 2)) >> kQ16FracBits; // 4 decimals
     if (frac >= 10000) { ++ip; frac -= 10000; }
     std::string s = (neg && (ip || frac) ? "-" : "") + std::to_string(ip);
     if (frac) {
@@ -181,42 +184,48 @@ std::string fxText(Fixed v) {
 
 namespace {
 // Both operands of an fx metamethod (integers or fx; floats only in view scripts).
-int fxPair(lua_State* L, Vm& vm, Fixed& a, Fixed& b) {
+int fxPair(lua_State* L, Vm& vm, Real& a, Real& b) {
     if (!argFx(L, vm, 1, a, "fx arithmetic") || !argFx(L, vm, 2, b, "fx arithmetic")) return -1;
     return 0;
 }
-int fxAdd(lua_State* L, Vm& vm) { Fixed a, b; if (fxPair(L, vm, a, b)) return -1; pushFx(L, a + b); return 1; }
-int fxSub(lua_State* L, Vm& vm) { Fixed a, b; if (fxPair(L, vm, a, b)) return -1; pushFx(L, a - b); return 1; }
-int fxMul(lua_State* L, Vm& vm) { Fixed a, b; if (fxPair(L, vm, a, b)) return -1; pushFx(L, a * b); return 1; }
+int fxAdd(lua_State* L, Vm& vm) { Real a, b; if (fxPair(L, vm, a, b)) return -1; pushFx(L, a + b); return 1; }
+int fxSub(lua_State* L, Vm& vm) { Real a, b; if (fxPair(L, vm, a, b)) return -1; pushFx(L, a - b); return 1; }
+int fxMul(lua_State* L, Vm& vm) { Real a, b; if (fxPair(L, vm, a, b)) return -1; pushFx(L, a * b); return 1; }
 int fxDiv(lua_State* L, Vm& vm) {
-    Fixed a, b;
+    Real a, b;
     if (fxPair(L, vm, a, b)) return -1;
-    if (b.raw == 0) return fail(vm, "fx division by zero");
+    if (b == Real{}) return fail(vm, "fx division by zero");
     pushFx(L, a / b);
     return 1;
 }
 int fxIdiv(lua_State* L, Vm& vm) {
-    Fixed a, b;
+    Real a, b;
     if (fxPair(L, vm, a, b)) return -1;
-    if (b.raw == 0) return fail(vm, "fx division by zero");
-    pushFx(L, Fixed::fromInt((a / b).floorInt()));
+    if (b == Real{}) return fail(vm, "fx division by zero");
+    pushFx(L, Real::fromInt((a / b).floorInt()));
     return 1;
 }
 int fxMod(lua_State* L, Vm& vm) {
-    Fixed a, b;
+    Real a, b;
     if (fxPair(L, vm, a, b)) return -1;
-    if (b.raw == 0) return fail(vm, "fx modulo by zero");
-    int64_t m = a.raw % b.raw;
-    if (m != 0 && ((m < 0) != (b.raw < 0))) m += b.raw;
-    pushFx(L, Fixed::fromRaw(m));
+    if (b == Real{}) return fail(vm, "fx modulo by zero");
+    if constexpr (kDeterministicSimulation) {
+        int64_t m = q16(a) % q16(b);
+        if (m != 0 && ((m < 0) != (b < Real{}))) m += q16(b);
+        pushFx(L, fromQ16(m));
+    } else {   // floor modulo, sign of the divisor (Lua %)
+        double m = std::fmod(a.toDouble(), b.toDouble());
+        if (m != 0.0 && ((m < 0.0) != (b < Real{}))) m += b.toDouble();
+        pushFx(L, realFromDouble(m));
+    }
     return 1;
 }
-int fxUnm(lua_State* L, Vm& vm) { Fixed a; if (!argFx(L, vm, 1, a, "fx")) return -1; pushFx(L, -a); return 1; }
-int fxEq(lua_State* L, Vm& vm) { Fixed a, b; if (fxPair(L, vm, a, b)) return -1; lua_pushboolean(L, a == b); return 1; }
-int fxLt(lua_State* L, Vm& vm) { Fixed a, b; if (fxPair(L, vm, a, b)) return -1; lua_pushboolean(L, a < b); return 1; }
-int fxLe(lua_State* L, Vm& vm) { Fixed a, b; if (fxPair(L, vm, a, b)) return -1; lua_pushboolean(L, a <= b); return 1; }
+int fxUnm(lua_State* L, Vm& vm) { Real a; if (!argFx(L, vm, 1, a, "fx")) return -1; pushFx(L, -a); return 1; }
+int fxEq(lua_State* L, Vm& vm) { Real a, b; if (fxPair(L, vm, a, b)) return -1; lua_pushboolean(L, a == b); return 1; }
+int fxLt(lua_State* L, Vm& vm) { Real a, b; if (fxPair(L, vm, a, b)) return -1; lua_pushboolean(L, a < b); return 1; }
+int fxLe(lua_State* L, Vm& vm) { Real a, b; if (fxPair(L, vm, a, b)) return -1; lua_pushboolean(L, a <= b); return 1; }
 int fxToString(lua_State* L, Vm& vm) {
-    Fixed a;
+    Real a;
     if (!argFx(L, vm, 1, a, "fx")) return -1;
     std::string s = fxText(a);
     lua_pushlstring(L, s.data(), s.size());
@@ -224,7 +233,7 @@ int fxToString(lua_State* L, Vm& vm) {
 }
 int fxConcat(lua_State* L, Vm&) {
     for (int i = 1; i <= 2; ++i) {
-        if (Fixed* f = testFx(L, i)) { std::string s = fxText(*f); lua_pushlstring(L, s.data(), s.size()); }
+        if (Real* f = testFx(L, i)) { std::string s = fxText(*f); lua_pushlstring(L, s.data(), s.size()); }
         else lua_pushvalue(L, i);
         if (!lua_isstring(L, -1)) { lua_pop(L, 1); lua_pushstring(L, luaL_typename(L, i)); }
     }
@@ -235,33 +244,33 @@ int fxConcat(lua_State* L, Vm&) {
 int fxNew(lua_State* L, Vm& vm) {
     if (lua_type(L, 1) == LUA_TSTRING) {
         bool ok = false;
-        Fixed v = Fixed::parse(lua_tostring(L, 1), &ok);
+        Real v = Real::parse(lua_tostring(L, 1), &ok);
         if (!ok) return fail(vm, std::string("fx: not a decimal number: '") + lua_tostring(L, 1) + "'");
         pushFx(L, v);
         return 1;
     }
-    Fixed a;
+    Real a;
     if (!argFx(L, vm, 1, a, "fx")) return -1;
     if (!lua_isnoneornil(L, 2)) {
-        Fixed b;
+        Real b;
         if (!argFx(L, vm, 2, b, "fx")) return -1;
-        if (b.raw == 0) return fail(vm, "fx: division by zero");
+        if (b == Real{}) return fail(vm, "fx: division by zero");
         a = a / b;
     }
     pushFx(L, a);
     return 1;
 }
 int fxCall(lua_State* L, Vm& vm) { lua_remove(L, 1); return fxNew(L, vm); }   // fx(...) through the table's __call
-int fxRaw(lua_State* L, Vm& vm) { int64_t r; if (!argInt(L, vm, 1, r, "fx.raw")) return -1; pushFx(L, Fixed::fromRaw(r)); return 1; }
-int fxSqrtL(lua_State* L, Vm& vm) { Fixed a; if (!argFx(L, vm, 1, a, "fx.sqrt")) return -1; pushFx(L, fxSqrt(a)); return 1; }
-int fxAbsL(lua_State* L, Vm& vm) { Fixed a; if (!argFx(L, vm, 1, a, "fx.abs")) return -1; pushFx(L, fxAbs(a)); return 1; }
-int fxMinL(lua_State* L, Vm& vm) { Fixed a, b; if (fxPair(L, vm, a, b)) return -1; pushFx(L, fxMin(a, b)); return 1; }
-int fxMaxL(lua_State* L, Vm& vm) { Fixed a, b; if (fxPair(L, vm, a, b)) return -1; pushFx(L, fxMax(a, b)); return 1; }
-int fxFloorL(lua_State* L, Vm& vm) { Fixed a; if (!argFx(L, vm, 1, a, "fx.floor")) return -1; lua_pushinteger(L, a.floorInt()); return 1; }
-int fxCeilL(lua_State* L, Vm& vm) { Fixed a; if (!argFx(L, vm, 1, a, "fx.ceil")) return -1; lua_pushinteger(L, -((-a).floorInt())); return 1; }
-int fxRoundL(lua_State* L, Vm& vm) { Fixed a; if (!argFx(L, vm, 1, a, "fx.round")) return -1; lua_pushinteger(L, (a + Fixed::fromRatio(1, 2)).floorInt()); return 1; }
-int fxTruncL(lua_State* L, Vm& vm) { Fixed a; if (!argFx(L, vm, 1, a, "fx.int")) return -1; lua_pushinteger(L, a.toInt()); return 1; }
-int fxRawOf(lua_State* L, Vm& vm) { Fixed a; if (!argFx(L, vm, 1, a, "fx.rawof")) return -1; lua_pushinteger(L, a.raw); return 1; }
+int fxRaw(lua_State* L, Vm& vm) { int64_t r; if (!argInt(L, vm, 1, r, "fx.raw")) return -1; pushFx(L, fromQ16(r)); return 1; }
+int fxSqrtL(lua_State* L, Vm& vm) { Real a; if (!argFx(L, vm, 1, a, "fx.sqrt")) return -1; pushFx(L, fxSqrt(a)); return 1; }
+int fxAbsL(lua_State* L, Vm& vm) { Real a; if (!argFx(L, vm, 1, a, "fx.abs")) return -1; pushFx(L, fxAbs(a)); return 1; }
+int fxMinL(lua_State* L, Vm& vm) { Real a, b; if (fxPair(L, vm, a, b)) return -1; pushFx(L, fxMin(a, b)); return 1; }
+int fxMaxL(lua_State* L, Vm& vm) { Real a, b; if (fxPair(L, vm, a, b)) return -1; pushFx(L, fxMax(a, b)); return 1; }
+int fxFloorL(lua_State* L, Vm& vm) { Real a; if (!argFx(L, vm, 1, a, "fx.floor")) return -1; lua_pushinteger(L, a.floorInt()); return 1; }
+int fxCeilL(lua_State* L, Vm& vm) { Real a; if (!argFx(L, vm, 1, a, "fx.ceil")) return -1; lua_pushinteger(L, -((-a).floorInt())); return 1; }
+int fxRoundL(lua_State* L, Vm& vm) { Real a; if (!argFx(L, vm, 1, a, "fx.round")) return -1; lua_pushinteger(L, (a + Real::fromRatio(1, 2)).floorInt()); return 1; }
+int fxTruncL(lua_State* L, Vm& vm) { Real a; if (!argFx(L, vm, 1, a, "fx.int")) return -1; lua_pushinteger(L, a.toInt()); return 1; }
+int fxRawOf(lua_State* L, Vm& vm) { Real a; if (!argFx(L, vm, 1, a, "fx.rawof")) return -1; lua_pushinteger(L, q16(a)); return 1; }
 int fxIsL(lua_State* L, Vm&) { lua_pushboolean(L, testFx(L, 1) != nullptr); return 1; }
 int fxNum(lua_State* L, Vm& vm) {
     if (vm.mode == Mode::Sim) return fail(vm, "fx.num: floats are only available in view scripts");
@@ -269,7 +278,7 @@ int fxNum(lua_State* L, Vm& vm) {
     return 1;
 }
 int fxLerp(lua_State* L, Vm& vm) {
-    Fixed a, b, t;
+    Real a, b, t;
     if (!argFx(L, vm, 1, a, "fx.lerp") || !argFx(L, vm, 2, b, "fx.lerp") || !argFx(L, vm, 3, t, "fx.lerp")) return -1;
     pushFx(L, a + (b - a) * t);
     return 1;
@@ -287,7 +296,7 @@ void openFx(Vm& vm) {
         {"__mod", bind<fxMod>}, {"__unm", bind<fxUnm>}, {"__eq", bind<fxEq>}, {"__lt", bind<fxLt>}, {"__le", bind<fxLe>},
         {"__tostring", bind<fxToString>}, {"__concat", bind<fxConcat>}, {nullptr, nullptr}};
     luaL_newlib(L, funcs);                        // fx
-    lua_pushinteger(L, Fixed::kOne); lua_setfield(L, -2, "ONE_RAW");
+    lua_pushinteger(L, kQ16One); lua_setfield(L, -2, "ONE_RAW");
     luaL_newmetatable(L, kFxMeta);                // fx, meta
     luaL_setfuncs(L, meta, 0);
     lua_pushvalue(L, -2); lua_setfield(L, -2, "__index");   // methods: v:floor(), v:int(), v:num()...
@@ -307,7 +316,7 @@ int sbPrint(lua_State* L, Vm& vm) {
     for (int i = 1; i <= n; ++i) {
         size_t len = 0;
         const char* s = nullptr;
-        if (Fixed* f = testFx(L, i)) { line += (i > 1 ? "\t" : "") + fxText(*f); continue; }
+        if (Real* f = testFx(L, i)) { line += (i > 1 ? "\t" : "") + fxText(*f); continue; }
         if (lua_type(L, i) == LUA_TSTRING || lua_type(L, i) == LUA_TNUMBER) s = lua_tolstring(L, i, &len);
         if (i > 1) line += '\t';
         if (s) line.append(s, len);
@@ -336,7 +345,7 @@ int sbSetMetatable(lua_State* L, Vm& vm) {
 }
 
 int sbToNumber(lua_State* L, Vm& vm) {
-    if (Fixed* f = testFx(L, 1)) { pushFx(L, *f); return 1; }
+    if (Real* f = testFx(L, 1)) { pushFx(L, *f); return 1; }
     if (lua_isinteger(L, 1)) { lua_settop(L, 1); return 1; }
     if (lua_type(L, 1) == LUA_TSTRING && lua_isnoneornil(L, 2)) {
         size_t len = 0;
@@ -374,7 +383,7 @@ int sbToNumber(lua_State* L, Vm& vm) {
 
 // math for simulation scripts: integer functions, fx-aware, random from the simulation RNG
 int mAbs(lua_State* L, Vm& vm) {
-    if (Fixed* f = testFx(L, 1)) { pushFx(L, fxAbs(*f)); return 1; }
+    if (Real* f = testFx(L, 1)) { pushFx(L, fxAbs(*f)); return 1; }
     int64_t v; if (!argInt(L, vm, 1, v, "math.abs")) return -1;
     lua_pushinteger(L, v < 0 ? lua_Integer(0 - uint64_t(v)) : v);
     return 1;
@@ -384,7 +393,7 @@ int mMinMax(lua_State* L, Vm& vm, bool isMax) {
     if (n < 1) return fail(vm, "math.min/max: value expected");
     int best = 1;
     for (int i = 1; i <= n; ++i) {
-        Fixed v, b;
+        Real v, b;
         if (!argFx(L, vm, i, v, "math.min/max") || !argFx(L, vm, best, b, "math.min/max")) return -1;
         if (isMax ? b < v : v < b) best = i;
     }
@@ -395,13 +404,13 @@ int mMin(lua_State* L, Vm& vm) { return mMinMax(L, vm, false); }
 int mMax(lua_State* L, Vm& vm) { return mMinMax(L, vm, true); }
 int mFloor(lua_State* L, Vm& vm) { int64_t v; if (!argInt(L, vm, 1, v, "math.floor")) return -1; lua_pushinteger(L, v); return 1; }
 int mCeil(lua_State* L, Vm& vm) {
-    if (Fixed* f = testFx(L, 1)) { lua_pushinteger(L, -((-*f).floorInt())); return 1; }
+    if (Real* f = testFx(L, 1)) { lua_pushinteger(L, -((-*f).floorInt())); return 1; }
     int64_t v; if (!argInt(L, vm, 1, v, "math.ceil")) return -1; lua_pushinteger(L, v); return 1;
 }
-int mSqrt(lua_State* L, Vm& vm) { Fixed a; if (!argFx(L, vm, 1, a, "math.sqrt")) return -1; pushFx(L, fxSqrt(a)); return 1; }
+int mSqrt(lua_State* L, Vm& vm) { Real a; if (!argFx(L, vm, 1, a, "math.sqrt")) return -1; pushFx(L, fxSqrt(a)); return 1; }
 int mToInteger(lua_State* L, Vm&) {
     if (lua_isinteger(L, 1)) lua_settop(L, 1);
-    else if (Fixed* f = testFx(L, 1); f && (f->raw & (Fixed::kOne - 1)) == 0) lua_pushinteger(L, f->floorInt());
+    else if (Real* f = testFx(L, 1); f && isWhole(*f)) lua_pushinteger(L, f->floorInt());
     else lua_pushnil(L);
     return 1;
 }
@@ -634,8 +643,8 @@ bool Vm::open(Mode m, size_t limit) {
 void pushJson(lua_State* L, const Json& j) {
     switch (j.type()) {
     case Json::Type::Number: {
-        Fixed v = j.fx();
-        if ((v.raw & (Fixed::kOne - 1)) == 0) lua_pushinteger(L, v.floorInt());
+        Real v = j.fx();
+        if (isWhole(v)) lua_pushinteger(L, v.floorInt());
         else pushFx(L, v);
         break;
     }
@@ -678,7 +687,7 @@ bool serialize(lua_State* L, int idx, std::string& out, std::string& where, int 
         return true;
     }
     case LUA_TUSERDATA:
-        if (Fixed* f = testFx(L, idx)) { out += 'x'; putU64(out, uint64_t(f->raw)); return true; }
+        if (Real* f = testFx(L, idx)) { out += 'x'; putU64(out, f->bits()); return true; }
         where = "userdata";
         return false;
     case LUA_TTABLE: {
@@ -774,7 +783,7 @@ size_t deserialize(lua_State* L, const std::string& in, size_t pos, int depth) {
     case 't': lua_pushboolean(L, 1); return pos;
     case 'f': lua_pushboolean(L, 0); return pos;
     case 'i': if (pos + 8 > in.size()) break; lua_pushinteger(L, lua_Integer(getU64(in, pos))); return pos + 8;
-    case 'x': if (pos + 8 > in.size()) break; pushFx(L, Fixed::fromRaw(int64_t(getU64(in, pos)))); return pos + 8;
+    case 'x': if (pos + 8 > in.size()) break; pushFx(L, realFromBits(getU64(in, pos))); return pos + 8;
     case 's': {
         if (pos + 8 > in.size()) break;
         uint64_t n = getU64(in, pos);
@@ -947,7 +956,7 @@ bool protectedCall(Vm& vm, int nargs, int nresults, std::string* error) {
     if (!vm.exceeded) lua_sethook(L, countHook, LUA_MASKCOUNT, kHookStep);   // resets the residual count: deterministic
     if (lua_pcall(L, nargs, nresults, 0) == LUA_OK) return true;
     std::string m;
-    if (Fixed* f = testFx(L, -1)) m = fxText(*f);
+    if (Real* f = testFx(L, -1)) m = fxText(*f);
     else if (lua_type(L, -1) == LUA_TSTRING || lua_type(L, -1) == LUA_TNUMBER) m = lua_tostring(L, -1);
     else m = std::string("error object is a ") + luaL_typename(L, -1);
     lua_pop(L, 1);

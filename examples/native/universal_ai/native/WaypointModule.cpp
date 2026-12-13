@@ -190,7 +190,7 @@ public:
                     (void)sampleAiDecisionLod(current,b.actor,collective.lod,
                         observerDistance(read,b.actor,collective.observer),b.actor.packed()+1,!idle);
                 const bool arrived=lane&&p.visited<2 &&
-                    (tr->pos-lane->points[p.visited]).xz().length()<=Fixed::fromRatio(3,4);
+                    (tr->pos-lane->points[p.visited]).xz().length()<=Real::fromRatio(3,4);
                 if(analysis)ai_waypoint_demo::observeRouteReflection(game,current,b,lane,idle);
                 // Reward the prior accepted movement only when its actual
                 // outcome is observable at the existing route owner barrier.
@@ -208,7 +208,7 @@ public:
                                     if(actor!=b.actor||tick<=pending.acceptedTick||!route||!position||
                                         !aiGameOrderActor(game,current,actor,b.owner)||!aiGameOrderIdle(snapshot,actor)||
                                         route->progress.visited>=2||pending.action!=ai_waypoint_demo::desiredAction(route->progress))return false;
-                                    const bool reached=(position->pos-b.points[route->progress.visited]).xz().length()<=Fixed::fromRatio(3,4);
+                                    const bool reached=(position->pos-b.points[route->progress.visited]).xz().length()<=Real::fromRatio(3,4);
                                     return value==(reached?1000:-500);
                                 });
                         }

@@ -55,13 +55,13 @@ int main() {
     };
     ForestNereidMicroJunctionSettings mouthCfg;
     assert(!nearestNereidMicroCell(
-        {Fixed::fromRaw(std::numeric_limits<int64_t>::max()),
-         Fixed{},Fixed{}},1,neverQuery,mouthCfg));
+        {fromQ16(std::numeric_limits<int64_t>::max()),
+         Real{},Real{}},1,neverQuery,mouthCfg));
     assert(!nearestNereidMicroCell(
-        {Fixed::fromRaw(std::numeric_limits<int64_t>::min()),
-         Fixed{},Fixed{}},1,neverQuery,mouthCfg));
+        {fromQ16(std::numeric_limits<int64_t>::min()),
+         Real{},Real{}},1,neverQuery,mouthCfg));
     assert(!nearestNereidMicroCell(
-        {Fixed{},Fixed{},Fixed::fromRaw(
+        {Real{},Real{},fromQ16(
             std::numeric_limits<int64_t>::max())},
         1,neverQuery,mouthCfg));
     // Exercise the other public entry point directly. Empty ECS has no
@@ -114,7 +114,7 @@ int main() {
         return ForestMicroSample{};
     };
     const auto nearNegative=nearestNereidMicroCell(
-        {Fixed::fromInt(-2),Fixed{},Fixed::fromInt(-2)},
+        {Real::fromInt(-2),Real{},Real::fromInt(-2)},
         7,wetNegative,mouthCfg);
     assert(nearNegative.has_value());
     assert(nearNegative->bodyKey==7 &&

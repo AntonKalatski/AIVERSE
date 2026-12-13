@@ -71,8 +71,8 @@ static void checkManifest() {
     world::NereidConfluenceScene sceneJoin;
     sceneJoin.setConfluences(parsed.sources);
     const Vec3 probe{0_fx,4_fx,0_fx};
-    const Vec3 expected{Fixed::fromRatio(3,2),0_fx,
-                        Fixed::fromRatio(3,2)};
+    const Vec3 expected{Real::fromRatio(3,2),0_fx,
+                        Real::fromRatio(3,2)};
     require(sceneJoin.flowForWater(13,probe,{},sceneWater)==expected,
             "static manifest confluence blend mismatch");
     require(sceneJoin.flowForWater(13,{100_fx,4_fx,0_fx},{},sceneWater)==Vec3{},
@@ -144,7 +144,7 @@ static void checkEcsAndSceneParity() {
     join.outlet=ids[2];
     join.mouth={0_fx,5_fx,0_fx};
     join.radius=8_fx;
-    join.blend=Fixed::fromRatio(3,4);
+    join.blend=Real::fromRatio(3,4);
     join.speedLimit=30_fx;
     require(nw::validWaterConfluence(join),"valid ECS junction rejected");
     const Entity junction=ecs.create();
@@ -158,8 +158,8 @@ static void checkEcsAndSceneParity() {
             reference.flow==indexed.flow &&
             indexed.body==reference.body,
             "reference/indexed confluence contact parity failed");
-    const Vec3 expected{Fixed::fromRatio(3,2),0_fx,
-                        Fixed::fromRatio(3,2)};
+    const Vec3 expected{Real::fromRatio(3,2),0_fx,
+                        Real::fromRatio(3,2)};
     require(reference.flow==expected,"ECS confluence current mismatch");
 
     world::NereidWaterScene sceneWater;

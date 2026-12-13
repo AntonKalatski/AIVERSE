@@ -1171,7 +1171,7 @@ int main() {
         world.add<aiverse::render::EcsStaticModelRender>(
             missingTransform, component);
         aiverse::WorldTransform xf;
-        xf.affine.m[3] = aiverse::Fixed::fromInt(7);
+        xf.affine.m[3] = aiverse::Real::fromInt(7);
         world.add<aiverse::WorldTransform>(first, xf);
         Model model;
         size_t draws = 0;

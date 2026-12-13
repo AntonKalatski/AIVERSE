@@ -38,7 +38,7 @@ static void checkWeaponCadence(uint32_t tickRate, const char* seconds) {
         for (const auto& event : sim.events())
             if (event.type == game::kEvAttack && event.a == shooter) ++shots;
     }
-    const int expected = 1 + int((ticks - 1) * sim.dt().raw / period.fx().raw);
+    const int expected = 1 + int((ticks - 1) * q16(sim.dt()) / q16(period.fx()));
     CHECK(shots == expected);
 }
 
@@ -58,32 +58,32 @@ int main(){
         const auto& abilities=host.rules().types[scaled.world().get<game::Unit>(caster).type].abilities;
         CHECK(abilities.size()==4);
         auto damage=host.currentWeaponDamage(scaled,caster);
-        CHECK(damage&&*damage==Fixed::fromInt(20));
+        CHECK(damage&&*damage==Real::fromInt(20));
         CHECK(!host.currentWeaponDamage(scaled,target));
         CHECK(!host.currentWeaponDamage(scaled,kNullEntity));
         CHECK(!host.currentWeaponDamage(scaled,caster,5));
         auto& buffs=scaled.world().get<game::Buffs>(caster);
-        game::upsertTimedBuff(buffs,{game::Stat::Damage,{},Fixed::fromInt(2),100,0});
+        game::upsertTimedBuff(buffs,{game::Stat::Damage,{},Real::fromInt(2),100,0});
         damage=host.currentWeaponDamage(scaled,caster);
-        CHECK(damage&&*damage==Fixed::fromInt(40));
+        CHECK(damage&&*damage==Real::fromInt(40));
         auto offhand=host.currentWeaponDamage(scaled,caster,1);
-        CHECK(offhand&&*offhand==Fixed::fromInt(16));
+        CHECK(offhand&&*offhand==Real::fromInt(16));
         game::EffectCtx ctx;ctx.caster=caster;ctx.owner=1;ctx.target=target;
         ctx.sourceType=scaled.world().get<game::Unit>(caster).type;
         ctx.point=scaled.world().get<Transform>(target).pos;
         ctx.origin=scaled.world().get<Transform>(caster).pos;
         auto hp=[&]{return scaled.world().get<game::Unit>(target).hp;};
-        ctx.scale=Fixed::fromRatio(1,2);
-        host.applyPayload(scaled,abilities[0].payload,ctx);CHECK(hp()==Fixed::fromInt(70));
-        ctx.scale=Fixed::fromInt(1);
-        host.applyPayload(scaled,abilities[1].payload,ctx);CHECK(hp()==Fixed::fromInt(90));
-        host.applyPayload(scaled,abilities[2].payload,ctx);CHECK(hp()==Fixed::fromInt(90));
-        host.applyPayload(scaled,abilities[3].payload,ctx);CHECK(hp()==Fixed::fromInt(90));
+        ctx.scale=Real::fromRatio(1,2);
+        host.applyPayload(scaled,abilities[0].payload,ctx);CHECK(hp()==Real::fromInt(70));
+        ctx.scale=Real::fromInt(1);
+        host.applyPayload(scaled,abilities[1].payload,ctx);CHECK(hp()==Real::fromInt(90));
+        host.applyPayload(scaled,abilities[2].payload,ctx);CHECK(hp()==Real::fromInt(90));
+        host.applyPayload(scaled,abilities[3].payload,ctx);CHECK(hp()==Real::fromInt(90));
         ctx.caster=kNullEntity;
-        host.applyPayload(scaled,abilities[0].payload,ctx);CHECK(hp()==Fixed::fromInt(90));
+        host.applyPayload(scaled,abilities[0].payload,ctx);CHECK(hp()==Real::fromInt(90));
         ctx.caster=caster;
         scaled.world().get<game::Buffs>(caster).list.clear();
-        host.applyPayload(scaled,abilities[0].payload,ctx);CHECK(hp()==Fixed::fromInt(60));
+        host.applyPayload(scaled,abilities[0].payload,ctx);CHECK(hp()==Real::fromInt(60));
         for(const char* invalid:{
             R"({"types":{"unit":{"abilities":[{"effects":[{"type":"damage","weaponDamage":-1}]}]}}})",
             R"({"types":{"unit":{"abilities":[{"effects":[{"type":"damage","weaponDamage":1,"amount":2}]}]}}})",
@@ -95,15 +95,15 @@ int main(){
     {
         using namespace aiverse::lib::mechanics;
         NearestWeaponTargets nearest(2);
-        nearest.consider(Entity{4,1},Fixed::fromInt(2));
-        nearest.consider(Entity{8,1},Fixed::fromInt(1));
-        nearest.consider(Entity{2,1},Fixed::fromInt(2));
-        nearest.consider(Entity{8,1},Fixed::fromInt(1));
-        nearest.consider(Entity{9,1},Fixed::fromInt(3));
+        nearest.consider(Entity{4,1},Real::fromInt(2));
+        nearest.consider(Entity{8,1},Real::fromInt(1));
+        nearest.consider(Entity{2,1},Real::fromInt(2));
+        nearest.consider(Entity{8,1},Real::fromInt(1));
+        nearest.consider(Entity{9,1},Real::fromInt(3));
         CHECK(nearest.size()==2);
         CHECK(nearest.begin()[0].entity==(Entity{8,1}));
         CHECK(nearest.begin()[1].entity==(Entity{2,1}));
-        NearestWeaponTargets none(0);none.consider(Entity{1,1},Fixed{});CHECK(none.size()==0);
+        NearestWeaponTargets none(0);none.consider(Entity{1,1},Real{});CHECK(none.size()==0);
     }
     {
         Simulation multi(SimConfig{31,8,0,true},std::make_unique<game::GameCore>());
@@ -133,9 +133,9 @@ int main(){
         };
         const auto hash=launch();multi.loadState(before);CHECK(launch()==hash);
         for(int i=0;i<40;++i)multi.step();
-        CHECK(multi.world().get<game::Unit>(primary).hp==Fixed::fromInt(85));
-        for(auto e:eligible)CHECK(multi.world().get<game::Unit>(e).hp==Fixed::fromInt(85));
-        for(auto e:excluded)CHECK(multi.world().get<game::Unit>(e).hp==Fixed::fromInt(100));
+        CHECK(multi.world().get<game::Unit>(primary).hp==Real::fromInt(85));
+        for(auto e:eligible)CHECK(multi.world().get<game::Unit>(e).hp==Real::fromInt(85));
+        for(auto e:excluded)CHECK(multi.world().get<game::Unit>(e).hp==Real::fromInt(100));
         for(const char* invalid:{R"({"types":{"unit":{"weapons":[{"extraTargets":17}]}}})",R"({"types":{"unit":{"weapons":[{"extraTargets":1.5}]}}})",R"({"types":{"unit":{"weapons":[{"extraTargetTags":["unknown"]}]}}})"}){
             bool rejected=false;try{(void)game::loadRules(Json::parse(invalid));}catch(const std::runtime_error&){rejected=true;}CHECK(rejected);
         }
@@ -144,15 +144,15 @@ int main(){
         using namespace aiverse::lib::mechanics;
         AttackTimingState phase;
         const Entity target{4,1};
-        beginAttackWindup(phase,target,Fixed::fromRatio(1,4));
+        beginAttackWindup(phase,target,Real::fromRatio(1,4));
         CHECK(phase.phase==WeaponAttackPhase::Windup);
-        CHECK(!advanceAttackPhase(phase,Fixed::fromRatio(1,8)));
+        CHECK(!advanceAttackPhase(phase,Real::fromRatio(1,8)));
         CHECK(cancelAttackWindup(phase)&&phase.phase==WeaponAttackPhase::Idle);
-        beginAttackWindup(phase,target,Fixed::fromRatio(1,4));
-        CHECK(advanceAttackPhase(phase,Fixed::fromRatio(1,4)));
-        commitAttackRelease(phase,Fixed::fromRatio(3,8));
+        beginAttackWindup(phase,target,Real::fromRatio(1,4));
+        CHECK(advanceAttackPhase(phase,Real::fromRatio(1,4)));
+        commitAttackRelease(phase,Real::fromRatio(3,8));
         CHECK(phase.phase==WeaponAttackPhase::Recovery&&!cancelAttackWindup(phase));
-        CHECK(advanceAttackPhase(phase,Fixed::fromRatio(3,8)));
+        CHECK(advanceAttackPhase(phase,Real::fromRatio(3,8)));
     }
     {
         using namespace aiverse::lib::mechanics;
@@ -167,11 +167,11 @@ int main(){
         combat().target=target;combat().autoTarget=false;
         const auto initialHp=hp();
         timed.step();CHECK(event(game::kEvAttackWindup)==1&&event(game::kEvAttack)==1&&event(game::kEvAttackReleased)==0&&hp()==initialHp);
-        CHECK(combat().attackTiming[0].phase==WeaponAttackPhase::Windup&&combat().cooldown[0].raw==0);
+        CHECK(combat().attackTiming[0].phase==WeaponAttackPhase::Windup&&combat().cooldown[0] == Real{});
         auto bytes=timed.serialize();auto hash=timed.checksum();CHECK(!bytes.empty());
         timed.world().get<game::Buffs>(shooter).stunUntil=timed.tick()+1;
         timed.step();CHECK(event(game::kEvAttackCancelled)==1&&event(game::kEvAttack)==0&&hp()==initialHp);
-        CHECK(combat().attackTiming[0].phase==WeaponAttackPhase::Idle&&combat().cooldown[0].raw==0);
+        CHECK(combat().attackTiming[0].phase==WeaponAttackPhase::Idle&&combat().cooldown[0] == Real{});
         std::string error;CHECK(timed.deserialize(bytes,&error)&&timed.checksum()==hash);
         CHECK(combat().attackTiming[0].phase==WeaponAttackPhase::Windup);
         timed.step();CHECK(event(game::kEvAttack)==0&&hp()==initialHp);
@@ -187,8 +187,8 @@ int main(){
     {
         using namespace aiverse::lib::mechanics;
         // Integer-ratio test values are exactly representable in 16.16.
-        const Fixed elapsed=Fixed::fromRatio(1,8), period=Fixed::fromRatio(3,16);
-        Fixed remaining{};uint32_t count=0;
+        const Real elapsed=Real::fromRatio(1,8), period=Real::fromRatio(3,16);
+        Real remaining{};uint32_t count=0;
         for(int tick=0;tick<=48;++tick){
             remaining=advanceWeaponCadence(remaining,elapsed,true);
             for(uint32_t shot=0;shot<kMaxCadenceShotsPerTick&&cadenceReady(remaining);++shot){
@@ -197,19 +197,19 @@ int main(){
             remaining=finishWeaponCadence(remaining);
         }
         CHECK(count==33); // t=0 through t=6, inclusive
-        remaining=Fixed{};
-        const Fixed fast=Fixed::fromRatio(1,32);
+        remaining=Real{};
+        const Real fast=Real::fromRatio(1,32);
         remaining=acceptCadenceShot(remaining,fast,true);
         remaining=advanceWeaponCadence(remaining,elapsed,true);
         count=0;
         while(cadenceReady(remaining)){remaining=acceptCadenceShot(remaining,fast,true);++count;}
         CHECK(count==4);
-        remaining=advanceWeaponCadence(Fixed::fromRatio(1,32),elapsed,true);
-        CHECK(remaining.raw<0);
+        remaining=advanceWeaponCadence(Real::fromRatio(1,32),elapsed,true);
+        CHECK(remaining < Real{});
         remaining=finishWeaponCadence(remaining);
-        CHECK(remaining.raw==0);
-        CHECK(advanceWeaponCadence(remaining,elapsed,true).raw==0);
-        CHECK(advanceWeaponCadence(fast,elapsed,false).raw==0);
+        CHECK(remaining == Real{});
+        CHECK(advanceWeaponCadence(remaining,elapsed,true) == Real{});
+        CHECK(advanceWeaponCadence(fast,elapsed,false) == Real{});
         CHECK(acceptCadenceShot(-fast,period,false)==period);
         auto rules=game::loadRules(Json::parse(R"({"types":{"unit":{"weapons":[{"cooldown":0.125},{"cooldown":0.125,"preciseCooldown":false},{"cooldown":0}]}}})"));
         CHECK(rules.types.front().weapons.front().preciseCooldown);
@@ -231,28 +231,28 @@ int main(){
         for(size_t i=0;i<groups.size();++i){if(groups[i]=="slow")slow=uint16_t(i+1);if(groups[i]=="haste")haste=uint16_t(i+1);}
         CHECK(slow&&haste);
         auto& buffs=grouped.world().get<Buffs>(e);
-        upsertTimedBuff(buffs,{Stat::Speed,{},Fixed::fromRatio(1,2),100,0,slow});
-        upsertTimedBuff(buffs,{Stat::Speed,{},Fixed::fromRatio(3,4),80,0,slow});
-        upsertTimedBuff(buffs,{Stat::Speed,{},Fixed::fromRatio(1,2),90,0,slow});
+        upsertTimedBuff(buffs,{Stat::Speed,{},Real::fromRatio(1,2),100,0,slow});
+        upsertTimedBuff(buffs,{Stat::Speed,{},Real::fromRatio(3,4),80,0,slow});
+        upsertTimedBuff(buffs,{Stat::Speed,{},Real::fromRatio(1,2),90,0,slow});
         CHECK(buffs.list.size()==2);CHECK(buffs.list.front().until==100);
-        CHECK(m.stat(grouped,e,Stat::Speed)==Fixed::fromInt(2));
+        CHECK(m.stat(grouped,e,Stat::Speed)==Real::fromInt(2));
         const auto id=m.rules().findType("unit");CHECK(id>=0);
         EffectCtx ctx;ctx.caster=e;ctx.target=e;ctx.owner=1;ctx.sourceType=uint16_t(id);
         int statusId=-1;
         for(size_t i=0;i<m.rules().statuses.size();++i)if(m.rules().statuses[i].id=="slow")statusId=int(i);
         CHECK(statusId>=0);
-        CHECK(applyStatus(m,grouped,e,statusId,Fixed::fromInt(1),ctx));
-        CHECK(m.stat(grouped,e,Stat::Speed)==Fixed::fromInt(1));
-        upsertTimedBuff(buffs,{Stat::Speed,{},Fixed::fromInt(2),200,0,haste});
-        CHECK(m.stat(grouped,e,Stat::Speed)==Fixed::fromInt(2));
+        CHECK(applyStatus(m,grouped,e,statusId,Real::fromInt(1),ctx));
+        CHECK(m.stat(grouped,e,Stat::Speed)==Real::fromInt(1));
+        upsertTimedBuff(buffs,{Stat::Speed,{},Real::fromInt(2),200,0,haste});
+        CHECK(m.stat(grouped,e,Stat::Speed)==Real::fromInt(2));
         auto bytes=grouped.serialize();CHECK(!bytes.empty());auto hash=grouped.checksum();
         SimSnapshot snapshot;grouped.saveState(snapshot);
         for(int i=0;i<40;++i)grouped.step();
-        CHECK(m.stat(grouped,e,Stat::Speed)==Fixed::fromInt(4));
+        CHECK(m.stat(grouped,e,Stat::Speed)==Real::fromInt(4));
         grouped.loadState(snapshot);CHECK(grouped.checksum()==hash);
-        CHECK(m.stat(grouped,e,Stat::Speed)==Fixed::fromInt(2));
+        CHECK(m.stat(grouped,e,Stat::Speed)==Real::fromInt(2));
         std::string error;CHECK(grouped.deserialize(bytes,&error));CHECK(grouped.checksum()==hash);
-        CHECK(m.stat(grouped,e,Stat::Speed)==Fixed::fromInt(2));
+        CHECK(m.stat(grouped,e,Stat::Speed)==Real::fromInt(2));
         for(const char* invalid:{R"({"statuses":{"bad":{"mods":[{"stat":"speed","mul":0.5,"stackingGroup":""}]}}})",R"({"statuses":{"bad":{"mods":[{"stat":"speed","mul":0.5,"stackingGroup":"slow","floor":0.2}]}}})"}){
             bool rejected=false;try{(void)loadRules(Json::parse(invalid));}catch(const std::runtime_error&){rejected=true;}CHECK(rejected);
         }
@@ -291,12 +291,12 @@ int main(){
     sim.setup(Json::parse(R"({"victory":"noUnits","statuses":{"slow":{"mods":[{"stat":"speed","mul":0.5}]}},"types":{"unit":{"health":{"max":100},"move":{"speed":4}}}})"),Json::parse(R"({"size":[8,8],"players":[{"name":"A","team":1},{"name":"B","team":2}],"terrain":{"rows":["........","........","........","........","........","........","........","........"]},"entities":[{"type":"unit","owner":1,"pos":[2,2]},{"type":"unit","owner":2,"pos":[6,6]}]})"));
     Entity unit;sim.world().each<game::Unit>([&](Entity e,auto&){if(!unit.valid())unit=e;});CHECK(unit.valid());
     auto& module=static_cast<game::GameCore&>(sim.module());std::array stats{game::Stat::Speed};
-    CHECK(effectiveStats(module,sim,unit,stats)->front().value==Fixed::fromInt(4));
+    CHECK(effectiveStats(module,sim,unit,stats)->front().value==Real::fromInt(4));
     game::EffectCtx context;context.caster=unit;context.owner=1;context.target=unit;
-    CHECK(!applyStatus(module,sim,unit,999,Fixed::fromInt(2),context));
-    CHECK(applyStatus(module,sim,unit,0,Fixed::fromInt(2),context));
-    CHECK(statuses(module,sim,unit)->active.size()==1);CHECK(effectiveStats(module,sim,unit,stats)->front().value==Fixed::fromInt(2));
-    auto save=sim.serialize();auto hash=sim.checksum();for(int i=0;i<60;++i)sim.step();CHECK(statuses(module,sim,unit)->active.empty());CHECK(effectiveStats(module,sim,unit,stats)->front().value==Fixed::fromInt(4));
+    CHECK(!applyStatus(module,sim,unit,999,Real::fromInt(2),context));
+    CHECK(applyStatus(module,sim,unit,0,Real::fromInt(2),context));
+    CHECK(statuses(module,sim,unit)->active.size()==1);CHECK(effectiveStats(module,sim,unit,stats)->front().value==Real::fromInt(2));
+    auto save=sim.serialize();auto hash=sim.checksum();for(int i=0;i<60;++i)sim.step();CHECK(statuses(module,sim,unit)->active.empty());CHECK(effectiveStats(module,sim,unit,stats)->front().value==Real::fromInt(4));
     std::string error;CHECK(sim.deserialize(save,&error));CHECK(sim.checksum()==hash);CHECK(statuses(module,sim,unit)->active.size()==1);
     // Optional bounds saturate the final authoritative stat, including status modifiers.
     {
@@ -304,15 +304,15 @@ int main(){
         bounded.setup(Json::parse(R"({"minUnitSpeed":2,"maxUnitSpeed":3,"victory":"noUnits","statuses":{"slow":{"mods":[{"stat":"speed","mul":0.25}]}},"types":{"unit":{"health":{"max":100},"move":{"speed":4}}}})"),Json::parse(R"({"size":[8,8],"players":[{"name":"A","team":1},{"name":"B","team":2}],"terrain":{"rows":["........","........","........","........","........","........","........","........"]},"entities":[{"type":"unit","owner":1,"pos":[2,2]},{"type":"unit","owner":2,"pos":[6,6]}]})"));
         Entity e;bounded.world().each<game::Unit>([&](Entity candidate,auto&){if(!e.valid())e=candidate;});CHECK(e.valid());
         auto& m=static_cast<game::GameCore&>(bounded.module());
-        CHECK(effectiveStats(m,bounded,e,stats)->front().value==Fixed::fromInt(3));
+        CHECK(effectiveStats(m,bounded,e,stats)->front().value==Real::fromInt(3));
         game::EffectCtx ctx;ctx.caster=e;ctx.owner=1;ctx.target=e;
-        CHECK(applyStatus(m,bounded,e,0,Fixed::fromInt(2),ctx));
-        CHECK(effectiveStats(m,bounded,e,stats)->front().value==Fixed::fromInt(2));
+        CHECK(applyStatus(m,bounded,e,0,Real::fromInt(2),ctx));
+        CHECK(effectiveStats(m,bounded,e,stats)->front().value==Real::fromInt(2));
         auto bytes=bounded.serialize();auto h=bounded.checksum();
         for(int i=0;i<60;++i)bounded.step();
-        CHECK(effectiveStats(m,bounded,e,stats)->front().value==Fixed::fromInt(3));
+        CHECK(effectiveStats(m,bounded,e,stats)->front().value==Real::fromInt(3));
         CHECK(bounded.deserialize(bytes,&error));CHECK(bounded.checksum()==h);
-        CHECK(effectiveStats(m,bounded,e,stats)->front().value==Fixed::fromInt(2));
+        CHECK(effectiveStats(m,bounded,e,stats)->front().value==Real::fromInt(2));
         for(const char* invalid:{R"({"minUnitSpeed":-1})",R"({"maxUnitSpeed":"fast"})",R"({"minUnitSpeed":4,"maxUnitSpeed":2})"}){
             bool rejected=false;try{(void)game::loadRules(Json::parse(invalid));}catch(const std::runtime_error&){rejected=true;}CHECK(rejected);
         }

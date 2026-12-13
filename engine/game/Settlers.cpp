@@ -11,7 +11,7 @@ namespace {
 constexpr int kDx4[4] = {1, -1, 0, 0};
 constexpr int kDy4[4] = {0, 0, 1, -1};
 
-Fixed sum(const std::vector<Fixed>& v) { Fixed s{}; for (auto x : v) s += x; return s; }
+Real sum(const std::vector<Real>& v) { Real s{}; for (auto x : v) s += x; return s; }
 
 // Cells around (and under) a structure footprint.
 template <class Fn> void forRing(const Footprint& f, Fn&& fn) {
@@ -33,23 +33,23 @@ std::vector<Amount> GameCore::upfrontCost(const std::vector<Amount>& cost) const
 
 // ================================================================= storehouses
 
-void GameCore::depositGoods(Simulation& sim, uint8_t player, uint16_t res, Fixed amount) {
-    if (amount.raw <= 0) return;
+void GameCore::depositGoods(Simulation& sim, uint8_t player, uint16_t res, Real amount) {
+    if (amount <= Real{}) return;
     sim.world().each<Inventory, Unit, Owner>([&](Entity, Inventory& inv, Unit& u, Owner& o) {
-        if (amount.raw <= 0 || o.player != player || (u.flags & kUnitUnderConstruction)) return;
+        if (amount <= Real{} || o.player != player || (u.flags & kUnitUnderConstruction)) return;
         const UnitType& t = rules_.types[u.type];
-        if (t.storeCapacity.raw <= 0) return;
-        Fixed put = fxMin(amount, fxMax(Fixed{}, t.storeCapacity - sum(inv.have)));
+        if (t.storeCapacity <= Real{}) return;
+        Real put = fxMin(amount, fxMax(Real{}, t.storeCapacity - sum(inv.have)));
         inv.have[res] += put;
         amount -= put;
     });
 }
 
-void GameCore::withdrawGoods(Simulation& sim, uint8_t player, uint16_t res, Fixed amount) {
-    if (amount.raw <= 0) return;
+void GameCore::withdrawGoods(Simulation& sim, uint8_t player, uint16_t res, Real amount) {
+    if (amount <= Real{}) return;
     sim.world().each<Inventory, Unit, Owner>([&](Entity, Inventory& inv, Unit& u, Owner& o) {
-        if (amount.raw <= 0 || o.player != player || (u.flags & kUnitUnderConstruction) || rules_.types[u.type].storeCapacity.raw <= 0) return;
-        Fixed take = fxMin(amount, inv.have[res]);
+        if (amount <= Real{} || o.player != player || (u.flags & kUnitUnderConstruction) || rules_.types[u.type].storeCapacity <= Real{}) return;
+        Real take = fxMin(amount, inv.have[res]);
         inv.have[res] -= take;
         amount -= take;
     });
@@ -57,18 +57,18 @@ void GameCore::withdrawGoods(Simulation& sim, uint8_t player, uint16_t res, Fixe
 
 void GameCore::syncStorehouses(Simulation& sim) {
     GameState& gs = state(sim);
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     for (size_t p = 1; p < gs.players.size(); ++p)
         for (size_t r = 0; r < rules_.resources.size(); ++r) {
             if (!isGood(uint16_t(r))) continue;
-            Fixed inc = gs.players[p].income[r] * dt;
-            if (inc.raw > 0) depositGoods(sim, uint8_t(p), uint16_t(r), inc);
-            else if (inc.raw < 0) withdrawGoods(sim, uint8_t(p), uint16_t(r), -inc);
+            Real inc = gs.players[p].income[r] * dt;
+            if (inc > Real{}) depositGoods(sim, uint8_t(p), uint16_t(r), inc);
+            else if (inc < Real{}) withdrawGoods(sim, uint8_t(p), uint16_t(r), -inc);
         }
     for (auto& p : gs.players)
-        for (size_t r = 0; r < rules_.resources.size(); ++r) if (isGood(uint16_t(r))) p.stock[r] = Fixed{};
+        for (size_t r = 0; r < rules_.resources.size(); ++r) if (isGood(uint16_t(r))) p.stock[r] = Real{};
     sim.world().each<Inventory, Unit, Owner>([&](Entity, Inventory& inv, Unit& u, Owner& o) {
-        if (o.player == 0 || o.player >= gs.players.size() || (u.flags & kUnitUnderConstruction) || rules_.types[u.type].storeCapacity.raw <= 0) return;
+        if (o.player == 0 || o.player >= gs.players.size() || (u.flags & kUnitUnderConstruction) || rules_.types[u.type].storeCapacity <= Real{}) return;
         for (size_t r = 0; r < rules_.resources.size(); ++r) if (isGood(uint16_t(r))) gs.players[o.player].stock[r] += inv.have[r];
     });
 }
@@ -175,7 +175,7 @@ void GameCore::applySettlersCommand(Simulation& sim, const Command& cmd) {
     // targets: road components touching an own storehouse, else the storehouse rings themselves
     std::vector<Entity> stores;
     w.each<Unit, Owner, Footprint>([&](Entity e, Unit& u, Owner& o, Footprint&) {
-        if (o.player == pl && rules_.types[u.type].storeCapacity.raw > 0) stores.push_back(e);
+        if (o.player == pl && rules_.types[u.type].storeCapacity > Real{}) stores.push_back(e);
     });
     std::vector<int32_t> targetComps;
     std::vector<uint8_t> targetCell(g.flags.size(), 0);
@@ -231,9 +231,9 @@ bool GameCore::runHaul(Simulation& sim, Entity e, Order& o) {
     auto* m = w.tryGet<Mobile>(e);
     if (!c || c->res < 0) return true;
     o.timer += sim.dt();
-    if (o.timer > Fixed::fromInt(90)) return true; // stuck: give the job up
+    if (o.timer > Real::fromInt(90)) return true; // stuck: give the job up
     auto approach = [&](Entity t) {
-        moveTo(sim, e, w.get<Transform>(t).pos, rules_.types[w.get<Unit>(t).type].radius + rules_.types[w.get<Unit>(e).type].radius + Fixed::fromRatio(4, 10));
+        moveTo(sim, e, w.get<Transform>(t).pos, rules_.types[w.get<Unit>(t).type].radius + rules_.types[w.get<Unit>(e).type].radius + Real::fromRatio(4, 10));
     };
     if (o.state == 0) {
         if (!w.alive(c->from) || !w.has<Inventory>(c->from)) return true;
@@ -243,13 +243,13 @@ bool GameCore::runHaul(Simulation& sim, Entity e, Order& o) {
     }
     if (o.state == 1) {
         if (!w.alive(c->from) || !w.has<Inventory>(c->from)) return true;
-        if (contactDistance(sim, e, c->from) > Fixed::fromRatio(8, 10)) { if (m && !m->moving) o.state = 0; return false; }
+        if (contactDistance(sim, e, c->from) > Real::fromRatio(8, 10)) { if (m && !m->moving) o.state = 0; return false; }
         stopMoving(sim, e);
         auto& inv = w.get<Inventory>(c->from);
-        Fixed take = fxMin(c->amount, inv.have[size_t(c->res)]);
+        Real take = fxMin(c->amount, inv.have[size_t(c->res)]);
         inv.have[size_t(c->res)] -= take;
         c->loaded = take;
-        if (take.raw <= 0) return true;
+        if (take <= Real{}) return true;
         o.state = 2;
         if (!w.alive(c->to)) return true;
         approach(c->to);
@@ -258,17 +258,17 @@ bool GameCore::runHaul(Simulation& sim, Entity e, Order& o) {
     if (!w.alive(c->to) || !w.has<Inventory>(c->to)) {
         // destination gone: put the load back into a storehouse
         depositGoods(sim, w.get<Owner>(e).player, uint16_t(c->res), c->loaded);
-        c->loaded = Fixed{};
+        c->loaded = Real{};
         return true;
     }
-    if (contactDistance(sim, e, c->to) > Fixed::fromRatio(8, 10)) {
+    if (contactDistance(sim, e, c->to) > Real::fromRatio(8, 10)) {
         if (m && !m->moving) approach(c->to);
         return false;
     }
     stopMoving(sim, e);
     w.get<Inventory>(c->to).have[size_t(c->res)] += c->loaded;
     sim.emit({kEvDelivered, w.get<Owner>(e).player, e, c->to, c->res, w.get<Transform>(e).pos});
-    c->loaded = Fixed{};
+    c->loaded = Real{};
     c->res = -1;
     return true;
 }
@@ -279,12 +279,12 @@ void GameCore::sysSettlers(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     const size_t nr = rules_.resources.size();
     if (gs.roadsDirty && rules_.roadNetwork.enabled) recomputeRoads(sim);
 
     // ---- workshops: consume inputs, produce outputs (raw producers deplete nearby nodes / fields)
-    struct Deplete { Entity node; Fixed amount; int cell; };
+    struct Deplete { Entity node; Real amount; int cell; };
     std::vector<Deplete> depletes;
     w.each<Workshop, Inventory, Unit, Owner, Transform>([&](Entity e, Workshop& ws, Inventory& inv, Unit& u, Owner& o, Transform& tr) {
         if ((u.flags & (kUnitUnderConstruction | kUnitDisabled)) || o.player == 0 || o.player >= gs.players.size()) return;
@@ -311,19 +311,19 @@ void GameCore::sysSettlers(Simulation& sim) {
             if (!source(node, cell)) return;
             for (auto& a : rc.in) { if (isGood(a.res)) inv.have[a.res] -= a.value; else eco.stock[a.res] -= a.value; }
             ws.running = true;
-            ws.progress = Fixed{};
+            ws.progress = Real{};
         }
         ws.progress += dt * gs.players[o.player].productionMult * stat(sim, e, Stat::ProductionSpeed) / rc.time;
         if (ws.progress < kOne) return;
         Entity node; int cell;
         if (!source(node, cell)) return; // resource ran out meanwhile: wait
         ws.running = false;
-        ws.progress = Fixed{};
-        Fixed taken{};
+        ws.progress = Real{};
+        Real taken{};
         for (auto& a : rc.out) {
             if (isGood(a.res)) inv.have[a.res] += a.value;
             else addResource(sim, o.player, a.res, a.value);
-            if (a.res == rc.fromRes || taken.raw == 0) taken = a.value;
+            if (a.res == rc.fromRes || taken == Real{}) taken = a.value;
         }
         if (rc.fromRes >= 0) depletes.push_back({node, taken, cell});
         sim.emit({kEvProduced, o.player, e, kNullEntity, rc.out[0].res, tr.pos});
@@ -333,9 +333,9 @@ void GameCore::sysSettlers(Simulation& sim) {
             auto& rs = w.get<ResourceStock>(d.node);
             if (rs.infinite) continue;
             rs.amount -= d.amount;
-            if (rs.amount.raw <= 0) { Unit& nu = w.get<Unit>(d.node); nu.hp = Fixed{}; nu.flags |= kUnitSilent; }
+            if (rs.amount <= Real{}) { Unit& nu = w.get<Unit>(d.node); nu.hp = Real{}; nu.flags |= kUnitSilent; }
         } else if (d.cell >= 0) {
-            g.fieldAmt[size_t(d.cell)] = fxMax(Fixed{}, g.fieldAmt[size_t(d.cell)] - d.amount);
+            g.fieldAmt[size_t(d.cell)] = fxMax(Real{}, g.fieldAmt[size_t(d.cell)] - d.amount);
             gs.fieldsDirty = true;
         }
     }
@@ -343,8 +343,8 @@ void GameCore::sysSettlers(Simulation& sim) {
     // ---- carrier jobs (every 10 ticks): construction sites and workshop inputs first, then clear outputs
     if (sim.tick() % 10 != 0) return;
     w.each<Inventory>([&](Entity, Inventory& inv) {
-        std::fill(inv.incoming.begin(), inv.incoming.end(), Fixed{});
-        std::fill(inv.reserved.begin(), inv.reserved.end(), Fixed{});
+        std::fill(inv.incoming.begin(), inv.incoming.end(), Real{});
+        std::fill(inv.reserved.begin(), inv.reserved.end(), Real{});
     });
     w.each<Carrier, Orders>([&](Entity, Carrier& c, Orders& ord) {
         if (ord.queue.empty() || ord.queue.front().type != OrderType::Haul || c.res < 0) return;
@@ -353,31 +353,31 @@ void GameCore::sysSettlers(Simulation& sim) {
         if (auto* ti = w.tryGet<Inventory>(c.to)) ti->incoming[size_t(c.res)] += loaded ? c.loaded : c.amount;
     });
     for (size_t p = 1; p < gs.players.size(); ++p) {
-        struct Bld { Entity e; Vec3 pos; bool store, work, site; Fixed cap; };
+        struct Bld { Entity e; Vec3 pos; bool store, work, site; Real cap; };
         std::vector<Bld> blds;
         std::vector<Entity> idle;
         w.each<Inventory, Unit, Owner, Transform>([&](Entity e, Inventory&, Unit& u, Owner& o, Transform& tr) {
             if (o.player != p) return;
             const UnitType& t = rules_.types[u.type];
             const bool site = (u.flags & kUnitUnderConstruction) && w.has<Construction>(e);
-            blds.push_back({e, tr.pos, t.storeCapacity.raw > 0 && !site, t.recipe.enabled && !site, site, t.storeCapacity});
+            blds.push_back({e, tr.pos, t.storeCapacity > Real{} && !site, t.recipe.enabled && !site, site, t.storeCapacity});
         });
         w.each<Carrier, Orders, Unit, Owner>([&](Entity e, Carrier&, Orders& ord, Unit& u, Owner& o) {
-            if (o.player == p && ord.queue.empty() && u.hp.raw > 0 && !(u.flags & (kUnitInHand | kUnitPossessed))) idle.push_back(e);
+            if (o.player == p && ord.queue.empty() && u.hp > Real{} && !(u.flags & (kUnitInHand | kUnitPossessed))) idle.push_back(e);
         });
         if (idle.empty() || blds.empty()) continue;
-        auto assign = [&](Entity from, Entity to, uint16_t res, Fixed want) -> Fixed {
+        auto assign = [&](Entity from, Entity to, uint16_t res, Real want) -> Real {
             Vec3 fp = w.get<Transform>(from).pos;
             size_t bi = 0;
-            Fixed bd{};
+            Real bd{};
             for (size_t k = 0; k < idle.size(); ++k) {
-                Fixed d = dist2D(w.get<Transform>(idle[k]).pos, fp);
+                Real d = dist2D(w.get<Transform>(idle[k]).pos, fp);
                 if (k == 0 || d < bd) { bd = d; bi = k; }
             }
             Entity cr = idle[bi];
-            Fixed amount = fxMin(want, rules_.types[w.get<Unit>(cr).type].carrierCapacity);
+            Real amount = fxMin(want, rules_.types[w.get<Unit>(cr).type].carrierCapacity);
             idle.erase(idle.begin() + long(bi));
-            w.get<Carrier>(cr) = Carrier{from, to, int16_t(res), amount, Fixed{}};
+            w.get<Carrier>(cr) = Carrier{from, to, int16_t(res), amount, Real{}};
             Order o; o.type = OrderType::Haul; o.target = to;
             issue(sim, cr, o, false);
             w.get<Inventory>(from).reserved[res] += amount;
@@ -386,7 +386,7 @@ void GameCore::sysSettlers(Simulation& sim) {
         };
         auto bestSource = [&](const Bld& dest, uint16_t res) -> Entity {
             Entity best;
-            Fixed bestD{};
+            Real bestD{};
             int bestRank = 9;
             for (auto& s : blds) {
                 if (s.e == dest.e || !(s.store || s.work)) continue;
@@ -396,10 +396,10 @@ void GameCore::sysSettlers(Simulation& sim) {
                     if (!outputs) continue;
                 }
                 auto& inv = w.get<Inventory>(s.e);
-                if (inv.have[res] - inv.reserved[res] <= Fixed{}) continue;
+                if (inv.have[res] - inv.reserved[res] <= Real{}) continue;
                 if (!roadConnected(sim, s.e, dest.e)) continue;
                 int rank = s.work ? 0 : 1;   // fresh output before the storehouse buffer
-                Fixed d = dist2D(s.pos, dest.pos);
+                Real d = dist2D(s.pos, dest.pos);
                 if (!best.valid() || rank < bestRank || (rank == bestRank && d < bestD)) { best = s.e; bestD = d; bestRank = rank; }
             }
             return best;
@@ -413,16 +413,16 @@ void GameCore::sysSettlers(Simulation& sim) {
                 const RecipeDef& rc = rules_.types[w.get<Unit>(s.e).type].recipe;
                 for (auto& a : rc.out) {
                     auto& inv = w.get<Inventory>(s.e);
-                    Fixed avail = inv.have[a.res] - inv.reserved[a.res];
-                    if (avail.raw <= 0 || idle.empty()) continue;
+                    Real avail = inv.have[a.res] - inv.reserved[a.res];
+                    if (avail <= Real{} || idle.empty()) continue;
                     if (blockedOnly && (!isGood(a.res) || inv.have[a.res] < a.value * rc.buffer)) continue;
                     Entity best;
-                    Fixed bestD{};
+                    Real bestD{};
                     for (auto& st : blds) {
                         if (!st.store) continue;
                         auto& si = w.get<Inventory>(st.e);
                         if (sum(si.have) + sum(si.incoming) >= st.cap || !roadConnected(sim, s.e, st.e)) continue;
-                        Fixed d = dist2D(st.pos, s.pos);
+                        Real d = dist2D(st.pos, s.pos);
                         if (!best.valid() || d < bestD) { best = st.e; bestD = d; }
                     }
                     if (best.valid()) assign(s.e, best, a.res, avail);
@@ -440,8 +440,8 @@ void GameCore::sysSettlers(Simulation& sim) {
             for (auto& a : wants) {
                 for (int guard = 0; guard < 8 && !idle.empty(); ++guard) {
                     auto& inv = w.get<Inventory>(d.e);
-                    Fixed need = a.value - inv.have[a.res] - inv.incoming[a.res];
-                    if (need.raw <= 0) break;
+                    Real need = a.value - inv.have[a.res] - inv.incoming[a.res];
+                    if (need <= Real{}) break;
                     Entity src = bestSource(d, a.res);
                     if (!src.valid()) break;
                     auto& si = w.get<Inventory>(src);

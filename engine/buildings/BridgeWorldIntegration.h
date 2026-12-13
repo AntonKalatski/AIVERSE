@@ -23,8 +23,8 @@ struct BridgeNereidBinding {
 };
 
 namespace bridgeWorldDetail {
-inline Fixed toFx(float m) {
-    return Fixed::fromRatio(int64_t(std::llround(double(m) * 1000.0)), 1000);
+inline Real toFx(float m) {
+    return Real::fromRatio(int64_t(std::llround(double(m) * 1000.0)), 1000);
 }
 // Rotates a local bridge point (x along [0..L], z along [0..W]) by yaw quarter-turns + worldOrigin.
 inline Vec3 bridgePointToWorld(float x, float y, float z, float L, float W, Vec3 worldOrigin, uint32_t yaw) {
@@ -87,7 +87,7 @@ inline BridgeNereidBinding attachBridgeToNereid(
         world.add<WaterContactComponent>(e, WaterContactComponent{});
         WaterBuoyancyComponent buoy;
         buoy.buoyancyAcceleration = bridgeWorldDetail::toFx(std::clamp(pt.buoyancyAccel, 1.f, 100.f));
-        buoy.linearDrag = Fixed::fromRatio(5, 2); // moored pontoon damping in river current
+        buoy.linearDrag = Real::fromRatio(5, 2); // moored pontoon damping in river current
         buoy.immersionHeight = bridgeWorldDetail::toFx(std::clamp(pt.immersionHeight, 0.25f, 10.f));
         buoy.enabled = true;
         world.add<WaterBuoyancyComponent>(e, buoy);
@@ -170,11 +170,11 @@ inline RiverBridgePlacement buildBridgeSpecFromWaterAndTerrain(
 }
 
 // Updates a movable drawbridge edge in a RoadNetwork and returns whether vehicles may cross.
-inline bool setRoadDrawbridgeOpen(aiverse::roads::RoadNetwork& net, int32_t edgeId, Fixed openFraction) {
+inline bool setRoadDrawbridgeOpen(aiverse::roads::RoadNetwork& net, int32_t edgeId, Real openFraction) {
     const int idx = net.edgeIndex(edgeId);
     if (idx < 0) return false;
     auto& br = net.edges[size_t(idx)].bridge;
-    br.openFraction = fxClamp(openFraction, Fixed{}, Fixed::fromInt(1));
+    br.openFraction = fxClamp(openFraction, Real{}, Real::fromInt(1));
     return br.passable();
 }
 

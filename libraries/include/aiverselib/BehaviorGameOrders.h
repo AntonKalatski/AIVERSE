@@ -15,7 +15,7 @@ inline bool aiGameOrderActor(game::GameCore& owner,Simulation& sim,Entity actor,
     const auto* u=w.tryGetConst<game::Unit>(actor);
     const auto* o=w.tryGetConst<Owner>(actor);
     const auto* needs=w.tryGetConst<game::Needs>(actor);
-    return u&&o&&o->player==player&&u->hp.raw>0&&u->type<owner.rules().types.size()&&
+    return u&&o&&o->player==player&&u->hp > Real{}&&u->type<owner.rules().types.size()&&
         !(u->flags&(game::kUnitOffMap|game::kUnitPossessed|game::kUnitFollower|game::kUnitUnderConstruction))&&
         (!needs||!needs->leaving)&&w.tryGetConst<game::Orders>(actor)&&
         w.tryGetConst<game::Mobile>(actor)&&w.tryGetConst<Transform>(actor);
@@ -39,10 +39,10 @@ inline bool aiGameGatherTarget(game::GameCore& owner,Simulation& sim,Entity acto
     const auto* targetOwner=w.tryGetConst<Owner>(target);
     const auto* state=w.resourceConst<game::GameState>();
     if(!u||!node||!stock||!transform||!targetOwner||!state||state->grid.surf||
-       node->hp.raw<=0||node->type>=owner.rules().types.size()||
+       node->hp <= Real{}||node->type>=owner.rules().types.size()||
        (node->flags&game::kUnitOffMap)||w.tryGetConst<game::Construction>(target)||
        stock->res<0||std::size_t(stock->res)>=owner.rules().resources.size()||
-       (!stock->infinite&&stock->amount.raw<=0))return false;
+       (!stock->infinite&&stock->amount <= Real{}))return false;
     if(owner.rules().types[node->type].ownerOnly&&targetOwner->player!=player)return false;
     const auto& gather=owner.rules().types[u->type].gathers;
     if(std::none_of(gather.begin(),gather.end(),[&](const auto& g){return g.res==stock->res;}))return false;
@@ -101,7 +101,7 @@ AiGameOrderDelivery dispatchAiGameOrder(game::GameCore& owner,Simulation& sim,En
         const auto* state=read.resourceConst<game::GameState>();
         if(!unit||!state||state->grid.surf)return false; // planar order bridge; other surfaces use their owner adapter
         const auto& type=owner.rules().types[unit->type];
-        auto point=proposed->point;point.y=Fixed{};
+        auto point=proposed->point;point.y=Real{};
         game::OrderType expected=game::OrderType::Move;
         Command cmd;cmd.tick=tick;cmd.player=player;cmd.units={e};
         switch(proposed->kind){
@@ -112,7 +112,7 @@ AiGameOrderDelivery dispatchAiGameOrder(game::GameCore& owner,Simulation& sim,En
             if(!aiGameGatherTarget(owner,sim,e,player,proposed->target))return false;
             const auto* transform=read.tryGetConst<Transform>(proposed->target);
             if(!transform)return false;
-            point=transform->pos;point.y=Fixed{};
+            point=transform->pos;point.y=Real{};
             expected=game::OrderType::Gather;cmd.type=game::kCmdGather;cmd.target=proposed->target;cmd.point=point;
             cmd.param=game::kGatherOnceParam;break;
         }

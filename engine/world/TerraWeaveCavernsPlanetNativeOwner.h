@@ -259,7 +259,7 @@ public:
         for(auto it=physics_.begin();it!=physics_.end();){if(!activeSlots_.contains(it->first))it=physics_.erase(it);else ++it;}
         pendingSlots_.clear();pendingPlan_.reset();pendingRevision_=0;return true;
     }
-    void draw(render::Renderer3D& renderer,const render::SphereViewFrame& view,Fixed seconds){
+    void draw(render::Renderer3D& renderer,const render::SphereViewFrame& view,Real seconds){
         if(!ready())return;
         const auto p=frame_.surface().bodyPosition(frame_.body(),seconds);
         drawAtBodyCenter(renderer,view,{float(p.x.toDouble()),float(p.y.toDouble()),float(p.z.toDouble())});

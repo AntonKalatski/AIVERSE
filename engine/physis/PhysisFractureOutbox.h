@@ -23,8 +23,8 @@ struct NatureFractureOutboxComponent {
     std::uint64_t eventKey = 0;
     std::uint64_t climateTick = 0;
     Vec3 aerodynamicForceN{};
-    Fixed bendingMomentNm{};
-    Fixed accumulatedDamage{};
+    Real bendingMomentNm{};
+    Real accumulatedDamage{};
     NatureFractureDelivery delivery = NatureFractureDelivery::Empty;
 };
 
@@ -84,8 +84,8 @@ struct NatureFractureEvent {
     std::uint64_t eventKey = 0;
     std::uint64_t climateTick = 0;
     Vec3 aerodynamicForceN{};
-    Fixed bendingMomentNm{};
-    Fixed accumulatedDamage{};
+    Real bendingMomentNm{};
+    Real accumulatedDamage{};
 };
 
 // Stable ordering regardless of ECS pool insertion order or thread lanes.
@@ -154,13 +154,13 @@ inline bool rearmNatureFractureAfterRepair(World& world, Entity entity,
         outbox->climateTick != acknowledgedTick ||
         climate->tick <= outbox->climateTick ||
         stress->fractured || stress->newlyFractured ||
-        stress->accumulatedDamage != Fixed{})
+        stress->accumulatedDamage != Real{})
         return false;
     auto& writable = world.get<NatureFractureOutboxComponent>(entity);
     writable.delivery = NatureFractureDelivery::Empty;
     writable.aerodynamicForceN = Vec3{};
-    writable.bendingMomentNm = Fixed{};
-    writable.accumulatedDamage = Fixed{};
+    writable.bendingMomentNm = Real{};
+    writable.accumulatedDamage = Real{};
     return true;
 }
 

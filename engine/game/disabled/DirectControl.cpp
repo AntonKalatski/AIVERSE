@@ -19,15 +19,15 @@ Entity DirectControl::heroOf(Simulation&,uint8_t) const{return kNullEntity;}
 bool DirectControl::isHero(Simulation&,Entity) const{return false;}
 bool DirectControl::heroVelocity(Simulation&,Entity,Vec3&) const{return false;}
 bool DirectControl::botCommand(Simulation&,uint8_t,Command&){return false;}
-bool DirectControl::steerCommand(Simulation&,uint8_t,Vec3,Fixed,Command&,Fixed){return false;}
-Fixed DirectControl::botOrbRange(Simulation&,uint8_t) const{return rules_.bot.orbRange;}
-bool DirectControl::botPickupGoal(Simulation&,uint8_t,Vec3&,Fixed&) const{return false;}
+bool DirectControl::steerCommand(Simulation&,uint8_t,Vec3,Real,Command&,Real){return false;}
+Real DirectControl::botOrbRange(Simulation&,uint8_t) const{return rules_.bot.orbRange;}
+bool DirectControl::botPickupGoal(Simulation&,uint8_t,Vec3&,Real&) const{return false;}
 bool DirectControl::reachable(Simulation&,Entity,Vec3) const{return true;}
 std::vector<Entity> DirectControl::squadOf(Simulation&,uint8_t) const{return {};}
 bool DirectControl::isFollower(Simulation&,Entity) const{return false;}
-Fixed DirectControl::escapeBudget(Simulation&,uint8_t) const{return {};}
+Real DirectControl::escapeBudget(Simulation&,uint8_t) const{return {};}
 bool DirectControl::escapeAllowed(Simulation&,uint8_t,Vec3,std::string* why) const{if(why)*why="escape is off";return false;}
 uint32_t DirectControl::escapeReadyAt(Simulation&,uint8_t) const{return 0;}
-Vec3 DirectControl::squadSlot(Simulation&,Vec3 centre,int32_t,int,int,Fixed) const{return centre;}
-std::vector<DirectControl::AimCandidate> DirectControl::aimCandidates(Simulation&,uint8_t,Fixed) const{return {};}
+Vec3 DirectControl::squadSlot(Simulation&,Vec3 centre,int32_t,int,int,Real) const{return centre;}
+std::vector<DirectControl::AimCandidate> DirectControl::aimCandidates(Simulation&,uint8_t,Real) const{return {};}
 } // namespace aiverse::game

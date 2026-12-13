@@ -28,27 +28,27 @@ struct ConsequenceBody {
     std::string body;
     ConsequenceShape shape=ConsequenceShape::Box;
     Vec3 dimensions{1_fx,1_fx,1_fx}; // box extents; sphere x radius; capsule x radius/y half-height
-    Fixed density=1000_fx,friction=Fixed::fromRatio(1,2);
+    Real density=1000_fx,friction=Real::fromRatio(1,2);
     ConsequenceMotion motion;
     uint32_t lastMotionTick=UINT32_MAX;
 };
 struct PlanetConsequenceResource {std::vector<ConsequenceBody> bodies;};
 inline constexpr size_t kMaxConsequences=4096;
 inline bool validConsequence(const ConsequenceBody& b){
-    const auto bounded=[](Vec3 v,Fixed n){return fxAbs(v.x)<=n&&fxAbs(v.y)<=n&&fxAbs(v.z)<=n;};
+    const auto bounded=[](Vec3 v,Real n){return fxAbs(v.x)<=n&&fxAbs(v.y)<=n&&fxAbs(v.z)<=n;};
     const auto& k=b.key;
     const auto& q=b.motion.rotation;
     if(k.tick==UINT32_MAX||b.body.empty()||b.body.size()>128||
        (k.kind==ConsequenceKind::Structure?(!Entity::fromPacked(k.source).valid()||!k.event||k.species||k.revision):
         (k.kind!=ConsequenceKind::Plant||!k.source||k.event||!k.species||!k.revision))||
-       b.shape>ConsequenceShape::Capsule||b.density<1_fx||b.density>Fixed::fromInt(1000000)||
-       b.friction<Fixed{}||b.friction>10_fx||
-       !bounded(b.motion.position,Fixed::fromInt(1000000))||
+       b.shape>ConsequenceShape::Capsule||b.density<1_fx||b.density>Real::fromInt(1000000)||
+       b.friction<Real{}||b.friction>10_fx||
+       !bounded(b.motion.position,Real::fromInt(1000000))||
        !bounded(b.motion.linear,1000_fx)||!bounded(b.motion.angular,1000_fx)||
-       !fxQuaternionBounded(q)||fxAbs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1_fx)>Fixed::fromRatio(1,100)||
+       !fxQuaternionBounded(q)||fxAbs(q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w-1_fx)>Real::fromRatio(1,100)||
        (b.lastMotionTick!=UINT32_MAX&&b.lastMotionTick<k.tick))return false;
     for(auto v:{b.dimensions.x,b.dimensions.y,b.dimensions.z})
-        if(v<Fixed::fromRatio(1,50)||v>1000_fx)return false;
+        if(v<Real::fromRatio(1,50)||v>1000_fx)return false;
     return true;
 }
 inline void io(Archive& a,ConsequenceBody& b){

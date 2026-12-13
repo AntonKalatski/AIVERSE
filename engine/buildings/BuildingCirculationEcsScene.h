@@ -92,9 +92,9 @@ public:
     bool enableGeometricAuthoredPassengers(AuthoredBodyBounds bounds,
                                           AuthoredAdmission boardPolicy,
                                           AuthoredAdmission exitPolicy,
-                                          Fixed feetTolerance=Fixed::fromRatio(20,1000)){
+                                          Real feetTolerance=Real::fromRatio(20,1000)){
         if(!bounds||!boardPolicy||!exitPolicy||
-           feetTolerance<Fixed::fromInt(0)||feetTolerance>Fixed::fromRatio(100,1000))
+           feetTolerance<Real::fromInt(0)||feetTolerance>Real::fromRatio(100,1000))
             return false;
         return enableAuthoredPassengers(
             [this,bounds=std::move(bounds),policy=std::move(boardPolicy),feetTolerance]
@@ -200,7 +200,7 @@ public:
         const auto* body=ecs_->tryGet<Body>(actor);
         if(!body)return false;
         const auto to=liveBounds(actor,*body);
-        if(!to||!scene_.admitsAuthoredPassenger(feature,floor,from,Fixed::fromRatio(20,1000))||
+        if(!to||!scene_.admitsAuthoredPassenger(feature,floor,from,Real::fromRatio(20,1000))||
            !scene_.fitsAuthoredLandingPassage(feature,floor,from,*to))return false;
         // The landing policy must still verify floor support, external
         // collision and genuine motor history before releasing the binding.
@@ -212,7 +212,7 @@ public:
                                           const world::Bounds& from,
                                           const AuthoredBodyBounds& liveBounds,
                                           uint32_t actorId,uint64_t actorGeneration,
-                                          Fixed tolerance=Fixed::fromRatio(20,1000)){
+                                          Real tolerance=Real::fromRatio(20,1000)){
         if(!ecs_||!liveBounds||!authoredExit_||!ecs_->alive(actor)||
            !scene_.host().isRider(actor.packed(),feature)||
            !scene_.authoredPassengerLanding(feature,floor))return false;
@@ -642,8 +642,8 @@ private:
                 width_,depth_,origin_,yaw_);
             const Vec3 hi=buildingLocalToWorld(pose.x1,0,pose.z,
                 width_,depth_,origin_,yaw_);
-            const Fixed r=buildingFixedMm(420);
-            const Fixed at=origin_.y+buildingFixedMm(pose.yMm);
+            const Real r=buildingFixedMm(420);
+            const Real at=origin_.y+buildingFixedMm(pose.yMm);
             bool blocked=false;
             ecs_->eachExisting<Body>([&](Entity,Body& body){
                 const auto& pos=body.pos;

@@ -69,7 +69,7 @@
 namespace aiverse::nav {
 
 // A Q16 integer (SPATIUM sphere centres, chords) as a Fixed: fromRatio by 2^16 is exact for |v| < 2^47.
-inline Fixed sphereQ16(int64_t v) { return Fixed::fromRatio(v, 65536); }
+inline Real sphereQ16(int64_t v) { return Real::fromRatio(v, 65536); }
 
 inline constexpr uint32_t kSphereNavNone = 0xffffffffu;
 inline constexpr uint32_t kSphereLineSamplesPerStep = 4;
@@ -571,21 +571,21 @@ public:
         return r;
     }
     // Arc length of a route in turns (sum of the great-circle arcs between vertices; link hops count their arc too).
-    Fixed routeTurns(const SphereRoute& r) const {
-        Fixed t{};
+    Real routeTurns(const SphereRoute& r) const {
+        Real t{};
         for (size_t k = 1; k < r.vertices.size(); ++k) t += spatial::sphereArcTurns(cellDir(r.vertices[k - 1]), cellDir(r.vertices[k]));
         return t;
     }
     // Position and heading `turns` along the route (constant angular speed per arc; clamped to the ends). heading:
 // the unit tangent of the arc's great circle (normal(a x b) x dir), well defined everywhere on the arc.
-    SpherePose sampleRoute(const SphereRoute& r, Fixed turns) const {
+    SpherePose sampleRoute(const SphereRoute& r, Real turns) const {
         SpherePose pose;
         if (r.vertices.empty()) return pose;
         if (r.vertices.size() == 1) { pose.dir = cellDir(r.vertices[0]); pose.end = true; return pose; }
-        Fixed left = turns < Fixed{} ? Fixed{} : turns;
+        Real left = turns < Real{} ? Real{} : turns;
         for (size_t k = 1; k < r.vertices.size(); ++k) {
             const Vec3 a = cellDir(r.vertices[k - 1]), b = cellDir(r.vertices[k]);
-            const Fixed arc = spatial::sphereArcTurns(a, b);
+            const Real arc = spatial::sphereArcTurns(a, b);
             if (left < arc || k + 1 == r.vertices.size()) {
                 bool reached = false;
                 pose.segment = k - 1;

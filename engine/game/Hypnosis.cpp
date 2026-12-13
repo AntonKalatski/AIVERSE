@@ -37,7 +37,7 @@ bool GameCore::hypnotisedSend(Simulation& sim, const Command& cmd) {
         if (native_.has(kHookSend) && !native_.allowSend(*this, sim, e, cmd.target)) continue;
         if (!canSend(sim, e, cmd.target)) continue;
         Garrison& g = w.get<Garrison>(e);
-        const int share = int((Fixed::fromInt(g.count) * fxClamp(sd.sendShare, Fixed{}, Fixed::fromInt(1))).floorInt());
+        const int share = int((Real::fromInt(g.count) * fxClamp(sd.sendShare, Real{}, Real::fromInt(1))).floorInt());
         int n = cmd.param < 0 ? int(std::min<int64_t>(share, -cmd.param)) : int(int64_t(share) * std::clamp<int64_t>(cmd.param, 1, 100) / 100);
         if (n <= 0) continue;
         const uint8_t owner = w.get<Owner>(e).player;
@@ -59,12 +59,12 @@ bool GameCore::hypnotisedSend(Simulation& sim, const Command& cmd) {
 
 // Player-wide stat of a type (no entity): GameCore::stat without the per-entity parts. moraleDelta adds that many
 // levels of the perUnit resources (morale), clamped to their storage.
-Fixed GameCore::typeStatWithMorale(Simulation& sim, uint8_t owner, uint16_t type, Stat s, int moraleDelta) const {
+Real GameCore::typeStatWithMorale(Simulation& sim, uint8_t owner, uint16_t type, Stat s, int moraleDelta) const {
     const UnitType& t = rules_.types[type];
-    const Fixed kOne = Fixed::fromInt(1);
-    Fixed base = s == Stat::Speed ? t.speed : s == Stat::GarrisonCap ? Fixed::fromInt(t.garrisonMax) : s == Stat::Range ? Fixed{} : kOne;
+    const Real kOne = Real::fromInt(1);
+    Real base = s == Stat::Speed ? t.speed : s == Stat::GarrisonCap ? Real::fromInt(t.garrisonMax) : s == Stat::Range ? Real{} : kOne;
     auto* gs = sim.world().resource<GameState>();
-    Fixed add{}, mul = kOne;
+    Real add{}, mul = kOne;
     if (owner < gs->players.size() && !gs->players[owner].mods.empty()) {
         const TypeMods& m = gs->players[owner].mods[type];
         add += m.add[size_t(s)]; mul *= m.mul[size_t(s)];
@@ -78,10 +78,10 @@ Fixed GameCore::typeStatWithMorale(Simulation& sim, uint8_t owner, uint16_t type
         if (moraleDelta != 0 && owner != 0 && owner < gs->players.size())
             for (uint16_t r : rules_.perUnitResources) {
                 const auto& eco = gs->players[owner];
-                const int n = int(fxMax(Fixed{}, eco.stock[r]).floorInt());
-                Fixed cap = eco.cap[r].raw > 0 ? eco.cap[r] : rules_.resources[r].storage;
+                const int n = int(fxMax(Real{}, eco.stock[r]).floorInt());
+                Real cap = eco.cap[r] > Real{} ? eco.cap[r] : rules_.resources[r].storage;
                 int to = std::max(0, n + moraleDelta);
-                if (cap.raw > 0) to = std::min(to, int(cap.floorInt()));
+                if (cap > Real{}) to = std::min(to, int(cap.floorInt()));
                 const int extra = to - n;
                 if (extra <= 0) continue;
                 for (auto& [tags, mod] : rules_.resources[r].perUnitMods) {

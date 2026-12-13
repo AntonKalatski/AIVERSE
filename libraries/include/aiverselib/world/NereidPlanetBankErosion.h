@@ -51,7 +51,7 @@ struct PlanetBankErosionPlan {
 // Actual erosion/deposition is admitted by the exact discrete cm^3 receipt.
 inline std::optional<PlanetBankErosionPlan> planPlanetBankErosion(
         const World& world,const game::Surface& surface,const PlanetBankSoilComponent& bank,
-        uint64_t revision,uint32_t tick,uint32_t dtMs,Fixed seconds,
+        uint64_t revision,uint32_t tick,uint32_t dtMs,Real seconds,
         uint32_t wave=0,uint32_t slope=0,uint32_t shield=0){
     if(!validPlanetBank(bank)||tick==UINT32_MAX||!dtMs||dtMs>1000||
        (bank.lastTick!=UINT32_MAX&&tick<=bank.lastTick))return {};
@@ -113,7 +113,7 @@ struct PlanetBankErosionReceipt {
 // Owner records input and durable plant/debris consequences separately.
 inline std::optional<PlanetBankErosionReceipt> commitPlanetBankErosion(
         game::GameCore& core,World& world,Entity entity,uint64_t expectedRevision,
-        uint32_t tick,uint32_t dtMs,Fixed seconds,uint32_t wave=0,uint32_t slope=0,uint32_t shield=0,
+        uint32_t tick,uint32_t dtMs,Real seconds,uint32_t wave=0,uint32_t slope=0,uint32_t shield=0,
         std::span<const fracture::PlanetFoundation> foundations={},
         std::span<const evolve::PlanetRootBinding> roots={}){
     const auto* gs=world.resourceConst<game::GameState>();

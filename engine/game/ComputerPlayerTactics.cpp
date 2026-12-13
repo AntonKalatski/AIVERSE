@@ -19,7 +19,7 @@
 namespace aiverse::game {
 
 namespace {
-Fixed dist(Vec3 a, Vec3 b) { return Surface::onSphere(a) ? (a - b).length() : (a - b).xz().length(); }
+Real dist(Vec3 a, Vec3 b) { return Surface::onSphere(a) ? (a - b).length() : (a - b).xz().length(); }
 bool controllable(World& w, Entity e, const Unit& u) {
     if (u.flags & (kUnitOffMap | kUnitPossessed | kUnitFollower)) return false;   // followers: top-down squads
     auto* n = w.tryGet<Needs>(e);
@@ -29,12 +29,12 @@ bool idleOrders(const Orders& ord) {
     return ord.queue.empty() || (ord.queue.front().type == OrderType::Need && (ord.queue.front().param & 0xFF) == kNeedWork);
 }
 int64_t strengthOf(const UnitType& t, const Unit& u) {
-    Fixed dps{};
-    for (auto& wd : t.weapons) dps += wd.damage / fxMax(wd.cooldown, Fixed::fromRatio(1, 10));
+    Real dps{};
+    for (auto& wd : t.weapons) dps += wd.damage / fxMax(wd.cooldown, Real::fromRatio(1, 10));
     return (u.hp.toInt() + 1) * (dps.toInt() + 1);
 }
-Fixed bestRange(const UnitType& t) {
-    Fixed r{};
+Real bestRange(const UnitType& t) {
+    Real r{};
     for (auto& wd : t.weapons) r = fxMax(r, wd.range);
     return r;
 }
@@ -49,11 +49,11 @@ void ComputerPlayer::applyRulesConfig(GameCore& m) {
     else {
         // slow gatherers (e.g. 10 units of a resource in 32 s) need more of them to pay for an army: about 10 resources a second
         // from the base, up to a quarter of the population cap
-        Fixed rate{};
+        Real rate{};
         for (auto& t : m.rules().types)
-            if (t.worker) for (auto& g : t.gathers) if (g.time.raw > 0) rate = fxMax(rate, g.carry / g.time);
-        if (rate.raw > 0 && rate < Fixed::fromRatio(7, 10)) {
-            const int64_t want = (Fixed::fromInt(10) / rate).toInt();
+            if (t.worker) for (auto& g : t.gathers) if (g.time > Real{}) rate = fxMax(rate, g.carry / g.time);
+        if (rate > Real{} && rate < Real::fromRatio(7, 10)) {
+            const int64_t want = (Real::fromInt(10) / rate).toInt();
             const int64_t cap = std::min<int64_t>(m.rules().supplyCap.toInt() / 4, std::numeric_limits<int>::max());
             const int64_t upper = std::max<int64_t>(cfg_.workersPerBase, cap);
             cfg_.workersPerBase = static_cast<int>(std::clamp<int64_t>(want, cfg_.workersPerBase, upper));
@@ -85,7 +85,7 @@ void ComputerPlayer::applyRulesConfig(GameCore& m) {
         if (k.escalateSeconds >= 0) cfg_.escalateSeconds = uint32_t(k.escalateSeconds);
         if (k.terrain >= 0) cfg_.terrain = k.terrain != 0;
         if (s->thinkTicks > 0) cfg_.thinkTicks = uint32_t(s->thinkTicks);
-        if (s->aggressionMilli > 0) cfg_.aggression = Fixed::fromRatio(s->aggressionMilli, 1000);
+        if (s->aggressionMilli > 0) cfg_.aggression = Real::fromRatio(s->aggressionMilli, 1000);
         cfg_.maxAttackArmy = std::max(cfg_.maxAttackArmy, cfg_.firstAttackArmy);
     }
 }
@@ -121,15 +121,15 @@ void ComputerPlayer::refreshBases(Simulation& sim, GameCore& m) {
     const Surface* S = m.surface(sim);
     const int hb = S ? S->bodyAt(home_) : 0;
     Entity best;
-    Fixed bestD{};
+    Real bestD{};
     bool bestSame = false;
     w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
-        if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
+        if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
         const UnitType& t = R.types[u.type];
         if (!t.structure && !t.key) return;
         const bool same = !S || S->bodyAt(tr.pos) == hb;
-        Fixed d = dist(tr.pos, home_) - (t.key ? Fixed::fromInt(6) : Fixed{});
-        if (!same) d = Fixed::fromInt(100000) + (tr.pos - home_).length();
+        Real d = dist(tr.pos, home_) - (t.key ? Real::fromInt(6) : Real{});
+        if (!same) d = Real::fromInt(100000) + (tr.pos - home_).length();
         if (!best.valid() || d < bestD) { best = e; bestD = d; bestSame = same; }
     });
     hasEnemy_ = best.valid();
@@ -139,7 +139,7 @@ void ComputerPlayer::refreshBases(Simulation& sim, GameCore& m) {
     enemyCell_ = bestSame ? g.cellOf(enemyHome_) : -1;
     if (!cfg_.terrain || !terr_ || enemyCell_ < 0 || homeCell_ < 0) { mainRoute_.clear(); altRoute_.clear(); return; }
     const uint32_t now = sim.tick();
-    const bool moved = routeEnemyCell_ < 0 || dist(g.centerOf(routeEnemyCell_), enemyHome_) > Fixed::fromInt(8);
+    const bool moved = routeEnemyCell_ < 0 || dist(g.centerOf(routeEnemyCell_), enemyHome_) > Real::fromInt(8);
     if (!moved && now < routeTick_ + 120 * sim.tickRate() && !mainRoute_.empty()) return;
     routeTick_ = now;
     routeEnemyCell_ = enemyCell_;
@@ -220,12 +220,12 @@ bool ComputerPlayer::findSpot(Simulation& sim, GameCore& m, uint16_t type, Vec3 
         std::vector<Vec3> drops, nodes;
         w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
             const UnitType& ut = R.types[u.type];
-            if (o.player == player_ && ut.structure && ut.dropoffMask && dist(tr.pos, near) < Fixed::fromInt(radius + 16)) drops.push_back(tr.pos);
-            if (w.has<ResourceStock>(e) && dist(tr.pos, near) < Fixed::fromInt(radius + 20)) nodes.push_back(tr.pos);
+            if (o.player == player_ && ut.structure && ut.dropoffMask && dist(tr.pos, near) < Real::fromInt(radius + 16)) drops.push_back(tr.pos);
+            if (w.has<ResourceStock>(e) && dist(tr.pos, near) < Real::fromInt(radius + 20)) nodes.push_back(tr.pos);
         });
         for (Vec3 d : drops)
             for (Vec3 nd : nodes) {
-                if (dist(d, nd) > Fixed::fromInt(14)) continue;
+                if (dist(d, nd) > Real::fromInt(14)) continue;
                 int x0 = g.cellX(d.x), y0 = g.cellY(d.z), x1 = g.cellX(nd.x), y1 = g.cellY(nd.z);
                 const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
                 for (int s = 0; s <= steps; ++s) {
@@ -248,8 +248,8 @@ bool ComputerPlayer::findSpot(Simulation& sim, GameCore& m, uint16_t type, Vec3 
     Vec2 away{};
     if (hasEnemy_ && !enemyOffBody_) {
         away = S ? S->toPlane(near, near - enemyHome_).xz() : (near - enemyHome_).xz();
-        const Fixed al = away.length();
-        if (al.raw > 0) away = away / al;
+        const Real al = away.length();
+        if (al > Real{}) away = away / al;
     }
     const uint32_t now = sim.tick();
     bool found = false;
@@ -263,7 +263,7 @@ bool ComputerPlayer::findSpot(Simulation& sim, GameCore& m, uint16_t type, Vec3 
                 p = GameCore::snapToFootprint(t, S->cellCenter(n), S);
             } else {
                 int cx, cy; g.cellXY(near, cx, cy);
-                p = GameCore::snapToFootprint(t, {Fixed::fromInt(cx + dx) + Fixed::fromRatio(1, 2), Fixed{}, Fixed::fromInt(cy + dy) + Fixed::fromRatio(1, 2)});
+                p = GameCore::snapToFootprint(t, {Real::fromInt(cx + dx) + Real::fromRatio(1, 2), Real{}, Real::fromInt(cy + dy) + Real::fromRatio(1, 2)});
             }
             int x0, y0;
             GameCore::footprintAt(t, p, x0, y0, S);
@@ -274,7 +274,7 @@ bool ComputerPlayer::findSpot(Simulation& sim, GameCore& m, uint16_t type, Vec3 
             bool bad = false;
             for (auto& [c, until] : badSpots_) if (until > now && c == pc) bad = true;
             if (bad || !m.canPlace(sim, player_, type, p)) continue;
-            if (!defensive && hasRally_ && dist(p, rally_) < Fixed::fromInt(5)) continue;   // the army gathers there
+            if (!defensive && hasRally_ && dist(p, rally_) < Real::fromInt(5)) continue;   // the army gathers there
             const Vec2 d = S ? S->toPlane(near, p - near).xz() : (p - near).xz();
             int64_t score = (d.length() * 16).toInt();
             if (defensive) {
@@ -310,10 +310,10 @@ void ComputerPlayer::watchBuilders(Simulation& sim, GameCore& m) {
                 std::vector<Entity> off;
                 w.each<Unit, Owner, Transform, Orders>([&](Entity u, Unit& uu, Owner& uo, Transform& ut, Orders& uord) {
                     if (uo.player != player_ || u == e || m.rules().types[uu.type].structure || !uord.queue.empty()) return;
-                    if (dist(ut.pos, sb.point) < Fixed::fromInt(4)) off.push_back(u);
+                    if (dist(ut.pos, sb.point) < Real::fromInt(4)) off.push_back(u);
                 });
                 if (!off.empty()) {
-                    Vec3 away = hasRally_ && dist(rally_, sb.point) > Fixed::fromInt(6) ? rally_ : home_;
+                    Vec3 away = hasRally_ && dist(rally_, sb.point) > Real::fromInt(6) ? rally_ : home_;
                     Command c; c.type = kCmdMove; c.units = off; c.point = away; send(sim, c);
                 }
             }
@@ -325,9 +325,9 @@ void ComputerPlayer::watchBuilders(Simulation& sim, GameCore& m) {
             return;
         }
         if (f.state > 1) return;
-        StuckBuild sb{e.packed(), now, f.point, Fixed{}};
+        StuckBuild sb{e.packed(), now, f.point, Real{}};
         for (auto& old : buildWatch_)
-            if (old.entity == sb.entity && old.point == f.point && old.progress.raw == 0) sb.since = old.since;
+            if (old.entity == sb.entity && old.point == f.point && old.progress == Real{}) sb.since = old.since;
         if (now > sb.since + limit) {
             Command c; c.type = kCmdStop; c.units = {e}; send(sim, c);
             badSpots_.push_back({m.state(sim).grid.cellOf(f.point), now + 180 * sim.tickRate()});
@@ -372,7 +372,7 @@ bool ComputerPlayer::buildTowers(Simulation& sim, GameCore& m) {
     if (pick < 0) return false;
     Vec3 at = home_;
     if (!enemyOffBody_) {
-        if (chokeCell_ >= 0 && dist(g.centerOf(chokeCell_), home_) < Fixed::fromInt(24)) at = g.centerOf(chokeCell_);
+        if (chokeCell_ >= 0 && dist(g.centerOf(chokeCell_), home_) < Real::fromInt(24)) at = g.centerOf(chokeCell_);
         else if (mainRoute_.size() > 12) at = g.centerOf(mainRoute_[std::min<size_t>(8, mainRoute_.size() / 3)]);
     }
     Vec3 spot;
@@ -395,12 +395,12 @@ int ComputerPlayer::pickUnit(Simulation& sim, GameCore& m, const std::vector<uin
             if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || !t.structure || !t.countsForVictory || t.invulnerable) return;
             if (target < 0 || t.maxHp > R.types[size_t(target)].maxHp) target = int(u.type);
         });
-    Fixed topDps{};
+    Real topDps{};
     if (target >= 0) for (uint16_t o : opts) topDps = fxMax(topDps, structureDps(R, R.types[o], R.types[size_t(target)]));
     for (size_t i = 0; i < opts.size(); ++i) {
         const UnitType& t = R.types[opts[i]];
         if (escalation_ > 0 && !t.structure) wt[i] += bestRange(t).toInt() / 2;
-        if (topDps.raw > 0) wt[i] += (structureDps(R, t, R.types[size_t(target)]) * 8 / topDps).toInt();
+        if (topDps > Real{}) wt[i] += (structureDps(R, t, R.types[size_t(target)]) * 8 / topDps).toInt();
         if (enemyOffBody_ && anyOrbit) wt[i] = (t.layer & kLayerOrbit) ? wt[i] * 12 : 1;
     }
     int64_t total = 0;
@@ -421,7 +421,7 @@ bool ComputerPlayer::planetOps(Simulation& sim, GameCore& m, std::vector<Entity>
     std::vector<int> enemyStructs(size_t(nb), 0);
     std::vector<uint8_t> hasAny(size_t(nb), 0);
     w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
-        if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
+        if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
         const int b = S->bodyAt(tr.pos);
         if (b < 0 || b >= nb) return;
         if (R.types[u.type].structure) enemyStructs[size_t(b)]++;
@@ -447,11 +447,11 @@ bool ComputerPlayer::planetOps(Simulation& sim, GameCore& m, std::vector<Entity>
             if (b != invadeBody_) { if (m.canTransit(sim, e, invadeBody_)) transit.push_back(e); continue; }
             if (!hasAny[size_t(b)]) continue;
             // nearest enemy structure on this body (else any enemy)
-            Entity best; Fixed bd{};
+            Entity best; Real bd{};
             w.each<Unit, Owner, Transform>([&](Entity t, Unit& tu, Owner& o, Transform& tr) {
-                if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || tu.hp.raw <= 0 || (tu.flags & kUnitOffMap)) return;
+                if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || tu.hp <= Real{} || (tu.flags & kUnitOffMap)) return;
                 if (S->bodyAt(tr.pos) != b) return;
-                const Fixed d = dist(tr.pos, p) - (R.types[tu.type].structure ? Fixed::fromInt(4) : Fixed{});
+                const Real d = dist(tr.pos, p) - (R.types[tu.type].structure ? Real::fromInt(4) : Real{});
                 if (!best.valid() || d < bd) { best = t; bd = d; }
             });
             if (best.valid()) { Command c; c.type = kCmdAttack; c.units = {e}; c.point = w.get<Transform>(best).pos; send(sim, c); }
@@ -470,7 +470,7 @@ bool ComputerPlayer::planetOps(Simulation& sim, GameCore& m, std::vector<Entity>
     for (Entity e : idleArmy)
         if ((R.types[w.get<Unit>(e).type].layer & kLayerOrbit) && S->bodyAt(w.get<Transform>(e).pos) == hb && m.canTransit(sim, e, target)) fleet.push_back(e);
     const int need = std::min(cfg_.invasionSize + 2 * std::min(invasions_, 6) + (enemyStructs[size_t(hb)] > 0 ? 4 : 0), 30);
-    const bool maxed = m.state(sim).players[player_].supplyUsed * 10 >= m.state(sim).players[player_].supplyCap * 9 && m.state(sim).players[player_].supplyCap.raw > 0;
+    const bool maxed = m.state(sim).players[player_].supplyUsed * 10 >= m.state(sim).players[player_].supplyCap * 9 && m.state(sim).players[player_].supplyCap > Real{};
     if (int(fleet.size()) < need && !(maxed && fleet.size() >= 3)) return used;
     Command t; t.type = kCmdTransit; t.units = fleet; t.param = target; send(sim, t);
     for (Entity e : fleet) {
@@ -496,7 +496,7 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
     auto usable = [&](Entity e) {
         if (!w.alive(e) || !w.has<Unit>(e) || !w.has<Owner>(e) || w.get<Owner>(e).player != player_) return false;
         const Unit& u = w.get<Unit>(e);
-        return u.hp.raw > 0 && (controllable(w, e, u) || (u.flags & kUnitInTransit));
+        return u.hp > Real{} && (controllable(w, e, u) || (u.flags & kUnitInTransit));
     };
     auto prune = [&](std::vector<Entity>& v) { v.erase(std::remove_if(v.begin(), v.end(), [&](Entity e) { return !usable(e); }), v.end()); };
     prune(wave_units_); prune(scouts_); prune(invaders_);
@@ -508,7 +508,7 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
     // enemy structures: kills reset the stalemate clock
     int enemyStructs = 0;
     w.each<Unit, Owner>([&](Entity, Unit& u, Owner& o) {
-        if (o.player != kHostileNeutral && m.hostile(sim, player_, o.player) && u.hp.raw > 0 && R.types[u.type].structure) ++enemyStructs;
+        if (o.player != kHostileNeutral && m.hostile(sim, player_, o.player) && u.hp > Real{} && R.types[u.type].structure) ++enemyStructs;
     });
     if (enemyStructsSeen_ >= 0 && enemyStructs < enemyStructsSeen_) lastKillTick_ = now;
     enemyStructsSeen_ = enemyStructs;
@@ -521,18 +521,18 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
         w.each<Unit, Owner>([&](Entity, Unit& u, Owner& o) { if (o.player == player_ && R.types[u.type].structure) anyStructure = true; });
         std::vector<Entity> all;
         w.each<Unit, Owner, Orders>([&](Entity e, Unit& u, Owner& o, Orders&) {
-            if (o.player == player_ && !R.types[u.type].structure && !R.types[u.type].weapons.empty() && u.hp.raw > 0 && controllable(w, e, u) && !(u.flags & kUnitInTransit)) all.push_back(e);
+            if (o.player == player_ && !R.types[u.type].structure && !R.types[u.type].weapons.empty() && u.hp > Real{} && controllable(w, e, u) && !(u.flags & kUnitInTransit)) all.push_back(e);
         });
         if (anyStructure) hadStructure_ = true;
         if (!anyStructure && hadStructure_ && !all.empty()) {   // (not before the first base: MCVs, commanders)
             if (now < allInTick_) return;
             allInTick_ = now + 20 * rate;   // also units stuck in other orders (walking into a lost garrison...)
             const Vec3 from = w.get<Transform>(all[0]).pos;
-            Entity best; Fixed bd{};
+            Entity best; Real bd{};
             w.each<Unit, Owner, Transform>([&](Entity t, Unit& u, Owner& o, Transform& tr) {
-                if (!m.hostile(sim, player_, o.player) || o.player == kHostileNeutral || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
+                if (!m.hostile(sim, player_, o.player) || o.player == kHostileNeutral || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
                 if (S && S->bodyAt(tr.pos) != S->bodyAt(from)) return;
-                const Fixed d = dist(tr.pos, from) + (R.types[u.type].structure ? Fixed{} : Fixed::fromInt(4));
+                const Real d = dist(tr.pos, from) + (R.types[u.type].structure ? Real{} : Real::fromInt(4));
                 if (!best.valid() || d < bd) { best = t; bd = d; }
             });
             if (best.valid()) {
@@ -593,19 +593,19 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
             if (o.player == player_ && R.types[u.type].structure) mine.push_back(tr.pos);
         });
         w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
-            if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
+            if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
             const UnitType& t = R.types[u.type];
             if (t.structure || t.weapons.empty()) return;
             if (!reachable(tr.pos, t)) return;
             for (Vec3 p : mine)
-                if (dist(p, tr.pos) < Fixed::fromInt(14)) { sum += tr.pos; ++n; threat += strengthOf(t, u); return; }
+                if (dist(p, tr.pos) < Real::fromInt(14)) { sum += tr.pos; ++n; threat += strengthOf(t, u); return; }
         });
         if (n > 0) {
             if (n >= 3) raided_ = true;
-            const Vec3 at = sum / Fixed::fromInt(n);
+            const Vec3 at = sum / Real::fromInt(n);
             // enough defenders to beat it twice over, nearest first (the rest stay free for waves: a war of skirmishes
             // at the border kept every unit of both keepers busy defending and no wave ever left)
-            std::vector<std::pair<Fixed, Entity>> cand;
+            std::vector<std::pair<Real, Entity>> cand;
             int64_t ours = 0, engaged = 0;
             for (Entity e : home) {
                 if (!bodyOk(e, at)) continue;
@@ -638,9 +638,9 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
     if (!defend && hasEnemy_ && !enemyOffBody_ && enemyStructs > 0 && now > 180 * rate) {
         bool armed = false;
         Entity tgt;
-        Fixed tgtHp{};
+        Real tgtHp{};
         w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& tr) {
-            if (o.player == kHostileNeutral || waveSide(o.player) || !m.hostile(sim, player_, o.player) || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
+            if (o.player == kHostileNeutral || waveSide(o.player) || !m.hostile(sim, player_, o.player) || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
             if (S && S->bodyAt(tr.pos) != hb) return;
             const UnitType& t = R.types[u.type];
             if (!t.structure) { if (!t.weapons.empty() && !t.worker) armed = true; return; }
@@ -656,9 +656,9 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
                 auto* ord = w.tryGet<Orders>(e);
                 if (!ord) continue;
                 const bool busy = !idleOrders(*ord) && ord->queue.front().type != OrderType::Move &&
-                                  !(ord->queue.front().type == OrderType::AttackMove && dist(ord->queue.front().point, tp) > Fixed::fromInt(4));
+                                  !(ord->queue.front().type == OrderType::AttackMove && dist(ord->queue.front().point, tp) > Real::fromInt(4));
                 if (busy) continue;
-                (dist(w.get<Transform>(e).pos, tp) < Fixed::fromInt(12) ? near : far).push_back(e);
+                (dist(w.get<Transform>(e).pos, tp) < Real::fromInt(12) ? near : far).push_back(e);
             }
             if (!near.empty()) { Command a; a.type = kCmdAttack; a.units = near; a.target = tgt; send(sim, a); }
             attack(far, tp);
@@ -669,7 +669,7 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
     // ---- waves
     int needed = finishing ? 1 << 20 : defend ? 1 : std::min(cfg_.firstAttackArmy + wave_ * cfg_.armyGrowth, cfg_.maxAttackArmy + escalation_ * 4);
     auto& eco = gs.players[player_];
-    const bool maxed = eco.supplyCap.raw > 0 && eco.supplyUsed * 10 >= eco.supplyCap * 9 && eco.supplyCap * 10 >= R.supplyCap * 8;
+    const bool maxed = eco.supplyCap > Real{} && eco.supplyUsed * 10 >= eco.supplyCap * 9 && eco.supplyCap * 10 >= R.supplyCap * 8;
     if (maxed && !finishing) needed = std::min(needed, std::max(4, int(home.size()) * 3 / 4));
     // long stalemate: an army that stopped growing (upkeep eats the income) never reaches a growing wave size
     if (escalation_ >= 2 && !finishing && !defend) needed = std::min(needed, std::max({4, cfg_.firstAttackArmy * 3 / 4, int(home.size()) * 3 / 4}));
@@ -679,7 +679,7 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
         for (Entity e : army) ours += strengthOf(R.types[w.get<Unit>(e).type], w.get<Unit>(e));
         w.each<Unit, Owner>([&](Entity, Unit& u, Owner& o) {
             const UnitType& t = R.types[u.type];
-            if (o.player == kHostileNeutral || waveSide(o.player) || !m.hostile(sim, player_, o.player) || u.hp.raw <= 0 || t.weapons.empty() || t.worker) return;
+            if (o.player == kHostileNeutral || waveSide(o.player) || !m.hostile(sim, player_, o.player) || u.hp <= Real{} || t.weapons.empty() || t.worker) return;
             theirs += strengthOf(t, u);   // towers count too
         });
         // escalating (nothing broke for minutes): a smaller edge is enough - escalation also asks for bigger waves,
@@ -700,10 +700,10 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
             auto* ord = w.tryGet<Orders>(e);
             if (ord && idleOrders(*ord)) ++idle;
         }
-        if (n > 0) c = c / Fixed::fromInt(n);
+        if (n > 0) c = c / Real::fromInt(n);
         const bool killed = lastKillTick_ > waveTick_;
         // stuck watchdog: the wave's centre hasn't moved for 30 s (blocked crowd, unreachable point) -> next step
-        if (n > 0 && dist(c, waveCentre_) > Fixed::fromInt(2)) { waveCentre_ = c; waveMoveTick_ = now; }
+        if (n > 0 && dist(c, waveCentre_) > Real::fromInt(2)) { waveCentre_ = c; waveMoveTick_ = now; }
         const bool stuck = n > 0 && now > waveMoveTick_ + 30 * rate;
         if (stuck) waveMoveTick_ = now;
         if (now > waveTick_ + 240 * rate) {   // a fresh wave (all idle units, a new target) after 4 min
@@ -715,7 +715,7 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
             ++failedWaves_;
         } else if (n > 0 && wp_ < waypoints_.size()) {
             const Vec3 wp = waypoints_[wp_];
-            const Fixed nearR = Fixed::fromInt(5) + fxSqrt(Fixed::fromInt(n));
+            const Real nearR = Real::fromInt(5) + fxSqrt(Real::fromInt(n));
             int near = 0;
             for (Entity e : wave_units_) if (!(w.get<Unit>(e).flags & kUnitInTransit) && dist(w.get<Transform>(e).pos, wp) < nearR) ++near;
             const bool last = wp_ + 1 >= waypoints_.size();
@@ -726,9 +726,9 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
                 int64_t theirs = 0, theirElev = 0, ourElev = 0;
                 int tn = 0;
                 w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
-                    if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
+                    if (o.player == kHostileNeutral || !m.hostile(sim, player_, o.player) || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
                     const UnitType& t = R.types[u.type];
-                    if (t.weapons.empty() || dist(tr.pos, nx) > Fixed::fromInt(10)) return;
+                    if (t.weapons.empty() || dist(tr.pos, nx) > Real::fromInt(10)) return;
                     theirs += strengthOf(t, u);
                     const int cc = g.cellOf(tr.pos);
                     if (cc >= 0) theirElev += terr_->elev[size_t(cc)];
@@ -756,21 +756,21 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
                 std::vector<Entity> go;
                 for (Entity e : wave_units_) if (!(w.get<Unit>(e).flags & kUnitInTransit)) go.push_back(e);
                 attack(go, waypoints_[wp_]);
-            } else if (last && (stuck || (idle * 10 >= n * 5 && (now > wpTick_ + 8 * rate || !w.alive(waveTarget_) || w.get<Unit>(waveTarget_).hp.raw <= 0)))) {
+            } else if (last && (stuck || (idle * 10 >= n * 5 && (now > wpTick_ + 8 * rate || !w.alive(waveTarget_) || w.get<Unit>(waveTarget_).hp <= Real{})))) {
                 // target gone: the next enemy structure close to the wave (else any enemy), straight there
-                Entity best; Fixed bd{};
+                Entity best; Real bd{};
                 w.each<Unit, Owner, Transform>([&](Entity t, Unit& u, Owner& o, Transform& tr) {
-                    if (!m.hostile(sim, player_, o.player) || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
+                    if (!m.hostile(sim, player_, o.player) || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
                     if (S && S->bodyAt(tr.pos) != S->bodyAt(c)) return;
-                    Fixed d = dist(tr.pos, c) + (R.types[u.type].structure ? Fixed{} : Fixed::fromInt(8));
-                    if (o.player == kHostileNeutral || waveSide(o.player)) d += Fixed::fromInt(20);
+                    Real d = dist(tr.pos, c) + (R.types[u.type].structure ? Real{} : Real::fromInt(8));
+                    if (o.player == kHostileNeutral || waveSide(o.player)) d += Real::fromInt(20);
                     if (!best.valid() || d < bd) { best = t; bd = d; }
                 });
                 if (best.valid()) {
                     waveTarget_ = best;
                     waypoints_.push_back(w.get<Transform>(best).pos);
                     ++wp_; wpTick_ = now;
-                    if (dist(waypoints_[wp_], c) < Fixed::fromInt(10)) {
+                    if (dist(waypoints_[wp_], c) < Real::fromInt(10)) {
                         // close: attack it by name (attack-moves skip what they don't pick up by themselves,
                         // e.g. unfinished construction sites)
                         Command a; a.type = kCmdAttack; a.units = wave_units_; a.target = best; send(sim, a);
@@ -802,20 +802,20 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
         // ---------- launch a wave
         Vec3 c{};
         for (Entity e : homeIdle) c += w.get<Transform>(e).pos;
-        c = c / Fixed::fromInt(int64_t(homeIdle.size()));
+        c = c / Real::fromInt(int64_t(homeIdle.size()));
         Entity best;
-        Fixed bestD{};
+        Real bestD{};
         w.each<Unit, Owner, Transform>([&](Entity e, Unit& u, Owner& o, Transform& t) {
-            if (!m.hostile(sim, player_, o.player) || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
-            if (defend && dist(t.pos, home_) > Fixed::fromInt(25)) return;
+            if (!m.hostile(sim, player_, o.player) || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
+            if (defend && dist(t.pos, home_) > Real::fromInt(25)) return;
             if (S && S->bodyAt(t.pos) != hb) return;   // other bodies: invasions (planetOps)
             const UnitType& ut = R.types[u.type];
             if (!reachable(t.pos, ut)) return;
             // the nearest enemy, structures a little preferred: their army in the field is a fine target too
-            Fixed d = dist(t.pos, c) - (ut.structure ? Fixed::fromInt(5) : Fixed{});
-            if (o.player == kHostileNeutral || waveSide(o.player)) d += Fixed::fromInt(10);
-            if (escalation_ >= 2 && (ut.worker || ut.dropoffMask || !ut.income.empty())) d -= Fixed::fromInt(8);   // the economy
-            d += Fixed::fromRatio(int64_t(rng_.below(64)), 32);   // up to 2 cells: no fixed preference
+            Real d = dist(t.pos, c) - (ut.structure ? Real::fromInt(5) : Real{});
+            if (o.player == kHostileNeutral || waveSide(o.player)) d += Real::fromInt(10);
+            if (escalation_ >= 2 && (ut.worker || ut.dropoffMask || !ut.income.empty())) d -= Real::fromInt(8);   // the economy
+            d += Real::fromRatio(int64_t(rng_.below(64)), 32);   // up to 2 cells: no fixed preference
             if (!best.valid() || d < bestD) { best = e; bestD = d; }
         });
         if (best.valid()) {
@@ -823,7 +823,7 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
             waypoints_.clear();
             std::vector<int> routeCells;
             if (terr_ && cfg_.terrain && !enemyDefenceless_) {   // nothing left to fight: straight there
-                const bool toBase = !mainRoute_.empty() && enemyCell_ >= 0 && dist(goal, enemyHome_) < Fixed::fromInt(14);
+                const bool toBase = !mainRoute_.empty() && enemyCell_ >= 0 && dist(goal, enemyHome_) < Real::fromInt(14);
                 const bool alt = escalation_ >= 1 && (wave_ % 2) && !altRoute_.empty();
                 if (toBase) routeCells = alt ? altRoute_ : mainRoute_;
                 else terr_->route(g, g.cellOf(c), g.cellOf(goal), cfg_.climbWeight * 10, cfg_.exposureWeight * 10, nullptr, routeCells, 1 << 18);
@@ -832,7 +832,7 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
                 // waypoints every 12 cells, a siege spot on high ground short of the target, then the target
                 const size_t n = routeCells.size();
                 size_t siege = n - 1;
-                while (siege > 0 && dist(g.centerOf(routeCells[siege]), goal) < Fixed::fromInt(8)) --siege;
+                while (siege > 0 && dist(g.centerOf(routeCells[siege]), goal) < Real::fromInt(8)) --siege;
                 for (size_t i = 12; i + 6 < siege; i += 12) waypoints_.push_back(g.centerOf(routeCells[i]));
                 int sc = routeCells[siege];
                 int64_t bs = 0;
@@ -865,11 +865,11 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
     // ---- scout on the watch post
     if (cfg_.scouts > 0 && watchCell_ >= 0 && int(scouts_.size()) < cfg_.scouts && now > scoutTick_ && int(home.size()) >= 6 && !defend) {
         Entity pick;
-        Fixed best{};
+        Real best{};
         for (Entity e : homeIdle) {
             const UnitType& t = R.types[w.get<Unit>(e).type];
             if (t.hero || !bodyOk(e, g.centerOf(watchCell_))) continue;
-            const Fixed s = t.speed * 4 + t.sight - t.maxHp / 100;
+            const Real s = t.speed * 4 + t.sight - t.maxHp / 100;
             if (!pick.valid() || s > best) { pick = e; best = s; }
         }
         if (pick.valid()) {
@@ -881,7 +881,7 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
     }
     for (Entity e : scouts_) {
         auto* ord = w.tryGet<Orders>(e);
-        if (ord && idleOrders(*ord) && dist(w.get<Transform>(e).pos, g.centerOf(watchCell_ >= 0 ? watchCell_ : homeCell_)) > Fixed::fromInt(3)) {
+        if (ord && idleOrders(*ord) && dist(w.get<Transform>(e).pos, g.centerOf(watchCell_ >= 0 ? watchCell_ : homeCell_)) > Real::fromInt(3)) {
             Command c; c.type = kCmdMove; c.units = {e}; c.point = g.centerOf(watchCell_ >= 0 ? watchCell_ : homeCell_); send(sim, c);
         }
     }
@@ -902,11 +902,11 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
             }
             Vec3 to{};
             if (workers) {
-                Fixed bd{};
+                Real bd{};
                 bool f = false;
                 w.each<ResourceStock, Transform>([&](Entity, ResourceStock& rs, Transform& nt) {
-                    if (!(gathers & (1u << rs.res)) || (!rs.infinite && rs.amount.raw <= 0)) return;
-                    const Fixed d = dist(nt.pos, tr.pos);
+                    if (!(gathers & (1u << rs.res)) || (!rs.infinite && rs.amount <= Real{})) return;
+                    const Real d = dist(nt.pos, tr.pos);
                     if (!f || d < bd) { f = true; bd = d; to = nt.pos; }
                 });
                 if (!f) return;
@@ -914,11 +914,11 @@ void ComputerPlayer::tactics(Simulation& sim, GameCore& m, std::vector<Entity>& 
             else return;
             // a point just outside the structure toward `to` (workers stay idle there and get a job)
             const Vec2 d = (to - tr.pos).xz();
-            const Fixed l = d.length();
-            if (l.raw <= 0) return;
-            const Fixed out = Fixed::fromInt(std::max(pt.footprintW, pt.footprintH)) / 2 + Fixed::fromRatio(3, 2);
-            const Vec3 p = workers ? tr.pos + Vec3{d.x * out / l, Fixed{}, d.y * out / l} : to;
-            if (pr.hasRally && dist(pr.rally, p) < Fixed::fromInt(1) && !w.alive(pr.rallyTarget)) return;
+            const Real l = d.length();
+            if (l <= Real{}) return;
+            const Real out = Real::fromInt(std::max(pt.footprintW, pt.footprintH)) / 2 + Real::fromRatio(3, 2);
+            const Vec3 p = workers ? tr.pos + Vec3{d.x * out / l, Real{}, d.y * out / l} : to;
+            if (pr.hasRally && dist(pr.rally, p) < Real::fromInt(1) && !w.alive(pr.rallyTarget)) return;
             Command c; c.type = kCmdRally; c.units = {e}; c.point = p; send(sim, c);
         });
     }

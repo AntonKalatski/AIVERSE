@@ -52,9 +52,9 @@ inline std::pair<std::int32_t,std::int32_t> fractureFallDirection(
         const terraweave::RootState& root) {
     // PHYSIS force publisher clamps inputs at 200000 N; repeat the clamp
     // for trusted native callers that synthesize events directly.
-    constexpr std::int64_t cap = 200000 * Fixed::kOne;
-    const auto x = std::clamp(event.aerodynamicForceN.x.raw,-cap,cap);
-    const auto z = std::clamp(event.aerodynamicForceN.z.raw,-cap,cap);
+    constexpr std::int64_t cap = 200000 * kQ16One;
+    const auto x = std::clamp(q16(event.aerodynamicForceN.x),-cap,cap);
+    const auto z = std::clamp(q16(event.aerodynamicForceN.z),-cap,cap);
     const auto absX = x >= 0 ? x : -x;
     const auto absZ = z >= 0 ? z : -z;
     const auto maxAxis = std::max(absX, absZ);

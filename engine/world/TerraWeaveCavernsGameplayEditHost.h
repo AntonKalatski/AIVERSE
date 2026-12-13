@@ -140,7 +140,7 @@ public:
            requests.size()<plan->rims.size()||requests.size()>64)return false;
         const auto dirty=worker_.dirtyKeys();
         std::set<ChunkKey3,KeyLess> keys;
-        std::map<uint64_t,Fixed> planes;
+        std::map<uint64_t,Real> planes;
         for(const auto& request:requests){
             const auto [plane,inserted]=planes.emplace(request.entranceId,request.lowerPlane);
             if((!inserted&&plane->second!=request.lowerPlane)||!keys.insert(request.key).second||

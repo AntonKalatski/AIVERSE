@@ -6,11 +6,11 @@
 
 namespace aiverse::game {
 
-constexpr Fixed kBwInf = Fixed::fromInt(int64_t(1) << 30);
+constexpr Real kBwInf = Real::fromInt(int64_t(1) << 30);
 constexpr int kBwRowUnits = 6;    // AI6Shared.maxUnitsInOneRow
 
 struct BwAI::Ctx {
-    Ctx(Simulation& s, GameCore& mod, BwAI& bot, const BwAIConfig& c, const BwProfile& p, Fixed d)
+    Ctx(Simulation& s, GameCore& mod, BwAI& bot, const BwAIConfig& c, const BwProfile& p, Real d)
         : sim(s), m(mod), R(mod.rules()), ai(bot), cfg(c), prof(p), dt(d) {}
     Simulation& sim;
     GameCore& m;
@@ -18,7 +18,7 @@ struct BwAI::Ctx {
     BwAI& ai;
     const BwAIConfig& cfg;
     const BwProfile& prof;
-    Fixed dt{};
+    Real dt{};
     BwWorld* w = nullptr;            // built lazily by world()
     BwWorld store;
     bool built = false;
@@ -28,34 +28,34 @@ struct BwAI::Ctx {
     bool neutral(uint8_t p) const { return p == 0; }
     bool ally(uint8_t a, uint8_t b);                               // InAlliance
     bool enemy(uint8_t a, uint8_t b) { return !ally(a, b) && !neutral(a) && !neutral(b); }
-    Fixed dist(int i, int j);                                      // route AI length, < 0: no route
+    Real dist(int i, int j);                                      // route AI length, < 0: no route
     bool route(int i, int j);                                     // an open route now (RoutesModule.FindUnlocked)
     bool screen(int i) { return i >= 0 && size_t(i) < world().pts.size() && world().pts[size_t(i)].onScreen; }   // IsPointInsideScreen
-    Fixed px(int pixels) const { return Fixed::fromInt(pixels) / cfg.pxPerCell; }
+    Real px(int pixels) const { return Real::fromInt(pixels) / cfg.pxPerCell; }
     int towerKillsOnRoute(int from, int to, int count, uint8_t owner, std::vector<std::pair<int, int>>* byTower = nullptr);
     int roadsInTowerRange(int tower);
     // AI6Shared.GetUnitsRowSpawnTime: rowsOffset / unitsSpeed with BW groups, else the engine's release stream
-    Fixed rowTime(uint8_t player) { BwWorld& W = world(); return W.rows ? W.rowDistance / W.players[player].speed : Fixed::fromInt(kBwRowUnits) / W.releaseRate; }
+    Real rowTime(uint8_t player) { BwWorld& W = world(); return W.rows ? W.rowDistance / W.players[player].speed : Real::fromInt(kBwRowUnits) / W.releaseRate; }
     // reducers over points (AI6Shared.Get{Min,Max,Avg}DistanceTo{Own,Enemy}Points)
-    Fixed minDistOwn(int p, uint8_t player), maxDistOwn(int p, uint8_t player), avgDistOwn(int p, uint8_t player);
-    Fixed minDistEnemy(int p, uint8_t player), maxDistEnemy(int p, uint8_t player), avgDistEnemy(int p, uint8_t player);
-    Fixed minDistEnemyFromOwn(uint8_t player);
+    Real minDistOwn(int p, uint8_t player), maxDistOwn(int p, uint8_t player), avgDistOwn(int p, uint8_t player);
+    Real minDistEnemy(int p, uint8_t player), maxDistEnemy(int p, uint8_t player), avgDistEnemy(int p, uint8_t player);
+    Real minDistEnemyFromOwn(uint8_t player);
     int countRole(int player, BwRole r);                           // player < 0: everyone
     int objectiveCount(bool dom, int player);                      // player: -1 any, else owner
     bool anyUpgrading(uint8_t player);
-    Fixed kothScore(uint8_t player);
-    Fixed kothMax();
+    Real kothScore(uint8_t player);
+    Real kothMax();
     bool blizzard();
     // commands
     void send(int from, int to, int units);                        // AI6Shared.InvokeSend (exact count)
-    void sendPercent(int from, int to, Fixed percent);             // PointInfo.Go(target, percent)
+    void sendPercent(int from, int to, Real percent);             // PointInfo.Go(target, percent)
     void upgrade(int point, int type);                             // kCmdUpgrade into a type
     bool cast(int ability, Vec3 point, Entity target = kNullEntity);
     uint32_t submit(Command c);
 };
 
 BwRole bwRoleOf(const Rules& R, const BwAIConfig& cfg, uint16_t type);
-bool bwCompare(BwCmp c, Fixed a, Fixed b);
+bool bwCompare(BwCmp c, Real a, Real b);
 
 struct BwImpl {
     using Ctx = BwAI::Ctx;
@@ -68,7 +68,7 @@ struct BwImpl {
     static void ai6Worker(Ctx& c);                                 // deferred sends (every tick)
     static void checkDefeat(Ctx& c);
     static void actionDetector(Ctx& c);
-    static Fixed calcTimeout(Ctx& c);
+    static Real calcTimeout(Ctx& c);
     // BwAIBots.cpp
     static void ashley(Ctx& c);
     static void bishop(Ctx& c);

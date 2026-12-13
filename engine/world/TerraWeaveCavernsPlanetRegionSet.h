@@ -37,8 +37,8 @@ inline CaveAuthorityConfig planetCaveConfig(uint64_t id,uint64_t generatorVersio
 inline bool cavePlanetFramesMayOverlap(const CavePlanetFrame& a,const CavePlanetFrame& b){
     if(a.anchor().bodyId!=b.anchor().bodyId)return false;
     const auto distance=a.originBody()-b.originBody();
-    const auto radius=Fixed::fromRatio(int64_t(a.anchor().halfExtentCm)+b.anchor().halfExtentCm,100)
-        *Fixed::fromRatio(1733,1000)+Fixed::fromRatio(5,100);
+    const auto radius=Real::fromRatio(int64_t(a.anchor().halfExtentCm)+b.anchor().halfExtentCm,100)
+        *Real::fromRatio(1733,1000)+Real::fromRatio(5,100);
     return distance.lengthSq()<=radius*radius;
 }
 inline void validatePlanetCaveSet(const CavePlanetAuthoritySet& set){

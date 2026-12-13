@@ -13,10 +13,10 @@ inline void keys(const Json& j,std::initializer_list<std::string_view> allowed) 
 }
 inline int64_t integer(const Json& j,const char* key,int64_t fallback,int64_t lo,int64_t hi) {
     if(!j.has(key)){if(fallback<lo||fallback>hi)throw JsonError(std::string("bots.")+key+": incompatible default; set explicitly");return fallback;}
-    if(!j[key].isNumber()||j[key].fx().raw%Fixed::kOne)throw JsonError(std::string("bots.")+key+": expected integer");
+    if(!j[key].isNumber()||q16(j[key].fx())%kQ16One)throw JsonError(std::string("bots.")+key+": expected integer");
     auto v=j[key].fx().floorInt();if(v<lo||v>hi)throw JsonError(std::string("bots.")+key+": outside range");return v;
 }
-inline Fixed number(const Json& j,const char* key,Fixed fallback,Fixed lo,Fixed hi) {
+inline Real number(const Json& j,const char* key,Real fallback,Real lo,Real hi) {
     if(!j.has(key)){if(fallback<lo||fallback>hi)throw JsonError(std::string("bots.")+key+": incompatible default; set explicitly");return fallback;}
     if(!j[key].isNumber())throw JsonError(std::string("bots.")+key+": expected number");
     auto v=j[key].fx();if(v<lo||v>hi)throw JsonError(std::string("bots.")+key+": outside range");return v;

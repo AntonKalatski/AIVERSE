@@ -122,7 +122,7 @@ public:
         for (int dz = -1; dz <= 1; ++dz)
             for (int dx = -1; dx <= 1; ++dx)
                 any = physis::ignite(*world_, cx + dx, cz + dz,
-                    (dx == 0 && dz == 0) ? Fixed::fromInt(1) : Fixed::fromRatio(1, 2)) || any;
+                    (dx == 0 && dz == 0) ? Real::fromInt(1) : Real::fromRatio(1, 2)) || any;
         if (!any && why) *why = "nothing to burn here (outside grid or already burned)";
         frameDirty_ = true;
         return any;
@@ -134,7 +134,7 @@ public:
         const auto wind = windVector();
         world_->eachExisting<physis::ClimateZone>([&](Entity, physis::ClimateZone& z) {
             z.prevailingWind = wind;
-            z.humidityOffset = Fixed{};
+            z.humidityOffset = Real{};
         });
     }
 
@@ -270,8 +270,8 @@ private:
     Vec2 windVector() const {
         const double a = double(settings.windDirectionDeg) * 3.14159265358979 / 180.0;
         const double s = std::clamp(double(settings.windSpeed), 0.0, 60.0);
-        return {Fixed::fromRaw(std::int64_t(std::llround(std::cos(a) * s * double(Fixed::kOne)))),
-                Fixed::fromRaw(std::int64_t(std::llround(std::sin(a) * s * double(Fixed::kOne))))};
+        return {fromQ16(std::int64_t(std::llround(std::cos(a) * s * double(kQ16One)))),
+                fromQ16(std::int64_t(std::llround(std::sin(a) * s * double(kQ16One))))};
     }
 
     std::string configKey(const MapDoc& doc) const {
@@ -299,8 +299,8 @@ private:
         hasAuthoredGrid_ = options.has_value();
         physis::Settings grid;
         grid.seed = options ? options->climate.seed : 1;
-        grid.baseTemperature = options ? options->climate.baseTemperature : Fixed::fromInt(24);
-        grid.baseHumidity = Fixed::fromRaw(std::int64_t(std::clamp(settings.humidity, 0.f, 1.f) * float(Fixed::kOne)));
+        grid.baseTemperature = options ? options->climate.baseTemperature : Real::fromInt(24);
+        grid.baseHumidity = fromQ16(std::int64_t(std::clamp(settings.humidity, 0.f, 1.f) * float(kQ16One)));
         const int detail = std::clamp(settings.previewCellMeters, 0, 64);
         if (options && detail == 0) {
             grid = options->climate;
@@ -317,9 +317,9 @@ private:
         // Grassland fuel: fast front, short residence time, so the fire
         // travels as a front and leaves charred ground behind it.
         physis::DisasterConfig fire;
-        fire.fireSpreadRate = Fixed::fromRatio(1, 9);
-        fire.fireGrowthRate = Fixed::fromRatio(1, 12);
-        fire.fuelConsumptionRate = Fixed::fromRatio(1, 14);
+        fire.fireSpreadRate = Real::fromRatio(1, 9);
+        fire.fireGrowthRate = Real::fromRatio(1, 12);
+        fire.fuelConsumptionRate = Real::fromRatio(1, 14);
         if (options && options->enableDisasters && detail == 0) fire = options->disasters;
         physis::initializeDisasters(*world_, fire);
         const auto wind = windVector();
@@ -330,7 +330,7 @@ private:
             const float z = (float(cell.z) + .5f) * float(grid.cellSizeMeters);
             float y = heightAt(x, z);
             if (!std::isfinite(y)) y = 0;
-            cell.elevation = Fixed::fromRaw(std::int64_t(std::clamp(y, -100000.f, 100000.f) * float(Fixed::kOne)));
+            cell.elevation = fromQ16(std::int64_t(std::clamp(y, -100000.f, 100000.f) * float(kQ16One)));
             physis::ClimateZone zone;
             zone.prevailingWind = wind;
             world_->add<physis::ClimateZone>(e, zone);
@@ -340,13 +340,13 @@ private:
                 const float edge = water_.edgeDistance(x, z);
                 const float half = float(grid.cellSizeMeters) * 0.5f;
                 if (auto* hazard = world_->tryGet<physis::HazardCell>(e)) {
-                    if (edge <= half) { hazard->fuel = Fixed{}; hazard->fire = Fixed{};
-                                        hazard->waterDepth = Fixed::fromRatio(1, 2); }
-                    else if (edge <= settings.shoreSandMeters) { hazard->fuel = Fixed{}; hazard->fire = Fixed{}; }   // bare sand
+                    if (edge <= half) { hazard->fuel = Real{}; hazard->fire = Real{};
+                                        hazard->waterDepth = Real::fromRatio(1, 2); }
+                    else if (edge <= settings.shoreSandMeters) { hazard->fuel = Real{}; hazard->fire = Real{}; }   // bare sand
                 }
                 if (auto* surface = world_->tryGet<physis::Surface>(e)) {
-                    if (edge <= half) surface->wetness = Fixed::fromInt(1);
-                    else if (edge <= half + 6.f) surface->wetness = std::max(surface->wetness, Fixed::fromRatio(3, 5));
+                    if (edge <= half) surface->wetness = Real::fromInt(1);
+                    else if (edge <= half + 6.f) surface->wetness = std::max(surface->wetness, Real::fromRatio(3, 5));
                 }
             }
         }

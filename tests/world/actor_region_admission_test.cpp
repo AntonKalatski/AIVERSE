@@ -274,7 +274,7 @@ void testQueuedDestinationSurvivesSave() {
         *original,actor,destination,&error));
     const auto checksum=original->checksum();
     const auto bytes=original->serialize();
-    AIVERSE_TEST_CHECK(!bytes.empty() && uint8_t(bytes[4])==10);
+    AIVERSE_TEST_CHECK(!bytes.empty() && uint8_t(bytes[4])==(aiverse::kDeterministicSimulation?10:15));
     auto recovered=create(false);
     AIVERSE_TEST_CHECK(recovered->deserialize(bytes,&error));
     AIVERSE_TEST_CHECK(recovered->checksum()==checksum);
@@ -487,7 +487,7 @@ void testStaticAndOccupiedMove() {
     // No driving block: create a plain arcade car for the stage fixture.
     // It remains the existing actor::Vehicle, not a second vehicle model.
     Entity car=ecs.create();
-    ecs.add<actor::Vehicle>(car,actor::Vehicle{500,{12_fx,2_fx,4_fx},{},Fixed{},15_fx,1,500});
+    ecs.add<actor::Vehicle>(car,actor::Vehicle{500,{12_fx,2_fx,4_fx},{},Real{},15_fx,1,500});
     host.synchronizeRegionOwnership(*sim);
     const Entity driver=host.characterEntity(*sim,1);
     const Entity passenger=host.characterEntity(*sim,2);

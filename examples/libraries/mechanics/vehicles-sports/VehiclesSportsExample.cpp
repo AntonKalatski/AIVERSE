@@ -22,7 +22,7 @@ using namespace aiverse::lib::mechanics;
 namespace {
 void require(bool ok,const char* what){if(!ok)throw std::runtime_error(what);}
 template<class T> T roundtrip(const T& value){T copy;require(load(save(value),copy),"record failed to load");return copy;}
-const Fixed kDt=Fixed::fromRatio(1,60);
+const Real kDt=Real::fromRatio(1,60);
 
 struct Car{int64_t id=0,driver=0;VehicleState body;VehicleDamageState damage;VehicleSeatState seats;bots::RaceBotState bot;bots::RaceBotConfig botConfig;};
 struct RaceResult{int64_t winner=0;uint64_t hash=0;};
@@ -36,7 +36,7 @@ RaceResult runRace(const VehicleDefinitions& defs,const gameplay::GameplaySettin
     std::vector<Car> cars(4);std::vector<std::pair<int64_t,int64_t>> roster;
     for(std::size_t i=0;i<4;++i){
         auto& c=cars[i];c.id=int64_t(i+1);c.driver=100+c.id;c.body=makeVehicleState(def.controller,course.grid[i].position,course.grid[i].yaw);
-        c.damage=makeVehicleDamage(def.damage);c.botConfig=base;c.botConfig.skillMilli=skill[i];c.botConfig.cornerAccel=Fixed::fromRatio(corner[i],1000);
+        c.damage=makeVehicleDamage(def.damage);c.botConfig=base;c.botConfig.skillMilli=skill[i];c.botConfig.cornerAccel=Real::fromRatio(corner[i],1000);
         roster.push_back({c.id,c.id});
     }
     auto race=makeRace(course,roster);require(race.has_value(),"race");
@@ -67,13 +67,13 @@ RaceResult runRace(const VehicleDefinitions& defs,const gameplay::GameplaySettin
         // Collision owner: car bodies are circles (radius 1.3 m); separate, resolve velocities, turn impulses into damage.
         std::map<int64_t,std::vector<VehicleDamageInput>> hits;
         for(std::size_t a=0;a<cars.size();++a)for(std::size_t b=a+1;b<cars.size();++b){
-            auto& x=cars[a];auto& y=cars[b];Vec3 d=y.body.position-x.body.position;d.y={};auto dist=d.length();const auto reach=Fixed::fromRatio(26,10);
-            if(dist>=reach||dist<=Fixed{})continue;
+            auto& x=cars[a];auto& y=cars[b];Vec3 d=y.body.position-x.body.position;d.y={};auto dist=d.length();const auto reach=Real::fromRatio(26,10);
+            if(dist>=reach||dist<=Real{})continue;
             auto n=d/dist;auto push=(reach-dist)/2;++contacts;
-            auto ix=vehicleResolveCollision(x.body,x.body.position-n*push,Vec3{}-n,Fixed::fromRatio(2,10));
-            auto iy=vehicleResolveCollision(y.body,y.body.position+n*push,n,Fixed::fromRatio(2,10));
-            auto contact=x.body.position+n*Fixed::fromRatio(13,10);
-            auto hurt=[&](Car& car,Fixed impulse){if(impulse>2_fx)hits[car.id].push_back({++damageId,0,vehicleLocalPoint(car.body,contact),(impulse*Fixed::fromInt(15)).toInt()});};
+            auto ix=vehicleResolveCollision(x.body,x.body.position-n*push,Vec3{}-n,Real::fromRatio(2,10));
+            auto iy=vehicleResolveCollision(y.body,y.body.position+n*push,n,Real::fromRatio(2,10));
+            auto contact=x.body.position+n*Real::fromRatio(13,10);
+            auto hurt=[&](Car& car,Real impulse){if(impulse>2_fx)hits[car.id].push_back({++damageId,0,vehicleLocalPoint(car.body,contact),(impulse*Real::fromInt(15)).toInt()});};
             hurt(x,ix+iy);hurt(y,ix+iy);
         }
         for(auto& c:cars){auto r=stepVehicleDamage(def.damage,c.damage,tick,hits[c.id]);require(r.has_value(),"damage step");for(const auto& e:*r)++vehicleEvents[e.kind];}
@@ -89,7 +89,7 @@ RaceResult runRace(const VehicleDefinitions& defs,const gameplay::GameplaySettin
         hashVehicle(h,c.body);hashVehicle(h,c.damage);hashVehicle(h,c.seats);h.u64(bots::raceBotHash(c.bot));
         auto perf=vehiclePerformance(def.damage,c.damage);
         std::printf("race: car %" PRId64 " place %u laps %u respawns %u engine %" PRId64 "/1000 steering %" PRId64 "/1000\n",c.id,race->route.racers.at(c.id).place,race->route.racers.at(c.id).lap,
-            race->racers.at(c.id).respawns,(perf.engine*Fixed::fromInt(1000)).toInt(),(perf.steering*Fixed::fromInt(1000)).toInt());
+            race->racers.at(c.id).respawns,(perf.engine*Real::fromInt(1000)).toInt(),(perf.steering*Real::fromInt(1000)).toInt());
     }
     hashVehicle(h,*race);result.hash=h.value();
     std::printf("race: ticks %u contacts %" PRId64 " gear changes %d drifts %d checkpoints %d wrong-way %d respawns %d\n",tick,contacts,vehicleEvents[VehicleEventKind::GearChanged],
@@ -100,11 +100,11 @@ RaceResult runRace(const VehicleDefinitions& defs,const gameplay::GameplaySettin
 struct MatchResult{int64_t winner=0;int64_t a=0,b=0;uint64_t hash=0;};
 MatchResult runFootball(const SportsDefinitions& defs,const gameplay::GameplaySettings& settings){
     const auto rules=sportsRulesConfig(settings);const auto& field=defs.field;const auto& formation=defs.formations.at(1);
-    auto red=bots::sportsBotConfig(settings);auto blue=red;blue.tackleMilli=red.tackleMilli*3/4;blue.shootRange=red.shootRange-Fixed::fromInt(2);blue.passMinGain=1_fx;
+    auto red=bots::sportsBotConfig(settings);auto blue=red;blue.tackleMilli=red.tackleMilli*3/4;blue.shootRange=red.shootRange-Real::fromInt(2);blue.passMinGain=1_fx;
     auto match=makeSportsMatch(1,2);require(match.has_value(),"match");Random rng(20261112);
     std::vector<SportsPlayer> players;std::vector<SportsSlotPlayer> rosterA,rosterB;const SportsRole roles[3]={SportsRole::Keeper,SportsRole::Defender,SportsRole::Forward};
     for(int team=0;team<2;++team)for(int i=0;i<3;++i){
-        SportsPlayer p;p.id=team*10+i+1;p.team=team+1;p.position={Fixed::fromInt((team?1:-1)*(4+i*5)),Fixed::fromInt(i*3-3)};
+        SportsPlayer p;p.id=team*10+i+1;p.team=team+1;p.position={Real::fromInt((team?1:-1)*(4+i*5)),Real::fromInt(i*3-3)};
         p.accuracyMilli=team?520:600;p.controlMilli=team?600:520;p.tackleMilli=500;players.push_back(p);(team?rosterB:rosterA).push_back({p.id,roles[i],p.position});
     }
     bots::SportsBotState botA,botB;std::map<SportsEventKind,int> counts;uint32_t tick=0;
@@ -118,8 +118,8 @@ MatchResult runFootball(const SportsDefinitions& defs,const gameplay::GameplaySe
         for(const auto* orders:{&*ordersA,&*ordersB})for(const auto& o:*orders){
             if(o.action.kind!=SportsActionKind::None)actions.push_back(o.action);
             auto& p=*std::find_if(players.begin(),players.end(),[&](const auto& x){return x.id==o.player;});
-            auto d=o.moveTo-p.position;auto l=d.length();auto top=o.sprint?Fixed::fromRatio(65,10):Fixed::fromInt(5);
-            Vec2 want=l>Fixed::fromRatio(1,10)?d*(fxMin(top,l*4)/l):Vec2{};auto dv=want-p.velocity;auto accel=Fixed::fromInt(20)*kDt;auto dl=dv.length();
+            auto d=o.moveTo-p.position;auto l=d.length();auto top=o.sprint?Real::fromRatio(65,10):Real::fromInt(5);
+            Vec2 want=l>Real::fromRatio(1,10)?d*(fxMin(top,l*4)/l):Vec2{};auto dv=want-p.velocity;auto accel=Real::fromInt(20)*kDt;auto dl=dv.length();
             if(dl>accel)dv=dv*(accel/dl);p.velocity+=dv;p.position+=p.velocity*kDt;
             p.position={fxClamp(p.position.x,-field.halfLength-1_fx,field.halfLength+1_fx),fxClamp(p.position.y,-field.halfWidth-1_fx,field.halfWidth+1_fx)};
         }

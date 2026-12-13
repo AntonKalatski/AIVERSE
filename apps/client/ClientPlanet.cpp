@@ -26,7 +26,7 @@ bool GameClient::objectScreen(const SceneObject& o, float lift, float2& sp) cons
 // Start over the player's base on the start body. AIVERSE_PLANET_CAM="distance[,pitch deg[,body id]]"
 // overrides the start view (screenshots of the planet / system zoom levels).
 Vec3 GameClient::simPoint(float3 g) {
-    auto q = [](float v) { return Fixed::fromInt(int64_t(std::lround(double(v) * 256.0))) / 256; };
+    auto q = [](float v) { return Real::fromInt(int64_t(std::lround(double(v) * 256.0))) / 256; };
     return {q(g.x), q(g.y), q(g.z)};
 }
 

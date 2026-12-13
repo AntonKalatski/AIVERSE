@@ -119,24 +119,24 @@ std::vector<terraweave::caverns::CavePlanetSurfaceSlotKey> PlanetRenderer::selec
     size_t samples=0;
     const auto f=[](float x){
         if(!std::isfinite(x)||std::abs(x)>100000.f)throw std::invalid_argument("Planet cave selection vertex");
-        return Fixed::fromRaw(int64_t(std::llround(double(x)*Fixed::kOne)));
+        return fromQ16(int64_t(std::llround(double(x)*kQ16One)));
     };
-    const auto loX=Fixed::fromRatio(footprint.minX,100),hiX=Fixed::fromRatio(footprint.maxX,100);
-    const auto loZ=Fixed::fromRatio(footprint.minZ,100),hiZ=Fixed::fromRatio(footprint.maxZ,100);
-    const auto extent=Fixed::fromRatio(cap,100);
+    const auto loX=Real::fromRatio(footprint.minX,100),hiX=Real::fromRatio(footprint.maxX,100);
+    const auto loZ=Real::fromRatio(footprint.minZ,100),hiZ=Real::fromRatio(footprint.maxZ,100);
+    const auto extent=Real::fromRatio(cap,100);
     for(const auto& c:b.chunks){
         if(c.child>=0)continue;
         const auto centre=frame.vectorFromBody(Vec3{f(c.center.x),f(c.center.y),f(c.center.z)}-frame.originBody());
         // Use the native chunk bound to avoid traversing far side samples.
-        const auto radius=f(c.boundR)+Fixed::fromRatio(1,10);
+        const auto radius=f(c.boundR)+Real::fromRatio(1,10);
         if(centre.x+radius<loX||centre.x-radius>hiX||centre.z+radius<loZ||centre.z-radius>hiZ||
            centre.y+radius< -extent||centre.y-radius>extent)continue;
         const int x1=std::min(c.x0+c.size,G),z1=std::min(c.y0+c.size,G),step=std::max(1,c.size/kGrid);
         std::vector<int> xs,zs;
         for(int x=c.x0;x<x1;x+=step)xs.push_back(x);xs.push_back(x1);
         for(int z=c.y0;z<z1;z+=step)zs.push_back(z);zs.push_back(z1);
-        Vec3 minimum{Fixed::fromInt(100000),Fixed::fromInt(100000),Fixed::fromInt(100000)};
-        Vec3 maximum{Fixed::fromInt(-100000),Fixed::fromInt(-100000),Fixed::fromInt(-100000)};
+        Vec3 minimum{Real::fromInt(100000),Real::fromInt(100000),Real::fromInt(100000)};
+        Vec3 maximum{Real::fromInt(-100000),Real::fromInt(-100000),Real::fromInt(-100000)};
         for(int z:zs)for(int x:xs){
             if(++samples>2000000)throw std::length_error("Planet cave leaf selection sample budget");
             const auto p=s.gridPos(c.face,x,z);
@@ -173,7 +173,7 @@ std::vector<terraweave::caverns::CavePlanetSurfaceSlot> PlanetRenderer::captureC
         throw std::invalid_argument("Planet cave surface capture");
     const auto& b=bodies_[size_t(body)];const auto& s=*b.surf;
     if(!b.snowLeaves.empty())throw std::logic_error("Retire planetary snow mesh before cave capture");
-    const auto fixed=[](float x){if(!std::isfinite(x)||std::abs(x)>100000.f)throw std::invalid_argument("Planet cave vertex");return Fixed::fromRaw(int64_t(std::llround(double(x)*Fixed::kOne)));};
+    const auto fixed=[](float x){if(!std::isfinite(x)||std::abs(x)>100000.f)throw std::invalid_argument("Planet cave vertex");return fromQ16(int64_t(std::llround(double(x)*kQ16One)));};
     std::vector<cave::CavePlanetSurfaceSlot> out;
     std::set<cave::CavePlanetSurfaceSlotKey> seen;
     for(const auto& key:keys){
@@ -194,7 +194,7 @@ std::vector<terraweave::caverns::CavePlanetSurfaceSlot> PlanetRenderer::captureC
         cave::CavePlanetSurfaceSlot slot;slot.key=key;
         for(size_t i=0;i<indices.size();i+=3){
             world::Triangle t{points[indices[i]],points[indices[i+1]],points[indices[i+2]]};
-            if(fxCross(t.b-t.a,t.c-t.a).dot(t.a)<Fixed{})std::swap(t.b,t.c);
+            if(fxCross(t.b-t.a,t.c-t.a).dot(t.a)<Real{})std::swap(t.b,t.c);
             slot.bodyTriangles.push_back(t);
         }
         out.push_back(std::move(slot));
@@ -266,7 +266,7 @@ bool PlanetRenderer::installCaveBodyCut(int body,const terraweave::caverns::Cave
             // New vertices sample the same source face (no seam-face switch).
             std::vector<PV> vertices;std::vector<uint32_t> indices;
             vertices.reserve(slot.bodyTriangles.size()*3);indices.reserve(slot.bodyTriangles.size()*3);
-            const auto fixed=[](float x){return Fixed::fromRaw(int64_t(std::llround(double(x)*Fixed::kOne)));};
+            const auto fixed=[](float x){return fromQ16(int64_t(std::llround(double(x)*kQ16One)));};
             std::map<cave::SurfaceVertexKey,PV> originalPV;
             const int step=std::max(1,chunk.size/kGrid),x1=std::min(chunk.x0+chunk.size,G),z1=std::min(chunk.y0+chunk.size,G);
             std::vector<int> xs,zs;

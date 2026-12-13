@@ -47,7 +47,7 @@ TEST(skillobj_rolling_stones_continue_the_lane) {
     auto sim = skillObjSim();
     World& w = sim->world();
     Entity a1 = hutAt(*sim, 4, 8), nh = hutAt(*sim, 20, 8);
-    w.get<game::Garrison>(a1).growth = Fixed{}; w.get<game::Garrison>(nh).growth = Fixed{};
+    w.get<game::Garrison>(a1).growth = Real{}; w.get<game::Garrison>(nh).growth = Real{};
     run(*sim, 0.5);
     send(*sim, 1, a1, nh, 20);
     run(*sim, 2);
@@ -76,7 +76,7 @@ TEST(skillobj_jumping_heads_line_walkers) {
     auto sim = skillObjSim();
     World& w = sim->world();
     Entity a1 = hutAt(*sim, 4, 8), nh = hutAt(*sim, 20, 8);
-    w.get<game::Garrison>(a1).growth = Fixed{}; w.get<game::Garrison>(nh).growth = Fixed{};
+    w.get<game::Garrison>(a1).growth = Real{}; w.get<game::Garrison>(nh).growth = Real{};
     run(*sim, 0.5);
     send(*sim, 1, a1, nh, 20);
     run(*sim, 1.5);
@@ -102,7 +102,7 @@ TEST(skillobj_mines_left_by_units_expire) {
     auto sim = skillObjSim();
     World& w = sim->world();
     Entity a1 = hutAt(*sim, 4, 8), nh = hutAt(*sim, 20, 8);
-    w.get<game::Garrison>(a1).growth = Fixed{};
+    w.get<game::Garrison>(a1).growth = Real{};
     run(*sim, 0.5);
     send(*sim, 1, a1, nh, 10);
     run(*sim, 1.5);
@@ -121,7 +121,7 @@ TEST(skillobj_mines_left_by_units_expire) {
     auto sim2 = skillObjSim();
     World& w2 = sim2->world();
     Entity c1 = hutAt(*sim2, 4, 8), cn = hutAt(*sim2, 20, 8);
-    w2.get<game::Garrison>(c1).growth = Fixed{};
+    w2.get<game::Garrison>(c1).growth = Real{};
     run(*sim2, 0.5);
     send(*sim2, 1, c1, cn, 10);
     run(*sim2, 1.5);
@@ -147,7 +147,7 @@ TEST(skillobj_magnet_pulls_groups_into_the_structure) {
     auto sim = skillObjSim();
     World& w = sim->world();
     Entity a1 = hutAt(*sim, 4, 8), b2 = hutAt(*sim, 30, 13), nh = hutAt(*sim, 20, 8);
-    for (Entity e : {a1, b2, nh}) w.get<game::Garrison>(e).growth = Fixed{};
+    for (Entity e : {a1, b2, nh}) w.get<game::Garrison>(e).growth = Real{};
     w.get<Owner>(nh).player = 2;
     w.get<game::Garrison>(nh).count = 50;
     run(*sim, 0.5);
@@ -179,14 +179,14 @@ TEST(skillobj_magnet_pulls_groups_into_the_structure) {
     auto g2 = groupOf(*sim2, 1);
     CHECK(!g2.empty() && w2.has<game::Pulled>(g2[0]));
     const game::Pulled p = w2.get<game::Pulled>(g2[0]);
-    CHECK(p.vel > Fixed::fromInt(2) && p.vel <= Fixed::fromInt(10));
+    CHECK(p.vel > Real::fromInt(2) && p.vel <= Real::fromInt(10));
 }
 
 TEST(skillobj_souls_fly_into_the_collector) {
     auto sim = skillObjSim();
     World& w = sim->world();
     Entity a1 = hutAt(*sim, 4, 8), b1 = hutAt(*sim, 36, 8), nh = hutAt(*sim, 20, 8);
-    for (Entity e : {a1, b1, nh}) w.get<game::Garrison>(e).growth = Fixed{};
+    for (Entity e : {a1, b1, nh}) w.get<game::Garrison>(e).growth = Real{};
     run(*sim, 0.5);
     cast(*sim, 2, "souls", {}, b1);
     send(*sim, 1, a1, nh, 30);
@@ -194,7 +194,7 @@ TEST(skillobj_souls_fly_into_the_collector) {
     auto g = groupOf(*sim, 1);
     CHECK(g.size() >= 5);
     const int before = w.get<game::Garrison>(b1).count;
-    for (Entity e : g) w.get<game::Unit>(e).hp = Fixed{};                  // they die inside the collector's range
+    for (Entity e : g) w.get<game::Unit>(e).hp = Real{};                  // they die inside the collector's range
     run(*sim, 3);
     CHECK(w.get<game::Garrison>(b1).count == before + 3);                 // maxTriggers: at most 3 souls
     CHECK(areaCount(*sim) == 0);
@@ -313,7 +313,7 @@ TEST(skillobj2_levels_silence_slots_spawn_payloads) {
     const int morale = m.rules().findResource("morale");
     cast(*sim, 1, "stars", {});
     run(*sim, 0.3);
-    CHECK(gs.players[1].stock[size_t(morale)] == Fixed::fromInt(750));     // 1.5 levels: 500 + half of 500..1000
+    CHECK(gs.players[1].stock[size_t(morale)] == Real::fromInt(750));     // 1.5 levels: 500 + half of 500..1000
     // per-slot silence: only loadout slot 1 (a1) is blocked
     cast(*sim, 2, "mute1", {});
     run(*sim, 0.3);
@@ -325,7 +325,7 @@ TEST(skillobj2_levels_silence_slots_spawn_payloads) {
     send(*sim, 1, a1, nh, 20);
     run(*sim, 1);
     bool fast = !groupOf(*sim, 1).empty();
-    for (Entity e : groupOf(*sim, 1)) if (fxAbs(m.stat(*sim, e, game::Stat::Speed) - Fixed::fromRatio(48, 10)) > Fixed::fromRatio(1, 100)) fast = false;
+    for (Entity e : groupOf(*sim, 1)) if (fxAbs(m.stat(*sim, e, game::Stat::Speed) - Real::fromRatio(48, 10)) > Real::fromRatio(1, 100)) fast = false;
     CHECK(fast);
     // haunted house: +10 for 2 s, then -10
     Entity a2 = hutAt(*sim, 10, 3);
@@ -390,8 +390,8 @@ TEST(skillobj2_hypnosis_panic_bombs_endgame_orbit_freeze) {
     run(*sim4, 2.3);
     bool on = false;
     w4.each<game::Area, Transform>([&](Entity, game::Area&, Transform& t) {
-        Fixed dx = (t.pos.x - Fixed::fromInt(20)) / 4, dz = (t.pos.z - Fixed::fromInt(3)) / 2;
-        on = fxAbs(dx * dx + dz * dz - Fixed::fromInt(1)) < Fixed::fromRatio(5, 100);
+        Real dx = (t.pos.x - Real::fromInt(20)) / 4, dz = (t.pos.z - Real::fromInt(3)) / 2;
+        on = fxAbs(dx * dx + dz * dz - Real::fromInt(1)) < Real::fromRatio(5, 100);
     });
     CHECK(on);
     // freeze keep + random duration in [2, 4]
@@ -492,12 +492,12 @@ TEST(skillobj3_collect_swap_aura_betrayal_rain) {
         CHECK(int(groupOf(*sim, 1).size()) == n);
         Entity u = groupOf(*sim, 1)[0];
         game::WeaponDef wd;
-        mod(*sim).dealDamage(*sim, u, Fixed::fromInt(100), 0, kNullEntity, 2, &wd);
-        CHECK(w.alive(u) && w.get<game::Unit>(u).hp.raw > 0);
+        mod(*sim).dealDamage(*sim, u, Real::fromInt(100), 0, kNullEntity, 2, &wd);
+        CHECK(w.alive(u) && w.get<game::Unit>(u).hp > Real{});
         CHECK(w.get<game::Statuses>(u).list[0].until <= sim->tick() + 10);
         run(*sim, 0.6);
-        mod(*sim).dealDamage(*sim, u, Fixed::fromInt(100), 0, kNullEntity, 2, &wd);
-        CHECK(w.get<game::Unit>(u).hp.raw <= 0);
+        mod(*sim).dealDamage(*sim, u, Real::fromInt(100), 0, kNullEntity, 2, &wd);
+        CHECK(w.get<game::Unit>(u).hp <= Real{});
     }
     // sacrifice: the owner gains per unit killed; Slowdown2: each cast halves the speed, never below 1/3
     {
@@ -506,19 +506,19 @@ TEST(skillobj3_collect_swap_aura_betrayal_rain) {
         run(*sim, 1);
         const int n = int(groupOf(*sim, 1).size());
         Entity u = groupOf(*sim, 1)[0];
-        const Fixed s0 = mod(*sim).stat(*sim, u, game::Stat::Speed);
+        const Real s0 = mod(*sim).stat(*sim, u, game::Stat::Speed);
         cast(*sim, 2, "slow2", P(8, 8));
         run(*sim, 0.3);
-        CHECK(fxAbs(mod(*sim).stat(*sim, u, game::Stat::Speed) - s0 / 2) < Fixed::fromRatio(1, 100));
+        CHECK(fxAbs(mod(*sim).stat(*sim, u, game::Stat::Speed) - s0 / 2) < Real::fromRatio(1, 100));
         cast(*sim, 2, "slow2", P(8, 8));
         run(*sim, 0.3);
-        CHECK(fxAbs(mod(*sim).stat(*sim, u, game::Stat::Speed) - s0 * Fixed::fromRatio(3333, 10000)) < Fixed::fromRatio(1, 100));
+        CHECK(fxAbs(mod(*sim).stat(*sim, u, game::Stat::Speed) - s0 * Real::fromRatio(3333, 10000)) < Real::fromRatio(1, 100));
         cast(*sim, 1, "sac", P(8, 8));
         run(*sim, 0.3);
-        const Fixed e0 = stockOf(*sim, 1, "energy");
+        const Real e0 = stockOf(*sim, 1, "energy");
         cast(*sim, 2, "zap", P(8, 8));
         run(*sim, 0.3);
-        CHECK(stockOf(*sim, 1, "energy") - e0 == Fixed::fromInt(2 * n));
+        CHECK(stockOf(*sim, 1, "energy") - e0 == Real::fromInt(2 * n));
     }
     // betrayal: 3 walkers change sides with the speed status, the rest die (chance 1)
     {
@@ -531,7 +531,7 @@ TEST(skillobj3_collect_swap_aura_betrayal_rain) {
         run(*sim, 0.3);
         auto g2 = groupOf(*sim, 2);
         int alive1 = 0;
-        for (Entity e : groupOf(*sim, 1)) if (w.alive(e) && w.get<game::Unit>(e).hp.raw > 0) ++alive1;
+        for (Entity e : groupOf(*sim, 1)) if (w.alive(e) && w.get<game::Unit>(e).hp > Real{}) ++alive1;
         CHECK(g2.size() == 3 && alive1 == 0);
         bool st = true;
         for (Entity e : g2) st = st && !w.get<game::Statuses>(e).list.empty();
@@ -542,11 +542,11 @@ TEST(skillobj3_collect_swap_aura_betrayal_rain) {
         auto sim = skillObj3Sim();
         World& w = sim->world();
         Entity nh = hutAt(*sim, 20, 8);
-        const Fixed d0 = mod(*sim).stat(*sim, nh, game::Stat::Defense);
+        const Real d0 = mod(*sim).stat(*sim, nh, game::Stat::Defense);
         cast(*sim, 1, "inv", {}, nh);
         run(*sim, 0.3);
-        const Fixed d1 = mod(*sim).stat(*sim, nh, game::Stat::Defense);
-        CHECK(fxAbs(d1 - (d0 + (Fixed::fromInt(1) - d0) / 2)) < Fixed::fromRatio(1, 100));
+        const Real d1 = mod(*sim).stat(*sim, nh, game::Stat::Defense);
+        CHECK(fxAbs(d1 - (d0 + (Real::fromInt(1) - d0) / 2)) < Real::fromRatio(1, 100));
         CHECK(w.get<game::Garrison>(nh).count == 39);
         run(*sim, 2.0);
         CHECK(w.get<game::Garrison>(nh).count == 35);

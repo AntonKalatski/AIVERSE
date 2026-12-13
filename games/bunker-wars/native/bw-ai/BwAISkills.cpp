@@ -7,7 +7,7 @@
 namespace aiverse::game {
 
 namespace {
-constexpr Fixed kOne = Fixed::fromInt(1);
+constexpr Real kOne = Real::fromInt(1);
 
 const char* const kSkillNames[] = {
     "None", "Generic", "AverageMorale", "BreakAllMagic", "Downgrade", "FireRing", "FogOfWar", "Freeze", "Hypnosis", "IgnoreDefence",
@@ -17,19 +17,19 @@ const char* const kSkillNames[] = {
 static_assert(sizeof(kSkillNames) / sizeof(kSkillNames[0]) == size_t(BwSkill::Count));
 
 // what the ability does, read from its effects (and the payloads its areas / projectiles deliver)
-struct Info { Fixed range{}, duration{}, percent{}, amount{}; int levelDelta = 0; int toType = -1; const EffectDef* first = nullptr; };
+struct Info { Real range{}, duration{}, percent{}, amount{}; int levelDelta = 0; int toType = -1; const EffectDef* first = nullptr; };
 void scanEffects(const Rules& R, const std::vector<EffectDef>& effs, Info& in, int depth) {
     for (auto& e : effs) {
         if (!in.first && e.kind != EffectKind::Area && e.kind != EffectKind::Projectile && e.kind != EffectKind::Cast) in.first = &e;
         in.range = fxMax(in.range, e.radius);
-        if (e.duration.raw > 0 && in.duration.raw == 0) in.duration = e.duration;
-        if (e.percent.raw > 0 && in.percent.raw == 0) in.percent = e.percent;
+        if (e.duration > Real{} && in.duration == Real{}) in.duration = e.duration;
+        if (e.percent > Real{} && in.percent == Real{}) in.percent = e.percent;
         if (e.kind == EffectKind::Status && e.status >= 0 && size_t(e.status) < R.statuses.size() &&
-            (R.statuses[size_t(e.status)].flags & kStHypnotised) && in.percent.raw == 0) in.percent = R.statuses[size_t(e.status)].sendShare;
-        if (e.amount.raw != 0 && in.amount.raw == 0) in.amount = e.amount;
+            (R.statuses[size_t(e.status)].flags & kStHypnotised) && in.percent == Real{}) in.percent = R.statuses[size_t(e.status)].sendShare;
+        if (e.amount != Real{} && in.amount == Real{}) in.amount = e.amount;
         if (e.levelDelta && !in.levelDelta) in.levelDelta = e.levelDelta;
         if (e.toType != 0xFFFF && in.toType < 0) in.toType = e.toType;
-        if (e.kind == EffectKind::Area && e.delivery.lifetime.raw > 0 && in.duration.raw == 0) in.duration = e.delivery.lifetime;
+        if (e.kind == EffectKind::Area && e.delivery.lifetime > Real{} && in.duration == Real{}) in.duration = e.delivery.lifetime;
         if (e.payload >= 0 && depth < 4 && size_t(e.payload) < R.payloads.size()) scanEffects(R, R.payloads[size_t(e.payload)], in, depth + 1);
     }
 }
@@ -60,7 +60,7 @@ BwSkill infer(const Rules& R, const PlayerAbilityDef& a) {
         case EffectKind::Stun: return BwSkill::Freeze;
         case EffectKind::Kill: case EffectKind::Damage: return BwSkill::FireRing;
         case EffectKind::Resource:
-            for (uint16_t r : R.perUnitResources) if (e.resource == int(r) && e.amount.raw > 0) return BwSkill::IncreaseMorale;
+            for (uint16_t r : R.perUnitResources) if (e.resource == int(r) && e.amount > Real{}) return BwSkill::IncreaseMorale;
             return BwSkill::Generic;
         case EffectKind::Status: {
             if (e.status < 0 || size_t(e.status) >= R.statuses.size()) return BwSkill::Generic;
@@ -72,7 +72,7 @@ BwSkill infer(const Rules& R, const PlayerAbilityDef& a) {
             if (s.flags & kStSpreads) return BwSkill::Plague;
             if (s.flags & kStLock) return BwSkill::Sabotage;
             if (s.flags & kStInvisible) return BwSkill::Invisibility;
-            if (s.shield.raw > 0) return BwSkill::IncreaseDefence;
+            if (s.shield > Real{}) return BwSkill::IncreaseDefence;
             for (auto& m : s.mods) {
                 if (m.stat == Stat::ProductionSpeed && m.mul > kOne) return BwSkill::IncreaseProductionX2;
                 if (m.stat == Stat::Defense && m.mul > kOne) return BwSkill::IncreaseDefence;
@@ -89,18 +89,18 @@ BwSkill infer(const Rules& R, const PlayerAbilityDef& a) {
 struct Heat {
     static constexpr int W = 20, H = 15;
     int v[W * H] = {};
-    Fixed mw, mh;
+    Real mw, mh;
     Heat(BwWorld& w) : mw(w.mapW), mh(w.mapH) {}
     void add(Vec3 p, int weight) {
-        const Fixed px = p.x / mw * W, py = p.z / mh * H;
-        if (px.raw < 0 || py.raw < 0 || px > Fixed::fromInt(W - 1) || py > Fixed::fromInt(H - 1)) return;
+        const Real px = p.x / mw * W, py = p.z / mh * H;
+        if (px < Real{} || py < Real{} || px > Real::fromInt(W - 1) || py > Real::fromInt(H - 1)) return;
         v[std::clamp(int(px.toInt()), 0, W - 1) + std::clamp(int(py.toInt()), 0, H - 1) * W] += weight;
     }
-    void addGroup(BwAI::Ctx& c, const BwGroup& g, bool positive, Fixed maxDist = Fixed::fromInt(-1)) {
+    void addGroup(BwAI::Ctx& c, const BwGroup& g, bool positive, Real maxDist = Real::fromInt(-1)) {
         const Vec3 to = c.world().pts[size_t(g.to)].pos;
         for (auto& u : g.units) {
             if (!c.m.onScreen(c.sim, u)) continue;   // IsPointInsideScreen(me, group)
-            if (maxDist.raw >= 0 && (u - to).xz().length() > maxDist) continue;
+            if (maxDist >= Real{} && (u - to).xz().length() > maxDist) continue;
             add(u, positive ? 1 : -1);
         }
     }
@@ -108,7 +108,7 @@ struct Heat {
         int mx = 0, bx = 0, by = 0;
         for (int i = 0; i < W; ++i) for (int j = 0; j < H; ++j) if (v[i + j * W] > mx) { mx = v[i + j * W]; bx = i; by = j; }
         if (mx <= 0) { pos = {}; return 0; }
-        pos = {mw / W * (Fixed::fromInt(bx) + rng.unit()), Fixed{}, mh / H * (Fixed::fromInt(by) + rng.unit())};
+        pos = {mw / W * (Real::fromInt(bx) + rng.unit()), Real{}, mh / H * (Real::fromInt(by) + rng.unit())};
         return mx;
     }
 };
@@ -120,14 +120,14 @@ struct Caster {
     std::vector<BwAI::PS>& ms() { return c.ai.ms_; }
     uint8_t me() { return c.me(); }
     Info info() { return infoOf(c, k.ability); }
-    void reset() { k.heat = Fixed{}; }
+    void reset() { k.heat = Real{}; }
 
     bool use(Vec3 p, Entity target = kNullEntity) {
         if (!target.valid()) {   // the clicked object: nearest point / unit within 4 cells (castPlayerAbility resolves the rest)
             const PlayerAbilityDef& a = c.m.playerAbilityFor(c.sim, me(), k.ability);
             if (a.target == TargetKind::Structure) {
-                Fixed bd = Fixed::fromInt(4);
-                for (auto& pt : W().pts) { const Fixed d = (pt.pos - p).xz().length(); if (d <= bd) { bd = d; target = pt.e; } }
+                Real bd = Real::fromInt(4);
+                for (auto& pt : W().pts) { const Real d = (pt.pos - p).xz().length(); if (d <= bd) { bd = d; target = pt.e; } }
             }
         }
         if (!c.m.onScreen(c.sim, p)) return false;   // UseSkill: only inside the screen
@@ -140,13 +140,13 @@ struct Caster {
         Vec3 pos;
         const int w = h.best(c.ai.rng_, pos);
         if (w <= 0) { if (resetOnZero) reset(); return false; }
-        if (Fixed::fromInt(w) > k.heat) { k.heat = Fixed::fromInt(w); return false; }
+        if (Real::fromInt(w) > k.heat) { k.heat = Real::fromInt(w); return false; }
         reset();
         return use(pos);
     }
 
     bool areaOnGroups(int mode) {   // 0: Freeze / FireRing (+enemies -allies), 1: Shield (enemies only)
-        if (info().range.raw <= 0) return false;
+        if (info().range <= Real{}) return false;
         Heat h(W());
         for (auto& g : W().groups) {
             const bool bad = !c.ally(me(), g.owner);
@@ -164,7 +164,7 @@ struct Caster {
         case BwSkill::FireRing: return areaOnGroups(0);
         case BwSkill::Shield: return areaOnGroups(1);
         case BwSkill::Rage: {
-            if (info().range.raw <= 0) return false;
+            if (info().range <= Real{}) return false;
             Heat h(w);
             for (auto& g : w.groups) {
                 if (!c.ally(me(), g.owner)) h.addGroup(c, g, false);
@@ -172,51 +172,51 @@ struct Caster {
             }
             Vec3 pos;
             const int v = h.best(c.ai.rng_, pos);
-            if (k.heat <= Fixed::fromInt(v)) { k.heat = Fixed::fromInt(v); return false; }
+            if (k.heat <= Real::fromInt(v)) { k.heat = Real::fromInt(v); return false; }
             reset();
             return use(pos);
         }
         case BwSkill::Reverse: {
-            if (info().range.raw <= 0) return false;
+            if (info().range <= Real{}) return false;
             Heat h(w);
             for (auto& g : w.groups) if (w.pts[size_t(g.to)].owner == me() && !c.ally(me(), g.owner)) h.addGroup(c, g, true);
             return peak(h, false);
         }
         case BwSkill::GoHome: {
-            const Fixed range = info().range;
-            if (range.raw <= 0) return false;
+            const Real range = info().range;
+            if (range <= Real{}) return false;
             Heat h(w);
             bool any = false;
             for (auto& g : w.groups) {
                 if (!g.closed() || g.owner != me() || c.ally(me(), w.pts[size_t(g.to)].owner)) continue;
-                if (ms()[size_t(g.to)].fullDefense().raw > 0) { h.addGroup(c, g, true, range); any = true; }
+                if (ms()[size_t(g.to)].fullDefense() > Real{}) { h.addGroup(c, g, true, range); any = true; }
             }
             if (!any) return false;
             Vec3 pos;
             const int v = h.best(c.ai.rng_, pos);
-            if (Fixed::fromInt(v) >= k.heat) { k.heat = Fixed::fromInt(v); return false; }
+            if (Real::fromInt(v) >= k.heat) { k.heat = Real::fromInt(v); return false; }
             reset();
             return use(pos);
         }
         case BwSkill::Slowdown: case BwSkill::BetrayalGarden2: {
-            const Fixed range = info().range;
-            if (range.raw <= 0) return false;
+            const Real range = info().range;
+            if (range <= Real{}) return false;
             Heat h(w);
             for (auto& g : w.groups) {
                 if (w.pts[size_t(g.to)].owner != me() || c.ally(me(), g.owner)) continue;
                 const BwAI::PS& st = ms()[size_t(g.to)];
                 if (st.defense > st.attackOnWay) continue;
-                if (k.kind == BwSkill::Slowdown && (st.defenseOnWay.raw <= 0 || st.minTimeAttack > st.minTimeDefense)) continue;
-                h.addGroup(c, g, true, k.kind == BwSkill::BetrayalGarden2 ? range / 2 : Fixed::fromInt(-1));
+                if (k.kind == BwSkill::Slowdown && (st.defenseOnWay <= Real{} || st.minTimeAttack > st.minTimeDefense)) continue;
+                h.addGroup(c, g, true, k.kind == BwSkill::BetrayalGarden2 ? range / 2 : Real::fromInt(-1));
             }
             return peak(h);
         }
         case BwSkill::Invisibility: {
-            const Fixed range = info().range;
+            const Real range = info().range;
             Heat h(w);
             for (auto& g : w.groups) {
-                if (g.owner != me() || g.routeLen <= range || g.routeLen.raw <= 0) continue;
-                if ((g.routeLen - g.minDist) / g.routeLen >= Fixed::fromRatio(3, 10)) continue;
+                if (g.owner != me() || g.routeLen <= range || g.routeLen <= Real{}) continue;
+                if ((g.routeLen - g.minDist) / g.routeLen >= Real::fromRatio(3, 10)) continue;
                 const uint8_t to = w.pts[size_t(g.to)].owner;
                 if (c.neutral(to) || !c.enemy(me(), to)) continue;
                 h.addGroup(c, g, true);
@@ -226,7 +226,7 @@ struct Caster {
         case BwSkill::IncreaseUnitsSpeed:
             return false;   // BW AISkillIncreaseUnitsSpeed only adds negative weights: it never fires (kept)
         case BwSkill::Landing: {
-            int best = -1; Fixed mv = kBwInf;
+            int best = -1; Real mv = kBwInf;
             for (int i = 0; i < n; ++i) if (w.pts[size_t(i)].owner == me() && (best < 0 || mv > ms()[size_t(i)].fullDefense())) { best = i; mv = ms()[size_t(i)].fullDefense(); }
             return usePoint(best);
         }
@@ -234,7 +234,7 @@ struct Caster {
             int best = -1; int room = INT32_MIN;
             for (int i = 0; i < n; ++i) {
                 const BwPoint& p = w.pts[size_t(i)];
-                if (p.role != BwRole::House || p.owner != me() || ms()[size_t(i)].attackOnWay.raw > 0) continue;
+                if (p.role != BwRole::House || p.owner != me() || ms()[size_t(i)].attackOnWay > Real{}) continue;
                 if (room < p.max - p.value) { room = p.max - p.value; best = i; }
             }
             const BwPlayer& pl = w.players[me()];
@@ -242,12 +242,12 @@ struct Caster {
         }
         case BwSkill::IncreaseDefence: {
             const Info in = info();
-            if (in.duration.raw <= 0) return false;
+            if (in.duration <= Real{}) return false;
             int best = -1;
             for (int i = 0; i < n; ++i) {
                 const BwAI::PS& st = ms()[size_t(i)];
                 if (w.pts[size_t(i)].owner != me() || st.attackOnWay < st.protection() || st.minTimeAttack > in.duration / 4) continue;
-                if (st.fullDefense().raw < 0 && -st.fullDefense() / st.attackOnWay > Fixed::fromRatio(3, 10))
+                if (st.fullDefense() < Real{} && -st.fullDefense() / st.attackOnWay > Real::fromRatio(3, 10))
                     if (best < 0 || st.fullDefense() < ms()[size_t(best)].fullDefense()) best = i;
             }
             return usePoint(best);
@@ -255,10 +255,10 @@ struct Caster {
         case BwSkill::Invulnerability: {
             const Info in = info();
             const PlayerAbilityDef& a = c.m.playerAbilityFor(c.sim, me(), k.ability);
-            if (in.duration.raw <= 0) return false;
+            if (in.duration <= Real{}) return false;
             for (int i = 0; i < n; ++i) {
                 const BwAI::PS& st = ms()[size_t(i)];
-                if (st.fullDefense().raw > 0 || w.pts[size_t(i)].owner != me() || st.minTimeAttack > a.castTime) continue;
+                if (st.fullDefense() > Real{} || w.pts[size_t(i)].owner != me() || st.minTimeAttack > a.castTime) continue;
                 if (st.lastTimeAttack - st.minTimeAttack > in.duration) continue;   // the attack outlasts the shield
                 if (usePoint(i)) return true;
             }
@@ -288,18 +288,18 @@ struct Caster {
             const int sab = int(info().amount.toInt());
             int cnt = 0, mn = INT32_MAX;
             for (auto& p : w.pts) if (c.enemy(me(), p.owner)) { ++cnt; mn = std::min(mn, p.value); }
-            if (cnt == 0 || Fixed::fromInt(sab) / int64_t(cnt) <= Fixed::fromInt(mn)) return false;
+            if (cnt == 0 || Real::fromInt(sab) / int64_t(cnt) <= Real::fromInt(mn)) return false;
             return use({});
         }
         case BwSkill::IgnoreDefence: {
-            const Fixed dur = info().duration;
+            const Real dur = info().duration;
             int best = -1;
             for (int i = 0; i < n; ++i) {
                 const BwAI::PS& st = ms()[size_t(i)];
                 const uint8_t o = w.pts[size_t(i)].owner;
-                if (st.attackOnWay.raw <= 0 || st.fullDefense().raw < 0 || st.minTimeAttack > dur / 2 || c.neutral(o)) continue;
+                if (st.attackOnWay <= Real{} || st.fullDefense() < Real{} || st.minTimeAttack > dur / 2 || c.neutral(o)) continue;
                 if (st.firstEnemy < 0 || !c.ally(me(), uint8_t(st.firstEnemy)) || c.ally(me(), o)) continue;
-                if (Fixed::fromInt(w.pts[size_t(i)].value) > st.attackOnWay) continue;
+                if (Real::fromInt(w.pts[size_t(i)].value) > st.attackOnWay) continue;
                 if (best < 0 || w.pts[size_t(best)].value > w.pts[size_t(i)].value) best = i;
             }
             return usePoint(best);
@@ -307,7 +307,7 @@ struct Caster {
         case BwSkill::AverageMorale: {
             int sum = 0, cnt = 0;
             for (auto& pi : c.sim.players()) if (pi.alive) { sum += w.players[pi.slot].moraleLevel; ++cnt; }
-            if (cnt == 0 || Fixed::fromInt(w.players[me()].moraleLevel - 2) < Fixed::fromInt(sum) / int64_t(cnt)) return false;
+            if (cnt == 0 || Real::fromInt(w.players[me()].moraleLevel - 2) < Real::fromInt(sum) / int64_t(cnt)) return false;
             return use({});
         }
         case BwSkill::IncreaseMorale: {
@@ -328,15 +328,15 @@ struct Caster {
         }
         case BwSkill::Victim: {
             if (w.players[me()].moraleLevel >= 3) return false;
-            int allies = 0, enemies = 0; Fixed am{}, em{};
+            int allies = 0, enemies = 0; Real am{}, em{};
             for (auto& pi : c.sim.players()) {
                 if (!pi.alive) continue;
                 if (c.ally(me(), pi.slot)) { ++allies; am += w.players[pi.slot].morale; } else { ++enemies; em += w.players[pi.slot].morale; }
             }
-            if (!allies || !enemies || em - am < Fixed{}) return false;
+            if (!allies || !enemies || em - am < Real{}) return false;
             int best = -1;
             for (int i = 0; i < n; ++i) {
-                if (ms()[size_t(i)].attackOnWay.raw > 0) continue;
+                if (ms()[size_t(i)].attackOnWay > Real{}) continue;
                 if (best < 0 || ms()[size_t(i)].available > ms()[size_t(best)].available) best = i;
             }
             return usePoint(best);
@@ -344,7 +344,7 @@ struct Caster {
         case BwSkill::Reaver: {
             for (int i = 0; i < n; ++i) {
                 const BwPoint& p = w.pts[size_t(i)];
-                if (p.owner != me() || !p.tower || ms()[size_t(i)].fullDefense().raw < 0) continue;
+                if (p.owner != me() || !p.tower || ms()[size_t(i)].fullDefense() < Real{}) continue;
                 auto* cb = c.sim.world().tryGet<Combat>(p.e);
                 if (!cb || !c.sim.world().alive(cb->target) || !c.sim.world().has<Owner>(cb->target)) continue;
                 if (!c.enemy(c.sim.world().get<Owner>(cb->target).player, me())) continue;
@@ -365,7 +365,7 @@ struct Caster {
             const Info in = info();
             if (in.toType < 0) return false;
             const UnitType& ct = c.R.types[size_t(in.toType)];
-            const Fixed range = ct.weapons.empty() ? Fixed{} : ct.weapons[0].range;
+            const Real range = ct.weapons.empty() ? Real{} : ct.weapons[0].range;
             const BwRole castRole = bwRoleOf(c.R, c.cfg, uint16_t(in.toType));
             std::map<int, int> attack;
             for (auto& g : w.groups) {
@@ -421,19 +421,19 @@ struct Caster {
                 }
             Vec3 pos;
             const int v = h.best(c.ai.rng_, pos);
-            if (k.heat <= Fixed::fromInt(v)) { k.heat = Fixed::fromInt(v); return false; }
+            if (k.heat <= Real::fromInt(v)) { k.heat = Real::fromInt(v); return false; }
             reset();
             return use(pos);
         }
         case BwSkill::IllusionWave: {
-            int donor = -1; Fixed mx{};
+            int donor = -1; Real mx{};
             for (int i = 0; i < n; ++i) if (w.pts[size_t(i)].owner == me() && (donor < 0 || mx < ms()[size_t(i)].attack)) { mx = ms()[size_t(i)].attack; donor = i; }
             if (donor < 0) return false;
-            int target = -1; Fixed mn = kBwInf;
+            int target = -1; Real mn = kBwInf;
             for (int i = 0; i < n; ++i) {
                 const BwAI::PS& st = ms()[size_t(i)];
                 const uint8_t o = w.pts[size_t(i)].owner;
-                if (st.defense > mx || c.neutral(o) || st.defenseOnWay.raw > 0 || !c.enemy(me(), o) || st.available >= mx) continue;
+                if (st.defense > mx || c.neutral(o) || st.defenseOnWay > Real{} || !c.enemy(me(), o) || st.available >= mx) continue;
                 if (target < 0 || mn > st.available) { target = i; mn = st.available; }
             }
             if (target < 0 || !usePoint(donor)) return false;
@@ -442,40 +442,40 @@ struct Caster {
         }
         case BwSkill::Hypnosis: {
             const Info in = info();
-            if (in.percent.raw <= 0) return false;
+            if (in.percent <= Real{}) return false;
             int own = 0, attacked = 0; Vec3 avg{};
             for (int i = 0; i < n; ++i) {
                 if (w.pts[size_t(i)].owner != me()) continue;
-                if (ms()[size_t(i)].attackOnWay.raw > 0) ++attacked;
+                if (ms()[size_t(i)].attackOnWay > Real{}) ++attacked;
                 avg += w.pts[size_t(i)].pos; ++own;
             }
-            if (own == 0 || Fixed::fromInt(attacked) / int64_t(own) > Fixed::fromRatio(3, 10)) return false;
-            avg = avg / Fixed::fromInt(own);
-            int best = -1; Fixed bd = kBwInf;
+            if (own == 0 || Real::fromInt(attacked) / int64_t(own) > Real::fromRatio(3, 10)) return false;
+            avg = avg / Real::fromInt(own);
+            int best = -1; Real bd = kBwInf;
             for (int i = 0; i < n; ++i) {
-                if (c.ally(me(), w.pts[size_t(i)].owner) || ms()[size_t(i)].fullDefense().raw < 0) continue;
-                const Fixed d = (w.pts[size_t(i)].pos - avg).xz().lengthSq();
+                if (c.ally(me(), w.pts[size_t(i)].owner) || ms()[size_t(i)].fullDefense() < Real{}) continue;
+                const Real d = (w.pts[size_t(i)].pos - avg).xz().lengthSq();
                 if (best < 0 || bd > d) { best = i; bd = d; }
             }
             if (best < 0 || !usePoint(best)) return false;
-            c.ai.moveTasks_.push_back({w.pts[size_t(best)].e, w.pts[size_t(best)].owner, Fixed::fromRatio(1, 5), Fixed::fromRatio(1, 5), fxMin(in.percent, kOne)});
+            c.ai.moveTasks_.push_back({w.pts[size_t(best)].e, w.pts[size_t(best)].owner, Real::fromRatio(1, 5), Real::fromRatio(1, 5), fxMin(in.percent, kOne)});
             return true;
         }
         case BwSkill::Teleport: {
-            const Fixed pct = info().percent.raw > 0 ? info().percent : kOne;
-            int donor = -1; Fixed mx{};
+            const Real pct = info().percent > Real{} ? info().percent : kOne;
+            int donor = -1; Real mx{};
             for (int i = 0; i < n; ++i) {
-                if (w.pts[size_t(i)].owner != me() || ms()[size_t(i)].attackOnWay.raw > 0) continue;
-                const Fixed v = Fixed::fromInt(w.pts[size_t(i)].value) * pct;
+                if (w.pts[size_t(i)].owner != me() || ms()[size_t(i)].attackOnWay > Real{}) continue;
+                const Real v = Real::fromInt(w.pts[size_t(i)].value) * pct;
                 if (donor < 0 || mx < v) { donor = i; mx = v; }
             }
             if (donor < 0) return false;
-            int rec = -1; Fixed best{};
+            int rec = -1; Real best{};
             for (int i = 0; i < n; ++i) {
                 const BwAI::PS& st = ms()[size_t(i)];
-                if (i == donor || w.pts[size_t(i)].owner != me() || st.attackOnWay.raw <= 0 || st.fullDefense().raw <= 0) continue;
-                const Fixed help = st.fullDefense() + mx * w.pts[size_t(i)].def;
-                if (help.raw <= 0) continue;
+                if (i == donor || w.pts[size_t(i)].owner != me() || st.attackOnWay <= Real{} || st.fullDefense() <= Real{}) continue;
+                const Real help = st.fullDefense() + mx * w.pts[size_t(i)].def;
+                if (help <= Real{}) continue;
                 if (rec < 0 || best < help) { rec = i; best = help; }
             }
             if (rec < 0 || !usePoint(donor)) return false;
@@ -484,11 +484,11 @@ struct Caster {
         }
         case BwSkill::FogOfWar: {
             const Info in = info();
-            if (in.duration.raw <= 0) return false;
+            if (in.duration <= Real{}) return false;
             std::map<int, int> targets;
             for (auto& g : w.groups) {
                 if (g.owner != me()) continue;
-                const Fixed t = g.minDist / w.players[me()].speed;
+                const Real t = g.minDist / w.players[me()].speed;
                 if (t >= in.duration / 4 && t <= in.duration * 3 / 4) continue;   // BW skips the groups inside the window
                 const uint8_t o = w.pts[size_t(g.to)].owner;
                 if (c.neutral(o) || !c.enemy(me(), o)) continue;
@@ -496,7 +496,7 @@ struct Caster {
             }
             struct T { int point; int near; Vec3 pos; };
             std::vector<T> sorted;
-            const Fixed r = in.range * 2 / 3;
+            const Real r = in.range * 2 / 3;
             for (auto& [tp, cnt] : targets) {
                 T t{tp, 0, w.pts[size_t(tp)].pos};
                 const uint8_t mo = w.pts[size_t(tp)].owner;
@@ -508,11 +508,11 @@ struct Caster {
                     ++t.near; t.pos += p.pos;
                 }
                 if (t.near == 0) continue;
-                t.pos = t.pos / Fixed::fromInt(t.near + 1);
+                t.pos = t.pos / Real::fromInt(t.near + 1);
                 sorted.push_back(t);
             }
             std::stable_sort(sorted.begin(), sorted.end(), [](const T& a, const T& b) { return a.near > b.near; });
-            for (auto& t : sorted) if (ms()[size_t(t.point)].fullDefense().raw < 0) return use(t.pos);
+            for (auto& t : sorted) if (ms()[size_t(t.point)].fullDefense() < Real{}) return use(t.pos);
             return false;
         }
         case BwSkill::Downgrade: {   // the enemy house that produced most / the tower that killed most (>= 100)
@@ -555,7 +555,7 @@ void BwImpl::initCasters(Ctx& c) {
     for (size_t k = 0; k < c.R.playerAbilities.size() && k < gs.playerAbilities[c.me()].size(); ++k) {
         if (!gs.playerAbilities[c.me()][k].owned) continue;
         const PlayerAbilityDef& a = c.m.playerAbilityFor(c.sim, c.me(), int(k));
-        if (a.passive || a.autoEvery.raw > 0) continue;
+        if (a.passive || a.autoEvery > Real{}) continue;
         BwAI::Caster cs;
         cs.ability = int(k); cs.slot = slot++;
         cs.kind = BwSkill::None;
@@ -573,13 +573,13 @@ void BwImpl::prepareToSend(Ctx& c, int from, int to, int count) {
     for (auto& k : c.ai.casters_) {
         if (k.kind != BwSkill::BFG9000) continue;
         k.a = kNullEntity;
-        if (k.timer.raw > 0 || !c.m.canUsePlayerAbility(c.sim, c.me(), k.ability)) continue;
+        if (k.timer > Real{} || !c.m.canUsePlayerAbility(c.sim, c.me(), k.ability)) continue;
         if (W.pts[size_t(from)].owner != c.me() || c.ally(W.pts[size_t(to)].owner, c.me()) || !c.route(from, to)) continue;
-        const Fixed len = c.dist(from, to);
-        if (len.raw <= 0) continue;
-        const Fixed straight = (W.pts[size_t(from)].pos - W.pts[size_t(to)].pos).xz().length();
-        if (straight.raw <= 0) continue;
-        if ((straight * straight) / (len * len) >= Fixed::fromRatio(9, 4)) { k.a = W.pts[size_t(from)].e; continue; }
+        const Real len = c.dist(from, to);
+        if (len <= Real{}) continue;
+        const Real straight = (W.pts[size_t(from)].pos - W.pts[size_t(to)].pos).xz().length();
+        if (straight <= Real{}) continue;
+        if ((straight * straight) / (len * len) >= Real::fromRatio(9, 4)) { k.a = W.pts[size_t(from)].e; continue; }
         const uint8_t towner = W.pts[size_t(to)].owner;
         for (int i = 0; i < int(W.pts.size()); ++i) {
             if (i == to || W.pts[size_t(i)].owner != towner) continue;
@@ -613,14 +613,14 @@ void BwImpl::skills(Ctx& c) {
     // Update: follow-ups (AISkillHypnosis.MoveUnitsTask: the hypnotised garrison is sent where it hurts its owner)
     for (auto& t : ai.moveTasks_) {
         t.timer -= c.dt;
-        if (t.timer.raw > 0) continue;
+        if (t.timer > Real{}) continue;
         const int s = W.pointOf(t.from);
-        if (s < 0 || W.pts[size_t(s)].owner != t.owner) { t.timer = Fixed::fromInt(-1000); continue; }   // the point changed hands
+        if (s < 0 || W.pts[size_t(s)].owner != t.owner) { t.timer = Real::fromInt(-1000); continue; }   // the point changed hands
         bool hyp = false;   // the hypnosis is still on (cast resolved, not used yet)
         if (auto* st = c.sim.world().tryGet<Statuses>(t.from))
             for (auto& in : st->list) if ((c.R.statuses[in.def].flags & kStHypnotised) && in.owner == c.me() && in.until > c.sim.tick()) hyp = true;
-        if (!hyp) { t.timer = Fixed::fromInt(-1000); continue; }
-        const int count = int((Fixed::fromInt(W.pts[size_t(s)].value) * t.percent).floorInt());
+        if (!hyp) { t.timer = Real::fromInt(-1000); continue; }
+        const int count = int((Real::fromInt(W.pts[size_t(s)].value) * t.percent).floorInt());
         int to = -1;
         for (int i = 0; i < int(W.pts.size()) && to < 0; ++i) {
             if (!c.screen(i) || i == s) continue;
@@ -629,20 +629,20 @@ void BwImpl::skills(Ctx& c) {
             else if (c.enemy(c.me(), o)) to = i;                                                       // neutrals: at an enemy
         }
         if (to < 0) {   // else the farthest point of its own side (at least 200 px away)
-            Fixed fd{};
+            Real fd{};
             for (int i = 0; i < int(W.pts.size()); ++i) {
                 if (!c.screen(i) || i == s || !c.ally(t.owner, W.pts[size_t(i)].owner) || !c.route(s, i)) continue;
                 const size_t n = c.ai.routes_.nodes.size();
-                const Fixed L = c.ai.routes_.geo[size_t(s) * n + size_t(i)];
+                const Real L = c.ai.routes_.geo[size_t(s) * n + size_t(i)];
                 if (L < c.px(200)) continue;
                 if (to < 0 || fd < L) { to = i; fd = L; }
             }
         }
         if (to < 0) { t.timer = t.duration; continue; }
         c.sendPercent(s, to, t.percent);
-        t.timer = Fixed::fromInt(-1000);
+        t.timer = Real::fromInt(-1000);
     }
-    ai.moveTasks_.erase(std::remove_if(ai.moveTasks_.begin(), ai.moveTasks_.end(), [](const BwAI::MoveTask& t) { return t.timer <= Fixed::fromInt(-1000); }), ai.moveTasks_.end());
+    ai.moveTasks_.erase(std::remove_if(ai.moveTasks_.begin(), ai.moveTasks_.end(), [](const BwAI::MoveTask& t) { return t.timer <= Real::fromInt(-1000); }), ai.moveTasks_.end());
     for (auto& k : ai.casters_)
         if (k.kind == BwSkill::IllusionWave && k.a.valid()) {
             const int s = W.pointOf(k.a), t = W.pointOf(k.b);
@@ -654,11 +654,11 @@ void BwImpl::skills(Ctx& c) {
         BwAI::Caster& k = ai.casters_[size_t(i)];
         const bool candidate = k.kind == BwSkill::EnhanceWeapon || k.kind == BwSkill::ChickenCoop;
         if (!c.m.canUsePlayerAbility(c.sim, c.me(), k.ability)) {
-            k.heat = Fixed{};
+            k.heat = Real{};
         } else {
             k.timer -= c.dt;
-            if (k.timer.raw <= 0) {
-                k.timer = Fixed{};
+            if (k.timer <= Real{}) {
+                k.timer = Real{};
                 Caster cs{c, k};
                 if (cs.tryUse()) k.timer = c.prof.skillSlotAwait[std::min(k.slot, 3)];
             }

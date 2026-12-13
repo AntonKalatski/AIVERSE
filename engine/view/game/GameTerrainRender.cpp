@@ -1459,7 +1459,7 @@ void TerrainRenderer::updateDynamic(gfx::Device& dev, const MapGrid& g, bool all
         for (int x = 0; x < W; ++x) {
             size_t i = size_t(y * W + x);
             uint8_t px[4] = {0, 0, 0, 255};
-            if (g.fieldRes[i] >= 0 && g.fieldAmt[i].raw > 0) {
+            if (g.fieldRes[i] >= 0 && g.fieldAmt[i] > Real{}) {
                 float k = std::min(1.0f, float(g.fieldAmt[i].toDouble()) / 60.0f) * (0.55f + noiseOf(x, y) * 0.25f);
                 px[0] = uint8_t(std::clamp(k * 255.0f + 0.5f, 1.0f, 255.0f));
                 px[1] = uint8_t((g.fieldRes[i] % 3) * 127);
@@ -1662,7 +1662,7 @@ std::shared_ptr<TerrainRenderer::PreparedFrame> TerrainRenderer::prepareFrame(
         for(int x=0;x<W;++x) {
             const size_t i=size_t(y)*size_t(W)+size_t(x);
             uint8_t px[4]={0,0,0,255};
-            if(g.fieldRes[i]>=0 && g.fieldAmt[i].raw>0) {
+            if(g.fieldRes[i]>=0 && g.fieldAmt[i] > Real{}) {
                 const float k=std::min(1.0f,float(g.fieldAmt[i].toDouble())/60.0f)*
                     (0.55f+noiseOf(x,y)*0.25f);
                 px[0]=uint8_t(std::clamp(k*255.0f+0.5f,1.0f,255.0f));

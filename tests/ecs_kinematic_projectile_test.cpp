@@ -29,20 +29,20 @@ public:
             lg::KinematicProjectileComponent shot;
             shot.owner=owner;
             shot.shotId=100+i;
-            shot.origin={Fixed{},Fixed{},Fixed{}};
-            shot.destination={Fixed::fromInt(int64_t(3+i)),Fixed{},Fixed{}};
+            shot.origin={Real{},Real{},Real{}};
+            shot.destination={Real::fromInt(int64_t(3+i)),Real{},Real{}};
             shot.duration=2+i;
             world.add<lg::KinematicProjectileComponent>(e,shot);
         }
         // The endpoint is re-resolved every tick while pursuing a moving unit.
         const Entity target=world.create();
-        world.add<MovingTarget>(target,MovingTarget{{2_fx,Fixed{},Fixed{}}});
+        world.add<MovingTarget>(target,MovingTarget{{2_fx,Real{},Real{}}});
         const Entity homing=world.create();
         lg::KinematicProjectileComponent chase;
         chase.owner=owner;
         chase.target=target;
         chase.shotId=200;
-        chase.destination={2_fx,Fixed{},Fixed{}};
+        chase.destination={2_fx,Real{},Real{}};
         chase.duration=10;
         chase.distancePerTick=1_fx;
         chase.mode=lg::KinematicMotionMode::Pursuit;
@@ -52,12 +52,12 @@ public:
         lg::KinematicProjectileComponent expiring=chase;
         expiring.shotId=201;
         expiring.target=kNullEntity;
-        expiring.destination={100_fx,Fixed{},Fixed{}};
+        expiring.destination={100_fx,Real{},Real{}};
         expiring.duration=2;
         world.add<lg::KinematicProjectileComponent>(timeout,expiring);
         sim.addSystem("move-target",[](Simulation& current) {
             current.world().each<MovingTarget>([](Entity,MovingTarget& t) {
-                t.position.x+=Fixed::fromRatio(1,4);
+                t.position.x+=Real::fromRatio(1,4);
             });
         });
         lg::addKinematicProjectileSystem(sim,"kinematic",
@@ -65,7 +65,7 @@ public:
                 auto* log=current.world().resource<ArrivalLog>();
                 check(log!=nullptr,"missing arrival log");
                 log->ids.push_back(event.shotId);
-                log->x.push_back(event.position.x.raw);
+                log->x.push_back(q16(event.position.x));
             },
             [](Simulation& current,const lg::KinematicProjectileComponent& shot) {
                 if(!shot.target.valid())return shot.destination;
@@ -81,10 +81,10 @@ public:
                 if(!world.alive(e))return;
                 h.u64(e.packed());h.u32(shot.shotId);
                 h.u32(shot.elapsed);h.u32(shot.duration);
-                h.i64(shot.position.x.raw);h.u32(shot.alive?1:0);
+                h.i64(q16(shot.position.x));h.u32(shot.alive?1:0);
             });
         world.eachExistingConst<MovingTarget>([&](Entity e,const MovingTarget& t) {
-            h.u64(e.packed());h.i64(t.position.x.raw);
+            h.u64(e.packed());h.i64(q16(t.position.x));
         });
         const auto* log=world.resourceConst<ArrivalLog>();
         check(log!=nullptr,"missing arrival log");
@@ -107,10 +107,10 @@ template<class Tag> uint64_t exercise(bool cow) {
     // At tick 3, the second timed projectile arrives before the pursuit
     // projectile in the ECS component pool's canonical dense order.
     const uint32_t order[]={100,101,200,102};
-    const Fixed expectedX[]={3_fx,4_fx,Fixed::fromRatio(11,4),5_fx};
+    const Real expectedX[]={3_fx,4_fx,Real::fromRatio(11,4),5_fx};
     for(size_t i=0;i<4;++i) {
         check(log->ids[i]==order[i],"arrival order mismatch");
-        check(log->x[i]==expectedX[i].raw,"arrival position mismatch");
+        check(log->x[i]==q16(expectedX[i]),"arrival position mismatch");
     }
     check(sim.world().countExisting<lg::KinematicProjectileComponent>()==0,
           "completed projectiles not despawned");
@@ -145,7 +145,7 @@ static void exerciseOrderedImpacts() {
             check(e==primary&&directCommitted,"on-hit preceded direct damage");
             stages.push_back(2);
         },
-        [&](Vec3 center,Fixed radius,auto&& visit) {
+        [&](Vec3 center,Real radius,auto&& visit) {
             check(center==Vec3{}&&radius==3_fx,"incorrect impact radius");
             stages.push_back(3);
             visit(primary); // primary must not receive splash twice
@@ -163,11 +163,11 @@ static void exerciseOrderedImpacts() {
     // Hitscan/direct-only impacts must never query an area.
     stages.clear();
     auto noSplash=impact;
-    noSplash.splashRadius=Fixed{};
+    noSplash.splashRadius=Real{};
     lg::resolveOrderedProjectileImpact(noSplash,
         [&](Entity e) {check(e==primary,"wrong direct target");stages.push_back(1);},
         [&](Entity) {stages.push_back(2);},
-        [&](Vec3,Fixed,auto&&) {stages.push_back(99);},
+        [&](Vec3,Real,auto&&) {stages.push_back(99);},
         [&](Entity) {return true;},
         [&](Entity) {stages.push_back(98);});
     check(stages==std::vector<int>({1,2}),
@@ -199,7 +199,7 @@ static void exerciseProgrammedImpactOrder() {
             onHitResolved=true; // immediate programmed on-hit, not deferred
             observed.push_back(2);
         },
-        [&](Vec3 point,Fixed radius,auto&& visit) {
+        [&](Vec3 point,Real radius,auto&& visit) {
             check(point==Vec3{}&&radius==2_fx,"programmed splash origin/radius");
             // Spatial query order is intentionally reverse entity index.
             std::vector<Entity> candidates;
@@ -224,7 +224,7 @@ int main() {
     lg::KinematicProjectileComponent invalid;
     invalid.mode=lg::KinematicMotionMode::Pursuit;
     invalid.duration=8;
-    invalid.distancePerTick=Fixed{};
+    invalid.distancePerTick=Real{};
     check(!lg::stepKinematicProjectile(invalid),"accepted a zero-speed pursuit");
     check(invalid.elapsed==0 && invalid.alive && !invalid.arrived,
           "invalid pursuit unexpectedly mutated runtime state");

@@ -43,7 +43,7 @@ inline std::optional<SnowBoxSite> planarSnowBoxSite(const aiverse::World& world,
        !input.active||!input.bulk.bulk)return {};
     const auto area=physis::snowContactBinArea(input.bulk.area,state->config.subdivisions,site->u,site->v);
     if(!area)return {};
-    return SnowBoxSite{*site,{Fixed{},1_fx,Fixed{}},area};
+    return SnowBoxSite{*site,{Real{},1_fx,Real{}},area};
 }
 inline std::optional<SnowBoxSite> planetSnowBoxSite(const aiverse::World& world,
         const game::Surface& surface,const std::string& bodyId,Vec3 bodyLocalPoint,uint64_t tick){
@@ -63,7 +63,7 @@ namespace snow_box_detail {
 inline bool boundedUnit(Vec3 v){
     const auto one=1_fx;
     for(auto c:{v.x,v.y,v.z})if(c< -one||c>one)return false;
-    return v.lengthSq()>=Fixed::fromRatio(9,10)&&v.lengthSq()<=Fixed::fromRatio(11,10);
+    return v.lengthSq()>=Real::fromRatio(9,10)&&v.lengthSq()<=Real::fromRatio(11,10);
 }
 inline bool validSite(const SnowBoxSite& s,const physis::SnowContactConfig& c){
     return physis::validSnowContactSite(s.site,c)&&boundedUnit(s.up)&&
@@ -145,8 +145,8 @@ inline std::optional<SnowBoxContactBatch> collectSnowBoxContacts(
                     const auto site=resolve(ground,point);
                     if(!site)continue; // actual terrain contact outside snowy coverage
                     if(!snow_box_detail::validSite(*site,state->config)||!world.alive(site->site.column))return {};
-                    const auto cosine=fxClamp(normal.dot(site->up),Fixed{},1_fx);
-                    if(cosine<Fixed::fromRatio(1,2))continue;
+                    const auto cosine=fxClamp(normal.dot(site->up),Real{},1_fx);
+                    if(cosine<Real::fromRatio(1,2))continue;
                     const double impulse=double(p.totalNormalImpulse)*cosine.toDouble()*1000000.0;
                     constexpr uint64_t maxImpulse=snowContactMaxForceMilliN*1000;
                     if(!std::isfinite(impulse)||impulse>double(maxImpulse))return {};

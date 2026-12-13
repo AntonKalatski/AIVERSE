@@ -1,37 +1,37 @@
 // ------------------------------------------------------------------ authored routes, row groups, multiscreen
 // (engine/game/Routes*.cpp, docs/game-format.md § Routes)
 
-static bool nearFx(Fixed a, double b, double eps = 1e-3) { return std::fabs(a.toDouble() - b) <= eps; }
+static bool nearFx(Real a, double b, double eps = 1e-3) { return std::fabs(a.toDouble() - b) <= eps; }
 
 TEST(routes_spline_matches_bw) {
     game::RouteRules rr;   // defaults: 6 lines, column padding 0.5, trim 0.25, 10 nodes between points
     game::RouteDef st;
     st.from = "a"; st.to = "b";
-    st.points = {{Fixed{}, Fixed{}}, {Fixed::fromInt(10), Fixed{}}};
-    st.offsets.assign(2, {}); st.zones.assign(2, 0); st.slowdown.assign(2, Fixed{});
+    st.points = {{Real{}, Real{}}, {Real::fromInt(10), Real{}}};
+    st.offsets.assign(2, {}); st.zones.assign(2, 0); st.slowdown.assign(2, Real{});
     auto lines = game::buildRouteLines(st, rr);
     CHECK(lines.size() == 6);
     // 12 Catmull-Rom nodes 10/11 apart; trimming drops the first and the last node (the moved node is removed again)
     // Catmull-Rom with doubled end points eases in / out; trimming drops the nodes within 0.2 of the ends (and the
     // moved end node again), so the line starts beyond 0.25 and ends before 9.75 on the straight
-    bool straight = lines[0].size() >= 8 && lines[0].size() <= 12 && lines[0].front().x >= Fixed::fromRatio(1, 4) && lines[0].back().x <= Fixed::fromRatio(39, 4);
-    for (size_t i = 1; i < lines[0].size(); ++i) straight = straight && lines[0][i].x > lines[0][i - 1].x && lines[0][i].y.raw == 0;
+    bool straight = lines[0].size() >= 8 && lines[0].size() <= 12 && lines[0].front().x >= Real::fromRatio(1, 4) && lines[0].back().x <= Real::fromRatio(39, 4);
+    for (size_t i = 1; i < lines[0].size(); ++i) straight = straight && lines[0][i].x > lines[0][i - 1].x && lines[0][i].y == Real{};
     CHECK(straight && lines[1] == lines[0]);                             // no inner point: every line is the same
     // a bend: the inner control point gets the column offset of each line (even left, odd right, 0.5 / 1.5 / 2.5 columns)
     game::RouteDef bend = st;
-    bend.points = {{Fixed{}, Fixed{}}, {Fixed::fromInt(5), Fixed{}}, {Fixed::fromInt(10), Fixed{}}};
-    bend.offsets.assign(3, {}); bend.zones.assign(3, 0); bend.slowdown.assign(3, Fixed{});
-    bend.offsets[1][3] = Fixed::fromRatio(1, 10);   // per-line extra offset
+    bend.points = {{Real{}, Real{}}, {Real::fromInt(5), Real{}}, {Real::fromInt(10), Real{}}};
+    bend.offsets.assign(3, {}); bend.zones.assign(3, 0); bend.slowdown.assign(3, Real{});
+    bend.offsets[1][3] = Real::fromRatio(1, 10);   // per-line extra offset
     lines = game::buildRouteLines(bend, rr);
     const double want[6] = {-0.25, 0.25, -0.75, 0.85, -1.25, 1.25};   // columnPadding 0.5
-    auto atMid = [](const std::vector<Vec2>& l) { size_t b = 0; for (size_t i = 0; i < l.size(); ++i) if (fxAbs(l[i].x - Fixed::fromInt(5)) < fxAbs(l[b].x - Fixed::fromInt(5))) b = i; return l[b]; };
+    auto atMid = [](const std::vector<Vec2>& l) { size_t b = 0; for (size_t i = 0; i < l.size(); ++i) if (fxAbs(l[i].x - Real::fromInt(5)) < fxAbs(l[b].x - Real::fromInt(5))) b = i; return l[b]; };
     for (int k = 0; k < 6; ++k) CHECK(nearFx(atMid(lines[size_t(k)]).x, 5.0) && nearFx(atMid(lines[size_t(k)]).y, want[k]));
     // raw nodes win over the control points
-    bend.lines = {{{Fixed{}, Fixed::fromInt(3)}, {Fixed::fromInt(10), Fixed::fromInt(3)}}};
+    bend.lines = {{{Real{}, Real::fromInt(3)}, {Real::fromInt(10), Real::fromInt(3)}}};
     lines = game::buildRouteLines(bend, rr);
     CHECK(nearFx(lines[0][3].y, 3.0) && nearFx(atMid(lines[1]).y, 0.25));
     // AI length: slowdown segments count longer
-    bend.zones = {2, 2, 0}; bend.slowdown = {Fixed::fromInt(2), Fixed::fromInt(3), Fixed{}};
+    bend.zones = {2, 2, 0}; bend.slowdown = {Real::fromInt(2), Real::fromInt(3), Real{}};
     CHECK(nearFx(game::routeAiLength(bend), 20.0));
     CHECK(game::screenGroupsMatch({}, {}) && !game::screenGroupsMatch({1}, {}) && game::screenGroupsMatch({1, 2}, {2}) && !game::screenGroupsMatch({1}, {2}));
     // JSON round trip
@@ -78,7 +78,7 @@ TEST(routes_replace_lanes_and_gate_sends) {
     CHECK(m.routesAuthored() && gs.lanes.size() == 12);                  // every route keeps its lines (stable lane indices)
     Entity a = villageAt(*sim, 5), b = villageAt(*sim, 20), c = villageAt(*sim, 35);
     CHECK(m.canSend(*sim, a, b) && m.canSend(*sim, b, a) && !m.canSend(*sim, a, c) && !m.canSend(*sim, b, c));
-    CHECK(m.routeLength(*sim, a, b).raw > 0 && m.routeLength(*sim, a, c).raw < 0);
+    CHECK(m.routeLength(*sim, a, b) > Real{} && m.routeLength(*sim, a, c) < Real{});
     sendCmd(*sim, 1, a, c, 100);                                          // no route: ignored
     run(*sim, 0.5);
     CHECK(w.get<game::Garrison>(a).count == 20);
@@ -92,7 +92,7 @@ TEST(routes_replace_lanes_and_gate_sends) {
     // the rock dies: the route b-c opens
     Entity rock;
     w.each<game::Unit>([&](Entity e, game::Unit& u) { if (m.rules().types[u.type].id == "rock") rock = e; });
-    w.get<game::Unit>(rock).hp = Fixed{};
+    w.get<game::Unit>(rock).hp = Real{};
     run(*sim, 2);
     CHECK(gs.lanes.size() == 12 && m.canSend(*sim, b, c));               // b-c opened
 }
@@ -108,9 +108,9 @@ TEST(routes_rows_stay_abreast) {
     w.each<game::LaneWalker>([&](Entity e, game::LaneWalker&) { row.push_back(e); });
     CHECK(row.size() == 6);
     // every line is walked at line 0's progress: the row crosses x = 12 (the bend) at about the same time
-    Fixed lo = Fixed::fromInt(100), hi{};
+    Real lo = Real::fromInt(100), hi{};
     for (Entity e : row) { lo = fxMin(lo, w.get<Transform>(e).pos.x); hi = fxMax(hi, w.get<Transform>(e).pos.x); }
-    CHECK(hi - lo < Fixed::fromRatio(1, 2));
+    CHECK(hi - lo < Real::fromRatio(1, 2));
     (void)m;
 }
 
@@ -168,8 +168,8 @@ TEST(routes_screen_groups_and_multiscreen) {
     CHECK(m.screen().enabled && m.onScreen(*sim, w.get<Transform>(a).pos) && !m.onScreen(*sim, w.get<Transform>(c).pos));
     run(*sim, 3);
     CHECK(w.get<game::Garrison>(a).count > 20 && w.get<game::Garrison>(c).count == 5);   // off the screen: no growth
-    m.setScreenCenter(*sim, {Fixed::fromInt(40), Fixed{}, Fixed::fromInt(2)});           // clamped to the bounds
-    CHECK(m.screenCenter(*sim).x == Fixed::fromInt(28) && m.screenCenter(*sim).z == Fixed::fromInt(8));
+    m.setScreenCenter(*sim, {Real::fromInt(40), Real{}, Real::fromInt(2)});           // clamped to the bounds
+    CHECK(m.screenCenter(*sim).x == Real::fromInt(28) && m.screenCenter(*sim).z == Real::fromInt(8));
     run(*sim, 3);
     CHECK(w.get<game::Garrison>(c).count > 5);
 }
@@ -191,17 +191,17 @@ TEST(routes_point_tower_elliptical_range) {
     Entity onX, onZ;
     w.each<game::Unit, Transform>([&](Entity e, game::Unit&, Transform& t) { if (t.pos.x.floorInt() == 28) onX = e; else if (t.pos.x.floorInt() == 20) onZ = e; });
     Command c; c.player = 1; c.type = game::kCmdPlayerAbility; c.param = m.rules().findPlayerAbility("ufo");
-    c.point = {Fixed::fromInt(20), Fixed{}, Fixed::fromInt(15)};
+    c.point = {Real::fromInt(20), Real{}, Real::fromInt(15)};
     sim->submit(c);
     run(*sim, 4);
-    CHECK(!w.alive(onX) || w.get<game::Unit>(onX).hp.raw <= 0);           // 8 cells along x: inside the ellipse
-    CHECK(w.alive(onZ) && w.get<game::Unit>(onZ).hp.raw > 0);             // 8 cells along z: outside (z radius 6)
+    CHECK(!w.alive(onX) || w.get<game::Unit>(onX).hp <= Real{});           // 8 cells along x: inside the ellipse
+    CHECK(w.alive(onZ) && w.get<game::Unit>(onZ).hp > Real{});             // 8 cells along z: outside (z radius 6)
     int ufos = 0;
-    w.each<game::Unit>([&](Entity, game::Unit& u) { if (m.rules().types[u.type].id == "ufo" && u.hp.raw > 0) ++ufos; });
+    w.each<game::Unit>([&](Entity, game::Unit& u) { if (m.rules().types[u.type].id == "ufo" && u.hp > Real{}) ++ufos; });
     CHECK(ufos == 1);
     run(*sim, 7);
     ufos = 0;
-    w.each<game::Unit>([&](Entity, game::Unit& u) { if (m.rules().types[u.type].id == "ufo" && u.hp.raw > 0) ++ufos; });
+    w.each<game::Unit>([&](Entity, game::Unit& u) { if (m.rules().types[u.type].id == "ufo" && u.hp > Real{}) ++ufos; });
     CHECK(ufos == 0);                                                     // gone after its 10 s
 }
 
@@ -220,7 +220,7 @@ TEST(routes_flying_send_offsets_fade_coverage) {
     Entity a = villageAt(*sim, 5), b = villageAt(*sim, 20), c = villageAt(*sim, 35), d = villageAt(*sim, 12);
     CHECK(!m.canSend(*sim, a, c));
     game::EffectCtx ctx; ctx.owner = 1;
-    m.addStatus(*sim, a, uint16_t(m.rules().findStatus("fly")), Fixed::fromInt(30), ctx);
+    m.addStatus(*sim, a, uint16_t(m.rules().findStatus("fly")), Real::fromInt(30), ctx);
     CHECK(m.sendsFlying(*sim, a) && m.canSend(*sim, a, c));
     sendCmd(*sim, 1, a, c, 10);
     for (int i = 0; i < 20 && gs.routes.groups.empty(); ++i) sim->step();
@@ -233,29 +233,29 @@ TEST(routes_flying_send_offsets_fade_coverage) {
         CHECK(gs.routes.laneFlying[size_t(lw.lane)] == 1);
         auto it = gs.routes.walks.find(e.packed());
         if (it == gs.routes.walks.end()) { straight = false; return; }
-        if (it->second.jitter.raw != 0 && it->second.alpha == Fixed::fromInt(1)) jittered = jittered || t.pos.x - it->second.base.x == it->second.jitter;
+        if (it->second.jitter != Real{} && it->second.alpha == Real::fromInt(1)) jittered = jittered || t.pos.x - it->second.base.x == it->second.jitter;
     });
     CHECK(straight && jittered);
-    CHECK(m.routeAlpha(*sim, kNullEntity) == Fixed::fromInt(1));
+    CHECK(m.routeAlpha(*sim, kNullEntity) == Real::fromInt(1));
     {   // walker queries for skills: hostile walkers in an ellipse, with distances along the line
         Entity any;
         w.each<game::LaneWalker>([&](Entity e, game::LaneWalker&) { if (!any.valid()) any = e; });
-        game::WalkerQuery q; q.pos = w.get<Transform>(any).pos; q.range = Fixed::fromInt(30); q.owner = 2;
+        game::WalkerQuery q; q.pos = w.get<Transform>(any).pos; q.range = Real::fromInt(30); q.owner = 2;
         auto hit = m.routeWalkerTargets(*sim, q);
         CHECK(!hit.empty() && hit[0] == any);
         q.owner = 1;
         CHECK(m.routeWalkerTargets(*sim, q).empty());                    // own walkers are not targets
-        q.owner = 2; q.minFromEnds = Fixed::fromInt(100);
+        q.owner = 2; q.minFromEnds = Real::fromInt(100);
         CHECK(m.routeWalkerTargets(*sim, q).empty());                    // all within 100 of a route end
-        Fixed walked{}, left{};
-        CHECK(m.routeWalkerDistances(*sim, any, walked, left) && walked.raw > 0 && left.raw > 0);
+        Real walked{}, left{};
+        CHECK(m.routeWalkerDistances(*sim, any, walked, left) && walked > Real{} && left > Real{});
     }
     // coverage: [0 ... 0, 1, 2, 4] over ranges 0..20 steps of 1.25
-    CHECK(m.towerCoverage(*sim, b, c, d, Fixed::fromInt(25)) == Fixed::fromInt(4));
-    CHECK(m.towerCoverage(*sim, c, b, d, Fixed::fromRatio(5, 4) * 19 + Fixed::fromRatio(5, 8)) == Fixed::fromInt(3));   // halfway 2 -> 4
-    CHECK(m.towerCoverage(*sim, b, c, d, Fixed::fromInt(1)).raw == 0 && m.towerCoverage(*sim, a, b, d, Fixed::fromInt(25)).raw == 0);
-    CHECK(m.towerUnitsDamage(*sim, b, c, d, Fixed::fromInt(25), Fixed::fromInt(2), 17, Fixed::fromInt(2), Fixed::fromInt(2)) == 8);   // (4 + 2*2) / 2 s * 2 / s
-    CHECK(m.routeAiLength(*sim, a, b).raw > 0 && m.routeAiLength(*sim, a, c).raw < 0);
+    CHECK(m.towerCoverage(*sim, b, c, d, Real::fromInt(25)) == Real::fromInt(4));
+    CHECK(m.towerCoverage(*sim, c, b, d, Real::fromRatio(5, 4) * 19 + Real::fromRatio(5, 8)) == Real::fromInt(3));   // halfway 2 -> 4
+    CHECK(m.towerCoverage(*sim, b, c, d, Real::fromInt(1)) == Real{} && m.towerCoverage(*sim, a, b, d, Real::fromInt(25)) == Real{});
+    CHECK(m.towerUnitsDamage(*sim, b, c, d, Real::fromInt(25), Real::fromInt(2), 17, Real::fromInt(2), Real::fromInt(2)) == 8);   // (4 + 2*2) / 2 s * 2 / s
+    CHECK(m.routeAiLength(*sim, a, b) > Real{} && m.routeAiLength(*sim, a, c) < Real{});
     // save / load with flying lanes and walker offsets
     const std::string bytes = sim->serialize();
     auto copy = makeSimJson(rules, map);

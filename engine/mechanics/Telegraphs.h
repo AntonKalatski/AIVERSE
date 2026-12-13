@@ -20,37 +20,37 @@ inline constexpr uint32_t kTelegraphMaxTicks=36000;
 enum class AreaShape:uint8_t {Circle,Cone,Line,Ring};
 // Circle/Ring: centre = origin, radius (Ring: inner..radius). Cone: apex = origin, radius, half angle in turns.
 // Line: rectangle from origin forward over length, halfWidth to each side (charges, beams, waves).
-struct AreaDef {AreaShape shape=AreaShape::Circle;Fixed radius=1_fx,inner{},halfAngle=Fixed::fromRatio(1,8),length=1_fx,halfWidth=Fixed::fromRatio(1,2);};
-struct AreaPose {Vec2 origin{};Fixed yaw{};};
-inline Vec2 areaForward(Fixed yaw){return {fxSinTurns(yaw),fxCosTurns(yaw)};}
-inline Vec2 areaRight(Fixed yaw){return {fxCosTurns(yaw),-fxSinTurns(yaw)};}
-inline Fixed yawTowards(Vec2 d,Fixed fallback){return d.x.raw==0&&d.y.raw==0?fallback:fxAtan2Turns(d.x,d.y);}
+struct AreaDef {AreaShape shape=AreaShape::Circle;Real radius=1_fx,inner{},halfAngle=Real::fromRatio(1,8),length=1_fx,halfWidth=Real::fromRatio(1,2);};
+struct AreaPose {Vec2 origin{};Real yaw{};};
+inline Vec2 areaForward(Real yaw){return {fxSinTurns(yaw),fxCosTurns(yaw)};}
+inline Vec2 areaRight(Real yaw){return {fxCosTurns(yaw),-fxSinTurns(yaw)};}
+inline Real yawTowards(Vec2 d,Real fallback){return d.x == Real{}&&d.y == Real{}?fallback:fxAtan2Turns(d.x,d.y);}
 inline bool areaBounded(Vec2 p){return combatBounded(Vec3{p.x,{},p.y},kCombatCoordLimit);}
 inline bool valid(const AreaDef& a){
-    auto size=[](Fixed v){return v>Fixed{}&&v<=kCombatSizeLimit;};
+    auto size=[](Real v){return v>Real{}&&v<=kCombatSizeLimit;};
     switch(a.shape){
     case AreaShape::Circle:return size(a.radius);
-    case AreaShape::Ring:return size(a.radius)&&a.inner>=Fixed{}&&a.inner<a.radius;
-    case AreaShape::Cone:return size(a.radius)&&a.halfAngle>Fixed{}&&a.halfAngle<=Fixed::fromRatio(1,2);
+    case AreaShape::Ring:return size(a.radius)&&a.inner>=Real{}&&a.inner<a.radius;
+    case AreaShape::Cone:return size(a.radius)&&a.halfAngle>Real{}&&a.halfAngle<=Real::fromRatio(1,2);
     case AreaShape::Line:return size(a.length)&&size(a.halfWidth);
     }
     return false;
 }
 inline bool valid(const AreaPose& p){return areaBounded(p.origin)&&p.yaw>= -1_fx&&p.yaw<=1_fx;}
 namespace detail {
-inline Fixed areaSegmentSq(Vec2 p,Vec2 a,Vec2 b){
-    auto d=b-a;auto len=d.lengthSq();if(len.raw<=0)return (p-a).lengthSq();
-    auto t=fxClamp((p-a).dot(d)/len,Fixed{},1_fx);auto q=a+d*t;return (p-q).lengthSq();
+inline Real areaSegmentSq(Vec2 p,Vec2 a,Vec2 b){
+    auto d=b-a;auto len=d.lengthSq();if(len <= Real{})return (p-a).lengthSq();
+    auto t=fxClamp((p-a).dot(d)/len,Real{},1_fx);auto q=a+d*t;return (p-q).lengthSq();
 }
 }
 // Does a target circle (centre p, radius r >= 0) touch the area? Touching counts. `reach` scales a Line's length
 // (sweeps grow with the active window); 1 = full length. Invalid data never hits.
-inline bool areaHits(const AreaDef& a,const AreaPose& pose,Vec2 p,Fixed r,Fixed reach=1_fx){
-    if(!valid(a)||!valid(pose)||!areaBounded(p)||r<Fixed{}||r>kCombatSizeLimit)return false;
+inline bool areaHits(const AreaDef& a,const AreaPose& pose,Vec2 p,Real r,Real reach=1_fx){
+    if(!valid(a)||!valid(pose)||!areaBounded(p)||r<Real{}||r>kCombatSizeLimit)return false;
     auto d=p-pose.origin;auto distSq=d.lengthSq();
     switch(a.shape){
     case AreaShape::Circle:{auto out=a.radius+r;return distSq<=out*out;}
-    case AreaShape::Ring:{auto out=a.radius+r;if(distSq>out*out)return false;auto in=a.inner-r;return in<=Fixed{}||distSq>=in*in;}
+    case AreaShape::Ring:{auto out=a.radius+r;if(distSq>out*out)return false;auto in=a.inner-r;return in<=Real{}||distSq>=in*in;}
     case AreaShape::Cone:{
         if(distSq<=r*r)return true;
         auto out=a.radius+r;if(distSq>out*out)return false;
@@ -59,9 +59,9 @@ inline bool areaHits(const AreaDef& a,const AreaPose& pose,Vec2 p,Fixed r,Fixed 
         return detail::areaSegmentSq(p,pose.origin,left)<=r*r||detail::areaSegmentSq(p,pose.origin,right)<=r*r;
     }
     case AreaShape::Line:{
-        auto length=a.length*fxClamp(reach,Fixed{},1_fx);
+        auto length=a.length*fxClamp(reach,Real{},1_fx);
         auto f=d.dot(areaForward(pose.yaw)),s=d.dot(areaRight(pose.yaw));
-        auto ex=f-fxClamp(f,Fixed{},length),ey=s-fxClamp(s,-a.halfWidth,a.halfWidth);return ex*ex+ey*ey<=r*r;
+        auto ex=f-fxClamp(f,Real{},length),ey=s-fxClamp(s,-a.halfWidth,a.halfWidth);return ex*ex+ey*ey<=r*r;
     }
     }
     return false;
@@ -70,10 +70,10 @@ inline bool areaHits(const AreaDef& a,const AreaPose& pose,Vec2 p,Fixed r,Fixed 
 inline int64_t areaFalloffMilli(const AreaDef& a,const AreaPose& pose,Vec2 p){
     if(!valid(a))return 0;
     auto d=p-pose.origin;
-    Fixed t{};
+    Real t{};
     if(a.shape==AreaShape::Line)t=d.dot(areaForward(pose.yaw))/a.length;
     else if(a.shape!=AreaShape::Ring)t=d.length()/a.radius;
-    return (fxClamp(t,Fixed{},1_fx)*1000).toInt();
+    return (fxClamp(t,Real{},1_fx)*1000).toInt();
 }
 
 // ---- Telegraphed attacks.
@@ -88,7 +88,7 @@ struct TelegraphDef {
     uint32_t cooldown=0;                       // own cooldown after the attack ends (BossEncounter.h reads it)
     int64_t damage=0,damageMin=0;              // damageMin applies at the edge when falloff is on
     bool falloff=false,oncePerTarget=true,trackAim=false,sweep=false,cancelOnSourceDeath=true,friendlyFire=false;
-    Fixed minRange{},maxRange{};
+    Real minRange{},maxRange{};
     std::vector<int64_t> statuses;             // status ids reported with every hit (StatusEffects.h or the engine's)
 };
 using TelegraphSet=std::map<int64_t,TelegraphDef>;
@@ -96,7 +96,7 @@ inline uint32_t telegraphLength(const TelegraphDef& d){return d.windup+d.active+
 inline bool valid(const TelegraphDef& d){
     if(d.id<=0||!valid(d.area)||!areaBounded(d.offset)||d.active==0||d.windup>kTelegraphMaxTicks||d.active>kTelegraphMaxTicks||d.recovery>kTelegraphMaxTicks
         ||d.interval>d.active||d.cooldown>kTelegraphMaxTicks||d.damage<0||d.damage>1000000000||d.damageMin<0||d.damageMin>d.damage
-        ||d.minRange<Fixed{}||d.maxRange<Fixed{}||d.minRange>kCombatCoordLimit||d.maxRange>kCombatCoordLimit||(d.maxRange>Fixed{}&&d.minRange>d.maxRange)
+        ||d.minRange<Real{}||d.maxRange<Real{}||d.minRange>kCombatCoordLimit||d.maxRange>kCombatCoordLimit||(d.maxRange>Real{}&&d.minRange>d.maxRange)
         ||d.statuses.size()>kTelegraphMaxStatuses||(d.sweep&&d.area.shape!=AreaShape::Line))return false;
     for(auto s:d.statuses)if(s<=0)return false;
     return true;
@@ -106,8 +106,8 @@ inline bool valid(const TelegraphSet& defs){
     for(const auto& [id,d]:defs)if(id!=d.id||!valid(d))return false;
     return true;
 }
-struct CasterPose {Vec2 position{};Fixed yaw{};bool alive=true;};
-struct TelegraphTarget {int64_t id=0,team=0;Vec2 position{};Fixed radius{};bool targetable=true;}; // team 0 = unaffiliated
+struct CasterPose {Vec2 position{};Real yaw{};bool alive=true;};
+struct TelegraphTarget {int64_t id=0,team=0;Vec2 position{};Real radius{};bool targetable=true;}; // team 0 = unaffiliated
 // One running attack. Keep a vector of these per caster when attacks overlap (rocks in flight + a new swing).
 struct TelegraphInstance {
     int64_t id=0,attack=0,source=0,team=0,target=0;
@@ -121,21 +121,21 @@ struct TelegraphHit {int64_t target=0,damage=0,falloffMilli=0;std::vector<int64_
 // Presentation record: draw `shape` at `pose`; `progressMilli` fills the warning during windup (1000 from release).
 struct TelegraphView {
     int64_t instance=0,attack=0,source=0,team=0;AreaShape shape=AreaShape::Circle;AreaPose pose;
-    Fixed radius{},inner{},halfAngle{},length{},halfWidth{};AttackPhase phase=AttackPhase::Idle;
+    Real radius{},inner{},halfAngle{},length{},halfWidth{};AttackPhase phase=AttackPhase::Idle;
     int64_t progressMilli=0,activeMilli=0;bool live=false;
 };
 struct TelegraphStep {AttackPhase phase=AttackPhase::Idle;std::vector<TelegraphEvent> events;std::vector<TelegraphHit> hits;TelegraphView view;};
 
 namespace detail {
-inline AreaPose aimPose(const TelegraphDef& d,Vec2 caster,Fixed casterYaw,Vec2 aim){
+inline AreaPose aimPose(const TelegraphDef& d,Vec2 caster,Real casterYaw,Vec2 aim){
     auto dir=aim-caster;auto yaw=yawTowards(dir,casterYaw);AreaPose p;p.yaw=yaw;
     if(d.anchor==AreaAnchor::Source){auto f=areaForward(yaw),r=areaRight(yaw);p.origin=caster+r*d.offset.x+f*d.offset.y;return p;}
-    auto dist=dir.length();if(d.maxRange>Fixed{})dist=fxClamp(dist,d.minRange,d.maxRange);else dist=fxMax(dist,d.minRange);
+    auto dist=dir.length();if(d.maxRange>Real{})dist=fxClamp(dist,d.minRange,d.maxRange);else dist=fxMax(dist,d.minRange);
     p.origin=caster+areaForward(yaw)*dist;return p;
 }
 inline bool telegraphTargetsValid(std::span<const TelegraphTarget> t){
     if(t.size()>kTelegraphMaxTargets)return false;
-    for(const auto& x:t)if(x.id<=0||x.team<0||!areaBounded(x.position)||x.radius<Fixed{}||x.radius>kCombatSizeLimit)return false;
+    for(const auto& x:t)if(x.id<=0||x.team<0||!areaBounded(x.position)||x.radius<Real{}||x.radius>kCombatSizeLimit)return false;
     std::vector<int64_t> ids;ids.reserve(t.size());for(const auto& x:t)ids.push_back(x.id);std::sort(ids.begin(),ids.end());
     return std::adjacent_find(ids.begin(),ids.end())==ids.end();
 }
@@ -197,7 +197,7 @@ inline std::optional<TelegraphStep> stepTelegraph(const TelegraphSet& defs,Teleg
     }
     if(strike){
         out.events.push_back(TelegraphEvent::Strike);s.struck=true;s.lastStrike=age;
-        Fixed reach=1_fx;if(d.sweep)reach=Fixed::fromRatio(int64_t(std::min(age-d.windup+1,d.active)),d.active);
+        Real reach=1_fx;if(d.sweep)reach=Real::fromRatio(int64_t(std::min(age-d.windup+1,d.active)),d.active);
         std::vector<std::size_t> order(targets.size());for(std::size_t i=0;i<order.size();++i)order[i]=i;
         std::sort(order.begin(),order.end(),[&](auto a,auto b){return targets[a].id<targets[b].id;});
         for(auto i:order){
@@ -218,7 +218,7 @@ inline std::optional<TelegraphStep> stepTelegraph(const TelegraphSet& defs,Teleg
     state=std::move(s);return out;
 }
 // Charge helper: how far along the line a sweeping caster should be at this tick (0..length); the owner moves it.
-inline Fixed sweepReach(const TelegraphSet& defs,const TelegraphInstance& s,uint32_t tick){
+inline Real sweepReach(const TelegraphSet& defs,const TelegraphInstance& s,uint32_t tick){
     auto it=defs.find(s.attack);if(it==defs.end()||!it->second.sweep||tick<s.started+it->second.windup)return {};
     const auto& d=it->second;return d.area.length*int64_t(std::min(tick-s.started-d.windup+1,d.active))/int64_t(d.active);
 }

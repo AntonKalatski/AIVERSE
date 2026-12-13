@@ -55,7 +55,7 @@ struct In {
     }
     bool end() const { return ok && at == b.size(); }
 };
-uint16_t q64(Fixed v) { return uint16_t(std::clamp<int64_t>((v.raw * 64) >> Fixed::kFracBits, 0, 65535)); }
+uint16_t q64(Real v) { return uint16_t(std::clamp<int64_t>((q16(v) * 64) >> kQ16FracBits, 0, 65535)); }
 void put(Out& o, const EntityState& e) { o.u32(e.id); o.u16(e.type); o.u8(e.owner); o.u16(e.x); o.u16(e.z); o.u8(e.yaw); o.u8(e.hp); o.u8(e.flags); }
 EntityState get(In& i) { EntityState e; e.id = i.u32(); e.type = i.u16(); e.owner = i.u8(); e.x = i.u16(); e.z = i.u16(); e.yaw = i.u8(); e.hp = i.u8(); e.flags = i.u8(); return e; }
 }
@@ -77,7 +77,7 @@ void prepare(Json& rules, Json& map, int seats) {
     std::string heroType;
     for (const Json& e : entities->items()) if (e.getInt("owner") == 1 && heroType.empty()) heroType = e.getStr("type");
     if (heroType.empty()) throw std::runtime_error("city: player 1 has no hero on the map");
-    std::vector<std::pair<Fixed, Fixed>> spots;
+    std::vector<std::pair<Real, Real>> spots;
     if (const Json& j = map["city"]["junctions"]; j.isArray())
         for (const Json& n : j.items()) spots.push_back({n["x"].fx(), n["z"].fx()});
     if (spots.size() < size_t(std::max(0, seats)))
@@ -184,7 +184,7 @@ bool Server::seat(Peer& p, uint8_t slot, const std::string& player) {
     if (opt_.emptySeats) {   // his hero walks in: where he left, else at the seat's place on the map
         game::DirectControlPilot& pilot = module().directControl()->store(*sim_)->pilots[slot];
         if (saved.isObject() && saved["pos"].isArray() && saved["pos"].size() == 2)
-            pilot.home = Vec3{Fixed::fromRaw(saved["pos"][size_t(0)].integer(0)), Fixed{}, Fixed::fromRaw(saved["pos"][size_t(1)].integer(0))};
+            pilot.home = Vec3{fromQ16(saved["pos"][size_t(0)].integer(0)), Real{}, fromQ16(saved["pos"][size_t(1)].integer(0))};
         if (!pilot.hero.valid()) pilot.respawnAt = std::max<uint32_t>(1, sim_->tick());
     }
     return true;
@@ -264,7 +264,7 @@ void Server::store(Peer& p, bool leaving) {
     if (const Entity hero = module().directControl()->heroOf(*sim_, p.slot); hero.valid() && sim_->world().alive(hero)) {
         const Vec3 at = sim_->world().get<Transform>(hero).pos;
         Json pos = Json::array();
-        pos.push(Json::number(int64_t(at.x.raw))); pos.push(Json::number(int64_t(at.z.raw)));
+        pos.push(Json::number(int64_t(q16(at.x)))); pos.push(Json::number(int64_t(q16(at.z))));
         doc.set("pos", pos);
     }
     accounts_->save(p.player, doc, leaving);
@@ -388,10 +388,10 @@ void Server::collectEvents() {
         const Vec3 at = has ? w.get<Transform>(hero).pos : Vec3{};
         eyes.push_back({&p, Vec2{at.x, at.z}, has});
     }
-    const Fixed r2 = Fixed::fromInt(opt_.radius) * Fixed::fromInt(opt_.radius);
+    const Real r2 = Real::fromInt(opt_.radius) * Real::fromInt(opt_.radius);
     for (const SimEvent& ev : events) {
         Vec3 at = ev.pos;
-        bool placed = at.x.raw != 0 || at.z.raw != 0;
+        bool placed = at.x != Real{} || at.z != Real{};
         if (!placed && ev.a.valid() && w.alive(ev.a) && w.has<Transform>(ev.a)) { at = w.get<Transform>(ev.a).pos; placed = true; }
         RemoteEvent r;
         r.type = ev.type; r.player = ev.player; r.value = ev.value;
@@ -438,9 +438,9 @@ void Server::tellPremises(Peer& p) {
         s.tenant = pr.tenant == 0 ? 0 : me && pr.tenant == me ? 1 : 2;
         s.business = pr.business; s.staff = pr.staff;
         s.flags = uint8_t((pr.manager ? 1 : 0) | (pr.visited ? 2 : 0));
-        s.attendance = uint8_t(std::clamp<int64_t>((pr.attendance.raw * 255) >> Fixed::kFracBits, 0, 255));
+        s.attendance = uint8_t(std::clamp<int64_t>((q16(pr.attendance) * 255) >> kQ16FracBits, 0, 255));
         const bool mine = me && pr.runBy() == me;
-        if (mine) { s.lastNet = pr.lastNet.raw; s.total = pr.total.raw; s.served = pr.served.raw; s.stashCash = pr.stashCash.raw; }   // the books are the owner's business
+        if (mine) { s.lastNet = q16(pr.lastNet); s.total = q16(pr.total); s.served = q16(pr.served); s.stashCash = q16(pr.stashCash); }   // the books are the owner's business
         if (!(s == p.premises[i])) { p.premises[i] = s; changed.push_back(uint16_t(i)); }
     }
     for (size_t at = 0; at < changed.size(); at += 24) {
@@ -498,8 +498,8 @@ void Server::broadcast() {
         c.s.id = e.index; c.s.type = u.type; c.s.owner = dr != driven.end() ? dr->second : owner;
         c.s.x = q64(t.pos.x); c.s.z = q64(t.pos.z);
         c.s.yaw = uint8_t(int(std::lround(std::atan2(u.facing.z.toDouble(), u.facing.x.toDouble()) * (128.0 / 3.14159265358979323846))) & 255);
-        const Fixed max = types[u.type].maxHp;
-        c.s.hp = max.raw > 0 ? uint8_t(std::clamp<int64_t>((u.hp.raw * 255) / max.raw, 0, 255)) : uint8_t(0);
+        const Real max = types[u.type].maxHp;
+        c.s.hp = max > Real{} ? uint8_t(std::clamp<int64_t>((q16(u.hp) * 255) / q16(max), 0, 255)) : uint8_t(0);
         c.s.flags = uint8_t((players ? 1 : 0) | (inside.count(e.index) ? 2 : 0));
         Known& k = known_[e.index];
         if (k.seen && !(k.state == c.s)) { k.moving = true; k.changed = tick; }
@@ -526,11 +526,11 @@ void Server::broadcast() {
         f.p = Vec2{t.pos.x, t.pos.z};
         f.s.id = e.index; f.s.source = pr.source.valid() ? pr.source.index : UINT32_MAX;
         f.s.x = q64(t.pos.x); f.s.z = q64(t.pos.z);
-        f.s.y = uint8_t(std::clamp<int64_t>((t.pos.y.raw * 8) >> Fixed::kFracBits, 0, 255));
+        f.s.y = uint8_t(std::clamp<int64_t>((q16(t.pos.y) * 8) >> kQ16FracBits, 0, 255));
         flying.push_back(f);
     });
 
-    const Fixed r = Fixed::fromInt(opt_.radius), r2 = r * r;
+    const Real r = Real::fromInt(opt_.radius), r2 = r * r;
     std::vector<const Cand*> changed, same, fresh;
     std::vector<uint32_t> gone;
     for (auto& p : peers_) {
@@ -647,8 +647,8 @@ void Server::broadcast() {
         // His own account, when it changed (looked at once a second).
         if (game::Commerce* c = m.commerce(); c && c->active() && tick % sim.tickRate() < uint32_t(sim.tickRate() / opt_.snapshotRate + 1)) {
             AccountState a;
-            a.cash = c->cash(sim, p.slot).raw;
-            if (const game::CommerceAccount* acc = c->account(sim, p.slot)) a.debt = acc->debt.raw;
+            a.cash = q16(c->cash(sim, p.slot));
+            if (const game::CommerceAccount* acc = c->account(sim, p.slot)) a.debt = q16(acc->debt);
             a.day = c->day(sim);
             if (!p.toldAny || !(a == p.told)) {
                 Out ac(Msg::Account);

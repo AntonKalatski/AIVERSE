@@ -322,7 +322,7 @@ const SceneObject* GameClient::shortcutUnit(int type, bool idleWorker) {
         if (!object.selectable(rules_) || !world.alive(object.entity)) continue;
         const auto* owner = world.tryGet<Owner>(object.entity);
         const auto* unit = world.tryGet<Unit>(object.entity);
-        if (!owner || owner->player != human_ || !unit || unit->hp.raw <= 0 || (unit->flags & kUnitInHand)) continue;
+        if (!owner || owner->player != human_ || !unit || unit->hp <= Real{} || (unit->flags & kUnitInHand)) continue;
         if (type >= 0 && unit->type != type) continue;
         if (idleWorker) {
             const auto* orders = world.tryGet<Orders>(object.entity);
@@ -340,7 +340,7 @@ bool GameClient::visibleSelectionUnit(Entity e) {
     const auto* unit = world.tryGet<Unit>(e);
     const auto* owner = world.tryGet<Owner>(e);
     const auto* tr = world.tryGet<Transform>(e);
-    return unit && owner && tr && rules_.types[unit->type].selectable && unit->hp.raw > 0 && !(unit->flags & kUnitInHand) &&
+    return unit && owner && tr && rules_.types[unit->type].selectable && unit->hp > Real{} && !(unit->flags & kUnitInHand) &&
            (spectator_ || owner->player == human_ || mod().isVisible(*sim_, human_, tr->pos));
 }
 
@@ -404,7 +404,7 @@ void GameClient::buildSelectionData(UiState& state) {
         if (t.armorType < rules_.armorTypes.size()) row.armorType = rules_.armorTypes[t.armorType];
         if (!t.weapons.empty()) {
             const auto& weapon = t.weapons.front();
-            row.attackMin = row.attackMax = float(mod().currentWeaponDamage(*sim_, e).value_or(Fixed{}).toDouble());
+            row.attackMin = row.attackMax = float(mod().currentWeaponDamage(*sim_, e).value_or(Real{}).toDouble());
             if (weapon.damageType < rules_.damageTypes.size()) row.damageType = rules_.damageTypes[weapon.damageType];
         }
         row.invulnerable = t.invulnerable || (mod().statusFlags(*sim_, e) & kStInvulnerable);
@@ -601,7 +601,7 @@ void GameClient::buildTopBar(UiState& s) {
         if (rd.kind == ResourceKind::Capacity) {
             it.warn = eco.capUsed[r] > eco.capProvided[r];
         } else {
-            if ((rd.kind == ResourceKind::Flow || rd.capped) && eco.cap[r].raw > 0) it.sub = fmt("/%lld", (long long)eco.cap[r].toInt());
+            if ((rd.kind == ResourceKind::Flow || rd.capped) && eco.cap[r] > Real{}) it.sub = fmt("/%lld", (long long)eco.cap[r].toInt());
             if (rd.kind == ResourceKind::Flow) it.sub += " " + tr("hud.per_second", Args().str("value", fmt("%+.1f", eco.income[r].toDouble())));
         }
         s.top.push_back(it);
@@ -615,7 +615,7 @@ void GameClient::buildTopBar(UiState& s) {
         }
     }
     commerceTop(s.top);   // the day, the debt, the deals at the door (rules "commerce", ClientCommerce.cpp)
-    if (eco.supplyCap.raw > 0 || eco.supplyUsed.raw > 0)
+    if (eco.supplyCap > Real{} || eco.supplyUsed > Real{})
         s.top.push_back({tr("hud.supply", Args().num("used", eco.supplyUsed.toInt()).num("cap", eco.supplyCap.toInt())), "", "", eco.supplyUsed >= eco.supplyCap});
     if (rules_.resources.empty()) {
         for (auto& p : sim_->players()) {
@@ -796,7 +796,7 @@ void GameClient::buildCommandCard(UiState& s) {
     auto costText = [&](uint16_t type) {
         std::string c;
         for (auto& x : rules_.types[type].cost) c += (c.empty() ? "" : "  ") + std::to_string(x.value.toInt()) + " " + rules_.resources[x.res].name;
-        if (rules_.types[type].supplyUsed.raw > 0) c += (c.empty() ? "" : "  ") + tr("card.supply_cost", Args().num("count", rules_.types[type].supplyUsed.toInt()));
+        if (rules_.types[type].supplyUsed > Real{}) c += (c.empty() ? "" : "  ") + tr("card.supply_cost", Args().num("count", rules_.types[type].supplyUsed.toInt()));
         return c;
     };
     auto reqText = [&](const std::vector<Requirement>& req) {
@@ -823,7 +823,7 @@ void GameClient::buildCommandCard(UiState& s) {
     std::vector<uint16_t> buildable;
     for (Entity e : selection_) {
         const UnitType& t = rules_.types[w.get<Unit>(e).type];
-        if (t.speed.raw > 0) anyMobile = true;
+        if (t.speed > Real{}) anyMobile = true;
         if (!t.weapons.empty()) anyWeapon = true;
         for (uint16_t b : t.builds) if (std::find(buildable.begin(), buildable.end(), b) == buildable.end()) buildable.push_back(b);
     }
@@ -883,7 +883,7 @@ void GameClient::buildCommandCard(UiState& s) {
                 sec.actions.push_back(a);
                 continue;
             }
-            if (ab.energyCost.raw > 0) a.cost = tr("card.energy_cost", Args().num("count", ab.energyCost.toInt()));
+            if (ab.energyCost > Real{}) a.cost = tr("card.energy_cost", Args().num("count", ab.energyCost.toInt()));
             a.enabled = mod().canCast(*sim_, e0, int(i));
             a.active = mode_ == Mode::Ability && abilityIndex_ == int(i);
             const bool instant = ab.target == TargetKind::None || ab.target == TargetKind::Self;
@@ -978,7 +978,7 @@ void GameClient::buildCommandCard(UiState& s) {
         addSpecial("card.reinforce", simple(kCmdReinforce, selection_));
     }
     if (auto* h = w.tryGet<Hero>(e0)) s.selInfo.push_back(tr("card.hero", Args().num("level", h->level).num("xp", h->xp.toInt())));
-    if (t0.maxEnergy.raw > 0) s.selInfo.push_back(tr("card.energy", Args().num("energy", w.get<Unit>(e0).energy.toInt()).num("max", t0.maxEnergy.toInt())));
+    if (t0.maxEnergy > Real{}) s.selInfo.push_back(tr("card.energy", Args().num("energy", w.get<Unit>(e0).energy.toInt()).num("max", t0.maxEnergy.toInt())));
     if (w.has<Construction>(e0)) addSpecial("card.cancel_build", simple(kCmdCancelTrain, {e0}));
     if (!special.actions.empty()) pushSection(s, special);
     buildToolCard(s);

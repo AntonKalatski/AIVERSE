@@ -22,12 +22,12 @@ inline void validateAnchor(const MapData& map,const CavePlanetAnchor& a){
     if(!map.planet()||body<0)throw std::invalid_argument("Caverns planetary body missing");
     const auto& b=map.bodies[size_t(body)];
     const auto kind=b.meta.getStr("kind","planet");
-    const auto radius=b.meta.getFx("radius",Fixed::fromInt(32));
+    const auto radius=b.meta.getFx("radius",Real::fromInt(32));
     if((kind!="planet"&&kind!="moon")||b.faceSize<2||b.faceSize>512||
-       radius<Fixed::fromInt(2)||radius>Fixed::fromInt(1200)||
-       a.face<0||a.face>=6||a.a<Fixed{}||a.b<Fixed{}||
-       a.a>Fixed::fromInt(b.faceSize)||a.b>Fixed::fromInt(b.faceSize)||
-       a.halfExtentCm<100||Fixed::fromRatio(a.halfExtentCm,100)>radius/8)
+       radius<Real::fromInt(2)||radius>Real::fromInt(1200)||
+       a.face<0||a.face>=6||a.a<Real{}||a.b<Real{}||
+       a.a>Real::fromInt(b.faceSize)||a.b>Real::fromInt(b.faceSize)||
+       a.halfExtentCm<100||Real::fromRatio(a.halfExtentCm,100)>radius/8)
         throw std::invalid_argument("Caverns planetary chart outside supported body bounds");
 }
 struct Region {CavePlanetAnchor anchor;CaveVolumeSnapshot volume;};
@@ -144,7 +144,7 @@ inline CavePlanetFrame frameForDocument(const MapData& map,const CavePlanetAncho
     const auto& doc=map.bodies[size_t(map.findBody(a.bodyId))];
     auto surface=std::make_shared<game::Surface>();
     game::BodyDef b;b.id=doc.id;b.kind=doc.meta.getStr("kind","planet")=="moon"?game::BodyKind::Moon:game::BodyKind::Planet;
-    b.radius=doc.meta.getFx("radius",Fixed::fromInt(32));b.faceSize=doc.faceSize;
+    b.radius=doc.meta.getFx("radius",Real::fromInt(32));b.faceSize=doc.faceSize;
     const size_t count=6ull*size_t(b.faceSize+1)*size_t(b.faceSize+1);
     if(!doc.corners.empty()&&doc.corners.size()!=count)throw std::invalid_argument("Caverns malformed planet corners");
     surface->bodies.push_back(b);surface->corners=doc.corners;
@@ -189,13 +189,13 @@ inline CavePlanetSurfacePatch captureLocalSurface(const MapData& map,const CaveP
     auto frame=frameForDocument(map,a);
     const auto n=frame.surface().bodies[0].faceSize;
     std::vector<CavePlanetSurfaceCell> cells;
-    const auto cap=Fixed::fromRatio(a.halfExtentCm,100);
+    const auto cap=Real::fromRatio(a.halfExtentCm,100);
     // All faces are considered, including cube edges. The bounded
     // selected cells retain the original surface diagonal.
     for(int f=0;f<6;++f)for(int z=0;z<n;++z)for(int x=0;x<n;++x){
         bool inside=true;
         for(int dz=0;dz<2&&inside;++dz)for(int dx=0;dx<2;++dx){
-            const auto p=frame.surface().facePoint(0,f,Fixed::fromInt(x+dx),Fixed::fromInt(z+dz));
+            const auto p=frame.surface().facePoint(0,f,Real::fromInt(x+dx),Real::fromInt(z+dz));
             const auto q=frame.vectorFromBody(p-frame.originBody());
             if(fxAbs(q.x)>cap||fxAbs(q.y)>cap||fxAbs(q.z)>cap){inside=false;break;}
         }
@@ -266,7 +266,7 @@ inline Json describeBodies(const MapData& map){
         const auto kind=b.meta.getStr("kind","planet");
         if(!b.surface()||(kind!="planet"&&kind!="moon"))continue;
         Json j=Json::object();j.set("id",Json::string(b.id));j.set("faceSize",Json::number(int64_t(b.faceSize)));
-        j.set("maxExtentCm",Json::number(int64_t((b.meta.getFx("radius",Fixed::fromInt(32))*Fixed::fromRatio(100,8)).floorInt())));
+        j.set("maxExtentCm",Json::number(int64_t((b.meta.getFx("radius",Real::fromInt(32))*Real::fromRatio(100,8)).floorInt())));
         out.push(std::move(j));
     }
     return out;

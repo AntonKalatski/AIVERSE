@@ -71,7 +71,7 @@ int pPlayer(lua_State* L, Vm& vm) {
     lua_pushinteger(L, p->level); lua_setfield(L, -2, "level");
     lua_pushinteger(L, p->xp); lua_setfield(L, -2, "xp");
     if (auto need = lg::xpToNext(R.defs, R.perk, p->level)) { lua_pushinteger(L, *need); lua_setfield(L, -2, "xp_to_next"); }
-    pushFx(L, Fixed::fromRatio(lg::levelProgressMilli(R.defs, R.perk, *p), 1000)); lua_setfield(L, -2, "progress");
+    pushFx(L, Real::fromRatio(lg::levelProgressMilli(R.defs, R.perk, *p), 1000)); lua_setfield(L, -2, "progress");
     lua_pushinteger(L, lg::availableLevels(R.defs, R.perk, *p)); lua_setfield(L, -2, "levels");
     lua_pushinteger(L, slot < st.kills.size() ? st.kills[slot] : 0); lua_setfield(L, -2, "kills");
     lua_pushboolean(L, p->offer.open); lua_setfield(L, -2, "offer_open");
@@ -163,7 +163,7 @@ int pPoints(lua_State* L, Vm& vm) {
         int64_t milli = 0;
         auto v = lg::summonPointView(pg->summonConfig(), d, st.summons, slot, vm.sim->tick() + 1, &milli);
         lua_pushstring(L, kView[std::min<int>(6, int(v))]); lua_setfield(L, -2, "state");
-        pushFx(L, Fixed::fromRatio(milli, 1000)); lua_setfield(L, -2, "progress");
+        pushFx(L, Real::fromRatio(milli, 1000)); lua_setfield(L, -2, "progress");
         lua_rawseti(L, -2, ++n);
     }
     return 1;
@@ -251,12 +251,12 @@ int pMagnet(lua_State* L, Vm& vm) {
     return 0;
 }
 int pSpawnOrb(lua_State* L, Vm& vm) {
-    Progression* pg; Fixed x, z; int64_t value, owner = 0;
+    Progression* pg; Real x, z; int64_t value, owner = 0;
     if (!needProg(vm, pg) || !argFx(L, vm, 1, x, "x") || !argFx(L, vm, 2, z, "z") || !argInt(L, vm, 3, value, "xp")) return -1;
     if (!lua_isnoneornil(L, 4) && !argInt(L, vm, 4, owner, "owner")) return -1;
     if (value < 1 || value > lg::kPickupMaxValue || owner < 0 || owner > 255) return fail(vm, "progression.spawn_orb: xp 1.., owner 0..255");
     auto& q = pg->store(*vm.sim)->orbQueue;
-    if (q.size() < lg::kPickupMaxSpawns) q.push_back({owner, value, {x, Fixed{}, z}});
+    if (q.size() < lg::kPickupMaxSpawns) q.push_back({owner, value, {x, Real{}, z}});
     return 0;
 }
 } // namespace

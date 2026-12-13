@@ -8,7 +8,7 @@
 namespace aiverse::game {
 
 namespace {
-Fixed len2(Vec3 a, Vec3 b) { return (a - b).xz().length(); }
+Real len2(Vec3 a, Vec3 b) { return (a - b).xz().length(); }
 }
 
 
@@ -40,8 +40,8 @@ void BwImpl::refreshRoutes(Ctx& c) {
     rt = BwRoutes{};
     rt.nodes = nodes; rt.lanes = lanes; rt.signature = gs.laneSignature; rt.lanesCount = gs.lanes.size();
     const size_t n = nodes.size();
-    rt.len.assign(n * n, Fixed::fromInt(-1));
-    rt.geo.assign(n * n, Fixed::fromInt(-1));
+    rt.len.assign(n * n, Real::fromInt(-1));
+    rt.geo.assign(n * n, Real::fromInt(-1));
     rt.poly.assign(n * n, {});
     rt.cover.assign(n * n * n, -1);
     rt.roadsInRange.assign(n, -1);
@@ -49,7 +49,7 @@ void BwImpl::refreshRoutes(Ctx& c) {
     for (size_t l = 0; l < gs.lanes.size(); ++l) {
         auto& cum = rt.laneCum[l];
         const auto& pts = gs.lanes[l].points;
-        cum.assign(pts.size(), Fixed{});
+        cum.assign(pts.size(), Real{});
         for (size_t k = 1; k < pts.size(); ++k) cum[k] = cum[k - 1] + len2(pts[k - 1], pts[k]);
     }
     World& w = c.sim.world();
@@ -68,7 +68,7 @@ void BwImpl::refreshRoutes(Ctx& c) {
     for (size_t i = 0; i < n; ++i)
         for (size_t j = i + 1; j < n; ++j) {
             std::vector<Vec3> pl;
-            Fixed ai = Fixed::fromInt(-1);
+            Real ai = Real::fromInt(-1);
             if (lanes) {
                 const auto it = first.find(std::minmax(nodes[i].index, nodes[j].index));
                 if (it == first.end()) continue;   // no lane: no route (BW Routes.Find == null)
@@ -83,10 +83,10 @@ void BwImpl::refreshRoutes(Ctx& c) {
             } else {
                 pl = {w.get<Transform>(nodes[i]).pos, w.get<Transform>(nodes[j]).pos};
             }
-            Fixed L{};
+            Real L{};
             for (size_t k = 1; k < pl.size(); ++k) L += len2(pl[k - 1], pl[k]);
             rt.geo[i * n + j] = rt.geo[j * n + i] = L;
-            rt.len[i * n + j] = rt.len[j * n + i] = ai.raw >= 0 ? ai : L;
+            rt.len[i * n + j] = rt.len[j * n + i] = ai >= Real{} ? ai : L;
             rt.poly[i * n + j] = pl;
         }
 }
@@ -99,11 +99,11 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
     const bool adv = R.advancedEffects, statDef = R.advancedEffects || R.originals;
     W = BwWorld{};
     W.tick = c.sim.tick();
-    W.time = Fixed::fromInt(int64_t(c.sim.tick())) / int64_t(c.sim.tickRate());
-    W.releaseRate = Fixed::fromInt(2 * int64_t(c.sim.tickRate()));   // sysGarrison streams 2 units per tick out of a garrison
+    W.time = Real::fromInt(int64_t(c.sim.tick())) / int64_t(c.sim.tickRate());
+    W.releaseRate = Real::fromInt(2 * int64_t(c.sim.tickRate()));   // sysGarrison streams 2 units per tick out of a garrison
     W.rows = R.routes.groups;                                          // BW groups: rows walk rowSpacing apart
     W.rowDistance = W.rows ? R.routes.rowSpacing : c.px(70);           // BW BattleParameters units.rowsOffset
-    W.mapW = Fixed::fromInt(std::max(1, gs.grid.w)); W.mapH = Fixed::fromInt(std::max(1, gs.grid.h));
+    W.mapW = Real::fromInt(std::max(1, gs.grid.w)); W.mapH = Real::fromInt(std::max(1, gs.grid.h));
     const size_t nPlayers = std::max<size_t>(gs.players.size(), 2);
     W.players.assign(std::max<size_t>(nPlayers, 256), BwPlayer{});
     uint16_t anyUnit = kNoType;
@@ -130,20 +130,20 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
             if (!p.onScreen) { if (it != since.end()) since.erase(it); }
             else {
                 if (it == since.end()) { since.push_back({e, c.sim.tick() == 0 || !c.m.screen().enabled ? 0u : c.sim.tick()}); it = since.end() - 1; }
-                p.screenTime = Fixed::fromInt(int64_t(c.sim.tick() - it->second)) / int64_t(c.sim.tickRate());
+                p.screenTime = Real::fromInt(int64_t(c.sim.tick() - it->second)) / int64_t(c.sim.tickRate());
             }
         }
         if (const auto& pc = gs.modes.pointProduced; e.index < pc.size()) p.produced = int(pc[e.index]);
         if (const auto& pk = gs.modes.pointKills; e.index < pk.size()) p.kills = int(pk[e.index]);
         p.max = adv ? int(c.m.stat(c.sim, e, Stat::GarrisonCap).floorInt()) : t.garrisonMax;
-        p.def = t.garrisonDefense * (statDef ? c.m.stat(c.sim, e, Stat::Defense) : Fixed::fromInt(1));
+        p.def = t.garrisonDefense * (statDef ? c.m.stat(c.sim, e, Stat::Defense) : Real::fromInt(1));
         p.defNext = p.def;
         if (R.originals && p.owner != 0) {
-            const Fixed now = c.m.typeStatWithMorale(c.sim, p.owner, u.type, Stat::Defense, 0);
-            if (now.raw > 0) p.defNext = p.def * c.m.typeStatWithMorale(c.sim, p.owner, u.type, Stat::Defense, 1) / now;
+            const Real now = c.m.typeStatWithMorale(c.sim, p.owner, u.type, Stat::Defense, 0);
+            if (now > Real{}) p.defNext = p.def * c.m.typeStatWithMorale(c.sim, p.owner, u.type, Stat::Defense, 1) / now;
         }
-        if (t.spawnInterval.raw > 0 && p.owner != 0)
-            p.prod = (adv ? c.m.stat(c.sim, e, Stat::ProductionSpeed) : Fixed::fromInt(1)) / t.spawnInterval;
+        if (t.spawnInterval > Real{} && p.owner != 0)
+            p.prod = (adv ? c.m.stat(c.sim, e, Stat::ProductionSpeed) : Real::fromInt(1)) / t.spawnInterval;
         p.dom = c.cfg.dominationTags && (t.tags & c.cfg.dominationTags);
         p.koth = c.cfg.kothTags && (t.tags & c.cfg.kothTags);
         for (auto& mp : gs.modes.points) if (mp.e == e) { p.dom = p.dom || mp.kind == 1; p.koth = p.koth || mp.kind == 2; }   // match modes
@@ -151,11 +151,11 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
             p.tower = true;
             const WeaponDef& wd = t.weapons[0];
             p.towerRange = wd.range + c.m.stat(c.sim, e, Stat::Range);
-            const Fixed as = c.m.stat(c.sim, e, Stat::AttackSpeed);
-            p.towerCooldown = as.raw > 0 ? wd.cooldown / as : wd.cooldown;
-            const Fixed hp = anyUnit != kNoType ? fxMax(R.types[anyUnit].maxHp, Fixed::fromRatio(1, 100)) : Fixed::fromInt(1);
-            p.towerKills = fxMax(Fixed::fromRatio(1, 100), wd.damage * c.m.stat(c.sim, e, Stat::Damage) / hp);
-            if (p.towerCooldown.raw <= 0) p.towerCooldown = Fixed::fromRatio(1, 10);
+            const Real as = c.m.stat(c.sim, e, Stat::AttackSpeed);
+            p.towerCooldown = as > Real{} ? wd.cooldown / as : wd.cooldown;
+            const Real hp = anyUnit != kNoType ? fxMax(R.types[anyUnit].maxHp, Real::fromRatio(1, 100)) : Real::fromInt(1);
+            p.towerKills = fxMax(Real::fromRatio(1, 100), wd.damage * c.m.stat(c.sim, e, Stat::Damage) / hp);
+            if (p.towerCooldown <= Real{}) p.towerCooldown = Real::fromRatio(1, 10);
         }
         if (auto* pr = w.tryGet<Production>(e)) for (auto& it : pr->queue) if (it.upgrade) p.upgrading = true;
         // upgrade chain: next level of the same role, conversions into the other roles (lowest level)
@@ -188,20 +188,20 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
     for (size_t s = 1; s < W.players.size(); ++s) {
         BwPlayer& bp = W.players[s];
         if (bp.neutral || bp.unitType == kNoType) continue;
-        bp.damage = R.originals ? c.m.typeStatWithMorale(c.sim, uint8_t(s), bp.unitType, Stat::Damage, 0) : Fixed::fromInt(1);
+        bp.damage = R.originals ? c.m.typeStatWithMorale(c.sim, uint8_t(s), bp.unitType, Stat::Damage, 0) : Real::fromInt(1);
         bp.speed = c.m.typeStatWithMorale(c.sim, uint8_t(s), bp.unitType, Stat::Speed, 0);
-        if (bp.speed.raw <= 0) bp.speed = Fixed::fromInt(1);
+        if (bp.speed <= Real{}) bp.speed = Real::fromInt(1);
         for (uint16_t src : R.playerModTypes) {
             int n = src < gs.players[s].typeCount.size() && s < gs.players.size() ? gs.players[s].typeCount[src] : 0;
             if (R.types[src].playerModsMax > 0) n = std::min(n, R.types[src].playerModsMax);
             bp.smithy += n;
         }
-        for (uint16_t r : R.perUnitResources) if (s < gs.players.size()) { bp.morale += gs.players[s].stock[r]; bp.moraleLevel += int(fxMax(Fixed{}, gs.players[s].stock[r]).floorInt()); }
+        for (uint16_t r : R.perUnitResources) if (s < gs.players.size()) { bp.morale += gs.players[s].stock[r]; bp.moraleLevel += int(fxMax(Real{}, gs.players[s].stock[r]).floorInt()); }
     }
     // groups in transit: units walking into a garrison
     std::map<uint64_t, size_t> byKey;
     w.each<Unit, Owner, Orders, Transform>([&](Entity e, Unit& u, Owner& o, Orders& ord, Transform& tr) {
-        if (ord.queue.empty() || ord.queue.front().type != OrderType::Enter || u.hp.raw <= 0 || !R.types[u.type].entersGarrison) return;
+        if (ord.queue.empty() || ord.queue.front().type != OrderType::Enter || u.hp <= Real{} || !R.types[u.type].entersGarrison) return;
         const int to = W.pointOf(ord.queue.front().target);
         if (to < 0) return;
         uint64_t key; int from = -1; uint32_t id = 0;
@@ -216,7 +216,7 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
         BwGroup& g = W.groups[it->second];
         if (auto* f = w.tryGet<Statuses>(e); f && R.advancedEffects && (c.m.statusFlags(c.sim, e) & kStFake)) g.fake = true;
         // distance left along the lane (BW Unit.distanceToPoint walks the spline), else straight
-        Fixed d = len2(tr.pos, W.pts[size_t(to)].pos);
+        Real d = len2(tr.pos, W.pts[size_t(to)].pos);
         if (auto* lw = w.tryGet<LaneWalker>(e); lw && lw->lane >= 0 && size_t(lw->lane) < c.ai.routes_.laneCum.size()) {
             const auto& cum = c.ai.routes_.laneCum[size_t(lw->lane)];
             if (!cum.empty()) { const size_t k = std::min<size_t>(lw->pos, cum.size() - 1); d = lw->reverse ? cum[k] : cum.back() - cum[k]; }
@@ -262,24 +262,24 @@ void BwImpl::buildWorld(Ctx& c, BwWorld& W) {
     }
     const size_t nn = c.ai.routes_.nodes.size();
     for (auto& g : W.groups) {
-        g.routeLen = g.from >= 0 && size_t(g.from) < nn ? c.ai.routes_.geo[size_t(g.from) * nn + size_t(g.to)] : Fixed::fromInt(-1);
-        if (g.routeLen.raw < 0) g.routeLen = g.maxDist;
+        g.routeLen = g.from >= 0 && size_t(g.from) < nn ? c.ai.routes_.geo[size_t(g.from) * nn + size_t(g.to)] : Real::fromInt(-1);
+        if (g.routeLen < Real{}) g.routeLen = g.maxDist;
         if (g.count == 0) g.minDist = g.maxDist = g.routeLen;   // nothing out yet: the whole road ahead
         // still inside: the rows / the stream behind the last unit
         if (g.pending > 0) g.maxDist += W.rows ? W.rowDistance * ((g.pending + c.R.routes.lines - 1) / std::max(1, c.R.routes.lines))
-                                                : W.players[g.owner].speed * Fixed::fromInt(g.pending) / W.releaseRate;
+                                                : W.players[g.owner].speed * Real::fromInt(g.pending) / W.releaseRate;
     }
     // open routes now (RoutesModule.FindUnlocked: blockers close them)
     W.open.assign(nn * nn, 0);
     for (size_t i = 0; i < W.pts.size() && i < nn; ++i)
         for (size_t j = 0; j < W.pts.size() && j < nn; ++j)
-            if (i != j && c.ai.routes_.len[i * nn + j].raw >= 0) W.open[i * nn + j] = c.m.canSend(c.sim, W.pts[i].e, W.pts[j].e) ? 1 : 0;
+            if (i != j && c.ai.routes_.len[i * nn + j] >= Real{}) W.open[i * nn + j] = c.m.canSend(c.sim, W.pts[i].e, W.pts[j].e) ? 1 : 0;
 }
 
-Fixed BwAI::Ctx::dist(int i, int j) {
+Real BwAI::Ctx::dist(int i, int j) {
     BwWorld& W = world();
-    if (i < 0 || j < 0 || size_t(i) >= W.pts.size() || size_t(j) >= W.pts.size()) return Fixed::fromInt(-1);
-    if (i == j) return Fixed{};
+    if (i < 0 || j < 0 || size_t(i) >= W.pts.size() || size_t(j) >= W.pts.size()) return Real::fromInt(-1);
+    if (i == j) return Real{};
     const BwRoutes& rt = ai.routes_;
     const size_t n = rt.nodes.size();
     // points index the same node list (both built from the garrison entities in index order)
@@ -296,45 +296,45 @@ bool BwAI::Ctx::route(int i, int j) {
 int BwAI::Ctx::towerKillsOnRoute(int from, int to, int count, uint8_t owner, std::vector<std::pair<int, int>>* byTower) {
     BwWorld& W = world();
     if (byTower) byTower->clear();
-    if (from == to || dist(from, to).raw < 0) return 0;   // Routes.Find: locked routes still count
+    if (from == to || dist(from, to) < Real{}) return 0;   // Routes.Find: locked routes still count
     BwRoutes& rt = ai.routes_;
     const size_t n = rt.nodes.size();
     const size_t a = size_t(std::min(from, to)), b = size_t(std::max(from, to));
     const std::vector<Vec3>& pl = rt.poly[a * n + b];
-    const Fixed speed = W.players[owner].speed;
-    Fixed total{};
+    const Real speed = W.players[owner].speed;
+    Real total{};
     for (size_t k = 0; k < W.pts.size(); ++k) {
         const BwPoint& t = W.pts[k];
         if (!t.tower || t.owner == 0 || ally(t.owner, me())) continue;
         int32_t& cv = rt.cover[(a * n + b) * n + k];
         if (cv < 0) {
             // length of the route within the tower's range, sampled every quarter cell
-            const Fixed step = Fixed::fromRatio(1, 4);
-            const Fixed r2 = t.towerRange * t.towerRange;
-            Fixed inside{};
+            const Real step = Real::fromRatio(1, 4);
+            const Real r2 = t.towerRange * t.towerRange;
+            Real inside{};
             for (size_t s = 1; s < pl.size(); ++s) {
-                const Fixed L = len2(pl[s - 1], pl[s]);
+                const Real L = len2(pl[s - 1], pl[s]);
                 const int steps = std::max(1, int((L / step).toInt()));
                 for (int q = 0; q < steps; ++q) {
-                    const Vec3 pt = pl[s - 1] + (pl[s] - pl[s - 1]) * (Fixed::fromInt(q) / int64_t(steps));
+                    const Vec3 pt = pl[s - 1] + (pl[s] - pl[s - 1]) * (Real::fromInt(q) / int64_t(steps));
                     if ((pt - t.pos).xz().lengthSq() <= r2) inside += L / int64_t(steps);
                 }
             }
-            cv = int32_t(std::min<int64_t>(inside.raw, INT32_MAX));
+            cv = int32_t(std::min<int64_t>(q16(inside), INT32_MAX));
         }
         if (cv <= 0) continue;
         // TowerModule.GetUnitsDamageForSpline / GetDamageBySpline: one unit per shot while the group is in range
-        const Fixed cov = Fixed::fromRaw(cv);
-        Fixed kills;
+        const Real cov = fromQ16(cv);
+        Real kills;
         if (count <= 0) {
-            const Fixed reverse = W.rowDistance * t.towerCooldown / 8;
-            const Fixed spd = speed - reverse;
-            kills = spd.raw <= 0 ? Fixed::fromInt(1000000) : Fixed::fromInt((cov / spd).floorInt());
+            const Real reverse = W.rowDistance * t.towerCooldown / 8;
+            const Real spd = speed - reverse;
+            kills = spd <= Real{} ? Real::fromInt(1000000) : Real::fromInt((cov / spd).floorInt());
         } else {
             const int rowsCount = std::max(0, (count - 1) / 8);
-            const Fixed duration = (cov + W.rowDistance * rowsCount) / speed;
-            const Fixed shots = duration / t.towerCooldown;
-            kills = Fixed::fromInt((shots + Fixed::fromRaw(Fixed::kOne - 1)).floorInt());
+            const Real duration = (cov + W.rowDistance * rowsCount) / speed;
+            const Real shots = duration / t.towerCooldown;
+            kills = Real::fromInt((shots + fromQ16(kQ16One - 1)).floorInt());
         }
         const int ki = int(kills.floorInt());
         if (ki > 0 && byTower) byTower->push_back({int(k), ki});
@@ -351,18 +351,18 @@ int BwAI::Ctx::roadsInTowerRange(int tower) {
     if (r >= 0) return r;
     r = 0;
     const BwPoint& t = W.pts[size_t(tower)];
-    const Fixed r2 = t.towerRange * t.towerRange;
+    const Real r2 = t.towerRange * t.towerRange;
     const size_t n = rt.nodes.size();
     for (size_t i = 0; i < n; ++i)
         for (size_t j = i + 1; j < n; ++j) {
-            if (rt.len[i * n + j].raw < 0) continue;
+            if (rt.len[i * n + j] < Real{}) continue;
             const auto& pl = rt.poly[i * n + j];
             bool hit = false;
             for (size_t s = 1; s < pl.size() && !hit; ++s) {
-                const Fixed L = len2(pl[s - 1], pl[s]);
+                const Real L = len2(pl[s - 1], pl[s]);
                 const int steps = std::max(1, int((L * 2).toInt()));
                 for (int q = 0; q <= steps && !hit; ++q)
-                    hit = ((pl[s - 1] + (pl[s] - pl[s - 1]) * (Fixed::fromInt(q) / int64_t(steps))) - t.pos).xz().lengthSq() <= r2;
+                    hit = ((pl[s - 1] + (pl[s] - pl[s - 1]) * (Real::fromInt(q) / int64_t(steps))) - t.pos).xz().lengthSq() <= r2;
             }
             if (hit) ++r;
         }
@@ -374,27 +374,27 @@ namespace {
 template <class F> void eachPoint(BwAI::Ctx& c, int p, F&& f) { for (int q = 0; q < int(c.world().pts.size()); ++q) if (q != p) f(q); }
 }
 #define BW_REDUCE(name, filter, init, op, fin)                                                  \
-    Fixed BwAI::Ctx::name(int p, uint8_t player) {                                              \
-        Fixed acc = init; int n = 0;                                                            \
+    Real BwAI::Ctx::name(int p, uint8_t player) {                                              \
+        Real acc = init; int n = 0;                                                            \
         if (screen(p)) eachPoint(*this, p, [&](int q) {                                         \
             const uint8_t o = world().pts[size_t(q)].owner;                                     \
             if (!(filter)) return;                                                              \
-            ++n; const Fixed d = dist(p, q); if (d.raw < 0) return;                             \
+            ++n; const Real d = dist(p, q); if (d < Real{}) return;                             \
             op;                                                                                 \
         });                                                                                     \
         fin;                                                                                    \
     }
-BW_REDUCE(minDistOwn, o == player, kBwInf, acc = fxMin(acc, d), return acc == kBwInf ? Fixed{} : acc)
-BW_REDUCE(maxDistOwn, o == player, Fixed{}, acc = fxMax(acc, d), return acc)
-BW_REDUCE(avgDistOwn, o == player, Fixed{}, acc += d, return n > 0 ? acc / int64_t(n) : Fixed{})
-BW_REDUCE(minDistEnemy, !ally(o, player) && !neutral(o), kBwInf, acc = fxMin(acc, d), return acc == kBwInf ? Fixed{} : acc)
-BW_REDUCE(maxDistEnemy, !ally(o, player) && !neutral(o), Fixed{}, acc = fxMax(acc, d), return acc)
-BW_REDUCE(avgDistEnemy, !ally(o, player) && !neutral(o), Fixed{}, acc += d, return n > 0 ? acc / int64_t(n) : Fixed{})
+BW_REDUCE(minDistOwn, o == player, kBwInf, acc = fxMin(acc, d), return acc == kBwInf ? Real{} : acc)
+BW_REDUCE(maxDistOwn, o == player, Real{}, acc = fxMax(acc, d), return acc)
+BW_REDUCE(avgDistOwn, o == player, Real{}, acc += d, return n > 0 ? acc / int64_t(n) : Real{})
+BW_REDUCE(minDistEnemy, !ally(o, player) && !neutral(o), kBwInf, acc = fxMin(acc, d), return acc == kBwInf ? Real{} : acc)
+BW_REDUCE(maxDistEnemy, !ally(o, player) && !neutral(o), Real{}, acc = fxMax(acc, d), return acc)
+BW_REDUCE(avgDistEnemy, !ally(o, player) && !neutral(o), Real{}, acc += d, return n > 0 ? acc / int64_t(n) : Real{})
 #undef BW_REDUCE
 
-Fixed BwAI::Ctx::minDistEnemyFromOwn(uint8_t player) {
+Real BwAI::Ctx::minDistEnemyFromOwn(uint8_t player) {
     BwWorld& W = world();
-    Fixed best = kBwInf;
+    Real best = kBwInf;
     for (size_t i = 0; i < W.pts.size(); ++i) {
         const uint8_t o1 = W.pts[i].owner;
         if (neutral(o1)) continue;
@@ -402,12 +402,12 @@ Fixed BwAI::Ctx::minDistEnemyFromOwn(uint8_t player) {
             const uint8_t o2 = W.pts[j].owner;
             if (neutral(o2)) continue;
             if ((o1 == player && !ally(o2, player)) || (o2 == player && !ally(o1, player))) {
-                const Fixed d = dist(int(i), int(j));
-                if (d.raw >= 0) best = fxMin(best, d);   // #AI6FIX: a pair without a route (-1) no longer wins
+                const Real d = dist(int(i), int(j));
+                if (d >= Real{}) best = fxMin(best, d);   // #AI6FIX: a pair without a route (-1) no longer wins
             }
         }
     }
-    return best == kBwInf ? Fixed{} : best;
+    return best == kBwInf ? Real{} : best;
 }
 
 int BwAI::Ctx::countRole(int player, BwRole r) {
@@ -436,26 +436,26 @@ std::string fill(std::string s, int player) {
 }
 // King of the Hill score (match modes, BW Player.kingOfTheHillScore): the team's score; trigger variable vars.kothScore
 // for games scripting their own mode.
-Fixed BwAI::Ctx::kothScore(uint8_t player) {
+Real BwAI::Ctx::kothScore(uint8_t player) {
     GameState& gs = m.state(sim);
     const uint8_t team = world().players[player].team;
     if (m.modes().koh && team < gs.modes.kohScore.size()) return gs.modes.kohScore[team];
     auto it = gs.trig.vars.find(fill(cfg.kothScoreVar, player));
     if (it != gs.trig.vars.end()) return it->second;
-    return team < gs.score.size() ? gs.score[team] : Fixed{};
+    return team < gs.score.size() ? gs.score[team] : Real{};
 }
-Fixed BwAI::Ctx::kothMax() {   // MapHeader.kingOfTheHillFFAScore
+Real BwAI::Ctx::kothMax() {   // MapHeader.kingOfTheHillFFAScore
     if (m.modes().koh) return m.modes().kohScore;
     GameState& gs = m.state(sim);
     auto it = gs.trig.vars.find(cfg.kothMaxVar);
-    return it != gs.trig.vars.end() ? it->second : Fixed::fromInt(300);
+    return it != gs.trig.vars.end() ? it->second : Real::fromInt(300);
 }
 // Environment.IsBlizzard (map environment weather), else the trigger variable vars.blizzard != 0.
 bool BwAI::Ctx::blizzard() {
     if (Environment* env = m.environment()) { const EnvState* st = env->state(sim); return st && env->def().weather.blizzard && st->blizzardState == 0; }
     GameState& gs = m.state(sim);
     auto it = gs.trig.vars.find(cfg.blizzardVar);
-    return it != gs.trig.vars.end() && it->second.raw != 0;
+    return it != gs.trig.vars.end() && it->second != Real{};
 }
 
 // ---- commands
@@ -476,11 +476,11 @@ void BwAI::Ctx::send(int from, int to, int units) {
     s.value = std::max(0, s.value - units);
 }
 
-void BwAI::Ctx::sendPercent(int from, int to, Fixed percent) {
+void BwAI::Ctx::sendPercent(int from, int to, Real percent) {
     BwWorld& W = world();
     if (from < 0 || to < 0 || from == to) return;
     BwPoint& s = W.pts[size_t(from)];
-    int n = int((Fixed::fromInt(s.value) * percent).floorInt());
+    int n = int((Real::fromInt(s.value) * percent).floorInt());
     if (n == 0 && s.value > 0) n = 1;
     if (n <= 0) return;
     Command cmd; cmd.type = kCmdSend; cmd.units = {s.e}; cmd.target = W.pts[size_t(to)].e; cmd.param = -int64_t(n);

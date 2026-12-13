@@ -36,7 +36,7 @@ template<class Tag> struct Host final:GameModule {
             nw::WaterBodyComponent water;
             water.kind=nw::WaterKind::Lake;
             water.footprint=nw::WaterFootprint::Disc;
-            water.center={Fixed::fromInt(x*20),Fixed{},15_fx};
+            water.center={Real::fromInt(x*20),Real{},15_fx};
             water.radius=4_fx;
             water.priority=1;
             water.surfaceY=12_fx; water.bottomY=2_fx;
@@ -62,8 +62,8 @@ template<class Tag> struct Host final:GameModule {
         w.add<nw::WaterBodyComponent>(polygon,polygonBody);
         nw::WaterGeometryComponent shape;
         shape.kind=nw::WaterGeometryKind::Polygon;
-        shape.points={{-5_fx,-5_fx,Fixed{}},{5_fx,-5_fx,Fixed{}},
-                      {5_fx,5_fx,Fixed{}},{-5_fx,5_fx,Fixed{}}};
+        shape.points={{-5_fx,-5_fx,Real{}},{5_fx,-5_fx,Real{}},
+                      {5_fx,5_fx,Real{}},{-5_fx,5_fx,Real{}}};
         w.add<nw::WaterGeometryComponent>(polygon,shape);
 
         // Invalid enabled override must not silently become infinite.
@@ -75,7 +75,7 @@ template<class Tag> struct Host final:GameModule {
         w.add<nw::WaterBodyComponent>(invalid,wrong);
         nw::WaterGeometryComponent bad;
         bad.kind=nw::WaterGeometryKind::Polygon;
-        bad.points={{0_fx,0_fx,Fixed{}}};
+        bad.points={{0_fx,0_fx,Real{}}};
         w.add<nw::WaterGeometryComponent>(invalid,bad);
 
         probe=w.create();w.add<Tag>(probe);
@@ -105,7 +105,7 @@ template<class Tag> uint64_t run(bool cow) {
     for(int x=-140;x<=140;x+=7)
         for(int z=-35;z<=35;z+=5)
             for(int y=8;y<=16;y+=4) {
-                const Vec3 p{Fixed::fromInt(x),Fixed::fromInt(y),Fixed::fromInt(z)};
+                const Vec3 p{Real::fromInt(x),Real::fromInt(y),Real::fromInt(z)};
                 ensure(same(index.sample(p),nw::sampleWater(sim.world(),p)),
                        "indexed and reference queries differ");
             }
@@ -154,9 +154,9 @@ static void overlapAndLifetimeParity() {
         const auto e=world.create();
         nw::WaterBodyComponent b;
         b.footprint=footprint;b.priority=priority;
-        b.surfaceY=Fixed::fromInt(height);b.bottomY=-20_fx;
+        b.surfaceY=Real::fromInt(height);b.bottomY=-20_fx;
         b.halfExtents={40_fx,40_fx};b.radius=40_fx;
-        b.flow={Fixed::fromInt(flow),0_fx,0_fx};
+        b.flow={Real::fromInt(flow),0_fx,0_fx};
         world.add<nw::WaterBodyComponent>(e,b);
         return e;
     };

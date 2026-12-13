@@ -96,13 +96,13 @@ int aiverseMain(int, char**) {
     const auto& cube=source->cubeOf(0);
     tw::PlanetSnowChord chord;
     for(int y=0;y<2;++y)for(int x=0;x<2;++x){
-        const auto radius=def.radius+Fixed::fromRatio(geometry->corner(0,0,3+x,3+y),16);
+        const auto radius=def.radius+Real::fromRatio(geometry->corner(0,0,3+x,3+y),16);
         chord.top[size_t(y*2+x)]=tw::planetSnowPoint(cube.cornerDir(0,3+x,3+y)*radius);
         chord.depthRaw[size_t(y*2+x)]=tw::planetSnowMeshOne/16;
     }
     auto cell=tw::buildPlanetSnowCellMesh(8,0,[&](uint32_t u,uint32_t v){
-        const auto up=cube.dirFromFace(0,3_fx+Fixed::fromRaw(u),3_fx+Fixed::fromRaw(v));
-        const int64_t depth=(u&&v&&u<tw::planetSnowMeshOne&&v<tw::planetSnowMeshOne)?-Fixed::fromRatio(9,160).raw:0;
+        const auto up=cube.dirFromFace(0,3_fx+fromQ16(u),3_fx+fromQ16(v));
+        const int64_t depth=(u&&v&&u<tw::planetSnowMeshOne&&v<tw::planetSnowMeshOne)?-q16(Real::fromRatio(9,160)):0;
         return chord.sample(u,v,tw::planetSnowPoint(up),depth);
     });AIVERSE_TEST_CHECK(cell);
     auto fine=std::make_shared<tw::PlanetSnowFineMeshSet>();fine->geometry=geometry;
@@ -127,7 +127,7 @@ int aiverseMain(int, char**) {
         const size_t stride=vb.size()/mesh->vertices.size();AIVERSE_TEST_CHECK(stride>=12&&stride*mesh->vertices.size()==vb.size());
         for(size_t i=0;i<mesh->vertices.size();++i){
             float xyz[3];std::memcpy(xyz,vb.data()+i*stride,sizeof xyz);
-            for(size_t d=0;d<3;++d)AIVERSE_TEST_CHECK(xyz[d]==float(Fixed::fromRaw(mesh->vertices[i].sample.position[d]).toDouble()));
+            for(size_t d=0;d<3;++d)AIVERSE_TEST_CHECK(xyz[d]==float(fromQ16(mesh->vertices[i].sample.position[d]).toDouble()));
             uint32_t color=0;std::memcpy(&color,vb.data()+i*stride+2*sizeof(render::float3),sizeof color);
             uint8_t expected=0;
             AIVERSE_TEST_CHECK(render::macro::snowOpticalByteFromDepth(float(mesh->vertices[i].sample.depthRaw)/tw::planetSnowMeshOne,{},expected));

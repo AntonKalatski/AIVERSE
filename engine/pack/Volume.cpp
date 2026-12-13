@@ -39,7 +39,7 @@ void Layout::validate() const {
     if (frameBytes()>(uint64_t(1)<<40)/frames) throw std::length_error("Volume exceeds 1 TiB");
     const auto transform=coordinates();
     for (unsigned mask=0;mask<8;++mask) {
-        auto axis=[&](unsigned bit,uint32_t size){return Fixed::fromInt(mask&bit?int(size-1):0);};
+        auto axis=[&](unsigned bit,uint32_t size){return Real::fromInt(mask&bit?int(size-1):0);};
         if (!transform.toWorld({axis(1,size.x),axis(2,size.y),axis(4,size.z)}))
             throw std::invalid_argument("Volume exceeds coordinate range");
     }
@@ -142,7 +142,7 @@ Field Reader::frame(uint32_t index,uint32_t level,size_t maxBytes) {
     out.size=layout_.dimensions(level);
     if (out.frameBytes()>maxBytes) throw std::length_error("Frame exceeds decode budget");
     auto& a=out.axes;
-    for (auto axis:{&a.x,&a.y,&a.z}) *axis=a.origin+(*axis-a.origin)*Fixed::fromInt(1<<level);
+    for (auto axis:{&a.x,&a.y,&a.z}) *axis=a.origin+(*axis-a.origin)*Real::fromInt(1<<level);
     out.validate();
     result.bytes.resize(size_t(out.frameBytes()));
     for (uint32_t z=0;z<out.size.z;z+=blockEdge)

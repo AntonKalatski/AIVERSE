@@ -104,9 +104,9 @@ int main(int argc,char** argv) {
         CHECK(damage&&damage->structure.pieces.size()==initial.structureGraph.solids.size());
         const auto previous=damage->structure.pieces.size();
         aiverse::lib::mechanics::StructureDamage hit;
-        hit.id=1;hit.center={Fixed::fromRatio(8,1),Fixed::fromRatio(2,1),Fixed::fromRatio(18,100)};
-        hit.radius=Fixed::fromRatio(3,2);hit.amount=220;
-        auto frame=aiverse::building::stageBuildingDestruction(*damage,1,Fixed::fromRatio(1,60),std::span<const aiverse::lib::mechanics::StructureDamage>(&hit,1));
+        hit.id=1;hit.center={Real::fromRatio(8,1),Real::fromRatio(2,1),Real::fromRatio(18,100)};
+        hit.radius=Real::fromRatio(3,2);hit.amount=220;
+        auto frame=aiverse::building::stageBuildingDestruction(*damage,1,Real::fromRatio(1,60),std::span<const aiverse::lib::mechanics::StructureDamage>(&hit,1));
         CHECK(frame&&damage->structure.pieces.size()==previous);
         CHECK(!frame->removed.empty()&&!frame->next.structure.debris.empty());
         CHECK(frame->next.structure.lastTick==1);
@@ -115,7 +115,7 @@ int main(int argc,char** argv) {
         std::string save;Archive write(&save);write(frame->next);CHECK(write.ok());
         aiverse::building::BuildingDestructionState restored;Archive read(save);read(restored);
         CHECK(read.ok()&&read.remaining()==0&&restored.fingerprint==damage->fingerprint);
-        CHECK(!aiverse::building::stageBuildingDestruction(restored,1,Fixed::fromRatio(1,60),{}));
+        CHECK(!aiverse::building::stageBuildingDestruction(restored,1,Real::fromRatio(1,60),{}));
         CHECK(aiverse::building::commitBuildingDestruction(*damage,*frame));
         CHECK(!aiverse::building::commitBuildingDestruction(*damage,*frame));
         // A minimal supported stack: roof and upper wall fall when the
@@ -131,9 +131,9 @@ int main(int argc,char** argv) {
         auto supported=beginBuildingDestruction(stack);CHECK(supported);
         CHECK(buildingSupportedPieces(supported->structure,supported->sources).size()==5);
         aiverse::lib::mechanics::StructureDamage cut;
-        cut.id=1;cut.center={Fixed::fromRatio(118,100),Fixed::fromRatio(16,10),Fixed::fromRatio(3,1)};
-        cut.radius=Fixed::fromRatio(2,1);cut.amount=10000;
-        auto collapse=stageBuildingDestruction(*supported,1,Fixed::fromRatio(1,60),std::span<const aiverse::lib::mechanics::StructureDamage>(&cut,1));
+        cut.id=1;cut.center={Real::fromRatio(118,100),Real::fromRatio(16,10),Real::fromRatio(3,1)};
+        cut.radius=Real::fromRatio(2,1);cut.amount=10000;
+        auto collapse=stageBuildingDestruction(*supported,1,Real::fromRatio(1,60),std::span<const aiverse::lib::mechanics::StructureDamage>(&cut,1));
         CHECK(collapse);
         CHECK(std::any_of(collapse->events.begin(),collapse->events.end(),[](const auto& e){
             return e.kind==aiverse::lib::mechanics::StructureEventKind::Collapsed&&e.piece==4;
@@ -153,7 +153,7 @@ int main(int argc,char** argv) {
         CHECK(c0&&*c0&&c0==c1&&cached.stats().hits==1);
         cachedRequest.seed++;auto c2=cached.generate(cachedRequest);
         CHECK(c2&&*c2&&c2!=c0&&cached.stats().evictions==1);
-        cachedRequest.origin.x=Fixed::fromInt(100);auto c3=cached.generate(cachedRequest);
+        cachedRequest.origin.x=Real::fromInt(100);auto c3=cached.generate(cachedRequest);
         CHECK(c3&&*c3&&c3!=c2&&c3->building.mesh.boundsMin[0]>=99.f);
         cached.clear();CHECK(cached.stats().entries==0&&*c0);
         CHECK(!*cached.generate(cachedRequest));
@@ -169,7 +169,7 @@ int main(int argc,char** argv) {
         CHECK(instanceCache.registerStyleJson(buffer.str()));
         RuntimeBuildingRequest inst;inst.style="scifi";inst.composeFeatures=true;inst.size={16,8,12};
         auto templateA=acquireBuildingInstanceTemplate(instanceCache,inst,1,1,1);CHECK(templateA);
-        inst.origin.x=Fixed::fromInt(90);inst.yaw=1;
+        inst.origin.x=Real::fromInt(90);inst.yaw=1;
         auto templateB=acquireBuildingInstanceTemplate(instanceCache,inst,1,1,1);CHECK(templateB);
         CHECK(templateA.local==templateB.local&&templateA.modelKey==templateB.modelKey);
         auto templateC=acquireBuildingInstanceTemplate(instanceCache,inst,1,1,2);CHECK(templateC);
@@ -183,8 +183,8 @@ int main(int argc,char** argv) {
         // Streaming is presentation-only, deterministic and model-budgeted.
         BuildingPlacedInstance nearInstance,farInstance,otherModel;
         CHECK(placeBuildingInstance(templateA,{1,{},0},nearInstance));
-        CHECK(placeBuildingInstance(templateA,{3,{Fixed::fromInt(120),{},{}},0},farInstance));
-        CHECK(placeBuildingInstance(templateC,{4,{Fixed::fromInt(20),{},{}},0},otherModel));
+        CHECK(placeBuildingInstance(templateA,{3,{Real::fromInt(120),{},{}},0},farInstance));
+        CHECK(placeBuildingInstance(templateC,{4,{Real::fromInt(20),{},{}},0},otherModel));
         std::vector<BuildingPlacedInstance> streamCandidates{farInstance,otherModel,nearInstance};
         BuildingStreamPolicy streamPolicy;streamPolicy.enterDistance=100;streamPolicy.exitDistance=150;
         streamPolicy.maxNewModels=1;

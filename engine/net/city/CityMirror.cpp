@@ -8,7 +8,7 @@
 namespace aiverse::net::city {
 namespace {
 game::GameCore& mod(Simulation& sim) { return static_cast<game::GameCore&>(sim.module()); }
-Fixed cell(uint16_t q) { return Fixed::fromRaw(int64_t(q) << (Fixed::kFracBits - 6)); }
+Real cell(uint16_t q) { return fromQ16(int64_t(q) << (kQ16FracBits - 6)); }
 }
 
 Mirror::Mirror(Simulation& local, Client& client) : sim_(local), client_(client) {
@@ -89,7 +89,7 @@ void Mirror::placeHero(double seconds) {
     const double a = double(alpha_);
     const double x = heroFrom_[0] + (heroTo_[0] - heroFrom_[0]) * a + lead_[0], z = heroFrom_[1] + (heroTo_[1] - heroFrom_[1]) * a + lead_[1];
     Transform& t = w.get<Transform>(hero_);
-    t.pos = Vec3{Fixed::fromRaw(int64_t(x * Fixed::kOne)), t.pos.y, Fixed::fromRaw(int64_t(z * Fixed::kOne))};
+    t.pos = Vec3{fromQ16(int64_t(x * kQ16One)), t.pos.y, fromQ16(int64_t(z * kQ16One))};
     t.prevPos = t.pos;   // already interpolated: the scene's own alpha must not move it again
 }
 
@@ -109,7 +109,7 @@ void Mirror::showEvents() {
         e.subjectOwner = r.subjectOwner; e.subjectKey = r.subjectKey;
         e.a = r.a == UINT32_MAX ? kNullEntity : localOf(r.a);
         e.b = r.b == UINT32_MAX ? kNullEntity : localOf(r.b);
-        e.pos = Vec3{cell(r.x), Fixed{}, cell(r.z)};
+        e.pos = Vec3{cell(r.x), Real{}, cell(r.z)};
         events.push_back(e);
     }
     hadEvents_ = !events.empty();
@@ -135,8 +135,8 @@ void Mirror::showPremises() {
         p.tenant = s.tenant == 1 ? me : s.tenant == 2 ? others_ : uint16_t(0);
         p.business = s.business >= 0 && size_t(s.business) < c->rules().businesses.size() ? s.business : int16_t(-1);
         p.staff = s.staff; p.manager = (s.flags & 1) != 0; p.visited = (s.flags & 2) != 0;
-        p.attendance = Fixed::fromRaw(int64_t(s.attendance) * Fixed::kOne / 255);
-        p.lastNet = Fixed::fromRaw(s.lastNet); p.total = Fixed::fromRaw(s.total); p.served = Fixed::fromRaw(s.served); p.stashCash = Fixed::fromRaw(s.stashCash);
+        p.attendance = fromQ16(int64_t(s.attendance) * kQ16One / 255);
+        p.lastNet = fromQ16(s.lastNet); p.total = fromQ16(s.total); p.served = fromQ16(s.served); p.stashCash = fromQ16(s.stashCash);
     }
 }
 
@@ -154,7 +154,7 @@ void Mirror::apply() {
     }
     // What is drawn now becomes the start of the next stretch.
     for (auto& [id, e] : map_)
-        if (w.alive(e)) { Transform& t = w.get<Transform>(e); t.prevPos = t.prevPos + (t.pos - t.prevPos) * Fixed::fromRaw(int64_t(double(alpha_) * Fixed::kOne)); }
+        if (w.alive(e)) { Transform& t = w.get<Transform>(e); t.prevPos = t.prevPos + (t.pos - t.prevPos) * fromQ16(int64_t(double(alpha_) * kQ16One)); }
     sinceSnapshot_ = 0;
     alpha_ = 0;
 
@@ -168,7 +168,7 @@ void Mirror::apply() {
             map_.erase(it);
             it = map_.end();
         }
-        const Vec3 pos{cell(st.x), Fixed{}, cell(st.z)};
+        const Vec3 pos{cell(st.x), Real{}, cell(st.z)};
         Entity e;
         if (it == map_.end()) {
             e = m.spawn(sim_, st.type, st.owner, pos);
@@ -176,13 +176,13 @@ void Mirror::apply() {
             w.get<Transform>(e).prevPos = w.get<Transform>(e).pos;
         } else e = it->second;
         Transform& t = w.get<Transform>(e);
-        const Fixed y = t.pos.y;   // the ground height stays the local one
-        if ((t.pos - pos).lengthSq() > Fixed::fromInt(36)) t.prevPos = Vec3{pos.x, y, pos.z};   // a jump (respawn, teleport): no slide
+        const Real y = t.pos.y;   // the ground height stays the local one
+        if ((t.pos - pos).lengthSq() > Real::fromInt(36)) t.prevPos = Vec3{pos.x, y, pos.z};   // a jump (respawn, teleport): no slide
         t.pos = Vec3{pos.x, y, pos.z};
         game::Unit& u = w.get<game::Unit>(e);
         const double a = double(st.yaw) * (3.14159265358979323846 / 128.0);
-        u.facing = Vec3{Fixed::fromRaw(int64_t(std::cos(a) * Fixed::kOne)), Fixed{}, Fixed::fromRaw(int64_t(std::sin(a) * Fixed::kOne))};
-        u.hp = Fixed::fromRaw(types[st.type].maxHp.raw * int64_t(st.hp) / 255);
+        u.facing = Vec3{fromQ16(int64_t(std::cos(a) * kQ16One)), Real{}, fromQ16(int64_t(std::sin(a) * kQ16One))};
+        u.hp = fromQ16(q16(types[st.type].maxHp) * int64_t(st.hp) / 255);
         if (w.has<Owner>(e)) w.get<Owner>(e).player = st.owner;
     }
     // What the server no longer tells about is not there (after the first second: the first lists come in parts).
@@ -196,7 +196,7 @@ void Mirror::apply() {
     {   // projectiles: the snapshot names every one in view
         std::unordered_map<uint32_t, Entity> now;
         for (const Shot& sh : client_.shots()) {
-            const Vec3 at{cell(sh.x), Fixed::fromRaw(int64_t(sh.y) << (Fixed::kFracBits - 3)), cell(sh.z)};
+            const Vec3 at{cell(sh.x), fromQ16(int64_t(sh.y) << (kQ16FracBits - 3)), cell(sh.z)};
             Entity e;
             if (const auto it = shots_.find(sh.id); it != shots_.end() && w.alive(it->second)) {
                 e = it->second;
@@ -204,7 +204,7 @@ void Mirror::apply() {
                 t.prevPos = t.pos; t.pos = at;
             } else {
                 e = w.create();
-                w.add<Transform>(e, Transform{at, at, Fixed{}});
+                w.add<Transform>(e, Transform{at, at, Real{}});
                 game::Projectile pr;
                 pr.source = sh.source == UINT32_MAX ? kNullEntity : localOf(sh.source);
                 if (pr.source.valid() && w.alive(pr.source)) { pr.sourceType = w.get<game::Unit>(pr.source).type; if (w.has<Owner>(pr.source)) pr.owner = w.get<Owner>(pr.source).player; }
@@ -231,8 +231,8 @@ void Mirror::apply() {
     // His money, as the UI reads it.
     if (game::Commerce* c = m.commerce(); c && c->active() && client_.slot() < m.state(sim_).players.size()) {
         if (bound_ != client_.slot()) { c->bind(sim_, client_.slot(), 1); bound_ = client_.slot(); }
-        m.state(sim_).players[client_.slot()].stock[size_t(c->rules().currency)] = Fixed::fromRaw(client_.account().cash);
-        if (auto* st = c->store(sim_); st && st->slotRec[bound_]) st->accounts[st->slotRec[bound_]].debt = Fixed::fromRaw(client_.account().debt);
+        m.state(sim_).players[client_.slot()].stock[size_t(c->rules().currency)] = fromQ16(client_.account().cash);
+        if (auto* st = c->store(sim_); st && st->slotRec[bound_]) st->accounts[st->slotRec[bound_]].debt = fromQ16(client_.account().debt);
     }
 }
 }

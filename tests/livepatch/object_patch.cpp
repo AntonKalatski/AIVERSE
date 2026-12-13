@@ -21,7 +21,7 @@ void check(bool ok, const char* what) {
     if (!ok) { std::cerr << "FAIL: " << what << '\n'; ++failures; }
 }
 
-struct Score { Fixed value{}; };
+struct Score { Real value{}; };
 
 // Minimal deterministic module: entities with Transform + Score drift each tick; a field writer for Score.value
 // and Transform.pos, spawn and remove handlers. Proves the simulation path knows no component.
@@ -32,27 +32,27 @@ public:
         World& w = sim.world();
         for (int i = 0; i < 3; ++i) {
             const Entity e = w.create();
-            w.add<Transform>(e, Transform{{Fixed::fromInt(i), {}, {}}, {}, {}});
-            w.add<Score>(e, Score{Fixed::fromInt(10 * i)});
+            w.add<Transform>(e, Transform{{Real::fromInt(i), {}, {}}, {}, {}});
+            w.add<Score>(e, Score{Real::fromInt(10 * i)});
         }
         sim.addSystem("toy.drift", [](Simulation& s) {
             s.world().each<Transform, Score>([&](Entity, Transform& t, Score& sc) {
-                t.pos.x = t.pos.x + Fixed::fromRatio(1, 4);
-                sc.value = sc.value + t.pos.x + Fixed::fromInt(int64_t(s.rng().next() % 3));
+                t.pos.x = t.pos.x + Real::fromRatio(1, 4);
+                sc.value = sc.value + t.pos.x + Real::fromInt(int64_t(s.rng().next() % 3));
             });
         });
         check(sim.registerLiveEditField({"Score", "value", "Score", LiveEditValue::Fixed,
             [](Simulation& s, Entity e, std::span<const int64_t> v) {
                 auto* sc = s.world().tryGet<Score>(e);
                 if (!sc || v[0] < 0) return false;
-                sc->value = Fixed::fromRaw(v[0]);
+                sc->value = fromQ16(v[0]);
                 return true;
             }}), "register Score.value");
         check(sim.registerLiveEditField({"Transform", "pos", "Position", LiveEditValue::Vec3,
             [](Simulation& s, Entity e, std::span<const int64_t> v) {
                 auto* t = s.world().tryGet<Transform>(e);
                 if (!t) return false;
-                t->pos = {Fixed::fromRaw(v[0]), Fixed::fromRaw(v[1]), Fixed::fromRaw(v[2])};
+                t->pos = {fromQ16(v[0]), fromQ16(v[1]), fromQ16(v[2])};
                 t->prevPos = t->pos;
                 return true;
             }}), "register Transform.pos");
@@ -99,7 +99,7 @@ struct Allow final : Verifier {
 void wireTests() {
     LiveEdit e;
     e.op = LiveEditOp::SetField; e.entity = {3, 9}; e.component = "Transform"; e.field = "pos";
-    e.value = {1, -2, Fixed::kOne * 5};
+    e.value = {1, -2, kQ16One * 5};
     const Command c = encodeLiveEdit(e);
     check(c.type == kLiveEditCommand && c.player == 0, "encode type/player");
     LiveEdit d;
@@ -122,7 +122,7 @@ void wireTests() {
     LiveEdit rmNamed = rm; rmNamed.component = "Unit";
     check(encodeLiveEdit(rmNamed).type == 0, "remove carries no names");
     LiveEdit spawn; spawn.op = LiveEditOp::Spawn; spawn.component = "crate"; spawn.value = {1};
-    spawn.point = {Fixed::fromInt(4), {}, Fixed::fromInt(2)};
+    spawn.point = {Real::fromInt(4), {}, Real::fromInt(2)};
     check(decodeLiveEdit(encodeLiveEdit(spawn), d) && d == spawn, "spawn round trip");
     LiveEdit noName = e; noName.component = "../x";
     check(encodeLiveEdit(noName).type == 0, "path-like name refused");
@@ -153,7 +153,7 @@ void toyTests() {
     check(a->applyLiveEdit(arity) == LiveEditResult::Malformed, "arity");
     Command system; system.player = 0; system.type = 0x1234; system.tick = a->tick();
     a->inject(system);
-    LiveEdit ok = e; ok.value = {Fixed::fromInt(77).raw};
+    LiveEdit ok = e; ok.value = {q16(Real::fromInt(77))};
     check(a->applyLiveEdit(ok) == LiveEditResult::Busy, "pending player-0 command at this tick refuses");
     b->inject(system);
     check(a->checksum() == h0 && a->executedCommands().size() == n0, "refusals unchanged");
@@ -187,7 +187,7 @@ void toyTests() {
     check(c->executedCommands().size() == execBefore + 2, "two edits recorded");
     check(c->executedCommands().back().tick == c->tick() && c->executedCommands().back().player == 0,
           "recorded at the current tick as player 0");
-    check(c->world().get<Score>(target).value == Fixed::fromRatio(25, 2), "field written");
+    check(c->world().get<Score>(target).value == Real::fromRatio(25, 2), "field written");
     check(session.rollback(barrier, env.patchId) == Result::Ok, "rollback");
     check(c->checksum() == before && c->executedCommands().size() == execBefore, "rollback exact");
 
@@ -269,7 +269,7 @@ void studioObjectOwnerTests() {
     const std::string patchId(tx.patchId());
     check(read()==before,"stage unchanged");
     check(tx.preview(barrier,patchId,original,read)==Result::Ok,"real Object owner previews");
-    check(sim->world().get<Score>(target).value==Fixed::fromInt(77),"actual ECS field updated");
+    check(sim->world().get<Score>(target).value==Real::fromInt(77),"actual ECS field updated");
     check(sim->executedCommands().size()==before.executedCommands+1,"one real logged command");
     check(tx.accept(barrier,patchId,edited,read)==Result::WrongPhase,"no acceptance without image");
     StudioMarkupObjectTransaction::PresentationReceipt previewReceipt;
@@ -337,23 +337,23 @@ void gameCoreTests() {
     const uint64_t h0 = a->checksum();
     if (structure.valid()) {
         LiveEdit move; move.entity = structure; move.component = "Transform"; move.field = "pos";
-        move.value = {Fixed::kOne, 0, Fixed::kOne};
+        move.value = {kQ16One, 0, kQ16One};
         check(a->applyLiveEdit(move) == LiveEditResult::Refused, "structures refuse position edits");
     }
     Entity hpTarget = unit.valid() ? unit : structure;
     check(hpTarget.valid(), "template has units");
     if (!hpTarget.valid()) return;
     LiveEdit over; over.entity = hpTarget; over.component = "Unit"; over.field = "hp";
-    over.value = {core.stat(*a, hpTarget, game::Stat::MaxHp).raw + 1};
+    over.value = {q16(core.stat(*a, hpTarget, game::Stat::MaxHp)) + 1};
     check(a->applyLiveEdit(over) == LiveEditResult::Refused, "hp above MaxHp refused");
     check(a->checksum() == h0, "refusals unchanged (GameCore)");
-    LiveEdit hp = over; hp.value = {Fixed::kOne};
+    LiveEdit hp = over; hp.value = {kQ16One};
     check(a->applyLiveEdit(hp) == LiveEditResult::Ok, "hp edit");
     {
         // Readers (MARKUP inspector): the written value reads back; readers never change the hash.
         const uint64_t before = a->checksum();
         const Json values = livepatch::objectFieldValues(*a, hpTarget);
-        check(values["Unit"]["hp"].fx() == Fixed::fromRaw(Fixed::kOne) && values["Transform"]["pos"].size() == 3,
+        check(values["Unit"]["hp"].fx() == fromQ16(kQ16One) && values["Transform"]["pos"].size() == 3,
               "objectFieldValues reads the current values");
         check(livepatch::objectFieldValues(*a, Entity{}).members().empty(), "null entity: no values");
         check(a->checksum() == before, "reading is side-effect free");

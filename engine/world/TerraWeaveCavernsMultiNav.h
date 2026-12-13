@@ -40,9 +40,9 @@ inline nav::Config caveNavMeshConfig(const CaveNavConfig& c) {
     validateCaveNav(c);
     nav::Config n;
     n.width=c.width;n.depth=c.depth;
-    n.originX=Fixed::fromRatio(c.originXcm,100);
-    n.originZ=Fixed::fromRatio(c.originZcm,100);
-    n.cell=Fixed::fromRatio(c.columnCm,100);
+    n.originX=Real::fromRatio(c.originXcm,100);
+    n.originZ=Real::fromRatio(c.originZcm,100);
+    n.cell=Real::fromRatio(c.columnCm,100);
     n.tile=c.tileColumns;n.flat=false;
     n.maxSpans=uint32_t(c.width)*uint32_t(c.depth)*c.maxSpansPerColumn;
     return n;
@@ -63,7 +63,7 @@ public:
         if(x<0||z<0||x>=cfg_.width||z>=cfg_.depth)return;
         std::vector<int64_t> floors;
         sampleFloors(x,z,floors);
-        for(auto floor:floors)out.push_back({Fixed::fromRatio(floor,100),uint16_t(0)});
+        for(auto floor:floors)out.push_back({Real::fromRatio(floor,100),uint16_t(0)});
     }
     bool link(int32_t x0,int32_t z0,uint32_t i,int32_t x1,int32_t z1,uint32_t j)const override {
         if(x0<0||x0>=cfg_.width||z0<0||z0>=cfg_.depth||

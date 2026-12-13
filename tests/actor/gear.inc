@@ -24,7 +24,7 @@ void gear() {
     auto bytes=sim->serialize();auto restored=simulation(rules,map);CHECK(restored->deserialize(bytes)&&restored->checksum()==sim->checksum()&&*fpsModule(*restored).gear(*restored,1)==*module.gear(*sim,1)&&*fpsModule(*restored).gear(*restored,2)==*module.gear(*sim,2));
     // dying drops the worn gear as loot with its durability
     auto lootBefore=lootOf(*sim).size();character(*sim,1).armor=0;
-    for(int i=0;i<200&&character(*sim,1).health>0;++i){actor::Input in;in.sequence=100+uint32_t(i);in.viewTick=sim->tick();in.yaw=Fixed::fromRatio(1,2);in.buttons=actor::Fire;auto c=actor::command(2,in);c.tick=sim->tick();sim->inject(c);sim->step();}
+    for(int i=0;i<200&&character(*sim,1).health>0;++i){actor::Input in;in.sequence=100+uint32_t(i);in.viewTick=sim->tick();in.yaw=Real::fromRatio(1,2);in.buttons=actor::Fire;auto c=actor::command(2,in);c.tick=sim->tick();sim->inject(c);sim->step();}
     bool dropped=false;for(const auto& l:lootOf(*sim))dropped|=l.type==203&&l.ammo>0;
     CHECK(character(*sim,1).health<=0&&dropped&&module.gear(*sim,1)->slots.empty()&&lootOf(*sim).size()>lootBefore);
 }

@@ -37,7 +37,7 @@ using fixture::Engine;
 
 namespace {
 constexpr Cell home{0,0,0};
-const Vec3 placed{Fixed::fromInt(10),{},Fixed::fromInt(5)};
+const Vec3 placed{Real::fromInt(10),{},Real::fromInt(5)};
 
 struct Host final: GameModule {
     std::array<Entity,2> members{};
@@ -54,7 +54,7 @@ struct Host final: GameModule {
         w.setResource<RegionColdStore>(RegionColdStore{});
         for(size_t i=0;i<members.size();++i) {
             members[i]=w.create();
-            w.add<Transform>(members[i],Transform{placed,placed,Fixed{}});
+            w.add<Transform>(members[i],Transform{placed,placed,Real{}});
             AIVERSE_TEST_CHECK(RegionEcsBridge::bindNew(
                 w,ledger,members[i],100+uint64_t(i),home));
             w.add<Brain>(members[i],Brain{int32_t(20+i),i?"passenger":"driving",0});
@@ -101,7 +101,7 @@ void rejectPartialAndInvalidSave() {
     // A group containing an unbound third party must reject the entire
     // operation: actor[0] must remain hot and the store empty.
     auto unbound=w.create();
-    w.add<Transform>(unbound,Transform{placed,placed,Fixed{}});
+    w.add<Transform>(unbound,Transform{placed,placed,Real{}});
     const std::array<Entity,2> invalidGroup{actors[0],unbound};
     const auto before=sim->checksum();
     AIVERSE_TEST_CHECK(!policy.parkGroup(w,*ledger,*cold,invalidGroup,home,&error));

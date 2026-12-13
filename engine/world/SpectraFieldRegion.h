@@ -8,8 +8,8 @@
 #include <cstdint>
 namespace aiverse::world {
 inline bool validSpectraFieldOffset(Vec3 p) {
-    constexpr int64_t limit=10000000LL*Fixed::kOne;
-    return p.x.raw>=-limit&&p.x.raw<=limit&&p.y.raw>=-limit&&p.y.raw<=limit&&p.z.raw>=-limit&&p.z.raw<=limit;
+    constexpr int64_t limit=10000000LL*kQ16One;
+    return q16(p.x)>=-limit&&q16(p.x)<=limit&&q16(p.y)>=-limit&&q16(p.y)<=limit&&q16(p.z)>=-limit&&q16(p.z)<=limit;
 }
 struct SpectraFieldRegion {
     static constexpr size_t kMaxSamples=4096;
@@ -29,8 +29,8 @@ struct SpectraFieldRegion {
         return n;
     }
     // Requires validated region and valid lattice coordinates.
-    std::array<Fixed,3> point(unsigned x,unsigned y,unsigned z) const {
-        const auto fixed=[](double v){return Fixed::fromRaw(int64_t(std::llround(v*Fixed::kOne)));};
+    std::array<Real,3> point(unsigned x,unsigned y,unsigned z) const {
+        const auto fixed=[](double v){return fromQ16(int64_t(std::llround(v*kQ16One)));};
         return {fixed(double(origin.x)+double(x)*spacing),
                 fixed(double(origin.y)+double(y)*spacing),
                 fixed(double(origin.z)+double(z)*spacing)};

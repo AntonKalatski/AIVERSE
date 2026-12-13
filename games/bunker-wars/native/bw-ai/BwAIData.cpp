@@ -73,22 +73,22 @@ std::vector<int> pointList(const std::string& where, const Json& v) {
 // ---- built-in profiles (values of the BW assets)
 BwProfile builtin(const std::string& name) {
     BwProfile p; p.name = name;
-    auto await = [&](int a, int b, int c, int d) { p.skillSlotAwait[0] = Fixed::fromInt(a); p.skillSlotAwait[1] = Fixed::fromInt(b); p.skillSlotAwait[2] = Fixed::fromInt(c); p.skillSlotAwait[3] = Fixed::fromInt(d); };
+    auto await = [&](int a, int b, int c, int d) { p.skillSlotAwait[0] = Real::fromInt(a); p.skillSlotAwait[1] = Real::fromInt(b); p.skillSlotAwait[2] = Real::fromInt(c); p.skillSlotAwait[3] = Real::fromInt(d); };
     if (name == "easy") {
         p.complexity = 1; await(90, 60, 30, 15);
-        p.minDelay = Fixed::fromRatio(9, 2); p.maxDelay = Fixed::fromInt(12); p.attackLimitPerUpdate = 1; p.defenseLimitPerUpdate = 1;
-        p.increaseMoraleCoefficient = Fixed::fromRatio(35, 100); p.decreaseMoraleCooldownCoefficient = Fixed::fromRatio(5, 2);
+        p.minDelay = Real::fromRatio(9, 2); p.maxDelay = Real::fromInt(12); p.attackLimitPerUpdate = 1; p.defenseLimitPerUpdate = 1;
+        p.increaseMoraleCoefficient = Real::fromRatio(35, 100); p.decreaseMoraleCooldownCoefficient = Real::fromRatio(5, 2);
     } else if (name == "normal") {
         p.complexity = 2; await(70, 40, 20, 10);
     } else if (name == "hard") {
         p.complexity = 3; await(45, 30, 15, 7);
-        p.minDelay = p.maxDelay = Fixed{}; p.ignoreAverageActionTime = true;
-        p.attackDistanceSafety = Fixed::fromRatio(3, 4); p.reserveUnitsForCounterAttackFactor = Fixed::fromInt(1);
+        p.minDelay = p.maxDelay = Real{}; p.ignoreAverageActionTime = true;
+        p.attackDistanceSafety = Real::fromRatio(3, 4); p.reserveUnitsForCounterAttackFactor = Real::fromInt(1);
     } else if (name == "expert") {
         p.complexity = 4; await(0, 0, 0, 0);
-        p.minDelay = p.maxDelay = Fixed{}; p.ignoreAverageActionTime = true;
+        p.minDelay = p.maxDelay = Real{}; p.ignoreAverageActionTime = true;
         p.attackLimitPerUpdate = 0; p.limitOneUpgrade = false; p.structuredAttacks = true;
-        p.attackDistanceSafety = Fixed::fromRatio(1, 2); p.reserveUnitsForCounterAttackFactor = Fixed::fromRatio(1, 2);
+        p.attackDistanceSafety = Real::fromRatio(1, 2); p.reserveUnitsForCounterAttackFactor = Real::fromRatio(1, 2);
     } else if (name == "bishop") {
         p.complexity = 0; p.algorithm = BwAlgo::Bishop; p.useSkills = false; await(90, 60, 30, 15);
     } else if (name == "ashley") {
@@ -129,7 +129,7 @@ void profile(const Json& j, const std::string& w, BwProfile& p, const Rules& R) 
     p.limitOneUpgrade = j.getBool("limitOneUpgrade", p.limitOneUpgrade);
     p.structuredAttacks = j.getBool("structuredAttacks", p.structuredAttacks);
     p.attackDistanceSafety = j.getFx("attackDistanceSafety", p.attackDistanceSafety);
-    if (p.attackDistanceSafety.raw < 0 || p.attackDistanceSafety > Fixed::fromInt(1)) fail(w + ".attackDistanceSafety", "expected 0..1");
+    if (p.attackDistanceSafety < Real{} || p.attackDistanceSafety > Real::fromInt(1)) fail(w + ".attackDistanceSafety", "expected 0..1");
     p.reserveUnitsForCounterAttackFactor = j.getFx("reserveUnitsForCounterAttackFactor", p.reserveUnitsForCounterAttackFactor);
     p.increaseMoraleCoefficient = j.getFx("increaseMoraleCoefficient", p.increaseMoraleCoefficient);
     p.decreaseMoraleCooldownCoefficient = j.getFx("decreaseMoraleCooldownCoefficient", p.decreaseMoraleCooldownCoefficient);
@@ -144,7 +144,7 @@ void profile(const Json& j, const std::string& w, BwProfile& p, const Rules& R) 
         p.pointRankFactors.clear();
         for (auto& [k, v] : t.members()) {
             BwCurve c;
-            if (v.isNumber()) c.keys.push_back({Fixed{}, v.fx()});
+            if (v.isNumber()) c.keys.push_back({Real{}, v.fx()});
             else if (v.isArray()) for (auto& kv : v.items()) {
                 if (!kv.isArray() || kv.size() != 2) fail(w + ".pointRankFactors." + k, "expected [seconds, factor] pairs");
                 c.keys.push_back({kv[0].fx(), kv[1].fx()});
@@ -292,7 +292,7 @@ void debuts(const Json& j, const std::string& w, BwAIConfig& cfg, const Rules& R
             } else if (a.has("skill")) {
                 ac.kind = 2; ac.ability = R.findPlayerAbility(a.getStr("skill"));
                 if (ac.ability < 0) fail(aw + ".skill", "unknown player ability '" + a.getStr("skill") + "'");
-                if (a["at"].isArray() && a["at"].size() == 2) ac.point = {a["at"][0].fx(), Fixed{}, a["at"][1].fx()};
+                if (a["at"].isArray() && a["at"].size() == 2) ac.point = {a["at"][0].fx(), Real{}, a["at"][1].fx()};
             } else fail(aw, "expected send, upgrade or skill");
             db.actions.push_back(ac);
         }
@@ -346,7 +346,7 @@ void triggers(const Json& j, const std::string& w, BwAIConfig& cfg) {
                     allow(cj, cw, {"type", "who", "from", "to", "minCount", "minSpawned", "progress"});
                     c.kind = 4; c.who = whoOf(cw + ".who", cj.getStr("who", "any"));
                     c.from = int(cj.getInt("from", -1)); c.to = int(cj.getInt("to", -1)); c.minCount = int(cj.getInt("minCount", -1));
-                    c.point = int(cj.getInt("minSpawned", -1)); c.progress = cj.getFx("progress", Fixed::fromInt(-1));
+                    c.point = int(cj.getInt("minSpawned", -1)); c.progress = cj.getFx("progress", Real::fromInt(-1));
                 } else if (t == "time") { allow(cj, cw, {"type", "cmp", "value"}); c.kind = 5; c.cmp = cmpOf(cw, cj.getStr("cmp", ">=")); c.value = cj.getFx("value"); }
                 else fail(cw, "unknown condition (instant, timer, value, pointCaptured, unitsMove, time); skill / morale conditions: use rules triggers");
                 el.conds.push_back(c);
@@ -367,7 +367,7 @@ void triggers(const Json& j, const std::string& w, BwAIConfig& cfg) {
                 } else if (t == "botIgnore") { allow(aj, aw, {"type", "points"}); a.kind = 3; a.a = pointList(aw + ".points", aj["points"]); }
                 else if (t == "botDisable") { allow(aj, aw, {"type", "disabled"}); a.kind = 4; a.flag = aj.getBool("disabled", true); }
                 else if (t == "botReset") { allow(aj, aw, {"type"}); a.kind = 5; }
-                else if (t == "botMoveUnits") { allow(aj, aw, {"type", "from", "to", "percent"}); a.kind = 6; a.from = pointIndex(aw + ".from", aj["from"]); a.to = pointIndex(aw + ".to", aj["to"]); a.value = aj.getFx("percent", Fixed::fromInt(100)); }
+                else if (t == "botMoveUnits") { allow(aj, aw, {"type", "from", "to", "percent"}); a.kind = 6; a.from = pointIndex(aw + ".from", aj["from"]); a.to = pointIndex(aw + ".to", aj["to"]); a.value = aj.getFx("percent", Real::fromInt(100)); }
                 else if (t == "groupSetState") {
                     allow(aj, aw, {"type", "groups", "enabled"}); a.kind = 7; a.flag = aj.getBool("enabled", true);
                     for (auto& n : aj["groups"].items()) a.name += n.str() + "\n";
@@ -386,25 +386,25 @@ void triggers(const Json& j, const std::string& w, BwAIConfig& cfg) {
 }
 } // namespace
 
-Fixed BwCurve::eval(Fixed t) const {
-    if (keys.empty()) return Fixed::fromInt(1);
+Real BwCurve::eval(Real t) const {
+    if (keys.empty()) return Real::fromInt(1);
     if (t <= keys.front().first) return keys.front().second;
     for (size_t i = 1; i < keys.size(); ++i)
         if (t <= keys[i].first) {
-            const Fixed span = keys[i].first - keys[i - 1].first;
-            if (span.raw <= 0) return keys[i].second;
+            const Real span = keys[i].first - keys[i - 1].first;
+            if (span <= Real{}) return keys[i].second;
             return keys[i - 1].second + (keys[i].second - keys[i - 1].second) * ((t - keys[i - 1].first) / span);
         }
     return keys.back().second;
 }
 
-Fixed BwProfile::attackTimeout(int point) const {
+Real BwProfile::attackTimeout(int point) const {
     for (auto& [p, t] : attackTimeouts) if (p == point) return t;
-    return Fixed{};
+    return Real{};
 }
-Fixed BwProfile::rankFactor(int point, Fixed time) const {
+Real BwProfile::rankFactor(int point, Real time) const {
     for (auto& [p, c] : pointRankFactors) if (p == point) return c.eval(time);
-    return Fixed::fromInt(1);
+    return Real::fromInt(1);
 }
 
 const BwProfile& BwAIConfig::profileFor(int slot) const {
@@ -413,7 +413,7 @@ const BwProfile& BwAIConfig::profileFor(int slot) const {
     return it != profiles.end() ? it->second : profiles.begin()->second;
 }
 
-bool bwCompare(BwCmp c, Fixed a, Fixed b) {
+bool bwCompare(BwCmp c, Real a, Real b) {
     switch (c) {
     case BwCmp::Less: return a < b;
     case BwCmp::LessOrEqual: return a <= b;
@@ -431,7 +431,7 @@ BwRole bwRoleOf(const Rules& R, const BwAIConfig& cfg, uint16_t type) {
     for (int r = 1; r < 4; ++r) if (cfg.roleTags[r] && (t.tags & cfg.roleTags[r])) return BwRole(r);
     if (!t.weapons.empty()) return BwRole::Tower;
     if (!t.playerMods.empty()) return BwRole::Smithy;
-    if (t.spawnInterval.raw > 0) return BwRole::House;
+    if (t.spawnInterval > Real{}) return BwRole::House;
     return BwRole::Other;
 }
 
@@ -466,7 +466,7 @@ std::shared_ptr<const BwAIConfig> loadBwAIConfig(const Json& rulesAi, const Json
             }
         }
         cfg->pxPerCell = b.getFx("pxPerCell", cfg->pxPerCell);
-        if (cfg->pxPerCell.raw <= 0) fail(w + ".pxPerCell", "must be > 0");
+        if (cfg->pxPerCell <= Real{}) fail(w + ".pxPerCell", "must be > 0");
         if (const Json& v = b["vars"]; !v.isNull()) {
             allow(v, w + ".vars", {"blizzard", "kothScore", "kothMax"});
             cfg->blizzardVar = v.getStr("blizzard", cfg->blizzardVar);

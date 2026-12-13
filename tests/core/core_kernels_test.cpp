@@ -16,14 +16,14 @@ static int failures = 0;
 
 namespace old {
 // game/Lanes.cpp axis lambda (Fixed, / 2).
-Fixed lanes(Fixed a, Fixed b, Fixed c, Fixed d, Fixed t) {
-    Fixed t2 = t * t, t3 = t2 * t;
+Real lanes(Real a, Real b, Real c, Real d, Real t) {
+    Real t2 = t * t, t3 = t2 * t;
     return (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t2 + (b * 3 - a - c * 3 + d) * t3) / 2;
 }
 // game/Environment.cpp (Fixed, half *).
-Fixed environment(Fixed a, Fixed b, Fixed c, Fixed dd, Fixed t) {
-    const Fixed half = Fixed::fromRatio(1, 2);
-    Fixed t2 = t * t, t3 = t2 * t;
+Real environment(Real a, Real b, Real c, Real dd, Real t) {
+    const Real half = Real::fromRatio(1, 2);
+    Real t2 = t * t, t3 = t2 * t;
     return half * (b * 2 + (c - a) * t + (a * 2 - b * 5 + c * 4 - dd) * t2 + (b * 3 - a - c * 3 + dd) * t3);
 }
 // view/game/GameWater.cpp (float).
@@ -70,12 +70,12 @@ int main() {
     CHECK(old::fnv64("", 0) == kFnv64Offset);
     for (int i = 0; i < 20000; ++i) {
         // Fixed inputs in a map-sized range (|x| < 2^20), t in [0, 1).
-        auto fx = [] { Fixed f; f.raw = int64_t(next() % (int64_t(1) << 37)) - (int64_t(1) << 36); return f; };
-        Fixed a = fx(), b = fx(), c = fx(), d = fx();
-        Fixed t = Fixed::fromInt(int(next() % 97)) / 97;
-        Fixed t2 = t * t, t3 = t2 * t;
-        CHECK(old::lanes(a, b, c, d, t).raw == (curveCatmullRomPoly2(a, b, c, d, t, t2, t3) / 2).raw);
-        CHECK(old::environment(a, b, c, d, t).raw == (Fixed::fromRatio(1, 2) * curveCatmullRomPoly2(a, b, c, d, t, t2, t3)).raw);
+        auto fx = [] { return fromQ16(int64_t(next() % (int64_t(1) << 37)) - (int64_t(1) << 36)); };
+        Real a = fx(), b = fx(), c = fx(), d = fx();
+        Real t = Real::fromInt(int(next() % 97)) / 97;
+        Real t2 = t * t, t3 = t2 * t;
+        CHECK(q16(old::lanes(a, b, c, d, t)) == q16((curveCatmullRomPoly2(a, b, c, d, t, t2, t3) / 2)));
+        CHECK(q16(old::environment(a, b, c, d, t)) == q16((Real::fromRatio(1, 2) * curveCatmullRomPoly2(a, b, c, d, t, t2, t3))));
 
         auto fl = [] { return float(int64_t(next() % 2000001) - 1000000) / 997.0f; };
         float fa = fl(), fb = fl(), fc = fl(), fd = fl(), ft = float(next() % 1001) / 1000.0f;

@@ -37,7 +37,7 @@ inline Json timeSeriesPreview(const Json& params) {
             if (reading.quality == series::Quality::Missing) readings.push(Json{});
             else {
                 Json item = Json::object();
-                item.set("raw", Json::string(std::to_string(reading.value.raw)));
+                item.set("raw", Json::string(std::to_string(reading.exact)));
                 item.set("recorded", Json::fromBool(reading.quality == series::Quality::Recorded));
                 readings.push(std::move(item));
             }

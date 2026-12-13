@@ -57,12 +57,12 @@ struct FieldEffectDef {
     FieldEffectKind kind = FieldEffectKind::Damage;
     int32_t above = 1;                  // active where value >= above
     uint32_t period = 10;               // ticks between applications (damage, status, yield)
-    Fixed perSecond{};                  // damage / yield per second
+    Real perSecond{};                  // damage / yield per second
     uint16_t damageType = 0;
-    Fixed mul = Fixed::fromInt(1);      // speed multiplier
-    Fixed height = Fixed::fromInt(2);   // vision blocker height
+    Real mul = Real::fromInt(1);      // speed multiplier
+    Real height = Real::fromInt(2);   // vision blocker height
     int16_t status = -1;
-    Fixed seconds{};                    // status duration (0: two periods, refreshed while inside)
+    Real seconds{};                    // status duration (0: two periods, refreshed while inside)
     int16_t resource = -1;
     bool scaled = false;                // damage / yield * value / above (stronger in hotter cells)
     FieldWho who = FieldWho::Any;
@@ -83,15 +83,15 @@ struct GridFieldDef {
     std::vector<FieldEffectDef> effects;
     Json view;
     Json initial;                       // map "gridFields".<id>: "values" RLE / "fill" (applied at setup)
-    int32_t raw(Fixed v) const;         // Fixed -> raw units of this field (int: integer part, fixed: Q16)
-    Fixed toFixed(int32_t v) const;     // raw -> Fixed
+    int32_t raw(Real v) const;         // Fixed -> raw units of this field (int: integer part, fixed: Q16)
+    Real toFixed(int32_t v) const;     // raw -> Fixed
 };
 
 // Type block "field": {"<field>": {"emit": n, "radius": r, "mode": "add" | "max" | "set", "period": ticks}}
 struct FieldEmitDef {
     int16_t field = -1;
     int32_t amount = 0;                 // raw units
-    Fixed radius{};                     // world units (0: the cell under the unit)
+    Real radius{};                     // world units (0: the cell under the unit)
     uint8_t mode = 0;                   // 0 add, 1 max, 2 set
     uint32_t period = 10;
     bool whileBuilding = false;         // structures under construction emit too

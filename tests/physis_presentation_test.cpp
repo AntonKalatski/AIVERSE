@@ -52,10 +52,10 @@ void testNatureFieldReadOnlyAndNegativeCoordinates() {
     CHECK(output.hasHazards);
     CHECK(output.hazards.fire == 1_fx);
     CHECK(output.windVelocity.x == 15_fx);
-    CHECK(output.storms.precipitationBoost > Fixed{});
+    CHECK(output.storms.precipitationBoost > Real{});
     CHECK(output.gravityAcceleration == Vec3{});
     CHECK(output.pressureHpa == 1013_fx);
-    CHECK(output.environment.tractionMultiplier > Fixed{});
+    CHECK(output.environment.tractionMultiplier > Real{});
 
     const World snapshot = world;
     advanceEnvironmentWithStormsAndDisasters(world, FloodMode::ExternalAuthority);
@@ -63,7 +63,7 @@ void testNatureFieldReadOnlyAndNegativeCoordinates() {
     CHECK(sampleNatureField(world, queried, updated));
     CHECK(updated.tick == 1);
     CHECK(updated.hasHazards);
-    CHECK(updated.hazards.waterDepth == Fixed{});
+    CHECK(updated.hazards.waterDepth == Real{});
 
     world = snapshot;
     NatureFieldSample replay;

@@ -288,7 +288,7 @@ public:
                 return &slot.source;
         return nullptr;
     }
-    std::optional<Fixed> surfaceLevelForId(uint64_t waterId)const {
+    std::optional<Real> surfaceLevelForId(uint64_t waterId)const {
         if(!waterId)return std::nullopt;
         for(const auto& slot:slots_)
             if(slot.source.id==waterId && slot.source.body.enabled &&
@@ -392,9 +392,9 @@ public:
         }
         const double dx=cx-observer->x.toDouble();
         const double dz=cz-observer->z.toDouble();
-        const auto fixed=[](double v){return Fixed::fromRaw(int64_t(std::llround(v*Fixed::kOne)));};
+        const auto fixed=[](double v){return fromQ16(int64_t(std::llround(v*kQ16One)));};
         const Vec3 point{fixed(cx),{},fixed(cz)};
-        const Fixed height=s.body.surfaceY+(s.mesh.useGrade?lib::nereid::waterGradeOffset(s.mesh.grade,point):0_fx);
+        const Real height=s.body.surfaceY+(s.mesh.useGrade?lib::nereid::waterGradeOffset(s.mesh.grade,point):0_fx);
         const double dy=height.toDouble()-observer->y.toDouble();
         const double sq=dx*dx+dy*dy+dz*dz;
         // Schmitt trigger around each boundary avoids uploads while the
@@ -746,12 +746,12 @@ public:
                 return flowBinding.hydraulicsOrSample(style.rapidNoiseScale,[&] {
                     const auto fixed=[](double value) {
                         const double bounded=std::clamp(value,-1e10,1e10);
-                        return Fixed::fromRaw(int64_t(std::llround(
-                            bounded*Fixed::kOne)));
+                        return fromQ16(int64_t(std::llround(
+                            bounded*kQ16One)));
                     };
                     const Vec3 position{
                         fixed(x),
-                        slot.source.body.surfaceY-Fixed::fromRatio(1,10),
+                        slot.source.body.surfaceY-Real::fromRatio(1,10),
                         fixed(z)};
                     const auto& source=slot.source;
                     const Vec3 ordinary=lib::nereid::waterCurrentWithVortices(

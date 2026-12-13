@@ -44,10 +44,10 @@ int main() {
     auto a = make();
     auto b = make();
     check(a->liveDataOwner("native:pulse") != nullptr, "generated module registers native:pulse");
-    check(pulse(*a).values.at("cfg.period") == 10 && pulse(*a).values.at("cfg.amount") == Fixed::fromInt(2).raw,
+    check(pulse(*a).values.at("cfg.period") == 10 && pulse(*a).values.at("cfg.amount") == q16(Real::fromInt(2)),
           "config read into NativeState");
     for (int i = 0; i < 25; ++i) { a->step(); b->step(); }
-    check(pulse(*a).values.at("pulse") == 3 * Fixed::fromInt(2).raw, "generated tick logic runs (ticks 0, 10, 20)");
+    check(pulse(*a).values.at("pulse") == 3 * q16(Real::fromInt(2)), "generated tick logic runs (ticks 0, 10, 20)");
 
     const uint64_t h0 = a->checksum();
     std::string why;
@@ -61,8 +61,8 @@ int main() {
     a->saveState(snap);
     check(a->applyLiveData("native:pulse", R"({"period":4,"amount":0.5})", &why) == LiveEditResult::Ok,
           "config reload applies");
-    check(pulse(*a).values.at("cfg.period") == 4 && pulse(*a).values.at("cfg.amount") == Fixed::fromRatio(1, 2).raw &&
-          pulse(*a).values.at("pulse") == 3 * Fixed::fromInt(2).raw, "migrated cfg values, logic state kept");
+    check(pulse(*a).values.at("cfg.period") == 4 && pulse(*a).values.at("cfg.amount") == q16(Real::fromRatio(1, 2)) &&
+          pulse(*a).values.at("pulse") == 3 * q16(Real::fromInt(2)), "migrated cfg values, logic state kept");
     const auto& core = static_cast<game::GameCore&>(a->module());
     const auto loaded = core.native().loadedConfiguration("pulse");
     check(loaded && (*loaded)["period"].integer() == 4, "loadedConfiguration returns the new config");

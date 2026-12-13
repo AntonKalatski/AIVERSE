@@ -15,7 +15,7 @@ void ComputerPlayer::fidelity(Simulation& sim, GameCore& m) {
     auto& eco = gs.players[player_];
     auto rich = [&](const UnitType& t, int times, int extra) {
         for (auto& a : t.cost)
-            if (eco.stock[a.res] < a.value * times + Fixed::fromInt(extra)) return false;
+            if (eco.stock[a.res] < a.value * times + Real::fromInt(extra)) return false;
         return true;
     };
     auto pending = [&](auto pred) {

@@ -157,7 +157,7 @@ void GameView::drawObject(Renderer3D& r, EntityAnim& st, const SceneObject& o, f
     const bool immutablePlacement = cacheEnabled &&
         !hasFx && !tintOverride && !placement &&
         !o.parented && !o.posed && !o.vehicleBody.active && !st.dead && !o.moving && o.build >= 1.0f &&
-        (t.structure || t.speed <= Fixed{}) && show == &ch &&
+        (t.structure || t.speed <= Real{}) && show == &ch &&
         L.stages.empty() && L.lods.empty() &&
         ch.staticPlacementEligible &&
         std::memcmp(st.objXf.m, identity.m, sizeof(identity.m)) == 0;
@@ -378,7 +378,7 @@ void GameView::drawObject(Renderer3D& r, EntityAnim& st, const SceneObject& o, f
     }
     if (d.tint.w <= 0.0f && !(d.flags & kDrawKeepShadow)) return;   // fully transparent (view.entity_fx opacity 0): nothing to draw, no anchors
     // immobile, finished, plain placement: scenery the light baker captures / lightmaps (agent-lightbake)
-    if ((t.structure || t.speed <= Fixed{}) && !L.air && !st.dead && o.build >= 1 && !hasFx && !tintOverride && !placement) {
+    if ((t.structure || t.speed <= Real{}) && !L.air && !st.dead && o.build >= 1 && !hasFx && !tintOverride && !placement) {
         d.flags |= kDrawStatic;
         // Host adapter only: eligible immutable presentation is permitted to
         // use the renderer's opt-in revisioned CPU packet cache. ModelDraw

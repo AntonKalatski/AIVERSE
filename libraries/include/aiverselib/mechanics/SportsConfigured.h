@@ -8,7 +8,7 @@
 #include <vector>
 namespace aiverse::lib::mechanics {
 inline SportsRulesConfig sportsRulesConfig(const gameplay::GameplaySettings& settings){
-    const auto& p=settings.sports;SportsRulesConfig c;auto m=[](int64_t v){return Fixed::fromRatio(v,1000);};
+    const auto& p=settings.sports;SportsRulesConfig c;auto m=[](int64_t v){return Real::fromRatio(v,1000);};
     c.periods=uint32_t(p.periods);c.periodTicks=uint32_t(p.periodTicks);c.overtimeTicks=uint32_t(p.overtimeTicks);c.restartDelayTicks=uint32_t(p.restartDelayTicks);
     c.maxStoppageTicks=uint32_t(p.maxStoppageTicks);c.clock=SportsClockMode(p.clockMode);c.swapEnds=p.swapEnds;c.goldenGoal=p.goldenGoal;
     c.pickupRadius=m(p.pickupRadiusMilli);c.controlSpeed=m(p.controlSpeedMilli);c.friction=m(p.frictionMilli);c.tackleRange=m(p.tackleRangeMilli);
@@ -27,7 +27,7 @@ inline std::vector<std::string> sportsSettingsErrors(const gameplay::GameplaySet
 }
 namespace aiverse::lib::bots {
 inline SportsBotConfig sportsBotConfig(const gameplay::GameplaySettings& settings){
-    const auto& p=settings.sports;SportsBotConfig c;c.shootRange=Fixed::fromRatio(p.botShootRangeMilli,1000);c.tackleMilli=p.botTackleMilli;
+    const auto& p=settings.sports;SportsBotConfig c;c.shootRange=Real::fromRatio(p.botShootRangeMilli,1000);c.tackleMilli=p.botTackleMilli;
     c.reactionTicks=uint32_t(p.botReactionTicks);c.decisionTicks=uint32_t(p.botDecisionTicks);return c;
 }
 }

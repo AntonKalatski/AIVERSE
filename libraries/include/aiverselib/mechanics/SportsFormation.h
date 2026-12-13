@@ -9,7 +9,7 @@ namespace aiverse::lib::mechanics {
 inline constexpr std::size_t kSportsMaxSlots=32;
 enum class SportsRole:uint8_t{Keeper,Defender,Midfielder,Forward};
 enum class SportsTeamPhase:uint8_t{Attack,Defend,Neutral};
-struct SportsSlot{int64_t id=0;SportsRole role=SportsRole::Midfielder;Vec2 base{},attack{},defend{};Fixed ballPull{};};
+struct SportsSlot{int64_t id=0;SportsRole role=SportsRole::Midfielder;Vec2 base{},attack{},defend{};Real ballPull{};};
 struct SportsFormation{int64_t id=0;std::vector<SportsSlot> slots;};   // ascending slot ids
 struct SportsSlotPlayer{int64_t id=0;SportsRole role=SportsRole::Midfielder;Vec2 position{};};
 
@@ -23,7 +23,7 @@ inline bool valid(const SportsFormation& f){
 inline Vec2 sportsSlotTarget(const SportsField& field,const SportsSlot& slot,int attackDirection,SportsTeamPhase phase,Vec2 ball){
     auto frame=slot.base+(phase==SportsTeamPhase::Attack?slot.attack:phase==SportsTeamPhase::Defend?slot.defend:Vec2{});
     frame={fxClamp(frame.x,-1_fx,1_fx),fxClamp(frame.y,-1_fx,1_fx)};
-    auto d=Fixed::fromInt(attackDirection<0?-1:1);
+    auto d=Real::fromInt(attackDirection<0?-1:1);
     Vec2 p{frame.x*field.halfLength*d,frame.y*field.halfWidth*d};
     p+=(ball-p)*slot.ballPull;
     return {fxClamp(p.x,-field.halfLength,field.halfLength),fxClamp(p.y,-field.halfWidth,field.halfWidth)};
@@ -36,7 +36,7 @@ inline std::map<int64_t,int64_t> sportsAssignSlots(const SportsField& field,cons
     for(const auto& s:f.slots){auto it=previous.find(s.id);if(it!=previous.end()&&present(it->second)&&std::find(used.begin(),used.end(),it->second)==used.end()){out[s.id]=it->second;used.push_back(it->second);}}
     for(int pass=0;pass<2;++pass)for(const auto& s:f.slots){
         if(out.contains(s.id))continue;auto target=sportsSlotTarget(field,s,attackDirection,SportsTeamPhase::Neutral,{});
-        const SportsSlotPlayer* best=nullptr;Fixed bestD{};
+        const SportsSlotPlayer* best=nullptr;Real bestD{};
         for(const auto& p:players){
             if(std::find(used.begin(),used.end(),p.id)!=used.end()||(pass==0&&p.role!=s.role))continue;
             auto d=(p.position-target).lengthSq();if(!best||d<bestD||(d==bestD&&p.id<best->id)){best=&p;bestD=d;}

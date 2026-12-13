@@ -119,8 +119,8 @@ struct MapGrid {
     // maps, where every function below keeps its classic behaviour bit for bit.
     std::shared_ptr<const Surface> surf;
     // Derived projection of opted-in NEREID mean sea; 0 means legacy body.
-    std::vector<Fixed> planetSeaRadii;
-    Fixed liveSeaRadius(int body) const {return body>=0&&size_t(body)<planetSeaRadii.size()?planetSeaRadii[size_t(body)]:Fixed{};}
+    std::vector<Real> planetSeaRadii;
+    Real liveSeaRadius(int body) const {return body>=0&&size_t(body)<planetSeaRadii.size()?planetSeaRadii[size_t(body)]:Real{};}
     bool sphere() const { return surf != nullptr; }
     std::vector<uint8_t> flags;
     std::vector<int8_t> level;      // cliff level 0..9
@@ -137,11 +137,11 @@ struct MapGrid {
     std::vector<uint16_t> slope;
     uint16_t slopeLimit[16] = {};   // [0]: ground default, [k]: slope class k (layer bits 4..7)
     uint16_t sandLimit = 0, buildLimit = 0;
-    static uint16_t slopeUnits(Fixed risePerCell);  // Fixed -> 1/256 units, saturating
-    void enableHeightfield(Fixed levelHeight);      // derives slope + cliff levels (floor(h / levelHeight))
-    Fixed surfaceHeight(Fixed x, Fixed z) const;    // bilinear on corners (0 without corners)
-    Fixed cellHeight(int x, int y) const;           // centre of the cell: mean of its 4 corners
-    Vec3 gradient(Fixed x, Fixed z) const;          // dh/dx, 0, dh/dz of the cell under (x, z)
+    static uint16_t slopeUnits(Real risePerCell);  // Fixed -> 1/256 units, saturating
+    void enableHeightfield(Real levelHeight);      // derives slope + cliff levels (floor(h / levelHeight))
+    Real surfaceHeight(Real x, Real z) const;    // bilinear on corners (0 without corners)
+    Real cellHeight(int x, int y) const;           // centre of the cell: mean of its 4 corners
+    Vec3 gradient(Real x, Real z) const;          // dh/dx, 0, dh/dz of the cell under (x, z)
     uint16_t slopeLimitFor(uint8_t layer) const {
         const int cls = layer >> 4;
         return cls ? slopeLimit[cls] : (layer & 8) ? sandLimit : slopeLimit[0];
@@ -149,11 +149,11 @@ struct MapGrid {
     std::vector<uint16_t> blocked;  // structures covering the cell
     std::vector<uint8_t> creep;     // >0: creep present
     std::vector<int16_t> fieldRes;  // resource id of the field in this cell, -1 none
-    std::vector<Fixed> fieldAmt;
+    std::vector<Real> fieldAmt;
     std::vector<int16_t> region;    // region index, -1 none
     // dungeon / territory layers
     std::vector<uint8_t> dig;       // diggable kind + 1 (0: not diggable); such cells are solid until dug
-    std::vector<Fixed> digHp;       // remaining hardness
+    std::vector<Real> digHp;       // remaining hardness
     std::vector<uint8_t> digMark;   // bit (slot-1): marked for digging by that player
     std::vector<uint8_t> territory; // owner slot of the cell (0: nobody) - DK floor, territory-war front
     std::vector<uint8_t> wall;      // owner slot of a reinforced (fortified) rock cell, 0 plain rock: others may not dig it (territory.fortify)
@@ -176,9 +176,9 @@ struct MapGrid {
     bool canStep(int x0, int y0, int x1, int y1, uint8_t layer) const;
     int levelAt(int x, int y) const { return inside(x, y) ? level[size_t(index(x, y))] : 0; }
     bool passableAt(Vec3 p, uint8_t layer) const { int x, y; cellXY(p, x, y); return passable(x, y, layer); }
-    int cellX(Fixed x) const { return int(x.floorInt()); }
-    int cellY(Fixed z) const { return int(z.floorInt()); }
-    Vec3 cellCenter(int x, int y) const { if (surf) return surf->cellCenter(index(x, y)); return {Fixed::fromInt(x) + Fixed::fromRatio(1, 2), Fixed{}, Fixed::fromInt(y) + Fixed::fromRatio(1, 2)}; }
+    int cellX(Real x) const { return int(x.floorInt()); }
+    int cellY(Real z) const { return int(z.floorInt()); }
+    Vec3 cellCenter(int x, int y) const { if (surf) return surf->cellCenter(index(x, y)); return {Real::fromInt(x) + Real::fromRatio(1, 2), Real{}, Real::fromInt(y) + Real::fromRatio(1, 2)}; }
     void block(int x0, int y0, int fw, int fh, int delta);
     void setPathTelemetryEnabled(bool enabled){pathTelemetryEnabled_=enabled;if(!enabled)pathTelemetry_={};}
     const MapPathTelemetry& pathTelemetry()const noexcept{return pathTelemetry_;}
@@ -220,15 +220,15 @@ struct MapGrid {
     using PathRequests = nav::PathRequestQueue<MapPathKey, std::vector<Vec3>, MapPathJob>;
     uint32_t requestPath(Vec3 from, Vec3 to, uint8_t layer, int32_t priority, uint64_t tick, int maxNodes = 40000, int clearance = 0, bool soft = false) {
         MapPathKey k;
-        k.from[0] = from.x.raw; k.from[1] = from.y.raw; k.from[2] = from.z.raw;
-        k.to[0] = to.x.raw; k.to[1] = to.y.raw; k.to[2] = to.z.raw;
+        k.from[0] = q16(from.x); k.from[1] = q16(from.y); k.from[2] = q16(from.z);
+        k.to[0] = q16(to.x); k.to[1] = q16(to.y); k.to[2] = q16(to.z);
         k.maxNodes = maxNodes; k.layer = layer; k.clearance = uint8_t(std::clamp(clearance, 0, 255)); k.soft = soft ? 1 : 0;
         return pathRequests_.submit(k, priority, tick, !soft);
     }
     static MapPathJob pathJobOf(const MapPathKey& k) {
         MapPathJob j;
-        j.from = {Fixed::fromRaw(k.from[0]), Fixed::fromRaw(k.from[1]), Fixed::fromRaw(k.from[2])};
-        j.to = {Fixed::fromRaw(k.to[0]), Fixed::fromRaw(k.to[1]), Fixed::fromRaw(k.to[2])};
+        j.from = {fromQ16(k.from[0]), fromQ16(k.from[1]), fromQ16(k.from[2])};
+        j.to = {fromQ16(k.to[0]), fromQ16(k.to[1]), fromQ16(k.to[2])};
         j.layer = k.layer; j.maxNodes = k.maxNodes; j.clear = k.clearance; j.soft = k.soft != 0;
         return j;
     }
@@ -271,7 +271,7 @@ struct MapGrid {
     // surround paths) fall back to the grid search.
     enum PathMode : uint8_t { kPathGrid = 0, kPathNavMesh = 1, kPathHybrid = 2 };
     uint8_t pathMode = kPathGrid;
-    Fixed hybridMazeRatio = Fixed::fromRatio(15, 100);
+    Real hybridMazeRatio = Real::fromRatio(15, 100);
     int navStats[2] = {};  // queries answered by the navmesh / hybrid, fallbacks to the grid (diagnostics only)
     void setPathMode(uint8_t mode) { if (mode != pathMode) { pathMode = mode; nav_.clear(); hybrid_.clear(); } }
     void prepareNavMesh(uint8_t layer) { if (pathMode != kPathGrid && !surf) navFor(layer); if (pathMode == kPathHybrid && !surf) hpaRefresh(hpaFor(layer)); }   // build at load, not mid-match
@@ -314,7 +314,7 @@ struct MapGrid {
     void resetHpaSphere() { sphereHpa_.clear(); }
     // A path given as grid cells (start..goal) on a planet, without string pulling: HPA* (true) or plain A*.
     bool sphereCellPath(int s, int g, uint8_t layer, bool hpa, std::vector<int>& cells, int maxNodes = 1 << 30);
-    static int clearanceFor(Fixed radius);  // body radius -> cells of clearance
+    static int clearanceFor(Real radius);  // body radius -> cells of clearance
     bool lineWalkable(int x0, int y0, int x1, int y1, uint8_t layer) const;
     bool nearestPassable(int& x, int& y, uint8_t layer, int radius = 12) const;
 
@@ -341,7 +341,7 @@ struct MapGrid {
     bool canMoveCells(int c0, int c1, uint8_t layer) const;
     bool canMoveDir(int c0, int k, uint8_t layer) const;   // sphere: step to neighbour k (Surface::kDx/kDy order)
     // Sphere: derives slopes / cliff levels from the bodies' face corners (rules terrain.model heightfield).
-    void enableSphereHeights(Fixed levelHeight);
+    void enableSphereHeights(Real levelHeight);
 
 private:
     bool pathTelemetryEnabled_=false;
@@ -435,7 +435,7 @@ struct SpatialHash : spatial::DenseBuckets<Entity> {
     std::shared_ptr<const Surface> surf;
     void reset(int worldW, int worldH, int cellSize = 4);
     void insert(Entity e, Vec3 p);
-    template <class Fn> void query(Vec3 p, Fixed radius, Fn&& fn) const {
+    template <class Fn> void query(Vec3 p, Real radius, Fn&& fn) const {
         if (surf) {
             thread_local std::vector<int32_t> nearBuckets;
             surf->bucketsAround(p, radius, nearBuckets);

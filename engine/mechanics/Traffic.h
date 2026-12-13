@@ -29,7 +29,7 @@ enum class TrafficAxis : uint8_t { X = 0, Z = 1 };
 enum class TrafficLight : uint8_t { Green = 0, Yellow = 1, Red = 2 };
 
 struct TrafficNetConfig {
-    Fixed laneWidth = Fixed::fromInt(1);   // cells
+    Real laneWidth = Real::fromInt(1);   // cells
     int parkingLanes = 0;                  // outer lanes per side left to parked cars
     int maxRoadWidth = 6;                  // cells: a run longer than this is "along" the road
     bool leftHand = false;
@@ -49,13 +49,13 @@ struct TrafficPiece {
     // from the centre line (positive: right of the +along direction), so centre() is 0. axis is the main direction
     // of its chord (signal phases of junctions use the arm's side instead). Grid pieces leave `line` empty.
     std::vector<Vec2> line;
-    std::vector<Fixed> at;
-    Fixed len{};
-    Fixed laneW{}, median{};               // lane width (0: the net's), cells between the two directions
+    std::vector<Real> at;
+    Real len{};
+    Real laneW{}, median{};               // lane width (0: the net's), cells between the two directions
     std::array<int8_t, 2> side{-1, -1};    // the junction side at end 0 / 1 (kTrafficWest..)
     std::array<int8_t, 2> dirLanes{-1, -1};   // driving lanes going -along / +along (-1: `lanes` both ways)
     bool curved() const { return !line.empty(); }
-    Fixed centre() const { return curved() ? Fixed{} : Fixed::fromRatio(across0 + across1 + 1, 2); }
+    Real centre() const { return curved() ? Real{} : Real::fromRatio(across0 + across1 + 1, 2); }
     int width() const { return across1 - across0 + 1; }
     int length() const { return along1 - along0 + 1; }
 };
@@ -65,7 +65,7 @@ struct TrafficJunction {
     std::array<int, 4> piece{-1, -1, -1, -1};   // attached piece by side (kTrafficWest..)
     bool signal = false;                   // three or more driven arms
     int arms() const { int n = 0; for (int p : piece) n += p >= 0; return n; }
-    Vec2 centre() const { return {Fixed::fromRatio(x0 + x1 + 1, 2), Fixed::fromRatio(z0 + z1 + 1, 2)}; }
+    Vec2 centre() const { return {Real::fromRatio(x0 + x1 + 1, 2), Real::fromRatio(z0 + z1 + 1, 2)}; }
 };
 
 struct TrafficNet {
@@ -77,36 +77,36 @@ struct TrafficNet {
 };
 
 namespace trafficDetail {
-inline Vec2 normalised(Vec2 v) { const Fixed l = v.length(); return l.raw > 0 ? v / l : Vec2{}; }
-inline Fixed cross(Vec2 a, Vec2 b) { return a.x * b.y - a.y * b.x; }
+inline Vec2 normalised(Vec2 v) { const Real l = v.length(); return l > Real{} ? v / l : Vec2{}; }
+inline Real cross(Vec2 a, Vec2 b) { return a.x * b.y - a.y * b.x; }
 // curved pieces: segment index for an along value, point and unit tangent there
-inline size_t curveSeg(const TrafficPiece& p, Fixed along) {
+inline size_t curveSeg(const TrafficPiece& p, Real along) {
     size_t lo = 0, hi = p.at.size() - 1;
     while (hi - lo > 1) { const size_t m = (lo + hi) / 2; (p.at[m] <= along ? lo : hi) = m; }
     return lo;
 }
-inline Vec2 curveTangent(const TrafficPiece& p, Fixed along) {
-    if (p.line.size() < 2) return {Fixed::fromInt(1), {}};
+inline Vec2 curveTangent(const TrafficPiece& p, Real along) {
+    if (p.line.size() < 2) return {Real::fromInt(1), {}};
     const size_t i = curveSeg(p, along);
     return normalised(p.line[i + 1] - p.line[i]);
 }
-inline Vec2 curvePoint(const TrafficPiece& p, Fixed along) {
+inline Vec2 curvePoint(const TrafficPiece& p, Real along) {
     if (p.line.size() < 2) return p.line.empty() ? Vec2{} : p.line[0];
-    along = fxClamp(along, Fixed{}, p.len);
+    along = fxClamp(along, Real{}, p.len);
     const size_t i = curveSeg(p, along);
-    const Fixed span = p.at[i + 1] - p.at[i];
-    const Fixed t = span.raw > 0 ? (along - p.at[i]) / span : Fixed{};
+    const Real span = p.at[i + 1] - p.at[i];
+    const Real t = span > Real{} ? (along - p.at[i]) / span : Real{};
     return p.line[i] + (p.line[i + 1] - p.line[i]) * t;
 }
-inline Vec2 at(const TrafficPiece& p, Fixed along, Fixed across) {
+inline Vec2 at(const TrafficPiece& p, Real along, Real across) {
     if (p.curved()) { const Vec2 t = curveTangent(p, along); return curvePoint(p, along) + Vec2{-t.y, t.x} * across; }
     return p.axis == TrafficAxis::X ? Vec2{along, across} : Vec2{across, along};
 }
-inline Vec2 axisDir(TrafficAxis a, int dir) { const Fixed s = Fixed::fromInt(dir); return a == TrafficAxis::X ? Vec2{s, {}} : Vec2{{}, s}; }
+inline Vec2 axisDir(TrafficAxis a, int dir) { const Real s = Real::fromInt(dir); return a == TrafficAxis::X ? Vec2{s, {}} : Vec2{{}, s}; }
 } // namespace trafficDetail
 
 // Direction of travel `dir` (+1 / -1 along) on the piece at `along` (grid pieces: the axis).
-inline Vec2 trafficDir(const TrafficPiece& p, Fixed along, int dir) {
+inline Vec2 trafficDir(const TrafficPiece& p, Real along, int dir) {
     if (!p.curved()) return trafficDetail::axisDir(p.axis, dir);
     const Vec2 t = trafficDetail::curveTangent(p, along);
     return dir > 0 ? t : Vec2{-t.x, -t.y};
@@ -133,42 +133,42 @@ inline TrafficAxis trafficApproachAxis(const TrafficPiece& p, int end) {
 }
 
 // Across coordinate of lane k (0 = next to the centre line) for traffic moving `dir` (+1 / -1) along the piece.
-inline Fixed trafficLaneAcross(const TrafficNet& n, const TrafficPiece& p, int dir, int k) {
+inline Real trafficLaneAcross(const TrafficNet& n, const TrafficPiece& p, int dir, int k) {
     if (p.curved()) {
-        const Fixed lw = p.laneW.raw > 0 ? p.laneW : n.cfg.laneWidth;
-        const Fixed off = p.median / 2 + lw * k + lw / 2;
+        const Real lw = p.laneW > Real{} ? p.laneW : n.cfg.laneWidth;
+        const Real off = p.median / 2 + lw * k + lw / 2;
         return n.cfg.leftHand ? -off * dir : off * dir;
     }
-    const Fixed off = n.cfg.laneWidth * k + n.cfg.laneWidth / 2;
+    const Real off = n.cfg.laneWidth * k + n.cfg.laneWidth / 2;
     int s = p.axis == TrafficAxis::X ? dir : -dir;   // right of +x is +z, right of +z is -x (z grows down the screen)
     if (n.cfg.leftHand) s = -s;
     return p.centre() + off * s;
 }
 // Point of lane (dir, k) at `along`.
-inline Vec2 trafficLanePoint(const TrafficNet& n, const TrafficPiece& p, int dir, int k, Fixed along) {
+inline Vec2 trafficLanePoint(const TrafficNet& n, const TrafficPiece& p, int dir, int k, Real along) {
     return trafficDetail::at(p, along, trafficLaneAcross(n, p, dir, k));
 }
 // Along coordinate where lane traffic moving `dir` enters the piece (start) / leaves it (end).
-inline Fixed trafficPieceStart(const TrafficPiece& p, int dir) {
-    if (p.curved()) return dir > 0 ? Fixed{} : p.len;
-    return Fixed::fromInt(dir > 0 ? p.along0 : p.along1 + 1);
+inline Real trafficPieceStart(const TrafficPiece& p, int dir) {
+    if (p.curved()) return dir > 0 ? Real{} : p.len;
+    return Real::fromInt(dir > 0 ? p.along0 : p.along1 + 1);
 }
-inline Fixed trafficPieceEnd(const TrafficPiece& p, int dir) {
-    if (p.curved()) return dir > 0 ? p.len : Fixed{};
-    return Fixed::fromInt(dir > 0 ? p.along1 + 1 : p.along0);
+inline Real trafficPieceEnd(const TrafficPiece& p, int dir) {
+    if (p.curved()) return dir > 0 ? p.len : Real{};
+    return Real::fromInt(dir > 0 ? p.along1 + 1 : p.along0);
 }
 namespace trafficDetail {
 // curved pieces: nearest point of the centre line: along and signed across
-inline void curveProject(const TrafficPiece& p, Vec2 q, Fixed& along, Fixed& across) {
+inline void curveProject(const TrafficPiece& p, Vec2 q, Real& along, Real& across) {
     along = {}; across = {};
-    Fixed best{};
+    Real best{};
     bool have = false;
     for (size_t i = 0; i + 1 < p.line.size(); ++i) {
         const Vec2 a = p.line[i], d = p.line[i + 1] - a;
-        const Fixed L2 = d.lengthSq();
-        const Fixed t = L2.raw > 0 ? fxClamp((q - a).dot(d) / L2, Fixed{}, Fixed::fromInt(1)) : Fixed{};
+        const Real L2 = d.lengthSq();
+        const Real t = L2 > Real{} ? fxClamp((q - a).dot(d) / L2, Real{}, Real::fromInt(1)) : Real{};
         const Vec2 c = a + d * t;
-        const Fixed dist = (q - c).lengthSq();
+        const Real dist = (q - c).lengthSq();
         if (!have || dist < best) {
             have = true; best = dist;
             along = p.at[i] + (p.at[i + 1] - p.at[i]) * t;
@@ -178,46 +178,46 @@ inline void curveProject(const TrafficPiece& p, Vec2 q, Fixed& along, Fixed& acr
     }
 }
 } // namespace trafficDetail
-inline Fixed trafficAlongOf(const TrafficPiece& p, Vec2 q) {
-    if (p.curved()) { Fixed a, c; trafficDetail::curveProject(p, q, a, c); return a; }
+inline Real trafficAlongOf(const TrafficPiece& p, Vec2 q) {
+    if (p.curved()) { Real a, c; trafficDetail::curveProject(p, q, a, c); return a; }
     return p.axis == TrafficAxis::X ? q.x : q.y;
 }
-inline Fixed trafficAcrossOf(const TrafficPiece& p, Vec2 q) {
-    if (p.curved()) { Fixed a, c; trafficDetail::curveProject(p, q, a, c); return c; }
+inline Real trafficAcrossOf(const TrafficPiece& p, Vec2 q) {
+    if (p.curved()) { Real a, c; trafficDetail::curveProject(p, q, a, c); return c; }
     return p.axis == TrafficAxis::X ? q.y : q.x;
 }
 // Points of lane (dir, k) of a curved piece from `from` to its end, about one cell apart (neither end included), for
 // a route to follow the curve; empty for grid pieces (their lanes are straight).
-inline std::vector<Vec2> trafficLaneCurve(const TrafficNet& n, const TrafficPiece& p, int dir, int k, Fixed from) {
+inline std::vector<Vec2> trafficLaneCurve(const TrafficNet& n, const TrafficPiece& p, int dir, int k, Real from) {
     std::vector<Vec2> out;
     if (!p.curved()) return out;
-    const Fixed end = dir > 0 ? p.len : Fixed{}, step = Fixed::fromInt(dir);
-    for (Fixed a = from + step; dir > 0 ? a < end - Fixed::fromRatio(1, 2) : a > end + Fixed::fromRatio(1, 2); a += step)
+    const Real end = dir > 0 ? p.len : Real{}, step = Real::fromInt(dir);
+    for (Real a = from + step; dir > 0 ? a < end - Real::fromRatio(1, 2) : a > end + Real::fromRatio(1, 2); a += step)
         out.push_back(trafficLanePoint(n, p, dir, k, a));
     return out;
 }
 // Points of lane (dir, k) strictly between along `from` and `to` (travelling dir), about one cell apart and at least
 // half a cell from both ends; empty for grid pieces. For a route that stops part way along a curved piece.
-inline std::vector<Vec2> trafficLaneBetween(const TrafficNet& n, const TrafficPiece& p, int dir, int k, Fixed from, Fixed to) {
+inline std::vector<Vec2> trafficLaneBetween(const TrafficNet& n, const TrafficPiece& p, int dir, int k, Real from, Real to) {
     std::vector<Vec2> out;
     if (!p.curved()) return out;
-    const Fixed step = Fixed::fromInt(dir), half = Fixed::fromRatio(1, 2);
-    for (Fixed a = from + step; dir > 0 ? a < to - half : a > to + half; a += step) out.push_back(trafficLanePoint(n, p, dir, k, a));
+    const Real step = Real::fromInt(dir), half = Real::fromRatio(1, 2);
+    for (Real a = from + step; dir > 0 ? a < to - half : a > to + half; a += step) out.push_back(trafficLanePoint(n, p, dir, k, a));
     return out;
 }
 // Length of the piece in cells (grid: cells along, curved: the centre line).
-inline Fixed trafficPieceLength(const TrafficPiece& p) { return p.curved() ? p.len : Fixed::fromInt(p.length()); }
+inline Real trafficPieceLength(const TrafficPiece& p) { return p.curved() ? p.len : Real::fromInt(p.length()); }
 // A point half a cell beyond the carriageway edge at `along`, on the high (`side` > 0, larger across) or low side:
 // where a bin, a stop sign or a waiting pedestrian stands next to the road.
-inline Fixed trafficKerbAcross(const TrafficNet& n, const TrafficPiece& p, int side) {
-    if (!p.curved()) return side > 0 ? Fixed::fromInt(p.across1 + 1) + Fixed::fromRatio(1, 2) : Fixed::fromInt(p.across0) - Fixed::fromRatio(1, 2);
-    const Fixed lw = p.laneW.raw > 0 ? p.laneW : n.cfg.laneWidth;
+inline Real trafficKerbAcross(const TrafficNet& n, const TrafficPiece& p, int side) {
+    if (!p.curved()) return side > 0 ? Real::fromInt(p.across1 + 1) + Real::fromRatio(1, 2) : Real::fromInt(p.across0) - Real::fromRatio(1, 2);
+    const Real lw = p.laneW > Real{} ? p.laneW : n.cfg.laneWidth;
     // the lanes on this side are the ones moving +along (right-hand traffic) when side > 0
     const int dir = (side > 0) != n.cfg.leftHand ? 1 : -1;
-    const Fixed edge = p.median / 2 + lw * trafficLanes(p, dir) + Fixed::fromRatio(1, 2);
+    const Real edge = p.median / 2 + lw * trafficLanes(p, dir) + Real::fromRatio(1, 2);
     return side > 0 ? edge : -edge;
 }
-inline Vec2 trafficKerbPoint(const TrafficNet& n, const TrafficPiece& p, Fixed along, int side) {
+inline Vec2 trafficKerbPoint(const TrafficNet& n, const TrafficPiece& p, Real along, int side) {
     return trafficDetail::at(p, along, trafficKerbAcross(n, p, side));
 }
 // Direction leaving junction j through `side` along the piece attached there (+1 / -1 along it).
@@ -288,7 +288,7 @@ inline TrafficNet buildTrafficNet(int w, int h, const std::vector<uint8_t>& road
             p.axis = k == 1 ? TrafficAxis::X : TrafficAxis::Z;
             if (p.axis == TrafficAxis::X) { p.along0 = bx0; p.along1 = bx1; p.across0 = bz0; p.across1 = bz1; }
             else { p.along0 = bz0; p.along1 = bz1; p.across0 = bx0; p.across1 = bx1; }
-            const int64_t perSide = (Fixed::fromInt(p.width()) / 2 / fxMax(cfg.laneWidth, Fixed::fromRatio(1, 8))).floorInt();
+            const int64_t perSide = (Real::fromInt(p.width()) / 2 / fxMax(cfg.laneWidth, Real::fromRatio(1, 8))).floorInt();
             // Keep the lane calculation wide until the final checked conversion.
             // No parking lane on narrow streets.
             const int64_t driving = perSide - std::min<int64_t>(cfg.parkingLanes, std::max<int64_t>(0, perSide - 1));
@@ -352,58 +352,58 @@ inline uint32_t trafficUntilGreen(const TrafficSignalTiming& t, uint32_t offset,
 // ------------------------------------------------------------------ the bot driver
 
 struct TrafficDriverParams {
-    Fixed steerGain = Fixed::fromInt(5);              // steer per turn of heading error
-    Fixed throttleGain = Fixed::fromRatio(1, 2);      // throttle per m/s below the target
-    Fixed brakeGain = Fixed::fromRatio(1, 3);         // brake per m/s above the target
-    Fixed deadband = Fixed::fromRatio(3, 10);         // m/s
+    Real steerGain = Real::fromInt(5);              // steer per turn of heading error
+    Real throttleGain = Real::fromRatio(1, 2);      // throttle per m/s below the target
+    Real brakeGain = Real::fromRatio(1, 3);         // brake per m/s above the target
+    Real deadband = Real::fromRatio(3, 10);         // m/s
 };
 // Pedals and steering that bring the car (yaw in library turns, forward speed m/s, position in cells) toward the
 // pursuit point `target` at `targetSpeed` m/s. Below 0.5 m/s it never touches the brake pedal (the wheeled automatic
 // would select reverse): it holds the handbrake or pulls away.
-inline VehicleInput trafficDriverInput(const TrafficDriverParams& prm, Fixed yaw, Fixed speed, Vec2 pos, Vec2 target, Fixed targetSpeed) {
+inline VehicleInput trafficDriverInput(const TrafficDriverParams& prm, Real yaw, Real speed, Vec2 pos, Vec2 target, Real targetSpeed) {
     VehicleInput in;
     const Vec2 d = target - pos;
-    if (d.lengthSq().raw > 0) {
-        const Fixed want = fxAtan2Turns(d.x, d.y);   // yaw 0 faces +z, a quarter turn +x
-        const Fixed err = vehicleDetail::wrap(want - yaw);
+    if (d.lengthSq() > Real{}) {
+        const Real want = fxAtan2Turns(d.x, d.y);   // yaw 0 faces +z, a quarter turn +x
+        const Real err = vehicleDetail::wrap(want - yaw);
         in.steer = fxClamp(err * prm.steerGain, -1_fx, 1_fx);
         // Slow down BEFORE chasing a point beside/behind the vehicle.
-        const Fixed angle=fxAbs(err);
-        if(angle>Fixed::fromRatio(1,16))
-            targetSpeed=fxMin(targetSpeed,fxMax(Fixed::fromRatio(3,2),Fixed::fromInt(6)*(1_fx-fxMin(angle*4,1_fx))));
+        const Real angle=fxAbs(err);
+        if(angle>Real::fromRatio(1,16))
+            targetSpeed=fxMin(targetSpeed,fxMax(Real::fromRatio(3,2),Real::fromInt(6)*(1_fx-fxMin(angle*4,1_fx))));
     }
-    const Fixed dv = targetSpeed - speed;
+    const Real dv = targetSpeed - speed;
     // near a standstill the brake pedal would select reverse: hold the handbrake instead, or pull away
-    if (speed < Fixed::fromRatio(1, 2) && speed.raw >= 0 && dv <= prm.deadband) { in.handbrake = true; return in; }
-    if (dv > prm.deadband) in.throttle = fxClamp(dv * prm.throttleGain, Fixed::fromRatio(1, 5), 1_fx);
-    else if (dv < -prm.deadband) in.brake = fxClamp(-dv * prm.brakeGain, Fixed::fromRatio(1, 10), 1_fx);
-    else in.throttle = Fixed::fromRatio(1, 10);
-    if (speed.raw < 0) { in.brake = {}; in.throttle = Fixed::fromRatio(1, 2); }   // rolled back: drive forward again
+    if (speed < Real::fromRatio(1, 2) && speed >= Real{} && dv <= prm.deadband) { in.handbrake = true; return in; }
+    if (dv > prm.deadband) in.throttle = fxClamp(dv * prm.throttleGain, Real::fromRatio(1, 5), 1_fx);
+    else if (dv < -prm.deadband) in.brake = fxClamp(-dv * prm.brakeGain, Real::fromRatio(1, 10), 1_fx);
+    else in.throttle = Real::fromRatio(1, 10);
+    if (speed < Real{}) { in.brake = {}; in.throttle = Real::fromRatio(1, 2); }   // rolled back: drive forward again
     return in;
 }
 // Highest speed (m/s) from which the car still stops within `metres` at `decel` m/s^2.
-inline Fixed trafficStopSpeed(Fixed metres, Fixed decel) { return metres.raw <= 0 ? Fixed{} : fxSqrt(metres * decel * 2); }
+inline Real trafficStopSpeed(Real metres, Real decel) { return metres <= Real{} ? Real{} : fxSqrt(metres * decel * 2); }
 
 // Pure pursuit point: `pos` projected onto the polyline pts[0] -> pts[1] -> ... (pts[0] = the last point passed),
 // then `ahead` cells further along it (the last point if the polyline is shorter). A car beside its lane is pulled
 // back onto it within about `ahead` cells.
-inline Vec2 trafficPursuit(Vec2 pos, const std::vector<Vec2>& pts, Fixed ahead) {
+inline Vec2 trafficPursuit(Vec2 pos, const std::vector<Vec2>& pts, Real ahead) {
     if (pts.empty()) return pos;
     if (pts.size() == 1) return pts[0];
     // the closest point over the first segments
-    size_t seg = 0; Fixed bestT{}, bestD{};
+    size_t seg = 0; Real bestT{}, bestD{};
     for (size_t i = 0; i + 1 < pts.size() && i < 3; ++i) {
         const Vec2 ab = pts[i + 1] - pts[i];
-        const Fixed l2 = ab.lengthSq();
-        const Fixed t = l2.raw > 0 ? fxClamp((pos - pts[i]).dot(ab) / l2, Fixed{}, 1_fx) : Fixed{};
-        const Fixed d = (pos - (pts[i] + ab * t)).lengthSq();
+        const Real l2 = ab.lengthSq();
+        const Real t = l2 > Real{} ? fxClamp((pos - pts[i]).dot(ab) / l2, Real{}, 1_fx) : Real{};
+        const Real d = (pos - (pts[i] + ab * t)).lengthSq();
         if (i == 0 || d < bestD) { bestD = d; bestT = t; seg = i; }
     }
     Vec2 a = pts[seg] + (pts[seg + 1] - pts[seg]) * bestT;
     for (size_t i = seg + 1; i < pts.size(); ++i) {
         const Vec2 b = pts[i], d = b - a;
-        const Fixed l = d.length();
-        if (l >= ahead && l.raw > 0) return a + d * (ahead / l);
+        const Real l = d.length();
+        if (l >= ahead && l > Real{}) return a + d * (ahead / l);
         ahead = ahead - l;
         a = b;
     }
@@ -413,7 +413,7 @@ inline Vec2 trafficPursuit(Vec2 pos, const std::vector<Vec2>& pts, Fixed ahead) 
 // Quadratic Bezier from a through b (control) to c, `steps` points without a (ending at c).
 inline void trafficCurve(Vec2 a, Vec2 b, Vec2 c, int steps, std::vector<Vec2>& out) {
     for (int i = 1; i <= steps; ++i) {
-        const Fixed t = Fixed::fromRatio(i, steps), u = 1_fx - t;
+        const Real t = Real::fromRatio(i, steps), u = 1_fx - t;
         out.push_back(a * (u * u) + b * (u * t * 2) + c * (t * t));
     }
 }

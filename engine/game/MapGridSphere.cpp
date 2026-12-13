@@ -36,7 +36,7 @@ bool MapGrid::canMoveDir(int c0, int k, uint8_t layer) const {
     return st(c0, o1) && st(c0, o2) && st(o1, c1) && st(o2, c1);
 }
 
-void MapGrid::enableSphereHeights(Fixed levelHeight) {
+void MapGrid::enableSphereHeights(Real levelHeight) {
     hf = true;
     slope.assign(size_t(w * h), 0);
     for (int c = 0; c < w * h; ++c) {
@@ -45,14 +45,14 @@ void MapGrid::enableSphereHeights(Fixed levelHeight) {
         const int64_t a = surf->corner(b, f, x, y), bb = surf->corner(b, f, x + 1, y);
         const int64_t cc = surf->corner(b, f, x, y + 1), d = surf->corner(b, f, x + 1, y + 1);
         const int64_t gx = (bb - a) + (d - cc), gz = (cc - a) + (d - bb);
-        int64_t s = fxSqrt(Fixed::fromInt((gx * gx + gz * gz) * 256 * 256 / 4)).floorInt() / 16;
+        int64_t s = fxSqrt(Real::fromInt((gx * gx + gz * gz) * 256 * 256 / 4)).floorInt() / 16;
         for (int64_t e : {bb - a, d - cc, cc - a, d - bb}) s = std::max(s, (e < 0 ? -e : e) * 16);
         // rise per cell -> rise per world unit (planet cells are cellSize units wide)
-        const Fixed cs = surf->cellSize(b);
-        if (cs.raw > 0) s = (s * Fixed::kOne) / cs.raw;
+        const Real cs = surf->cellSize(b);
+        if (cs > Real{}) s = (s * kQ16One) / q16(cs);
         slope[size_t(c)] = uint16_t(std::min<int64_t>(s, 65535));
-        const Fixed hc = surf->cellHeight(c);
-        int lv = levelHeight.raw > 0 ? int((hc / levelHeight).floorInt()) : 0;
+        const Real hc = surf->cellHeight(c);
+        int lv = levelHeight > Real{} ? int((hc / levelHeight).floorInt()) : 0;
         level[size_t(c)] = int8_t(std::clamp(lv, 0, 9));
     }
     clearanceDirty = true;
@@ -82,12 +82,12 @@ bool MapGrid::lineWalkableSphere(int a, int b, uint8_t layer) const {
     const spatial::CubeSphere& cs = surf->cubeOf(body);
     const Vec3 da = surf->cellDir(a), db = surf->cellDir(b);
     // samples every third of a cell along the chord (cellFromDir takes any non-zero vector)
-    const Fixed cellTurn = Fixed::fromRatio(1, 4 * cs.faceSize());
-    const Fixed arc = spatial::sphereArcTurns(da, db);
+    const Real cellTurn = Real::fromRatio(1, 4 * cs.faceSize());
+    const Real arc = spatial::sphereArcTurns(da, db);
     const int n = int((arc * 3 / cellTurn).floorInt()) + 2;
     int cur = a;
     for (int i = 1; i <= n; ++i) {
-        const Vec3 p = da + (db - da) * Fixed::fromRatio(i, n);
+        const Vec3 p = da + (db - da) * Real::fromRatio(i, n);
         const spatial::SphereCell sc = cs.cell(cs.cellFromDir(p));
         const int c = surf->gridCell(body, sc.face, sc.x, sc.y);
         if (c == cur) continue;
@@ -104,7 +104,7 @@ bool MapGrid::astarSphere(int start, int goal, uint8_t layer, int maxNodes, std:
     const int body = surf->bodyOfCell(start);
     const int N = surf->cubeOf(body).faceSize();
     const Vec3 gd = surf->cellDir(goal);
-    const Fixed hk = Fixed::fromInt(9 * 4 * N) / spatial::kFxTwoPi;
+    const Real hk = Real::fromInt(9 * 4 * N) / spatial::kFxTwoPi;
     auto heur = [&](int c) { return uint32_t((((surf->cellDir(c) - gd).length()) * hk).floorInt()); };
     auto steps = [&](int cur, auto&& relax) {
         for (int k = 0; k < 8; ++k) {
@@ -161,8 +161,8 @@ bool MapGrid::findPathSphere(Vec3 from, Vec3 to, uint8_t layer, std::vector<Vec3
                     }
         }
         const int N = surf->cubeOf(body).faceSize();
-        const Fixed cellsApart = target < 0 ? Fixed{} : (surf->cellDir(s) - surf->cellDir(target)).length() * Fixed::fromInt(4 * N) / spatial::kFxTwoPi;
-        if (target >= 0 && cellsApart > Fixed::fromInt(2 * SphereHpaTopo::kC)) {
+        const Real cellsApart = target < 0 ? Real{} : (surf->cellDir(s) - surf->cellDir(target)).length() * Real::fromInt(4 * N) / spatial::kFxTwoPi;
+        if (target >= 0 && cellsApart > Real::fromInt(2 * SphereHpaTopo::kC)) {
             routed = hpaPathSphere(s, target, layer, cells);
             found = routed && goalOk;
             ++hpaStats[routed ? 0 : 1];

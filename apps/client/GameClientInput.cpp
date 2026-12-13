@@ -184,7 +184,7 @@ void GameClient::command(uint16_t type, float sx, float sy, bool queue) {
     c.units = selection_;
     float3 g;
     const bool hitGround = groundAt(sx, sy, g);
-    if (hitGround) c.point = {Fixed::fromInt(int64_t(std::lround(g.x * 256))) / 256, Fixed{}, Fixed::fromInt(int64_t(std::lround(g.z * 256))) / 256};
+    if (hitGround) c.point = {Real::fromInt(int64_t(std::lround(g.x * 256))) / 256, Real{}, Real::fromInt(int64_t(std::lround(g.z * 256))) / 256};
     if (planet() && hitGround) c.point = simPoint(g);   // planets: all three coordinates
     Entity t = pick(sx, sy);
     if (type != kCmdMove && type != kCmdPatrol) c.target = t;
@@ -205,8 +205,8 @@ GameClient::BuildPreview GameClient::buildPreview(float sx, float sy) {
     if (placeType_ < 0 || size_t(placeType_) >= rules_.types.size() || !groundAt(sx, sy, g)) return {};
     const UnitType& type = rules_.types[size_t(placeType_)];
     // Preserve the side of every half-cell boundary when converting a flat pick.
-    const auto fixed = [](float v) { return Fixed::fromRaw(int64_t(std::floor(double(v) * Fixed::kOne))); };
-    const Vec3 point = planet() ? simPoint(g) : Vec3{fixed(g.x), Fixed{}, fixed(g.z)};
+    const auto fixed = [](float v) { return fromQ16(int64_t(std::floor(double(v) * kQ16One))); };
+    const Vec3 point = planet() ? simPoint(g) : Vec3{fixed(g.x), Real{}, fixed(g.z)};
     const Vec3 centre = GameCore::snapToFootprint(type, point, mod().surface(*sim_));
     return {centre, true, mod().canPlace(*sim_, human_, uint16_t(placeType_), centre)};
 }
@@ -386,7 +386,7 @@ void GameClient::event(const Event& incoming) {
                 if (groundAt(e.x, e.y, g)) {
                     Command c;
                     c.type = mode_ == Mode::Claim ? kCmdClaim : kCmdAbility;
-                    c.point = {Fixed::fromRatio(int64_t(g.x * 256), 256), Fixed{}, Fixed::fromRatio(int64_t(g.z * 256), 256)};
+                    c.point = {Real::fromRatio(int64_t(g.x * 256), 256), Real{}, Real::fromRatio(int64_t(g.z * 256), 256)};
                     if (planet()) c.point = simPoint(g);
                     if (mode_ == Mode::Ability) {
                         c.param = abilityIndex_;

@@ -42,9 +42,9 @@ void GameCore::mechSetup(Simulation& sim, const Json& map) {
     if (M.rounds) { m.roundPhase = 0; m.phaseEnd = uint32_t((M.prepareTime * int64_t(sim.tickRate())).floorInt()); }
 }
 
-Fixed GameCore::marketPrice(Simulation& sim, int res) const {
+Real GameCore::marketPrice(Simulation& sim, int res) const {
     const MechState& m = sim.world().resource<GameState>()->mech;
-    return res >= 0 && size_t(res) < m.prices.size() ? m.prices[size_t(res)] : Fixed{};
+    return res >= 0 && size_t(res) < m.prices.size() ? m.prices[size_t(res)] : Real{};
 }
 
 // ================================================================= deck
@@ -60,20 +60,20 @@ bool GameCore::mechInHand(Simulation& sim, uint8_t player, int ability) const {
 bool GameCore::mechDeckAllows(Simulation& sim, uint8_t player, int ability, Vec3 point) const {
     if (!mechInHand(sim, player, ability)) return false;
     const MechRules& M = rules_.mech;
-    if (M.deployNear.raw <= 0 && !M.deployOwnHalf) return true;
+    if (M.deployNear <= Real{} && !M.deployOwnHalf) return true;
     World& w = sim.world();
     const GameState& gs = *w.resource<GameState>();
-    bool near = M.deployNear.raw <= 0;
-    Fixed sumX{};
+    bool near = M.deployNear <= Real{};
+    Real sumX{};
     int n = 0;
     w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-        if (o.player != player || u.hp.raw <= 0 || !rules_.types[u.type].structure) return;
+        if (o.player != player || u.hp <= Real{} || !rules_.types[u.type].structure) return;
         sumX += t.pos.x; ++n;
-        if (M.deployNear.raw > 0 && dist2D(t.pos, point) <= M.deployNear) near = true;
+        if (M.deployNear > Real{} && dist2D(t.pos, point) <= M.deployNear) near = true;
     });
     if (!near) return false;
     if (M.deployOwnHalf && n > 0) {
-        const Fixed mid = Fixed::fromInt(gs.grid.w) / 2;
+        const Real mid = Real::fromInt(gs.grid.w) / 2;
         const bool left = sumX / int64_t(n) < mid;
         if (left != (point.x < mid)) return false;
     }
@@ -122,10 +122,10 @@ bool GameCore::runPickItem(Simulation& sim, Entity e, Order& o) {
     }
     MechState& ms = state(sim).mech;
     size_t best = ms.groundItems.size();
-    Fixed bd{};
+    Real bd{};
     for (size_t i = 0; i < ms.groundItems.size(); ++i) {
-        Fixed d = dist2D(ms.groundItems[i].pos, p);
-        if (d <= Fixed::fromRatio(3, 2) && (best == ms.groundItems.size() || d < bd)) { best = i; bd = d; }
+        Real d = dist2D(ms.groundItems[i].pos, p);
+        if (d <= Real::fromRatio(3, 2) && (best == ms.groundItems.size() || d < bd)) { best = i; bd = d; }
     }
     if (best == ms.groundItems.size()) return true;
     const int slot = freeSlot(*inv);
@@ -146,11 +146,11 @@ bool GameCore::runTrade(Simulation& sim, Entity e, Order& o) {
     const uint8_t owner = w.get<Owner>(e).player;
     if (!w.alive(tr->home) || !w.has<Unit>(tr->home)) {   // home market lost: the nearest other own market
         tr->home = kNullEntity;
-        Fixed bd{};
+        Real bd{};
         const Vec3 p = w.get<Transform>(e).pos;
         w.each<Unit, Owner, Transform>([&](Entity x, Unit& u, Owner& ow, Transform& t) {
-            if (ow.player != owner || x == tr->dest || !rules_.types[u.type].mech.market || u.hp.raw <= 0) return;
-            Fixed d = dist2D(t.pos, p);
+            if (ow.player != owner || x == tr->dest || !rules_.types[u.type].mech.market || u.hp <= Real{}) return;
+            Real d = dist2D(t.pos, p);
             if (!tr->home.valid() || d < bd) { tr->home = x; bd = d; }
         });
         if (!tr->home.valid()) return true;
@@ -158,15 +158,15 @@ bool GameCore::runTrade(Simulation& sim, Entity e, Order& o) {
     const Entity goal = tr->loaded ? tr->home : tr->dest;
     auto* m = w.tryGet<Mobile>(e);
     if (!m) return true;
-    if (contactDistance(sim, e, goal) > Fixed::fromRatio(8, 10)) {
+    if (contactDistance(sim, e, goal) > Real::fromRatio(8, 10)) {
         const Vec3 gp = w.get<Transform>(goal).pos;
         if (!m->moving || dist2D(m->goal, gp) > kOne || (sim.tick() + e.index) % 40 == 0) moveTo(sim, e, gp, kHalf);
         return false;
     }
     if (!tr->loaded) { tr->loaded = true; return false; }
     tr->loaded = false;
-    const Fixed dist = dist2D(w.get<Transform>(tr->home).pos, w.get<Transform>(tr->dest).pos);
-    const Fixed gain = rules_.types[w.get<Unit>(e).type].mech.tradeRate * dist;
+    const Real dist = dist2D(w.get<Transform>(tr->home).pos, w.get<Transform>(tr->dest).pos);
+    const Real gain = rules_.types[w.get<Unit>(e).type].mech.tradeRate * dist;
     const int16_t cur = rules_.mech.currency >= 0 ? rules_.mech.currency : int16_t(0);
     addResource(sim, owner, uint16_t(cur), gain);
     sim.emit({kEvTraded, owner, e, tr->dest, cur, w.get<Transform>(e).pos});
@@ -180,7 +180,7 @@ bool GameCore::applyMechEconomyCommand(Simulation& sim, const Command& cmd) {
     GameState& gs = state(sim);
     MechState& ms = gs.mech;
     const MechRules& M = rules_.mech;
-    auto own = [&](Entity e) { return w.alive(e) && w.has<Unit>(e) && w.get<Owner>(e).player == cmd.player && w.get<Unit>(e).hp.raw > 0; };
+    auto own = [&](Entity e) { return w.alive(e) && w.has<Unit>(e) && w.get<Owner>(e).player == cmd.player && w.get<Unit>(e).hp > Real{}; };
     switch (cmd.type) {
     case kCmdTrade: {
         if (!M.market || cmd.units.empty() || !own(cmd.units[0])) return true;
@@ -188,18 +188,18 @@ bool GameCore::applyMechEconomyCommand(Simulation& sim, const Command& cmd) {
         if (!rules_.types[mu.type].mech.market || (mu.flags & kUnitUnderConstruction)) return true;
         const int res = int(cmd.param & 0xFF);
         const bool sell = (cmd.param >> 8) & 1;
-        if (res >= int(ms.prices.size()) || ms.prices[size_t(res)].raw <= 0 || res == M.currency) return true;
-        Fixed& price = ms.prices[size_t(res)];
+        if (res >= int(ms.prices.size()) || ms.prices[size_t(res)] <= Real{} || res == M.currency) return true;
+        Real& price = ms.prices[size_t(res)];
         auto& stock = gs.players[cmd.player].stock;
         const size_t cur = size_t(M.currency);
-        const Fixed base = M.basePrice[size_t(res)];
+        const Real base = M.basePrice[size_t(res)];
         if (sell) {
             if (stock[size_t(res)] < M.lot) return true;
             stock[size_t(res)] -= M.lot;
             addResource(sim, cmd.player, uint16_t(cur), price * (kOne - M.marketFee));
             price = fxMax(base / 5, price - M.priceStep);
         } else {
-            const Fixed cost = price * (kOne + M.marketFee);
+            const Real cost = price * (kOne + M.marketFee);
             if (stock[cur] < cost) { sim.emit({kEvNotEnough, cmd.player, kNullEntity, kNullEntity, int64_t(cur), {}}); return true; }
             stock[cur] -= cost;
             addResource(sim, cmd.player, uint16_t(res), M.lot);
@@ -213,7 +213,7 @@ bool GameCore::applyMechEconomyCommand(Simulation& sim, const Command& cmd) {
         const uint8_t to = w.get<Owner>(cmd.target).player;
         if (to != cmd.player && !(to != 0 && sim.allied(to, cmd.player))) return true;
         std::vector<Entity> go;
-        for (Entity e : cmd.units) if (own(e) && rules_.types[w.get<Unit>(e).type].mech.tradeRate.raw > 0 && w.has<Mobile>(e)) go.push_back(e);
+        for (Entity e : cmd.units) if (own(e) && rules_.types[w.get<Unit>(e).type].mech.tradeRate > Real{} && w.has<Mobile>(e)) go.push_back(e);
         for (Entity e : go) {
             if (!w.has<Trader>(e)) w.add<Trader>(e, Trader{});
             w.get<Trader>(e) = Trader{kNullEntity, cmd.target, false};
@@ -228,9 +228,9 @@ bool GameCore::applyMechEconomyCommand(Simulation& sim, const Command& cmd) {
         if (!M.tribute) return true;
         const int res = int(cmd.param & 0xFF);
         const uint8_t to = uint8_t((cmd.param >> 8) & 0xFF);
-        const Fixed amount = Fixed::fromInt(int64_t(cmd.param >> 16));
+        const Real amount = Real::fromInt(int64_t(cmd.param >> 16));
         auto* pt = sim.player(to);
-        if (!pt || !pt->alive || to == cmd.player || res >= int(rules_.resources.size()) || amount.raw <= 0) return true;
+        if (!pt || !pt->alive || to == cmd.player || res >= int(rules_.resources.size()) || amount <= Real{}) return true;
         auto& stock = gs.players[cmd.player].stock;
         if (stock[size_t(res)] < amount) return true;
         stock[size_t(res)] -= amount;
@@ -258,7 +258,7 @@ bool GameCore::applyMechEconomyCommand(Simulation& sim, const Command& cmd) {
                 for (auto& p : sim.players()) t = std::max(t, p.team);
                 me->team = uint8_t(t + 1);
                 if (gs.tickets.size() <= me->team) gs.tickets.resize(size_t(me->team) + 1, gs.victory.tickets);
-                if (gs.score.size() <= me->team) gs.score.resize(size_t(me->team) + 1, Fixed{});
+                if (gs.score.size() <= me->team) gs.score.resize(size_t(me->team) + 1, Real{});
                 sim.emit({kEvDiplomacy, cmd.player, kNullEntity, kNullEntity, int64_t(other), {}});
             }
         }
@@ -292,8 +292,8 @@ bool GameCore::applyMechEconomyCommand(Simulation& sim, const Command& cmd) {
         if (inv->charges[slot] <= 0) return true;
         Entity target = w.alive(cmd.target) && w.has<Unit>(cmd.target) ? cmd.target : u;
         Unit& tu = w.get<Unit>(target);
-        if (it.heal.raw > 0) tu.hp = fxMin(stat(sim, target, Stat::MaxHp), tu.hp + it.heal);
-        if (it.energy.raw > 0) tu.energy = fxMin(rules_.types[tu.type].maxEnergy, tu.energy + it.energy);
+        if (it.heal > Real{}) tu.hp = fxMin(stat(sim, target, Stat::MaxHp), tu.hp + it.heal);
+        if (it.energy > Real{}) tu.energy = fxMin(rules_.types[tu.type].maxEnergy, tu.energy + it.energy);
         if (it.status >= 0 && rules_.advancedEffects) {
             EffectCtx ctx; ctx.caster = u; ctx.owner = cmd.player; ctx.target = target; ctx.point = ctx.origin = w.get<Transform>(target).pos;
             addStatus(sim, target, it.status, it.statusDuration, ctx);
@@ -329,7 +329,7 @@ void GameCore::mechTickEconomy(Simulation& sim) {
     if (rules_.mech.hasItems || rules_.mech.any) {
         std::vector<Entity> add;
         w.each<Unit>([&](Entity e, Unit& u) {
-            if (rules_.types[u.type].mech.inventorySlots > 0 && u.hp.raw > 0 && !w.has<ItemBag>(e)) add.push_back(e);
+            if (rules_.types[u.type].mech.inventorySlots > 0 && u.hp > Real{} && !w.has<ItemBag>(e)) add.push_back(e);
         });
         for (Entity e : add) {
             ItemBag inv;

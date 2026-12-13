@@ -16,14 +16,14 @@ using namespace aiverse::terraweave::caverns;
 static void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 static std::shared_ptr<const game::Surface> makeSurface(){
     auto surface=std::make_shared<game::Surface>();
-    game::BodyDef body;body.id="planet";body.radius=Fixed::fromInt(100);body.faceSize=16;
+    game::BodyDef body;body.id="planet";body.radius=Real::fromInt(100);body.faceSize=16;
     surface->bodies.push_back(body);surface->build();return surface;
 }
 static Json region(uint64_t id,int face){
     CaveVolumeSnapshot volume;volume.settings.cellCm=1000;
     volume.settings.tunnelRadiusCm=100;volume.settings.chamberRadiusCm=250;
     volume.settings.minYcm=-600;volume.settings.maxYcm=-100;
-    CavePlanetAnchor anchor{"planet",face,Fixed::fromInt(8),Fixed::fromInt(8),800};
+    CavePlanetAnchor anchor{"planet",face,Real::fromInt(8),Real::fromInt(8),800};
     Json out=Json::object();out.set("version",Json::number(int64_t(1)));
     out.set("id",Json::string(std::to_string(id)));
     out.set("anchor",cavePlanetAnchorToJson(anchor));
@@ -60,7 +60,7 @@ static void checkBodyCut(const std::shared_ptr<const game::Surface>& surface){
         plan->anchor=entry.region.anchor;plan->surfaceRevision=7;
         plan->surfaceEpoch=9;plan->authorityRevision=entry.authority.volume.sourceRevision;
         const auto frame=CavePlanetFrame::make(surface,plan->anchor);
-        const auto one=Fixed::fromInt(1),minus=Fixed::fromInt(-1);
+        const auto one=Real::fromInt(1),minus=Real::fromInt(-1);
         const world::Triangle local{{minus,{},minus},{minus,{},one},{one,{},minus}};
         const world::Triangle native{frame.toBody(local.a),frame.toBody(local.b),frame.toBody(local.c)};
         CavePlanetCutSlot slot;slot.key={plan->anchor.face,0,0,1,0};
@@ -106,7 +106,7 @@ static void checkDemand(const std::shared_ptr<const game::Surface>& surface){
     demand=selectPlanetCaveDemand(set,surface,observers,{}, {2,9},cfg);
     check(demand.pinnedOverflow,"pinned overflow must gate host");
     cfg.maxRegions=8;
-    const auto local=first.originBody()+first.east()*Fixed::fromInt(20);
+    const auto local=first.originBody()+first.east()*Real::fromInt(20);
     observers={{0,game::Surface::anchor(0)+local}};
     demand=selectPlanetCaveDemand(set,surface,observers,{},{},cfg);
     check(demand.bodies.empty(),"enter hysteresis");
@@ -126,22 +126,22 @@ static void checkPlanetMotion(const std::shared_ptr<const game::Surface>& surfac
         const CavePlanetAnchor anchor{"planet",face,8_fx,8_fx,800};
         const auto frame=CavePlanetFrame::make(surface,anchor);
         const auto basis=cavePlanetMotionBasis(frame,world,frame.toSimulation({}));
-        check(basis.groundedCompatible&&basis.up.dot(frame.up())>Fixed::fromRatio(99,100),"radial motion up");
+        check(basis.groundedCompatible&&basis.up.dot(frame.up())>Real::fromRatio(99,100),"radial motion up");
         check(basis.magnitude>9_fx&&basis.magnitude<11_fx,"radial magnitude");
         lib::mechanics::MotionState state;
         lib::mechanics::MotionConfig cfg;
-        const auto falling=stepCavePlanetMotion(basis,cfg,state,{},1,Fixed::fromRatio(1,20));
-        check(falling.has_value()&&state.velocity.dot(basis.up)<Fixed{},"radial acceleration");
+        const auto falling=stepCavePlanetMotion(basis,cfg,state,{},1,Real::fromRatio(1,20));
+        check(falling.has_value()&&state.velocity.dot(basis.up)<Real{},"radial acceleration");
         world.get<physis::GravityField>(entity).mode=physis::GravityMode::Repel;
         const auto inverted=cavePlanetMotionBasis(frame,world,frame.toSimulation({}));
-        check(inverted.groundedCompatible&&inverted.up.dot(frame.up())<Fixed::fromRatio(-99,100),"inverted support");
+        check(inverted.groundedCompatible&&inverted.up.dot(frame.up())<Real::fromRatio(-99,100),"inverted support");
         world.get<physis::GravityField>(entity).mode=physis::GravityMode::Attract;
     }
     const auto frame=CavePlanetFrame::make(surface,{"planet",0,8_fx,8_fx,800});
     world.get<physis::GravityField>(entity).enabled=false;
     const auto zero=cavePlanetMotionBasis(frame,world,frame.toSimulation({}));
     lib::mechanics::MotionState state;
-    check(!zero.groundedCompatible&&!stepCavePlanetMotion(zero,{},state,{},1,Fixed::fromRatio(1,20)),"zero gravity refuses grounded motor");
+    check(!zero.groundedCompatible&&!stepCavePlanetMotion(zero,{},state,{},1,Real::fromRatio(1,20)),"zero gravity refuses grounded motor");
     check(!state.initialized,"refused step mutated state");
 }
 static void checkNavigationCoverage(const std::shared_ptr<const game::Surface>& surface){
@@ -187,7 +187,7 @@ static void checkOrientedNavigation(const std::shared_ptr<const game::Surface>& 
     const auto provider=[&](Vec3 up,uint64_t scope=0){
         auto world=std::make_shared<World>();
         physis::GravitySettings settings;
-        settings.baseline=frame.vectorToBody(up)*Fixed::fromInt(-10);
+        settings.baseline=frame.vectorToBody(up)*Real::fromInt(-10);
         world->setResource<physis::GravitySettings>(settings);
         return makeCavePlanetNavigationProvider(frame,index,world,1,{},
             [](PointCm lo,PointCm hi){
@@ -308,7 +308,7 @@ struct CanonicalTickHost final:GameModule {
         lib::nereid::registerNereidSphereWaterPersistence(sim);
         const auto frame=CavePlanetFrame::make(surface,{"planet",0,8_fx,8_fx,800});
         physis::GravitySettings gravity;
-        gravity.baseline=frame.east()*Fixed::fromInt(-10);
+        gravity.baseline=frame.east()*Real::fromInt(-10);
         sim.world().setResource<physis::GravitySettings>(gravity);
         actor=sim.world().create();
         const auto position=frame.toSimulation(CavePlanetFrame::metres({-250,-350,0}));

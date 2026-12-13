@@ -88,16 +88,16 @@ void loadMechStage4(Rules& r, const Json& j) {
         const std::string where = "type '" + id + "'";
         if (tj.has("morale")) { mt.moraleMax = tj.getFx("morale"); if (!m.morale) fail(where + ".morale", "needs a rules \"morale\" block"); }
         if (const Json& c = tj["charge"]; c.isObject()) {
-            mt.chargeBonus = c.getFx("bonus", Fixed::fromRatio(3, 2));
-            mt.chargeRun = c.getFx("run", Fixed::fromInt(3));
-            mt.chargeShock = c.getFx("shock", Fixed::fromInt(15));
-            mt.chargeCooldown = c.getFx("cooldown", Fixed::fromInt(8));
+            mt.chargeBonus = c.getFx("bonus", Real::fromRatio(3, 2));
+            mt.chargeRun = c.getFx("run", Real::fromInt(3));
+            mt.chargeShock = c.getFx("shock", Real::fromInt(15));
+            mt.chargeCooldown = c.getFx("cooldown", Real::fromInt(8));
             m.charge = m.any = true;
         }
         if (const Json& cv = tj["conveyor"]; cv.isObject()) {
             if (!t.structure || t.footprintW != 1 || t.footprintH != 1) fail(where + ".conveyor", "a conveyor piece is a 1x1 structure");
-            mt.beltSpeed = cv.getFx("speed", Fixed::fromInt(2));
-            if (mt.beltSpeed.raw <= 0) fail(where + ".conveyor.speed", "must be > 0");
+            mt.beltSpeed = cv.getFx("speed", Real::fromInt(2));
+            if (mt.beltSpeed <= Real{}) fail(where + ".conveyor.speed", "must be > 0");
             m.conveyors = m.any = true;
         }
         if (const Json& bi = tj["beltInput"]; !bi.isNull()) {
@@ -112,8 +112,8 @@ void loadMechStage4(Rules& r, const Json& j) {
         if (const Json& bo = tj["beltOutput"]; bo.isObject()) {
             mt.outRes = int16_t(r.findResource(bo.getStr("resource")));
             if (mt.outRes < 0) fail(where + ".beltOutput.resource", "unknown resource '" + bo.getStr("resource") + "'");
-            mt.outAmount = bo.getFx("amount", Fixed::fromInt(1));
-            mt.outInterval = bo.getFx("interval", Fixed::fromInt(1));
+            mt.outAmount = bo.getFx("amount", Real::fromInt(1));
+            mt.outInterval = bo.getFx("interval", Real::fromInt(1));
             m.conveyors = m.any = true;
         }
         if (const Json& cr = tj["craft"]; cr.isObject()) {
@@ -128,15 +128,15 @@ void loadMechStage4(Rules& r, const Json& j) {
             };
             mt.craftIn = amounts("in");
             mt.craftOut = amounts("out");
-            mt.craftTime = cr.getFx("time", Fixed::fromInt(2));
+            mt.craftTime = cr.getFx("time", Real::fromInt(2));
             if (mt.craftIn.empty() || mt.craftOut.empty()) fail(where + ".craft", "needs \"in\" and \"out\"");
             for (auto& a : mt.craftIn) mt.beltAccepts |= uint64_t(1) << a.res;
             m.conveyors = m.any = true;
         }
         if (const Json& al = tj["altitude"]; al.isObject()) {
-            mt.altMin = al.getFx("min", Fixed{});
-            mt.altMax = al.getFx("max", Fixed::fromInt(20));
-            mt.altClimb = al.getFx("climb", Fixed::fromInt(3));
+            mt.altMin = al.getFx("min", Real{});
+            mt.altMax = al.getFx("max", Real::fromInt(20));
+            mt.altClimb = al.getFx("climb", Real::fromInt(3));
             mt.altStart = al.getFx("start", mt.altMin);
             if (!(mt.altMin < mt.altMax)) fail(where + ".altitude", "needs min < max");
             if (!(t.layer & kLayerAir)) fail(where + ".altitude", "only for air / space units (move.layer air)");

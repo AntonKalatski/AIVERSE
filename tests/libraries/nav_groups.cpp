@@ -1,3 +1,4 @@
+#include "tests/NumericCheck.h"
 // NAV stage 2d: formations and flocking (moved, bit-identical to the former engine / bots code) and multi-agent
 // paths (cooperative A*, CBS) with off-mesh links.
 #include "engine/nav/Flocking.h"
@@ -19,13 +20,13 @@ void check(bool ok, const std::string& what) {
 struct Rng { uint64_t s; uint32_t next() { s = s * 6364136223846793005ull + 1442695040888963407ull; return uint32_t(s >> 33); } };
 
 // The former engine/game shapeOffsets (MechGroups.cpp), verbatim.
-std::vector<Vec3> formerShapeOffsets(int shape, int n, Fixed spacing) {
+std::vector<Vec3> formerShapeOffsets(int shape, int n, Real spacing) {
     std::vector<Vec3> out;
     if (shape == 2) {
         int row = 0, inRow = 0;
         for (int i = 0; i < n; ++i) {
             const int width = 2 * row + 1;
-            out.push_back({spacing * (inRow - row), Fixed{}, spacing * row});
+            out.push_back({spacing * (inRow - row), Real{}, spacing * row});
             if (++inRow == width) { ++row; inRow = 0; }
         }
         return out;
@@ -35,7 +36,7 @@ std::vector<Vec3> formerShapeOffsets(int shape, int n, Fixed spacing) {
     for (int i = 0; i < n; ++i) {
         const int r = i / cols, c = i % cols;
         const int inRow = std::min(cols, n - r * cols);
-        out.push_back({spacing * (2 * c - (inRow - 1)) / 2, Fixed{}, spacing * r});
+        out.push_back({spacing * (2 * c - (inRow - 1)) / 2, Real{}, spacing * r});
     }
     return out;
 }
@@ -71,7 +72,7 @@ int main() {
         size_t compared = 0;
         for (int shape = 0; shape < 4; ++shape)
             for (int n = 1; n <= 300; ++n)
-                for (Fixed sp : {Fixed::fromRatio(12, 5), Fixed::fromRatio(-7, 3), Fixed::fromInt(1)}) {
+                for (Real sp : {Real::fromRatio(12, 5), Real::fromRatio(-7, 3), Real::fromInt(1)}) {
                     const auto a = formationOffsets(shape, n, sp), b = formerShapeOffsets(shape, n, sp);
                     bool same = a.size() == b.size();
                     for (size_t i = 0; same && i < a.size(); ++i) same = a[i] == b[i];
@@ -83,48 +84,48 @@ int main() {
         // frame / slot against the former inline code (MechGroups.cpp)
         Rng r{7};
         for (int i = 0; i < 2000; ++i) {
-            auto rf = [&] { return Fixed::fromRaw(int64_t(r.next() % 4000000) - 2000000); };
-            Vec3 d{rf(), Fixed{}, rf()}; if (i % 50 == 0) d = Vec3{};
-            const Vec3 point{rf(), rf(), rf()}, off{rf(), Fixed{}, rf()};
-            Vec3 dir = d; const Fixed dl = dir.length(); dir = dl.raw > 0 ? dir / dl : Vec3{Fixed{}, Fixed{}, Fixed::fromInt(1)};
-            const Vec3 right{-dir.z, Fixed{}, dir.x};
+            auto rf = [&] { return fromQ16(int64_t(r.next() % 4000000) - 2000000); };
+            Vec3 d{rf(), Real{}, rf()}; if (i % 50 == 0) d = Vec3{};
+            const Vec3 point{rf(), rf(), rf()}, off{rf(), Real{}, rf()};
+            Vec3 dir = d; const Real dl = dir.length(); dir = dl > Real{} ? dir / dl : Vec3{Real{}, Real{}, Real::fromInt(1)};
+            const Vec3 right{-dir.z, Real{}, dir.x};
             const Vec3 former = point + right * off.x - dir * off.z;
             check(formationSlot(point, formationMarchFrame(d), off) == former, "formation slot " + std::to_string(i));
         }
-        const Vec3 s = formationSlot3D({}, Fixed::fromRatio(1, 4), Fixed{}, {Fixed{}, Fixed{}, Fixed::fromInt(2)});
-        check(s.x == Fixed::fromInt(2) && s.z.raw == 0, "3D slot quarter-turn yaw");
+        const Vec3 s = formationSlot3D({}, Real::fromRatio(1, 4), Real{}, {Real{}, Real{}, Real::fromInt(2)});
+        check(aiverse::test::realNear(s.x, Real::fromInt(2), 1e-12) && aiverse::test::realNear(s.z, Real{}, 1e-12), "3D slot quarter-turn yaw");
         std::printf("formations: %zu offsets equal the former engine code; slots equal\n", compared);
     }
     // ---- flocking
     {
         FlockConfig fc;
-        std::vector<FlockAgent> flock{{1, {Fixed::fromInt(0), {}, {}}, {}}, {2, {Fixed::fromInt(1), {}, {}}, {}}, {3, {Fixed::fromInt(0), {}, Fixed::fromInt(1)}, {}}};
+        std::vector<FlockAgent> flock{{1, {Real::fromInt(0), {}, {}}, {}}, {2, {Real::fromInt(1), {}, {}}, {}}, {3, {Real::fromInt(0), {}, Real::fromInt(1)}, {}}};
         auto none = [](Vec3) { return Vec3{}; };
-        auto a = flockSteer(fc, flock[0], flock, {Fixed::fromInt(0), {}, Fixed::fromInt(50)}, none);
-        check(a.x < Fixed{} && a.lengthSq() <= fc.maxAccel * fc.maxAccel + Fixed::fromInt(1), "flock separation pushes away and stays bounded");
+        auto a = flockSteer(fc, flock[0], flock, {Real::fromInt(0), {}, Real::fromInt(50)}, none);
+        check(a.x < Real{} && a.lengthSq() <= fc.maxAccel * fc.maxAccel + Real::fromInt(1), "flock separation pushes away and stays bounded");
         // coincident agents separate by id order; a lone agent seeks its goal
         std::vector<FlockAgent> two{{5, {}, {}}, {9, {}, {}}};
         const auto s0 = flockSteer(fc, two[0], two, Vec3{}, none), s1 = flockSteer(fc, two[1], two, Vec3{}, none);
-        check(s0.x < Fixed{} && s1.x > Fixed{}, "coincident agents split by id");
+        check(s0.x < Real{} && s1.x > Real{}, "coincident agents split by id");
         std::vector<FlockAgent> one{{1, {}, {}}};
-        const auto g = flockSteer(fc, one[0], one, {Fixed{}, Fixed{}, Fixed::fromInt(10)}, none);
-        check(g.z == fc.seek && g.x.raw == 0, "lone agent seeks");
+        const auto g = flockSteer(fc, one[0], one, {Real{}, Real{}, Real::fromInt(10)}, none);
+        check(g.z == fc.seek && g.x == Real{}, "lone agent seeks");
         // batch equals per-agent calls
         Rng r{3};
         std::vector<FlockAgent> many;
         std::vector<Vec3> goals, pushes;
         for (int i = 0; i < 200; ++i) {
-            auto rf = [&](int span) { return Fixed::fromRaw(int64_t(r.next() % uint32_t(span * 65536)) - int64_t(span) * 32768); };
+            auto rf = [&](int span) { return fromQ16(int64_t(r.next() % uint32_t(span * 65536)) - int64_t(span) * 32768); };
             many.push_back({int64_t(i * 7 % 200), {rf(40), rf(10), rf(40)}, {rf(4), rf(1), rf(4)}});
-            goals.push_back({rf(60), Fixed{}, rf(60)});
-            pushes.push_back(i % 3 ? Vec3{} : Vec3{rf(1), Fixed{}, rf(1)});
+            goals.push_back({rf(60), Real{}, rf(60)});
+            pushes.push_back(i % 3 ? Vec3{} : Vec3{rf(1), Real{}, rf(1)});
         }
         const auto all = flockSteerAll(fc, many, goals, pushes);
         bool same = true;
         for (size_t i = 0; i < many.size(); ++i) {
             const Vec3 p = pushes[i];
             same = same && all[i] == flockSteer(fc, many[i], many, goals[i], [&](Vec3) { return p; });
-            same = same && all[i].length() <= fc.maxAccel + Fixed::fromRatio(1, 100);
+            same = same && all[i].length() <= fc.maxAccel + Real::fromRatio(1, 100);
         }
         check(same, "flockSteerAll equals flockSteer and stays bounded");
         std::printf("flocking: 200 agents, batch equals per-agent steering\n");

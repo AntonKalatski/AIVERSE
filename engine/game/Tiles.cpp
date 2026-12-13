@@ -16,7 +16,7 @@ std::vector<TileVariant> readVariants(const Json& a) {
         TileVariant tv;
         if (v.isObject()) {
             tv.tile = int(v.getInt("tile"));
-            tv.weight = int((v.getFx("weight", Fixed::fromInt(1)) * 1000).toInt());
+            tv.weight = int((v.getFx("weight", Real::fromInt(1)) * 1000).toInt());
         } else {
             tv.tile = int(v.integer());
             tv.weight = 1000;

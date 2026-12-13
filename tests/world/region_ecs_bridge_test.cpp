@@ -21,7 +21,7 @@ inline void io(Archive& ar,Transform& transform) {
 }
 namespace {
 constexpr Cell west{0,0,0},east{1,0,0};
-const auto at=[](int x){return Vec3{Fixed::fromInt(x),{},Fixed{}};};
+const auto at=[](int x){return Vec3{Real::fromInt(x),{},Real{}};};
 
 struct Host final: GameModule {
     std::array<Entity,2> initial{};
@@ -35,7 +35,7 @@ struct Host final: GameModule {
         for(size_t i=0;i<initial.size();++i) {
             const Entity e=w.create();
             initial[i]=e;
-            w.add<Transform>(e,Transform{at(6+int(i)),at(6+int(i)),Fixed{}});
+            w.add<Transform>(e,Transform{at(6+int(i)),at(6+int(i)),Real{}});
         }
     }
     void applyCommand(Simulation&,const Command&)override {}

@@ -16,9 +16,9 @@ bool player(lua_State* L, Vm& vm, int arg, uint8_t& out) {
     out = uint8_t(p); return true;
 }
 void field(lua_State* L, const char* key, int64_t value) { lua_pushinteger(L, value); lua_setfield(L, -2, key); }
-void field(lua_State* L, const char* key, Fixed value) { pushFx(L, value); lua_setfield(L, -2, key); }
+void field(lua_State* L, const char* key, Real value) { pushFx(L, value); lua_setfield(L, -2, key); }
 int safeCell(const MapGrid& g, Vec3 p) {
-    if (p.x < Fixed{} || p.z < Fixed{} || p.x >= Fixed::fromInt(g.w) || p.z >= Fixed::fromInt(g.h)) return -1;
+    if (p.x < Real{} || p.z < Real{} || p.x >= Real::fromInt(g.w) || p.z >= Real::fromInt(g.h)) return -1;
     return g.cellOf(p);
 }
 int territoryAt(lua_State* L, Vm& vm) {
@@ -64,8 +64,8 @@ int frontier(lua_State* L, Vm& vm) {
             const size_t next = size_t(g.index(xx, zz));
             if (!(g.flags[next] & kCellGround) || g.territory[next] == p) continue;
             lua_createtable(L, 0, 6);
-            field(L, "x", Fixed::fromRatio(2 * x + 1 + dx[d], 2));
-            field(L, "z", Fixed::fromRatio(2 * z + 1 + dz[d], 2));
+            field(L, "x", Real::fromRatio(2 * x + 1 + dx[d], 2));
+            field(L, "z", Real::fromRatio(2 * z + 1 + dz[d], 2));
             field(L, "nx", dx[d]); field(L, "nz", dz[d]);
             field(L, "owner", g.territory[next]); field(L, "cell", int64_t(next));
             lua_rawseti(L, -2, ++n);
@@ -74,13 +74,13 @@ int frontier(lua_State* L, Vm& vm) {
     return 1;
 }
 int paint(lua_State* L, Vm& vm) {
-    uint8_t owner; Vec3 p{}; Fixed radius;
+    uint8_t owner; Vec3 p{}; Real radius;
     if (!flatGrid(vm) || !player(L, vm, 1, owner) || !argFx(L, vm, 2, p.x, "x") ||
         !argFx(L, vm, 3, p.z, "z") || !argFx(L, vm, 4, radius, "radius")) return -1;
     auto& m = *vm.module; auto& g = m.state(*vm.sim).grid;
     if (!m.rules().territory.enabled) { vm.err = "paint_territory requires rules.territory"; return -1; }
     // Bound before squaring or converting to cell coordinates (untrusted script arguments).
-    if (radius < Fixed{} || radius > Fixed::fromInt(64)) { vm.err = "territory brush radius must be between 0 and 64"; return -1; }
+    if (radius < Real{} || radius > Real::fromInt(64)) { vm.err = "territory brush radius must be between 0 and 64"; return -1; }
     if (safeCell(g,p) < 0) { lua_pushinteger(L, 0); return 1; }
     const bool connected = lua_toboolean(L, 5);
     const int r = int(radius.floorInt()) + 1, cx = g.cellX(p.x), cz = g.cellY(p.z);
@@ -111,11 +111,11 @@ int setPosition(lua_State* L, Vm& vm) {
     const int c = safeCell(g,p);
     const auto& unit = w.get<Unit>(e);
     const bool air = (m.rules().types[unit.type].layer & kLayerAir) != 0;
-    if (c < 0 || (!air && !(g.flags[size_t(c)] & kCellGround)) || unit.hp <= Fixed{} ||
+    if (c < 0 || (!air && !(g.flags[size_t(c)] & kCellGround)) || unit.hp <= Real{} ||
         (unit.flags & (kUnitOffMap | kUnitUnderConstruction))) { lua_pushboolean(L, false); return 1; }
     auto& tr = w.get<Transform>(e);
-    const Vec3 delta{p.x-tr.pos.x, Fixed{}, p.z-tr.pos.z};
-    if (delta.x.raw || delta.z.raw) w.get<Unit>(e).facing = delta / delta.length();
+    const Vec3 delta{p.x-tr.pos.x, Real{}, p.z-tr.pos.z};
+    if (q16(delta.x) || q16(delta.z)) w.get<Unit>(e).facing = delta / delta.length();
     p.y = m.groundHeight(*vm.sim, p);
     tr.pos = p; // preserve prevPos for render interpolation, and stop native locomotion
     w.get<Mobile>(e) = Mobile{};

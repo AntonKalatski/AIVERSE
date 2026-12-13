@@ -73,7 +73,7 @@ bool GameCore::reconcilePlanetGroundUnits(World& staged,const Surface& previous,
     std::vector<Move> moves;
     staged.eachExistingConst<Unit>([&](Entity e,const Unit& u){
         if(std::binary_search(preservePose.begin(),preservePose.end(),e.packed())||
-           u.type>=rules_.types.size()||u.hp.raw<=0||
+           u.type>=rules_.types.size()||u.hp <= Real{}||
            (u.flags&(kUnitOffMap|kUnitInTransit|kUnitPossessed)))return;
         const auto& type=rules_.types[u.type];
         if(type.layer&(kLayerAir|kLayerOrbit))return;
@@ -82,7 +82,7 @@ bool GameCore::reconcilePlanetGroundUnits(World& staged,const Surface& previous,
         if(!tr||(authored&&authored->hasY)||!Surface::onSphere(tr->pos))return;
         const int body=previous.bodyAt(tr->pos);
         if(!previous.bodies[size_t(body)].hasSurface())return;
-        if((type.layer&kLayerNaval)&&gs->grid.liveSeaRadius(body)>Fixed{}){
+        if((type.layer&kLayerNaval)&&gs->grid.liveSeaRadius(body)>Real{}){
             const auto pos=placePlanetNaval(*next,gs->grid,tr->pos);
             if(pos!=tr->pos)moves.push_back({e,pos});
             return;
@@ -92,9 +92,24 @@ bool GameCore::reconcilePlanetGroundUnits(World& staged,const Surface& previous,
         // offset and avoid teleporting arbitrary airborne owner states.
         const auto oldHeight=previous.heightAt(tr->pos);
         const auto newHeight=next->heightAt(tr->pos);
-        if(oldHeight==newHeight||fxAbs(previous.altitude(tr->pos)-oldHeight)>Fixed::fromRatio(1,8))return;
+        if(oldHeight==newHeight||fxAbs(previous.altitude(tr->pos)-oldHeight)>Real::fromRatio(1,8))return;
         moves.push_back({e,tr->pos+previous.up(tr->pos)*(newHeight-oldHeight)});
     });
+    // Float numeric mode: map positions with whole face coordinates sit exactly on cell borders, and a radial move
+    // re-rounds the direction to either side. Pull such a point toward its old cell centre by a few nanoradians so
+    // the move stays radial in effect and keeps its cell (the deterministic mode keeps its exact arithmetic).
+    if constexpr(!kDeterministicSimulation){
+        for(auto& move:moves){
+            const auto old=staged.tryGetConst<Transform>(move.entity)->pos;
+            const int cell=next->cellAt(old),body=next->bodyAt(old);
+            if(cell<0||next->cellAt(move.position)==cell)continue;
+            const Vec3 o=Surface::anchor(body),toward=next->cellDir(cell);
+            const Real r=(move.position-o).length();
+            Vec3 d=fxNormalize(move.position-o);
+            for(int i=0;i<12&&next->cellAt(o+d*r)!=cell;++i)d=fxNormalize(d+toward*realFromDouble(1e-9*double(1<<(2*i))));
+            move.position=o+d*r;
+        }
+    }
     // Validate before writing. Angular position, body and spatial bucket
     // must remain stable; movement along a radius is not a new grid cell.
     for(const auto& move:moves){
@@ -114,7 +129,7 @@ int GameCore::bodyOf(Simulation& sim, Vec3 p) const {
 Vec3 GameCore::bodyWorldPosition(Simulation& sim, int body, uint32_t tick) const {
     const Surface* s = surface(sim);
     if (!s) return {};
-    return s->bodyPosition(body, Fixed::fromRatio(int64_t(tick), int64_t(sim.tickRate())));
+    return s->bodyPosition(body, Real::fromRatio(int64_t(tick), int64_t(sim.tickRate())));
 }
 
 Vec3 GameCore::worldPosition(Simulation& sim, Entity e, uint32_t tick) const {
@@ -126,7 +141,7 @@ Vec3 GameCore::worldPosition(Simulation& sim, Entity e, uint32_t tick) const {
     if (auto* t = w.tryGet<Transit>(e)) {
         const uint32_t span = std::max<uint32_t>(1, t->arrive - t->depart);
         const uint32_t k = std::min(span, tick > t->depart ? tick - t->depart : 0);
-        return t->fromWorld + (t->toWorld - t->fromWorld) * Fixed::fromRatio(int64_t(k), int64_t(span));
+        return t->fromWorld + (t->toWorld - t->fromWorld) * Real::fromRatio(int64_t(k), int64_t(span));
     }
     const int b = s->bodyAt(tr->pos);
     return bodyWorldPosition(sim, b, tick) + (tr->pos - Surface::anchor(b));
@@ -142,19 +157,19 @@ uint8_t GameCore::cellVision(Simulation& sim, uint8_t player, int body, int face
     return gs->vision[player][size_t(s->gridCell(body, face, x, y))];
 }
 
-Vec3 GameCore::lift(Simulation& sim, Vec3 p, Fixed h) const {
+Vec3 GameCore::lift(Simulation& sim, Vec3 p, Real h) const {
     const Surface* s = surface(sim);
     if (!s) { p.y = groundHeight(sim, p) + h; return p; }
     if (!Surface::onSphere(p)) return p;
     // airborne / orbit positions keep their altitude; ground positions go to the surface + h
-    if (s->altitude(p) > s->heightAt(p) + Fixed::fromInt(1)) return p;
+    if (s->altitude(p) > s->heightAt(p) + Real::fromInt(1)) return p;
     return s->project(p, h);
 }
 
 Vec3 GameCore::mapPos(Simulation& sim, const Json& p) const {
     const Surface* s = surface(sim);
     if (!p.isObject()) {
-        Vec3 v{p[0].fx(), Fixed{}, p[p.size() >= 3 ? 2 : 1].fx()};
+        Vec3 v{p[0].fx(), Real{}, p[p.size() >= 3 ? 2 : 1].fx()};
         if (s) throw std::runtime_error("map position: planet maps place things with {\"body\", \"face\", \"x\", \"y\"}");
         return v;
     }
@@ -165,8 +180,8 @@ Vec3 GameCore::mapPos(Simulation& sim, const Json& p) const {
     if (!bd.hasSurface()) throw std::runtime_error("map position: body '" + bd.id + "' has no surface");
     const int face = int(p.getInt("face", 0));
     if (face < 0 || face > 5) throw std::runtime_error("map position: face must be 0..5");
-    const Fixed n = Fixed::fromInt(bd.faceSize);
-    const Fixed a = fxClamp(p.getFx("x"), Fixed{}, n), c = fxClamp(p.getFx("y"), Fixed{}, n);
+    const Real n = Real::fromInt(bd.faceSize);
+    const Real a = fxClamp(p.getFx("x"), Real{}, n), c = fxClamp(p.getFx("y"), Real{}, n);
     return Surface::anchor(b) + s->facePoint(b, face, a, c);
 }
 
@@ -185,20 +200,20 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
         const std::string where = "map world body '" + b.id + "'";
         if (surf->findBody(b.id) >= 0) throw std::runtime_error(where + ": defined twice");
         b.kind = parseKind(bj.getStr("kind", "planet"), where);
-        b.radius = bj.getFx("radius", Fixed::fromInt(32));
-        if (b.radius < Fixed::fromInt(2) || b.radius > Fixed::fromInt(1200)) throw std::runtime_error(where + ": radius must be 2..1200");
+        b.radius = bj.getFx("radius", Real::fromInt(32));
+        if (b.radius < Real::fromInt(2) || b.radius > Real::fromInt(1200)) throw std::runtime_error(where + ": radius must be 2..1200");
         b.faceSize = b.kind == BodyKind::Star ? 0 : int(bj.getInt("faceSize", 0));
         if (b.kind != BodyKind::Star && (b.faceSize < 2 || b.faceSize > 512)) throw std::runtime_error(where + ": faceSize must be 2..512");
         b.seaLevel = bj.getFx("seaLevel");
-        b.orbitAltitude = bj.getFx("orbitAltitude", b.radius * Fixed::fromRatio(15, 100));
-        if (b.orbitAltitude.raw <= 0 || b.radius + b.orbitAltitude > Fixed::fromInt(1500)) throw std::runtime_error(where + ": orbitAltitude must be > 0 (radius + altitude <= 1500)");
+        b.orbitAltitude = bj.getFx("orbitAltitude", b.radius * Real::fromRatio(15, 100));
+        if (b.orbitAltitude <= Real{} || b.radius + b.orbitAltitude > Real::fromInt(1500)) throw std::runtime_error(where + ": orbitAltitude must be > 0 (radius + altitude <= 1500)");
         const Json& o = bj["orbit"];
         parents.push_back(o.isObject() ? o.getStr("around") : "");
         if (o.isObject()) {
             b.orbitRadius = o.getFx("radius");
             b.orbitPeriod = o.getFx("period");
             b.orbitPhase = o.getFx("phase");
-            if (b.orbitPeriod.raw <= 0) throw std::runtime_error(where + ": orbit.period must be > 0 (seconds)");
+            if (b.orbitPeriod <= Real{}) throw std::runtime_error(where + ": orbit.period must be > 0 (seconds)");
         }
         if (bj["pos"].isArray()) b.pos = {bj["pos"][0].fx(), bj["pos"][1].fx(), bj["pos"][2].fx()};
         surf->bodies.push_back(b);
@@ -327,7 +342,7 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
                     const auto& gs = state(s);
                     const auto& surface = *gs.surface;
                     const auto& grid = gs.grid;
-                    const Fixed seconds = s.dt() * Fixed::fromInt(s.tick());
+                    const Real seconds = s.dt() * Real::fromInt(s.tick());
                     auto advance = [&](Transform& tr) {
                         const int b = planetWaterBody(surface, tr.pos);
                         if (b < 0 || size_t(b) >= drift.size() || !drift[size_t(b)]) return;
@@ -348,7 +363,7 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
                         });
                     };
                     world.each<Mobile, Unit, Transform>([&](Entity, Mobile&, Unit& u, Transform& tr) {
-                        if (u.hp <= Fixed{} || (u.flags & (kUnitOffMap | kUnitInTransit | kUnitPossessed |
+                        if (u.hp <= Real{} || (u.flags & (kUnitOffMap | kUnitInTransit | kUnitPossessed |
                             kUnitUnderConstruction)) || rules_.types[u.type].layer != kLayerNaval) return;
                         advance(tr);
                     });
@@ -362,7 +377,7 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
             // each edit/rollback. Non-heightfield and standalone hosts keep
             // the original shell policy.
             nw::SphereWaterSampler sampler;
-            if(rules_.terrain.heightfield())sampler=[](const World& read,Vec3 position,Fixed seconds){
+            if(rules_.terrain.heightfield())sampler=[](const World& read,Vec3 position,Real seconds){
                 const auto* state=read.resourceConst<GameState>();
                 return state&&state->surface?samplePlanetTerrainWater(read,*state->surface,position,seconds):
                     nw::SphereWaterSample{};
@@ -393,7 +408,7 @@ void GameCore::setupWorld(Simulation& sim, const Json& map) {
     if (rules_.terrain.heightfield()) {
         const TerrainRules& tr = rules_.terrain;
         g.slopeLimit[0] = MapGrid::slopeUnits(tr.maxSlopeGround);
-        g.sandLimit = MapGrid::slopeUnits(tr.maxSlopeSand.raw < 0 ? tr.maxSlopeGround : tr.maxSlopeSand);
+        g.sandLimit = MapGrid::slopeUnits(tr.maxSlopeSand < Real{} ? tr.maxSlopeGround : tr.maxSlopeSand);
         g.buildLimit = MapGrid::slopeUnits(tr.buildSlope);
         for (size_t k = 0; k < tr.slopeClasses.size() && k < 15; ++k) g.slopeLimit[k + 1] = MapGrid::slopeUnits(tr.slopeClasses[k]);
         g.enableSphereHeights(rules_.levelHeight);
@@ -415,10 +430,10 @@ void GameCore::moveSphere(Simulation& sim) {
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
     const Surface& S = *gs.surface;
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     auto place = [&](const UnitType& t, Vec3 p) {   // keep a position on its layer
         if (t.layer & kLayerOrbit) return S.toShell(p, S.bodies[size_t(S.bodyAt(p))].shellRadius());
-        if((t.layer&kLayerNaval)&&!(t.layer&kLayerAir)&&g.liveSeaRadius(S.bodyAt(p))>Fixed{})return placePlanetNaval(S,g,p);
+        if((t.layer&kLayerNaval)&&!(t.layer&kLayerAir)&&g.liveSeaRadius(S.bodyAt(p))>Real{})return placePlanetNaval(S,g,p);
         return S.project(p);
     };
     // 1) path following on the tangent plane, re-projected onto the surface / shell every step
@@ -428,29 +443,29 @@ void GameCore::moveSphere(Simulation& sim) {
         if (b && b->stunUntil > sim.tick()) return;
         if (rules_.advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot))) return;
         const UnitType& t = rules_.types[u.type];
-        if (m.goalRadius.raw > 0 && dist2D(tr.pos, m.goal) <= m.goalRadius) { m.moving = false; m.path.clear(); return; }
-        Fixed step = stat(sim, e, Stat::Speed) * dt;
+        if (m.goalRadius > Real{} && dist2D(tr.pos, m.goal) <= m.goalRadius) { m.moving = false; m.path.clear(); return; }
+        Real step = stat(sim, e, Stat::Speed) * dt;
         const bool free = (t.layer & kLayerAir) != 0;
-        while (m.pathPos < m.path.size() && step.raw > 0) {
+        while (m.pathPos < m.path.size() && step > Real{}) {
             const Vec3 wp = m.path[m.pathPos];
             Vec3 d = S.tangent(tr.pos, wp - tr.pos);
-            Fixed len = dist2D(tr.pos, wp);
-            const Fixed dl = d.length();
-            if (dl.raw > 0 && g.hf && !free) {          // uphill slower, downhill faster
+            Real len = dist2D(tr.pos, wp);
+            const Real dl = d.length();
+            if (dl > Real{} && g.hf && !free) {          // uphill slower, downhill faster
                 const Vec3 ahead = S.project(tr.pos + d * (kHalf / dl));
-                const Fixed climb = (S.heightAt(ahead) - S.heightAt(tr.pos)) * 2;
-                const Fixed f = climb.raw > 0 ? kOne - rules_.terrain.uphillSpeed * climb : kOne - rules_.terrain.downhillSpeed * climb;
-                step = step * fxClamp(f, Fixed::fromRatio(1, 4), Fixed::fromInt(2));
+                const Real climb = (S.heightAt(ahead) - S.heightAt(tr.pos)) * 2;
+                const Real f = climb > Real{} ? kOne - rules_.terrain.uphillSpeed * climb : kOne - rules_.terrain.downhillSpeed * climb;
+                step = step * fxClamp(f, Real::fromRatio(1, 4), Real::fromInt(2));
             }
-            Vec3 next = len <= step || dl.raw == 0 ? place(t, wp) : place(t, tr.pos + d * (step / dl));
+            Vec3 next = len <= step || dl == Real{} ? place(t, wp) : place(t, tr.pos + d * (step / dl));
             if (!free) {
                 const int c0 = g.cellOf(tr.pos), c1 = g.cellOf(next);
-                if((t.layer&kLayerNaval)&&g.liveSeaRadius(S.bodyAt(tr.pos))>Fixed{}&&
+                if((t.layer&kLayerNaval)&&g.liveSeaRadius(S.bodyAt(tr.pos))>Real{}&&
                    c0!=c1&&(c1<0||!g.passable(c1%g.w,c1/g.w,t.pathLayer))){m.stuck+=dt;break;}
                 if (c0 != c1 && c0 >= 0 && g.passable(c0 % g.w, c0 / g.w, t.pathLayer) && !g.canMoveCells(c0, c1, t.pathLayer)) {
                     // flow-field followers slide along the wall (the move split on the face axes); others stop as before
                     bool slid = false;
-                    if (m.flow && dl.raw > 0) {
+                    if (m.flow && dl > Real{}) {
                         Vec3 east, south;
                         S.frame(tr.pos, east, south);
                         const Vec3 mv = d * (fxMin(step, len) / dl);
@@ -465,13 +480,13 @@ void GameCore::moveSphere(Simulation& sim) {
                     break;
                 }
             }
-            if (dl.raw > 0) u.facing = d / dl;
+            if (dl > Real{}) u.facing = d / dl;
             if (len <= step) { tr.pos = next; step -= len; ++m.pathPos; }
-            else { tr.pos = next; step = Fixed{}; }
+            else { tr.pos = next; step = Real{}; }
         }
         if (m.pathPos >= m.path.size()) { m.moving = false; m.path.clear(); }
         if (m.stuck > kOne) {
-            m.stuck = Fixed{};
+            m.stuck = Real{};
             // on a flow field: re-sample it (crowds clear by themselves; the field already holds the way around the
             // obstacles). Only a unit stuck over and over (a new wall the field can't see yet) falls back to A*.
             if (m.flow && ++m.flowStuck < 6) { m.path.clear(); m.pathPos = 0; m.path.push_back(m.goal); }
@@ -498,22 +513,22 @@ void GameCore::moveSphere(Simulation& sim) {
             const UnitType& ot = rules_.types[ou->type];
             if (((ot.layer ^ t.layer) & kLayerOrbit) || !(ot.layer & t.layer)) return;
             Vec3 d = S.tangent(tr.pos, tr.pos - w.get<Transform>(o).pos);
-            Fixed len = d.length();
-            const Fixed overlap = t.radius + ot.radius - len - Fixed::fromRatio(3, 100);
-            if (overlap.raw <= 0) return;
-            if (len.raw == 0) {
+            Real len = d.length();
+            const Real overlap = t.radius + ot.radius - len - Real::fromRatio(3, 100);
+            if (overlap <= Real{}) return;
+            if (len == Real{}) {
                 Vec3 east, south;
                 S.frame(tr.pos, east, south);
-                d = e.index < o.index ? east : east * Fixed::fromInt(-1);
+                d = e.index < o.index ? east : east * Real::fromInt(-1);
                 len = kOne;
             }
-            const Fixed share = (m.moving ? Fixed::fromRatio(2, 3) : Fixed::fromRatio(1, 3));
+            const Real share = (m.moving ? Real::fromRatio(2, 3) : Real::fromRatio(1, 3));
             acc += d * (overlap * share / len);
             any = true;
         });
         if (!any) return;
-        const Fixed maxPush = t.speed * dt / 2 + Fixed::fromRatio(1, 50);
-        const Fixed len = acc.length();
+        const Real maxPush = t.speed * dt / 2 + Real::fromRatio(1, 50);
+        const Real len = acc.length();
         if (len > maxPush) acc = acc * (maxPush / len);
         pushes.push_back({e, acc});
     });
@@ -523,7 +538,7 @@ void GameCore::moveSphere(Simulation& sim) {
         const Vec3 np = place(t, tr.pos + p.d);
         if (!(t.layer & kLayerAir)) {
             const int c0 = g.cellOf(tr.pos), c1 = g.cellOf(np);
-            if((t.layer&kLayerNaval)&&g.liveSeaRadius(S.bodyAt(tr.pos))>Fixed{}&&
+            if((t.layer&kLayerNaval)&&g.liveSeaRadius(S.bodyAt(tr.pos))>Real{}&&
                c0!=c1&&(c1<0||!g.passable(c1%g.w,c1/g.w,t.pathLayer)))continue;
             if (c0 != c1 && !g.canMoveCells(c0, c1, t.pathLayer) && c0 >= 0 && g.passable(c0 % g.w, c0 / g.w, t.pathLayer)) continue;
         }
@@ -539,7 +554,7 @@ bool GameCore::canTransit(Simulation& sim, Entity e, int body) const {
     const Surface* S = surface(sim);
     if (!S || body < 0 || size_t(body) >= S->bodies.size() || !S->bodies[size_t(body)].hasSurface()) return false;
     auto* u = w.tryGet<Unit>(e);
-    if (!u || u->hp.raw <= 0 || (u->flags & (kUnitInHand | kUnitUnderConstruction)) || !w.has<Mobile>(e)) return false;
+    if (!u || u->hp <= Real{} || (u->flags & (kUnitInHand | kUnitUnderConstruction)) || !w.has<Mobile>(e)) return false;
     if (!(rules_.types[u->type].layer & kLayerOrbit)) return false;
     return S->bodyAt(w.get<Transform>(e).pos) != body;
 }
@@ -561,11 +576,11 @@ void GameCore::applyTransit(Simulation& sim, const Command& cmd) {
         // arrive on the side of the target shell that faces the departure point (positions at departure)
         const Vec3 tc = bodyWorldPosition(sim, to, now);
         Vec3 dir = fxNormalize(tx.fromWorld - tc);
-        if (dir.lengthSq().raw == 0) dir = {kOne, Fixed{}, Fixed{}};
+        if (dir.lengthSq() == Real{}) dir = {kOne, Real{}, Real{}};
         tx.arrival = dir * S->bodies[size_t(to)].shellRadius();
         tx.toWorld = tc + tx.arrival;
-        const Fixed speed = fxMax(t.transitSpeed, Fixed::fromRatio(1, 10));
-        const Fixed secs = (tx.toWorld - tx.fromWorld).length() / speed;
+        const Real speed = fxMax(t.transitSpeed, Real::fromRatio(1, 10));
+        const Real secs = (tx.toWorld - tx.fromWorld).length() / speed;
         tx.arrive = now + std::max<uint32_t>(1, uint32_t((secs * int64_t(sim.tickRate())).toInt()));
         stopMoving(sim, e);
         if (auto* ord = w.tryGet<Orders>(e)) ord->queue.clear();

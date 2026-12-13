@@ -17,9 +17,9 @@ static int failures = 0;
 #define CHECK(cond) do{if(!(cond)){++failures;std::fprintf(stderr,"FAIL %s:%d %s\n",__FILE__,__LINE__,#cond);if(failures>30)std::exit(1);}}while(0)
 
 namespace {
-Fixed fx(int a, int b = 1) { return Fixed::fromRatio(a, b); }
+Real fx(int a, int b = 1) { return Real::fromRatio(a, b); }
 struct Rng { uint64_t s; explicit Rng(uint64_t v) : s(v * 0x9e3779b97f4a7c15ull + 7) {} uint32_t next() { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return uint32_t(s >> 11); } };
-double D(Fixed f) { return f.toDouble(); }
+double D(Real f) { return f.toDouble(); }
 
 struct GridSource final : Source {
     const NavGrid& g;
@@ -29,10 +29,10 @@ struct GridSource final : Source {
 };
 bool walkable(const NavGrid& g, Vec2 a, Vec2 b) {
     for (int s = 0; s <= 64; ++s) {
-        const Vec2 p = a + (b - a) * Fixed::fromRatio(s, 64);
+        const Vec2 p = a + (b - a) * Real::fromRatio(s, 64);
         // a point on a cell border may touch a wall: it is fine when a cell it touches is open
         const int x = int(p.x.floorInt()), y = int(p.y.floorInt());
-        const bool bx = (p.x.raw & 0xffff) == 0, by = (p.y.raw & 0xffff) == 0;
+        const bool bx = (q16(p.x) & 0xffff) == 0, by = (q16(p.y) & 0xffff) == 0;
         bool ok = false;
         for (int dx = bx ? -1 : 0; dx <= 0 && !ok; ++dx)
             for (int dy = by ? -1 : 0; dy <= 0 && !ok; ++dy) ok = g.passable(x + dx, y + dy);
@@ -63,7 +63,7 @@ struct Quad {
         r0 = std::make_unique<CompositeGridRegion>(g, f, CompositeGridRegion::AStar, 0, 0, 32, 24);
         r1 = std::make_unique<CompositeGridRegion>(g, f, CompositeGridRegion::JumpPoint, 32, 0, 64, 24);
         r2 = std::make_unique<CompositeGridRegion>(g, f, CompositeGridRegion::ThetaStar, 0, 24, 32, 48);
-        Query q; q.margin = Fixed::fromRatio(1, 4);
+        Query q; q.margin = Real::fromRatio(1, 4);
         r3 = std::make_unique<CompositeMeshRegion>(mesh, q);
         p.build({r0.get(), r1.get(), r2.get(), r3.get()}, [&](Vec2 v) { uint32_t c2 = 0; return f.cellOf(g, v, c2) ? regionOfCell(c2) : kCompositeNone; }, transitions());
     }
@@ -207,7 +207,7 @@ void circlesField() {
                 // arc chords may cut the circle by its sagitta: test against circles shrunk by 1/16
                 std::vector<NavCircle> shrunk = circ.circles();
                 for (auto& c : shrunk) c.r = c.r - fx(1, 16);
-                CHECK(circle_detail::segmentClear(shrunk, u, v, Fixed{}));
+                CHECK(circle_detail::segmentClear(shrunk, u, v, Real{}));
             }
         }
         for (const auto& st : path.steps) arcsSeen += st.kind == CompositeStep::Leg && st.region == 1 && st.last > st.first + 1;

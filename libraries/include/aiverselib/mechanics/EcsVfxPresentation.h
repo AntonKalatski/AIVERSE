@@ -23,11 +23,11 @@ namespace aiverse::lib::mechanics {
 // attached here. One-shots belong to event bindings instead.
 struct SpectraSourceComponent {
     std::string effect;           // fx/<effect>.json, or graph compiled with ParticleSystem::define()
-    Fixed scale = 1_fx;           // deterministic data, converted to float only by the presentation layer
+    Real scale = 1_fx;           // deterministic data, converted to float only by the presentation layer
     uint32_t revision = 0;       // increment to restart the emitter after authoring/property changes
     bool enabled = true;
     bool killOnDetach = false;   // false: existing particles fade naturally after stop()
-    std::map<std::string,Fixed> parameters;
+    std::map<std::string,Real> parameters;
 };
 inline bool resolveSpectraSourceParameters(const SpectraSourceComponent& source,
     const spectra::InstanceParameterTable& table,std::array<float,8>& values){
@@ -50,7 +50,7 @@ inline bool resolveSpectraSourceParameters(const SpectraSourceComponent& source,
 // the native host. Does NOT assume actors, unit models, character cameras or physics.
 struct SpectraEventBinding {
     std::string effect;
-    Fixed scale = 1_fx;
+    Real scale = 1_fx;
 };
 
 class SpectraPresentationSystem {
@@ -110,7 +110,7 @@ public:
                 if (it != attached_.end() &&
                     (it->second.effect != source.effect ||
                      it->second.revision != source.revision ||
-                     it->second.scaleRaw != source.scale.raw ||
+                     it->second.scaleRaw != q16(source.scale) ||
                      it->second.parameters != values)) {
                     release(it->second);
                     attached_.erase(it);
@@ -119,7 +119,7 @@ public:
                 if (it == attached_.end()) {
                     Attached state;
                     state.effect = source.effect;
-                    state.scaleRaw = source.scale.raw;
+                    state.scaleRaw = q16(source.scale);
                     state.revision = source.revision;
                     state.killOnDetach = source.killOnDetach;
                     state.parameters=values;

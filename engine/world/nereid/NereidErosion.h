@@ -93,11 +93,11 @@ inline void validateShoreErosion(const ShoreErosionCell& cell,
 // The 1.5x L-infinity norm is a conservative, cheap flow-magnitude proxy;
 // avoid sqrt/float in any authoritative simulation or saved result.
 inline uint32_t shoreFlowSpeedCmPerSec(Vec3 flow) {
-    const auto cmPerSec=[](Fixed f)->uint64_t{
-        const uint64_t raw=f.raw<0 ? 0ull-uint64_t(f.raw):uint64_t(f.raw);
+    const auto cmPerSec=[](Real f)->uint64_t{
+        const uint64_t raw=f < Real{} ? 0ull-uint64_t(q16(f)):uint64_t(q16(f));
         // Saturate instead of overflowing raw*100 for hostile/supersonic input.
-        if(raw>uint64_t(50000)*Fixed::kOne/100)return 50000u;
-        return (raw*100u+Fixed::kOne/2u)/Fixed::kOne;
+        if(raw>uint64_t(50000)*kQ16One/100)return 50000u;
+        return (raw*100u+kQ16One/2u)/kQ16One;
     };
     const uint64_t a=cmPerSec(flow.x),b=cmPerSec(flow.z);
     return uint32_t(std::min<uint64_t>(50000,

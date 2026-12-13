@@ -33,9 +33,9 @@ void Progression::io(Simulation&,Archive& a){a.fail();}
 bool Progression::command(Simulation&,const Command& cmd){return cmd.type==kCmdProgression;}
 ProgressionStore* Progression::store(Simulation&) const {return nullptr;}
 bool Progression::botCommand(Simulation&,uint8_t,Command&) const {return false;}
-bool Progression::botGoal(Simulation&,uint8_t,Vec3&,Fixed&,Fixed) const {return false;}
-void Progression::modStat(Simulation&,Entity,Stat,Fixed&) const {}
-Fixed Progression::damage(Simulation&,Entity,Entity,Fixed amount,bool* critical) const {
+bool Progression::botGoal(Simulation&,uint8_t,Vec3&,Real&,Real) const {return false;}
+void Progression::modStat(Simulation&,Entity,Stat,Real&) const {}
+Real Progression::damage(Simulation&,Entity,Entity,Real amount,bool* critical) const {
     if(critical)*critical=false;
     return amount;
 }

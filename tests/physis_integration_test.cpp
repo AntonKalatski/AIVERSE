@@ -27,7 +27,7 @@ public:
         options.enableStorms=extended_;
         options.enableForces=extended_;
         install(simulation, options);
-        (void)ignite(simulation.world(),0,0,Fixed::fromInt(1));
+        (void)ignite(simulation.world(),0,0,Real::fromInt(1));
     }
     void applyCommand(Simulation&,const Command&) override {}
     void hashState(Simulation&,Hasher&) override {}
@@ -71,14 +71,14 @@ void serializationAndHost() {
 void externalAuthorityHostAndPersistence() {
     auto one=make(FloodMode::ExternalAuthority);
     auto two=make(FloodMode::ExternalAuthority);
-    one->world().get<HazardCell>(cellAt(one->world(),0,0)).waterDepth=Fixed::fromInt(3);
-    two->world().get<HazardCell>(cellAt(two->world(),0,0)).waterDepth=Fixed::fromInt(3);
+    one->world().get<HazardCell>(cellAt(one->world(),0,0)).waterDepth=Real::fromInt(3);
+    two->world().get<HazardCell>(cellAt(two->world(),0,0)).waterDepth=Real::fromInt(3);
     for (int i=0; i<4; ++i) { one->step(); two->step(); }
     CHECK(one->checksum()==two->checksum());
     HazardCell h{};
     CHECK(hazardAt(one->world(),0,0,h));
-    CHECK(h.waterDepth==Fixed{});
-    CHECK(h.fire>Fixed{});
+    CHECK(h.waterDepth==Real{});
+    CHECK(h.fire>Real{});
     auto saved=one->serialize();
     auto restored=make(FloodMode::ExternalAuthority);
     std::string error;

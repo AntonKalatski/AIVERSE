@@ -1,3 +1,4 @@
+#include "tests/NumericCheck.h"
 #include <aiverselib/mechanics/NarrativeCinematicBridge.h>
 #include <aiverselib/mechanics/Configured.h>
 #include "engine/mechanics/Persistence.h"
@@ -15,14 +16,14 @@ using namespace aiverse;using namespace aiverse::lib::mechanics;
 #define CHECK(x) do{if(!(x))throw std::runtime_error(std::string(__FILE__)+":"+std::to_string(__LINE__)+": " #x);}while(false)
 template<class State> void roundtrip(const State& s){auto bytes=save(s);CHECK(!bytes.empty());State copy;CHECK(load(bytes,copy));CHECK(save(copy)==bytes);CHECK(!load(bytes+"x",copy));CHECK(!load(bytes.substr(0,bytes.size()-1),copy));CHECK(save(copy)==bytes);}
 void movement(){
-    MotionConfig c;MotionState s;auto dt=Fixed::fromRatio(1,60);
+    MotionConfig c;MotionState s;auto dt=Real::fromRatio(1,60);
     CHECK(stepMotion(c,s,{{},true,false,false},0,dt));CHECK(stepMotion(c,s,{{},false,true,false},3,dt)->jumped);CHECK(!stepMotion(c,s,{{},false,true,false},4,dt)->jumped);
     CHECK(!stepMotion(c,s,{},4,dt));roundtrip(s);
     MotionState falling;CHECK(!stepMotion(c,falling,{{},false,true,false},0,dt)->jumped);CHECK(stepMotion(c,falling,{{},true,false,false},2,dt)->jumped);
     c.maxJumps=2;MotionState doubleJump;CHECK(stepMotion(c,doubleJump,{{},true,true,false},0,dt)->jumped);CHECK(stepMotion(c,doubleJump,{{},false,true,false},1,dt)->jumped);CHECK(!stepMotion(c,doubleJump,{{},false,true,false},2,dt)->jumped);
     MotionState a,b;Vec3 pa{},pb{};
-    for(uint32_t t=0;t<240;++t){MotionInput in{{1_fx,{}},pa.y<=Fixed{},t%90==0,false};auto x=stepMotion(c,a,in,t,dt),y=stepMotion(c,b,in,t,dt);CHECK(x&&y&&x->velocity==y->velocity&&x->jumped==y->jumped);pa+=x->velocity*dt;pb+=y->velocity*dt;if(pa.y<Fixed{})pa.y={};if(pb.y<Fixed{})pb.y={};CHECK(pa==pb);CHECK(load(save(b),b));}
-    CHECK(pa.x>10_fx);CHECK(!stepMotion(c,a,{},240,Fixed{}));
+    for(uint32_t t=0;t<240;++t){MotionInput in{{1_fx,{}},pa.y<=Real{},t%90==0,false};auto x=stepMotion(c,a,in,t,dt),y=stepMotion(c,b,in,t,dt);CHECK(x&&y&&x->velocity==y->velocity&&x->jumped==y->jumped);pa+=x->velocity*dt;pb+=y->velocity*dt;if(pa.y<Real{})pa.y={};if(pb.y<Real{})pb.y={};CHECK(pa==pb);CHECK(load(save(b),b));}
+    CHECK(pa.x>10_fx);CHECK(!stepMotion(c,a,{},240,Real{}));
 }
 void combat(){
     AttackSet defs{{1,{1,2,2,4,4,8,{2}}},{2,{2,1,2,3,3,8,{1}}}};CHECK(valid(defs));MeleeState s;auto yes=[](auto){return true;};
@@ -32,12 +33,12 @@ void combat(){
     MeleeState refused;CHECK(stepMelee(defs,refused,0,1,[](auto){return false;}));CHECK(stepMelee(defs,refused,9,0,yes));CHECK(refused.attack==0&&refused.queued==0);
 }
 void weapons(){
-    RecoilState s;RecoilConfig c;CHECK(stepRecoil(c,s,true)&&s.pitch>Fixed{});for(int i=0;i<100;++i)CHECK(stepRecoil(c,s,false));CHECK(s.pitch==Fixed{});roundtrip(s);
-    Random a(3),b(3);for(int i=0;i<100;++i){auto x=sampleSpread(a,Fixed::fromRatio(1,100)),y=sampleSpread(b,Fixed::fromRatio(1,100));CHECK(x&&y&&x->x==y->x&&x->y==y->y);}auto rng=a.state();CHECK(!sampleSpread(a,-1_fx)&&a.state()==rng);
+    RecoilState s;RecoilConfig c;CHECK(stepRecoil(c,s,true)&&s.pitch>Real{});for(int i=0;i<100;++i)CHECK(stepRecoil(c,s,false));CHECK(aiverse::test::realNear(s.pitch,Real{}));roundtrip(s);
+    Random a(3),b(3);for(int i=0;i<100;++i){auto x=sampleSpread(a,Real::fromRatio(1,100)),y=sampleSpread(b,Real::fromRatio(1,100));CHECK(x&&y&&x->x==y->x&&x->y==y->y);}auto rng=a.state();CHECK(!sampleSpread(a,-1_fx)&&a.state()==rng);
     world::SpatialWorld world;CHECK(world.add({1,{{-5_fx,-5_fx,5_fx},{5_fx,5_fx,6_fx}}}));ProjectileConfig pc;pc.gravity={};pc.maxBounces=1;
-    ProjectileState p;p.velocity={0_fx,0_fx,600_fx};auto hit=stepProjectile(pc,p,world,Fixed::fromRatio(1,60));CHECK(hit.accepted&&hit.impact&&hit.impact->bounced&&p.velocity.z<Fixed{}&&p.alive);roundtrip(p);
-    CHECK(stepProjectile(pc,p,world,Fixed::fromRatio(1,60)).accepted&&p.position.z<4_fx);
-    pc.lifetime=1;ProjectileState once;once.velocity={1_fx,{}, {}};CHECK(stepProjectile(pc,once,world,Fixed::fromRatio(1,60)).accepted&&!once.alive&&once.position.x>Fixed{});
+    ProjectileState p;p.velocity={0_fx,0_fx,600_fx};auto hit=stepProjectile(pc,p,world,Real::fromRatio(1,60));CHECK(hit.accepted&&hit.impact&&hit.impact->bounced&&p.velocity.z<Real{}&&p.alive);roundtrip(p);
+    CHECK(stepProjectile(pc,p,world,Real::fromRatio(1,60)).accepted&&p.position.z<4_fx);
+    pc.lifetime=1;ProjectileState once;once.velocity={1_fx,{}, {}};CHECK(stepProjectile(pc,once,world,Real::fromRatio(1,60)).accepted&&!once.alive&&once.position.x>Real{});
 }
 void matches(){
     const std::array<int64_t,2> teams{1,2};auto state=makeMatch(teams);CHECK(state);MatchConfig c;c.warmupTicks=0;c.intermissionTicks=1;c.roundsToWin=2;c.scoreToWin=3;
@@ -56,41 +57,41 @@ void narrative(const std::string& root){
 // Locomotion mode machine: each mode's trajectory, save/restore and invalid-data rejection.
 namespace loco {
 using M=LocomotionMode;
-const Fixed dt=Fixed::fromRatio(1,60);
-bool near(Fixed a,Fixed b,Fixed eps){return fxAbs(a-b)<=eps;}
+const Real dt=Real::fromRatio(1,60);
+bool near(Real a,Real b,Real eps){return fxAbs(a-b)<=eps;}
 LocomotionResult step(const LocomotionModeConfig& c,LocomotionState& s,const LocomotionInput& in,uint32_t t){auto r=stepLocomotion(c,s,in,t,dt);CHECK(r);return *r;}
 LocomotionInput grounded(){LocomotionInput in;in.env.grounded=true;return in;}
 void compatibilityAndSlopes(){
     LocomotionModeConfig c;CHECK(valid(c));
     MotionState a;LocomotionState b;Vec3 p{};
     for(uint32_t t=0;t<240;++t){
-        MotionInput mi{{1_fx,{}},p.y<=Fixed{},t%90==0,false};LocomotionInput li;li.wish=mi.wish;li.jumpPressed=mi.jumpPressed;li.env.grounded=mi.grounded;
+        MotionInput mi{{1_fx,{}},p.y<=Real{},t%90==0,false};LocomotionInput li;li.wish=mi.wish;li.jumpPressed=mi.jumpPressed;li.env.grounded=mi.grounded;
         auto x=stepMotion(c.motion,a,mi,t,dt);auto y=stepLocomotion(c,b,li,t,dt);CHECK(x&&y&&x->velocity==y->velocity&&x->jumped==y->jumped);
-        CHECK(y->mode==(mi.grounded&&!x->jumped?M::Ground:M::Air));p+=x->velocity*dt;if(p.y<Fixed{})p.y={};
+        CHECK(y->mode==(mi.grounded&&!x->jumped?M::Ground:M::Air));p+=x->velocity*dt;if(p.y<Real{})p.y={};
     }
     // 30 degrees: walkable, velocity follows the slope plane.
-    const Vec3 gentle{fxSinTurns(Fixed::fromRatio(1,12)),fxCosTurns(Fixed::fromRatio(1,12)),{}};
+    const Vec3 gentle{fxSinTurns(Real::fromRatio(1,12)),fxCosTurns(Real::fromRatio(1,12)),{}};
     LocomotionState s;auto in=grounded();in.env.groundNormal=gentle;in.wish={1_fx,{}};LocomotionResult r;
     for(uint32_t t=0;t<60;++t)r=step(c,s,in,t);
-    CHECK(r.mode==M::Ground&&!r.sliding&&r.velocity.x>5_fx&&r.velocity.y<Fixed{}&&fxAbs(r.velocity.dot(fxNormalize(gentle)))<Fixed::fromRatio(1,100));
+    CHECK(r.mode==M::Ground&&!r.sliding&&r.velocity.x>5_fx&&r.velocity.y<Real{}&&fxAbs(r.velocity.dot(fxNormalize(gentle)))<Real::fromRatio(1,100));
     // 60 degrees: slides downhill, cannot jump, speed capped.
-    in.env.groundNormal={fxSinTurns(Fixed::fromRatio(1,6)),fxCosTurns(Fixed::fromRatio(1,6)),{}};in.wish={};in.jumpPressed=true;
+    in.env.groundNormal={fxSinTurns(Real::fromRatio(1,6)),fxCosTurns(Real::fromRatio(1,6)),{}};in.wish={};in.jumpPressed=true;
     r=step(c,s,in,60);CHECK(r.sliding&&(r.events&LocoSlideStart)&&!r.jumped&&r.mode==M::Ground);in.jumpPressed=false;
-    for(uint32_t t=61;t<400;++t){r=step(c,s,in,t);CHECK(!r.jumped&&r.velocity.length()<=c.slideSpeed+Fixed::fromRatio(1,100));}
-    CHECK(r.velocity.y< -5_fx&&r.velocity.x>Fixed{});roundtrip(s);
-    r=step(c,s,grounded(),400);CHECK(!r.sliding&&(r.events&LocoSlideEnd)&&r.velocity.y==Fixed{});
+    for(uint32_t t=61;t<400;++t){r=step(c,s,in,t);CHECK(!r.jumped&&r.velocity.length()<=c.slideSpeed+Real::fromRatio(1,100));}
+    CHECK(r.velocity.y< -5_fx&&r.velocity.x>Real{});roundtrip(s);
+    r=step(c,s,grounded(),400);CHECK(!r.sliding&&(r.events&LocoSlideEnd)&&aiverse::test::realNear(r.velocity.y,Real{}));
 }
 void ledges(){
-    LocomotionModeConfig c;LocomotionState s;LocomotionInput in;in.env.ledge=true;in.env.ledgeHeight=Fixed::fromRatio(3,2);in.env.ledgeNormal={{},{},-1_fx};
+    LocomotionModeConfig c;LocomotionState s;LocomotionInput in;in.env.ledge=true;in.env.ledgeHeight=Real::fromRatio(3,2);in.env.ledgeNormal={{},{},-1_fx};
     auto r=step(c,s,in,0);CHECK(r.mode==M::Air); // first airborne tick: was grounded
     r=step(c,s,in,1);CHECK(r.mode==M::Ledge&&(r.events&LocoLedgeGrab)&&r.velocity==Vec3{});roundtrip(s);
-    in.wish={1_fx,{}};r=step(c,s,in,2);CHECK(r.mode==M::Ledge&&near(r.velocity.x,-c.shimmySpeed,Fixed::fromRaw(4))&&r.velocity.y==Fixed{});
+    in.wish={1_fx,{}};r=step(c,s,in,2);CHECK(r.mode==M::Ledge&&near(r.velocity.x,-c.shimmySpeed,fromQ16(4))&&aiverse::test::realNear(r.velocity.y,Real{}));
     in.wish={};in.jumpPressed=true;Vec3 p{};r=step(c,s,in,3);CHECK(r.mode==M::Mantle&&(r.events&LocoLedgeClimb));in.jumpPressed=false;
     uint32_t t=3;while(r.mode==M::Mantle){p+=r.velocity*dt;in.env.grounded=t+1-3>=c.ledgeClimbTicks;r=step(c,s,in,++t);if(r.mode==M::Mantle)roundtrip(s);}
     CHECK(t==3+c.ledgeClimbTicks&&(r.events&LocoMantleEnd)&&r.mode==M::Ground);
-    CHECK(near(p.y,Fixed::fromRatio(3,2),Fixed::fromRatio(1,100))&&near(p.z,c.ledgeClimbDepth,Fixed::fromRatio(1,100))&&p.x==Fixed{});
+    CHECK(near(p.y,Real::fromRatio(3,2),Real::fromRatio(1,100))&&near(p.z,c.ledgeClimbDepth,Real::fromRatio(1,100))&&aiverse::test::realNear(p.x,Real{}));
     // Drop, regrab cooldown, missing ledge and out-of-range heights.
-    LocomotionState d;in=LocomotionInput{};in.env.ledge=true;in.env.ledgeHeight=Fixed::fromRatio(3,2);in.env.ledgeNormal={{},{},-1_fx};step(c,d,in,0);CHECK(step(c,d,in,1).mode==M::Ledge);
+    LocomotionState d;in=LocomotionInput{};in.env.ledge=true;in.env.ledgeHeight=Real::fromRatio(3,2);in.env.ledgeNormal={{},{},-1_fx};step(c,d,in,0);CHECK(step(c,d,in,1).mode==M::Ledge);
     in.dropPressed=true;r=step(c,d,in,2);CHECK(r.mode==M::Air&&(r.events&LocoLedgeRelease));in.dropPressed=false;
     for(uint32_t k=3;k<=2+c.ledgeRegrabTicks;++k)CHECK(step(c,d,in,k).mode==M::Air);
     CHECK(step(c,d,in,3+c.ledgeRegrabTicks).mode==M::Ledge);
@@ -101,36 +102,36 @@ void ladders(){
     LocomotionModeConfig c;LocomotionState s;auto in=grounded();in.env.ladder=true;in.env.ladderNormal={{},{},-1_fx};in.env.ladderBottom=true;in.grabPressed=true;
     auto r=step(c,s,in,0);CHECK(r.mode==M::Ladder&&(r.events&LocoLadderAttach));in.grabPressed=false;in.env.grounded=false;in.env.ladderBottom=false;
     in.vertical=1_fx;Vec3 p{};uint32_t t=1;for(;t<61;++t){r=step(c,s,in,t);CHECK((r.mode==M::Ladder&&r.velocity==Vec3{{},c.ladderSpeed,{}}));p+=r.velocity*dt;}
-    CHECK(near(p.y,c.ladderSpeed,Fixed::fromRatio(1,100)));roundtrip(s);
-    in.env.ladderTop=true;r=step(c,s,in,t);CHECK(r.mode==M::Mantle&&(r.events&LocoLadderExitTop)&&r.velocity.y>Fixed{});
+    CHECK(near(p.y,c.ladderSpeed,Real::fromRatio(1,100)));roundtrip(s);
+    in.env.ladderTop=true;r=step(c,s,in,t);CHECK(r.mode==M::Mantle&&(r.events&LocoLadderExitTop)&&r.velocity.y>Real{});
     const uint32_t start=t;Vec3 exit{};while(r.mode==M::Mantle){exit+=r.velocity*dt;in.env.grounded=t+1-start>=c.ladderExitTicks;r=step(c,s,in,++t);}
-    CHECK(r.mode==M::Ground&&near(exit.y,c.ladderExitRise,Fixed::fromRatio(1,100))&&near(exit.z,c.ladderExitDepth,Fixed::fromRatio(1,100)));
+    CHECK(r.mode==M::Ground&&near(exit.y,c.ladderExitRise,Real::fromRatio(1,100))&&near(exit.z,c.ladderExitDepth,Real::fromRatio(1,100)));
     // Bottom exit and jump-off.
     LocomotionState b;in=grounded();in.env.ladder=true;in.env.ladderNormal={{},{},-1_fx};in.grabPressed=true;step(c,b,in,0);in.grabPressed=false;
     in.vertical=-1_fx;in.env.ladderBottom=true;r=step(c,b,in,1);CHECK(r.mode==M::Ground&&(r.events&LocoLadderExitBottom));
     LocomotionState j;in=LocomotionInput{};in.env.ladder=true;in.env.ladderNormal={{},{},-1_fx};in.grabPressed=true;CHECK(step(c,j,in,0).mode==M::Ladder);in.grabPressed=false;in.jumpPressed=true;
-    r=step(c,j,in,1);CHECK(r.mode==M::Air&&r.jumped&&(r.events&LocoLadderDetach)&&r.velocity.y==c.motion.jumpSpeed&&r.velocity.z<Fixed{});
+    r=step(c,j,in,1);CHECK(r.mode==M::Air&&r.jumped&&(r.events&LocoLadderDetach)&&r.velocity.y==c.motion.jumpSpeed&&r.velocity.z<Real{});
     in.jumpPressed=false;in.env.ladder=false;r=step(c,j,in,2);CHECK(r.mode==M::Air&&r.velocity.y<c.motion.jumpSpeed);
 }
 void swimming(){
-    LocomotionModeConfig c;LocomotionState s;const Fixed surface=0_fx;Vec3 p{{},-3_fx,{}};LocomotionInput in;uint32_t events=0;LocomotionResult r;
-    auto depth=[&]{return fxMax(surface-p.y,Fixed{});};
+    LocomotionModeConfig c;LocomotionState s;const Real surface=0_fx;Vec3 p{{},-3_fx,{}};LocomotionInput in;uint32_t events=0;LocomotionResult r;
+    auto depth=[&]{return fxMax(surface-p.y,Real{});};
     for(uint32_t t=0;t<600;++t){in.env.waterDepth=depth();r=step(c,s,in,t);events|=r.events;p+=r.velocity*dt;if(t==0)CHECK((r.events&LocoWaterEnter)&&(r.events&LocoDived)&&r.mode==M::Swim);CHECK(r.mode==M::Swim);}
-    CHECK((events&LocoSurfaced)&&near(depth(),c.floatDepth,Fixed::fromRatio(1,20))&&!s.submerged);roundtrip(s);
+    CHECK((events&LocoSurfaced)&&near(depth(),c.floatDepth,Real::fromRatio(1,20))&&!s.submerged);roundtrip(s);
     in.vertical=-1_fx;events=0;for(uint32_t t=600;t<700;++t){in.env.waterDepth=depth();r=step(c,s,in,t);events|=r.events;p+=r.velocity*dt;}
     CHECK((events&LocoDived)&&r.velocity.y==-c.swimVerticalSpeed&&s.submerged);
     in.vertical={};in.wish={{},1_fx};for(uint32_t t=700;t<1300;++t){in.env.waterDepth=depth();r=step(c,s,in,t);p+=r.velocity*dt;}
-    CHECK(near(r.velocity.z,c.swimSpeed,Fixed::fromRaw(8))&&near(depth(),c.floatDepth,Fixed::fromRatio(1,20)));
+    CHECK(near(r.velocity.z,c.swimSpeed,fromQ16(8))&&near(depth(),c.floatDepth,Real::fromRatio(1,20)));
     in.jumpPressed=true;in.env.waterDepth=depth();r=step(c,s,in,1300);CHECK(r.mode==M::Air&&r.jumped&&(r.events&LocoWaterExit)&&r.velocity.y==c.waterJumpSpeed);
     in.jumpPressed=false;r=step(c,s,in,1301);CHECK(r.mode==M::Air); // rising: no immediate re-entry
     // Wading out: shallow water exits to ground with the same tick's ground step.
-    LocomotionState w;auto g=grounded();g.env.waterDepth=Fixed::fromRatio(13,10);CHECK(step(c,w,g,0).mode==M::Swim);
-    g.env.waterDepth=Fixed::fromRatio(1,2);g.wish={1_fx,{}};r=step(c,w,g,1);CHECK(r.mode==M::Ground&&(r.events&LocoWaterExit)&&r.velocity.x>Fixed{});
+    LocomotionState w;auto g=grounded();g.env.waterDepth=Real::fromRatio(13,10);CHECK(step(c,w,g,0).mode==M::Swim);
+    g.env.waterDepth=Real::fromRatio(1,2);g.wish={1_fx,{}};r=step(c,w,g,1);CHECK(r.mode==M::Ground&&(r.events&LocoWaterExit)&&r.velocity.x>Real{});
 }
 void climbing(){
     LocomotionModeConfig c;c.staminaMax=10;LocomotionState s;auto in=grounded();in.env.climbable=true;in.env.wallNormal={{},{},-1_fx};in.grabPressed=true;
     auto r=step(c,s,in,0);CHECK(r.mode==M::Climb&&(r.events&LocoClimbStart)&&s.stamina==10);in.grabPressed=false;in.env.grounded=false;in.vertical=1_fx;in.wish={1_fx,{}};
-    for(uint32_t t=1;t<=10;++t){r=step(c,s,in,t);CHECK(r.mode==M::Climb&&r.velocity.y==c.climbSpeed&&near(r.velocity.x,-c.climbSpeed,Fixed::fromRaw(4)));}
+    for(uint32_t t=1;t<=10;++t){r=step(c,s,in,t);CHECK(r.mode==M::Climb&&r.velocity.y==c.climbSpeed&&near(r.velocity.x,-c.climbSpeed,fromQ16(4)));}
     CHECK(s.stamina==0);roundtrip(s);r=step(c,s,in,11);CHECK(r.mode==M::Air&&(r.events&LocoStaminaDepleted)&&(r.events&LocoClimbEnd));
     in.grabPressed=true;r=step(c,s,in,12);CHECK(r.mode==M::Air); // exhausted: cannot reattach
     in=grounded();for(uint32_t t=13;t<20;++t)step(c,s,in,t);CHECK(s.stamina==10); // regen 2/tick, capped
@@ -149,12 +150,12 @@ void mantles(){
     LocomotionModeConfig c;LocomotionState s;auto in=grounded();in.wish={1_fx,{}};LocomotionResult r;
     for(uint32_t t=0;t<60;++t)r=step(c,s,in,t);
     CHECK(r.velocity.x==c.motion.groundSpeed);
-    in.jumpPressed=true;in.env.obstacle=true;in.env.obstacleHeight=Fixed::fromRatio(4,5);in.env.obstacleDepth=Fixed::fromRatio(3,5);in.env.obstacleNormal={-1_fx,{},{}};
-    r=step(c,s,in,60);CHECK(r.mode==M::Mantle&&(r.events&LocoVaultStart)&&s.mantle==MantleKind::Vault&&r.velocity.x==Fixed{}&&r.velocity.y>Fixed{});in.jumpPressed=false;in.env.grounded=false;
+    in.jumpPressed=true;in.env.obstacle=true;in.env.obstacleHeight=Real::fromRatio(4,5);in.env.obstacleDepth=Real::fromRatio(3,5);in.env.obstacleNormal={-1_fx,{},{}};
+    r=step(c,s,in,60);CHECK(r.mode==M::Mantle&&(r.events&LocoVaultStart)&&s.mantle==MantleKind::Vault&&aiverse::test::realNear(r.velocity.x,Real{})&&r.velocity.y>Real{});in.jumpPressed=false;in.env.grounded=false;
     Vec3 p{};uint32_t t=60;while(r.mode==M::Mantle){p+=r.velocity*dt;CHECK(t-60<c.vaultTicks);if(t-60>=c.vaultTicks/2)CHECK(r.velocity.x==c.motion.groundSpeed);in.env.grounded=t+1-60>=c.vaultTicks;r=step(c,s,in,++t);}
-    CHECK(t==60+c.vaultTicks&&(r.events&LocoMantleEnd)&&r.mode==M::Ground&&r.velocity.x==c.motion.groundSpeed&&near(p.y,Fixed::fromRatio(4,5),Fixed::fromRatio(1,100)));
+    CHECK(t==60+c.vaultTicks&&(r.events&LocoMantleEnd)&&r.mode==M::Ground&&r.velocity.x==c.motion.groundSpeed&&near(p.y,Real::fromRatio(4,5),Real::fromRatio(1,100)));
     // From rest: a full mantle; too high: an ordinary jump; ceiling aborts the rise.
-    LocomotionState slow;in=grounded();in.jumpPressed=true;in.env.obstacle=true;in.env.obstacleHeight=Fixed::fromRatio(6,5);in.env.obstacleNormal={-1_fx,{},{}};
+    LocomotionState slow;in=grounded();in.jumpPressed=true;in.env.obstacle=true;in.env.obstacleHeight=Real::fromRatio(6,5);in.env.obstacleNormal={-1_fx,{},{}};
     r=step(c,slow,in,0);CHECK(r.mode==M::Mantle&&(r.events&LocoMantleStart)&&slow.mantleTicks==c.mantleTicks);roundtrip(slow);
     in.jumpPressed=false;in.env.ceiling=true;r=step(c,slow,in,1);CHECK(r.mode==M::Air&&(r.events&LocoMantleAbort)&&slow.mantle==MantleKind::None);
     LocomotionState tall;in=grounded();in.jumpPressed=true;in.env.obstacle=true;in.env.obstacleHeight=2_fx;in.env.obstacleNormal={-1_fx,{},{}};
@@ -162,21 +163,21 @@ void mantles(){
 }
 // Scripted course mixing every mode; returns the owner's input for tick t.
 LocomotionInput course(uint32_t t,Vec3 p){
-    LocomotionInput in;in.wish={1_fx,{}};in.env.grounded=p.y<=Fixed{};
-    if(t>=40&&t<45){in.jumpPressed=t==40;in.env.obstacle=true;in.env.obstacleHeight=Fixed::fromRatio(7,10);in.env.obstacleDepth=Fixed::fromRatio(1,2);in.env.obstacleNormal={-1_fx,{},{}};}
+    LocomotionInput in;in.wish={1_fx,{}};in.env.grounded=p.y<=Real{};
+    if(t>=40&&t<45){in.jumpPressed=t==40;in.env.obstacle=true;in.env.obstacleHeight=Real::fromRatio(7,10);in.env.obstacleDepth=Real::fromRatio(1,2);in.env.obstacleNormal={-1_fx,{},{}};}
     if(t>=80&&t<160){in.env.ladder=true;in.env.ladderNormal={-1_fx,{},{}};in.grabPressed=t==80;in.vertical=1_fx;in.env.ladderTop=t>=140;}
-    if(t>=200&&t<320){in.env.waterDepth=fxMax(Fixed::fromRatio(3,2)-p.y,Fixed{});in.vertical=t<240?-1_fx:Fixed{};}
+    if(t>=200&&t<320){in.env.waterDepth=fxMax(Real::fromRatio(3,2)-p.y,Real{});in.vertical=t<240?-1_fx:Real{};}
     if(t>=340&&t<380){in.env.climbable=true;in.env.wallNormal={-1_fx,{},{}};in.grabPressed=t==340;in.vertical=1_fx;in.jumpPressed=t==370;}
-    if(t>=400&&t<460){in.env.grounded=p.y<=Fixed{};in.env.groundNormal={fxSinTurns(Fixed::fromRatio(1,6)),fxCosTurns(Fixed::fromRatio(1,6)),{}};}
+    if(t>=400&&t<460){in.env.grounded=p.y<=Real{};in.env.groundNormal={fxSinTurns(Real::fromRatio(1,6)),fxCosTurns(Real::fromRatio(1,6)),{}};}
     return in;
 }
 void determinismAndRestore(){
     LocomotionModeConfig c;LocomotionState a,b,restored;Vec3 pa{},pb{},pr{};uint32_t modes=0;
     for(uint32_t t=0;t<480;++t){
         auto x=stepLocomotion(c,a,course(t,pa),t,dt),y=stepLocomotion(c,b,course(t,pb),t,dt);CHECK(x&&y&&x->velocity==y->velocity&&x->events==y->events&&x->mode==y->mode);
-        modes|=1u<<uint32_t(x->mode);pa+=x->velocity*dt;pb+=y->velocity*dt;if(pa.y<Fixed{})pa.y={};if(pb.y<Fixed{})pb.y={};CHECK(locomotionHash(a)==locomotionHash(b));
+        modes|=1u<<uint32_t(x->mode);pa+=x->velocity*dt;pb+=y->velocity*dt;if(pa.y<Real{})pa.y={};if(pb.y<Real{})pb.y={};CHECK(locomotionHash(a)==locomotionHash(b));
         if(t==150){CHECK(load(save(a),restored));pr=pa;}
-        if(t>150){auto z=stepLocomotion(c,restored,course(t,pr),t,dt);CHECK(z&&z->velocity==x->velocity);pr+=z->velocity*dt;if(pr.y<Fixed{})pr.y={};CHECK(locomotionHash(restored)==locomotionHash(a)&&pr==pa);}
+        if(t>150){auto z=stepLocomotion(c,restored,course(t,pr),t,dt);CHECK(z&&z->velocity==x->velocity);pr+=z->velocity*dt;if(pr.y<Real{})pr.y={};CHECK(locomotionHash(restored)==locomotionHash(a)&&pr==pa);}
         roundtrip(a);
     }
     CHECK(modes==0x7Bu); // every mode except Ledge, which ledges() covers
@@ -186,7 +187,7 @@ void rejection(const std::string& root){
     CHECK(!stepLocomotion(c,s,in,5,dt)&&!stepLocomotion(c,s,in,4,dt)&&save(s)==before);
     in.wish={2_fx,{}};CHECK(!stepLocomotion(c,s,in,6,dt));in=grounded();in.env.groundNormal={};CHECK(!stepLocomotion(c,s,in,6,dt));
     in=grounded();in.env.ladder=true;CHECK(!stepLocomotion(c,s,in,6,dt)); // ladder without a horizontal normal
-    in=grounded();in.env.waterDepth=-1_fx;CHECK(!stepLocomotion(c,s,in,6,dt));CHECK(!stepLocomotion(c,s,grounded(),6,Fixed{}));CHECK(save(s)==before);
+    in=grounded();in.env.waterDepth=-1_fx;CHECK(!stepLocomotion(c,s,in,6,dt));CHECK(!stepLocomotion(c,s,grounded(),6,Real{}));CHECK(save(s)==before);
     auto bad=c;bad.swimExitDepth=2_fx;CHECK(locomotionModeError(bad).find("swimExitDepth")!=std::string::npos&&!stepLocomotion(bad,s,grounded(),6,dt));
     bad=c;bad.mantleTicks=1;CHECK(!valid(bad));bad=c;bad.vaultMaxHeight=2_fx;CHECK(locomotionModeError(bad).find("vaultMaxHeight")!=std::string::npos);
     LocomotionState broken=s;broken.mode=LocomotionMode(12);CHECK(save(broken).empty());broken=s;broken.mode=M::Mantle;CHECK(save(broken).empty());
@@ -198,17 +199,17 @@ void rejection(const std::string& root){
     auto range=parse("{\"schemaVersion\":1,\"locomotion\":{\"mantleTicks\":1}}");CHECK(!range.value&&range.errors.at(0)=="locomotion.mantleTicks: integer out of range");
     auto type=parse("{\"schemaVersion\":1,\"locomotion\":{\"climbEnabled\":1}}");CHECK(!type.value&&type.errors.at(0)=="locomotion.climbEnabled: expected boolean");
     auto example=aiverse::lib::gameplay::readGameplaySettings(Json::parseFile(root+"/examples/libraries/mechanics/settings.json"));CHECK(example.value);
-    auto configured=locomotionModeConfig(*example.value);CHECK(valid(configured)&&configured.motion.maxJumps==2&&configured.staminaMax==240&&configured.maxSlope==Fixed::fromRatio(50000,360000)&&!configured.autoLedgeGrab);
+    auto configured=locomotionModeConfig(*example.value);CHECK(valid(configured)&&configured.motion.maxJumps==2&&configured.staminaMax==240&&aiverse::test::realNear(configured.maxSlope,Real::fromRatio(50000,360000))&&!configured.autoLedgeGrab);
 }
 // 0.3.0 moves: dash, wall slide, wall run, grapple (pull and swing), one-way drop-through.
 LocomotionInput air(){return {};}
-Vec3 wallAtPlusX(){return {Fixed{}-1_fx,{},{}};} // normal from a wall at +x toward the body
+Vec3 wallAtPlusX(){return {Real{}-1_fx,{},{}};} // normal from a wall at +x toward the body
 void dashes(){
     LocomotionModeConfig c;LocomotionState s;auto in=grounded();in.wish={1_fx,{}};in.dashPressed=true;
     auto r=step(c,s,in,0);CHECK((r.mode==M::Dash&&(r.events&LocoDashStart)&&r.velocity==Vec3{14_fx,{},{}}));
     in.dashPressed=false;
     for(uint32_t t=1;t<10;++t){r=step(c,s,in,t);CHECK((r.mode==M::Dash&&r.velocity==Vec3{14_fx,{},{}}));}
-    r=step(c,s,in,10);CHECK(r.mode==M::Ground&&(r.events&LocoDashEnd)&&r.velocity.x==6_fx&&r.velocity.y==Fixed{});
+    r=step(c,s,in,10);CHECK(r.mode==M::Ground&&(r.events&LocoDashEnd)&&aiverse::test::realNear(r.velocity.x,6_fx)&&aiverse::test::realNear(r.velocity.y,Real{}));
     in.dashPressed=true;r=step(c,s,in,11);CHECK(r.mode==M::Ground&&!(r.events&LocoDashStart)); // cooldown: ready at 0+10+30
     r=step(c,s,in,40);CHECK(r.mode==M::Dash);
     // Air dashes: one per airborne stretch, facing is used without wish, landing refills.
@@ -227,29 +228,29 @@ void dashes(){
 void wallSlides(){
     LocomotionModeConfig c;LocomotionState s;step(c,s,air(),0);
     auto in=air();in.env.wallContact=true;in.env.contactNormal=wallAtPlusX();in.wish={1_fx,{}}; // pushing into the wall
-    auto r=step(c,s,in,1);CHECK(r.mode==M::WallSlide&&(r.events&LocoWallSlideStart)&&r.velocity.x==Fixed{});
-    for(uint32_t t=2;t<200;++t){r=step(c,s,in,t);CHECK(r.mode==M::WallSlide&&r.velocity.y>=Fixed{}-c.wallSlideSpeed);}
-    CHECK(r.velocity.y==Fixed{}-c.wallSlideSpeed);
-    in.jumpPressed=true;r=step(c,s,in,200);CHECK((r.mode==M::Air&&(r.events&LocoWallJump)&&(r.events&LocoWallSlideEnd)&&r.jumped&&r.velocity==Vec3{Fixed{}-4_fx,7_fx,{}}));
+    auto r=step(c,s,in,1);CHECK(r.mode==M::WallSlide&&(r.events&LocoWallSlideStart)&&aiverse::test::realNear(r.velocity.x,Real{}));
+    for(uint32_t t=2;t<200;++t){r=step(c,s,in,t);CHECK(r.mode==M::WallSlide&&r.velocity.y>=Real{}-c.wallSlideSpeed);}
+    CHECK(r.velocity.y==Real{}-c.wallSlideSpeed);
+    in.jumpPressed=true;r=step(c,s,in,200);CHECK((r.mode==M::Air&&(r.events&LocoWallJump)&&(r.events&LocoWallSlideEnd)&&r.jumped&&r.velocity==Vec3{Real{}-4_fx,7_fx,{}}));
     LocomotionState q;step(c,q,air(),0);in.jumpPressed=false;step(c,q,in,1);in.wish={};r=step(c,q,in,2);CHECK(r.mode==M::Air&&(r.events&LocoWallSlideEnd));
     LocomotionState g;step(c,g,air(),0);in.wish={1_fx,{}};step(c,g,in,1);in.env.grounded=true;r=step(c,g,in,2);CHECK(r.mode==M::Ground&&(r.events&LocoWallSlideEnd));
 }
 void wallRuns(){
     LocomotionModeConfig c;LocomotionState s;auto run=grounded();run.wish={{},1_fx};
     for(uint32_t t=0;t<60;++t)step(c,s,run,t);
-    auto in=air();in.wish={{},1_fx};auto r=step(c,s,in,60);CHECK(r.mode==M::Air&&r.velocity.z==6_fx);
+    auto in=air();in.wish={{},1_fx};auto r=step(c,s,in,60);CHECK(r.mode==M::Air&&aiverse::test::realNear(r.velocity.z,6_fx));
     in.env.wallContact=true;in.env.contactNormal=wallAtPlusX();
-    r=step(c,s,in,61);CHECK(r.mode==M::WallRun&&(r.events&LocoWallRunStart)&&r.velocity.z==8_fx&&r.velocity.y==Fixed{});
-    Fixed last=r.velocity.y;
-    for(uint32_t t=62;t<151;++t){r=step(c,s,in,t);CHECK(r.mode==M::WallRun&&r.velocity.z==8_fx&&r.velocity.y<last);last=r.velocity.y;}
+    r=step(c,s,in,61);CHECK(r.mode==M::WallRun&&(r.events&LocoWallRunStart)&&aiverse::test::realNear(r.velocity.z,8_fx)&&aiverse::test::realNear(r.velocity.y,Real{}));
+    Real last=r.velocity.y;
+    for(uint32_t t=62;t<151;++t){r=step(c,s,in,t);CHECK(r.mode==M::WallRun&&aiverse::test::realNear(r.velocity.z,8_fx)&&r.velocity.y<last);last=r.velocity.y;}
     CHECK(last> -8_fx&&last< -7_fx); // a quarter of gravity (5 m/s^2) for 89 ticks: about -7.42 m/s, full gravity would give -29.7
     r=step(c,s,in,151);CHECK(r.mode==M::Air&&(r.events&LocoWallRunEnd));
     r=step(c,s,in,152);CHECK(r.mode==M::Air); // cooldown until 151+12
     r=step(c,s,in,163);CHECK(r.mode==M::WallRun);
-    in.jumpPressed=true;r=step(c,s,in,164);CHECK((r.mode==M::Air&&(r.events&LocoWallJump)&&r.velocity==Vec3{Fixed{}-4_fx,7_fx,8_fx}));
+    in.jumpPressed=true;r=step(c,s,in,164);CHECK((r.mode==M::Air&&(r.events&LocoWallJump)&&r.velocity==Vec3{Real{}-4_fx,7_fx,8_fx}));
     // Running the other way keeps the sign; too slow is not a wall run; drop ends it.
-    LocomotionState back;run.wish={{},Fixed{}-1_fx};for(uint32_t t=0;t<60;++t)step(c,back,run,t);in=air();in.wish={{},Fixed{}-1_fx};step(c,back,in,60);
-    in.env.wallContact=true;in.env.contactNormal=wallAtPlusX();r=step(c,back,in,61);CHECK(r.mode==M::WallRun&&r.velocity.z==Fixed{}-8_fx);
+    LocomotionState back;run.wish={{},Real{}-1_fx};for(uint32_t t=0;t<60;++t)step(c,back,run,t);in=air();in.wish={{},Real{}-1_fx};step(c,back,in,60);
+    in.env.wallContact=true;in.env.contactNormal=wallAtPlusX();r=step(c,back,in,61);CHECK(r.mode==M::WallRun&&r.velocity.z==Real{}-8_fx);
     in.dropPressed=true;r=step(c,back,in,62);CHECK(r.mode==M::Air&&(r.events&LocoWallRunEnd));
     LocomotionState slow;step(c,slow,air(),0);in=air();in.env.wallContact=true;in.env.contactNormal=wallAtPlusX();CHECK(step(c,slow,in,1).mode==M::Air);
 }
@@ -259,16 +260,16 @@ void grapples(){
     auto far=air();far.grapplePressed=true;far.env.grappleAnchor=true;far.env.grappleOffset={{},40_fx,{}};CHECK(step(c,s,far,1).mode==M::Air);
     auto r=step(c,s,at(true),2);CHECK(r.mode==M::Grapple&&(r.events&LocoGrappleAttach)&&s.ropeLength>14_fx&&s.ropeLength<15_fx);
     uint32_t t=3;for(;t<80&&r.mode==M::Grapple;++t){p+=r.velocity*dt;r=step(c,s,at(false),t);}
-    CHECK((r.mode==M::Air&&(r.events&LocoGrappleRelease)&&s.ropeLength==Fixed{}&&(anchor-p).length()<=c.grappleArrive+Fixed::fromRatio(1,10)&&t<60));
+    CHECK((r.mode==M::Air&&(r.events&LocoGrappleRelease)&&aiverse::test::realNear(s.ropeLength,Real{})&&(anchor-p).length()<=c.grappleArrive+Real::fromRatio(1,10)&&t<60));
     // Swing: the rope holds the length (small stretch is corrected), reeling shortens it, jump/release/timeout let go.
     auto sc=c;sc.grappleSwing=true;sc.grappleTicks=400;LocomotionState w;p={};const Vec3 pivot{5_fx,5_fx,{}};step(sc,w,air(),0);
     auto hang=[&](bool press){LocomotionInput in;in.env.grappleAnchor=true;in.env.grappleOffset=pivot-p;in.grapplePressed=press;return in;};
-    r=step(sc,w,hang(true),1);const Fixed rope=w.ropeLength;CHECK(r.mode==M::Grapple);Fixed lowest=p.y,excess{},minX=p.x,maxX=p.x;
+    r=step(sc,w,hang(true),1);const Real rope=w.ropeLength;CHECK(r.mode==M::Grapple);Real lowest=p.y,excess{},minX=p.x,maxX=p.x;
     for(t=2;t<300;++t){p+=r.velocity*dt;excess=fxMax(excess,(pivot-p).length()-w.ropeLength);lowest=fxMin(lowest,p.y);minX=fxMin(minX,p.x);maxX=fxMax(maxX,p.x);r=step(sc,w,hang(false),t);CHECK(r.mode==M::Grapple&&w.ropeLength==rope);}
-    CHECK(excess<Fixed::fromRatio(1,4)&&lowest< -1_fx&&maxX-minX>5_fx);
+    CHECK(excess<Real::fromRatio(1,4)&&lowest< -1_fx&&maxX-minX>5_fx);
     auto reel=hang(false);reel.vertical=1_fx;for(uint32_t k=0;k<30;++k,++t){p+=r.velocity*dt;reel.env.grappleOffset=pivot-p;r=step(sc,w,reel,t);}
-    CHECK(fxAbs(w.ropeLength-(rope-2_fx))<Fixed::fromRatio(1,100));
-    auto jump=hang(false);jump.jumpPressed=true;r=step(sc,w,jump,t++);CHECK(r.mode==M::Air&&r.jumped&&(r.events&LocoGrappleRelease)&&r.velocity.y>=7_fx&&w.ropeLength==Fixed{});
+    CHECK(fxAbs(w.ropeLength-(rope-2_fx))<Real::fromRatio(1,100));
+    auto jump=hang(false);jump.jumpPressed=true;r=step(sc,w,jump,t++);CHECK(r.mode==M::Air&&r.jumped&&(r.events&LocoGrappleRelease)&&r.velocity.y>=7_fx&&aiverse::test::realNear(w.ropeLength,Real{}));
     LocomotionState u;p={};step(sc,u,air(),0);step(sc,u,hang(true),1);auto let=hang(false);let.grappleReleased=true;r=step(sc,u,let,2);CHECK(r.mode==M::Air&&(r.events&LocoGrappleRelease));
     auto brief=sc;brief.grappleTicks=20;LocomotionState v;p={};step(brief,v,air(),0);step(brief,v,hang(true),1);
     for(t=2;t<21;++t)CHECK(step(brief,v,hang(false),t).mode==M::Grapple);CHECK(step(brief,v,hang(false),21).mode==M::Air);
@@ -280,17 +281,17 @@ void oneWay(){
     for(uint32_t t=2;t<=13;++t)CHECK(step(c,s,air(),t).ignoreOneWay);
     CHECK(!step(c,s,air(),14).ignoreOneWay&&!s.dropping);
     LocomotionState solid;in=grounded();step(c,solid,in,0);in.dropPressed=true;r=step(c,solid,in,1);CHECK(r.mode==M::Ground&&!(r.events&LocoDropThrough)&&!r.ignoreOneWay);
-    CHECK((oneWaySupports(1_fx,Fixed::fromRatio(12,10),Fixed::fromRatio(9,10),Fixed{}-1_fx,false)));
-    CHECK((!oneWaySupports(1_fx,Fixed::fromRatio(5,10),Fixed::fromRatio(9,10),Fixed{}-1_fx,false))); // came from below
-    CHECK(!oneWaySupports(1_fx,Fixed::fromRatio(12,10),Fixed::fromRatio(9,10),1_fx,false));        // rising
-    CHECK((!oneWaySupports(1_fx,Fixed::fromRatio(12,10),Fixed::fromRatio(9,10),Fixed{}-1_fx,true))); // dropping through
+    CHECK((oneWaySupports(1_fx,Real::fromRatio(12,10),Real::fromRatio(9,10),Real{}-1_fx,false)));
+    CHECK((!oneWaySupports(1_fx,Real::fromRatio(5,10),Real::fromRatio(9,10),Real{}-1_fx,false))); // came from below
+    CHECK(!oneWaySupports(1_fx,Real::fromRatio(12,10),Real::fromRatio(9,10),1_fx,false));        // rising
+    CHECK((!oneWaySupports(1_fx,Real::fromRatio(12,10),Real::fromRatio(9,10),Real{}-1_fx,true))); // dropping through
 }
 void glides(){
     LocomotionModeConfig c;LocomotionState s;step(c,s,air(),0);
     auto in=air();in.jumpHeld=true;in.facing={{},1_fx};
     auto r=step(c,s,in,1);CHECK(r.mode==M::Glide&&(r.events&LocoGlideStart)&&r.velocity.z==c.glideForwardSpeed);
-    for(uint32_t t=2;t<120;++t){r=step(c,s,in,t);CHECK(r.mode==M::Glide&&r.velocity.y>=Fixed{}-c.glideFallSpeed);}
-    CHECK(r.velocity.y==Fixed{}-c.glideFallSpeed);
+    for(uint32_t t=2;t<120;++t){r=step(c,s,in,t);CHECK(r.mode==M::Glide&&r.velocity.y>=Real{}-c.glideFallSpeed);}
+    CHECK(r.velocity.y==Real{}-c.glideFallSpeed);
     r=step(c,s,air(),120);CHECK(r.mode==M::Air&&(r.events&LocoGlideEnd));
     // A jump press is not a glide; rising is not a glide; a wall or the ground ends it; disabled means none.
     LocomotionState g;auto start=grounded();start.jumpPressed=true;start.jumpHeld=true;step(c,g,start,0);
@@ -308,7 +309,7 @@ void sameWall(){
     auto jump=in;jump.jumpPressed=true;auto r=step(c,s,jump,62);CHECK((r.events&LocoWallJump)&&s.lastWall==7&&s.wallBlockedUntil==62+c.wallReattachTicks);
     auto back=in;back.wish={1_fx,{}};          // pushing back into the same wall right away: no slide, no run
     for(uint32_t t=63;t<62+c.wallReattachTicks;++t)CHECK(step(c,s,back,t).mode==M::Air);
-    auto other=back;other.env.wallId=8;CHECK(step(c,s,other,62+c.wallReattachTicks).mode!=M::Air||s.motion.velocity.y>=Fixed{}); // another wall is free
+    auto other=back;other.env.wallId=8;CHECK(step(c,s,other,62+c.wallReattachTicks).mode!=M::Air||s.motion.velocity.y>=Real{}); // another wall is free
     // A run that times out blocks that wall until the body lands.
     LocomotionState t2;for(uint32_t t=0;t<60;++t)step(c,t2,run,t);step(c,t2,air(),60);
     auto wall=air();wall.wish={{},1_fx};wall.env.wallContact=true;wall.env.contactNormal=wallAtPlusX();wall.env.wallId=9;
@@ -321,9 +322,9 @@ void sameWall(){
     auto plain=wall;plain.env.wallRunnable=false;plain.env.wallId=0;CHECK(step(c,slick,plain,61).mode!=M::WallRun);
 }
 LocomotionInput movesCourse(uint32_t t,const Vec3& p){
-    LocomotionInput in;in.env.grounded=p.y<=Fixed{};in.wish={{},1_fx};
+    LocomotionInput in;in.env.grounded=p.y<=Real{};in.wish={{},1_fx};
     if(t==20||t==130)in.dashPressed=true;
-    if(t>=60&&t<120&&p.y>Fixed{}){in.env.wallContact=true;in.env.contactNormal=wallAtPlusX();}
+    if(t>=60&&t<120&&p.y>Real{}){in.env.wallContact=true;in.env.contactNormal=wallAtPlusX();}
     if(t==59)in.jumpPressed=true;
     if(t>=200&&t<260){in.env.grappleAnchor=true;in.env.grappleOffset=Vec3{{},8_fx,40_fx}-p;in.grapplePressed=t==200;}
     return in;
@@ -332,9 +333,9 @@ void movesRestore(){
     LocomotionModeConfig c;c.grappleSwing=true;LocomotionState a,b,restored;Vec3 pa{},pb{},pr{};uint32_t modes=0;
     for(uint32_t t=0;t<320;++t){
         auto x=stepLocomotion(c,a,movesCourse(t,pa),t,dt),y=stepLocomotion(c,b,movesCourse(t,pb),t,dt);CHECK(x&&y&&x->velocity==y->velocity&&x->events==y->events);
-        modes|=1u<<uint32_t(x->mode);pa+=x->velocity*dt;pb+=y->velocity*dt;if(pa.y<Fixed{})pa.y={};if(pb.y<Fixed{})pb.y={};CHECK(locomotionHash(a)==locomotionHash(b));
+        modes|=1u<<uint32_t(x->mode);pa+=x->velocity*dt;pb+=y->velocity*dt;if(pa.y<Real{})pa.y={};if(pb.y<Real{})pb.y={};CHECK(locomotionHash(a)==locomotionHash(b));
         if(t==125||t==230){CHECK(load(save(a),restored));pr=pa;}
-        if(t>125&&t!=230){auto z=stepLocomotion(c,restored,movesCourse(t,pr),t,dt);CHECK(z&&z->velocity==x->velocity);pr+=z->velocity*dt;if(pr.y<Fixed{})pr.y={};CHECK(locomotionHash(restored)==locomotionHash(a));}
+        if(t>125&&t!=230){auto z=stepLocomotion(c,restored,movesCourse(t,pr),t,dt);CHECK(z&&z->velocity==x->velocity);pr+=z->velocity*dt;if(pr.y<Real{})pr.y={};CHECK(locomotionHash(restored)==locomotionHash(a));}
         roundtrip(a);
     }
     for(auto m:{M::Dash,M::WallRun,M::Grapple})CHECK(modes&(1u<<uint32_t(m)));
@@ -353,7 +354,7 @@ void movesRestore(){
 void movesConfig(){
     LocomotionModeConfig c;CHECK(valid(c));
     // The 0.2.0 configuration identity is unchanged while the moves keep their defaults.
-    CHECK(locomotionConfigHash(c)==0x7e07c990976bcb22ULL); // value of character-locomotion 0.2.0
+    CHECK(aiverse::test::goldenEq(locomotionConfigHash(c),0x7e07c990976bcb22ULL)); // value of character-locomotion 0.2.0
     auto changed=c;changed.dashSpeed=15_fx;CHECK(locomotionConfigHash(changed)!=locomotionConfigHash(c));
     auto bad=c;bad.dashEndSpeed=20_fx;CHECK(locomotionModeError(bad).find("dashEndSpeed")!=std::string::npos);
     bad=c;bad.wallRunMinSpeed=9_fx;CHECK(locomotionModeError(bad).find("wallRunMinSpeed")!=std::string::npos);
@@ -361,24 +362,24 @@ void movesConfig(){
     bad=c;bad.airDashes=17;CHECK(!valid(bad));bad=c;bad.dashTicks=0;CHECK(!valid(bad));
     auto parse=[](const char* text){return aiverse::lib::gameplay::readGameplaySettings(Json::parse(text));};
     auto set=parse("{\"schemaVersion\":1,\"locomotion\":{\"dashSpeedMilli\":20000,\"airDashes\":2,\"grappleSwing\":true,\"wallRunTicks\":45,\"oneWayDropTicks\":6}}");
-    CHECK(set.value);auto m=locomotionModeConfig(*set.value);CHECK(valid(m)&&m.dashSpeed==20_fx&&m.airDashes==2&&m.grappleSwing&&m.wallRunTicks==45&&m.oneWayDropTicks==6);
+    CHECK(set.value);auto m=locomotionModeConfig(*set.value);CHECK(valid(m)&&aiverse::test::realNear(m.dashSpeed,20_fx)&&m.airDashes==2&&m.grappleSwing&&m.wallRunTicks==45&&m.oneWayDropTicks==6);
     auto rel=parse("{\"schemaVersion\":1,\"locomotion\":{\"dashEndSpeedMilli\":15000}}");CHECK(!rel.value&&rel.errors.at(0)=="locomotion.dashEndSpeedMilli: must not exceed dashSpeedMilli");
 }
 }
 void locomotionModes(const std::string& root){loco::compatibilityAndSlopes();loco::ledges();loco::ladders();loco::swimming();loco::climbing();loco::mantles();loco::determinismAndRestore();loco::rejection(root);
     loco::dashes();loco::wallSlides();loco::wallRuns();loco::grapples();loco::oneWay();loco::glides();loco::sameWall();loco::movesRestore();loco::movesConfig();}
 // ---- combat-actions: hit/hurt shapes per frame, iframes, guard/parry, poise, lock-on, persistence, invalid data.
-CombatShape sphereAt(Vec3 c,Fixed r){CombatShape s;s.a=c;s.b=c;s.radius=r;return s;}
-CombatShape capsuleOf(Vec3 a,Vec3 b,Fixed r){CombatShape s;s.kind=ShapeKind::Capsule;s.a=a;s.b=b;s.radius=r;return s;}
-CombatShape boxAt(Vec3 c,Vec3 half,Fixed yaw={}){CombatShape s;s.kind=ShapeKind::Box;s.a=c;s.b=c;s.half=half;s.yaw=yaw;return s;}
-Fixed milli(int64_t v){return Fixed::fromRatio(v,1000);}
-CombatBody bodyAt(int64_t id,int64_t team,Vec3 at,Fixed yaw={}){return {id,team,{at,yaw},{{1,capsuleOf({},{0_fx,2_fx,0_fx},milli(400))}}};}
+CombatShape sphereAt(Vec3 c,Real r){CombatShape s;s.a=c;s.b=c;s.radius=r;return s;}
+CombatShape capsuleOf(Vec3 a,Vec3 b,Real r){CombatShape s;s.kind=ShapeKind::Capsule;s.a=a;s.b=b;s.radius=r;return s;}
+CombatShape boxAt(Vec3 c,Vec3 half,Real yaw={}){CombatShape s;s.kind=ShapeKind::Box;s.a=c;s.b=c;s.half=half;s.yaw=yaw;return s;}
+Real milli(int64_t v){return Real::fromRatio(v,1000);}
+CombatBody bodyAt(int64_t id,int64_t team,Vec3 at,Real yaw={}){return {id,team,{at,yaw},{{1,capsuleOf({},{0_fx,2_fx,0_fx},milli(400))}}};}
 void combatShapes(){
     CHECK(overlaps(sphereAt({},1_fx),sphereAt({2_fx,{},{}},1_fx)));CHECK(!overlaps(sphereAt({},1_fx),sphereAt({milli(2010),{},{}},1_fx)));
     auto thin=boxAt({},{1_fx,1_fx,milli(100)});auto probe=sphereAt({milli(500),{},milli(-500)},milli(50));
-    CHECK(!overlaps(thin,probe));CHECK(overlaps(boxAt({},{1_fx,1_fx,milli(100)},Fixed::fromRatio(1,8)),probe));
+    CHECK(!overlaps(thin,probe));CHECK(overlaps(boxAt({},{1_fx,1_fx,milli(100)},Real::fromRatio(1,8)),probe));
     auto cube=boxAt({},{1_fx,1_fx,1_fx});CHECK(!overlaps(cube,boxAt({milli(2300),{},{}},{1_fx,1_fx,1_fx})));
-    CHECK(overlaps(cube,boxAt({milli(2300),{},{}},{1_fx,1_fx,1_fx},Fixed::fromRatio(1,8))));CHECK(!overlaps(cube,boxAt({{},milli(2100),{}},{1_fx,1_fx,1_fx})));
+    CHECK(overlaps(cube,boxAt({milli(2300),{},{}},{1_fx,1_fx,1_fx},Real::fromRatio(1,8))));CHECK(!overlaps(cube,boxAt({{},milli(2100),{}},{1_fx,1_fx,1_fx})));
     auto rod=capsuleOf({-3_fx,{},{}},{3_fx,{},{}},milli(100));
     CHECK(!overlaps(rod,boxAt({{},{},milli(500)},{milli(200),milli(200),milli(350)})));CHECK(overlaps(rod,boxAt({{},{},milli(500)},{milli(200),milli(200),milli(450)})));
     CHECK(overlaps(capsuleOf({-1_fx,{},{}},{1_fx,{},{}},milli(100)),capsuleOf({{},milli(150),-1_fx},{{},milli(150),1_fx},milli(100))));
@@ -394,7 +395,7 @@ void combatHitboxes(){
     CHECK(perTick[0].empty());CHECK(perTick[1]==std::vector<int64_t>{1011});CHECK(perTick[2].empty());CHECK(perTick[3]==std::vector<int64_t>{1121});
     CHECK(perTick[4].empty()&&perTick[5].empty()&&perTick[6].empty());CHECK((s.hitTargets==std::vector<int64_t>{10,11}));roundtrip(s);
     MeleeState ff;CHECK(stepMelee(defs,ff,0,1,yes));auto all=collectMeleeHits(defs,boxes,ff,2,attacker,bodies,true);CHECK(all&&all->size()==2&&(*all)[0].target==10&&(*all)[1].target==12);
-    MeleeState turned;CHECK(stepMelee(defs,turned,0,1,yes));auto side=bodyAt(1,1,{},Fixed::fromRatio(1,4));std::vector<CombatBody> right{bodyAt(20,0,{milli(1200),{},{}}),bodyAt(10,2,{{},{},milli(1200)})};
+    MeleeState turned;CHECK(stepMelee(defs,turned,0,1,yes));auto side=bodyAt(1,1,{},Real::fromRatio(1,4));std::vector<CombatBody> right{bodyAt(20,0,{milli(1200),{},{}}),bodyAt(10,2,{{},{},milli(1200)})};
     auto rotated=collectMeleeHits(defs,boxes,turned,2,side,right);CHECK(rotated&&rotated->size()==1&&rotated->front().target==20);
     MeleeState untouched;CHECK(stepMelee(defs,untouched,0,1,yes));auto before=save(untouched);std::vector<CombatBody> twins{bodyAt(10,2,{}),bodyAt(10,2,{})};
     CHECK(!collectMeleeHits(defs,boxes,untouched,2,attacker,twins)&&save(untouched)==before);
@@ -406,7 +407,7 @@ void combatDefense(){
     CHECK(stepDodge(dc,ds,9,false,yes)==std::optional<bool>(false));CHECK(stepDodge(dc,ds,10,true,yes)==std::optional<bool>(true)&&ds.readyAt==42);
     CHECK(!stepDodge(dc,ds,10,true,yes));CHECK(!stepDodge(dc,ds,5,true,yes));
     CHECK(!dodgeInvulnerable(dc,ds,11)&&dodgeInvulnerable(dc,ds,12)&&dodgeInvulnerable(dc,ds,17)&&!dodgeInvulnerable(dc,ds,18)&&dodging(dc,ds,21)&&!dodging(dc,ds,22));
-    GuardConfig gc{Fixed::fromRatio(1,8),6,20};GuardState down;CombatPose me{};
+    GuardConfig gc{Real::fromRatio(1,8),6,20};GuardState down;CombatPose me{};
     CHECK(resolveCombatContact(dc,ds,gc,down,me,{{},{},2_fx},12)==MeleeContact::Evaded);CHECK(resolveCombatContact(dc,ds,gc,down,me,{{},{},2_fx},18)==MeleeContact::Hit);
     CHECK(stepDodge(dc,ds,25,true,yes)==std::optional<bool>(false));CHECK(stepDodge(dc,ds,41,true,yes)==std::optional<bool>(false));CHECK(stepDodge(dc,ds,42,true,yes)==std::optional<bool>(true));
     CHECK(stepDodge(dc,ds,80,true,[]{return false;})==std::optional<bool>(false)&&ds.started==42);roundtrip(ds);
@@ -415,7 +416,7 @@ void combatDefense(){
     CHECK(resolveCombatContact(dc,ds,gc,g,me,front,102)==MeleeContact::Parried);CHECK(resolveCombatContact(dc,ds,gc,g,me,front,106)==MeleeContact::Blocked);
     CHECK(resolveCombatContact(dc,ds,gc,g,me,behind,102)==MeleeContact::Hit);CHECK(resolveCombatContact(dc,ds,gc,g,me,{1_fx,{},2_fx},106)==MeleeContact::Blocked);
     CHECK(resolveCombatContact(dc,ds,gc,g,me,{2_fx,{},1_fx},106)==MeleeContact::Hit);CHECK(resolveCombatContact(dc,ds,gc,g,me,front,102,true)==MeleeContact::Hit);
-    CHECK(resolveCombatContact(dc,ds,gc,g,{{},Fixed::fromRatio(1,2)},behind,102)==MeleeContact::Parried);
+    CHECK(resolveCombatContact(dc,ds,gc,g,{{},Real::fromRatio(1,2)},behind,102)==MeleeContact::Parried);
     CHECK(stepGuard(gc,g,111,false)&&stepGuard(gc,g,112,true)&&!g.parryArmed);CHECK(resolveCombatContact(dc,ds,gc,g,me,front,112)==MeleeContact::Blocked);
     CHECK(stepGuard(gc,g,113,false)&&stepGuard(gc,g,140,true)&&g.parryArmed);CHECK(!stepGuard(gc,g,140,true));CHECK(resolveCombatContact(dc,ds,gc,g,me,front,141)==MeleeContact::Parried);roundtrip(g);
 }
@@ -434,7 +435,7 @@ void combatPoise(){
     auto badPoise=pc;badPoise.blockScaleMilli=2000;PoiseState unused;CHECK(!stepPoise(badPoise,unused,0));PoiseState lie;lie.initialized=true;lie.broken=true;lie.poise=5;CHECK(save(lie).empty());
 }
 void combatLockOn(){
-    LockOnConfig lc{15_fx,20_fx,Fixed::fromRatio(1,4),1000,1000};CombatPose me{};LockOnState s;
+    LockOnConfig lc{15_fx,20_fx,Real::fromRatio(1,4),1000,1000};CombatPose me{};LockOnState s;
     std::vector<LockCandidate> c{{5,{{},{},5_fx}},{3,{3_fx,{},5_fx}},{7,{-3_fx,{},5_fx}},{9,{{},{},-5_fx}},{8,{{},{},4_fx},false}};
     CHECK(selectLockTarget(lc,me,c)==5);auto r=stepLockOn(lc,s,1,me,c,{true,0});CHECK(r&&r->target==5&&r->changed);
     r=stepLockOn(lc,s,2,me,c,{false,1});CHECK(r&&r->target==3&&r->changed);r=stepLockOn(lc,s,3,me,c,{false,1});CHECK(r&&r->target==3&&!r->changed);
@@ -443,7 +444,7 @@ void combatLockOn(){
     r=stepLockOn(lc,s,8,me,c,{true,0});CHECK(r&&r->target==5);auto hidden=c;hidden[0].targetable=false;r=stepLockOn(lc,s,9,me,hidden,{});CHECK(r&&r->broken&&!r->target);
     r=stepLockOn(lc,s,10,me,c,{true,0});CHECK(r&&r->target==5);r=stepLockOn(lc,s,11,me,c,{true,0});CHECK(r&&r->target==0&&r->changed&&!r->broken);
     std::vector<LockCandidate> tie{{21,{{},{},4_fx}},{20,{{},{},4_fx}}};CHECK(selectLockTarget(lc,me,tie)==20);
-    CombatPose back{{},Fixed::fromRatio(1,2)};CHECK(selectLockTarget(lc,back,c)==9);
+    CombatPose back{{},Real::fromRatio(1,2)};CHECK(selectLockTarget(lc,back,c)==9);
     std::vector<LockCandidate> twins{{4,{}},{4,{}}};CHECK(!stepLockOn(lc,s,12,me,twins,{true,0}));CHECK(!stepLockOn(lc,s,12,me,c,{false,2}));
     auto badLock=lc;badLock.breakRange=10_fx;CHECK(!stepLockOn(badLock,s,12,me,c,{true,0})&&s.lastTick==11);
 }
@@ -460,9 +461,9 @@ void combatPersistence(){
 }
 void combatData(const std::string& root){
     auto settings=aiverse::lib::gameplay::readGameplaySettings(Json::parseFile(root+"/examples/libraries/mechanics/settings.json"));CHECK(settings.value);
-    CHECK(dodgeConfig(*settings.value).cooldown==24&&guardConfig(*settings.value).parryTicks==5&&lockOnConfig(*settings.value).range==12_fx);
+    CHECK(dodgeConfig(*settings.value).cooldown==24&&guardConfig(*settings.value).parryTicks==5&&aiverse::test::realNear(lockOnConfig(*settings.value).range,12_fx));
     CHECK(valid(dodgeConfig(*settings.value))&&valid(guardConfig(*settings.value))&&valid(poiseConfig(*settings.value))&&valid(lockOnConfig(*settings.value)));
-    auto defaults=aiverse::lib::gameplay::readGameplaySettings(Json::parse(R"({"schemaVersion":1})"));CHECK(defaults.value&&poiseConfig(*defaults.value).maximum==100000&&lockOnConfig(*defaults.value).halfAngle==Fixed::fromRatio(1,4));
+    auto defaults=aiverse::lib::gameplay::readGameplaySettings(Json::parse(R"({"schemaVersion":1})"));CHECK(defaults.value&&poiseConfig(*defaults.value).maximum==100000&&aiverse::test::realNear(lockOnConfig(*defaults.value).halfAngle,Real::fromRatio(1,4)));
     auto error=[&](const char* text,const std::string& expected){auto r=aiverse::lib::gameplay::readGameplaySettings(Json::parse(text));if(r.value)return false;for(const auto& e:r.errors)if(e.find(expected)!=std::string::npos)return true;return false;};
     CHECK(error(R"({"schemaVersion":1,"combat":{"dodgeTicks":4,"dodgeInvulnTo":8}})","combat.dodgeInvulnTo: must not exceed dodgeTicks"));
     CHECK(error(R"({"schemaVersion":1,"combat":{"parryTicks":5000}})","combat.parryTicks: integer out of range"));
@@ -483,44 +484,44 @@ void combatActions(const std::string& root){combatShapes();combatHitboxes();comb
 // ---- weapon-policies 0.2: penetration, explosions, feeds, charge, attachments, aiming ----
 #include <aiverselib/mechanics/WeaponData.h>
 #include <aiverselib/mechanics/WeaponPersistence.h>
-bool weaponNear(Fixed a,Fixed b,Fixed eps){return fxAbs(a-b)<=eps;}
-bool weaponNearV(Vec3 a,Vec3 b,Fixed eps){return weaponNear(a.x,b.x,eps)&&weaponNear(a.y,b.y,eps)&&weaponNear(a.z,b.z,eps);}
+bool weaponNear(Real a,Real b,Real eps){return fxAbs(a-b)<=eps;}
+bool weaponNearV(Vec3 a,Vec3 b,Real eps){return weaponNear(a.x,b.x,eps)&&weaponNear(a.y,b.y,eps)&&weaponNear(a.z,b.z,eps);}
 WeaponDefinitions weaponDefs(const std::string& root){return readWeaponDefinitions(Json::parseFile(root+"/examples/libraries/mechanics/weapons.json"));}
 void weaponPenetration(const std::string& root){
     auto defs=weaponDefs(root);world::SpatialWorld world;
-    CHECK(world.add({1,{{-1_fx,-1_fx,2_fx},{1_fx,1_fx,3_fx}}}));CHECK(world.add({2,{{-1_fx,-1_fx,5_fx},{1_fx,1_fx,Fixed::fromRatio(51,10)}}}));CHECK(world.add({3,{{-1_fx,-1_fx,8_fx},{1_fx,1_fx,10_fx}}}));
+    CHECK(world.add({1,{{-1_fx,-1_fx,2_fx},{1_fx,1_fx,3_fx}}}));CHECK(world.add({2,{{-1_fx,-1_fx,5_fx},{1_fx,1_fx,Real::fromRatio(51,10)}}}));CHECK(world.add({3,{{-1_fx,-1_fx,8_fx},{1_fx,1_fx,10_fx}}}));
     auto material=[](uint32_t id){return int64_t(id);};
     auto layers=traceLayers(world,{},{{},{},20_fx},material);CHECK(layers&&layers->size()==3);
     CHECK((*layers)[0].collider==1&&(*layers)[1].collider==2&&(*layers)[2].collider==3);
-    auto eps=Fixed::fromRatio(1,500);CHECK(weaponNear((*layers)[0].thickness,1_fx,eps)&&weaponNear((*layers)[1].thickness,Fixed::fromRatio(1,10),eps)&&weaponNear((*layers)[2].thickness,2_fx,eps));
+    auto eps=Real::fromRatio(1,500);CHECK(weaponNear((*layers)[0].thickness,1_fx,eps)&&weaponNear((*layers)[1].thickness,Real::fromRatio(1,10),eps)&&weaponNear((*layers)[2].thickness,2_fx,eps));
     CHECK(weaponNearV((*layers)[1].point,{{},{},5_fx},eps)&&(*layers)[1].normal.z==-1_fx);
     PenetrationConfig c;auto r=resolvePenetration(defs.materials,c,*layers,100_fx,800_fx);
-    CHECK(r&&r->stop==PenetrationStop::Material&&r->layers.size()==3&&r->damage==Fixed{});
-    CHECK(weaponNear(r->layers[0].damageOut,90_fx,Fixed::fromRatio(1,10))&&weaponNear(r->layers[1].damageOut,72_fx,Fixed::fromRatio(1,10))&&weaponNear(r->layers[2].damageIn,72_fx,Fixed::fromRatio(1,10)));
-    CHECK(weaponNear(r->layers[1].powerOut,Fixed::fromRatio(3,10),eps)&&r->layers[0].passed&&r->layers[1].passed&&!r->layers[2].passed);
+    CHECK(r&&r->stop==PenetrationStop::Material&&r->layers.size()==3&&aiverse::test::realNear(r->damage,Real{}));
+    CHECK(weaponNear(r->layers[0].damageOut,90_fx,Real::fromRatio(1,10))&&weaponNear(r->layers[1].damageOut,72_fx,Real::fromRatio(1,10))&&weaponNear(r->layers[2].damageIn,72_fx,Real::fromRatio(1,10)));
+    CHECK(weaponNear(r->layers[1].powerOut,Real::fromRatio(3,10),eps)&&r->layers[0].passed&&r->layers[1].passed&&!r->layers[2].passed);
     CHECK(weaponNear(r->layers[1].speedOut,648_fx,1_fx));
-    c.power=Fixed::fromRatio(1,2);r=resolvePenetration(defs.materials,c,*layers,100_fx,800_fx);CHECK(r&&r->stop==PenetrationStop::Power&&r->layers.size()==2&&weaponNear(r->layers[1].damageIn,90_fx,Fixed::fromRatio(1,10)));
+    c.power=Real::fromRatio(1,2);r=resolvePenetration(defs.materials,c,*layers,100_fx,800_fx);CHECK(r&&r->stop==PenetrationStop::Power&&r->layers.size()==2&&weaponNear(r->layers[1].damageIn,90_fx,Real::fromRatio(1,10)));
     c.power=1_fx;c.maxLayers=1;r=resolvePenetration(defs.materials,c,*layers,100_fx,800_fx);CHECK(r&&r->stop==PenetrationStop::MaxLayers&&r->layers.size()==1);
     c.maxLayers=4;c.minDamage=80_fx;r=resolvePenetration(defs.materials,c,*layers,100_fx,800_fx);CHECK(r&&r->stop==PenetrationStop::Damage&&r->layers.size()==2&&!r->layers[1].passed);
     c.minDamage={};c.minSpeed=700_fx;r=resolvePenetration(defs.materials,c,*layers,100_fx,800_fx);CHECK(r&&r->stop==PenetrationStop::Speed&&r->layers.size()==2);
-    c.minSpeed={};auto two=std::vector<PenetrationLayer>(layers->begin(),layers->begin()+2);r=resolvePenetration(defs.materials,c,two,100_fx,800_fx);CHECK(r&&r->stop==PenetrationStop::None&&weaponNear(r->damage,72_fx,Fixed::fromRatio(1,10)));
+    c.minSpeed={};auto two=std::vector<PenetrationLayer>(layers->begin(),layers->begin()+2);r=resolvePenetration(defs.materials,c,two,100_fx,800_fx);CHECK(r&&r->stop==PenetrationStop::None&&weaponNear(r->damage,72_fx,Real::fromRatio(1,10)));
     auto unknown=two;unknown[0].material=99;r=resolvePenetration(defs.materials,c,unknown,100_fx,800_fx);CHECK(r&&r->stop==PenetrationStop::Material&&r->layers.size()==1);
-    auto thin=two;thin[1].thickness={};r=resolvePenetration(defs.materials,c,thin,100_fx,800_fx);CHECK(r&&weaponNear(r->layers[1].thickness,Fixed::fromRatio(1,100),eps));  // minThickness
+    auto thin=two;thin[1].thickness={};r=resolvePenetration(defs.materials,c,thin,100_fx,800_fx);CHECK(r&&weaponNear(r->layers[1].thickness,Real::fromRatio(1,100),eps));  // minThickness
     auto reversed=two;std::swap(reversed[0],reversed[1]);CHECK(!resolvePenetration(defs.materials,c,reversed,100_fx,800_fx));CHECK(!resolvePenetration(defs.materials,c,two,-1_fx,800_fx));
     auto a=resolvePenetration(defs.materials,c,*layers,100_fx,800_fx),b=resolvePenetration(defs.materials,c,*layers,100_fx,800_fx);CHECK(weaponHash(*a)==weaponHash(*b)&&weaponHash(*a)!=weaponHash(*r));
     auto partial=traceLayers(world,{},{{},{},9_fx},material);CHECK(partial&&partial->size()==3&&weaponNear((*partial)[2].thickness,1_fx,eps));  // ends inside the wall
     CHECK(traceLayers(world,{},{{},{},20_fx},material,1)->size()==1);CHECK(!traceLayers(world,{},{{},{},20_fx},material,0));
 }
 void weaponExplosions(){
-    ExplosionConfig c;c.innerRadius=1_fx;c.outerRadius=5_fx;c.damage=100_fx;c.edgeScale=Fixed::fromRatio(1,5);c.impulse=10_fx;c.maxTargets=3;
-    CHECK(explosionFalloff(c,Fixed::fromRatio(1,2))==1_fx&&explosionFalloff(c,1_fx)==1_fx&&explosionFalloff(c,5_fx)==Fixed::fromRatio(1,5)&&explosionFalloff(c,Fixed::fromRatio(501,100))==Fixed{});
-    CHECK(weaponNear(explosionFalloff(c,3_fx),Fixed::fromRatio(3,5),Fixed::fromRaw(2)));
-    std::vector<ExplosionTarget> targets{{9,{10_fx,{},{}},{}},{4,{6_fx,{},{}},Fixed::fromRatio(3,2)},{3,{3_fx,{},{}},{}},{5,{Fixed::fromRatio(1,2),{},{}},{}},{2,{{},3_fx,{}},{}}};
-    std::vector<int64_t> calls;auto exposure=[&](const ExplosionTarget& t){calls.push_back(t.id);return t.id==2?Fixed{}:t.id==3?Fixed::fromRatio(1,2):1_fx;};
+    ExplosionConfig c;c.innerRadius=1_fx;c.outerRadius=5_fx;c.damage=100_fx;c.edgeScale=Real::fromRatio(1,5);c.impulse=10_fx;c.maxTargets=3;
+    CHECK(aiverse::test::realNear(explosionFalloff(c,Real::fromRatio(1,2)),1_fx)&&aiverse::test::realNear(explosionFalloff(c,1_fx),1_fx)&&aiverse::test::realNear(explosionFalloff(c,5_fx),Real::fromRatio(1,5))&&aiverse::test::realNear(explosionFalloff(c,Real::fromRatio(501,100)),Real{}));
+    CHECK(weaponNear(explosionFalloff(c,3_fx),Real::fromRatio(3,5),fromQ16(2)));
+    std::vector<ExplosionTarget> targets{{9,{10_fx,{},{}},{}},{4,{6_fx,{},{}},Real::fromRatio(3,2)},{3,{3_fx,{},{}},{}},{5,{Real::fromRatio(1,2),{},{}},{}},{2,{{},3_fx,{}},{}}};
+    std::vector<int64_t> calls;auto exposure=[&](const ExplosionTarget& t){calls.push_back(t.id);return t.id==2?Real{}:t.id==3?Real::fromRatio(1,2):1_fx;};
     auto hits=resolveExplosion(c,{},targets,exposure);CHECK(hits&&hits->size()==3);
     CHECK((calls==std::vector<int64_t>{5,2,3,4}));CHECK((*hits)[0].id==5&&(*hits)[1].id==3&&(*hits)[2].id==4);
-    CHECK((*hits)[0].damage==100_fx&&weaponNear((*hits)[1].damage,30_fx,Fixed::fromRatio(1,100))&&weaponNear((*hits)[2].damage,30_fx,Fixed::fromRatio(1,100))&&weaponNear((*hits)[2].distance,Fixed::fromRatio(9,2),Fixed::fromRaw(4)));
-    CHECK(((*hits)[1].direction==Vec3{1_fx,{},{}})&&weaponNear((*hits)[1].impulse,3_fx,Fixed::fromRatio(1,100))&&(*hits)[1].exposure==Fixed::fromRatio(1,2));
+    CHECK((*hits)[0].damage==100_fx&&weaponNear((*hits)[1].damage,30_fx,Real::fromRatio(1,100))&&weaponNear((*hits)[2].damage,30_fx,Real::fromRatio(1,100))&&weaponNear((*hits)[2].distance,Real::fromRatio(9,2),fromQ16(4)));
+    CHECK(((*hits)[1].direction==Vec3{1_fx,{},{}})&&weaponNear((*hits)[1].impulse,3_fx,Real::fromRatio(1,100))&&(*hits)[1].exposure==Real::fromRatio(1,2));
     calls.clear();c.maxTargets=2;hits=resolveExplosion(c,{},targets,exposure);CHECK(hits&&hits->size()==2&&(calls==std::vector<int64_t>{5,2,3}));
     auto shuffled=targets;std::reverse(shuffled.begin(),shuffled.end());calls.clear();auto again=resolveExplosion(c,{},shuffled,exposure);CHECK(again&&weaponHash(*again)==weaponHash(*hits)&&(calls==std::vector<int64_t>{5,2,3}));
     std::vector<ExplosionTarget> tie{{7,{{},{},2_fx},{}},{6,{-2_fx,{},{}},{}},{8,{},{}}};c.maxTargets=8;calls.clear();
@@ -567,9 +568,9 @@ void weaponFeeds(){
 void weaponCharge(){
     ChargeConfig c;ChargeState s;auto step=[&](uint32_t tick,bool held,bool cancel=false){auto r=stepCharge(c,s,tick,{held,cancel});CHECK(r);return *r;};
     CHECK(step(0,true).started);auto early=step(5,false);CHECK(early.cancelled&&!early.release);
-    CHECK(step(6,true).started);auto mid=step(46,false);CHECK(mid.release&&mid.release->tier==2&&mid.release->scale==Fixed::fromRatio(3,2)&&mid.release->fraction==Fixed::fromRatio(3,5)&&!mid.release->automatic);
-    CHECK(step(50,true).started);auto full=step(200,false);CHECK(full.release&&full.release->tier==3&&full.release->heldTicks==60&&full.release->fraction==1_fx&&full.release->scale==2_fx);
-    c.fireBelowMin=true;CHECK(step(201,true).started);auto tap=step(203,false);CHECK(tap.release&&tap.release->belowMin&&tap.release->tier==0&&tap.release->scale==1_fx&&tap.release->fraction==Fixed{});
+    CHECK(step(6,true).started);auto mid=step(46,false);CHECK(mid.release&&mid.release->tier==2&&aiverse::test::realNear(mid.release->scale,Real::fromRatio(3,2))&&aiverse::test::realNear(mid.release->fraction,Real::fromRatio(3,5))&&!mid.release->automatic);
+    CHECK(step(50,true).started);auto full=step(200,false);CHECK(full.release&&full.release->tier==3&&full.release->heldTicks==60&&aiverse::test::realNear(full.release->fraction,1_fx)&&aiverse::test::realNear(full.release->scale,2_fx));
+    c.fireBelowMin=true;CHECK(step(201,true).started);auto tap=step(203,false);CHECK(tap.release&&tap.release->belowMin&&tap.release->tier==0&&aiverse::test::realNear(tap.release->scale,1_fx)&&aiverse::test::realNear(tap.release->fraction,Real{}));
     c.autoReleaseTicks=70;CHECK(step(210,true).started);CHECK(!step(279,true).release);auto autoFire=step(280,true);CHECK(autoFire.release&&autoFire.release->automatic&&autoFire.release->tier==3);
     CHECK(!step(281,true).started&&s.latched);CHECK(!step(282,false).release&&!s.latched);CHECK(step(283,true).started);
     auto cancelled=step(290,true,true);CHECK(cancelled.cancelled&&!s.charging&&s.latched);CHECK(!step(291,true).started);
@@ -579,32 +580,32 @@ void weaponCharge(){
 void weaponAttachments(const std::string& root){
     auto d=weaponDefs(root);CHECK(valid(d.frame,d.attachments));LoadoutState l;
     CHECK(equipAttachment(d.frame,d.attachments,l,30)==0);CHECK(equipAttachment(d.frame,d.attachments,l,20)==0);CHECK(equipAttachment(d.frame,d.attachments,l,10)==0);
-    auto stats=resolveStats(d.frame,d.attachments,l);CHECK(stats);auto eps=Fixed::fromRatio(1,1000);
-    CHECK(weaponNear(stats->at(1),Fixed::fromRatio(324,10),eps)&&weaponNear(stats->at(2),Fixed::fromRatio(3,2),eps)&&stats->at(3)==45_fx);
+    auto stats=resolveStats(d.frame,d.attachments,l);CHECK(stats);auto eps=Real::fromRatio(1,1000);
+    CHECK(weaponNear(stats->at(1),Real::fromRatio(324,10),eps)&&weaponNear(stats->at(2),Real::fromRatio(3,2),eps)&&aiverse::test::realNear(stats->at(3),45_fx));
     LoadoutState other;for(auto id:{10,30,20})CHECK(equipAttachment(d.frame,d.attachments,other,id));CHECK(*resolveStats(d.frame,d.attachments,other)==*stats);
     CHECK(save(other)==save(l)&&weaponHash(l)==weaponHash(other));
-    CHECK(equipAttachment(d.frame,d.attachments,l,11)==10);stats=resolveStats(d.frame,d.attachments,l);CHECK(weaponNear(stats->at(2),Fixed::fromRatio(3,4),eps)&&weaponNear(stats->at(1),Fixed::fromRatio(45,2),eps));
-    CHECK(equipAttachment(d.frame,d.attachments,l,31)==30);CHECK(resolveStats(d.frame,d.attachments,l)->at(3)==100_fx);  // 300 clamped to maximum
+    CHECK(equipAttachment(d.frame,d.attachments,l,11)==10);stats=resolveStats(d.frame,d.attachments,l);CHECK(weaponNear(stats->at(2),Real::fromRatio(3,4),eps)&&weaponNear(stats->at(1),Real::fromRatio(45,2),eps));
+    CHECK(equipAttachment(d.frame,d.attachments,l,31)==30);CHECK(aiverse::test::realNear(resolveStats(d.frame,d.attachments,l)->at(3),100_fx));  // 300 clamped to maximum
     CHECK(removeAttachment(d.frame,d.attachments,l,3)==31);CHECK(!removeAttachment(d.frame,d.attachments,l,3));CHECK(!equipAttachment(d.frame,d.attachments,l,99));
     LoadoutState wrong;wrong.slots[2]=10;CHECK(!valid(d.frame,d.attachments,wrong)&&!resolveStats(d.frame,d.attachments,wrong)&&!equipAttachment(d.frame,d.attachments,wrong,20)&&wrong.slots.size()==1);
     auto broken=d.attachments;broken[10].modifiers.push_back({77,StatOp::Add,1_fx});CHECK(!valid(d.frame,broken));broken=d.attachments;broken[10].slot=9;CHECK(!valid(d.frame,broken));
     roundtrip(l);
 }
 void weaponAiming(){
-    auto eps=Fixed::fromRatio(1,20);auto g=10_fx,v=50_fx;
-    auto at=[&](const LaunchSolution& s,Fixed gravity){return s.velocity*s.time-Vec3{{},gravity*s.time*s.time/2,{}};};
+    auto eps=Real::fromRatio(1,20);auto g=10_fx,v=50_fx;
+    auto at=[&](const LaunchSolution& s,Real gravity){return s.velocity*s.time-Vec3{{},gravity*s.time*s.time/2,{}};};
     for(Vec3 d:{Vec3{30_fx,{},{}},Vec3{20_fx,5_fx,10_fx},Vec3{{},15_fx,{}},Vec3{100_fx,-20_fx,50_fx},Vec3{{},-10_fx,{}},Vec3{-120_fx,30_fx,-90_fx}}){
         auto r=solveLaunch(d,v,g);CHECK(r&&r->count==2);
-        for(const auto& s:{r->low,r->high}){CHECK(weaponNearV(at(s,g),d,eps));CHECK(weaponNear(s.velocity.length(),v,Fixed::fromRatio(1,10)));}
+        for(const auto& s:{r->low,r->high}){CHECK(weaponNearV(at(s,g),d,eps));CHECK(weaponNear(s.velocity.length(),v,Real::fromRatio(1,10)));}
         CHECK(r->low.elevation<=r->high.elevation&&r->low.time<r->high.time);
     }
     CHECK(solveLaunch({300_fx,{},{}},v,g)->count==0);CHECK(solveLaunch({{},200_fx,{}},v,g)->count==0);CHECK(solveLaunch({},v,g)->count==0);
     CHECK(!solveLaunch({1_fx,{},{}},{},g)&&!solveLaunch({1_fx,{},{}},v,-1_fx)&&!solveLaunch({200000_fx,{},{}},v,g));
-    auto straight=solveLaunch({3_fx,4_fx,{}},5_fx,{});CHECK(straight&&straight->count==1&&weaponNear(straight->low.time,1_fx,Fixed::fromRaw(4))&&weaponNearV(straight->low.velocity,{3_fx,4_fx,{}},Fixed::fromRaw(4)));
-    auto far=Vec3{40000_fx,-20000_fx,{}};auto big=solveLaunch(far,1000_fx,Fixed::fromRatio(98,10));CHECK(big&&big->count==2);  // exercises the scaled discriminant
-    for(const auto& s:{big->low,big->high})CHECK(weaponNearV(at(s,Fixed::fromRatio(98,10)),far,2_fx)&&weaponNear(s.velocity.length(),1000_fx,1_fx));
+    auto straight=solveLaunch({3_fx,4_fx,{}},5_fx,{});CHECK(straight&&straight->count==1&&weaponNear(straight->low.time,1_fx,fromQ16(4))&&weaponNearV(straight->low.velocity,{3_fx,4_fx,{}},fromQ16(4)));
+    auto far=Vec3{40000_fx,-20000_fx,{}};auto big=solveLaunch(far,1000_fx,Real::fromRatio(98,10));CHECK(big&&big->count==2);  // exercises the scaled discriminant
+    for(const auto& s:{big->low,big->high})CHECK(weaponNearV(at(s,Real::fromRatio(98,10)),far,2_fx)&&weaponNear(s.velocity.length(),1000_fx,1_fx));
     AimConfig c;Vec3 target{60_fx,{},{}},vel{{},{},5_fx};auto lead=solveIntercept(c,{},target,vel,v,g);CHECK(lead&&lead->found&&lead->converged&&lead->iterations<=c.maxIterations);
-    CHECK(weaponNearV(at(lead->launch,g),target+vel*lead->launch.time,Fixed::fromRatio(1,5)));
+    CHECK(weaponNearV(at(lead->launch,g),target+vel*lead->launch.time,Real::fromRatio(1,5)));
     c.maxIterations=1;auto once=solveIntercept(c,{},target,vel,v,g);CHECK(once&&once->found&&!once->converged&&once->iterations==1);
     auto still=solveIntercept(c,{},target,{},v,g);CHECK(still&&still->converged&&still->iterations==1);
     c=AimConfig{};c.preferHigh=true;auto high=solveIntercept(c,{},target,vel,v,g);CHECK(high&&high->found&&high->launch.time>lead->launch.time);
@@ -644,8 +645,8 @@ void weaponData(const std::string& root){
     expectError(R"({"frame":{"slots":[1],"stats":[{"id":1,"baseMilli":5}]},"attachments":[{"id":2,"slot":1,"modifiers":[{"stat":1,"op":"mul","valueMilli":-1}]}]})","valueMilli: integer out of range");
     auto parsed=aiverse::lib::gameplay::readGameplaySettings(Json::parseFile(root+"/examples/libraries/mechanics/weapon-settings.json"));CHECK(parsed.value&&weaponSettingsErrors(*parsed.value).empty());
     auto feed=feedConfig(*parsed.value);auto charge=chargeConfig(*parsed.value);auto blast=explosionConfig(*parsed.value);
-    CHECK(feed.kind==FeedKind::PerShell&&feed.capacity==6&&valid(feed)&&charge.tiers.size()==3&&charge.tiers[1].ticks==35&&charge.tiers[1].scale==Fixed::fromRatio(3,2)&&valid(charge));
-    CHECK(blast.edgeScale==Fixed::fromRatio(1,5)&&valid(blast)&&valid(penetrationConfig(*parsed.value))&&aimConfig(*parsed.value).tolerance==Fixed::fromRatio(5,1000));
+    CHECK(feed.kind==FeedKind::PerShell&&feed.capacity==6&&valid(feed)&&charge.tiers.size()==3&&charge.tiers[1].ticks==35&&aiverse::test::realNear(charge.tiers[1].scale,Real::fromRatio(3,2))&&valid(charge));
+    CHECK(aiverse::test::realNear(blast.edgeScale,Real::fromRatio(1,5))&&valid(blast)&&valid(penetrationConfig(*parsed.value))&&aiverse::test::realNear(aimConfig(*parsed.value).tolerance,Real::fromRatio(5,1000)));
     auto settings=[](const char* text){return aiverse::lib::gameplay::readGameplaySettings(Json::parse(text));};
     auto r=settings(R"({"schemaVersion":1,"ammoFeed":{"capacity":-1}})");CHECK(!r.value&&r.errors.at(0)=="ammoFeed.capacity: integer out of range");
     r=settings(R"({"schemaVersion":1,"explosion":{"innerRadiusMilli":6000}})");CHECK(!r.value&&r.errors.at(0)=="explosion.innerRadiusMilli: must not exceed outerRadiusMilli");
@@ -693,23 +694,23 @@ void zones(){
     ZoneConfig bad=c;bad.decayPerTick=4;CHECK(!valid(bad)&&!stepZone(bad,s,7,{},50));
 }
 PayloadTrack track(){auto t=makePayloadTrack({{},{10_fx,{},{}},{10_fx,{},10_fx}},{10_fx});CHECK(t);return *t;}
-PayloadConfig payloadRules(){PayloadConfig c;c.pushSpeed=1_fx;c.extraPusher=Fixed::fromRatio(1,2);c.reverseSpeed=Fixed::fromRatio(1,4);c.maxPushers=2;c.reverseDelayTicks=2;c.checkpointBonusTicks=100;return c;}
+PayloadConfig payloadRules(){PayloadConfig c;c.pushSpeed=1_fx;c.extraPusher=Real::fromRatio(1,2);c.reverseSpeed=Real::fromRatio(1,4);c.maxPushers=2;c.reverseDelayTicks=2;c.checkpointBonusTicks=100;return c;}
 void payload(){
-    auto t=track();auto c=payloadRules();auto s=makePayload(1);CHECK(t.length==20_fx&&*payloadPoint(t,15_fx)==(Vec3{10_fx,{},5_fx}));
+    auto t=track();auto c=payloadRules();auto s=makePayload(1);CHECK(aiverse::test::realNear(t.length,20_fx)&&*payloadPoint(t,15_fx)==(Vec3{10_fx,{},5_fx}));
     auto step=[&](PayloadState& st,uint32_t a,uint32_t d,uint32_t tick){return ok([&]{return stepPayload(c,t,st,a,d,tick);});};
-    step(s,1,0,0);CHECK(s.progress==1_fx);step(s,3,0,1);CHECK(s.progress==Fixed::fromRatio(5,2));
-    step(s,1,1,2);CHECK(s.contested&&s.progress==Fixed::fromRatio(5,2));step(s,0,0,3);CHECK(s.progress==Fixed::fromRatio(5,2));
-    step(s,0,0,4);CHECK(s.progress==Fixed::fromRatio(9,4));
+    step(s,1,0,0);CHECK(aiverse::test::realNear(s.progress,1_fx));step(s,3,0,1);CHECK(aiverse::test::realNear(s.progress,Real::fromRatio(5,2)));
+    step(s,1,1,2);CHECK(s.contested&&aiverse::test::realNear(s.progress,Real::fromRatio(5,2)));step(s,0,0,3);CHECK(aiverse::test::realNear(s.progress,Real::fromRatio(5,2)));
+    step(s,0,0,4);CHECK(aiverse::test::realNear(s.progress,Real::fromRatio(9,4)));
     ObjectiveEvents e;for(uint32_t tick=5;tick<=10;++tick)e=step(s,2,0,tick);
-    CHECK(e.size()==1&&e[0]==(ObjectiveEvent{K::PayloadCheckpoint,1,1,100})&&s.reached==1&&s.progress==Fixed::fromRatio(45,4));
+    CHECK(e.size()==1&&e[0]==(ObjectiveEvent{K::PayloadCheckpoint,1,1,100})&&s.reached==1&&aiverse::test::realNear(s.progress,Real::fromRatio(45,4)));
     auto mid=save(s);
     for(uint32_t tick=11;tick<=30;++tick)step(s,0,0,tick);
-    CHECK(s.progress==10_fx);  // locked at the checkpoint
+    CHECK(aiverse::test::realNear(s.progress,10_fx));  // locked at the checkpoint
     for(uint32_t tick=31;tick<=37;++tick)e=step(s,2,0,tick);
-    CHECK(s.delivered&&s.progress==20_fx&&has(e,K::PayloadDelivered,1));
+    CHECK(s.delivered&&aiverse::test::realNear(s.progress,20_fx)&&has(e,K::PayloadDelivered,1));
     CHECK(step(s,2,0,38).empty());roundtrip(s);
-    PayloadState restored;CHECK(load(mid,restored)&&restored.progress==Fixed::fromRatio(45,4));
-    c.checkpointLock=false;for(uint32_t tick=11;tick<=80;++tick)step(restored,0,0,tick);CHECK(restored.progress==Fixed{});
+    PayloadState restored;CHECK(load(mid,restored)&&aiverse::test::realNear(restored.progress,Real::fromRatio(45,4)));
+    c.checkpointLock=false;for(uint32_t tick=11;tick<=80;++tick)step(restored,0,0,tick);CHECK(aiverse::test::realNear(restored.progress,Real{}));
     CHECK(!stepPayload(c,t,restored,1,0,80)&&!makePayloadTrack({{},{}},{})&&!makePayloadTrack({{},{1_fx,{},{}}},{1_fx}));
     auto broken=t;broken.length=19_fx;CHECK(!valid(broken)&&!stepPayload(c,broken,restored,1,0,81));
 }
@@ -862,7 +863,7 @@ void data(const std::string& root){
     expectError(R"({"route":{"gates":[{"id":1,"center":[0,0,0],"normal":[0,0,0],"radiusMilli":5}]}})","objectives.route.gates[0].normal: needs a length of at least 100 milli-units");
     auto parsed=aiverse::lib::gameplay::readGameplaySettings(Json::parseFile(root+"/examples/libraries/mechanics/objective-settings.json"));CHECK(parsed.value&&objectiveSettingsErrors(*parsed.value).empty());
     const auto& v=*parsed.value;auto zc=zoneConfig(v);auto pc=payloadConfig(v);auto bc=bombConfig(v);auto cc=objectiveClockConfig(v);
-    CHECK(valid(zc)&&zc.contest==ContestRule::Majority&&zc.holdScoreInterval==60&&valid(pc)&&pc.pushSpeed==Fixed::fromRatio(80,1000)&&valid(bc)&&bc.kitDefuseTicks==150);
+    CHECK(valid(zc)&&zc.contest==ContestRule::Majority&&zc.holdScoreInterval==60&&valid(pc)&&aiverse::test::realNear(pc.pushSpeed,Real::fromRatio(80,1000))&&valid(bc)&&bc.kitDefuseTicks==150);
     CHECK(valid(cc)&&cc.limitTicks==v.matchRules.roundTicks&&valid(eliminationConfig(v))&&eliminationConfig(v).respawnWaveTicks==600&&valid(extractionConfig(v))&&valid(spectatorConfig(v))&&valid(routeConfig(v,3))&&hillRotation(v).count==3);
     auto settings=[](const char* text){return aiverse::lib::gameplay::readGameplaySettings(Json::parse(text));};
     auto r=settings(R"({"schemaVersion":1,"objectives":{"bombKitDefuseTicks":700}})");CHECK(!r.value&&r.errors.at(0)=="objectives.bombKitDefuseTicks: must not exceed bombDefuseTicks");
@@ -880,9 +881,9 @@ void matchObjectives(const std::string& root){objectives::zones();objectives::pa
 // Brace initializers contain commas, so the checks forward variadic arguments.
 #define SCHECK(...) CHECK((__VA_ARGS__))
 namespace senses {
-SenseAgent agent(int64_t id,int64_t team,Vec3 p,Fixed yaw={}){SenseAgent a;a.id=id;a.team=team;a.position=p;a.yaw=yaw;a.eyeHeight={};return a;}
+SenseAgent agent(int64_t id,int64_t team,Vec3 p,Real yaw={}){SenseAgent a;a.id=id;a.team=team;a.position=p;a.yaw=yaw;a.eyeHeight={};return a;}
 SenseTarget target(int64_t id,int64_t team,Vec3 p){SenseTarget t;t.id=id;t.team=team;t.position=p;return t;}
-NoiseEvent noise(int64_t id,int64_t source,Vec3 p,Fixed radius,int64_t loud){NoiseEvent n;n.id=id;n.source=source;n.position=p;n.radius=radius;n.loudnessMilli=loud;return n;}
+NoiseEvent noise(int64_t id,int64_t source,Vec3 p,Real radius,int64_t loud){NoiseEvent n;n.id=id;n.source=source;n.position=p;n.radius=radius;n.loudnessMilli=loud;return n;}
 SensesReport run(const SensesConfig& c,const SenseDefinitions& d,SensesState& s,uint32_t tick,const SensesInput& in){auto r=stepSensesOpen(c,d,s,tick,in);SCHECK(r);return *r;}
 const PerceivedTarget* seen(const SensesReport& r,int64_t o,int64_t t){for(const auto& p:r.perceived)if(p.observer==o&&p.target==t)return &p;return nullptr;}
 std::size_t count(const SensesReport& r,SenseEventKind k){std::size_t n=0;for(const auto& e:r.events)n+=e.kind==k;return n;}
@@ -892,13 +893,13 @@ void coneAndRange(){
     auto focus=sampleSight(c,o,target(2,2,{{},{},10_fx}));SCHECK(focus.zone==SightZone::Focus&&focus.strength>=665&&focus.strength<=668);
     SCHECK(sampleSight(c,o,target(2,2,{{},{},25_fx})).strength==0);
     auto side=sampleSight(c,o,target(2,2,{5_fx,{},1_fx}));SCHECK(side.zone==SightZone::Peripheral&&side.strength==400);
-    auto behind=sampleSight(c,o,target(2,2,{{},{},Fixed::fromRatio(-3,2)}));SCHECK(behind.zone==SightZone::Near&&behind.strength==1000);
+    auto behind=sampleSight(c,o,target(2,2,{{},{},Real::fromRatio(-3,2)}));SCHECK(behind.zone==SightZone::Near&&behind.strength==1000);
     SCHECK(sampleSight(c,o,target(2,2,{{},{},-3_fx})).zone==SightZone::None);
     SCHECK(sampleSight(c,o,target(2,2,{6_fx,{},-1_fx})).strength==0); // beyond the peripheral cone
     auto dim=target(2,2,{{},{},10_fx});dim.lightMilli=500;dim.coverMilli=500;auto s=sampleSight(c,o,dim);SCHECK(s.strength==focus.strength/2/2||s.strength==focus.strength/4+1||s.strength==focus.strength/4);
     auto bright=target(2,2,{{},{},10_fx});bright.lightMilli=4000;SCHECK(sampleSight(c,o,bright).strength==1000);
     auto blind=o;blind.sightMilli=0;SCHECK(sampleSight(c,blind,target(2,2,{})).strength==0);
-    auto turned=agent(1,1,{},Fixed::fromRatio(1,2));SCHECK(sampleSight(c,turned,target(2,2,{{},{},-10_fx})).zone==SightZone::Focus); // yaw 0.5 faces -Z
+    auto turned=agent(1,1,{},Real::fromRatio(1,2));SCHECK(sampleSight(c,turned,target(2,2,{{},{},-10_fx})).zone==SightZone::Focus); // yaw 0.5 faces -Z
     auto eye=agent(1,1,{});eye.eyeHeight=2_fx;SCHECK(sampleSight(c,eye,target(2,2,{{},2_fx,10_fx})).strength==focus.strength);
 }
 void losOrder(){
@@ -915,18 +916,18 @@ void losOrder(){
     // Force indexed sight, with shuffled IDs, far targets, fixed rounding
     // boundaries and a deliberately exhausted LOS budget. Brute-force
     // sampleSight is the pre-migration oracle for the ordered callbacks.
-    for(const auto range:{Fixed{},Fixed::fromRaw(1),2_fx,20_fx,100000_fx}){
+    for(const auto range:{Real{},fromQ16(1),2_fx,20_fx,100000_fx}){
         SensesConfig cfg;cfg.sight.nearRange=range;cfg.sight.range=range;
-        cfg.sight.peripheralRange=range;cfg.sight.halfAngle=Fixed::fromRatio(1,2);
+        cfg.sight.peripheralRange=range;cfg.sight.halfAngle=Real::fromRatio(1,2);
         cfg.sight.peripheralHalfAngle=cfg.sight.halfAngle;cfg.sight.maxQueries=7;
         SensesInput fixture;fixture.observers={agent(3,1,{}),agent(1,1,{{},-1_fx,{}})};
         fixture.observers[1].eyeHeight=1_fx;
         for(int64_t i=0;i<128;++i){
-            const auto z=i<16?Fixed::fromRaw(i-8):Fixed::fromInt(i*17-900);
+            const auto z=i<16?fromQ16(i-8):Real::fromInt(i*17-900);
             fixture.targets.push_back(target(100+i,2,{{},{},z}));
         }
         for(int64_t j=-2;j<=2;++j){
-            const auto z=Fixed::fromRaw(range.raw+j);
+            const auto z=fromQ16(q16(range)+j);
             if(z<=100000_fx)fixture.targets.push_back(target(500+j,2,{{},{},z}));
         }
         std::reverse(fixture.targets.begin(),fixture.targets.end());
@@ -989,7 +990,7 @@ void suspicionThresholds(){
 void propagation(){
     SensesConfig c;c.suspicion.sightGain=1000;SenseDefinitions d;SensesState s;SensesInput in;
     auto b=agent(2,1,{5_fx,{},{}});b.sightMilli=0;b.hearingMilli=0;
-    in.observers={agent(1,1,{}),b,agent(3,1,{100_fx,{},{}},Fixed::fromRatio(1,2)),agent(4,2,{3_fx,{},{}})};in.targets={target(10,2,{{},{},1_fx})};
+    in.observers={agent(1,1,{}),b,agent(3,1,{100_fx,{},{}},Real::fromRatio(1,2)),agent(4,2,{3_fx,{},{}})};in.targets={target(10,2,{{},{},1_fx})};
     auto r=run(c,d,s,0,in);SCHECK(seen(r,1,10)->level==Awareness::Alert&&count(r,SenseEventKind::AlertSent)==1&&first(r,SenseEventKind::AlertSent)->value==2);
     SCHECK(s.alerts.size()==1&&s.alerts[0].deliverAt==30);
     for(uint32_t t=1;t<30;++t){auto x=run(c,d,s,t,in);SCHECK(!seen(x,2,10)&&count(x,SenseEventKind::AlertSent)==0);}
@@ -1052,7 +1053,7 @@ void hiding(const std::string& root){
     auto leave=stay;leave.targets.pop_back();leave.targets[0].exitHiding=true;leave.targets[1].position={20_fx,{},20_fx};r=stepSenses(c,d,s,3,leave,los,open);
     SCHECK(r&&count(*r,SenseEventKind::HidingExited)==2&&r->events[0].extra==0&&r->events[1].extra==1&&s.hiding.empty());
     // Searching a hiding spot reveals an occupant that entered unseen.
-    SensesState q;SensesConfig sc=c;sc.search.maxPoints=2;auto g=agent(2,1,{10_fx,{},{}},Fixed::fromRatio(1,2));SensesInput base;base.observers={g};
+    SensesState q;SensesConfig sc=c;sc.search.maxPoints=2;auto g=agent(2,1,{10_fx,{},{}},Real::fromRatio(1,2));SensesInput base;base.observers={g};
     auto hider=target(11,2,{10_fx,{},10_fx});hider.enterHiding=6;base.targets={hider};base.candidates={{30,{10_fx,{},10_fx},6}};
     run(sc,d,q,0,base);base.targets[0].enterHiding=0;SCHECK(hidden(q,11)&&q.hiding.at(11).revealedTo.empty());
     for(uint32_t t=1;t<4;++t){auto x=base;x.noises={noise(t,0,{10_fx,{},8_fx},20_fx,1000)};run(sc,d,q,t,x);}
@@ -1064,7 +1065,7 @@ void hiding(const std::string& root){
     walk.observers[0].position={10_fx,{},9_fx};SCHECK(seen(run(sc,d,q,7,walk),2,11)->visibleNow);
 }
 void trails(){
-    SensesConfig c;SenseDefinitions d;SensesState s;SensesInput in;auto o=agent(1,1,{Fixed::fromRatio(3,2),{},{}});o.sightMilli=0;in.observers={o};
+    SensesConfig c;SenseDefinitions d;SensesState s;SensesInput in;auto o=agent(1,1,{Real::fromRatio(3,2),{},{}});o.sightMilli=0;in.observers={o};
     auto t=target(10,2,{});t.leaveTrail=true;in.targets={t};auto r=run(c,d,s,0,in);SCHECK(s.markers.size()==1&&!seen(r,1,10));
     SCHECK(trailStrength(c.trail,s.markers[0],300)==500&&trailStrength(c.trail,s.markers[0],600)==0);
     in.targets.clear();r=run(c,d,s,300,in);auto p=seen(r,1,10);SCHECK(p&&p->lastSense==SenseKind::Trail&&p->strengthNow==250&&p->lastKnown==Vec3{}&&!p->visibleNow);
@@ -1080,8 +1081,8 @@ void indexedHearingTrailsAlerts(){
         SensesConfig cfg;cfg.hearing.maxNoises=2;cfg.hearing.maxQueries=5;
         SensesInput in;
         for(int64_t id=1;id<=64;++id){
-            auto o=agent(id,1,{Fixed::fromInt(id-32),{},{}});
-            o.sightMilli=0;o.trailMilli=0;o.eyeHeight=Fixed::fromRatio(3,2);
+            auto o=agent(id,1,{Real::fromInt(id-32),{},{}});
+            o.sightMilli=0;o.trailMilli=0;o.eyeHeight=Real::fromRatio(3,2);
             in.observers.push_back(o);
         }
         in.noises={noise(9,201,{0_fx,1_fx,0_fx},4_fx,800),
@@ -1101,7 +1102,7 @@ void indexedHearingTrailsAlerts(){
     {
         SensesConfig cfg;SensesState state;state.initialized=true;state.lastTick=10;
         for(int64_t id=1;id<=64;++id){
-            const auto x=id==1?-1_fx:id==2?1_fx:Fixed::fromInt(id+100);
+            const auto x=id==1?-1_fx:id==2?1_fx:Real::fromInt(id+100);
             state.markers.push_back({id,100,2,{x,{},{}},10,1000});
         }
         state.nextMarker=65;
@@ -1117,7 +1118,7 @@ void indexedHearingTrailsAlerts(){
         in.observers={agent(1,1,{}),agent(2,1,{50_fx,{},{}})};
         in.targets={target(100,2,{}),target(101,2,{50_fx,{},{}})};
         for(int64_t id=3;id<=64;++id){
-            auto o=agent(id,1,{Fixed::fromInt(id-2),{},{}});
+            auto o=agent(id,1,{Real::fromInt(id-2),{},{}});
             o.sightMilli=0;o.hearingMilli=0;o.trailMilli=0;in.observers.push_back(o);
         }
         std::vector<std::pair<int64_t,int64_t>> expected;
@@ -1139,10 +1140,10 @@ void indexedHearingTrailsAlerts(){
 void restore(){
     SensesConfig c;c.alert.delay=5;SenseDefinitions d;d.spots[5]={5,{{},{},4_fx},1};
     auto input=[&](uint32_t t){
-        SensesInput in;in.observers={agent(1,1,{}),agent(2,1,{4_fx,{},{}},Fixed::fromRatio(1,2)),agent(3,2,{-6_fx,{},2_fx})};
-        auto x=target(10,2,{{},{},Fixed::fromInt(int64_t(t%7))});x.leaveTrail=t%3==0;x.enterHiding=t==12?5:0;x.position.x=t==12?Fixed{}:x.position.x;
-        auto y=target(11,1,{-4_fx,{},Fixed::fromInt(int64_t(t%5))});y.zone=t%2;in.targets={x,y};
-        if(t%4==0)in.noises={noise(t+1,t%8?10:0,{1_fx,{},Fixed::fromInt(int64_t(t%9))},12_fx,800)};
+        SensesInput in;in.observers={agent(1,1,{}),agent(2,1,{4_fx,{},{}},Real::fromRatio(1,2)),agent(3,2,{-6_fx,{},2_fx})};
+        auto x=target(10,2,{{},{},Real::fromInt(int64_t(t%7))});x.leaveTrail=t%3==0;x.enterHiding=t==12?5:0;x.position.x=t==12?Real{}:x.position.x;
+        auto y=target(11,1,{-4_fx,{},Real::fromInt(int64_t(t%5))});y.zone=t%2;in.targets={x,y};
+        if(t%4==0)in.noises={noise(t+1,t%8?10:0,{1_fx,{},Real::fromInt(int64_t(t%9))},12_fx,800)};
         in.candidates={{7,{2_fx,{},2_fx},0},{8,{{},{},4_fx},5}};return in;
     };
     SensesState a;std::string mid;
@@ -1170,7 +1171,7 @@ void rejection(const std::string& root){
     bad=in;bad.noises={noise(1,0,{},{},500)};SCHECK(!stepSensesOpen(c,d,s,6,bad));
     bad=in;bad.observers[0].id=0;SCHECK(!stepSensesOpen(c,d,s,6,bad));SCHECK(save(s)==before);
     auto wrong=c;wrong.suspicion.searchingAt=wrong.suspicion.suspiciousAt;SCHECK(sensesConfigError(wrong).find("suspiciousAt")!=std::string::npos&&!stepSensesOpen(wrong,d,s,6,in));
-    wrong=c;wrong.sight.halfAngle=Fixed::fromRatio(1,2);SCHECK(sensesConfigError(wrong).find("halfAngle")!=std::string::npos);
+    wrong=c;wrong.sight.halfAngle=Real::fromRatio(1,2);SCHECK(sensesConfigError(wrong).find("halfAngle")!=std::string::npos);
     wrong=c;wrong.alert.delay=0;SCHECK(sensesConfigError(wrong).find("alert.delay")!=std::string::npos);SCHECK(save(s)==before);
     auto parse=[](const char* text){return aiverse::lib::gameplay::readGameplaySettings(Json::parse(text));};
     auto defaults=parse("{\"schemaVersion\":1}");SCHECK(defaults.value&&sensesSettingsErrors(*defaults.value).empty()&&sensesConfigHash(sensesConfig(*defaults.value))==sensesConfigHash(c));
@@ -1180,7 +1181,7 @@ void rejection(const std::string& root){
     auto type=parse("{\"schemaVersion\":1,\"senses\":{\"alertRelay\":1}}");SCHECK(!type.value&&type.errors.at(0)=="senses.alertRelay: expected boolean");
     auto strict=parse("{\"schemaVersion\":1,\"senses\":{\"suspiciousAtMilli\":500}}");SCHECK(strict.value&&sensesSettingsErrors(*strict.value).at(0)=="senses.suspiciousAtMilli: must be below searchingAtMilli");
     auto example=aiverse::lib::gameplay::readGameplaySettings(Json::parseFile(root+"/examples/libraries/mechanics/senses-settings.json"));SCHECK(example.value&&sensesSettingsErrors(*example.value).empty());
-    auto configured=sensesConfig(*example.value);SCHECK(valid(configured)&&configured.sight.range==25_fx&&configured.sight.halfAngle==Fixed::fromRatio(1,10)&&configured.alert.relay&&configured.alert.delay==20&&configured.trail.lifetime==900);
+    auto configured=sensesConfig(*example.value);SCHECK(valid(configured)&&aiverse::test::realNear(configured.sight.range,25_fx)&&aiverse::test::realNear(configured.sight.halfAngle,Real::fromRatio(1,10))&&configured.alert.relay&&configured.alert.delay==20&&configured.trail.lifetime==900);
     auto rejects=[](const std::string& text,const std::string& expected){try{readSenseDefinitions(Json::parse(text));}catch(const JsonError& e){return std::string(e.what()).find(expected)!=std::string::npos;}return false;};
     SCHECK(rejects(R"({"disguise":[]})","senses: unknown key 'disguise'"));
     SCHECK(rejects(R"({"disguises":[{"id":1,"factions":[1]},{"id":1,"factions":[2]}]})","senses.disguise 1: duplicate id"));
@@ -1202,21 +1203,21 @@ using namespace aiverse::lib::bots;using aiverse::lib::bots::PerceivedTarget; //
 uint64_t mix(uint64_t running,uint64_t value){Hasher h;h.u64(running);h.u64(value);return h.value();}
 const AttackSet& duelAttacks(){static const AttackSet defs{{1,{1,8,4,10,14,6,{2}}},{2,{2,6,4,12,22,6,{}}}};return defs;}
 const HitboxSet& duelBoxes(){
-    static const HitboxSet boxes=[]{CombatShape blade;blade.kind=ShapeKind::Sphere;blade.a={{},1_fx,Fixed::fromRatio(6,5)};blade.radius=Fixed::fromRatio(3,5);
-        auto thrust=blade;thrust.a.z=Fixed::fromRatio(7,5);return HitboxSet{{1,{{1,8,12,blade}}},{2,{{1,6,10,thrust}}}};}();
+    static const HitboxSet boxes=[]{CombatShape blade;blade.kind=ShapeKind::Sphere;blade.a={{},1_fx,Real::fromRatio(6,5)};blade.radius=Real::fromRatio(3,5);
+        auto thrust=blade;thrust.a.z=Real::fromRatio(7,5);return HitboxSet{{1,{{1,8,12,blade}}},{2,{{1,6,10,thrust}}}};}();
     return boxes;
 }
-const DodgeConfig kDodge{12,2,8,20};const GuardConfig kGuard{Fixed::fromRatio(1,8),6,20};const PoiseConfig kPoise{};const LockOnConfig kLock{};
-Fixed reachOf(int64_t attack){return attack==2?Fixed::fromRatio(12,5):Fixed::fromRatio(11,5);}
-CombatShape torso(){CombatShape s;s.kind=ShapeKind::Capsule;s.a={{},Fixed::fromRatio(1,5),{}};s.b={{},Fixed::fromRatio(9,5),{}};s.radius=Fixed::fromRatio(2,5);return s;}
-Fixed clampArena(Fixed v,Fixed m){return fxClamp(v,-m,m);}
+const DodgeConfig kDodge{12,2,8,20};const GuardConfig kGuard{Real::fromRatio(1,8),6,20};const PoiseConfig kPoise{};const LockOnConfig kLock{};
+Real reachOf(int64_t attack){return attack==2?Real::fromRatio(12,5):Real::fromRatio(11,5);}
+CombatShape torso(){CombatShape s;s.kind=ShapeKind::Capsule;s.a={{},Real::fromRatio(1,5),{}};s.b={{},Real::fromRatio(9,5),{}};s.radius=Real::fromRatio(2,5);return s;}
+Real clampArena(Real v,Real m){return fxClamp(v,-m,m);}
 
 // ---- Owner simulation for a melee duel: bots only produce MeleeInput; the owner authorizes and applies it.
 struct Fighter {int64_t id=0,team=0;CombatPose pose{};MeleeState melee{};CombatActorState combat{};MeleeBotState bot{};int64_t health=1000;Vec2 dodgeDir{};};
 struct MeleeDuel {std::array<Fighter,2> f;std::array<MeleeBotConfig,2> cfg;uint32_t tick=0;Random rng{1};uint64_t hash=0;uint32_t hits=0,blocks=0,parries=0,evades=0;std::array<int64_t,2> dealt{};};
 MeleeDuel makeMeleeDuel(uint64_t seed,BotDifficulty a,BotDifficulty b){
-    MeleeDuel d;d.rng=Random(seed);d.f[0].id=1;d.f[0].team=1;d.f[0].pose={{{},{},-3_fx},{}};d.f[1].id=2;d.f[1].team=2;d.f[1].pose={{{},{},3_fx},Fixed::fromRatio(1,2)};
-    d.cfg[0].difficulty=a;d.cfg[1].difficulty=b;for(auto& c:d.cfg){c.minRange=Fixed::fromRatio(7,5);c.maxRange=Fixed::fromRatio(11,5);c.attackRange=2_fx;}d.cfg[1].strafeTicks=23;d.f[1].pose.position.x=Fixed::fromRatio(1,2);return d;
+    MeleeDuel d;d.rng=Random(seed);d.f[0].id=1;d.f[0].team=1;d.f[0].pose={{{},{},-3_fx},{}};d.f[1].id=2;d.f[1].team=2;d.f[1].pose={{{},{},3_fx},Real::fromRatio(1,2)};
+    d.cfg[0].difficulty=a;d.cfg[1].difficulty=b;for(auto& c:d.cfg){c.minRange=Real::fromRatio(7,5);c.maxRange=Real::fromRatio(11,5);c.attackRange=2_fx;}d.cfg[1].strafeTicks=23;d.f[1].pose.position.x=Real::fromRatio(1,2);return d;
 }
 bool stepMeleeDuel(MeleeDuel& d){
     const auto& defs=duelAttacks();const auto& boxes=duelBoxes();uint32_t tick=d.tick;std::array<MeleeInput,2> in{};
@@ -1241,9 +1242,9 @@ bool stepMeleeDuel(MeleeDuel& d){
         if(!stepLockOn(kLock,me.combat.lock,tick,me.pose,seen,x.lock))return false;
         auto now=attackPhase(defs,me.melee,tick);
         if(stun){}
-        else if(dodging(kDodge,me.combat.dodge,tick)){me.pose.position.x+=me.dodgeDir.x*Fixed::fromRatio(9,60);me.pose.position.z+=me.dodgeDir.y*Fixed::fromRatio(9,60);}
+        else if(dodging(kDodge,me.combat.dodge,tick)){me.pose.position.x+=me.dodgeDir.x*Real::fromRatio(9,60);me.pose.position.z+=me.dodgeDir.y*Real::fromRatio(9,60);}
         else{
-            if(now==AttackPhase::Idle){auto speed=me.combat.guard.raised?Fixed::fromRatio(2,60):Fixed::fromRatio(4,60);me.pose.position.x+=x.move.x*speed;me.pose.position.z+=x.move.y*speed;}
+            if(now==AttackPhase::Idle){auto speed=me.combat.guard.raised?Real::fromRatio(2,60):Real::fromRatio(4,60);me.pose.position.x+=x.move.x*speed;me.pose.position.z+=x.move.y*speed;}
             if(now==AttackPhase::Idle||now==AttackPhase::Windup)me.pose.yaw=x.face;
         }
         me.pose.position.x=clampArena(me.pose.position.x,8_fx);me.pose.position.z=clampArena(me.pose.position.z,8_fx);
@@ -1285,19 +1286,19 @@ MeleeDuel restoreMelee(const std::string& bytes,const std::array<MeleeBotConfig,
 
 // ---- Owner simulation for a hitscan duel: recoil, spread, ammo feed with heat, cover damage reduction.
 const FeedConfig& duelFeed(){static const FeedConfig c=[]{FeedConfig f;f.capacity=10;f.intervalTicks=5;f.reloadTicks=90;f.heatPerShot=80;f.heatCapacity=1000;f.coolPerTick=4;f.overheatTicks=30;f.recoverHeat=300;return f;}();return c;}
-const RecoilConfig kRecoil{Fixed::fromRatio(1,600),Fixed::fromRatio(1,150),Fixed::fromRatio(1,1500),Fixed::fromRatio(1,16)};
+const RecoilConfig kRecoil{Real::fromRatio(1,600),Real::fromRatio(1,150),Real::fromRatio(1,1500),Real::fromRatio(1,16)};
 const std::array<CoverCandidate,2>& duelCover(){static const std::array<CoverCandidate,2> c{{{1,{-4_fx,{},{}},700,true},{2,{4_fx,{},{}},700,true}}};return c;}
-struct Gunner {int64_t id=0,team=0;Vec3 pos{};Fixed yaw{},pitch{};RecoilState recoil{};FeedState feed{};uint32_t reserve=200;int64_t health=1000;RangedBotState bot{};Vec2 velocity{};};
+struct Gunner {int64_t id=0,team=0;Vec3 pos{};Real yaw{},pitch{};RecoilState recoil{};FeedState feed{};uint32_t reserve=200;int64_t health=1000;RangedBotState bot{};Vec2 velocity{};};
 struct GunDuel {std::array<Gunner,2> g;std::array<RangedBotConfig,2> cfg;uint32_t tick=0;Random rng{1};uint64_t hash=0;uint32_t shots=0,hits=0,covered=0;std::array<int64_t,2> dealt{};};
 GunDuel makeGunDuel(uint64_t seed,BotDifficulty a,BotDifficulty b){
-    GunDuel d;d.rng=Random(seed);d.g[0].id=1;d.g[0].team=1;d.g[0].pos={{},{},-12_fx};d.g[1].id=2;d.g[1].team=2;d.g[1].pos={{},{},12_fx};d.g[1].yaw=Fixed::fromRatio(1,2);
+    GunDuel d;d.rng=Random(seed);d.g[0].id=1;d.g[0].team=1;d.g[0].pos={{},{},-12_fx};d.g[1].id=2;d.g[1].team=2;d.g[1].pos={{},{},12_fx};d.g[1].yaw=Real::fromRatio(1,2);
     for(auto& g:d.g)g.feed=makeFeed(duelFeed());
     d.cfg[0].difficulty=a;
     d.cfg[1].difficulty=b;
     return d;
 }
-Vec3 eyeOf(Vec3 p){return {p.x,p.y+Fixed::fromRatio(8,5),p.z};}
-Vec3 chestOf(Vec3 p){return {p.x,p.y+Fixed::fromRatio(13,10),p.z};}
+Vec3 eyeOf(Vec3 p){return {p.x,p.y+Real::fromRatio(8,5),p.z};}
+Vec3 chestOf(Vec3 p){return {p.x,p.y+Real::fromRatio(13,10),p.z};}
 bool stepGunDuel(GunDuel& d){
     uint32_t tick=d.tick;std::array<RangedInput,2> in{};const auto& feed=duelFeed();
     for(std::size_t i=0;i<2;++i){
@@ -1307,20 +1308,20 @@ bool stepGunDuel(GunDuel& d){
         auto r=stepRangedBot(d.cfg[i],feed,d.g[i].bot,tick,self,std::span<const PerceivedTarget>(&seen,1),duelCover(),d.rng);if(!r)return false;in[i]=*r;
     }
     for(std::size_t i=0;i<2;++i){
-        auto& me=d.g[i];const auto& x=in[i];auto turn=Fixed::fromRatio(1,16);
-        me.yaw=wrapBotTurns(me.yaw+fxClamp(wrapBotTurns(x.yaw-me.yaw),-turn,turn));me.pitch=fxClamp(x.pitch,-Fixed::fromRatio(1,4),Fixed::fromRatio(1,4));
-        me.velocity=x.move*4_fx;me.pos.x=clampArena(me.pos.x+x.move.x*Fixed::fromRatio(4,60),15_fx);me.pos.z=clampArena(me.pos.z+x.move.y*Fixed::fromRatio(4,60),15_fx);
+        auto& me=d.g[i];const auto& x=in[i];auto turn=Real::fromRatio(1,16);
+        me.yaw=wrapBotTurns(me.yaw+fxClamp(wrapBotTurns(x.yaw-me.yaw),-turn,turn));me.pitch=fxClamp(x.pitch,-Real::fromRatio(1,4),Real::fromRatio(1,4));
+        me.velocity=x.move*4_fx;me.pos.x=clampArena(me.pos.x+x.move.x*Real::fromRatio(4,60),15_fx);me.pos.z=clampArena(me.pos.z+x.move.y*Real::fromRatio(4,60),15_fx);
     }
     for(std::size_t i=0;i<2;++i){
         auto& me=d.g[i];auto& other=d.g[1-i];
         auto step=stepFeed(feed,me.feed,tick,in[i].feed,[&](uint32_t n){auto k=std::min(n,me.reserve);me.reserve-=k;return k;});if(!step)return false;
         if(step->fired){
-            ++d.shots;auto spread=sampleSpread(d.rng,Fixed::fromRatio(1,800));if(!spread)return false;
+            ++d.shots;auto spread=sampleSpread(d.rng,Real::fromRatio(1,800));if(!spread)return false;
             auto shotYaw=me.yaw+me.recoil.yaw+spread->x,shotPitch=me.pitch+me.recoil.pitch+spread->y;
-            auto eye=eyeOf(me.pos),chest=chestOf(other.pos);auto dist=(chest-eye).length();auto arc=dist*Fixed::fromRatio(6283,1000);
+            auto eye=eyeOf(me.pos),chest=chestOf(other.pos);auto dist=(chest-eye).length();auto arc=dist*Real::fromRatio(6283,1000);
             auto lateral=fxAbs(wrapBotTurns(shotYaw-yawToward(eye,chest,me.yaw)))*arc,vertical=fxAbs(shotPitch-pitchToward(eye,chest))*arc;
-            if(lateral<=Fixed::fromRatio(2,5)&&vertical<=Fixed::fromRatio(1,2)){
-                bool inCover=false;for(const auto& c:duelCover())if(Vec2{other.pos.x-c.position.x,other.pos.z-c.position.z}.length()<=Fixed::fromRatio(6,5))inCover=true;
+            if(lateral<=Real::fromRatio(2,5)&&vertical<=Real::fromRatio(1,2)){
+                bool inCover=false;for(const auto& c:duelCover())if(Vec2{other.pos.x-c.position.x,other.pos.z-c.position.z}.length()<=Real::fromRatio(6,5))inCover=true;
                 int64_t damage=inCover?18:60;other.health-=damage;d.dealt[i]+=damage;++d.hits;if(inCover)++d.covered;
             }
         }
@@ -1388,10 +1389,10 @@ void meleePolicy(){
     CHECK(out&&out->move==Vec2{}&&s.target==2&&s.noticedAt==0);                       // reaction delay: hold
     for(uint32_t t=1;t<5;++t)CHECK(stepMeleeBot(c,defs,kDodge,kGuard,s,t,self,one(foe),rng));
     out=stepMeleeBot(c,defs,kDodge,kGuard,s,5,self,one(foe),rng);
-    CHECK(out&&out->move.y>Fixed::fromRatio(9,10)&&out->lock.toggle&&out->attack==0);   // approach + lock-on
+    CHECK(out&&out->move.y>Real::fromRatio(9,10)&&out->lock.toggle&&out->attack==0);   // approach + lock-on
     auto before=s;CHECK(!stepMeleeBot(c,defs,kDodge,kGuard,s,5,self,one(foe),rng)&&!stepMeleeBot(c,defs,kDodge,kGuard,s,4,self,one(foe),rng));
     CHECK(save(s)==save(before));
-    foe.position={{},{},Fixed::fromRatio(9,5)};out=stepMeleeBot(c,defs,kDodge,kGuard,s,6,self,one(foe),rng);CHECK(out&&out->attack==1&&out->move==Vec2{});
+    foe.position={{},{},Real::fromRatio(9,5)};out=stepMeleeBot(c,defs,kDodge,kGuard,s,6,self,one(foe),rng);CHECK(out&&out->attack==1&&out->move==Vec2{});
     foe.guarding=true;out=stepMeleeBot(c,defs,kDodge,kGuard,s,7,self,one(foe),rng);CHECK(out&&out->attack==0);   // respect a raised guard
     foe.vulnerable=true;out=stepMeleeBot(c,defs,kDodge,kGuard,s,8,self,one(foe),rng);CHECK(out&&out->attack==1); // ...unless punishable
     foe.guarding=foe.vulnerable=false;
@@ -1411,7 +1412,7 @@ void meleePolicy(){
      for(uint32_t tick=100;tick<112;++tick){auto o=stepMeleeBot(d,defs,kDodge,kGuard,m,tick,self,one(t),rng);CHECK(o&&!o->dodge&&!o->guard);}
      CHECK(m.defense==MeleeDefense::Ignore);}
     {MeleeBotState m;auto t=threatAt(100);t.threat.unblockable=true;MeleeBotSelf tired=self;tired.combat.dodge={90,200,99,true,true};
-     for(uint32_t tick=100;tick<108;++tick){auto o=stepMeleeBot(c,defs,kDodge,kGuard,m,tick,tired,one(t),rng);CHECK(o&&!o->guard&&!o->dodge);if(tick>=105)CHECK(o->move.y< -Fixed::fromRatio(9,10));}
+     for(uint32_t tick=100;tick<108;++tick){auto o=stepMeleeBot(c,defs,kDodge,kGuard,m,tick,tired,one(t),rng);CHECK(o&&!o->guard&&!o->dodge);if(tick>=105)CHECK(o->move.y< -Real::fromRatio(9,10));}
      CHECK(m.defense==MeleeDefense::Retreat);}
     {MeleeBotState m;auto t=threatAt(100);t.position={{},{},5_fx};                    // out of reach: never read, approach instead
      for(uint32_t tick=100;tick<112;++tick){auto o=stepMeleeBot(c,defs,kDodge,kGuard,m,tick,self,one(t),rng);CHECK(o&&!o->dodge&&!o->guard);}CHECK(!m.threatRead);}
@@ -1428,8 +1429,8 @@ void meleePolicy(){
 }
 void shooterPolicy(){
     FeedConfig feed=duelFeed();RangedBotConfig c;c.difficulty={0,2,{},0};c.strafeTicks=0;Random rng(5);auto rngBefore=rng.state();
-    RangedBotSelf self{1,1,{},{{},Fixed::fromRatio(8,5),{}},Fixed::fromRatio(1,4),{},{},makeFeed(feed),50,1000};
-    PerceivedTarget foe;foe.id=2;foe.team=2;foe.position={{},Fixed::fromRatio(8,5),20_fx};
+    RangedBotSelf self{1,1,{},{{},Real::fromRatio(8,5),{}},Real::fromRatio(1,4),{},{},makeFeed(feed),50,1000};
+    PerceivedTarget foe;foe.id=2;foe.team=2;foe.position={{},Real::fromRatio(8,5),20_fx};
     auto one=[&](const PerceivedTarget& t){return std::span<const PerceivedTarget>(&t,1);};std::span<const CoverCandidate> none;
     RangedBotState s;uint32_t firstFire=0;
     for(uint32_t t=0;t<40;++t){
@@ -1442,11 +1443,11 @@ void shooterPolicy(){
     CHECK(firstFire>=15&&fxAbs(self.yaw)<=c.fireTolerance&&rng.state()==rngBefore);   // a quarter turn at 1/64 per tick; no error -> no RNG
     CHECK(s.decision==RangedDecision::Engage);
     // Lead: a projectile weapon aims ahead of a target crossing to +X; hitscan aims at the body.
-    {auto lead=c;lead.projectileSpeed=50_fx;lead.turnPerTick=Fixed::fromRatio(1,2);RangedBotState m;auto moving=foe;moving.velocity={5_fx,{},{}};
+    {auto lead=c;lead.projectileSpeed=50_fx;lead.turnPerTick=Real::fromRatio(1,2);RangedBotState m;auto moving=foe;moving.velocity={5_fx,{},{}};
      auto o=stepRangedBot(lead,feed,m,0,self,one(moving),none,rng);CHECK(o);
      auto solution=solveIntercept(lead.aim,self.eye,moving.position,moving.velocity,50_fx,{});CHECK(solution&&solution->found);
-     CHECK(o->yaw>Fixed::fromRatio(1,100)&&fxAbs(o->yaw-fxAtan2Turns(solution->launch.velocity.x,solution->launch.velocity.z))<=Fixed::fromRatio(1,1000));
-     lead.projectileSpeed={};RangedBotState h;auto direct=stepRangedBot(lead,feed,h,0,self,one(moving),none,rng);CHECK(direct&&fxAbs(direct->yaw)<=Fixed::fromRatio(1,1000));}
+     CHECK(o->yaw>Real::fromRatio(1,100)&&fxAbs(o->yaw-fxAtan2Turns(solution->launch.velocity.x,solution->launch.velocity.z))<=Real::fromRatio(1,1000));
+     lead.projectileSpeed={};RangedBotState h;auto direct=stepRangedBot(lead,feed,h,0,self,one(moving),none,rng);CHECK(direct&&fxAbs(direct->yaw)<=Real::fromRatio(1,1000));}
     // Reload decisions from the feed state.
     {RangedBotState m;auto dry=self;dry.feed.loaded=0;auto o=stepRangedBot(c,feed,m,0,dry,one(foe),none,rng);CHECK(o&&o->feed.reload&&!o->feed.fire&&o->decision==RangedDecision::Reload);
      dry.reserve=0;RangedBotState n;o=stepRangedBot(c,feed,n,0,dry,one(foe),none,rng);CHECK(o&&!o->feed.reload&&!o->feed.fire);
@@ -1456,28 +1457,28 @@ void shooterPolicy(){
     {RangedBotState m;auto hot=self;hot.feed.heat=950;uint32_t t=0;
      for(auto [heat,expect]:std::array<std::pair<uint32_t,bool>,4>{{{950,false},{600,false},{400,true},{700,true}}}){hot.feed.heat=heat;auto o=stepRangedBot(c,feed,m,t++,hot,one(foe),none,rng);CHECK(o&&o->feed.fire==expect);}}
     // Burst control: hold fire until recoil settles under the tolerance.
-    {RangedBotState m;auto kicked=self;kicked.recoil.pitch=Fixed::fromRatio(1,20);auto o=stepRangedBot(c,feed,m,0,kicked,one(foe),none,rng);CHECK(o&&!o->feed.fire);
-     kicked.recoil.pitch=Fixed::fromRatio(1,100);o=stepRangedBot(c,feed,m,1,kicked,one(foe),none,rng);CHECK(o&&o->feed.fire);}
+    {RangedBotState m;auto kicked=self;kicked.recoil.pitch=Real::fromRatio(1,20);auto o=stepRangedBot(c,feed,m,0,kicked,one(foe),none,rng);CHECK(o&&!o->feed.fire);
+     kicked.recoil.pitch=Real::fromRatio(1,100);o=stepRangedBot(c,feed,m,1,kicked,one(foe),none,rng);CHECK(o&&o->feed.fire);}
     // Cover: hurt bots choose the best reachable candidate (protection minus travel, ties by id) and move there.
     {const std::array<CoverCandidate,4> spots{{{4,{3_fx,{},{}},900,false},{3,{-4_fx,{},{}},600,true},{1,{4_fx,{},{}},700,true},{2,{-4_fx,{},{}},700,true}}};
      RangedBotState m;auto hurt=self;hurt.healthMilli=100;auto o=stepRangedBot(c,feed,m,0,hurt,one(foe),spots,rng);
-     CHECK(o&&o->cover==1&&o->decision==RangedDecision::Cover&&o->move.x>Fixed::fromRatio(9,10)&&o->feed.fire);
+     CHECK(o&&o->cover==1&&o->decision==RangedDecision::Cover&&o->move.x>Real::fromRatio(9,10)&&o->feed.fire);
      CHECK((chooseCover(c,{},spots)==1&&chooseCover(c,{-1_fx,{},{}},spots)==2));
      RangedBotState healthy;o=stepRangedBot(c,feed,healthy,0,self,one(foe),spots,rng);CHECK(o&&o->cover==0);}
     // Aim error is seeded: same seed -> same samples; larger error -> larger misses.
-    {auto noisy=c;noisy.difficulty.aimError=Fixed::fromRatio(1,40);Random x(9),y(9);RangedBotState a,b;
+    {auto noisy=c;noisy.difficulty.aimError=Real::fromRatio(1,40);Random x(9),y(9);RangedBotState a,b;
      auto oa=stepRangedBot(noisy,feed,a,0,self,one(foe),none,x),ob=stepRangedBot(noisy,feed,b,0,self,one(foe),none,y);
      CHECK(oa&&ob&&oa->yaw==ob->yaw&&a.errorYaw==b.errorYaw&&x.state()==y.state()&&save(a)==save(b));}
     // Invalid input.
     RangedBotState fresh;auto bad=c;bad.minRange=20_fx;CHECK(!stepRangedBot(bad,feed,fresh,0,self,one(foe),none,rng));
     bad=c;bad.heatResumeMilli=950;CHECK(!stepRangedBot(bad,feed,fresh,0,self,one(foe),none,rng));
-    bad=c;bad.projectileSpeed=Fixed::fromRatio(1,100);CHECK(!stepRangedBot(bad,feed,fresh,0,self,one(foe),none,rng));
+    bad=c;bad.projectileSpeed=Real::fromRatio(1,100);CHECK(!stepRangedBot(bad,feed,fresh,0,self,one(foe),none,rng));
     auto over=self;over.feed.loaded=11;CHECK(!stepRangedBot(c,feed,fresh,0,over,one(foe),none,rng));
     const std::array<CoverCandidate,2> dup{{{1,{},500,true},{1,{},500,true}}};CHECK(!stepRangedBot(c,feed,fresh,0,self,one(foe),dup,rng));
     CHECK(!fresh.initialized);
 }
 void squadRoles(){
-    SquadConfig c;std::vector<SquadMember> team;for(int64_t id=1;id<=5;++id)team.push_back({id*10,{Fixed::fromInt(id),{},{}},kAllRoles,true});
+    SquadConfig c;std::vector<SquadMember> team;for(int64_t id=1;id<=5;++id)team.push_back({id*10,{Real::fromInt(id),{},{}},kAllRoles,true});
     auto counts=roleCounts(c.offense,5);CHECK(counts&&(*counts==std::array<uint32_t,4>{2,1,1,1}));
     CHECK((*roleCounts(c.defense,5)==std::array<uint32_t,4>{1,3,1,0}));CHECK(!roleCounts({0,0,0,0},3)&&!roleCounts({-1,1,1,1},3));
     Vec3 objective{{},{},30_fx};SquadState s;auto plan=stepSquad(c,s,0,objective,SquadStance::Offense,team);
@@ -1498,7 +1499,7 @@ void squadRoles(){
     // Capability masks: a support-only member takes the support slot; defense stance shifts the mix.
     auto medic=team;medic[0].roles=roleBit(SquadRole::Support);SquadState m;auto mp=stepSquad(c,m,0,objective,SquadStance::Defense,medic);
     CHECK(mp&&roleOf(*mp,10)==SquadRole::Support&&(mp->counts==std::array<uint32_t,4>{1,3,1,0}));
-    for(const auto& o:mp->orders)if(o.role==SquadRole::Defender)CHECK(fxAbs((o.goal-objective).length()-c.defendRadius)<=Fixed::fromRatio(1,100));
+    for(const auto& o:mp->orders)if(o.role==SquadRole::Defender)CHECK(fxAbs((o.goal-objective).length()-c.defendRadius)<=Real::fromRatio(1,100));
     // Formation offsets.
     auto line=formationOffsets(FormationShape::Line,3,2_fx);CHECK((line[0]==Vec2{-2_fx,{}}&&line[1]==Vec2{}&&line[2]==Vec2{2_fx,{}}));
     auto wedge=formationOffsets(FormationShape::Wedge,3,2_fx);CHECK((wedge[0]==Vec2{}&&wedge[1]==Vec2{-2_fx,-2_fx}&&wedge[2]==Vec2{2_fx,-2_fx}));
@@ -1529,7 +1530,7 @@ void objectives(){
 }
 void persistence(){
     MeleeBotState m;m.initialized=true;m.target=2;m.threatAttack=1;m.threatStarted=4;m.lastTick=9;m.threatRead=true;m.defense=MeleeDefense::Guard;m.move=MeleeMove::Strafe;roundtrip(m);
-    RangedBotState sh;sh.initialized=true;sh.target=3;sh.cover=1;sh.lastTick=5;sh.errorYaw=Fixed::fromRatio(1,300);sh.decision=RangedDecision::Cover;sh.cooling=true;roundtrip(sh);
+    RangedBotState sh;sh.initialized=true;sh.target=3;sh.cover=1;sh.lastTick=5;sh.errorYaw=Real::fromRatio(1,300);sh.decision=RangedDecision::Cover;sh.cooling=true;roundtrip(sh);
     auto bytes=save(m);RangedBotState wrong;CHECK(!load(bytes,wrong));                // kinds differ (56 vs 57)
     auto corrupt=bytes;corrupt[4]=char(57);MeleeBotState into;CHECK(!load(corrupt,into));
     MeleeBotState invalid=m;invalid.noticedAt=99;CHECK(save(invalid).empty());
@@ -1543,8 +1544,8 @@ void settings(const std::string& root){
     CHECK(parsed.value&&actionBotSettingsErrors(*parsed.value).empty());
     auto melee=meleeBotConfig(*parsed.value);auto shooter=rangedBotConfig(*parsed.value);auto squad=squadConfig(*parsed.value);auto weights=objectiveWeights(*parsed.value);
     CHECK(valid(melee)&&valid(shooter)&&valid(squad)&&valid(weights));
-    CHECK(melee.difficulty.reactionTicks==6&&melee.attackRange==Fixed::fromRatio(19,10)&&melee.dodgeMilli==700&&shooter.projectileSpeed==80_fx&&shooter.aim.maxIterations==6);
-    CHECK(squad.attackShape==FormationShape::Line&&squad.offense[3]==300&&weights.stickiness==250&&shooter.difficulty.aimError==Fixed::fromRatio(2000,1000000));
+    CHECK(melee.difficulty.reactionTicks==6&&aiverse::test::realNear(melee.attackRange,Real::fromRatio(19,10))&&melee.dodgeMilli==700&&aiverse::test::realNear(shooter.projectileSpeed,80_fx)&&shooter.aim.maxIterations==6);
+    CHECK(squad.attackShape==FormationShape::Line&&squad.offense[3]==300&&weights.stickiness==250&&aiverse::test::realNear(shooter.difficulty.aimError,Real::fromRatio(2000,1000000)));
     auto defaults=aiverse::lib::gameplay::readGameplaySettings(Json::parse(R"({"schemaVersion":1})"));CHECK(defaults.value&&actionBotSettingsErrors(*defaults.value).empty());
     auto m=meleeBotConfig(*defaults.value);MeleeBotConfig d;CHECK(m.minRange==d.minRange&&m.maxRange==d.maxRange&&m.attackRange==d.attackRange&&m.strafeTicks==d.strafeTicks);
     auto sd=rangedBotConfig(*defaults.value);RangedBotConfig sdef;CHECK(sd.turnPerTick==sdef.turnPerTick&&sd.fireTolerance==sdef.fireTolerance&&sd.recoilTolerance==sdef.recoilTolerance&&sd.maxRange==sdef.maxRange);
@@ -1571,7 +1572,7 @@ void sensesBotBridge(){
     seen[2].observer=1;seen[2].target=7;seen[2].level=A::Suspicious;seen[2].visibleNow=true;
     seen[3].observer=2;seen[3].target=5;seen[3].level=A::Alert;seen[3].visibleNow=true;
     seen[4].observer=1;seen[4].target=0;seen[4].level=A::Searching;
-    auto facts=[](int64_t id)->std::optional<sb::TargetFacts>{if(id==6)return std::nullopt;sb::TargetFacts f;f.team=2;f.position={Fixed::fromInt(id),{},{}};f.velocity={1_fx,{},{}};f.guarding=true;return f;};
+    auto facts=[](int64_t id)->std::optional<sb::TargetFacts>{if(id==6)return std::nullopt;sb::TargetFacts f;f.team=2;f.position={Real::fromInt(id),{},{}};f.velocity={1_fx,{},{}};f.guarding=true;return f;};
     auto out=sb::perceivedFromSenses(std::span<const sg::PerceivedTarget>(seen),1,facts);
     CHECK(out.size()==2&&out[0].id==4&&out[1].id==9);
     CHECK(!out[0].visible&&out[0].position==(Vec3{{},{},3_fx})&&out[0].velocity==Vec3{}&&!out[0].guarding&&out[0].team==2);
@@ -1737,31 +1738,31 @@ void narrativeScenes(const std::string& root){narr::legacy(root);narr::relations
 #include <aiverselib/mechanics/InteractionPersistence.h>
 namespace physical {
 using K=InteractionEventKind;
-const Fixed dt=Fixed::fromRatio(1,60);
-Fixed milli(int64_t v){return Fixed::fromRatio(v,1000);}
-bool near(Fixed a,Fixed b,Fixed eps){return fxAbs(a-b)<=eps;}
-bool nearV(Vec3 a,Vec3 b,Fixed eps){return near(a.x,b.x,eps)&&near(a.y,b.y,eps)&&near(a.z,b.z,eps);}
+const Real dt=Real::fromRatio(1,60);
+Real milli(int64_t v){return Real::fromRatio(v,1000);}
+bool near(Real a,Real b,Real eps){return fxAbs(a-b)<=eps;}
+bool nearV(Vec3 a,Vec3 b,Real eps){return near(a.x,b.x,eps)&&near(a.y,b.y,eps)&&near(a.z,b.z,eps);}
 const InteractionEvent* find(const std::vector<InteractionEvent>& ev,K kind){for(const auto& e:ev)if(e.kind==kind)return &e;return nullptr;}
 const InteractionEvent* findFor(const std::vector<InteractionEvent>& ev,K kind,int64_t object){for(const auto& e:ev)if(e.kind==kind&&e.object==object)return &e;return nullptr;}
 bool has(const std::vector<InteractionEvent>& ev,K kind,int64_t value=-1){for(const auto& e:ev)if(e.kind==kind&&(value<0||e.value==value))return true;return false;}
-world::SpatialWorld floorWorld(){world::SpatialWorld w;CHECK(w.add({1,{{-50_fx,-1_fx,-50_fx},{50_fx,Fixed{},50_fx}}}));return w;}
+world::SpatialWorld floorWorld(){world::SpatialWorld w;CHECK(w.add({1,{{-50_fx,-1_fx,-50_fx},{50_fx,Real{},50_fx}}}));return w;}
 template<class State> State restored(const State& s){State copy;CHECK(load(save(s),copy));CHECK(interactionHash(copy)==interactionHash(s));roundtrip(s);return copy;}
 
 void carryThrow(const InteractionDefinitions& all){
     InteractionConfig c;CHECK(valid(c));auto w=floorWorld();WorldCollision col(w);const auto& items=all.carryables;const auto& crate=items.at(1);
     CarryState s;CarrierInput me;me.carrier=1;CarryInput in;in.carriers={me};
-    in.objects={{1,{Fixed{},Fixed::fromRatio(1,4),1_fx}},{2,{1_fx,milli(400),Fixed{}}}};
+    in.objects={{1,{Real{},Real::fromRatio(1,4),1_fx}},{2,{1_fx,milli(400),Real{}}}};
     in.carriers[0].pickUp=2;auto r=stepCarry(c,items,s,0,dt,in,col);CHECK(r&&has(r->events,K::PickupRefused,ReasonTooHeavy)&&s.held.empty());
     auto before=save(s);CHECK(!stepCarry(c,items,s,0,dt,in,col)&&save(s)==before);                      // repeated tick
     in.carriers[0].pickUp=99;CHECK(!stepCarry(c,items,s,1,dt,in,col)&&save(s)==before);                 // unknown object
-    auto far=in;far.objects[0].position={20_fx,Fixed::fromRatio(1,4),Fixed{}};far.carriers[0].pickUp=1;
+    auto far=in;far.objects[0].position={20_fx,Real::fromRatio(1,4),Real{}};far.carriers[0].pickUp=1;
     auto probe=s;r=stepCarry(c,items,probe,1,dt,far,col);CHECK(r&&has(r->events,K::PickupRefused,ReasonOutOfReach));
     in.carriers[0].pickUp=1;r=stepCarry(c,items,s,1,dt,in,col);CHECK(r&&has(r->events,K::PickedUp)&&s.held.at(1).object==1);
     CHECK(r->carriers.size()==1&&r->carriers[0].speedMilli==1000-8*15);
     in.carriers[0].pickUp=0;in.objects.erase(in.objects.begin());uint32_t t=2;
     for(;t<12;++t)CHECK(stepCarry(c,items,s,t,dt,in,col));
-    CHECK(nearV(s.held.at(1).position,carryHoldPoint(c,in.carriers[0]),Fixed::fromRatio(1,100)));
-    in.carriers[0].charge=true;in.carriers[0].pitch=Fixed::fromRatio(1,16);
+    CHECK(nearV(s.held.at(1).position,carryHoldPoint(c,in.carriers[0]),Real::fromRatio(1,100)));
+    in.carriers[0].charge=true;in.carriers[0].pitch=Real::fromRatio(1,16);
     for(;t<33;++t)CHECK(stepCarry(c,items,s,t,dt,in,col));
     in.carriers[0].charge=false;auto charge=carryChargeMilli(c,s.held.at(1),t);CHECK(charge==int64_t(t-12)*1000/45);
     auto start=s.held.at(1).position;auto v=throwVelocity(c,crate,in.carriers[0],charge);
@@ -1774,32 +1775,32 @@ void carryThrow(const InteractionDefinitions& all){
         if(k+1<preview.points.size())CHECK(s.flights.at(1).position==preview.points[k]);
         else{auto e=find(r->events,K::Landed);CHECK(e&&e->position==preview.landingPosition&&e->collider==1&&!s.flights.contains(1));}
     }
-    CHECK(t-1==thrown+preview.ticks&&preview.landingPosition.y>=Fixed::fromRatio(1,4)-c.skin&&preview.landingPosition.y<Fixed::fromRatio(3,10));
+    CHECK(t-1==thrown+preview.ticks&&preview.landingPosition.y>=Real::fromRatio(1,4)-c.skin&&preview.landingPosition.y<Real::fromRatio(3,10));
     for(uint32_t k=twinFrom;k<t;++k)CHECK(stepCarry(c,items,*twin,k,dt,in,col));
     CHECK(interactionHash(*twin)==interactionHash(s));
     // Carrying into a wall: the held object is stopped by the swept move and dropped once too far from the hold point.
-    CHECK(w.add({2,{{-5_fx,Fixed{},3_fx},{5_fx,5_fx,4_fx}}}));CarryState walk;CarryInput go;go.carriers={me};go.carriers[0].pickUp=1;
-    go.objects={{1,{Fixed{},Fixed::fromRatio(1,4),1_fx}}};CHECK(stepCarry(c,items,walk,0,dt,go,col));go.objects.clear();go.carriers[0].pickUp=0;
+    CHECK(w.add({2,{{-5_fx,Real{},3_fx},{5_fx,5_fx,4_fx}}}));CarryState walk;CarryInput go;go.carriers={me};go.carriers[0].pickUp=1;
+    go.objects={{1,{Real{},Real::fromRatio(1,4),1_fx}}};CHECK(stepCarry(c,items,walk,0,dt,go,col));go.objects.clear();go.carriers[0].pickUp=0;
     bool dropped=false;for(uint32_t k=1;k<60&&!dropped;++k){
-        go.carriers[0].position.z+=Fixed::fromRatio(1,10);r=stepCarry(c,items,walk,k,dt,go,col);CHECK(r);
-        if(auto e=find(r->events,K::DroppedBlocked)){dropped=true;CHECK(e->collider==2&&e->position.z<=3_fx-Fixed::fromRatio(1,4)+milli(1)&&go.carriers[0].position.z>2_fx);}
-        else CHECK(walk.held.at(1).position.z<=3_fx-Fixed::fromRatio(1,4)+milli(1));
+        go.carriers[0].position.z+=Real::fromRatio(1,10);r=stepCarry(c,items,walk,k,dt,go,col);CHECK(r);
+        if(auto e=find(r->events,K::DroppedBlocked)){dropped=true;CHECK(e->collider==2&&e->position.z<=3_fx-Real::fromRatio(1,4)+milli(1)&&go.carriers[0].position.z>2_fx);}
+        else CHECK(walk.held.at(1).position.z<=3_fx-Real::fromRatio(1,4)+milli(1));
     }
     CHECK(dropped&&walk.held.empty());
 }
 void pushPull(){
-    InteractionConfig c;auto w=floorWorld();CHECK(w.add({3,{{5_fx,Fixed{},-2_fx},{6_fx,2_fx,2_fx}}}));CHECK(w.add({4,{{2_fx,Fixed{},9_fx},{3_fx,2_fx,11_fx}}}));WorldCollision col(w);
+    InteractionConfig c;auto w=floorWorld();CHECK(w.add({3,{{5_fx,Real{},-2_fx},{6_fx,2_fx,2_fx}}}));CHECK(w.add({4,{{2_fx,Real{},9_fx},{3_fx,2_fx,11_fx}}}));WorldCollision col(w);
     PushableDef crate;crate.id=10;crate.mass=120_fx;crate.frictionMilli=600;PushableDef block;block.id=11;block.mass=80_fx;block.grid=true;block.pullable=false;block.half={milli(480),milli(480),milli(480)};
-    Pushables defs{{10,crate},{11,block}};PushState s;CHECK(addPushable(s,crate,{Fixed{},Fixed::fromRatio(1,2),Fixed{}}));CHECK(addPushable(s,block,{Fixed{},milli(480),10_fx}));
-    CHECK(near(pushResistance(c,crate),Fixed::fromRatio(706,1),1_fx));
+    Pushables defs{{10,crate},{11,block}};PushState s;CHECK(addPushable(s,crate,{Real{},Real::fromRatio(1,2),Real{}}));CHECK(addPushable(s,block,{Real{},milli(480),10_fx}));
+    CHECK(near(pushResistance(c,crate),Real::fromRatio(706,1),1_fx));
     std::vector<PushCommand> cmd{{1,10,{1_fx,{},{}},500_fx,false}};
     auto r=stepPush(c,defs,s,0,dt,cmd,col);CHECK(r&&has(r->events,K::PushResisted,ReasonTooWeak)&&s.bodies.at(10).velocity==Vec3{});
     cmd={{2,10,{1_fx,{},{}},400_fx,false},{1,10,{1_fx,{},{}},400_fx,false}};                          // 800 N together beat 706 N
-    r=stepPush(c,defs,s,1,dt,cmd,col);CHECK(r&&has(r->events,K::PushStarted)&&s.bodies.at(10).velocity.x>Fixed{});
+    r=stepPush(c,defs,s,1,dt,cmd,col);CHECK(r&&has(r->events,K::PushStarted)&&s.bodies.at(10).velocity.x>Real{});
     cmd={{1,10,{1_fx,{},{}},1200_fx,false}};bool blocked=false;uint32_t t=2;
     for(;t<600&&!blocked;++t){r=stepPush(c,defs,s,t,dt,cmd,col);CHECK(r&&s.bodies.at(10).velocity.length()<=c.pushMaxSpeed);
         if(auto e=find(r->events,K::PushBlocked)){CHECK(e->collider==3);blocked=true;}}
-    auto x=s.bodies.at(10).position.x;CHECK(blocked&&x<=Fixed::fromRatio(9,2)+milli(1)&&x>=Fixed::fromRatio(9,2)-Fixed::fromRatio(1,20)&&s.bodies.at(10).blocked);
+    auto x=s.bodies.at(10).position.x;CHECK(blocked&&x<=Real::fromRatio(9,2)+milli(1)&&x>=Real::fromRatio(9,2)-Real::fromRatio(1,20)&&s.bodies.at(10).blocked);
     r=stepPush(c,defs,s,t++,dt,cmd,col);CHECK(r&&!has(r->events,K::PushBlocked)&&near(s.bodies.at(10).position.x,x,milli(1)));
     cmd={};bool stopped=false;for(uint32_t k=0;k<5;++k){r=stepPush(c,defs,s,t++,dt,cmd,col);CHECK(r);stopped|=s.bodies.at(10).velocity==Vec3{};}CHECK(stopped);
     cmd={{1,11,{1_fx,{},{}},1000_fx,false}};r=stepPush(c,defs,s,t,dt,cmd,col);CHECK(r&&has(r->events,K::PushStarted)&&s.bodies.at(11).moving);
@@ -1814,27 +1815,27 @@ void pushPull(){
     cmd={{1,10,{1_fx,{},{}},-1_fx,false}};CHECK(!stepPush(c,defs,s,t,dt,cmd,col));
 }
 void ropes(){
-    InteractionConfig c;RopeDef d;d.id=1;d.length=4_fx;d.segments=8;d.particleMass=Fixed::fromRatio(1,5);d.a={RopeAnchor::Point,{Fixed{},10_fx,Fixed{}},0,{}};d.b={RopeAnchor::Load,{},0,10_fx};
+    InteractionConfig c;RopeDef d;d.id=1;d.length=4_fx;d.segments=8;d.particleMass=Real::fromRatio(1,5);d.a={RopeAnchor::Point,{Real{},10_fx,Real{}},0,{}};d.b={RopeAnchor::Load,{},0,10_fx};
     RopeDef weak=d;weak.id=2;weak.breakForce=50_fx;RopeDef swing=d;swing.id=3;RopeDefs defs{{1,d},{2,weak},{3,swing}};
-    RopeState s;s.ropes[1]=*makeRope(d,d.a.point,{Fixed{},6_fx,Fixed{}});s.ropes[2]=*makeRope(weak,d.a.point,{Fixed{},6_fx,Fixed{}});s.ropes[3]=*makeRope(swing,d.a.point,{4_fx,10_fx,Fixed{}});
+    RopeState s;s.ropes[1]=*makeRope(d,d.a.point,{Real{},6_fx,Real{}});s.ropes[2]=*makeRope(weak,d.a.point,{Real{},6_fx,Real{}});s.ropes[3]=*makeRope(swing,d.a.point,{4_fx,10_fx,Real{}});
     auto fine=s;auto c16=c;c16.ropeIterations=32;bool broke=false;std::optional<RopeState> twin;uint32_t t=0;
     for(;t<900;++t){if(t==300)twin=restored(s);auto r=stepRopes(c,defs,s,t,dt,{});CHECK(r&&r->ropes.size()==3);if(auto e=find(r->events,K::RopeBroken)){CHECK(e->object==2&&e->value>50000);broke=true;}
         CHECK(stepRopes(c16,defs,fine,t,dt,{}));}
     for(uint32_t k=300;k<t;++k)CHECK(stepRopes(c,defs,*twin,k,dt,{}));
     CHECK(interactionHash(*twin)==interactionHash(s));
-    const auto& rope=s.ropes.at(1);auto expected=(10_fx+Fixed::fromRatio(7,5))*c.gravity;
+    const auto& rope=s.ropes.at(1);auto expected=(10_fx+Real::fromRatio(7,5))*c.gravity;
     CHECK(broke&&s.ropes.at(2).broken&&!rope.broken);CHECK(near(rope.tension,expected,expected/10));
     auto span=(rope.points.back()-rope.points.front()).length(),fineSpan=(fine.ropes.at(1).points.back()-fine.ropes.at(1).points.front()).length();
-    CHECK(span>=d.length&&span<=d.length*Fixed::fromRatio(11,10)&&fineSpan>=d.length&&fineSpan<=span);              // more iterations: less stretch
-    CHECK(rope.velocities.back().length()<Fixed::fromRatio(1,20));
+    CHECK(span>=d.length&&span<=d.length*Real::fromRatio(11,10)&&fineSpan>=d.length&&fineSpan<=span);              // more iterations: less stretch
+    CHECK(rope.velocities.back().length()<Real::fromRatio(1,20));
     CHECK(s.ropes.at(3).points.back().y<10_fx);                                                                       // the pendulum swung down
     RopeInput detach;detach.commands={{1,0,RopeAction::Detach,{}}};auto r=stepRopes(c,defs,s,t++,dt,detach);CHECK(r&&has(r->events,K::RopeDetached)&&s.ropes.at(1).a.anchor==RopeAnchor::Free);
     for(uint32_t k=0;k<10;++k){r=stepRopes(c,defs,s,t++,dt,{});CHECK(r);}CHECK(s.ropes.at(1).tension<1_fx);           // free fall: slack
     RopeInput attach;attach.bodies={{7,s.ropes.at(1).points.front()}};attach.commands={{1,0,RopeAction::Attach,{RopeAnchor::Body,{},7,{}}}};
     r=stepRopes(c,defs,s,t++,dt,attach);CHECK(r&&has(r->events,K::RopeAttached)&&s.ropes.at(1).a.body==7);
     attach.commands.clear();for(uint32_t k=0;k<400;++k){attach.bodies[0].position=s.ropes.at(1).points.front();r=stepRopes(c,defs,s,t++,dt,attach);CHECK(r);}
-    const auto& status=r->ropes[0];CHECK(status.rope==1&&status.pullA.y<Fixed{}&&near(status.pullA.length(),status.tension,status.tension/50+Fixed::fromRatio(1,10)));
-    CHECK(!stepRopes(c,defs,s,t,Fixed{},{}));RopeInput bad;bad.commands={{9,0,RopeAction::Detach,{}}};CHECK(!stepRopes(c,defs,s,t,dt,bad));
+    const auto& status=r->ropes[0];CHECK(status.rope==1&&status.pullA.y<Real{}&&near(status.pullA.length(),status.tension,status.tension/50+Real::fromRatio(1,10)));
+    CHECK(!stepRopes(c,defs,s,t,Real{},{}));RopeInput bad;bad.commands={{9,0,RopeAction::Detach,{}}};CHECK(!stepRopes(c,defs,s,t,dt,bad));
 }
 void doors(const InteractionDefinitions& all){
     InteractionConfig c;world::SpatialWorld w;WorldCollision col(w);auto defs=all.doors;DoorState s;for(const auto& [id,d]:defs)CHECK(addDoor(s,d));
@@ -1843,12 +1844,12 @@ void doors(const InteractionDefinitions& all){
         for(const auto& st:r->doors){auto id=defs.at(st.door).collider;w.remove(id);CHECK(w.add({id,st.bounds}));}return *r;};
     auto until=[&](K kind,uint32_t limit,int64_t door=30)->std::optional<InteractionEvent>{for(uint32_t k=0;k<limit;++k){auto r=step({});if(auto e=findFor(r.events,kind,door))return *e;}return std::nullopt;};
     // Sliding door 30: locked with key 7, opens in 10 ticks, auto-closes 20 ticks after opening.
-    DoorCommand open{1,30,DoorAction::Open,{},{Fixed{},1_fx,-1_fx},false};
+    DoorCommand open{1,30,DoorAction::Open,{},{Real{},1_fx,-1_fx},false};
     auto r=step({open});CHECK(has(r.events,K::DoorRefused,ReasonLocked)&&s.doors.at(30).phase==DoorPhase::Closed&&s.doors.at(30).locked);
     open.keys={3,7};r=step({open});CHECK(has(r.events,K::DoorUnlocked)&&has(r.events,K::DoorOpening)&&!s.doors.at(30).locked);
     const uint32_t opening=t-1;CHECK(until(K::DoorOpened,20)&&t-1==opening+9&&s.doors.at(30).phase==DoorPhase::Open);
-    CHECK(near(doorBounds(defs.at(30),s.doors.at(30)).min.x,1_fx,Fixed::fromRaw(2)));
-    CHECK(w.add({20,{{milli(-300),Fixed{},milli(-300)},{milli(300),milli(1800),milli(300)}}}));                    // a body steps into the doorway
+    CHECK(near(doorBounds(defs.at(30),s.doors.at(30)).min.x,1_fx,fromQ16(2)));
+    CHECK(w.add({20,{{milli(-300),Real{},milli(-300)},{milli(300),milli(1800),milli(300)}}}));                    // a body steps into the doorway
     CHECK(until(K::DoorClosing,30));auto reversed=until(K::DoorReversed,20);CHECK(reversed&&reversed->collider==20&&s.doors.at(30).phase==DoorPhase::Opening);
     CHECK(s.doors.at(30).openness>0&&doorBounds(defs.at(30),s.doors.at(30)).min.x>=milli(300)-c.skin);
     auto twin=restored(s);auto twinTick=t;
@@ -1864,8 +1865,8 @@ void doors(const InteractionDefinitions& all){
     r=step({{1,31,DoorAction::Open,{},{10_fx,1_fx,-1_fx},false}});CHECK(has(r.events,K::DoorRefused,ReasonWrongSide));
     r=step({{1,31,DoorAction::Open,{},{10_fx,1_fx,1_fx},false}});CHECK(has(r.events,K::DoorOpening));
     CHECK(until(K::DoorOpened,30,31));auto b=doorBounds(defs.at(31),s.doors.at(31));
-    CHECK(nearV(b.min,{milli(9950),Fixed{},-1_fx},milli(2))&&nearV(b.max,{milli(10050),2_fx,Fixed{}},milli(2)));
-    CHECK(w.add({21,{{milli(10400),Fixed{},milli(-600)},{milli(10600),milli(1800),milli(-400)}}}));
+    CHECK(nearV(b.min,{milli(9950),Real{},-1_fx},milli(2))&&nearV(b.max,{milli(10050),2_fx,Real{}},milli(2)));
+    CHECK(w.add({21,{{milli(10400),Real{},milli(-600)},{milli(10600),milli(1800),milli(-400)}}}));
     r=step({{1,31,DoorAction::Close,{},{},false}});auto held=until(K::DoorBlocked,40,31);CHECK(held&&held->collider==21&&s.doors.at(31).phase==DoorPhase::Closing&&s.doors.at(31).blocked);
     auto frozen=s.doors.at(31).openness;step({});CHECK(s.doors.at(31).openness==frozen);
     w.remove(21);CHECK(until(K::DoorClosed,40,31)&&s.doors.at(31).phase==DoorPhase::Closed);
@@ -1873,21 +1874,21 @@ void doors(const InteractionDefinitions& all){
 }
 void platforms(const InteractionDefinitions& all){
     InteractionConfig c;auto defs=all.platforms;PlatformState s;for(const auto& [id,d]:defs)CHECK(addPlatform(s,d));
-    LocomotionModeConfig lc;LocomotionState body;Vec3 rider{Fixed::fromRatio(1,2),Fixed::fromRatio(1,4),Fixed{}};const auto offset=rider-s.platforms.at(40).position;
+    LocomotionModeConfig lc;LocomotionState body;Vec3 rider{Real::fromRatio(1,2),Real::fromRatio(1,4),Real{}};const auto offset=rider-s.platforms.at(40).position;
     auto ride=[&](uint32_t t,Vec2 wish,std::vector<RiderContact> contacts){
         auto r=stepPlatforms(c,defs,s,t,dt,{},contacts);CHECK(r);
         Vec3 carry{};for(const auto& x:r->carry)if(x.rider==1){carry=x.delta;CHECK(x.platform==40&&x.velocity==s.platforms.at(40).velocity);}
         rider+=carry;                                                    // owner applies the carry delta (open platform: no sweep needed)
         LocomotionInput in;in.wish=wish;in.env.grounded=true;auto m=stepLocomotion(lc,body,in,t,dt);CHECK(m&&m->mode==LocomotionMode::Ground);
-        rider+=m->velocity*dt;rider.y=s.platforms.at(40).position.y+Fixed::fromRatio(1,4);return *r;
+        rider+=m->velocity*dt;rider.y=s.platforms.at(40).position.y+Real::fromRatio(1,4);return *r;
     };
     for(uint32_t t=0;t<60;++t){
         auto r=ride(t,{},{{3,41},{1,40},{2,0}});                         // shuffled; rider 2 stands on the ground
         CHECK(r.carry.size()==2&&r.carry[0].rider==1&&r.carry[1].rider==3&&r.carry[1].platform==41);
         if(t==0)CHECK(has(r.events,K::RiderBoarded)&&s.platforms.at(40).riders==std::vector<int64_t>{1});
-        CHECK(rider-s.platforms.at(40).position==offset);
+        CHECK(aiverse::test::vecNear(rider-s.platforms.at(40).position,offset,1e-9));
     }
-    CHECK(near(s.platforms.at(40).position.x,2_fx,Fixed::fromRatio(1,20))&&s.platforms.at(40).velocity.x>Fixed{});
+    CHECK(near(s.platforms.at(40).position.x,2_fx,Real::fromRatio(1,20))&&s.platforms.at(40).velocity.x>Real{});
     for(uint32_t t=60;t<90;++t)ride(t,{1_fx,{}},{{1,40}});
     CHECK((rider-s.platforms.at(40).position).x>offset.x+1_fx);
     auto r=ride(90,{},{});CHECK(has(r.events,K::RiderLeft)&&s.platforms.at(40).riders.empty()&&has(r.events,K::RiderLeft));
@@ -1897,7 +1898,7 @@ void platforms(const InteractionDefinitions& all){
         if(auto e=findFor(x->events,K::PlatformArrived,40);e&&!arrived){arrived=t;CHECK(e->value==1&&s.platforms.at(40).position==(Vec3{4_fx,{},{}}));}
         else if(arrived&&!findFor(x->events,K::PlatformDeparted,40)&&s.platforms.at(40).delta==Vec3{})++still;
         if(arrived&&t==arrived+4){twin=restored(s);twinFrom=t+1;}
-        if(findFor(x->events,K::PlatformDeparted,40)){CHECK(t==arrived+11&&s.platforms.at(40).velocity.x<Fixed{});break;}
+        if(findFor(x->events,K::PlatformDeparted,40)){CHECK(t==arrived+11&&s.platforms.at(40).velocity.x<Real{});break;}
     }
     CHECK(arrived&&still==10);
     for(uint32_t k=twinFrom;k<=t;++k)CHECK(stepPlatforms(c,defs,*twin,k,dt,{},{}));
@@ -1940,7 +1941,7 @@ void invalidData(const std::string& root){
     CHECK(fails(R"({"breakables":[{"id":1,"health":100,"damage":[{"type":1},{"type":1}]}]})","interaction.breakables[0].damage[1].type: duplicate damage type 1"));
     auto settings=lib::gameplay::readGameplaySettings(Json::parseFile(root+"/examples/libraries/mechanics/interaction-settings.json"));
     CHECK(settings.value&&interactionSettingsErrors(*settings.value).empty());auto c=interactionConfig(*settings.value);
-    CHECK(valid(c)&&c.maxMass==25_fx&&c.ropeIterations==12&&c.gridMoveTicks==16&&c.throwMaxImpulse==90_fx&&interactionConfigHash(c)!=interactionConfigHash(InteractionConfig{}));
+    CHECK(valid(c)&&aiverse::test::realNear(c.maxMass,25_fx)&&c.ropeIterations==12&&c.gridMoveTicks==16&&aiverse::test::realNear(c.throwMaxImpulse,90_fx)&&interactionConfigHash(c)!=interactionConfigHash(InteractionConfig{}));
     auto bad=lib::gameplay::readGameplaySettings(Json::parse(R"({"schemaVersion":1,"interaction":{"throwMinImpulseMilli":5000,"throwMaxImpulseMilli":1000,"spin":1}})"));
     CHECK(!bad.value&&std::find(bad.errors.begin(),bad.errors.end(),"interaction.throwMinImpulseMilli: must not exceed throwMaxImpulseMilli")!=bad.errors.end()
         &&std::find(bad.errors.begin(),bad.errors.end(),"interaction.spin: unknown field")!=bad.errors.end());
@@ -2132,7 +2133,7 @@ void qteJudging(){
     CCHECK(first(r,K::QteResolved)->value==int64_t(QteOutcome::Fail));
 }
 SceneDef stagedScene(){
-    auto d=scene(40,10);d.marks[1]={1,{{},{},2_fx},Fixed::fromRatio(1,2)};d.marks[2]={2,{3_fx,{},{}},Fixed::fromRatio(1,2)};
+    auto d=scene(40,10);d.marks[1]={1,{{},{},2_fx},Real::fromRatio(1,2)};d.marks[2]={2,{3_fx,{},{}},Real::fromRatio(1,2)};
     d.participants[1]={1,1,true,5,StagingFallback::Teleport};d.participants[2]={2,2,false,5,StagingFallback::Proceed};d.participants[3]={3,0,true,6,StagingFallback::Teleport};
     d.cues={cue(1,4,CueKind::Move,1,3),cue(2,6,CueKind::InputRelease,0,1)};d.syncs={sync(1,8,20,{inPosition({3})})};return d;
 }
@@ -2141,7 +2142,7 @@ void staging(){
     run(l,s,1,commands({cmd(1,C::TriggerScene,40,{{1,100},{2,200}})}));
     auto r=run(l,s,2);CCHECK(s.phase==ScenePhase::Staging&&count(r,K::InputLocked)==2&&count(r,K::MoveToMark)==2&&first(r,K::InputLocked)->entity==100);
     CCHECK(inputLocked(s,1)&&inputLocked(s,3)&&!inputLocked(s,2)&&lockedEntities(s)==Ids({3,100}));
-    SceneInput near;near.poses={{1,{{},{},Fixed::fromRatio(7,4)}},{2,{{},{},{}}}};r=run(l,s,3,near);
+    SceneInput near;near.poses={{1,{{},{},Real::fromRatio(7,4)}},{2,{{},{},{}}}};r=run(l,s,3,near);
     CCHECK(first(r,K::InPosition)->id==1&&s.participants[1].status==StageStatus::InPosition&&s.participants[2].status==StageStatus::Moving);
     for(uint32_t t=4;t<7;++t)run(l,s,t);
     r=run(l,s,7);CCHECK(first(r,K::StagingLate)->id==2&&s.phase==ScenePhase::Playing&&s.position==0); // proceed fallback, staging done
@@ -2209,7 +2210,7 @@ uint64_t hostTick(const SceneLibrary& l,Host& h,uint32_t t){
     auto tr=stepTime(l.time,h.time,t,h.pending);CCHECK(tr);
     SceneInput in;in.domainSteps=sceneDomainSteps(*tr);
     if(t==1)in.commands={cueTrigger(1,5001,{{1,100},{2,200}})};
-    in.poses={{1,{{},{},Fixed::fromRatio(std::min<int64_t>(2000,int64_t(t)*100),1000)}}};
+    in.poses={{1,{{},{},Real::fromRatio(std::min<int64_t>(2000,int64_t(t)*100),1000)}}};
     for(const auto& [id,rec]:h.scene.cues)if(!rec.skipped&&rec.finishedAt<0){
         if(t>=rec.emittedAt+40)in.finished.push_back({id,t});
         else if(t>=rec.emittedAt+30)in.markers.push_back({id,7,t});
@@ -2244,7 +2245,7 @@ void invalidData(const std::string& root){
     auto l=readSceneLibrary(Json::parseFile(root+"/examples/libraries/mechanics/scene.json"));
     CCHECK(l.scenes.size()==2&&sceneForCue(l,5001)==10&&sceneForCue(l,5002)==11&&l.presets.at(3).request.blend==TimeBlend::Multiply&&l.time.domains.size()==4);
     const auto& s10=l.scenes.at(10);CCHECK(s10.cues.front().id==1&&s10.cues[1].id==2&&s10.cues[4].essential&&!s10.cues[0].essential&&s10.qtes[0].perfectClose==18);
-    CCHECK(s10.marks.at(2).tolerance==Fixed::fromRatio(3,4)&&s10.participants.at(2).fallback==StagingFallback::Proceed&&s10.syncs[0].waits.size()==3);
+    CCHECK(aiverse::test::realNear(s10.marks.at(2).tolerance,Real::fromRatio(3,4))&&s10.participants.at(2).fallback==StagingFallback::Proceed&&s10.syncs[0].waits.size()==3);
     auto rejects=[](const std::string& text,const std::string& expected){
         try{readSceneLibrary(Json::parse(text));}catch(const JsonError& e){if(std::string(e.what()).find(expected)!=std::string::npos)return true;std::cerr<<"got: "<<e.what()<<'\n';return false;}
         std::cerr<<"accepted: "<<text<<'\n';return false;
@@ -2297,7 +2298,7 @@ void invalidData(const std::string& root){
     bad={};bad.qte={{2,1,true}};CCHECK(!stepScene(lib,s,5,bad)); // input tick not after the last step
     bad={};bad.commands={cmd(5,C::Pause),cmd(5,C::Unpause)};CCHECK(!stepScene(lib,s,5,bad));
     bad={};bad.poses={{1,{}},{1,{}}};CCHECK(!stepScene(lib,s,5,bad));
-    bad={};bad.poses={{1,{Fixed::fromInt(200000),{},{}}}};CCHECK(!stepScene(lib,s,5,bad));
+    bad={};bad.poses={{1,{Real::fromInt(200000),{},{}}}};CCHECK(!stepScene(lib,s,5,bad));
     bad={};QteOptions wrong;wrong.windowScaleMilli=50;bad.options=wrong;CCHECK(!stepScene(lib,s,5,bad));
     bad={};bad.commands={cmd(5,C::TriggerScene,40,{{1,0}})};CCHECK(!stepScene(lib,s,5,bad));
     CCHECK(!stepScene(lib,s,2,{})&&!stepScene(lib,s,1,{})&&save(s)==before);

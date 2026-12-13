@@ -6,13 +6,13 @@
 #include "engine/sim/CommonComponents.h"
 
 namespace aiverse::circuit {
-struct LocalWireCandidate {Entity node=kNullEntity;Fixed distance{};};
+struct LocalWireCandidate {Entity node=kNullEntity;Real distance{};};
 inline std::optional<std::vector<LocalWireCandidate>> localWireCandidates(
         const World& world,const game::Surface* surface,Entity source,
-        Fixed radius,size_t maximum=64){
+        Real radius,size_t maximum=64){
     namespace wp=lib::worldprocess;
-    constexpr auto positionLimit=Fixed::fromInt(1000000);
-    if(radius<Fixed{}||radius>Fixed::fromInt(10000)||maximum>kMaxNodes||
+    constexpr auto positionLimit=Real::fromInt(1000000);
+    if(radius<Real{}||radius>Real::fromInt(10000)||maximum>kMaxNodes||
        world.countExisting<Node>()>kMaxNodes)return {};
     const auto locate=[&](Entity e)->std::optional<wp::SurfaceFrame>{
         const auto* node=world.tryGetConst<Node>(e);

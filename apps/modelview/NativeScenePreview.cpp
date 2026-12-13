@@ -228,9 +228,9 @@ bool NativeScenePreview::init(
             // too. LocalTransform belongs only to Simulation::world().
             try {
                 LocalTransform local;
-                local.position.x=Fixed::fromInt(obj.properties.getInt("x",0));
-                local.position.y=Fixed::fromInt(obj.properties.getInt("y",0));
-                local.position.z=Fixed::fromInt(obj.properties.getInt("z",0));
+                local.position.x=Real::fromInt(obj.properties.getInt("x",0));
+                local.position.y=Real::fromInt(obj.properties.getInt("y",0));
+                local.position.z=Real::fromInt(obj.properties.getInt("z",0));
                 world.add<LocalTransform>(entity,local);
                 return true;
             }catch(const std::exception& ex) {

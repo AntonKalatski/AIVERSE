@@ -9,8 +9,8 @@
 namespace aiverse::world {
 
 inline void applyNereidPhysisWindSample(
-        WorldScene& scene,Vec3 worldWind,Fixed gust,
-        Fixed waterCoupling=1_fx) {
+        WorldScene& scene,Vec3 worldWind,Real gust,
+        Real waterCoupling=1_fx) {
     scene.setNereidVisualWind(
         nereidVisualWindFromSample(worldWind,gust,waterCoupling));
 }

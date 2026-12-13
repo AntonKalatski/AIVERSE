@@ -42,10 +42,10 @@ inline int64_t integer(const Json& j,const std::string& path,int64_t low,int64_t
 inline uint32_t ticks(const Json& j,const std::string& key,const std::string& path,uint32_t def,uint32_t low=0){
     return j.has(key)?uint32_t(integer(j[key],path+"."+key,low,kLastStandingMaxTicks)):def;
 }
-inline Fixed number(const Json& j,const std::string& key,const std::string& path,Fixed def,Fixed low,Fixed high){
+inline Real number(const Json& j,const std::string& key,const std::string& path,Real def,Real low,Real high){
     if(!j.has(key))return def;
     const auto& v=j[key];if(!v.isNumber())throw JsonError(path+"."+key+": expected number");
-    bool ok=false;auto f=Fixed::parse(v.numberLiteral(),&ok);if(!ok)throw JsonError(path+"."+key+": expected number");
+    bool ok=false;auto f=Real::parse(v.numberLiteral(),&ok);if(!ok)throw JsonError(path+"."+key+": expected number");
     if(f<low||f>high)throw JsonError(path+"."+key+": must be in "+low.toString()+".."+high.toString());
     return f;
 }
@@ -54,12 +54,12 @@ inline bool flag(const Json& j,const std::string& key,const std::string& path,bo
 }
 inline Vec2 point(const Json& j,const std::string& path){
     if(!j.isArray()||j.size()!=2)throw JsonError(path+": expected [x,z] in metres");
-    Fixed c[2];auto lim=Fixed::fromInt(kLastStandingMaxCoord);
-    for(std::size_t i=0;i<2;++i){bool ok=false;if(!j[i].isNumber())throw JsonError(path+": expected [x,z] in metres");c[i]=Fixed::parse(j[i].numberLiteral(),&ok);
+    Real c[2];auto lim=Real::fromInt(kLastStandingMaxCoord);
+    for(std::size_t i=0;i<2;++i){bool ok=false;if(!j[i].isNumber())throw JsonError(path+": expected [x,z] in metres");c[i]=Real::parse(j[i].numberLiteral(),&ok);
         if(!ok||c[i]< -lim||c[i]>lim)throw JsonError(path+": coordinates must stay within +/-"+std::to_string(kLastStandingMaxCoord));}
     return {c[0],c[1]};
 }
-inline Fixed metres(const Json& j,const std::string& key,const std::string& path,Fixed def,Fixed low={}){return number(j,key,path,def,low,Fixed::fromInt(kLastStandingMaxCoord));}
+inline Real metres(const Json& j,const std::string& key,const std::string& path,Real def,Real low={}){return number(j,key,path,def,low,Real::fromInt(kLastStandingMaxCoord));}
 }
 inline LastStandingRules readLastStanding(const Json& j,const std::string& root="lastStanding"){
     using namespace lastStandingData;LastStandingRules r;
@@ -69,12 +69,12 @@ inline LastStandingRules readLastStanding(const Json& j,const std::string& root=
     {auto p=root+".zone";const auto& z=j["zone"];if(z.isNull())throw JsonError(p+": required");keys(z,p,{"center","radius","startTick","centerPull","phases","preDamage","preDamageInterval"});
      auto& d=r.zone;d.bounds=r.bounds;
      d.initial.center=z.has("center")?point(z["center"],p+".center"):Vec2{(r.bounds.min.x+r.bounds.max.x)/2,(r.bounds.min.y+r.bounds.max.y)/2};
-     d.initial.radius=metres(z,"radius",p,(r.bounds.max-r.bounds.min).length()/2,Fixed::fromRatio(1,100));
-     d.startTick=ticks(z,"startTick",p,0);d.centerPull=number(z,"centerPull",p,1_fx,Fixed{},1_fx);
+     d.initial.radius=metres(z,"radius",p,(r.bounds.max-r.bounds.min).length()/2,Real::fromRatio(1,100));
+     d.startTick=ticks(z,"startTick",p,0);d.centerPull=number(z,"centerPull",p,1_fx,Real{},1_fx);
      d.preDamage=int32_t(z.has("preDamage")?integer(z["preDamage"],p+".preDamage",0,1000000):0);d.preDamageInterval=ticks(z,"preDamageInterval",p,0);
      if(d.preDamage&&!d.preDamageInterval)throw JsonError(p+".preDamageInterval: needs at least 1 tick when preDamage is set");
      const auto& phases=z["phases"];if(!phases.isArray()||!phases.size()||phases.size()>kLastStandingMaxPhases)throw JsonError(p+".phases: expected 1.."+std::to_string(kLastStandingMaxPhases)+" phases");
-     Fixed last=d.initial.radius;
+     Real last=d.initial.radius;
      for(std::size_t i=0;i<phases.size();++i){
          auto q=p+".phases["+std::to_string(i)+"]";const auto& ph=phases[i];keys(ph,q,{"wait","shrink","radius","damage","interval","center"});
          SafeZonePhase zp;zp.waitTicks=ticks(ph,"wait",q,0);zp.shrinkTicks=ticks(ph,"shrink",q,1);
@@ -86,11 +86,11 @@ inline LastStandingRules readLastStanding(const Json& j,const std::string& root=
          d.phases.push_back(zp);
      }}
     if(j.has("flight")){auto p=root+".flight";const auto& f=j["flight"];keys(f,p,{"speed","altitude","margin","crossRadius","doorOpen","exitCarry"});InsertionFlightDef d;
-        d.speed=number(f,"speed",p,d.speed,Fixed::fromRatio(1,1000),1000_fx);d.altitude=metres(f,"altitude",p,d.altitude);d.margin=metres(f,"margin",p,d.margin);
-        d.crossRadius=metres(f,"crossRadius",p,d.crossRadius);d.doorOpenTicks=ticks(f,"doorOpen",p,d.doorOpenTicks);d.exitCarry=number(f,"exitCarry",p,d.exitCarry,Fixed{},1_fx);r.flight=d;}
+        d.speed=number(f,"speed",p,d.speed,Real::fromRatio(1,1000),1000_fx);d.altitude=metres(f,"altitude",p,d.altitude);d.margin=metres(f,"margin",p,d.margin);
+        d.crossRadius=metres(f,"crossRadius",p,d.crossRadius);d.doorOpenTicks=ticks(f,"doorOpen",p,d.doorOpenTicks);d.exitCarry=number(f,"exitCarry",p,d.exitCarry,Real{},1_fx);r.flight=d;}
     if(j.has("drop")){auto p=root+".drop";const auto& f=j["drop"];
         keys(f,p,{"gravity","fallSpeed","diveFallSpeed","glideSpeed","diveGlideSpeed","chuteFallSpeed","chuteSpeed","steer","autoDeployHeight","minDeployHeight","chuteDelay"});
-        auto& d=r.drop;auto speed=[&](const char* k,Fixed v){return number(f,k,p,v,Fixed::fromRatio(1,1000),1000_fx);};
+        auto& d=r.drop;auto speed=[&](const char* k,Real v){return number(f,k,p,v,Real::fromRatio(1,1000),1000_fx);};
         d.gravity=speed("gravity",d.gravity);d.fallSpeed=speed("fallSpeed",d.fallSpeed);d.diveFallSpeed=speed("diveFallSpeed",d.diveFallSpeed);
         d.glideSpeed=speed("glideSpeed",d.glideSpeed);d.diveGlideSpeed=speed("diveGlideSpeed",d.diveGlideSpeed);d.chuteFallSpeed=speed("chuteFallSpeed",d.chuteFallSpeed);
         d.chuteSpeed=speed("chuteSpeed",d.chuteSpeed);d.steer=speed("steer",d.steer);d.autoDeployHeight=metres(f,"autoDeployHeight",p,d.autoDeployHeight);
@@ -101,9 +101,9 @@ inline LastStandingRules readLastStanding(const Json& j,const std::string& root=
         keys(f,p,{"firstTick","interval","duration","maxStrikes","radius","warning","shellInterval","shellsPerVolley","shellRadius","damage"});BombardmentDef d;
         d.firstTick=ticks(f,"firstTick",p,d.firstTick);d.intervalTicks=ticks(f,"interval",p,d.intervalTicks,1);d.durationTicks=ticks(f,"duration",p,d.durationTicks,1);
         if(d.durationTicks>d.intervalTicks)throw JsonError(p+".duration: must not exceed interval");
-        d.maxStrikes=ticks(f,"maxStrikes",p,0);d.areaRadius=metres(f,"radius",p,d.areaRadius,Fixed::fromRatio(1,100));d.warningTicks=ticks(f,"warning",p,d.warningTicks);
+        d.maxStrikes=ticks(f,"maxStrikes",p,0);d.areaRadius=metres(f,"radius",p,d.areaRadius,Real::fromRatio(1,100));d.warningTicks=ticks(f,"warning",p,d.warningTicks);
         d.shellInterval=ticks(f,"shellInterval",p,d.shellInterval,1);d.shellsPerVolley=f.has("shellsPerVolley")?uint32_t(integer(f["shellsPerVolley"],p+".shellsPerVolley",1,64)):1;
-        d.shellRadius=metres(f,"shellRadius",p,d.shellRadius,Fixed::fromRatio(1,100));d.damage=int32_t(f.has("damage")?integer(f["damage"],p+".damage",0,1000000):d.damage);r.bombardment=d;}
+        d.shellRadius=metres(f,"shellRadius",p,d.shellRadius,Real::fromRatio(1,100));d.damage=int32_t(f.has("damage")?integer(f["damage"],p+".damage",0,1000000):d.damage);r.bombardment=d;}
     if(j.has("supplyDrops")){auto p=root+".supplyDrops";const auto& f=j["supplyDrops"];keys(f,p,{"firstTick","interval","maxDrops","fall","altitude","lootTable","edgeMargin"});SupplyDropDef d;
         d.firstTick=ticks(f,"firstTick",p,d.firstTick);d.intervalTicks=ticks(f,"interval",p,d.intervalTicks,1);
         d.maxDrops=f.has("maxDrops")?uint32_t(integer(f["maxDrops"],p+".maxDrops",0,256)):d.maxDrops;d.fallTicks=ticks(f,"fall",p,d.fallTicks);

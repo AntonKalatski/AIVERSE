@@ -82,7 +82,7 @@ public:
     // Caller shares the very same immutable CPU terrain plan with its
     // surface preview; no second GeometryScene or additive collar draw.
     void setPreviewRimGroup(std::shared_ptr<const CaveSurfaceGroupPlan> plan,
-            const std::map<uint64_t,Fixed>& lowerPlanes,uint32_t resolution=16,int32_t spacingCm=100){
+            const std::map<uint64_t,Real>& lowerPlanes,uint32_t resolution=16,int32_t spacingCm=100){
         if(plan==previewRimPlan_)return;
         if(!index_)throw std::logic_error("Caverns rim preview requires open world");
         std::vector<CaveOwnedRimRequest> requests;

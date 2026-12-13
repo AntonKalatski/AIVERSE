@@ -32,23 +32,23 @@ inline physis::NatureFieldSample requireTerraWeavePhysisSample(
     // selection; the optional PHYSIS host may replace this sampler when
     // it needs a true authored-ground contact elevation.
     if(!physis::sampleNatureField(
-            source,{Fixed::fromRatio(xCm,100),
-                    Fixed{},Fixed::fromRatio(zCm,100)},sample) ||
+            source,{Real::fromRatio(xCm,100),
+                    Real{},Real::fromRatio(zCm,100)},sample) ||
        !sample.hasAtmosphere)
         throw std::logic_error(
             "TerraWeave PHYSIS weather requires active atmosphere");
     return sample;
 }
 
-inline uint32_t physisClampedPermille(Fixed value) {
+inline uint32_t physisClampedPermille(Real value) {
     const int64_t q=std::clamp<int64_t>(
-        value.raw,0,Fixed::kOne);
-    return uint32_t(q*1000/Fixed::kOne);
+        q16(value),0,kQ16One);
+    return uint32_t(q*1000/kQ16One);
 }
-inline int32_t physisTemperatureCentiC(Fixed value) {
+inline int32_t physisTemperatureCentiC(Real value) {
     const int64_t q=std::clamp<int64_t>(
-        value.raw,-80ll*Fixed::kOne,70ll*Fixed::kOne);
-    return int32_t(q*100/Fixed::kOne);
+        q16(value),-80ll*kQ16One,70ll*kQ16One);
+    return int32_t(q*100/kQ16One);
 }
 #endif
 

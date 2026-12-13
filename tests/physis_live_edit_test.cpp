@@ -84,7 +84,7 @@ void statusAndRollback() {
     toTickAfter(*sim,state.scheduledTick);
     state.observe(sim.get());
     CHECK(state.status==EditStatus::Applied);
-    CHECK(sim->world().get<WindZone>(windEntity).velocity.x==Fixed::fromInt(22));
+    CHECK(sim->world().get<WindZone>(windEntity).velocity.x==Real::fromInt(22));
     CHECK(sim->world().resourceConst<FieldRuntimeState>()->revision==1);
     // A subsequent trusted edit must not leave stale Applied status.
     FieldEditBatch later{1,parseFieldAssets(mapWithWind(41)["physis"],
@@ -125,7 +125,7 @@ void studioApply() {
     CHECK(applied.getBool("available") && applied.getStr("fieldRevision")=="1" &&
         applied.getStr("status")==statusName(EditStatus::Applied));
     const auto* runtime=sim->world().resourceConst<FieldRuntimeState>();
-    CHECK(sim->world().get<WindZone>(runtime->byId.at("wind-1").entity).velocity.x==Fixed::fromInt(22));
+    CHECK(sim->world().get<WindZone>(runtime->byId.at("wind-1").entity).velocity.x==Real::fromInt(22));
     CHECK(panel.inspectOrApply(sim.get(),8,12,Json{},nullptr).getStr("status")==statusName(EditStatus::Idle));
 }
 void permissionsAndNoHandler() {
@@ -169,7 +169,7 @@ void conflictingEdits() {
     CHECK(tracker.status==EditStatus::Conflict);
     CHECK(sim->world().resourceConst<FieldRuntimeState>()->revision==1);
     const auto wind=sim->world().resourceConst<FieldRuntimeState>()->byId.at("wind-1").entity;
-    CHECK(sim->world().get<WindZone>(wind).velocity.x==Fixed::fromInt(27));
+    CHECK(sim->world().get<WindZone>(wind).velocity.x==Real::fromInt(27));
 }
 void invalidAndOversize() {
     auto sim=make();
@@ -208,7 +208,7 @@ void serverIngress() {
     toTickAfter(*server,scheduled);
     CHECK(server->world().resourceConst<FieldRuntimeState>()->revision==1);
     const auto wind=server->world().resourceConst<FieldRuntimeState>()->byId.at("wind-1").entity;
-    CHECK(server->world().get<WindZone>(wind).velocity.x==Fixed::fromInt(33));
+    CHECK(server->world().get<WindZone>(wind).velocity.x==Real::fromInt(33));
     CHECK(!admitAuthorizedFieldEdit(*server,untrusted,kEdit,
                                    Principal{true,3},auth,scheduled,&error)); // stale
 }

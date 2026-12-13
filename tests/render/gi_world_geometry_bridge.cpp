@@ -11,7 +11,7 @@ using namespace aiverse::render;
 using namespace aiverse::world;
 
 static Vec3 metres(int x,int y,int z) {
-    return {Fixed::fromInt(x),Fixed::fromInt(y),Fixed::fromInt(z)};
+    return {Real::fromInt(x),Real::fromInt(y),Real::fromInt(z)};
 }
 struct FakeGpuScene {
     bool available=true,reject=false;
@@ -89,9 +89,9 @@ int main() {
     // old/new world-space dirty bounds, without touching authored collision.
     patch.sourceRevision=2;
     for(auto& tri:patch.collision) {
-        tri.a.y=Fixed::fromInt(3);
-        tri.b.y=Fixed::fromInt(3);
-        tri.c.y=Fixed::fromInt(3);
+        tri.a.y=Real::fromInt(3);
+        tri.b.y=Real::fromInt(3);
+        tri.c.y=Real::fromInt(3);
     }
     GiWorldGeometryBridge::replaceTerraWeavePatch(scene,patch);
     result=scene.publish(gpu);

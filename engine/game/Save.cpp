@@ -298,9 +298,9 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
             for (auto& phase : pool.dataAt(i).attackTiming) {
                 a(phase.phase, phase.target, phase.remaining);
                 if (uint32_t(phase.phase) > uint32_t(lib::mechanics::WeaponAttackPhase::Recovery) ||
-                    phase.remaining.raw < 0 || phase.remaining > Fixed::fromInt(60) ||
-                    (phase.phase == lib::mechanics::WeaponAttackPhase::Idle && (phase.remaining.raw || phase.target.valid())) ||
-                    (phase.phase != lib::mechanics::WeaponAttackPhase::Idle && (!phase.remaining.raw || !phase.target.valid()))) {
+                    phase.remaining < Real{} || phase.remaining > Real::fromInt(60) ||
+                    (phase.phase == lib::mechanics::WeaponAttackPhase::Idle && (q16(phase.remaining) || phase.target.valid())) ||
+                    (phase.phase != lib::mechanics::WeaponAttackPhase::Idle && (!q16(phase.remaining) || !phase.target.valid()))) {
                     a.fail(); return false;
                 }
             }
@@ -311,12 +311,12 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
             if (!s.enabled) return;
             const auto* f = projectileFlight(p);
             if (!f || !projectile::valid(s,p.speed,*f) || s.cursor > f->modifiers.size() || s.remaining.size() != f->modifiers.size() ||
-                p.speed <= Fixed{} || p.speed > 2000_fx || s.radius < Fixed{} || s.radius > 4_fx ||
-                s.damageScale < Fixed{} || s.damageScale > 64_fx || s.distanceLeft < Fixed{} || s.distanceLeft > 4096_fx ||
-                s.lifetimeLeft < Fixed{} || s.lifetimeLeft > 120_fx || s.age < Fixed{} || s.age > 120_fx) { a.fail(); return; }
-            if (f->arc && (p.total.raw<0 || p.travel.raw<0 || p.travel>128_fx ||
-                (p.total.raw>0 && (!s.ballistic || s.age>=p.total)) ||
-                (p.total.raw==0 && p.travel.raw!=0))) { a.fail(); return; }
+                p.speed <= Real{} || p.speed > 2000_fx || s.radius < Real{} || s.radius > 4_fx ||
+                s.damageScale < Real{} || s.damageScale > 64_fx || s.distanceLeft < Real{} || s.distanceLeft > 4096_fx ||
+                s.lifetimeLeft < Real{} || s.lifetimeLeft > 120_fx || s.age < Real{} || s.age > 120_fx) { a.fail(); return; }
+            if (f->arc && (p.total < Real{} || p.travel < Real{} || p.travel>128_fx ||
+                (p.total > Real{} && (!s.ballistic || s.age>=p.total)) ||
+                (p.total == Real{} && p.travel != Real{}))) { a.fail(); return; }
             for (size_t i=0; i<s.remaining.size(); ++i) if (s.remaining[i] > f->modifiers[i].count) a.fail();
         });
     }
@@ -331,7 +331,7 @@ bool GameCore::serializeState(Simulation& sim, Archive& a) {
             if (!e.typeDisabled.empty() && e.typeDisabled.size() < nt) e.typeDisabled.resize(nt, 0);
             if (!e.mods.empty() && e.mods.size() < nt) {
                 TypeMods neutral;
-                for (size_t st = 0; st < size_t(Stat::Count); ++st) { neutral.add[st] = Fixed{}; neutral.mul[st] = Fixed::fromInt(1); }
+                for (size_t st = 0; st < size_t(Stat::Count); ++st) { neutral.add[st] = Real{}; neutral.mul[st] = Real::fromInt(1); }
                 e.mods.resize(nt, neutral);
             }
         }

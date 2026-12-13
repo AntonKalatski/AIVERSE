@@ -23,7 +23,7 @@
 using namespace aiverse;
 using namespace aiverse::lib::systems;
 namespace {
-render::float3 local(Vec3 v,BlockPos o){return {float((v.x-Fixed::fromInt(o.x)).toDouble()),float((v.y-Fixed::fromInt(o.y)).toDouble()),float((v.z-Fixed::fromInt(o.z)).toDouble())};}
+render::float3 local(Vec3 v,BlockPos o){return {float((v.x-Real::fromInt(o.x)).toDouble()),float((v.y-Real::fromInt(o.y)).toDouble()),float((v.z-Real::fromInt(o.z)).toDouble())};}
 BlockPos cellOf(Vec3 p){return {int32_t(p.x.floorInt()),int32_t(p.y.floorInt()),int32_t(p.z.floorInt())};}
 struct App{
     Json rules,map;voxelgame::Content content;
@@ -59,7 +59,7 @@ struct App{
     void tick(uint64_t now){
         using K=platform::Key;voxelgame::Input in;
         in.forward=(keys.contains(K::W)?1000:0)-(keys.contains(K::S)?1000:0);in.right=(keys.contains(K::D)?1000:0)-(keys.contains(K::A)?1000:0);
-        in.yaw=Fixed::fromRaw(int64_t(look.yaw*65536));in.pitch=Fixed::fromRaw(int64_t(look.pitch*65536));
+        in.yaw=fromQ16(int64_t(look.yaw*65536));in.pitch=fromQ16(int64_t(look.pitch*65536));
         if(keys.contains(K::Space)||jumpQueued)in.buttons|=voxelgame::Jump;if(keys.contains(K::LeftShift))in.buttons|=voxelgame::Sprint;
         if(keys.contains(K::LeftCtrl))in.buttons|=voxelgame::Sneak;if(breakHeld)in.buttons|=voxelgame::Break;if(placeHeld)in.buttons|=voxelgame::Place;
         in.slot=uint8_t(selected+1);
@@ -89,10 +89,10 @@ struct App{
         chunks.draw(renderer,origin,content.config.viewRadius+1);
         auto box=[&](Vec3 at,render::float3 size,render::float4 color){renderer.drawMesh(cube,render::mat4::translate(local(at,origin))*render::mat4::scale(size),color,render::kDrawNoCastShadow);};
         for(const auto& m:snap.mobs){bool hurt=m.hurtAt+6>snap.time;auto body=hurt?render::float4{0.8f,0.25f,0.2f,1}:render::float4{0.25f,0.55f,0.3f,1};
-            box(m.pos,{0.6f,1.4f,0.4f},body);box(m.pos+Vec3{{},Fixed::fromRatio(14,10),{}},{0.5f,0.5f,0.5f},hurt?body:render::float4{0.35f,0.7f,0.4f,1});}
-        for(const auto& p:snap.players)if(p.health>0){box(p.pos,{0.6f,1.5f,0.35f},{0.2f,0.35f,0.8f,1});box(p.pos+Vec3{{},Fixed::fromRatio(15,10),{}},{0.45f,0.45f,0.45f},{0.85f,0.7f,0.55f,1});}
+            box(m.pos,{0.6f,1.4f,0.4f},body);box(m.pos+Vec3{{},Real::fromRatio(14,10),{}},{0.5f,0.5f,0.5f},hurt?body:render::float4{0.35f,0.7f,0.4f,1});}
+        for(const auto& p:snap.players)if(p.health>0){box(p.pos,{0.6f,1.5f,0.35f},{0.2f,0.35f,0.8f,1});box(p.pos+Vec3{{},Real::fromRatio(15,10),{}},{0.45f,0.45f,0.45f},{0.85f,0.7f,0.55f,1});}
         // Outline of the block under the crosshair (client-side ray on the mirror world).
-        auto ray=voxelgame::lookDirection(Fixed::fromRaw(int64_t(look.yaw*65536)),Fixed::fromRaw(int64_t(look.pitch*65536)))*content.config.reach;
+        auto ray=voxelgame::lookDirection(fromQ16(int64_t(look.yaw*65536)),fromQ16(int64_t(look.pitch*65536)))*content.config.reach;
         auto hit=voxelRaycast(client->world(),content.blocks,eye,ray,[](BlockId id,const BlockDef& d){return id!=kAir&&!d.fluid;});
         if(hit.hit&&me.health>0){render::float3 a{float(hit.block.x-origin.x)-0.004f,float(hit.block.y-origin.y)-0.004f,float(hit.block.z-origin.z)-0.004f};float s=1.008f;
             render::float3 c[8];for(int i=0;i<8;++i)c[i]={a.x+((i&1)?s:0),a.y+((i&2)?s:0),a.z+((i&4)?s:0)};

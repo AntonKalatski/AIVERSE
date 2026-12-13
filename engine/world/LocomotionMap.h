@@ -57,14 +57,14 @@ public:
     }
 
     void sample(lib::mechanics::LocomotionEnvironment& env, const SpatialWorld& collision,
-                const lib::mechanics::LocomotionModeConfig& config, Vec3 feet, Fixed radius) const {
+                const lib::mechanics::LocomotionModeConfig& config, Vec3 feet, Real radius) const {
         const auto water = lib::nereid::sampleWater(water_, feet);
         if (water.submerged) env.waterDepth = fxMin(water.depth, 10000_fx);
         if (env.grounded || ledges_.empty()) return;
 
         // Test the nearest face in each direction at hand height. A closer
         // unmarked wall occludes the ledge. Order ties by stable collider ID.
-        const Fixed reach = radius + Fixed::fromRatio(1, 10);
+        const Real reach = radius + Real::fromRatio(1, 10);
         const Vec3 origin = feet + Vec3{{},config.ledgeMinHeight,{}};
         Hit best;
         for (Vec3 dir : {Vec3{1_fx,{},{}}, Vec3{-1_fx,{},{}}, Vec3{{},{},1_fx}, Vec3{{},{},-1_fx}}) {
@@ -72,7 +72,7 @@ public:
             if (!hit.hit || !ledges_.contains(hit.id) || hit.normal.dot(dir) != -1_fx) continue;
             const auto it = collision.colliders().find(hit.id);
             if (it == collision.colliders().end()) continue;
-            const Fixed rise = it->second.bounds.max.y - feet.y;
+            const Real rise = it->second.bounds.max.y - feet.y;
             if (rise < config.ledgeMinHeight || rise > config.ledgeMaxHeight) continue;
             if (best.hit && (hit.fraction > best.fraction ||
                 (hit.fraction == best.fraction && hit.id >= best.id))) continue;

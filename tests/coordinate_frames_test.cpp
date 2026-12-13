@@ -7,7 +7,7 @@ using namespace aiverse::frames;
 
 int main() {
     const Vec3 o{100_fx, -20_fx, 30_fx};
-    const Fixed half = Fixed::fromRatio(1, 2);
+    const Real half = Real::fromRatio(1, 2);
     const Landmarks marks{o, o + Vec3{0_fx, half, 0_fx}, o + Vec3{2_fx, 0_fx, 0_fx},
                          o + Vec3{0_fx, 0_fx, 3_fx}};
     const auto image = Frame::calibrate(7, marks);
@@ -30,11 +30,12 @@ int main() {
     AIVERSE_TEST_CHECK(!Frame::calibrate(0, marks));
     AIVERSE_TEST_CHECK(!Frame::calibrate(7, {o, o, marks.y, marks.z}));
     AIVERSE_TEST_CHECK(!Frame::calibrate(7, {o, marks.x, marks.y, marks.x + marks.y - o}));
-    AIVERSE_TEST_CHECK(!Frame::calibrate(7, {o, marks.x, marks.y, marks.x + Vec3{0_fx, 0_fx, Fixed::fromRaw(1)}}));
+    AIVERSE_TEST_CHECK(!Frame::calibrate(7, {o, marks.x, marks.y, marks.x + Vec3{0_fx, 0_fx, fromQ16(1)}}));
     // Non-axis-aligned long step leaks into a tiny second axis after Q16 normalization.
-    AIVERSE_TEST_CHECK(!Frame::calibrate(7, {{}, {10000_fx, 3333_fx, {}},
-                                             {{}, half, {}}, {{}, {}, 1_fx}}));
-    const Vec3 bad{Fixed::fromRaw(INT64_MIN), {}, {}};
+    if constexpr (kDeterministicSimulation)
+        AIVERSE_TEST_CHECK(!Frame::calibrate(7, {{}, {10000_fx, 3333_fx, {}},
+                                                 {{}, half, {}}, {{}, {}, 1_fx}}));
+    const Vec3 bad{fromQ16(INT64_MIN), {}, {}};
     AIVERSE_TEST_CHECK(!Frame::aligned(7, bad, units::Unit::Meter));
     AIVERSE_TEST_CHECK(!image->fromWorld(bad) && !image->toWorld(bad));
     AIVERSE_TEST_CHECK(!device->toWorld({2000_fx, {}, {}}));
@@ -45,13 +46,13 @@ int main() {
     int64_t worst = 0;
     for (int x = -8; x <= 8; ++x) {
         for (int y = -8; y <= 8; ++y) {
-            const Vec3 p{Fixed::fromInt(x), Fixed::fromInt(y), 3_fx};
+            const Vec3 p{Real::fromInt(x), Real::fromInt(y), 3_fx};
             const auto world = oblique->toWorld(p);
             AIVERSE_TEST_CHECK(world);
             const auto restored = oblique->fromWorld(*world);
             AIVERSE_TEST_CHECK(restored);
             const auto err = *restored - p;
-            for (auto d : {err.x, err.y, err.z}) worst = std::max(worst, fxAbs(d).raw);
+            for (auto d : {err.x, err.y, err.z}) worst = std::max(worst, q16(fxAbs(d)));
         }
     }
     AIVERSE_TEST_CHECK(worst <= 32);

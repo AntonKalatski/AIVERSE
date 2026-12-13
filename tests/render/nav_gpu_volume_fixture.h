@@ -1,4 +1,5 @@
 #pragma once
+#include "tests/NumericCheck.h"
 #include "nav_gpu_grid_fixture.h"
 #include "engine/nav/GpuVolumeNavigation.h"
 
@@ -10,13 +11,14 @@ inline void runVolume(gfx::Device& d) {
     if (!GpuVolumeNavigation::supported(d)) { std::cout << "NAV GPU volume SKIP\n"; return; }
     GpuVolumeNavigation gv;
     require(gv.initialize(d), "compile volume kernels", d);
+    ::aiverse::test::TwinTally lineTally;
     size_t searches = 0, partial = 0, linkSteps = 0, lines = 0, clear = 0;
     for (uint32_t sc = 0; sc < 4; ++sc) {
         Rng r(8100 + sc);
         VolumeGrid g;
         g.nx = 14 + int32_t(sc * 3); g.ny = 8 + int32_t(sc); g.nz = 12 + int32_t(sc * 2);
-        g.cell = sc % 2 ? Fixed::fromRatio(3, 2) : Fixed::fromInt(2);
-        g.origin = {Fixed::fromRatio(-int64_t(sc) * 7, 3), Fixed::fromInt(int64_t(sc)), Fixed::fromRatio(5, 4)};
+        g.cell = sc % 2 ? Real::fromRatio(3, 2) : Real::fromInt(2);
+        g.origin = {Real::fromRatio(-int64_t(sc) * 7, 3), Real::fromInt(int64_t(sc)), Real::fromRatio(5, 4)};
         g.blocked.assign(size_t(g.nx) * g.ny * g.nz, 0);
         for (auto& c : g.blocked) c = r.next() % 5 == 0;
         const uint32_t N = uint32_t(g.blocked.size());
@@ -61,11 +63,11 @@ inline void runVolume(gfx::Device& d) {
             for (size_t k = 1; k < c->cells.size(); k += 3) segs.push_back({a, volumeCenter(g, volumeCellAt(g, c->cells[k]))});
             ++searches; partial += c->partial;
         }
-        auto rp = [&](int span) { return Fixed::fromRaw(int64_t(r.next() % uint32_t(span * 65536)) - int64_t(span) * 8192); };
+        auto rp = [&](int span) { return fromQ16(int64_t(r.next() % uint32_t(span * 65536)) - int64_t(span) * 8192); };
         for (int k = 0; k < 300; ++k) segs.push_back({{rp(40), rp(20), rp(40)}, {rp(40), rp(20), rp(40)}});
         std::vector<std::array<uint32_t, 4>> sw;
         for (auto& [a, e] : segs) {
-            auto w = [](Fixed f) { const uint64_t x = uint64_t(f.raw); return std::array<uint32_t, 2>{uint32_t(x), uint32_t(x >> 32)}; };
+            auto w = [](Real f) { const uint64_t x = uint64_t(q16(f)); return std::array<uint32_t, 2>{uint32_t(x), uint32_t(x >> 32)}; };
             const auto ax = w(a.x), ay = w(a.y), az = w(a.z), ex = w(e.x), ey = w(e.y), ez = w(e.z);
             sw.push_back({ax[0], ax[1], ay[0], ay[1]}); sw.push_back({az[0], az[1], 0, 0});
             sw.push_back({ex[0], ex[1], ey[0], ey[1]}); sw.push_back({ez[0], ez[1], 0, 0});
@@ -76,10 +78,19 @@ inline void runVolume(gfx::Device& d) {
         const auto lo = b.read<uint32_t>(ob, segs.size());
         for (size_t k = 0; k < segs.size(); ++k) {
             const bool want = volumeLineClear(g, segs[k].first, segs[k].second);
+            if constexpr (!kDeterministicSimulation) {   // float: a segment grazing a solid cell may flip
+                lineTally.add(lo[k] == (want ? 1u : 0u));
+                clear += want;
+                continue;
+            }
             require(lo[k] == (want ? 1u : 0u), "volume line " + std::to_string(sc) + "/" + std::to_string(k), d);
             clear += want;
         }
         lines += segs.size();
+    }
+    if constexpr (!kDeterministicSimulation) {
+        std::cout << "  volume float mode: " << lineTally.differ << "/" << lineTally.compared << " line tests differ (tolerance 1%)\n";
+        require(lineTally.ok(), "volume line twin within the float tolerance", d);
     }
     require(partial > 0 && linkSteps > 0 && clear > 0 && clear < lines, "volume coverage", d);
     std::cout << "NAV GPU volume parity PASS (" << searches << " 26-neighbour searches, " << partial << " partial, " << linkSteps

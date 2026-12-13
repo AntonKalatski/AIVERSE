@@ -18,7 +18,7 @@ inline bool aiGameAllianceEligible(game::GameCore& owner,Simulation& sim,
     const auto* state=w.resourceConst<game::GameState>();
     if(!a||!b||!a->alive||!b->alive||a->controller!=SeatController::Computer||
        b->controller!=SeatController::Computer||!w.alive(actor)||!own||
-       own->player!=from||!unit||unit->hp.raw<=0||
+       own->player!=from||!unit||unit->hp <= Real{}||
        (unit->flags&(game::kUnitOffMap|game::kUnitPossessed|game::kUnitUnderConstruction))||
        !state||sim.allied(from,to))return false;
     const auto& requests=state->mech.allyRequest;

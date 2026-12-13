@@ -9,8 +9,8 @@
 namespace aiverse::lib::mechanics {
 struct BombardmentDef{
     uint32_t firstTick=0,intervalTicks=3600,durationTicks=600,maxStrikes=0;   // maxStrikes 0 = unlimited
-    Fixed areaRadius=100_fx;uint32_t warningTicks=150,shellInterval=10,shellsPerVolley=1;
-    Fixed shellRadius=6_fx;int32_t damage=60;
+    Real areaRadius=100_fx;uint32_t warningTicks=150,shellInterval=10,shellsPerVolley=1;
+    Real shellRadius=6_fx;int32_t damage=60;
 };
 enum class BombardmentStage:uint8_t{Waiting,Warned,Active,Done};
 struct BombardmentState{
@@ -23,8 +23,8 @@ using BombardmentEvents=std::vector<BombardmentEvent>;
 inline bool valid(const BombardmentDef& d){
     using namespace lastStandingDetail;
     return d.firstTick<=kLastStandingMaxTicks&&d.intervalTicks>0&&d.intervalTicks<=kLastStandingMaxTicks&&d.durationTicks>0&&d.durationTicks<=d.intervalTicks
-        &&d.areaRadius>Fixed{}&&radiusOk(d.areaRadius)&&d.warningTicks<=kLastStandingMaxTicks&&d.shellInterval>0&&d.shellsPerVolley>0&&d.shellsPerVolley<=64
-        &&d.shellRadius>Fixed{}&&radiusOk(d.shellRadius)&&d.damage>=0;
+        &&d.areaRadius>Real{}&&radiusOk(d.areaRadius)&&d.warningTicks<=kLastStandingMaxTicks&&d.shellInterval>0&&d.shellsPerVolley>0&&d.shellsPerVolley<=64
+        &&d.shellRadius>Real{}&&radiusOk(d.shellRadius)&&d.damage>=0;
 }
 inline bool valid(const BombardmentState& s){return (s.rng.inc&1)&&uint8_t(s.stage)<=uint8_t(BombardmentStage::Done)&&valid(s.area)&&s.activeFrom<=kLastStandingMaxTicks&&(s.initialized||!s.lastTick);}
 inline BombardmentState beginBombardment(const BombardmentDef& d,uint64_t seed){BombardmentState s;s.rng=lastStandingDetail::seeded(seed,0xb0b);s.activeFrom=d.firstTick;return s;}

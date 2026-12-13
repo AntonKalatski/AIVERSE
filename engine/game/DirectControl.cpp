@@ -17,9 +17,9 @@ using namespace detail;
 static_assert(kCmdDirectControl == net::kCmdHeroInput && kCmdDirectControlAbility == net::kCmdHeroAbility, "one hero command scheme");
 
 namespace {
-const Fixed kSkin = Fixed::fromRatio(1, 64);   // bodies fit corridors exactly as wide as they are
+const Real kSkin = Real::fromRatio(1, 64);   // bodies fit corridors exactly as wide as they are
 
-Fixed cosDegrees(Fixed deg) { return fxCosTurns(deg / 360); }
+Real cosDegrees(Real deg) { return fxCosTurns(deg / 360); }
 
 int typeIndex(const std::vector<std::string>& ids, const std::string& id, const std::string& where) {
     for (size_t i = 0; i < ids.size(); ++i) if (ids[i] == id) return int(i);
@@ -31,9 +31,9 @@ std::vector<uint16_t> typeList(const Json& j, const std::vector<std::string>& id
     else for (auto& it : j.items()) out.push_back(uint16_t(typeIndex(ids, it.str(), where)));
     return out;
 }
-Fixed nonNegative(const Json& j, const std::string& key, Fixed def, const std::string& where) {
-    Fixed v = j.getFx(key, def);
-    if (v.raw < 0) throw std::runtime_error(where + "." + key + ": must not be negative");
+Real nonNegative(const Json& j, const std::string& key, Real def, const std::string& where) {
+    Real v = j.getFx(key, def);
+    if (v < Real{}) throw std::runtime_error(where + "." + key + ": must not be negative");
     return v;
 }
 } // namespace
@@ -46,11 +46,11 @@ DirectControlRules DirectControl::parse(const Json& j, const std::vector<std::st
     r.enabled = true;
     r.heroTypes = typeList(j["heroes"], ids, "topDown.heroes");
     if (r.heroTypes.empty()) throw std::runtime_error("topDown.heroes: list at least one unit type");
-    r.respawn = nonNegative(j, "respawn", Fixed{}, "topDown");
+    r.respawn = nonNegative(j, "respawn", Real{}, "topDown");
     if (const Json& mv = j["move"]; mv.isObject()) {
         r.accel = nonNegative(mv, "accel", r.accel, "topDown.move");
         r.decel = nonNegative(mv, "decel", r.decel, "topDown.move");
-        r.turnRate = nonNegative(mv, "turnRate", Fixed{}, "topDown.move") / 360;
+        r.turnRate = nonNegative(mv, "turnRate", Real{}, "topDown.move") / 360;
         r.collideUnits = mv.getBool("collideUnits", true);
     }
     if (const Json& in = j["input"]; in.isObject()) {
@@ -58,18 +58,18 @@ DirectControlRules DirectControl::parse(const Json& j, const std::vector<std::st
         r.magnitudeSteps = int(in.getInt("magnitudeSteps", 0));
         if (r.sectors < 0 || r.sectors > 3600) throw std::runtime_error("topDown.input.sectors: 0 (full resolution) or 1..3600");
         if (r.magnitudeSteps < 0 || r.magnitudeSteps > 1000) throw std::runtime_error("topDown.input.magnitudeSteps: 0 (full resolution) or 1..1000");
-        Fixed dz = in.getFx("deadzone", Fixed::fromRatio(5, 100));
-        if (dz.raw < 0 || dz >= Fixed::fromInt(1)) throw std::runtime_error("topDown.input.deadzone: 0 <= deadzone < 1");
+        Real dz = in.getFx("deadzone", Real::fromRatio(5, 100));
+        if (dz < Real{} || dz >= Real::fromInt(1)) throw std::runtime_error("topDown.input.deadzone: 0 <= deadzone < 1");
         r.deadzone = int32_t((dz * 1000).toInt());
     }
     const Json& aim = j["aim"];
     {
-        Fixed cone = aim.getFx("snapCone", Fixed::fromInt(15));
-        if (cone.raw < 0 || cone > Fixed::fromInt(180)) throw std::runtime_error("topDown.aim.snapCone: 0..180 degrees");
-        r.snapOn = cone.raw > 0;
+        Real cone = aim.getFx("snapCone", Real::fromInt(15));
+        if (cone < Real{} || cone > Real::fromInt(180)) throw std::runtime_error("topDown.aim.snapCone: 0..180 degrees");
+        r.snapOn = cone > Real{};
         r.snapCos = cosDegrees(cone);
         r.aimFires = aim.getBool("fires", true);
-        r.aimRange = nonNegative(aim, "range", Fixed{}, "topDown.aim");
+        r.aimRange = nonNegative(aim, "range", Real{}, "topDown.aim");
         r.freeFire = aim.getBool("freeFire", false);
         r.faceTarget = aim.getBool("faceTarget", false);
     }
@@ -100,25 +100,25 @@ DirectControlRules DirectControl::parse(const Json& j, const std::vector<std::st
             e.cooldown = nonNegative(es, "cooldown", e.cooldown, "topDown.escape");
             e.pause = es.getBool("pause", true);
         }
-        if (e.enabled && e.duration.raw <= 0) throw std::runtime_error("topDown.escape.duration: must be positive");
+        if (e.enabled && e.duration <= Real{}) throw std::runtime_error("topDown.escape.duration: must be positive");
     }
     const Json& af = j["autoFire"];
     {
         r.autoFire = af.isObject() ? af.getBool("enabled", true) : af.boolean(true);   // "autoFire": false switches it off
         if (af.isObject()) {
             r.fireWhileMoving = af.getBool("whileMoving", false);
-            Fixed cone = af.getFx("cone", Fixed::fromInt(360));
-            if (cone.raw <= 0 || cone > Fixed::fromInt(360)) throw std::runtime_error("topDown.autoFire.cone: 0 < cone <= 360 degrees");
-            r.autoCos = cone >= Fixed::fromInt(360) ? Fixed::fromInt(-2) : cosDegrees(cone / 2);
-            r.autoRange = nonNegative(af, "range", Fixed{}, "topDown.autoFire");
+            Real cone = af.getFx("cone", Real::fromInt(360));
+            if (cone <= Real{} || cone > Real::fromInt(360)) throw std::runtime_error("topDown.autoFire.cone: 0 < cone <= 360 degrees");
+            r.autoCos = cone >= Real::fromInt(360) ? Real::fromInt(-2) : cosDegrees(cone / 2);
+            r.autoRange = nonNegative(af, "range", Real{}, "topDown.autoFire");
             r.lineOfFire = af.getBool("lineOfFire", true);
             r.preferArmed = af.getBool("preferArmed", false);
             const std::string mode = af.getStr("retarget", "nearest");
             if (mode == "nearest") r.retarget = RetargetMode::Nearest;
             else if (mode == "keep") r.retarget = RetargetMode::Keep;
             else throw std::runtime_error("topDown.autoFire.retarget: 'nearest' or 'keep' (got '" + mode + "')");
-            r.retargetSeconds = nonNegative(af, "interval", Fixed{}, "topDown.autoFire");
-            r.switchMargin = nonNegative(af, "switchMargin", Fixed{}, "topDown.autoFire");
+            r.retargetSeconds = nonNegative(af, "interval", Real{}, "topDown.autoFire");
+            r.switchMargin = nonNegative(af, "switchMargin", Real{}, "topDown.autoFire");
             r.priority = typeList(af["priority"], ids, "topDown.autoFire.priority");
             r.movingSpeed = nonNegative(af, "movingSpeed", r.movingSpeed, "topDown.autoFire");
         }
@@ -128,9 +128,9 @@ DirectControlRules DirectControl::parse(const Json& j, const std::vector<std::st
         auto& B = r.bot;
         auto share = [&](const Json& o, const char* key, int64_t def, const std::string& where) -> int64_t {
             if (!o.has(key)) return def;
-            const Fixed v = o.getFx(key, Fixed{});
-            if (!o[key].isNumber() || v.raw < 0 || v > Fixed::fromInt(1)) throw std::runtime_error(where + "." + key + ": a share of max health, 0..1");
-            return (v.raw * 1000 + 32768) >> 16;   // milli, rounded (0.6 -> 600)
+            const Real v = o.getFx(key, Real{});
+            if (!o[key].isNumber() || v < Real{} || v > Real::fromInt(1)) throw std::runtime_error(where + "." + key + ": a share of max health, 0..1");
+            return (q16(v) * 1000 + 32768) >> 16;   // milli, rounded (0.6 -> 600)
         };
         if (b["orbRange"].isString()) {
             if (b.getStr("orbRange") != "weapon") throw std::runtime_error("topDown.bot.orbRange: cells or \"weapon\"");
@@ -183,8 +183,8 @@ void DirectControl::setup(Simulation& sim, GameHost& m, const Json& rulesJson) {
     }
     for (uint16_t ht : rules_.heroTypes)   // windups run in the sim: their state is hashed / saved
         for (auto& a : m.rules().types[ht].abilities) {
-            rules_.extended |= a.castTime.raw > 0;
-            for (auto& l : a.levels) rules_.extended |= l.castTime.raw > 0;
+            rules_.extended |= a.castTime > Real{};
+            for (auto& l : a.levels) rules_.extended |= l.castTime > Real{};
         }
     auto& st = sim.world().setResource<DirectControlStore>();
     st.pilots.assign(sim.players().size() + 1, {});
@@ -214,9 +214,9 @@ void DirectControl::respawnAndAdopt(Simulation& sim, DirectControlStore& st) {
         DirectControlPilot& p = st.pilots[pl];
         if (p.hero.valid()) {
             const Unit* u = w.alive(p.hero) ? w.tryGet<Unit>(p.hero) : nullptr;
-            if (u && u->hp.raw > 0) continue;
+            if (u && u->hp > Real{}) continue;
             p.hero = kNullEntity; p.target = kNullEntity; p.vel = {};
-            if (rules_.respawn.raw > 0) p.respawnAt = tick + uint32_t(std::max<int64_t>(1, (rules_.respawn * int64_t(sim.tickRate())).toInt()));
+            if (rules_.respawn > Real{}) p.respawnAt = tick + uint32_t(std::max<int64_t>(1, (rules_.respawn * int64_t(sim.tickRate())).toInt()));
             continue;
         }
         auto* pi = sim.player(uint8_t(pl));
@@ -230,7 +230,7 @@ void DirectControl::respawnAndAdopt(Simulation& sim, DirectControlStore& st) {
         if (tick % 20 != 0 && tick != 0) continue;   // a trained / placed hero is picked up within a second
         Entity found;
         w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-            if (found.valid() || o.player != pl || u.hp.raw <= 0 || (u.flags & (kUnitOffMap | kUnitUnderConstruction | kUnitPossessed))) return;
+            if (found.valid() || o.player != pl || u.hp <= Real{} || (u.flags & (kUnitOffMap | kUnitUnderConstruction | kUnitPossessed))) return;
             if (std::find(rules_.heroTypes.begin(), rules_.heroTypes.end(), u.type) != rules_.heroTypes.end()) found = e;
         });
         if (found.valid()) adopt(sim, p, found);
@@ -315,7 +315,7 @@ bool DirectControl::command(Simulation& sim, const Command& cmd) {
         if (!rules_.escape.enabled || !w.alive(p.hero) || (ab.phase != direct_control::Phase::Tap && ab.phase != direct_control::Phase::Release)) return true;
         Vec3 to = cmd.point;
         if (!pointGiven && ab.hasAngle) {
-            const Fixed budget = escapeBudget(sim, cmd.player);
+            const Real budget = escapeBudget(sim, cmd.player);
             to = w.get<Transform>(p.hero).pos + direction(ab.angle) * (ab.distance > 0 ? budget * int64_t(ab.distance) / direct_control::kMagMax : budget);
         } else if (!pointGiven) return true;
         doEscape(sim, p, cmd.player, flat(to));
@@ -376,33 +376,33 @@ bool DirectControl::requestCast(Simulation& sim, DirectControlPilot& p, const Di
         const Vec3 aimDir = c.haveDir ? direction(c.angle) : p.input.aim ? direction(p.input.aimAngle) : w.get<Unit>(e).facing;
         if (a.target == TargetKind::Unit) {
             Entity target = c.target;
-            auto nearest = [&](Vec3 coneDir, Fixed coneCos) {   // auto-aim: nearest valid target inside the ability's range
-                Entity best; Fixed bestD{};
-                m_->state(sim).hash.query(pos, a.range + Fixed::fromInt(4), [&](Entity cand) {
-                    Fixed d;
+            auto nearest = [&](Vec3 coneDir, Real coneCos) {   // auto-aim: nearest valid target inside the ability's range
+                Entity best; Real bestD{};
+                m_->state(sim).hash.query(pos, a.range + Real::fromInt(4), [&](Entity cand) {
+                    Real d;
                     if (!validTarget(sim, e, owner, cand, a.range, coneDir, coneCos, &d)) return;
                     if (!best.valid() || d < bestD || (d == bestD && cand.index < best.index)) { best = cand; bestD = d; }
                 });
                 return best;
             };
-            if (!target.valid() && c.haveDir) target = nearest(aimDir, rules_.snapOn ? rules_.snapCos : Fixed::fromInt(1));
-            if (!target.valid() && validTarget(sim, e, owner, p.target, a.range, {}, Fixed::fromInt(-2), nullptr)) target = p.target;
-            if (!target.valid()) target = nearest({}, Fixed::fromInt(-2));
+            if (!target.valid() && c.haveDir) target = nearest(aimDir, rules_.snapOn ? rules_.snapCos : Real::fromInt(1));
+            if (!target.valid() && validTarget(sim, e, owner, p.target, a.range, {}, Real::fromInt(-2), nullptr)) target = p.target;
+            if (!target.valid()) target = nearest({}, Real::fromInt(-2));
             if (!target.valid() || m_->contactDistance(sim, e, target) > a.range + kHalf) return false;
             c.target = target; c.point = w.get<Transform>(target).pos;
         } else {
             Vec3 point = c.target.valid() ? w.get<Transform>(c.target).pos : c.point;
             if (!c.target.valid() && (c.haveDir || !c.havePoint)) {   // along the stick (or the aim / facing)
-                const Fixed reach = c.haveDir && c.distance > 0 ? a.range * int64_t(c.distance) / direct_control::kMagMax : a.range;
+                const Real reach = c.haveDir && c.distance > 0 ? a.range * int64_t(c.distance) / direct_control::kMagMax : a.range;
                 point = pos + aimDir * reach;
             }
             Vec3 off = flat(point - pos);
-            Fixed len = off.length();
-            if (len > a.range && len.raw > 0) point = pos + off * (a.range / len);   // skill shots stop at their range
+            Real len = off.length();
+            if (len > a.range && len > Real{}) point = pos + off * (a.range / len);   // skill shots stop at their range
             c.target = kNullEntity; c.point = flat(point);
         }
     }
-    if (a.castTime.raw > 0) {   // windup: the stick keeps steering (unless rootWhileCasting); stun / silence cancel it
+    if (a.castTime > Real{}) {   // windup: the stick keeps steering (unless rootWhileCasting); stun / silence cancel it
         p.casting = int8_t(idx);
         p.castAt = sim.tick() + uint32_t(std::max<int64_t>(1, (a.castTime * int64_t(sim.tickRate())).toInt()));
         p.castTarget = c.target == e ? kNullEntity : c.target;
@@ -423,7 +423,7 @@ void DirectControl::tickCasts(Simulation& sim, DirectControlPilot& p) {
     const Entity e = p.hero;
     if (p.casting >= 0) {
         const int idx = p.casting;
-        if (!w.alive(e) || w.get<Unit>(e).hp.raw <= 0 || !m_->canCast(sim, e, idx)) { p.casting = -1; return; }   // stunned / silenced
+        if (!w.alive(e) || w.get<Unit>(e).hp <= Real{} || !m_->canCast(sim, e, idx)) { p.casting = -1; return; }   // stunned / silenced
         if (sim.tick() < p.castAt) return;
         p.casting = -1;
         const UnitType& t = m_->rules().types[w.get<Unit>(e).type];
@@ -432,8 +432,8 @@ void DirectControl::tickCasts(Simulation& sim, DirectControlPilot& p) {
         Vec3 point = p.castPoint;
         if (a.target == TargetKind::None || a.target == TargetKind::Self) { target = e; point = w.get<Transform>(e).pos; }
         else if (a.target == TargetKind::Unit) {
-            if (!w.alive(target) || !w.has<Unit>(target) || w.get<Unit>(target).hp.raw <= 0) return;   // the target died during the windup
-            if (m_->contactDistance(sim, e, target) > a.range + Fixed::fromInt(1)) return;
+            if (!w.alive(target) || !w.has<Unit>(target) || w.get<Unit>(target).hp <= Real{}) return;   // the target died during the windup
+            if (m_->contactDistance(sim, e, target) > a.range + Real::fromInt(1)) return;
             point = w.get<Transform>(target).pos;
         }
         p.castTarget = kNullEntity; p.castPoint = {};
@@ -454,7 +454,7 @@ uint32_t DirectControl::escapeReadyAt(Simulation& sim, uint8_t player) const {
     return st && player < st->pilots.size() ? st->pilots[player].escapeReadyAt : 0;
 }
 
-Fixed DirectControl::escapeBudget(Simulation& sim, uint8_t player) const {
+Real DirectControl::escapeBudget(Simulation& sim, uint8_t player) const {
     if (!rules_.escape.enabled) return {};
     const Entity h = heroOf(sim, player);
     if (!h.valid()) return {};
@@ -465,25 +465,25 @@ bool DirectControl::escapeAllowed(Simulation& sim, uint8_t player, Vec3 to, std:
     auto fail = [&](const char* w) { if (why) *why = w; return false; };
     if (!rules_.escape.enabled) return fail("escape is off");
     const Entity h = heroOf(sim, player);
-    if (!h.valid() || sim.world().get<Unit>(h).hp.raw <= 0) return fail("no hero");
+    if (!h.valid() || sim.world().get<Unit>(h).hp <= Real{}) return fail("no hero");
     if (sim.tick() < escapeReadyAt(sim, player)) return fail("cooling down");
     World& w = sim.world();
     const UnitType& t = m_->rules().types[w.get<Unit>(h).type];
     MapGrid& g = m_->state(sim).grid;
     const Vec3 from = w.get<Transform>(h).pos;
-    const Fixed budget = escapeBudget(sim, player);
+    const Real budget = escapeBudget(sim, player);
     if (dist2D(from, to) > budget + kHalf) return fail("too far");
     const int cx = g.cellX(to.x), cy = g.cellY(to.z);
     if (!g.inside(cx, cy) || !g.passable(cx, cy, t.pathLayer)) return fail("blocked");
     if ((t.layer & kLayerAir) && !g.airSolid) return true;
     // the preview walks: the way there must exist and fit the budget (walls are kept)
-    if (walkable(sim, from, to, Fixed{}, t.pathLayer, nullptr)) return true;
+    if (walkable(sim, from, to, Real{}, t.pathLayer, nullptr)) return true;
     std::vector<Vec3> path;
     if (!g.findPath(from, to, t.pathLayer, path, 4000, MapGrid::clearanceFor(t.radius))) return fail("unreachable");
-    Fixed len{};
+    Real len{};
     Vec3 at = from;
     for (auto& wp : path) { len += dist2D(at, wp); at = wp; }
-    if (len > budget + Fixed::fromInt(1)) return fail("too far to walk");
+    if (len > budget + Real::fromInt(1)) return fail("too far to walk");
     return true;
 }
 
@@ -510,7 +510,7 @@ void DirectControl::doEscape(Simulation& sim, DirectControlPilot& p, uint8_t pla
     for (int i = 0; i < n; ++i) {
         const Entity m = p.squad[size_t(i)];
         if (!w.alive(m)) continue;
-        const Fixed r = m_->rules().types[w.get<Unit>(m).type].radius;
+        const Real r = m_->rules().types[w.get<Unit>(m).type].radius;
         place(m, squadSlot(sim, to, facing, i, n, r));
     }
     p.escapeReadyAt = sim.tick() + uint32_t(std::max<int64_t>(1, (rules_.escape.cooldown * int64_t(sim.tickRate())).toInt()));
@@ -532,22 +532,22 @@ bool DirectControl::isFollower(Simulation& sim, Entity e) const {
     return u && (u->flags & kUnitFollower);
 }
 
-bool DirectControl::walkable(Simulation& sim, Vec3 from, Vec3 to, Fixed radius, uint8_t layer, Vec3* stop) const {
+bool DirectControl::walkable(Simulation& sim, Vec3 from, Vec3 to, Real radius, uint8_t layer, Vec3* stop) const {
     const MapGrid& g = m_->state(sim).grid;
     const Vec3 d = flat(to - from);
-    const Fixed len = d.length();
+    const Real len = d.length();
     if (stop) *stop = to;
-    if (len.raw <= 0) return true;
+    if (len <= Real{}) return true;
     const int n = std::min(512, 1 + int((len * 4).toInt()));   // quarter-cell steps
     Vec3 last = from;
     for (int i = 1; i <= n; ++i) {
-        const Vec3 q = from + d * Fixed::fromRatio(i, n);
+        const Vec3 q = from + d * Real::fromRatio(i, n);
         const int cx = g.cellX(q.x), cy = g.cellY(q.z);
         if (!g.inside(cx, cy) || !g.passable(cx, cy, layer)) {
             if (stop) {   // back off the body radius from the last free point (never behind the start)
                 const Vec3 back = flat(last - from);
-                const Fixed bl = back.length();
-                *stop = bl > radius && bl.raw > 0 ? from + back * ((bl - radius) / bl) : from;
+                const Real bl = back.length();
+                *stop = bl > radius && bl > Real{} ? from + back * ((bl - radius) / bl) : from;
             }
             return false;
         }
@@ -556,7 +556,7 @@ bool DirectControl::walkable(Simulation& sim, Vec3 from, Vec3 to, Fixed radius, 
     return true;
 }
 
-Vec3 DirectControl::squadSlot(Simulation& sim, Vec3 centre, int32_t facingAngle, int i, int n, Fixed memberRadius) const {
+Vec3 DirectControl::squadSlot(Simulation& sim, Vec3 centre, int32_t facingAngle, int i, int n, Real memberRadius) const {
     if (n <= 0) return centre;
     // ring around the hero, member 0 straight behind it (spread over the alive members)
     const int32_t angle = int32_t((int64_t(facingAngle) + 32768 + int64_t(i) * direct_control::kAngleSteps / n) & 0xFFFF);
@@ -574,12 +574,12 @@ void DirectControl::adoptSquad(Simulation& sim, DirectControlStore& st) {
         // alive members stay in order at the front; the dead drop out (their slots close up)
         p.squad.erase(std::remove_if(p.squad.begin(), p.squad.end(), [&](Entity e) {
             const Unit* u = w.alive(e) ? w.tryGet<Unit>(e) : nullptr;
-            return !u || u->hp.raw <= 0 || w.get<Owner>(e).player != pl;
+            return !u || u->hp <= Real{} || w.get<Owner>(e).player != pl;
         }), p.squad.end());
         if (rules_.squad.size > 0 && int(p.squad.size()) >= rules_.squad.size) continue;
         if (sim.tick() % 20 != 0 && sim.tick() != 0) continue;   // new / trained members join within a second
         w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-            if (o.player != pl || u.hp.raw <= 0 || e == p.hero) return;
+            if (o.player != pl || u.hp <= Real{} || e == p.hero) return;
             if (u.flags & (kUnitOffMap | kUnitUnderConstruction | kUnitPossessed | kUnitFollower)) return;
             if (rules_.squad.size > 0 && int(p.squad.size()) >= rules_.squad.size) return;
             if (std::find(rules_.squad.types.begin(), rules_.squad.types.end(), u.type) == rules_.squad.types.end()) return;
@@ -605,9 +605,9 @@ void DirectControl::tickSquad(Simulation& sim, DirectControlPilot& p, uint8_t) {
             if (auto* c = w.tryGet<Combat>(e)) c->target = kNullEntity;
         auto* m = w.tryGet<Mobile>(e);
         if (!m) continue;
-        const Fixed r = m_->rules().types[w.get<Unit>(e).type].radius;
+        const Real r = m_->rules().types[w.get<Unit>(e).type].radius;
         const Vec3 slot = squadSlot(sim, centre, facing, i, n, r);
-        const Fixed d = dist2D(w.get<Transform>(e).pos, slot);
+        const Real d = dist2D(w.get<Transform>(e).pos, slot);
         if (d <= rules_.squad.tolerance) { if (m->moving) m_->stopMoving(sim, e); continue; }
         const bool drifted = dist2D(m->goal, slot) > rules_.squad.tolerance;
         if (!m->moving || (drifted && (sim.tick() + uint32_t(i)) % rules_.squad.repathTicks == 0))
@@ -632,19 +632,19 @@ void DirectControl::freeFire(Simulation& sim, DirectControlPilot& p, uint8_t own
     const Vec3 pos = w.get<Transform>(e).pos;
     const Vec3 dir = p.input.aim ? direction(p.input.aimAngle) : u.facing;
     const MapGrid& g = m_->state(sim).grid;
-    const Fixed mult = m_->stat(sim, e, Stat::Damage);
-    const Fixed bonus = m_->stat(sim, e, Stat::Range);
+    const Real mult = m_->stat(sim, e, Stat::Damage);
+    const Real bonus = m_->stat(sim, e, Stat::Range);
     for (size_t i = 0; i < t.weapons.size() && i < 4; ++i) {
         const WeaponDef& wd = t.weapons[i];
-        if (c->cooldown[i].raw > 0) continue;
+        if (c->cooldown[i] > Real{}) continue;
         if (c->attackTiming[i].phase != lib::mechanics::WeaponAttackPhase::Idle) continue;
         // Arsenal owns its hero's opted-in firing; do not also consume a free-fire slot.
         if (wd.preciseCooldown && m_->arsenal() && m_->arsenal()->active()) continue;
-        const bool precise = wd.preciseCooldown && wd.chargeTime.raw <= 0;
+        const bool precise = wd.preciseCooldown && wd.chargeTime <= Real{};
         const uint32_t budget = precise ? lib::mechanics::kMaxCadenceShotsPerTick : 1;
         for (uint32_t shotIndex = 0; shotIndex < budget && lib::mechanics::cadenceReady(c->cooldown[i]); ++shotIndex) {
-        if (precise && u.hp.raw <= 0) break;
-        const Fixed range = wd.range + bonus;
+        if (precise && u.hp <= Real{}) break;
+        const Real range = wd.range + bonus;
         // march the line in quarter cells: the first wall ends it; the first hostile body on it is hit
         Entity hit;
         Vec3 end = pos + dir * range;
@@ -657,44 +657,44 @@ void DirectControl::freeFire(Simulation& sim, DirectControlPilot& p, uint8_t own
                 end = pos + dir * (range * int64_t(k - 1) / int64_t(n));
                 break;
             }
-            Fixed bestD{};
-            m_->state(sim).hash.query(q, Fixed::fromInt(2), [&](Entity cand) {
+            Real bestD{};
+            m_->state(sim).hash.query(q, Real::fromInt(2), [&](Entity cand) {
                 if (cand == e || !w.alive(cand)) return;
                 const Unit* cu = w.tryGet<Unit>(cand);
                 const Owner* co = w.tryGet<Owner>(cand);
-                if (!cu || !co || cu->hp.raw <= 0 || (cu->flags & kUnitOffMap)) return;
+                if (!cu || !co || cu->hp <= Real{} || (cu->flags & kUnitOffMap)) return;
                 const UnitType& ct = m_->rules().types[cu->type];
                 if (ct.invulnerable || !m_->hostile(sim, owner, co->player) || !weaponTargetMatches(wd, ct.layer, ct.tags)) return;
-                const Fixed d = dist2D(w.get<Transform>(cand).pos, q);
-                if (d > ct.radius + Fixed::fromRatio(1, 4)) return;
+                const Real d = dist2D(w.get<Transform>(cand).pos, q);
+                if (d > ct.radius + Real::fromRatio(1, 4)) return;
                 if (!hit.valid() || d < bestD || (d == bestD && cand.index < hit.index)) { hit = cand; bestD = d; }
             });
             if (hit.valid()) end = flat(w.get<Transform>(hit).pos);
         }
         c->cooldown[i] = lib::mechanics::acceptCadenceShot(c->cooldown[i], wd.cooldown, precise);
         sim.emit({kEvAttack, owner, e, hit, int64_t(i), pos});
-        const Fixed dmg = wd.damage * mult;
+        const Real dmg = wd.damage * mult;
         Progression* prog = m_->progression() && m_->progression()->active() ? m_->progression() : nullptr;   // perks on free-fire shots too
         if (prog) prog->onShot(sim, e);
         const int volley = prog ? prog->fireCount(sim, e) : 1;
-        if (wd.projectileSpeed.raw <= 0 && !wd.flight.enabled) {   // instant weapons hit at once
+        if (wd.projectileSpeed <= Real{} && !wd.flight.enabled) {   // instant weapons hit at once
             if (hit.valid()) for (int k = 0; k < volley; ++k) m_->dealDamage(sim, hit, dmg, wd.damageType, e, owner, &wd);
             continue;
         }
         Projectile pr;
-        pr.source = e; pr.speed = wd.projectileSpeed.raw > 0 ? wd.projectileSpeed : Fixed::fromInt(20);
+        pr.source = e; pr.speed = wd.projectileSpeed > Real{} ? wd.projectileSpeed : Real::fromInt(20);
         pr.damage = dmg; pr.splash = wd.splash; pr.damageType = wd.damageType; pr.owner = owner; pr.layers = wd.targets;
         pr.sourceType = u.type; pr.weapon = int8_t(i);
         pr.target = wd.flight.enabled ? kNullEntity : hit;   // programs find their own victims
-        pr.aim = m_->lift(sim, wd.flight.enabled ? pos + dir * range : end, Fixed::fromRatio(4, 10));
-        const Vec3 start0 = m_->lift(sim, pos, Fixed::fromRatio(6, 10));
+        pr.aim = m_->lift(sim, wd.flight.enabled ? pos + dir * range : end, Real::fromRatio(4, 10));
+        const Vec3 start0 = m_->lift(sim, pos, Real::fromRatio(6, 10));
         if (prog) prog->beforeShot(sim, pr);   // bullet perks, splash, on-hit
-        const Vec3 side{-dir.z, Fixed{}, dir.x};
+        const Vec3 side{-dir.z, Real{}, dir.x};
         for (int k = 0; k < volley; ++k) {   // fireCount: parallel bullets a quarter cell apart
-            const Vec3 start = k ? start0 + side * (Fixed::fromRatio((k + 1) / 2, 4) * ((k & 1) ? 1 : -1)) : start0;
+            const Vec3 start = k ? start0 + side * (Real::fromRatio((k + 1) / 2, 4) * ((k & 1) ? 1 : -1)) : start0;
             Projectile shot = pr;
             Entity pe = w.create();
-            w.add<Transform>(pe, Transform{start, start, Fixed{}});
+            w.add<Transform>(pe, Transform{start, start, Real{}});
             m_->initProjectileProgram(sim, shot, start);
             if (prog) prog->afterShot(sim, shot);
             w.add<Projectile>(pe, shot);
@@ -715,7 +715,7 @@ void DirectControl::tick(Simulation& sim) {
     World& w = sim.world();
     for (size_t pl = 1; pl < st->pilots.size(); ++pl) {
         DirectControlPilot& p = st->pilots[pl];
-        if (!w.alive(p.hero) || w.get<Unit>(p.hero).hp.raw <= 0) { p.casting = -1; p.held = -1; continue; }
+        if (!w.alive(p.hero) || w.get<Unit>(p.hero).hp <= Real{}) { p.casting = -1; p.held = -1; continue; }
         if (w.has<InCustody>(p.hero) || w.has<StandIn>(p.hero)) { p.input = {}; p.vel = {}; p.target = kNullEntity; continue; }   // held (ServiceState.h)
         if (m_->driving() && m_->driving()->isDriving(sim, p.hero)) continue;   // at the wheel: Driving.cpp reads the stick
         if (rules_.extended) tickCasts(sim, p);
@@ -733,7 +733,7 @@ void DirectControl::moveHero(Simulation& sim, DirectControlPilot& p) {
     Unit& u = w.get<Unit>(e);
     Transform& tr = w.get<Transform>(e);
     const UnitType& t = m_->rules().types[u.type];
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     auto* b = w.tryGet<Buffs>(e);
     const uint32_t fl = m_->rules().advancedEffects ? m_->statusFlags(sim, e) : 0;
     const bool stunned = (b && b->stunUntil > sim.tick()) || (fl & kStStun);
@@ -745,19 +745,19 @@ void DirectControl::moveHero(Simulation& sim, DirectControlPilot& p) {
     if (!rooted && !castRoot && p.input.moveMag > 0) wish = direction(p.input.moveAngle) * (m_->stat(sim, e, Stat::Speed) * p.input.moveMag / direct_control::kMagMax);
     {
         const Vec3 dv = wish - p.vel;
-        const Fixed dl = dv.length();
-        const bool speedUp = wish.lengthSq() >= p.vel.lengthSq() && wish.dot(p.vel).raw >= 0;
-        const Fixed rate = speedUp ? rules_.accel : rules_.decel;
-        if (rate.raw <= 0 || dl <= rate * dt) p.vel = wish;
+        const Real dl = dv.length();
+        const bool speedUp = wish.lengthSq() >= p.vel.lengthSq() && wish.dot(p.vel) >= Real{};
+        const Real rate = speedUp ? rules_.accel : rules_.decel;
+        if (rate <= Real{} || dl <= rate * dt) p.vel = wish;
         else p.vel += dv * (rate * dt / dl);
     }
 
     // movement over the grid: the body box must stay on passable cells (cliffs: canStep between centre cells);
     // a blocked axis is dropped (slide along walls). A hero inside a blocked cell may walk out over passable centres.
     const bool free3d = (t.layer & kLayerAir) && !g.airSolid;
-    const Fixed r = fxMax(t.radius - kSkin, Fixed{});
+    const Real r = fxMax(t.radius - kSkin, Real{});
     auto boxFree = [&](Vec3 q) {
-        if (free3d) return q.x.raw >= 0 && q.z.raw >= 0 && q.x < Fixed::fromInt(g.w) && q.z < Fixed::fromInt(g.h);
+        if (free3d) return q.x >= Real{} && q.z >= Real{} && q.x < Real::fromInt(g.w) && q.z < Real::fromInt(g.h);
         const int x0 = g.cellX(q.x - r), x1 = g.cellX(q.x + r), y0 = g.cellY(q.z - r), y1 = g.cellY(q.z + r);
         for (int y = y0; y <= y1; ++y)
             for (int x = x0; x <= x1; ++x) if (!g.passable(x, y, t.pathLayer)) return false;
@@ -776,28 +776,28 @@ void DirectControl::moveHero(Simulation& sim, DirectControlPilot& p) {
     };
     Vec3 pos = tr.pos;
     const Vec3 d = flat(p.vel * dt);
-    const Fixed dlen = d.length();
-    if (dlen.raw > 0) {
+    const Real dlen = d.length();
+    if (dlen > Real{}) {
         const int n = std::min(16, 1 + int((dlen * 4).toInt()));   // sub-steps of at most a quarter cell
-        const Vec3 s = d / Fixed::fromInt(n);
+        const Vec3 s = d / Real::fromInt(n);
         for (int i = 0; i < n; ++i) {
-            const Vec3 nx = pos + Vec3{s.x, Fixed{}, Fixed{}}, nz = pos + Vec3{Fixed{}, Fixed{}, s.z};
+            const Vec3 nx = pos + Vec3{s.x, Real{}, Real{}}, nz = pos + Vec3{Real{}, Real{}, s.z};
             if (stepOk(pos, pos + s)) pos = pos + s;
-            else if (s.x.raw != 0 && stepOk(pos, nx)) { pos = nx; p.vel.z = Fixed{}; }
-            else if (s.z.raw != 0 && stepOk(pos, nz)) { pos = nz; p.vel.x = Fixed{}; }
+            else if (s.x != Real{} && stepOk(pos, nx)) { pos = nx; p.vel.z = Real{}; }
+            else if (s.z != Real{} && stepOk(pos, nz)) { pos = nz; p.vel.x = Real{}; }
             else { p.vel = {}; break; }
         }
     }
 
     // bodies: push out of overlapping units of the same layer (structures block through the grid)
     if (rules_.collideUnits) {
-        struct Near { Entity e; Vec3 p; Fixed r; Vec3 forward{}; Fixed halfLength{},halfWidth{}; };
+        struct Near { Entity e; Vec3 p; Real r; Vec3 forward{}; Real halfLength{},halfWidth{}; };
         std::vector<Near> near;
         const bool air = t.layer & kLayerAir;
-        gs.hash.query(pos, t.radius + Fixed::fromInt(2), [&](Entity o) {
+        gs.hash.query(pos, t.radius + Real::fromInt(2), [&](Entity o) {
             if (o == e) return;
             auto* ou = w.tryGet<Unit>(o);
-            if (!ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap)) return;
+            if (!ou || ou->hp <= Real{} || (ou->flags & kUnitOffMap)) return;
             const UnitType& ot = m_->rules().types[ou->type];
             if (ot.structure || bool(ot.layer & kLayerAir) != air) return;
             Near body{o,w.get<Transform>(o).pos,ot.radius};
@@ -809,41 +809,41 @@ void DirectControl::moveHero(Simulation& sim, DirectControlPilot& p) {
         std::sort(near.begin(), near.end(), [](const Near& a, const Near& c) { return a.e.index < c.e.index; });
         for (auto& o : near) {
             Vec3 delta = flat(pos - o.p);
-            if(o.halfLength.raw>0){
-                const Vec3 right{o.forward.z,Fixed{},-o.forward.x};
-                const Fixed x=delta.dot(right),z=delta.dot(o.forward);
+            if(o.halfLength > Real{}){
+                const Vec3 right{o.forward.z,Real{},-o.forward.x};
+                const Real x=delta.dot(right),z=delta.dot(o.forward);
                 Vec3 separation=right*(x-fxClamp(x,-o.halfWidth,o.halfWidth))+o.forward*(z-fxClamp(z,-o.halfLength,o.halfLength));
-                Fixed distance=separation.length(),depth=t.radius-distance;Vec3 normal{};
-                if(distance.raw>0)normal=separation/distance;
+                Real distance=separation.length(),depth=t.radius-distance;Vec3 normal{};
+                if(distance > Real{})normal=separation/distance;
                 else {
-                    const Fixed dx=o.halfWidth-fxAbs(x),dz=o.halfLength-fxAbs(z);
-                    normal=dx<dz?right*Fixed::fromInt(x.raw<0?-1:1):o.forward*Fixed::fromInt(z.raw<0?-1:1);
+                    const Real dx=o.halfWidth-fxAbs(x),dz=o.halfLength-fxAbs(z);
+                    normal=dx<dz?right*Real::fromInt(x < Real{}?-1:1):o.forward*Real::fromInt(z < Real{}?-1:1);
                     depth=t.radius+fxMin(dx,dz);
                 }
-                if(depth.raw>0){Vec3 np=pos+normal*depth;if(stepOk(pos,np))pos=np;const Fixed into=-p.vel.dot(normal);if(into.raw>0)p.vel+=normal*into;}
+                if(depth > Real{}){Vec3 np=pos+normal*depth;if(stepOk(pos,np))pos=np;const Real into=-p.vel.dot(normal);if(into > Real{})p.vel+=normal*into;}
                 continue;
             }
-            Fixed dist = delta.length();
-            const Fixed minD = t.radius + o.r;
+            Real dist = delta.length();
+            const Real minD = t.radius + o.r;
             if (dist >= minD) continue;
-            Vec3 nrm = dist.raw > 0 ? delta / dist : u.facing;
+            Vec3 nrm = dist > Real{} ? delta / dist : u.facing;
             Vec3 np = pos + nrm * (minD - dist);
             if (stepOk(pos, np)) pos = np;
-            const Fixed into = -p.vel.dot(nrm);
-            if (into.raw > 0) p.vel += nrm * into;   // no velocity left pushing into the body
+            const Real into = -p.vel.dot(nrm);
+            if (into > Real{}) p.vel += nrm * into;   // no velocity left pushing into the body
         }
         // static colliders (Colliders.h): bodies that never move, after the units in map order
         auto& colliders = m_->state(sim).colliders;
         if (!colliders.empty())
             colliders.query(pos.xz(), t.radius, t.layer, [&](size_t, const StaticColliders::Item& c) {
-                const Vec3 delta{pos.x - c.p.x, Fixed{}, pos.z - c.p.y};
-                const Fixed dist = delta.length(), minD = t.radius + c.r;
+                const Vec3 delta{pos.x - c.p.x, Real{}, pos.z - c.p.y};
+                const Real dist = delta.length(), minD = t.radius + c.r;
                 if (dist >= minD) return;
-                const Vec3 nrm = dist.raw > 0 ? delta / dist : u.facing;
+                const Vec3 nrm = dist > Real{} ? delta / dist : u.facing;
                 const Vec3 np = pos + nrm * (minD - dist);
                 if (stepOk(pos, np)) pos = np;
-                const Fixed into = -p.vel.dot(nrm);
-                if (into.raw > 0) p.vel += nrm * into;
+                const Real into = -p.vel.dot(nrm);
+                if (into > Real{}) p.vel += nrm * into;
             });
     }
     tr.pos = pos;
@@ -856,21 +856,21 @@ void DirectControl::moveHero(Simulation& sim, DirectControlPilot& p) {
     if (p.input.aim) want = direction(p.input.aimAngle);
     else if (rules_.faceTarget && p.target.valid() && w.alive(p.target) && w.has<Transform>(p.target)) {
         want = w.get<Transform>(p.target).pos - tr.pos;
-        want.y = Fixed{};
-        if (want.x.raw == 0 && want.z.raw == 0 && p.vel.length() > rules_.movingSpeed) want = p.vel;
+        want.y = Real{};
+        if (want.x == Real{} && want.z == Real{} && p.vel.length() > rules_.movingSpeed) want = p.vel;
     }
     else if (p.vel.length() > rules_.movingSpeed) want = p.vel;
-    if (stunned || (want.x.raw == 0 && want.z.raw == 0)) return;
+    if (stunned || (want.x == Real{} && want.z == Real{})) return;
     const int32_t goal = angleOf(want);
-    if (rules_.turnRate.raw <= 0) { u.facing = direction(goal); return; }
+    if (rules_.turnRate <= Real{}) { u.facing = direction(goal); return; }
     const int32_t cur = angleOf(u.facing);
     int32_t diff = ((goal - cur) % 65536 + 65536 + 32768) % 65536 - 32768;
-    const int32_t maxStep = int32_t(std::max<int64_t>(1, (rules_.turnRate * dt).raw));   // turns raw == binary steps
+    const int32_t maxStep = int32_t(std::max<int64_t>(1, q16((rules_.turnRate * dt))));   // turns raw == binary steps
     diff = std::clamp(diff, -maxStep, maxStep);
     u.facing = direction(cur + diff);
 }
 
-Fixed DirectControl::weaponRange(Simulation& sim, Entity hero) const {
+Real DirectControl::weaponRange(Simulation& sim, Entity hero) const {
     const UnitType& t = m_->rules().types[sim.world().get<Unit>(hero).type];
     return maxWeaponRange(t) + m_->stat(sim, hero, Stat::Range);
 }
@@ -898,12 +898,12 @@ bool DirectControl::lineOfFire(Simulation& sim, Vec3 from, Entity target) const 
     return true;
 }
 
-bool DirectControl::validTarget(Simulation& sim, Entity hero, uint8_t owner, Entity c, Fixed range, Vec3 coneDir, Fixed coneCos, Fixed* dist) const {
+bool DirectControl::validTarget(Simulation& sim, Entity hero, uint8_t owner, Entity c, Real range, Vec3 coneDir, Real coneCos, Real* dist) const {
     World& w = sim.world();
     if (c == hero || !w.alive(c)) return false;
     const Unit* cu = w.tryGet<Unit>(c);
     const Owner* co = w.tryGet<Owner>(c);
-    if (!cu || !co || cu->hp.raw <= 0 || (cu->flags & kUnitOffMap)) return false;
+    if (!cu || !co || cu->hp <= Real{} || (cu->flags & kUnitOffMap)) return false;
     const Rules& R = m_->rules();
     const UnitType& ct = R.types[cu->type];
     if (ct.invulnerable || !m_->hostile(sim, owner, co->player)) return false;
@@ -914,31 +914,31 @@ bool DirectControl::validTarget(Simulation& sim, Entity hero, uint8_t owner, Ent
     const Vec3 cp = w.get<Transform>(c).pos;
     if (R.advancedEffects) { uint32_t f = m_->statusFlags(sim, c); if ((f & kStInvisible) && !(f & kStRevealed)) return false; }
     if (!m_->isVisible(sim, owner, cp)) return false;
-    const Fixed d = m_->contactDistance(sim, hero, c);
+    const Real d = m_->contactDistance(sim, hero, c);
     if (d > range) return false;
     const Vec3 hp = w.get<Transform>(hero).pos;
-    if (coneCos >= Fixed::fromInt(-1)) {
+    if (coneCos >= Real::fromInt(-1)) {
         Vec3 off = flat(cp - hp);
-        Fixed l = off.length();
-        if (l.raw > 0 && off.dot(coneDir) < coneCos * l) return false;
+        Real l = off.length();
+        if (l > Real{} && off.dot(coneDir) < coneCos * l) return false;
     }
     if (rules_.lineOfFire && !lineOfFire(sim, hp, c)) return false;
     if (dist) *dist = d;
     return true;
 }
 
-std::vector<DirectControl::AimCandidate> DirectControl::aimCandidates(Simulation& sim, uint8_t player, Fixed range) const {
+std::vector<DirectControl::AimCandidate> DirectControl::aimCandidates(Simulation& sim, uint8_t player, Real range) const {
     std::vector<AimCandidate> out;
     World& w = sim.world();
     const Entity e = heroOf(sim, player);
     if (!e.valid() || !w.alive(e)) return out;
     const Unit* u = w.tryGet<Unit>(e);
-    if (!u || u->hp.raw <= 0 || (u->flags & kUnitOffMap)) return out;
-    const Fixed r = range.raw > 0 ? range : rules_.aimRange.raw > 0 ? rules_.aimRange : weaponRange(sim, e);
+    if (!u || u->hp <= Real{} || (u->flags & kUnitOffMap)) return out;
+    const Real r = range > Real{} ? range : rules_.aimRange > Real{} ? rules_.aimRange : weaponRange(sim, e);
     const Vec3 pos = w.get<Transform>(e).pos;
-    m_->state(sim).hash.query(pos, r + Fixed::fromInt(6), [&](Entity c) {
-        Fixed d;
-        if (validTarget(sim, e, player, c, r, Vec3{}, Fixed::fromInt(-2), &d)) out.push_back({c, w.get<Transform>(c).pos, d});
+    m_->state(sim).hash.query(pos, r + Real::fromInt(6), [&](Entity c) {
+        Real d;
+        if (validTarget(sim, e, player, c, r, Vec3{}, Real::fromInt(-2), &d)) out.push_back({c, w.get<Transform>(c).pos, d});
     });
     std::sort(out.begin(), out.end(), [](const AimCandidate& a, const AimCandidate& b) { return a.e.index < b.e.index; });
     return out;
@@ -952,14 +952,14 @@ void DirectControl::aimHero(Simulation& sim, DirectControlPilot& p, uint8_t owne
     c->autoTarget = false;
     const Unit& u = w.get<Unit>(e);
     const Vec3 pos = w.get<Transform>(e).pos;
-    const Fixed range = weaponRange(sim, e);
+    const Real range = weaponRange(sim, e);
     const Rules& R = m_->rules();
     // best target in range / cone: priority types first, armed before harmless (preferArmed), then the nearest
-    auto search = [&](Fixed r, Vec3 coneDir, Fixed coneCos, Fixed& bestD) {
+    auto search = [&](Real r, Vec3 coneDir, Real coneCos, Real& bestD) {
         Entity best;
         int bestRank = 0;
-        m_->state(sim).hash.query(pos, r + Fixed::fromInt(6), [&](Entity cand) {
-            Fixed d;
+        m_->state(sim).hash.query(pos, r + Real::fromInt(6), [&](Entity cand) {
+            Real d;
             if (!validTarget(sim, e, owner, cand, r, coneDir, coneCos, &d)) return;
             const uint16_t ct = w.get<Unit>(cand).type;
             int rank = int(std::find(rules_.priority.begin(), rules_.priority.end(), ct) - rules_.priority.begin()) * 2;
@@ -974,19 +974,19 @@ void DirectControl::aimHero(Simulation& sim, DirectControlPilot& p, uint8_t owne
     if (p.input.aim) {   // manual aim: snap to the nearest target in the cone around the stick
         Entity want;
         if (rules_.aimFires || p.input.fire) {
-            Fixed bd{};
-            const Fixed r = rules_.aimRange.raw > 0 ? rules_.aimRange : range;
-            want = search(r, direction(p.input.aimAngle), rules_.snapOn ? rules_.snapCos : Fixed::fromInt(1), bd);
+            Real bd{};
+            const Real r = rules_.aimRange > Real{} ? rules_.aimRange : range;
+            want = search(r, direction(p.input.aimAngle), rules_.snapOn ? rules_.snapCos : Real::fromInt(1), bd);
         }
         p.target = want;
         p.retargetAt = 0;
     } else if ((rules_.autoFire && (rules_.fireWhileMoving || !moving)) || p.input.fire) {
-        const Fixed r = rules_.autoRange.raw > 0 ? rules_.autoRange : range;
-        Fixed curD{};
+        const Real r = rules_.autoRange > Real{} ? rules_.autoRange : range;
+        Real curD{};
         const bool curOk = validTarget(sim, e, owner, p.target, r, u.facing, rules_.autoCos, &curD);
         const bool hold = curOk && (rules_.retarget == RetargetMode::Keep || sim.tick() < p.retargetAt);
         if (!hold) {
-            Fixed bd{};
+            Real bd{};
             Entity best = search(r, u.facing, rules_.autoCos, bd);
             // nearest: switch only to a target that is closer by more than switchMargin (same priority class)
             const bool stay = curOk && best.valid() && best != p.target && bd + rules_.switchMargin >= curD &&
@@ -1015,27 +1015,27 @@ bool DirectControl::botCommand(Simulation& sim, uint8_t player, Command& out) {
     const Vec3 pos = w.get<Transform>(e).pos;
     // nearest hostile thing (heroes and armed units count as nearer: they shoot back)
     Entity foe;
-    Fixed foeD{};
+    Real foeD{};
     w.each<Unit, Owner, Transform>([&](Entity c, Unit& cu, Owner& co, Transform& ct) {
-        if (cu.hp.raw <= 0 || (cu.flags & kUnitOffMap) || co.player == 0 || !m_->hostile(sim, player, co.player)) return;
+        if (cu.hp <= Real{} || (cu.flags & kUnitOffMap) || co.player == 0 || !m_->hostile(sim, player, co.player)) return;
         const UnitType& ty = m_->rules().types[cu.type];
         if (ty.invulnerable) return;
-        Fixed d = dist2D(ct.pos, pos) + (ty.weapons.empty() ? Fixed::fromInt(4) : Fixed{});
+        Real d = dist2D(ct.pos, pos) + (ty.weapons.empty() ? Real::fromInt(4) : Real{});
         if (!foe.valid() || d < foeD) { foe = c; foeD = d; }
     });
     direct_control::Input in;
     if (foe.valid()) {
-        const Fixed range = weaponRange(sim, e);
-        const Fixed d = m_->contactDistance(sim, e, foe);
+        const Real range = weaponRange(sim, e);
+        const Real d = m_->contactDistance(sim, e, foe);
         const Vec3 fp = w.get<Transform>(foe).pos;
         const bool armed = !m_->rules().types[w.get<Unit>(foe).type].weapons.empty();
         Vec3 dir{};
-        if (d > range * Fixed::fromRatio(85, 100) || (rules_.lineOfFire && !lineOfFire(sim, pos, foe))) {
+        if (d > range * Real::fromRatio(85, 100) || (rules_.lineOfFire && !lineOfFire(sim, pos, foe))) {
             dir = walkDir(sim, e, fp);
-        } else if (armed && d < range * Fixed::fromRatio(35, 100)) {
+        } else if (armed && d < range * Real::fromRatio(35, 100)) {
             dir = flat(pos - fp);   // too close to something that shoots back: give ground
         }
-        if (dir.x.raw != 0 || dir.z.raw != 0) { in.moveAngle = angleOf(dir); in.moveMag = int32_t(direct_control::kMagMax); }
+        if (dir.x != Real{} || dir.z != Real{}) { in.moveAngle = angleOf(dir); in.moveMag = int32_t(direct_control::kMagMax); }
     }
     in = requantize(in);
     if (in == p.input) return false;
@@ -1063,13 +1063,13 @@ Vec3 DirectControl::walkDir(Simulation& sim, Entity e, Vec3 to) const {
     return {};
 }
 
-bool DirectControl::bodyLine(Simulation& sim, Vec3 from, Vec3 to, Fixed radius, uint8_t layer) const {
+bool DirectControl::bodyLine(Simulation& sim, Vec3 from, Vec3 to, Real radius, uint8_t layer) const {
     const MapGrid& g = m_->state(sim).grid;
     const Vec3 d = flat(to - from);
-    const Fixed len = d.length();
-    if (len.raw <= 0) return true;
-    const Vec3 side = Vec3{-d.z, Fixed{}, d.x} / len * radius;
-    for (const Vec3& o : {Vec3{}, side, Vec3{-side.x, Fixed{}, -side.z}}) {
+    const Real len = d.length();
+    if (len <= Real{}) return true;
+    const Vec3 side = Vec3{-d.z, Real{}, d.x} / len * radius;
+    for (const Vec3& o : {Vec3{}, side, Vec3{-side.x, Real{}, -side.z}}) {
         const Vec3 a = from + o, b = to + o;
         if (!g.lineWalkable(g.cellX(a.x), g.cellY(a.z), g.cellX(b.x), g.cellY(b.z), layer)) return false;
     }
@@ -1088,37 +1088,37 @@ bool DirectControl::reachable(Simulation& sim, Entity e, Vec3 to) const {
     return g.findPath(pos, flat(to), t.pathLayer, path, 4000, MapGrid::clearanceFor(t.radius));
 }
 
-Fixed DirectControl::botOrbRange(Simulation& sim, uint8_t player) const {
+Real DirectControl::botOrbRange(Simulation& sim, uint8_t player) const {
     if (!rules_.bot.orbWeapon) return rules_.bot.orbRange;
     const Entity h = heroOf(sim, player);
     return h.valid() ? weaponRange(sim, h) : rules_.bot.orbRange;
 }
 
-bool DirectControl::botPickupGoal(Simulation& sim, uint8_t player, Vec3& goal, Fixed& stand) const {
+bool DirectControl::botPickupGoal(Simulation& sim, uint8_t player, Vec3& goal, Real& stand) const {
     if (rules_.bot.pickups.empty()) return false;
     const Entity h = heroOf(sim, player);
     if (!h.valid()) return false;
     World& w = sim.world();
     const Unit& hu = w.get<Unit>(h);
-    const Fixed maxHp = m_->stat(sim, h, Stat::MaxHp);
+    const Real maxHp = m_->stat(sim, h, Stat::MaxHp);
     const Vec3 pos = w.get<Transform>(h).pos;
-    struct Cand { Fixed d; uint32_t index; Vec3 at; Fixed r; };
+    struct Cand { Real d; uint32_t index; Vec3 at; Real r; };
     std::vector<Cand> cands;
     for (const auto& pk : rules_.bot.pickups) {
         if (pk.hurtBelowMilli < 1000 && hu.hp * 1000 >= maxHp * pk.hurtBelowMilli) continue;   // not hurt enough for this one
         w.each<Unit, Transform>([&](Entity c, Unit& u, Transform& tr) {
-            if (u.type != pk.type || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
-            const Fixed d = dist2D(tr.pos, pos);
+            if (u.type != pk.type || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
+            const Real d = dist2D(tr.pos, pos);
             if (d <= pk.range) cands.push_back({d, c.index, tr.pos, m_->rules().types[u.type].radius});
         });
     }
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.d != b.d ? a.d < b.d : a.index < b.index; });
     for (size_t i = 0; i < cands.size() && i < 4; ++i)
-        if (reachable(sim, h, cands[i].at)) { goal = cands[i].at; stand = Fixed::fromRatio(1, 4); return true; }
+        if (reachable(sim, h, cands[i].at)) { goal = cands[i].at; stand = Real::fromRatio(1, 4); return true; }
     return false;
 }
 
-bool DirectControl::steerCommand(Simulation& sim, uint8_t player, Vec3 goal, Fixed stand, Command& out, Fixed kite) {
+bool DirectControl::steerCommand(Simulation& sim, uint8_t player, Vec3 goal, Real stand, Command& out, Real kite) {
     auto* st = store(sim);
     if (!st || player == 0 || player >= st->pilots.size()) return false;
     DirectControlPilot& p = st->pilots[player];
@@ -1128,32 +1128,32 @@ bool DirectControl::steerCommand(Simulation& sim, uint8_t player, Vec3 goal, Fix
     const Vec3 pos = w.get<Transform>(e).pos;
     direct_control::Input in;
     Vec3 dir{};
-    if (dist2D(pos, flat(goal)) > fxMax(stand, Fixed::fromRatio(1, 4))) dir = walkDir(sim, e, flat(goal));
+    if (dist2D(pos, flat(goal)) > fxMax(stand, Real::fromRatio(1, 4))) dir = walkDir(sim, e, flat(goal));
     // kite: dangerous foes about to reach the hero push the way out (away from all of them, nearer ones weigh more,
     // still drifting toward the goal); a wall ahead turns the escape by 45 / 90 / 135 degrees to the open side.
     // Dangerous = a single hit of at least 5% of the hero's health (telegraphed heavy hits), or,
     // below 60% health, a swarm (6+ armed foes in reach). A foe is "about to reach" inside its weapon range + 2.5 (kite > 0: inside
     // `kite`). Otherwise the hero stands and shoots or walks on.
-    const Fixed maxHp = m_->stat(sim, e, Stat::MaxHp);
+    const Real maxHp = m_->stat(sim, e, Stat::MaxHp);
     Vec3 away{}, swarmAway{};
     int threats = 0, swarm = 0;
-    m_->state(sim).hash.query(pos, Fixed::fromInt(12), [&](Entity c) {
+    m_->state(sim).hash.query(pos, Real::fromInt(12), [&](Entity c) {
         const Unit* cu = w.tryGet<Unit>(c);
         const Owner* co = w.tryGet<Owner>(c);
-        if (!cu || !co || cu->hp.raw <= 0 || (cu->flags & kUnitOffMap) || co->player == 0 || !m_->hostile(sim, player, co->player)) return;
+        if (!cu || !co || cu->hp <= Real{} || (cu->flags & kUnitOffMap) || co->player == 0 || !m_->hostile(sim, player, co->player)) return;
         const UnitType& ct = m_->rules().types[cu->type];
         if (ct.weapons.empty()) return;
-        Fixed reach{}, hit{};
+        Real reach{}, hit{};
         for (auto& wd : ct.weapons) { reach = fxMax(reach, wd.range); hit = fxMax(hit, wd.damage); }
-        const Fixed keep = kite.raw > 0 ? kite : reach + rules_.bot.margin;
-        const Fixed d = m_->contactDistance(sim, e, c);
+        const Real keep = kite > Real{} ? kite : reach + rules_.bot.margin;
+        const Real d = m_->contactDistance(sim, e, c);
         if (d >= keep) return;
         Vec3 off = flat(pos - w.get<Transform>(c).pos);
-        const Fixed l = off.length();
-        if (l.raw <= 0) return;
-        const Vec3 push = off / l * (keep - d + Fixed::fromRatio(1, 4));   // order-independent sums (fixed point, exact)
+        const Real l = off.length();
+        if (l <= Real{}) return;
+        const Vec3 push = off / l * (keep - d + Real::fromRatio(1, 4));   // order-independent sums (fixed point, exact)
         swarmAway += push; ++swarm;
-        if (kite.raw > 0 || hit * 1000 >= maxHp * rules_.bot.hitShareMilli) { away += push; ++threats; }
+        if (kite > Real{} || hit * 1000 >= maxHp * rules_.bot.hitShareMilli) { away += push; ++threats; }
     });
     const bool hurt = w.get<Unit>(e).hp * 1000 < maxHp * rules_.bot.swarmHealthMilli;   // below 60% (bot.kite): a swarm is a threat too
     if (!threats && swarm >= rules_.bot.swarmCount && hurt) { away = swarmAway; threats = swarm; }
@@ -1162,7 +1162,7 @@ bool DirectControl::steerCommand(Simulation& sim, uint8_t player, Vec3 goal, Fix
     if (Encounters* enc = m_->encounters(); enc && enc->active()) {
         if (EncounterStore* es = enc->store(sim)) {
             const int64_t mine = enc->teamKey(sim, player);
-            const Fixed r = m_->rules().types[w.get<Unit>(e).type].radius + Fixed::fromInt(1);
+            const Real r = m_->rules().types[w.get<Unit>(e).type].radius + Real::fromInt(1);
             const Vec2 me{pos.x, pos.z};
             for (const EncCast& c : es->casts) {   // ascending instance id: deterministic
                 const lib::mechanics::TelegraphView v = enc->view(c, sim.tick());
@@ -1173,39 +1173,39 @@ bool DirectControl::steerCommand(Simulation& sim, uint8_t player, Vec3 goal, Fix
                 Vec2 out = me - v.pose.origin;
                 if (v.shape == lib::mechanics::AreaShape::Line) {   // sideways off the line
                     const Vec2 right = lib::mechanics::areaRight(v.pose.yaw);
-                    out = out.dot(right).raw >= 0 ? right : Vec2{-right.x, -right.y};
+                    out = out.dot(right) >= Real{} ? right : Vec2{-right.x, -right.y};
                 } else if (v.shape == lib::mechanics::AreaShape::Ring) {   // the nearer edge: inward or outward
-                    const Fixed d = out.length();
+                    const Real d = out.length();
                     if (d - v.inner < v.radius - d) out = Vec2{-out.x, -out.y};
                 }
-                const Fixed ol = out.length();
-                if (ol.raw <= 0) out = lib::mechanics::areaRight(v.pose.yaw);
+                const Real ol = out.length();
+                if (ol <= Real{}) out = lib::mechanics::areaRight(v.pose.yaw);
                 else out = Vec2{out.x / ol, out.y / ol};
-                dodge += Vec3{out.x, Fixed{}, out.y};
+                dodge += Vec3{out.x, Real{}, out.y};
             }
         }
     }
-    if (dodge.x.raw != 0 || dodge.z.raw != 0) { away += dodge * Fixed::fromInt(8); ++threats; }   // dodging outweighs kiting
+    if (dodge.x != Real{} || dodge.z != Real{}) { away += dodge * Real::fromInt(8); ++threats; }   // dodging outweighs kiting
     if (threats) {
-        const Fixed al = away.length();
-        const Fixed dl = dir.length();
-        Vec3 flee = al.raw > 0 ? away / al * Fixed::fromInt(2) : Vec3{};
-        if (dl.raw > 0) flee += dir / dl;
-        if (flee.x.raw != 0 || flee.z.raw != 0) {
+        const Real al = away.length();
+        const Real dl = dir.length();
+        Vec3 flee = al > Real{} ? away / al * Real::fromInt(2) : Vec3{};
+        if (dl > Real{}) flee += dir / dl;
+        if (flee.x != Real{} || flee.z != Real{}) {
             const UnitType& t = m_->rules().types[w.get<Unit>(e).type];
             const int32_t base = angleOf(flee);
-            const Fixed probe = fxMax(Fixed::fromInt(2), t.radius * 3);
+            const Real probe = fxMax(Real::fromInt(2), t.radius * 3);
             const int32_t turns[7] = {0, 8192, -8192, 16384, -16384, 24576, -24576};
             dir = flee;   // nothing open: flee anyway (movement slides along walls)
             const MapGrid& g = m_->state(sim).grid;
             if (!((t.layer & kLayerAir) && !g.airSolid))
             for (int32_t tr : turns) {
                 const int32_t ang = (base + tr) & 0xFFFF;
-                if (walkable(sim, pos, pos + direction(ang) * probe, Fixed{}, t.pathLayer, nullptr)) { dir = direction(ang); break; }
+                if (walkable(sim, pos, pos + direction(ang) * probe, Real{}, t.pathLayer, nullptr)) { dir = direction(ang); break; }
             }
         }
     }
-    if (dir.x.raw != 0 || dir.z.raw != 0) { in.moveAngle = angleOf(dir); in.moveMag = int32_t(direct_control::kMagMax); }
+    if (dir.x != Real{} || dir.z != Real{}) { in.moveAngle = angleOf(dir); in.moveMag = int32_t(direct_control::kMagMax); }
     in = requantize(in);
     if (in == p.input) return false;
     out = Command{};

@@ -19,14 +19,14 @@ World stormWorld(std::uint32_t durationTicks = 0) {
     Settings s; s.width = 16; s.height = 12; s.cellSizeMeters = 4; s.seed = 3;
     World w; initialize(w, s);
     StormEvent e;
-    e.center = {Fixed::fromInt(32), Fixed{}, Fixed::fromInt(24)};
-    e.eyeRadiusMeters = Fixed::fromInt(3); e.outerRadiusMeters = Fixed::fromInt(14);
-    e.heightMeters = Fixed::fromInt(60); e.tangentialWind = Fixed::fromInt(45);
-    e.updraft = Fixed::fromInt(18); e.durationTicks = durationTicks;
+    e.center = {Real::fromInt(32), Real{}, Real::fromInt(24)};
+    e.eyeRadiusMeters = Real::fromInt(3); e.outerRadiusMeters = Real::fromInt(14);
+    e.heightMeters = Real::fromInt(60); e.tangentialWind = Real::fromInt(45);
+    e.updraft = Real::fromInt(18); e.durationTicks = durationTicks;
     TornadoTrack t;
-    t.mode = TornadoPathMode::Waypoints; t.speedPerTick = Fixed::fromRatio(1, 10);
-    t.waypoints = {{Fixed::fromInt(50), Fixed{}, Fixed::fromInt(24)}};
-    t.maxDebris = 16; t.debrisPerTick = Fixed::fromRatio(1, 2);
+    t.mode = TornadoPathMode::Waypoints; t.speedPerTick = Real::fromRatio(1, 10);
+    t.waypoints = {{Real::fromInt(50), Real{}, Real::fromInt(24)}};
+    t.maxDebris = 16; t.debrisPerTick = Real::fromRatio(1, 2);
     (void)spawnTornado(w, e, t);
     for (int i = 0; i < 30; ++i) { advanceEnvironmentWithStorms(w); (void)advanceTornadoes(w); }
     return w;
@@ -140,22 +140,22 @@ void builtinsParse() {
 World natureWorld(bool water) {
     Settings s; s.width = 16; s.height = 12; s.cellSizeMeters = 4; s.seed = 3;
     World w; initialize(w, s);
-    DisasterConfig frozen; frozen.fireSpreadRate = Fixed{}; frozen.fireGrowthRate = Fixed{};
-    frozen.fuelConsumptionRate = Fixed{};
+    DisasterConfig frozen; frozen.fireSpreadRate = Real{}; frozen.fireGrowthRate = Real{};
+    frozen.fuelConsumptionRate = Real{};
     initializeDisasters(w, frozen);
     StormEvent e;
-    e.center = {Fixed::fromInt(32), Fixed{}, Fixed::fromInt(24)};
-    e.eyeRadiusMeters = Fixed::fromInt(3); e.outerRadiusMeters = Fixed::fromInt(14);
-    e.heightMeters = Fixed::fromInt(60); e.tangentialWind = Fixed::fromInt(45);
-    e.updraft = Fixed::fromInt(18);
+    e.center = {Real::fromInt(32), Real{}, Real::fromInt(24)};
+    e.eyeRadiusMeters = Real::fromInt(3); e.outerRadiusMeters = Real::fromInt(14);
+    e.heightMeters = Real::fromInt(60); e.tangentialWind = Real::fromInt(45);
+    e.updraft = Real::fromInt(18);
     TornadoTrack t;
-    t.mode = TornadoPathMode::Waypoints; t.speedPerTick = Fixed::fromRatio(1, 20);
-    t.waypoints = {{Fixed::fromInt(44), Fixed{}, Fixed::fromInt(24)}};
+    t.mode = TornadoPathMode::Waypoints; t.speedPerTick = Real::fromRatio(1, 20);
+    t.waypoints = {{Real::fromInt(44), Real{}, Real::fromInt(24)}};
     TornadoNature n = defaultTornadoNature(20);
-    if (!water) n.heat = Fixed::fromInt(500);
+    if (!water) n.heat = Real::fromInt(500);
     (void)spawnTornado(w, e, t, n);
     TornadoHooks h;
-    if (water) h.waterDepth = [](void*, Fixed, Fixed) { return Fixed::fromInt(2); };
+    if (water) h.waterDepth = [](void*, Real, Real) { return Real::fromInt(2); };
     for (int i = 0; i < 80; ++i) { advanceEnvironmentWithStormsAndDisasters(w); (void)advanceTornadoes(w, h); }
     return w;
 }

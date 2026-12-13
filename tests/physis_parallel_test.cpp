@@ -29,7 +29,7 @@ public:
         o.climate.width = size_; o.climate.height = size_ * 3 / 4;
         o.climate.originX = -size_ / 2; o.climate.originZ = -7;
         o.climate.cellSizeMeters = 64; o.climate.seed = 99;
-        o.climate.baseHumidity = Fixed::fromRatio(7, 10);
+        o.climate.baseHumidity = Real::fromRatio(7, 10);
         o.enableDisasters = true; o.enableStorms = true;
         o.workerThreads = lanes_;
         install(sim, o);
@@ -38,35 +38,35 @@ public:
         for (std::size_t i = 0; i < st->cells.size(); ++i) {
             const Entity e = st->cells[i];
             auto* c = w.tryGet<Cell>(e);
-            c->elevation = Fixed::fromRaw(std::int64_t(mix64(i) & 0xfffff) * 9);
-            if (i % 7 == 0) w.tryGet<HazardCell>(e)->waterDepth = Fixed::fromRatio(std::int64_t(i % 13), 4);
+            c->elevation = fromQ16(std::int64_t(mix64(i) & 0xfffff) * 9);
+            if (i % 7 == 0) w.tryGet<HazardCell>(e)->waterDepth = Real::fromRatio(std::int64_t(i % 13), 4);
             if (i % 3 == 0) {
-                ClimateZone z; z.prevailingWind = {Fixed::fromInt(6), Fixed::fromInt(-3)};
-                z.temperatureOffset = Fixed::fromInt(int(i % 11) - 5);
+                ClimateZone z; z.prevailingWind = {Real::fromInt(6), Real::fromInt(-3)};
+                z.temperatureOffset = Real::fromInt(int(i % 11) - 5);
                 w.add<ClimateZone>(e, z);
             }
         }
         for (int k = 0; k < 6; ++k) {
             Entity f = w.create();
             WeatherFront front;
-            front.center = {Fixed::fromInt(-size_ / 2 + k * 9), Fixed::fromInt(k * 5)};
-            front.velocity = {Fixed::fromRatio(1, 4), Fixed::fromRatio(-1, 8)};
-            front.humidityDelta = Fixed::fromRatio(1, 5);
-            front.precipitationBoost = Fixed::fromRatio(1, 3);
-            front.windDelta = {Fixed::fromInt(4), Fixed::fromInt(2)};
+            front.center = {Real::fromInt(-size_ / 2 + k * 9), Real::fromInt(k * 5)};
+            front.velocity = {Real::fromRatio(1, 4), Real::fromRatio(-1, 8)};
+            front.humidityDelta = Real::fromRatio(1, 5);
+            front.precipitationBoost = Real::fromRatio(1, 3);
+            front.windDelta = {Real::fromInt(4), Real::fromInt(2)};
             w.add<WeatherFront>(f, front);
         }
         Entity s = w.create();
-        StormEvent storm; storm.center = {Fixed::fromInt(500), Fixed{}, Fixed::fromInt(900)};
-        storm.driftPerTick = {Fixed::fromInt(30), Fixed{}, Fixed::fromInt(-10)};
+        StormEvent storm; storm.center = {Real::fromInt(500), Real{}, Real::fromInt(900)};
+        storm.driftPerTick = {Real::fromInt(30), Real{}, Real::fromInt(-10)};
         w.add<StormEvent>(s, storm);
         Entity q = w.create();
-        QuakeEvent quake; quake.centerX = 3; quake.centerZ = 4; quake.radiusCells = Fixed::fromInt(20);
-        quake.magnitude = Fixed::fromRatio(3, 4); quake.startTick = 5; quake.durationTicks = 10;
+        QuakeEvent quake; quake.centerX = 3; quake.centerZ = 4; quake.radiusCells = Real::fromInt(20);
+        quake.magnitude = Real::fromRatio(3, 4); quake.startTick = 5; quake.durationTicks = 10;
         w.add<QuakeEvent>(q, quake);
         for (int k = 0; k < 40; ++k)
             (void)ignite(w, -size_ / 2 + int(mix64(k) % std::uint64_t(size_)),
-                         -7 + int(mix64(k + 99) % std::uint64_t(size_ * 3 / 4)), Fixed::fromInt(1));
+                         -7 + int(mix64(k + 99) % std::uint64_t(size_ * 3 / 4)), Real::fromInt(1));
     }
     void applyCommand(Simulation&, const Command&) override {}
     void hashState(Simulation&, Hasher&) override {}
@@ -121,7 +121,7 @@ void identical() {
         // Something actually burned and flowed.
         bool fire = false;
         const auto* st = serial->world().resourceConst<State>();
-        for (auto e : st->cells) if (serial->world().tryGetConst<HazardCell>(e)->fuel < Fixed::fromInt(1)) fire = true;
+        for (auto e : st->cells) if (serial->world().tryGetConst<HazardCell>(e)->fuel < Real::fromInt(1)) fire = true;
         CHECK(fire);
         if (cow) CHECK(keep.tick == 10);
     }

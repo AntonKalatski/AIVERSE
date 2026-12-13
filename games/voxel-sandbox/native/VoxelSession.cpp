@@ -42,7 +42,7 @@ void Server::poll(uint64_t now){
                 if(!r.ok()||protocol!=kProtocol||content!=content_){p.conn->close();break;}
                 p.ready=true;ByteWriter w;w.u8(Welcome);w.u8(p.slot);w.u32(sim_.tick());send(p,w.buf);}
             else if(msg[0]==InputMsg&&p.ready){
-                ByteReader r(msg.data()+1,msg.size()-1);Input in;in.forward=int32_t(r.u32());in.right=int32_t(r.u32());in.yaw=Fixed::fromRaw(r.i64());in.pitch=Fixed::fromRaw(r.i64());
+                ByteReader r(msg.data()+1,msg.size()-1);Input in;in.forward=int32_t(r.u32());in.right=int32_t(r.u32());in.yaw=fromQ16(r.i64());in.pitch=fromQ16(r.i64());
                 in.buttons=r.u32();in.slot=r.u8();in.sequence=r.u32();if(!r.ok()||!r.atEnd())continue;
                 p.inputs.push_back(in);while(p.inputs.size()>8)p.inputs.pop_front();}
         }
@@ -61,7 +61,7 @@ bool Server::step(){
         for(auto& m:lib::net::pumpVoxelPeer(pump,s.world,view,p.voxel,s.world.edits)){net::Bytes b;b.reserve(m.size()+1);b.push_back(VoxelMsg);b.insert(b.end(),m.begin(),m.end());send(p,b);}
         if(!snap)continue;
         Snapshot shot;shot.tick=sim_.tick();shot.ack=own.lastSequence;shot.time=s.time;shot.own=own;
-        auto range=Fixed::fromInt(int64_t(cfg.viewRadius)*16);
+        auto range=Real::fromInt(int64_t(cfg.viewRadius)*16);
         for(const auto& o:s.players)if(o.slot!=p.slot&&o.active&&(o.pos-own.pos).lengthSq()<range*range)
             shot.players.push_back({o.slot,o.pos,o.yaw,o.pitch,o.health,o.hotbar[o.selected].block});
         for(const auto& m:s.mobs)if((m.pos-own.pos).lengthSq()<range*range)shot.mobs.push_back(RemoteMob{m.id,m.pos,m.yaw,m.health,m.hurtAt});
@@ -93,14 +93,14 @@ void Client::poll(uint64_t now){
 }
 void Client::rebase(){
     while(!pending_.empty()&&pending_.front().sequence<=latest_.ack)pending_.pop_front();
-    predicted_=latest_.own;auto dt=Fixed::fromRatio(1,content_.config.tickRate);
+    predicted_=latest_.own;auto dt=Real::fromRatio(1,content_.config.tickRate);
     for(const auto& in:pending_)movePlayer(predicted_,in,content_.config,mirror_,content_.blocks,dt);
 }
 bool Client::submit(Input in){
     if(!ready_)return false;in.sequence=++sequence_;
-    ByteWriter w;w.u8(InputMsg);w.u32(uint32_t(in.forward));w.u32(uint32_t(in.right));w.i64(in.yaw.raw);w.i64(in.pitch.raw);w.u32(in.buttons);w.u8(in.slot);w.u32(in.sequence);
+    ByteWriter w;w.u8(InputMsg);w.u32(uint32_t(in.forward));w.u32(uint32_t(in.right));w.i64(q16(in.yaw));w.i64(q16(in.pitch));w.u32(in.buttons);w.u8(in.slot);w.u32(in.sequence);
     conn_->send(w.buf);pending_.push_back(in);while(pending_.size()>120)pending_.pop_front();
-    if(predicted_.slot&&predicted_.health>0)movePlayer(predicted_,in,content_.config,mirror_,content_.blocks,Fixed::fromRatio(1,content_.config.tickRate));
+    if(predicted_.slot&&predicted_.health>0)movePlayer(predicted_,in,content_.config,mirror_,content_.blocks,Real::fromRatio(1,content_.config.tickRate));
     return true;
 }
 }

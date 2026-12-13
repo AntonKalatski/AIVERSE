@@ -8,8 +8,8 @@ namespace aiverse::physis {
 
 struct GravitySettings {
     // Standard earth baseline, independent of the optional Box3D default.
-    Vec3 baseline{Fixed{}, Fixed::fromRatio(-981, 100), Fixed{}};
-    Fixed maxAcceleration = Fixed::fromInt(200);
+    Vec3 baseline{Real{}, Real::fromRatio(-981, 100), Real{}};
+    Real maxAcceleration = Real::fromInt(200);
 };
 
 enum class GravityMode : std::uint8_t { Uniform = 0, Attract = 1, Repel = 2 };
@@ -17,9 +17,9 @@ enum class GravityMode : std::uint8_t { Uniform = 0, Attract = 1, Repel = 2 };
 struct GravityField {
     GravityMode mode = GravityMode::Uniform;
     Vec3 center{};
-    Fixed radiusMeters{}; // zero => global for Uniform only
+    Real radiusMeters{}; // zero => global for Uniform only
     Vec3 acceleration{};   // Uniform: m/s^2; radial modes use radialMagnitude
-    Fixed radialMagnitude = Fixed::fromInt(10); // m/s^2
+    Real radialMagnitude = Real::fromInt(10); // m/s^2
     std::int32_t priority = 0;
     bool overrideBaseline = false;  // e.g. moon/planet local field
     bool enabled = true;
@@ -27,16 +27,16 @@ struct GravityField {
 
 // The sphere fades linearly to zero acceleration at its boundary.
 // For a global Uniform field (radius=0), no fade is applied.
-inline Fixed gravityWeight(const GravityField& field, Vec3 position) {
-    if (!field.enabled) return Fixed{};
-    if (field.mode == GravityMode::Uniform && field.radiusMeters == Fixed{})
-        return Fixed::fromInt(1);
+inline Real gravityWeight(const GravityField& field, Vec3 position) {
+    if (!field.enabled) return Real{};
+    if (field.mode == GravityMode::Uniform && field.radiusMeters == Real{})
+        return Real::fromInt(1);
     return radialWeight(position - field.center, field.radiusMeters);
 }
 
 inline Vec3 gravityContribution(const GravityField& field,
-                                Vec3 position, Fixed weight) {
-    if (weight <= Fixed{}) return Vec3{};
+                                Vec3 position, Real weight) {
+    if (weight <= Real{}) return Vec3{};
     if (field.mode == GravityMode::Uniform)
         return field.acceleration * weight;
     if (field.mode != GravityMode::Attract && field.mode != GravityMode::Repel)
@@ -44,14 +44,14 @@ inline Vec3 gravityContribution(const GravityField& field,
     // Point gravity is a bounded authored field, not a Newtonian N-body
     // solver. Normalize by radius *before* squaring, avoiding overflow when
     // field/world coordinates span many kilometres.
-    if (field.radiusMeters <= Fixed{}) return Vec3{};
+    if (field.radiusMeters <= Real{}) return Vec3{};
     const Vec3 inward = (field.center - position) / field.radiusMeters;
-    const Fixed distance = inward.length();
-    if (distance <= Fixed{}) return Vec3{};
-    const Fixed strength = fxClamp(field.radialMagnitude,
-                                   Fixed{}, Fixed::fromInt(200)) * weight;
+    const Real distance = inward.length();
+    if (distance <= Real{}) return Vec3{};
+    const Real strength = fxClamp(field.radialMagnitude,
+                                   Real{}, Real::fromInt(200)) * weight;
     const Vec3 direction = field.mode == GravityMode::Attract ?
-        inward : inward * Fixed::fromInt(-1);
+        inward : inward * Real::fromInt(-1);
     return direction / distance * strength;
 }
 
@@ -68,11 +68,11 @@ inline Vec3 gravityAtWith(const World& world, Vec3 position, FieldVisitor&& visi
     std::int32_t selectedPriority = 0;
     std::uint64_t selectedEntity = 0;
     Vec3 overrideAcceleration{};
-    Fixed overrideWeight{};
+    Real overrideWeight{};
     visitFields([&](Entity e, const GravityField& field) {
         if (!field.enabled) return;
-        const Fixed weight = gravityWeight(field, position);
-        if (weight <= Fixed{}) return;
+        const Real weight = gravityWeight(field, position);
+        if (weight <= Real{}) return;
         const Vec3 contribution = gravityContribution(field, position, weight);
         if (field.overrideBaseline) {
             if (!hasOverride || field.priority > selectedPriority ||
@@ -87,11 +87,11 @@ inline Vec3 gravityAtWith(const World& world, Vec3 position, FieldVisitor&& visi
             additive = additive + contribution;
         }
     });
-    const Fixed remain = hasOverride ?
-        Fixed::fromInt(1) - overrideWeight : Fixed::fromInt(1);
+    const Real remain = hasOverride ?
+        Real::fromInt(1) - overrideWeight : Real::fromInt(1);
     Vec3 result = config.baseline * remain + (hasOverride ? overrideAcceleration : Vec3{}) + additive;
-    const Fixed cap = fxClamp(config.maxAcceleration, Fixed::fromInt(1),
-                               Fixed::fromInt(200));
+    const Real cap = fxClamp(config.maxAcceleration, Real::fromInt(1),
+                               Real::fromInt(200));
     result.x = fxClamp(result.x, -cap, cap);
     result.y = fxClamp(result.y, -cap, cap);
     result.z = fxClamp(result.z, -cap, cap);

@@ -21,16 +21,16 @@ struct BuildingApertureVisualAsset {
     std::unique_ptr<render::Model> leaf;
     // The model represents one half of a two-panel opening.
     bool slidesAlongX=true;
-    Fixed halfTravel{};
+    Real halfTravel{};
     // Operable window: both halves rise together by `rise` (sash height).
     bool vertical=false;
-    Fixed rise{};
+    Real rise{};
 };
 struct BuildingApertureLeafPose {
     std::string socketId;
     uint8_t leaf=0;
     Vec3 worldPosition{};
-    Fixed opening{};             // visual only; never grants passage
+    Real opening{};             // visual only; never grants passage
     uint64_t revision=0;
 };
 struct BuildingApertureVisualFrame {
@@ -50,7 +50,7 @@ inline std::unique_ptr<render::Model> buildingApertureLeafModel(
         style.structure.plate>=0?style.structure.plate:style.shell;
     if(material<0||size_t(material)>=style.materials.size())
         return {};
-    const auto dimension=[](Fixed a,Fixed b){
+    const auto dimension=[](Real a,Real b){
         return float((b-a).toDouble());
     };
     const float width=dimension(bounds.min.x,bounds.max.x);
@@ -109,9 +109,9 @@ public:
             }
             // Closed AABB gives the primary sliding axis after the
             // building's quarter-turn yaw has been applied.
-            const Fixed dx=pose.bounds.max.x-pose.bounds.min.x;
-            const Fixed dz=pose.bounds.max.z-pose.bounds.min.z;
-            if(dx.raw<=0||dz.raw<=0){
+            const Real dx=pose.bounds.max.x-pose.bounds.min.x;
+            const Real dz=pose.bounds.max.z-pose.bounds.min.z;
+            if(dx <= Real{}||dz <= Real{}){
                 if(error)*error="Invalid aperture bounds";
                 return false;
             }
@@ -119,7 +119,7 @@ public:
             entry.pose=pose;
             // Initial appearance follows the real authored/rollback progress,
             // not the binary traversal flag (only 1000 unlocks passage).
-            entry.visualOpening=Fixed::fromRatio(pose.physicalPermille,1000);
+            entry.visualOpening=Real::fromRatio(pose.physicalPermille,1000);
             entry.asset.socketId=pose.socketId;
             entry.asset.slidesAlongX=dx>=dz;
             entry.asset.halfTravel=(entry.asset.slidesAlongX?dx:dz)/2;
@@ -190,7 +190,7 @@ public:
         for(const auto& pose:poses){
             auto& e=entries_.at(pose.socketId);
             e.pose=pose;
-            e.visualOpening=Fixed::fromRatio(pose.physicalPermille,1000);
+            e.visualOpening=Real::fromRatio(pose.physicalPermille,1000);
         }
         lastTick_=serverTick;lastRevision_=revision;
         if(error)error->clear();
@@ -213,7 +213,7 @@ public:
         }
         for(const auto& pose:poses){
             auto& e=entries_.at(pose.socketId);e.pose=pose;
-            if(snap)e.visualOpening=Fixed::fromRatio(pose.physicalPermille,1000);
+            if(snap)e.visualOpening=Real::fromRatio(pose.physicalPermille,1000);
         }
         lastTick_=serverTick;lastRevision_=revision;return true;
     }
@@ -227,17 +227,17 @@ public:
             frame.error="No committed aperture presentation frame";
             return frame;
         }
-        const Fixed alpha=Fixed::fromRatio(
+        const Real alpha=Real::fromRatio(
             std::min(dtMs,animationMs),animationMs);
         for(auto& [id,e]:entries_){
             // Stationary restored/initial partial poses must remain exact.
-            const Fixed target=Fixed::fromRatio(e.pose.physicalPermille,1000);
+            const Real target=Real::fromRatio(e.pose.physicalPermille,1000);
             if(e.visualOpening<target)
                 e.visualOpening=fxMin(target,e.visualOpening+alpha);
             else if(e.visualOpening>target)
                 e.visualOpening=fxMax(target,e.visualOpening-alpha);
             for(uint8_t side=0;side<2;++side){
-                const Fixed shift=e.asset.halfTravel*e.visualOpening;
+                const Real shift=e.asset.halfTravel*e.visualOpening;
                 Vec3 position=e.pose.bounds.min;
                 if(e.asset.vertical){
                     // Same geometry as BuildingDualLeafOwner::leafBounds.
@@ -337,7 +337,7 @@ private:
     struct Entry{
         BuildingAperturePose pose;
         BuildingApertureVisualAsset asset;
-        Fixed visualOpening{};
+        Real visualOpening{};
     };
     std::map<std::string,Entry> entries_;
     uint64_t lastTick_=0,lastRevision_=0;

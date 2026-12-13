@@ -15,10 +15,10 @@ SnowColumn oneHour(uint32_t hz) {
     SnowColumn column;SnowpackLayer layer;
     CHECK(validSnowpackConfig(c));
     for(uint32_t i=0;i<3600u*hz;++i)
-        (void)advanceSnowColumn(column,layer,{1_fx,Fixed::fromInt(-5),{}},c);
-    CHECK(column.swe.raw==8*Fixed::kOne/1000);
+        (void)advanceSnowColumn(column,layer,{1_fx,Real::fromInt(-5),{}},c);
+    CHECK(q16(column.swe)==8*kQ16One/1000);
     CHECK(validSnowLayer(column.swe,layer,c));
-    CHECK(layer.snowfallCarry==int64_t(8*Fixed::kOne%1000)*3600*hz);
+    CHECK(layer.snowfallCarry==int64_t(8*kQ16One%1000)*3600*hz);
     return column;
 }
 
@@ -26,22 +26,22 @@ void columnPhysics() {
     CHECK(oneHour(20)==oneHour(60));
     SnowpackConfig c;c.tickRate=1;c.snowfallMmPerHour=0;c.driftMmPerHour=0;
     c.compactMmPerHour=100000;c.meltMmPerHourPerC=100000;
-    SnowColumn column{Fixed::fromRatio(1,10),{}};
+    SnowColumn column{Real::fromRatio(1,10),{}};
     column.depth=snowDepthFor(column.swe,c.freshDensityPermille);
     SnowpackLayer layer;layer.depth=column.depth;
     const auto original=column;
-    for(int i=0;i<10;++i)(void)advanceSnowColumn(column,layer,{{},Fixed::fromInt(-5),{}},c);
+    for(int i=0;i<10;++i)(void)advanceSnowColumn(column,layer,{{},Real::fromInt(-5),{}},c);
     CHECK(column.swe==original.swe&&column.depth<original.depth&&snowDensity(column)>snowDensity(original));
     CHECK(validSnowLayer(column.swe,layer,c));
     const auto before=column.swe;
-    (void)advanceSnowColumn(column,layer,{{},Fixed::fromInt(80),{}},c);
-    CHECK(column.swe==Fixed{}&&column.depth==Fixed{}&&layer.meltedSWE==before);
+    (void)advanceSnowColumn(column,layer,{{},Real::fromInt(80),{}},c);
+    CHECK(column.swe==Real{}&&column.depth==Real{}&&layer.meltedSWE==before);
     CHECK(validSnowLayer(column.swe,layer,c));
     c.snowfallMmPerHour=100000;
     column={snowpackMaxSWE,snowDepthFor(snowpackMaxSWE,c.freshDensityPermille)};
     layer={};layer.depth=column.depth;
-    (void)advanceSnowColumn(column,layer,{1_fx,Fixed::fromInt(-1),{}},c);
-    CHECK(column.swe==snowpackMaxSWE&&layer.snowfallAccepted==Fixed{}&&layer.snowfallRejected>Fixed{});
+    (void)advanceSnowColumn(column,layer,{1_fx,Real::fromInt(-1),{}},c);
+    CHECK(column.swe==snowpackMaxSWE&&layer.snowfallAccepted==Real{}&&layer.snowfallRejected>Real{});
     c.packedDensityPermille=c.freshDensityPermille;
     CHECK(!validSnowpackConfig(c));
 }
@@ -56,8 +56,8 @@ void surfaceStep(World& w) {
     advanceSurface(w,[](const Cell&){return SurfaceParameters{};});
     ++w.resource<State>()->tick;
 }
-Fixed total(const World& w) {
-    Fixed out;
+Real total(const World& w) {
+    Real out;
     for(auto e:w.resourceConst<State>()->cells)
         if(const auto* s=w.tryGetConst<Surface>(e))out+=s->snowpack;
     return out;
@@ -65,7 +65,7 @@ Fixed total(const World& w) {
 void coldWind(World& w) {
     for(auto e:w.resourceConst<State>()->cells){
         auto& air=w.get<Atmosphere>(e);
-        air.temperature=Fixed::fromInt(-5);air.snow={};air.wind={20_fx,Fixed{}};
+        air.temperature=Real::fromInt(-5);air.snow={};air.wind={20_fx,Real{}};
     }
 }
 void gridTransportAndRollback() {
@@ -73,15 +73,15 @@ void gridTransportAndRollback() {
     Settings config;config.originX=-2;config.width=3;config.height=1;config.cellSizeMeters=1;
     initialize(w,config);
     const auto first=cellAt(w,-2,0),second=cellAt(w,-1,0),third=cellAt(w,0,0);
-    w.get<Surface>(first).snowpack=Fixed::fromRatio(1,10);
+    w.get<Surface>(first).snowpack=Real::fromRatio(1,10);
     initializeSnowpack(w,transportConfig());coldWind(w);
     const auto before=total(w);
     World snapshot=w;
     surfaceStep(w);
     CHECK(total(w)==before&&w.tryGetConst<Surface>(first)->snowpack<before);
-    CHECK(w.tryGetConst<Surface>(second)->snowpack>Fixed{});
-    CHECK(w.tryGetConst<Surface>(third)->snowpack==Fixed{}); // no same-tick cascade
-    CHECK(total(snapshot)==before&&snapshot.tryGetConst<Surface>(second)->snowpack==Fixed{});
+    CHECK(w.tryGetConst<Surface>(second)->snowpack>Real{});
+    CHECK(w.tryGetConst<Surface>(third)->snowpack==Real{}); // no same-tick cascade
+    CHECK(total(snapshot)==before&&snapshot.tryGetConst<Surface>(second)->snowpack==Real{});
     CHECK(snapshot.resourceConst<SnowpackState>()->lastTick==0);
     World replay=snapshot;surfaceStep(replay);
     for(auto e:w.resourceConst<State>()->cells){
@@ -97,7 +97,7 @@ void gridTransportAndRollback() {
 
     terraweave::SnowTerrainSurface terrain;
     CHECK(terraweave::sampleSnowTerrainSurface(w,-150,0,-123,terrain));
-    CHECK(terrain.substrateHeight==Fixed::fromRatio(-123,100));
+    CHECK(terrain.substrateHeight==Real::fromRatio(-123,100));
     CHECK(terrain.snowTopHeight==terrain.substrateHeight+terrain.snow.depth);
     CHECK(terrain.snow.depth>terrain.snow.waterEquivalent);
     CHECK(!terraweave::sampleSnowTerrainSurface(w,-301,0,0,terrain));
@@ -131,15 +131,15 @@ void closedDormantBoundary() {
     World w;Settings s;s.width=8;s.height=1;s.cellSizeMeters=1;
     initialize(w,s);
     const auto donor=cellAt(w,3,0),receiver=cellAt(w,4,0);
-    w.get<Surface>(donor).snowpack=Fixed::fromRatio(1,10);
+    w.get<Surface>(donor).snowpack=Real::fromRatio(1,10);
     initializeSnowpack(w,transportConfig());coldWind(w);
     ActiveChunks mask;mask.chunkCells=4;mask.chunksX=2;mask.chunksZ=1;
     mask.all=false;mask.active={1,0};w.setResource<ActiveChunks>(mask);
     const auto before=total(w);surfaceStep(w);
     CHECK(total(w)==before&&w.tryGetConst<Surface>(donor)->snowpack==before);
-    CHECK(w.tryGetConst<Surface>(receiver)->snowpack==Fixed{});
+    CHECK(w.tryGetConst<Surface>(receiver)->snowpack==Real{});
     SnowSurfaceSample sample;
-    CHECK(snowSurfaceAt(w,receiver,sample)&&sample.layerTick==0&&sample.climateTick==1&&sample.meltedSWE==Fixed{});
+    CHECK(snowSurfaceAt(w,receiver,sample)&&sample.layerTick==0&&sample.climateTick==1&&sample.meltedSWE==Real{});
 }
 class Host final : public GameModule {
     bool snow_;
@@ -149,7 +149,7 @@ public:
     void setup(Simulation& sim,const Json&,const Json&) override {
         InstallOptions options;
         options.climate.width=2;options.climate.height=1;
-        options.climate.baseTemperature=Fixed::fromInt(-15);options.climate.baseHumidity=1_fx;
+        options.climate.baseTemperature=Real::fromInt(-15);options.climate.baseHumidity=1_fx;
         options.enableSnowpack=snow_;
         options.snowpack.snowfallMmPerHour=100000;
         options.snowpack.compactMmPerHour=options.snowpack.driftMmPerHour=0;
@@ -171,7 +171,7 @@ void nativePersistence() {
     CHECK(a->persistentEcs().componentCount()==legacy->persistentEcs().componentCount()+1);
     CHECK(a->world().resourceConst<SnowpackState>()->config.tickRate==60);
     for(int i=0;i<60;++i){a->step();b->step();}
-    CHECK(total(a->world())>Fixed{}&&a->checksum()==b->checksum());
+    CHECK(total(a->world())>Real{}&&a->checksum()==b->checksum());
     const auto save=a->serialize();
     auto restored=make();std::string error;
     CHECK(restored->deserialize(save,&error)&&restored->checksum()==a->checksum());
@@ -182,7 +182,7 @@ void nativePersistence() {
     CHECK(!restored->deserialize(legacy->serialize(),&error));
     // The staged persistence validator rejects inconsistent depth/SWE.
     const auto e=cellAt(a->world(),0,0);
-    a->world().get<SnowpackLayer>(e).depth=Fixed::fromInt(-1);
+    a->world().get<SnowpackLayer>(e).depth=Real::fromInt(-1);
     const auto corrupt=a->serialize();
     CHECK(!restored->deserialize(corrupt,&error));
 }

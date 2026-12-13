@@ -11,7 +11,7 @@ void projectilePrograms() {
     fire(*sim);step(*sim,8);CHECK(character(*sim,2).health==90);CHECK(character(*sim,3).health==90);CHECK(character(*sim,4).health==90);
     auto corner=map;corner.set("spawns",Json::parse("[[0,0.01,0],[0,0.01,4],[3,0.01,4],[6,0.01,4]]"));
     sim=make(R"({"gravity":2,"modifiers":[{"kind":"ricochet","count":2,"radius":5},{"kind":"damage","factor":0.5}]})",corner);
-    fire(*sim);step(*sim,1);CHECK(!projectilesOf(*sim).empty());CHECK(projectilesOf(*sim).front().program.verticalSpeed<Fixed{});step(*sim,7);CHECK(character(*sim,2).health==90);CHECK(character(*sim,3).health==95);CHECK(character(*sim,4).health==95);
+    fire(*sim);step(*sim,1);CHECK(!projectilesOf(*sim).empty());CHECK(projectilesOf(*sim).front().program.verticalSpeed<Real{});step(*sim,7);CHECK(character(*sim,2).health==90);CHECK(character(*sim,3).health==95);CHECK(character(*sim,4).health==95);
     auto cover=map;cover.member("colliders").push(Json::parse(R"({"id":2,"min":[-1,0,6],"max":[1,5,6.01]})"));
     sim=make(R"({"modifiers":[{"kind":"flyThrough","count":3}]})",cover);fire(*sim);step(*sim,4);
     CHECK(character(*sim,2).health==90);CHECK(character(*sim,3).health==100);

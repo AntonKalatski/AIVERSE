@@ -15,7 +15,7 @@ struct WaterPresentationEvent {
     Entity source=kNullEntity;
     WaterInteractionOutputComponent event{};
     Vec2 movementDirection{};
-    Fixed travelled{};
+    Real travelled{};
 };
 
 // Call exactly once per presented simulation tick after water.interaction.

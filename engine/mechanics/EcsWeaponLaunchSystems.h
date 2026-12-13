@@ -16,24 +16,24 @@
 namespace aiverse::lib::mechanics {
 
 struct WeaponParametersComponent {
-    Fixed muzzleSpeed=20_fx;
-    Fixed gravity{};
-    Fixed radius=Fixed::fromRatio(1,20);
+    Real muzzleSpeed=20_fx;
+    Real gravity{};
+    Real radius=Real::fromRatio(1,20);
     uint32_t lifetime=60;
     uint32_t fireInterval=6;
     int32_t directDamage=25;
-    Fixed firePeriod{}; // positive seconds opts into fractional cadence; zero uses fireInterval
+    Real firePeriod{}; // positive seconds opts into fractional cadence; zero uses fireInterval
 };
 
 struct WeaponStateComponent {
     int32_t ammo=30;
     uint32_t nextFireTick=0;
-    Fixed remainingCooldown{}; // authoritative for firePeriod > 0; persist/hash with the owner
+    Real remainingCooldown{}; // authoritative for firePeriod > 0; persist/hash with the owner
 };
 
 struct FireIntentComponent {
     Vec3 origin{};
-    Vec3 direction{Fixed{},Fixed{},1_fx};
+    Vec3 direction{Real{},Real{},1_fx};
     bool requested=false;
 };
 
@@ -48,12 +48,12 @@ struct ProjectileSpawnQueue {
 };
 
 inline bool validWeaponParameters(const WeaponParametersComponent& p) {
-    return p.muzzleSpeed>Fixed{} && p.muzzleSpeed<=1000_fx &&
-           p.gravity>=Fixed{} && p.gravity<=1000_fx &&
-           p.radius>=Fixed{} && p.radius<=2_fx &&
+    return p.muzzleSpeed>Real{} && p.muzzleSpeed<=1000_fx &&
+           p.gravity>=Real{} && p.gravity<=1000_fx &&
+           p.radius>=Real{} && p.radius<=2_fx &&
            p.lifetime>0 && p.lifetime<=100000 &&
            p.fireInterval>0 && p.fireInterval<=100000 &&
-           p.firePeriod>=Fixed{} && p.firePeriod<=100000_fx &&
+           p.firePeriod>=Real{} && p.firePeriod<=100000_fx &&
            p.directDamage>0 && p.directDamage<=1000000;
 }
 
@@ -90,7 +90,7 @@ inline void addWeaponLaunchSystem(Simulation& sim,std::string name) {
             if(intent)intent->requested=false;
             const auto* p=read.tryGetConst<WeaponParametersComponent>(owner);
             if(!p || !validWeaponParameters(*p))continue;
-            const bool precise=p->firePeriod.raw>0;
+            const bool precise=p->firePeriod > Real{};
             if(precise)state.remainingCooldown=advanceWeaponCadence(state.remainingCooldown,current.dt(),true);
             struct Boundary {
                 WeaponStateComponent& state; bool precise;
@@ -99,7 +99,7 @@ inline void addWeaponLaunchSystem(Simulation& sim,std::string name) {
             if(!requested || state.ammo<=0 ||
                (precise ? !cadenceReady(state.remainingCooldown) :
                 (now<state.nextFireTick || now>std::numeric_limits<uint32_t>::max()-p->fireInterval)) ||
-               intent->direction.lengthSq()<=Fixed{})continue;
+               intent->direction.lengthSq()<=Real{})continue;
             const uint32_t budget=precise?kMaxCadenceShotsPerTick:1;
             for(uint32_t shot=0;shot<budget && state.ammo>0 &&
                 (!precise || cadenceReady(state.remainingCooldown));++shot) {

@@ -31,7 +31,7 @@ public:
     void apply(const VehicleSweep& s) override {
         const VehicleDrive* d = driveOf(w_, car_);
         const uint8_t player = d ? d->player : 0;
-        struct Hurt { Entity e; Fixed dmg; Entity by; uint8_t owner; };
+        struct Hurt { Entity e; Real dmg; Entity by; uint8_t owner; };
         std::vector<Hurt> hurt;
         for (const auto& h : s.hits) {
             if (h.kind == VehicleHit::Crash) {
@@ -40,7 +40,7 @@ public:
         }
         if (s.impact > r_.crashMinSpeed && (!race_ || race_->crashHurts(w_, car_)))   // racers: rules race.crashDamage
             hurt.push_back({car_, (s.impact - r_.crashMinSpeed) * r_.crashDamage, kNullEntity, 0});
-        for (auto& h : hurt) if (h.dmg.raw > 0) host_.damage(h.e, h.dmg, h.by, h.owner);
+        for (auto& h : hurt) if (h.dmg > Real{}) host_.damage(h.e, h.dmg, h.by, h.owner);
     }
 private:
     World& w_;
@@ -56,11 +56,11 @@ namespace {
 bool bodySettled(const VehicleType& t, const lm::VehicleState& s) {
     if (t.def.kind != lm::VehicleKind::Wheeled || !t.def.wheeled.suspension.enabled()) return true;
     const auto b = lm::vehicleBody(s);
-    return b.heaveRate.raw == 0 && b.pitchRate.raw == 0 && b.rollRate.raw == 0;
+    return b.heaveRate == Real{} && b.pitchRate == Real{} && b.rollRate == Real{};
 }
 } // namespace
 
-void stepVehicles(World& w, VehicleHost& host, const DriveRules& rules, uint32_t tick, Fixed dt,
+void stepVehicles(World& w, VehicleHost& host, const DriveRules& rules, uint32_t tick, Real dt,
                   std::span<const RacePedals> race, const VehicleRace* raceAdapter) {
     for (Entity e : vehicleEntities(w)) {
         VehicleDrive* d = driveOf(w, e);
@@ -70,7 +70,7 @@ void stepVehicles(World& w, VehicleHost& host, const DriveRules& rules, uint32_t
         // An empty parked vehicle at rest sleeps: no controller step, no sweep (a city has hundreds of them). Whatever
         // hits it gives it a velocity and that wakes it; getting in, the autopilot or a host bot wake it too.
         if (!d->driver.valid() && !d->autopilot && d->seats.occupants.empty() && d->controller.initialized &&
-            d->controller.velocity == Vec3{} && d->controller.yawRate.raw == 0 && bodySettled(*vt, d->controller)) {
+            d->controller.velocity == Vec3{} && d->controller.yawRate == Real{} && bodySettled(*vt, d->controller)) {
             lm::VehicleInput none;
             if (!host.botPedals(e, *d, none)) continue;
             d = driveOf(w, e);

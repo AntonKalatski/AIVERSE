@@ -10,7 +10,7 @@
 
 namespace aiverse::game {
 namespace {
-Vec3 vec(std::span<const int64_t> v) { return {Fixed::fromRaw(v[0]), Fixed::fromRaw(v[1]), Fixed::fromRaw(v[2])}; }
+Vec3 vec(std::span<const int64_t> v) { return {fromQ16(v[0]), fromQ16(v[1]), fromQ16(v[2])}; }
 } // namespace
 
 void GameCore::registerLiveEdits(Simulation& sim) {
@@ -29,48 +29,48 @@ void GameCore::registerLiveEdits(Simulation& sim) {
         [](const Simulation& s, Entity e, std::vector<int64_t>& out) {
             const auto* t = s.world().tryGetConst<Transform>(e);
             if (!t) return false;
-            out = {t->pos.x.raw, t->pos.y.raw, t->pos.z.raw};
+            out = {q16(t->pos.x), q16(t->pos.y), q16(t->pos.z)};
             return true;
         }});
     sim.registerLiveEditField({"Transform", "yaw", "Yaw (turns)", LiveEditValue::Fixed,
         [](Simulation& s, Entity e, std::span<const int64_t> v) {
             auto* t = s.world().tryGet<Transform>(e);
-            if (!t || v[0] < 0 || v[0] >= Fixed::kOne) return false;
-            t->yaw = Fixed::fromRaw(v[0]);
+            if (!t || v[0] < 0 || v[0] >= kQ16One) return false;
+            t->yaw = fromQ16(v[0]);
             return true;
         },
         [](const Simulation& s, Entity e, std::vector<int64_t>& out) {
             const auto* t = s.world().tryGetConst<Transform>(e);
             if (!t) return false;
-            out = {t->yaw.raw};
+            out = {q16(t->yaw)};
             return true;
         }});
     // Unit.hp: (0, MaxHp stat]. Zero is a removal and goes through the Remove op (silent death owner).
     sim.registerLiveEditField({"Unit", "hp", "Health", LiveEditValue::Fixed,
         [this](Simulation& s, Entity e, std::span<const int64_t> v) {
             auto* u = s.world().tryGet<Unit>(e);
-            if (!u || v[0] <= 0 || v[0] > stat(s, e, Stat::MaxHp).raw) return false;
-            u->hp = Fixed::fromRaw(v[0]);
+            if (!u || v[0] <= 0 || v[0] > q16(stat(s, e, Stat::MaxHp))) return false;
+            u->hp = fromQ16(v[0]);
             return true;
         },
         [](const Simulation& s, Entity e, std::vector<int64_t>& out) {
             const auto* u = s.world().tryGetConst<Unit>(e);
             if (!u) return false;
-            out = {u->hp.raw};
+            out = {q16(u->hp)};
             return true;
         }});
     sim.registerLiveEditField({"Unit", "energy", "Energy", LiveEditValue::Fixed,
         [this](Simulation& s, Entity e, std::span<const int64_t> v) {
             auto* u = s.world().tryGet<Unit>(e);
-            if (!u || u->type >= rules_.types.size() || v[0] < 0 || v[0] > rules_.types[u->type].maxEnergy.raw)
+            if (!u || u->type >= rules_.types.size() || v[0] < 0 || v[0] > q16(rules_.types[u->type].maxEnergy))
                 return false;
-            u->energy = Fixed::fromRaw(v[0]);
+            u->energy = fromQ16(v[0]);
             return true;
         },
         [](const Simulation& s, Entity e, std::vector<int64_t>& out) {
             const auto* u = s.world().tryGetConst<Unit>(e);
             if (!u) return false;
-            out = {u->energy.raw};
+            out = {q16(u->energy)};
             return true;
         }});
     sim.registerLiveEditField({"Unit", "facing", "Facing", LiveEditValue::Vec3,
@@ -83,14 +83,14 @@ void GameCore::registerLiveEdits(Simulation& sim) {
         [](const Simulation& s, Entity e, std::vector<int64_t>& out) {
             const auto* u = s.world().tryGetConst<Unit>(e);
             if (!u) return false;
-            out = {u->facing.x.raw, u->facing.y.raw, u->facing.z.raw};
+            out = {q16(u->facing.x), q16(u->facing.y), q16(u->facing.z)};
             return true;
         }});
     // Unit.type: rules type index through the type-change owner (stats, abilities, look); unit <-> structure refuses.
     sim.registerLiveEditField({"Unit", "type", "Type (rules index)", LiveEditValue::Integer,
         [this](Simulation& s, Entity e, std::span<const int64_t> v) {
             const auto* u = s.world().tryGetConst<Unit>(e);
-            if (!u || v[0] < 0 || v[0] >= int64_t(rules_.types.size()) || u->hp <= Fixed{}) return false;
+            if (!u || v[0] < 0 || v[0] >= int64_t(rules_.types.size()) || u->hp <= Real{}) return false;
             if (v[0] == u->type) return true;
             return transformUnit(s, e, uint16_t(v[0]));
         },
@@ -104,7 +104,7 @@ void GameCore::registerLiveEdits(Simulation& sim) {
     sim.registerLiveEditField({"Owner", "player", "Owner (player slot)", LiveEditValue::Integer,
         [this](Simulation& s, Entity e, std::span<const int64_t> v) {
             World& w = s.world();
-            if (!w.has<Owner>(e) || !w.has<Unit>(e) || !w.has<Transform>(e) || w.get<Unit>(e).hp <= Fixed{}) return false;
+            if (!w.has<Owner>(e) || !w.has<Unit>(e) || !w.has<Transform>(e) || w.get<Unit>(e).hp <= Real{}) return false;
             if (v[0] < 0 || v[0] >= int64_t(state(s).players.size())) return false;
             setUnitOwner(s, e, uint8_t(v[0]));
             return true;
@@ -125,8 +125,8 @@ void GameCore::registerLiveEdits(Simulation& sim) {
     // the next tick, so cargo, garrisons, native kHookDeath and scripts see the normal removal path.
     sim.registerLiveEditRemove([](Simulation& s, Entity e) {
         auto* u = s.world().tryGet<Unit>(e);
-        if (!u || u->hp.raw <= 0) return false;
-        u->hp = Fixed{};
+        if (!u || u->hp <= Real{}) return false;
+        u->hp = Real{};
         u->flags |= kUnitSilent;
         return true;
     });
@@ -202,7 +202,7 @@ bool parseOverlay(const std::string& state, Overlay& out) {
         if (!fields.isObject()) return false;
         for (const auto& [field, value] : fields.members()) {
             if (!value.isNumber()) return false;
-            out[type][field] = value.fx().raw;
+            out[type][field] = q16(value.fx());
         }
     }
     return true;
@@ -213,7 +213,7 @@ std::string dumpOverlay(const Overlay& o) {
     for (const auto& [type, fields] : o) {
         if (fields.empty()) continue;
         Json f = Json::object();
-        for (const auto& [field, raw] : fields) f.set(field, Json::number(Fixed::fromRaw(raw)));
+        for (const auto& [field, raw] : fields) f.set(field, Json::number(fromQ16(raw)));
         j.set(type, std::move(f));
     }
     return j.dump(-1);
@@ -227,7 +227,7 @@ bool sameStructure(const Rules& a, const Rules& b, std::string* why) {
         const UnitType& y = b.types[i];
         const std::string where = "type '" + x.id + "': ";
         if (x.id != y.id || x.structure != y.structure) return bad(why, where + "identity changed");
-        if ((x.speed.raw > 0) != (y.speed.raw > 0)) return bad(why, where + "mobility changed");
+        if ((x.speed > Real{}) != (y.speed > Real{})) return bad(why, where + "mobility changed");
         if (x.weapons.size() != y.weapons.size()) return bad(why, where + "weapon count changed");
         for (std::size_t w = 0; w < x.weapons.size(); ++w)
             if (x.weapons[w].preciseCooldown != y.weapons[w].preciseCooldown) return bad(why, where + "weapon cadence mode changed");
@@ -260,7 +260,7 @@ Json candidateRules(const Json& base, const Overlay& o, std::string* why, bool& 
                 bad(why, "type '" + type + "' " + field + " is not a number in the rules");
                 return cand;
             }
-            parent->set(p.back(), Json::number(Fixed::fromRaw(raw)));
+            parent->set(p.back(), Json::number(fromQ16(raw)));
         }
     }
     ok = true;
@@ -299,11 +299,11 @@ bool foldRulesTuning(const Json& base, const Rules& live, const std::string& sta
             const std::string type = op.getStr("type"), field = op.getStr("field");
             bool positive = false;
             if (!tunableField(field, positive)) return bad(why, "field '" + field + "' is not tunable live");
-            const Fixed v = op["value"].fx();
-            if (v.raw < 0 || (positive && v.raw == 0)) return bad(why, type + " " + field + ": value out of range");
+            const Real v = op["value"].fx();
+            if (v < Real{} || (positive && v == Real{})) return bad(why, type + " " + field + ": value out of range");
             const int ti = live.findType(type);
             if (ti < 0) return bad(why, "unknown type '" + type + "'");
-            if (field == "move.speed" && (live.types[size_t(ti)].structure || live.types[size_t(ti)].speed.raw <= 0))
+            if (field == "move.speed" && (live.types[size_t(ti)].structure || live.types[size_t(ti)].speed <= Real{}))
                 return bad(why, "type '" + type + "' is not mobile");
             std::string key;
             const Json* parent = leafParent(base, type, field, key);
@@ -311,7 +311,7 @@ bool foldRulesTuning(const Json& base, const Rules& live, const std::string& sta
             const Json& baseLeaf = (*parent)[key];
             if (!baseLeaf.isNull() && !baseLeaf.isNumber()) return bad(why, type + " " + field + " is not a number in the rules");
             if (baseLeaf.isNumber() && baseLeaf.fx() == v) o[type].erase(field);   // back to the authored value
-            else o[type][field] = v.raw;
+            else o[type][field] = q16(v);
         }
         bool ok = false;
         const Json cand = candidateRules(base, o, why, ok);
@@ -351,7 +351,7 @@ Json rulesTuningSchema(const Rules& rules) {
         f.set("health.max", Json::number(t.maxHp));
         f.set("health.armor", Json::number(t.armor));
         f.set("health.regen", Json::number(t.regen));
-        if (!t.structure && t.speed.raw > 0) f.set("move.speed", Json::number(t.speed));
+        if (!t.structure && t.speed > Real{}) f.set("move.speed", Json::number(t.speed));
         f.set("sight", Json::number(t.sight));
         f.set("cost.time", Json::number(t.buildTime));
         for (const Amount& a : t.cost)

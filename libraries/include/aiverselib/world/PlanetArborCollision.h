@@ -18,17 +18,17 @@ inline PlanetArborTrunk planetArborTrunk(const world::ForestSpeciesProfile& sour
 }
 inline std::optional<PlanetForestCapsuleRecipe> derivePlanetArborCapsule(
         const PlanetArborTrunk& trunk,const terraweave::AnchoredPlant& plant,
-        Fixed floraScale,Fixed remainingFraction,PlanetForestCapsuleRecipe material={}){
+        Real floraScale,Real remainingFraction,PlanetForestCapsuleRecipe material={}){
     using namespace terraweave;
     if(trunk.species!=plant.anchor.speciesId||trunk.heightCm<=0||trunk.radiusCm<=0||
-       floraScale<Fixed::fromRatio(1,1000)||floraScale>10_fx||
-       remainingFraction<=Fixed{}||remainingFraction>1_fx||plant.anchor.roots.habit==PlantHabit::Grass)return {};
+       floraScale<Real::fromRatio(1,1000)||floraScale>10_fx||
+       remainingFraction<=Real{}||remainingFraction>1_fx||plant.anchor.roots.habit==PlantHabit::Grass)return {};
     try{
-        auto scale=floraScale*Fixed::fromRatio(plantAppearance(plant.environment).sizePermille,1000);
-        if(plant.anchor.roots.habit==PlantHabit::Shrub)scale=scale*Fixed::fromRatio(1,4);
-        const auto half=Fixed::fromRatio(trunk.heightCm,200)*scale;
-        const auto min=Fixed::fromRatio(1,50);
-        material.radius=fxMax(min,Fixed::fromRatio(trunk.radiusCm,100)*scale*fxSqrt(remainingFraction));
+        auto scale=floraScale*Real::fromRatio(plantAppearance(plant.environment).sizePermille,1000);
+        if(plant.anchor.roots.habit==PlantHabit::Shrub)scale=scale*Real::fromRatio(1,4);
+        const auto half=Real::fromRatio(trunk.heightCm,200)*scale;
+        const auto min=Real::fromRatio(1,50);
+        material.radius=fxMax(min,Real::fromRatio(trunk.radiusCm,100)*scale*fxSqrt(remainingFraction));
         material.halfHeight=fxMax(min,half-material.radius);
         if(!validPlanetForestCapsule(material))return {};
         return material;
@@ -36,7 +36,7 @@ inline std::optional<PlanetForestCapsuleRecipe> derivePlanetArborCapsule(
 }
 inline std::optional<PlanetForestCapsuleRecipe> resolvePlanetArborFall(
         const World& world,const evolve::PlanetPlantFall& fall,const PlanetArborTrunk& trunk,
-        Fixed floraScale,PlanetForestCapsuleRecipe material){
+        Real floraScale,PlanetForestCapsuleRecipe material){
     using namespace terraweave;
     const auto* roots=world.resourceConst<TerraWeaveAuthorityResource>();
     const auto* wood=world.resourceConst<evolve::PlanetDeadwoodResource>();
@@ -49,7 +49,7 @@ inline std::optional<PlanetForestCapsuleRecipe> resolvePlanetArborFall(
     if(found==roots->rooted.end()||!found->fallen||log==wood->ledger.logs.end()||
        log->id!=fall.event.id||!log->remainingUnits||!log->initialUnits||
        log->remainingUnits>log->initialUnits||log->initialUnits>1000000000ull)return {};
-    const auto fraction=fxMax(Fixed::fromRaw(1),Fixed::fromRatio(int64_t(log->remainingUnits),int64_t(log->initialUnits)));
+    const auto fraction=fxMax(fromQ16(1),Real::fromRatio(int64_t(log->remainingUnits),int64_t(log->initialUnits)));
     return derivePlanetArborCapsule(trunk,*found,floraScale,fraction,material);
 }
 } // namespace aiverse::lib::worldprocess

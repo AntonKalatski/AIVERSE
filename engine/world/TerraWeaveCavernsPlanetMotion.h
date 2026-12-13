@@ -9,7 +9,7 @@
 namespace aiverse::terraweave::caverns {
 struct CavePlanetMotionBasis {
     Vec3 right{},up{},back{},acceleration{};
-    Fixed magnitude{};
+    Real magnitude{};
     bool groundedCompatible=false;
     Vec3 toLocal(Vec3 v)const{return {v.dot(right),v.dot(up),v.dot(back)};}
     Vec3 toSimulation(Vec3 v)const{return right*v.x+up*v.y+back*v.z;}
@@ -22,15 +22,15 @@ inline CavePlanetMotionBasis cavePlanetMotionBasis(const CavePlanetFrame& frame,
     CavePlanetMotionBasis out;
     out.acceleration=physis::gravityAt(ecs,simulationPosition);
     out.magnitude=out.acceleration.length();
-    if(out.magnitude<=Fixed::fromRatio(1,100))return out;
-    out.up=fxNormalize(out.acceleration*Fixed::fromInt(-1));
+    if(out.magnitude<=Real::fromRatio(1,100))return out;
+    out.up=fxNormalize(out.acceleration*Real::fromInt(-1));
     auto tangent=frame.east()-out.up*frame.east().dot(out.up);
-    if(tangent.lengthSq()<Fixed::fromRatio(1,64))
+    if(tangent.lengthSq()<Real::fromRatio(1,64))
         tangent=frame.south()-out.up*frame.south().dot(out.up);
     out.right=fxNormalize(tangent);
     out.back=fxNormalize(fxCross(out.right,out.up));
     out.right=fxNormalize(fxCross(out.up,out.back));
-    const auto tol=Fixed::fromRatio(1,128);
+    const auto tol=Real::fromRatio(1,128);
     for(const auto& v:{out.right,out.up,out.back})
         if(fxAbs(v.lengthSq()-1_fx)>tol)return out;
     if(fxAbs(out.right.dot(out.up))>tol||fxAbs(out.back.dot(out.up))>tol||
@@ -43,7 +43,7 @@ inline CavePlanetMotionBasis cavePlanetMotionBasis(const CavePlanetFrame& frame,
 inline std::optional<lib::mechanics::MotionResult> stepCavePlanetMotion(
         const CavePlanetMotionBasis& basis,const lib::mechanics::MotionConfig& config,
         lib::mechanics::MotionState& state,lib::mechanics::MotionInput input,
-        uint32_t tick,Fixed dt){
+        uint32_t tick,Real dt){
     if(!basis.groundedCompatible)return {};
     auto local=state;local.velocity=basis.toLocal(state.velocity);
     auto cfg=config;cfg.gravity=basis.magnitude;

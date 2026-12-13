@@ -16,7 +16,7 @@ void typedVehicles(const std::string& root) {
     send(1,enter);step(1);CHECK(character(*sim,1).vehicle==vehiclesOf(*sim)[0].id&&vehiclesOf(*sim)[0].driver==1);
     send(2,enter);step(1);CHECK(character(*sim,2).vehicle==vehiclesOf(*sim)[0].id);
     auto start=vehiclesOf(*sim)[0].pos;
-    for(int i=0;i<80;++i){actor::Input d;d.forward=1000;d.buttons=actor::Fire;send(1,d);actor::Input p;p.buttons=actor::Fire;p.yaw=Fixed::fromRatio(1,4);send(2,p);step(1);
+    for(int i=0;i<80;++i){actor::Input d;d.forward=1000;d.buttons=actor::Fire;send(1,d);actor::Input p;p.buttons=actor::Fire;p.yaw=Real::fromRatio(1,4);send(2,p);step(1);
         if(i==40){auto bytes=sim->serialize();auto copy=simulation(rules,map);CHECK(copy->deserialize(bytes)&&copy->checksum()==sim->checksum());}}
     CHECK(vehiclesOf(*sim)[0].pos.z>start.z+10_fx);                       // drove forward (+Z at yaw 0)
     CHECK(character(*sim,1).shots==0&&character(*sim,2).shots>0);               // the driver steers, the passenger shoots
@@ -24,7 +24,7 @@ void typedVehicles(const std::string& root) {
     for(int i=0;i<400;++i){actor::Input d;d.forward=1000;send(1,d);step(1);}
     CHECK(vehiclesOf(*sim)[0].pos.z<80_fx);                               // the wall stops the car
     for(int i=0;i<120;++i){actor::Input d;d.forward=-1000;send(1,d);step(1);}
-    for(int i=0;i<400;++i){auto vz=vehiclesOf(*sim)[0].velocity.z;if(fxAbs(vz)<Fixed::fromRatio(1,2))break;actor::Input d;d.forward=vz>Fixed{}?-1000:1000;send(1,d);step(1);}   // brake to a stop: exits need a slow car
+    for(int i=0;i<400;++i){auto vz=vehiclesOf(*sim)[0].velocity.z;if(fxAbs(vz)<Real::fromRatio(1,2))break;actor::Input d;d.forward=vz>Real{}?-1000:1000;send(1,d);step(1);}   // brake to a stop: exits need a slow car
     send(1,enter);step(1);CHECK(character(*sim,1).vehicle==0&&(character(*sim,1).pos-vehiclesOf(*sim)[0].pos).length()<4_fx);
     CHECK(vehiclesOf(*sim)[0].driver==0||vehiclesOf(*sim)[0].driver==2);
 }
@@ -48,7 +48,7 @@ void raceMode() {
     auto send=[&](actor::Input i){i.sequence=++seq;i.viewTick=sim->tick();auto c=actor::command(1,i);c.tick=sim->tick();sim->inject(c);twin->inject(c);};
     // The countdown holds the brakes even with the throttle floored; Interact never leaves the car.
     for(int i=0;i<170;++i){actor::Input d;d.forward=1000;if(i==5)d.action=actor::Action::Interact;send(d);sim->step();twin->step();}
-    CHECK((vehiclesOf(*sim)[0].pos-grid).length()<Fixed::fromRatio(1,2)&&character(*sim,1).vehicle==vehiclesOf(*sim)[0].id);
+    CHECK((vehiclesOf(*sim)[0].pos-grid).length()<Real::fromRatio(1,2)&&character(*sim,1).vehicle==vehiclesOf(*sim)[0].id);
     CHECK(sim->checksum()==twin->checksum());
     auto view=fpsModule(*sim).raceView(*sim,1);
     CHECK(view.enabled&&view.racers==4&&view.laps==3&&view.countdownTicks>0&&view.countdownTicks<=10);
@@ -92,7 +92,7 @@ void vehicleContactsAndSurfaces(const std::string& root) {
     const char* base=R"({"players":[{"team":1},{"team":2}],"spawns":[[-1.5,0.01,5],[1.5,0.01,35]],
       "colliders":[{"id":1,"min":[-200,-2,-200],"max":[200,0,200]}],
       "vehicles":[{"pos":[0,0.01,5],"type":1},{"pos":[0,0.01,35],"type":1,"yaw":0.5}]})";
-    struct Run { Fixed minGap, endGap, speedA, maxPitch; };
+    struct Run { Real minGap, endGap, speedA, maxPitch; };
     auto drive=[&](const Json& rules,const Json& map,bool both,int ticks){
         auto sim=simulation(rules,map),twin=simulation(rules,map);uint32_t seq=0;Run out{1000_fx,{},{},{}};
         auto send=[&](uint8_t slot,actor::Input i){i.sequence=++seq;i.viewTick=sim->tick();auto c=actor::command(slot,i);c.tick=sim->tick();sim->inject(c);twin->inject(c);};
@@ -113,9 +113,9 @@ void vehicleContactsAndSurfaces(const std::string& root) {
     // Head-on: without the option the cars drive through each other (the old behaviour), with it they stop at their bodies.
     auto ghost=drive(rulesFor(false),Json::parse(base),true,120);
     auto solid=drive(rulesFor(true),Json::parse(base),true,120);
-    CHECK(ghost.endGap<Fixed{});
+    CHECK(ghost.endGap<Real{});
     CHECK(solid.minGap>2_fx&&solid.endGap>2_fx);
-    CHECK(solid.maxPitch>Fixed{});                                           // the suspended body pitches (squat, dive, impact)
+    CHECK(solid.maxPitch>Real{});                                           // the suspended body pitches (squat, dive, impact)
     // Surfaces: the same 40 ticks of throttle on the plain map, under an "ice" zone and on a ground collider tagged "gravel".
     auto plain=drive(rulesFor(false),Json::parse(base),false,40);
     auto icy=Json::parse(base);icy.set("surfaces",Json::parse(R"([{"surface":"ice","min":[-200,-200],"max":[200,200]}])"));

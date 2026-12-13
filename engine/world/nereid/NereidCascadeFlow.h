@@ -12,7 +12,7 @@ namespace aiverse::lib::nereid {
 
 inline bool validWaterCascadeFlowPolicy(
         const WaterCascadeFlowPolicyComponent& policy) {
-    return policy.enabled && policy.radius>=Fixed::fromRatio(1,10) &&
+    return policy.enabled && policy.radius>=Real::fromRatio(1,10) &&
            policy.radius<=1000_fx && policy.blend>=0_fx &&
            policy.blend<=1_fx && policy.speedLimit>0_fx &&
            policy.speedLimit<=1000_fx;
@@ -26,16 +26,16 @@ inline Vec2 cascadeDownstreamDirection(
     const auto& p=cascade.points[i].position;
     const auto& q=cascade.points[j].position;
     Vec2 d{q.x-p.x,q.z-p.z};
-    if(d.lengthSq()<=Fixed{})
+    if(d.lengthSq()<=Real{})
         d={-cascade.widthAxis.y,cascade.widthAxis.x};
-    const Fixed n=d.length();
-    return n>Fixed{}?d/n:Vec2{};
+    const Real n=d.length();
+    return n>Real{}?d/n:Vec2{};
 }
 
 struct WaterCascadeFlowContribution {
     uint64_t cascadeId=0;
     Vec2 desired{};
-    Fixed weight{};
+    Real weight{};
 };
 
 // Shared deterministic mouth kernel used by authoritative ECS queries and
@@ -43,22 +43,22 @@ struct WaterCascadeFlowContribution {
 inline WaterCascadeFlowContribution waterCascadeMouthContribution(
         uint64_t id,const WaterCascadeComponent& cascade,
         const WaterCascadeFlowPolicyComponent& policy,bool atOutlet,
-        Vec3 position,Fixed upstreamSpeed=Fixed{}) {
+        Vec3 position,Real upstreamSpeed=Real{}) {
     WaterCascadeFlowContribution out;
     if(!validWaterCascadeFlowPolicy(policy) || !validWaterCascade(cascade))
         return out;
     const Vec3 anchor=atOutlet?cascade.points.back().position:
                               cascade.points.front().position;
-    const Fixed distance=(position.xz()-anchor.xz()).length();
+    const Real distance=(position.xz()-anchor.xz()).length();
     if(distance>=policy.radius)return out;
     const Vec2 heading=cascadeDownstreamDirection(cascade,atOutlet);
-    if(heading.lengthSq()<=Fixed{})return out;
-    Fixed speed=cascade.speed;
+    if(heading.lengthSq()<=Real{})return out;
+    Real speed=cascade.speed;
     if(atOutlet)speed=fxMax(speed,upstreamSpeed);
-    speed=fxClamp(speed,Fixed{},policy.speedLimit);
-    const Fixed t=fxClamp(1_fx-distance/policy.radius,0_fx,1_fx);
-    const Fixed weight=policy.blend*t*t*(3_fx-t*2);
-    if(weight<=Fixed{})return out;
+    speed=fxClamp(speed,Real{},policy.speedLimit);
+    const Real t=fxClamp(1_fx-distance/policy.radius,0_fx,1_fx);
+    const Real weight=policy.blend*t*t*(3_fx-t*2);
+    if(weight<=Real{})return out;
     return {id,heading*speed,weight};
 }
 
@@ -73,14 +73,14 @@ inline Vec3 blendWaterCascadeContributions(
             return a.cascadeId<b.cascadeId;
         });
     Vec2 weighted{};
-    Fixed total{};
+    Real total{};
     for(size_t i=0;i<used;++i) {
         weighted+=entries[i].desired*entries[i].weight;
         total+=entries[i].weight;
     }
-    if(total<=Fixed{})return base;
+    if(total<=Real{})return base;
     const Vec2 desired=weighted/total;
-    const Fixed alpha=fxClamp(total,0_fx,1_fx);
+    const Real alpha=fxClamp(total,0_fx,1_fx);
     const Vec2 initial=base.xz();
     const Vec2 result=initial*(1_fx-alpha)+desired*alpha;
     base.x=fxClamp(result.x,-1000_fx,1000_fx);
@@ -111,7 +111,7 @@ inline void applyWaterCascadeFlow(const World& world,Vec3 position,
             const bool atOutlet=sample.body==links->outlet;
             const bool atInlet=sample.body==links->inlet && !atOutlet;
             if(!atOutlet && !atInlet)return;
-            Fixed upstreamSpeed{};
+            Real upstreamSpeed{};
             if(atOutlet && links->inlet!=kNullEntity &&
                world.alive(links->inlet)) {
                 const auto* inlet=world.tryGetConst<WaterBodyComponent>(links->inlet);
@@ -128,7 +128,7 @@ inline void applyWaterCascadeFlow(const World& world,Vec3 position,
             const WaterCascadeFlowContribution contribution=
                 waterCascadeMouthContribution(uint64_t(e.packed()),
                     *cascade,policy,atOutlet,position,upstreamSpeed);
-            if(contribution.weight<=Fixed{})return;
+            if(contribution.weight<=Real{})return;
             if(used<kMaxContributions) {
                 contributions[used++]=contribution;
             }else{

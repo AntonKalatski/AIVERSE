@@ -12,26 +12,26 @@ static void check(bool ok,const char* message) {
     if(!ok)throw std::runtime_error(message);
 }
 int main() {
-    constexpr Fixed dt=Fixed::fromRatio(1,20);
+    constexpr Real dt=Real::fromRatio(1,20);
     for(int current=-3;current<=11;++current)
         for(int cap=1;cap<=10;++cap)
             for(int rate=-50;rate<=50;rate+=5) {
-                const Fixed original=Fixed::fromRatio(current*10+3,10);
-                const Fixed maximum=Fixed::fromInt(cap);
-                const Fixed speed=Fixed::fromRatio(rate*10+1,10);
-                const Fixed expected=fxMin(maximum,original+speed*dt);
-                const Fixed actual=lg::stepFixedResourceRegeneration(
+                const Real original=Real::fromRatio(current*10+3,10);
+                const Real maximum=Real::fromInt(cap);
+                const Real speed=Real::fromRatio(rate*10+1,10);
+                const Real expected=fxMin(maximum,original+speed*dt);
+                const Real actual=lg::stepFixedResourceRegeneration(
                     original,maximum,speed,dt);
-                check(actual.raw==expected.raw,"fixed regen legacy parity changed");
+                check(q16(actual)==q16(expected),"fixed regen legacy parity changed");
             }
-    Fixed energy=Fixed::fromRatio(1,3);
-    const Fixed limit=7_fx;
-    const Fixed rate=Fixed::fromRatio(13,2);
+    Real energy=Real::fromRatio(1,3);
+    const Real limit=7_fx;
+    const Real rate=Real::fromRatio(13,2);
     for(int tick=0;tick<200;++tick)
         energy=lg::stepFixedResourceRegeneration(energy,limit,rate,dt);
     check(energy==limit,"fractional regen never reached cap");
-    const Fixed draining=lg::stepFixedResourceRegeneration(
-        Fixed::fromInt(3),Fixed::fromInt(10),-4_fx,dt);
-    check(draining<3_fx&&draining>Fixed{},"negative energy rate was discarded");
+    const Real draining=lg::stepFixedResourceRegeneration(
+        Real::fromInt(3),Real::fromInt(10),-4_fx,dt);
+    check(draining<3_fx&&draining>Real{},"negative energy rate was discarded");
     std::cout<<"PASS: shared Fixed ECS regen policy matches legacy RTS arithmetic\n";
 }

@@ -47,7 +47,7 @@ public:
 
     // Rules + map; null when the map has no race. metresPerUnit: map units -> metres. Throws readable errors.
     // Sets the RaceState resource.
-    static std::shared_ptr<const VehicleRace> read(World& w, const Json& rules, const Json& map, Fixed metresPerUnit,
+    static std::shared_ptr<const VehicleRace> read(World& w, const Json& rules, const Json& map, Real metresPerUnit,
                                                    uint32_t tickRate, const DriveRules& drive);
     static RaceState* state(World& w) { return w.resource<RaceState>(); }
     static const RaceState* state(const World& w) { return w.resourceConst<RaceState>(); }
@@ -64,7 +64,7 @@ public:
     // Conservative next-tick subset. maxTravel is an upper bound on the
     // distance that ANY accepted controller step can move in this tick.
     // 0 disables pruning; old API keeps exact W1.11 behavior.
-    std::vector<Vec3> imminentRespawnPositions(const World& w,Fixed maxTravel)const;
+    std::vector<Vec3> imminentRespawnPositions(const World& w,Real maxTravel)const;
     void after(World& w, RaceHost& host, const DriveRules& drive, uint32_t tick) const;
     int64_t racerOf(const World& w, Entity car) const;                // racer id, 0: not racing
     bool holds(const World& w, Entity car) const;                     // a racer during the race: nobody gets out

@@ -32,7 +32,7 @@ TEST(sensors_radar_sonar_jammer_stealth) {
     auto blips = sn->blips(*sim, 1);
     CHECK(blips.size() == 1 && blips[0] == scout);
     // the radar dies: nothing tracked
-    sim->world().get<game::Unit>(findType(*sim, "radar", 1)).hp = Fixed{};
+    sim->world().get<game::Unit>(findType(*sim, "radar", 1)).hp = Real{};
     run(*sim, 0.2);
     CHECK(!sn->onRadar(*sim, scout, 1));
 }
@@ -49,7 +49,7 @@ TEST(sensors_radar_targeting_and_underwater_weapons) {
         auto sim = makeSimJson(rules(on), map);
         Entity d = findType(*sim, "dummy", 2);
         run(*sim, 4);
-        CHECK((hpOf(*sim, d) < Fixed::fromInt(1000)) == on);   // fires at a radar contact beyond its sight only when asked
+        CHECK((hpOf(*sim, d) < Real::fromInt(1000)) == on);   // fires at a radar contact beyond its sight only when asked
         if (on) CHECK(mechRoundTrip(*sim, rules(on), map));
     }
     // underwater targets: only "underwater" weapons
@@ -62,8 +62,8 @@ TEST(sensors_radar_targeting_and_underwater_weapons) {
     Entity s1 = unitNear(*sim, 14, 6), s2 = unitNear(*sim, 14, 18);
     sim->submit(mechCmd(1, game::kCmdAttack, {unitNear(*sim, 10, 6)}, s1));
     run(*sim, 3);
-    CHECK(hpOf(*sim, s1) == Fixed::fromInt(1000));
-    CHECK(hpOf(*sim, s2) < Fixed::fromInt(1000));
+    CHECK(hpOf(*sim, s1) == Real::fromInt(1000));
+    CHECK(hpOf(*sim, s2) < Real::fromInt(1000));
 }
 
 TEST(fieldops_repair_reclaim_assist_patrol) {
@@ -80,11 +80,11 @@ TEST(fieldops_repair_reclaim_assist_patrol) {
     {
         auto sim = makeSimJson(rules, map);
         Entity con = unitNear(*sim, 6, 6), tank = unitNear(*sim, 9, 6);
-        sim->world().get<game::Unit>(tank).hp = Fixed::fromInt(50);
-        const Fixed metal = stockOf(*sim, 1, "metal");
+        sim->world().get<game::Unit>(tank).hp = Real::fromInt(50);
+        const Real metal = stockOf(*sim, 1, "metal");
         sim->submit(mechCmd(1, game::kCmdRepair, {con}, tank));
         run(*sim, 15);
-        CHECK(hpOf(*sim, tank) == Fixed::fromInt(200));
+        CHECK(hpOf(*sim, tank) == Real::fromInt(200));
         CHECK(stockOf(*sim, 1, "metal") == metal);
         // reclaim the enemy tank: metal back, no wreck, no death event
         Entity enemy = unitNear(*sim, 6, 16);
@@ -93,7 +93,7 @@ TEST(fieldops_repair_reclaim_assist_patrol) {
         for (int i = 0; i < 20 * 20 && sim->world().alive(enemy); ++i) { sim->step(); for (auto& ev : sim->events()) if (ev.type == game::kEvDied && ev.a == enemy) died = true; }
         run(*sim, 0.2);
         CHECK(!sim->world().alive(enemy) && !died);
-        CHECK(stockOf(*sim, 1, "metal") > metal + Fixed::fromInt(90));
+        CHECK(stockOf(*sim, 1, "metal") > metal + Real::fromInt(90));
     }
     // a guarding builder speeds the factory up
     auto progressAfter = [&](bool assist) {
@@ -103,18 +103,18 @@ TEST(fieldops_repair_reclaim_assist_patrol) {
         if (assist) sim->submit(mechCmd(1, game::kCmdGuard, {unitNear(*sim, 34, 9)}, lab));
         run(*sim, 5);
         auto& q = sim->world().get<game::Production>(lab).queue;
-        return q.empty() ? Fixed::fromInt(1) : q[0].progress;
+        return q.empty() ? Real::fromInt(1) : q[0].progress;
     };
-    const Fixed alone = progressAfter(false), helped = progressAfter(true);
-    CHECK(alone > Fixed{} && helped > alone * 2);
+    const Real alone = progressAfter(false), helped = progressAfter(true);
+    CHECK(alone > Real{} && helped > alone * 2);
     // patrol work: a builder patrolling past a wounded ally repairs it, then a rock, and keeps patrolling
     {
         auto sim = makeSimJson(rules, map);
         Entity con = unitNear(*sim, 6, 6), tank = unitNear(*sim, 9, 6);
-        sim->world().get<game::Unit>(tank).hp = Fixed::fromInt(100);
+        sim->world().get<game::Unit>(tank).hp = Real::fromInt(100);
         sim->submit(mechCmd(1, game::kCmdPatrol, {con}, kNullEntity, at(14, 6)));
         run(*sim, 12);
-        CHECK(hpOf(*sim, tank) == Fixed::fromInt(200));
+        CHECK(hpOf(*sim, tank) == Real::fromInt(200));
         auto& q = sim->world().get<game::Orders>(con).queue;
         CHECK(!q.empty() && q.back().type == game::OrderType::Patrol);
         CHECK(mechRoundTrip(*sim, rules, map));
@@ -162,14 +162,14 @@ TEST(fieldops_stockpile_and_interceptor) {
         CHECK(!mod(*sim).canCast(*sim, silo, 0));    // no charge yet
         run(*sim, 2.5);
         CHECK(fo->stockpile(*sim, silo) == 1);
-        CHECK(stockOf(*sim, 1, "metal") < Fixed::fromInt(1000));   // paid while building
+        CHECK(stockOf(*sim, 1, "metal") < Real::fromInt(1000));   // paid while building
         run(*sim, 3);
         CHECK(fo->stockpile(*sim, silo) == 2);       // capped at max
         sim->submit(mechCmd(1, game::kCmdAbility, {silo}, kNullEntity, at(40, 10), 0));
         run(*sim, 0.2);
         CHECK(fo->stockpile(*sim, silo) == 1);
         run(*sim, 12);
-        CHECK((hpOf(*sim, hq) < Fixed::fromInt(2000)) == !anti);   // the interceptor stops the missile
+        CHECK((hpOf(*sim, hq) < Real::fromInt(2000)) == !anti);   // the interceptor stops the missile
         if (anti) CHECK(fo->stockpile(*sim, findType(*sim, "anti", 2)) <= 1);
         CHECK(mechRoundTrip(*sim, rules(anti), map));
     }
@@ -183,13 +183,13 @@ TEST(fieldops_ambient_income) {
         "ambient": {"tidal": 15})");
     auto sim = makeSimJson(rules, map);
     const size_t en = size_t(mod(*sim).rules().findResource("energy"));
-    std::vector<Fixed> seen;
+    std::vector<Real> seen;
     for (int i = 0; i < 10; ++i) {
         run(*sim, 1);
-        const Fixed inc = mod(*sim).state(*sim).players[1].income[en];
-        CHECK(inc >= Fixed::fromInt(5) && inc <= Fixed::fromInt(25));
+        const Real inc = mod(*sim).state(*sim).players[1].income[en];
+        CHECK(inc >= Real::fromInt(5) && inc <= Real::fromInt(25));
         if (std::find(seen.begin(), seen.end(), inc) == seen.end()) seen.push_back(inc);
-        CHECK(mod(*sim).state(*sim).players[2].income[en] == Fixed::fromInt(30));   // the map's tide over the rules one
+        CHECK(mod(*sim).state(*sim).players[2].income[en] == Real::fromInt(30));   // the map's tide over the rules one
     }
     CHECK(seen.size() >= 3);   // the wind changes
     CHECK(mechRoundTrip(*sim, rules, map));
@@ -205,24 +205,24 @@ TEST(fieldops_attack_runs_and_repair_pads) {
     auto sim = makeSimJson(rules, map);
     Entity b = findType(*sim, "bomber", 1), d = findType(*sim, "dummy", 2);
     sim->submit(mechCmd(1, game::kCmdAttack, {b}, d));
-    Fixed maxX{}, minXAfter = Fixed::fromInt(99);
+    Real maxX{}, minXAfter = Real::fromInt(99);
     bool passed = false;
     for (int i = 0; i < 20 * 15; ++i) {
         sim->step();
-        const Fixed x = posOf(*sim, b).x;
+        const Real x = posOf(*sim, b).x;
         maxX = fxMax(maxX, x);
-        if (maxX > Fixed::fromInt(27)) { passed = true; minXAfter = fxMin(minXAfter, x); }
+        if (maxX > Real::fromInt(27)) { passed = true; minXAfter = fxMin(minXAfter, x); }
     }
     CHECK(passed);                                   // flew over and past the target
-    CHECK(minXAfter < Fixed::fromInt(22));           // and came back for another pass
-    CHECK(hpOf(*sim, d) < Fixed::fromInt(5000));
+    CHECK(minXAfter < Real::fromInt(22));           // and came back for another pass
+    CHECK(hpOf(*sim, d) < Real::fromInt(5000));
     CHECK(mechRoundTrip(*sim, rules, map));
     // a wounded idle bomber flies to the pad and is healed there
     sim->submit(mechCmd(1, game::kCmdStop, {b}));
-    sim->world().get<game::Unit>(b).hp = Fixed::fromInt(40);
-    sim->world().get<game::Unit>(d).hp = Fixed{};
+    sim->world().get<game::Unit>(b).hp = Real::fromInt(40);
+    sim->world().get<game::Unit>(d).hp = Real{};
     run(*sim, 20);
-    CHECK(hpOf(*sim, b) == Fixed::fromInt(200));
+    CHECK(hpOf(*sim, b) == Real::fromInt(200));
 }
 
 TEST(fieldops_bad_data_errors) {

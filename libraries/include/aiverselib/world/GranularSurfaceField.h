@@ -34,16 +34,16 @@ inline std::optional<SurfaceGrainCell> sampleValidated(
         const SurfaceFieldPlacement& placement,
         const lib::worldprocess::SurfaceFrame& frame,uint16_t x,uint16_t row){
     const auto radius=surface.bodies[size_t(frame.body)].radius;
-    if(radius.raw<=0||Fixed::fromRatio(int64_t(field.width)*placement.cellSizeCm,200)>=
+    if(radius <= Real{}||Real::fromRatio(int64_t(field.width)*placement.cellSizeCm,200)>=
         radius*spatial::kFxTwoPi/4)return {};
-    const auto offset=Fixed::fromRatio(
+    const auto offset=Real::fromRatio(
         (int64_t(2)*x+1-field.width)*placement.cellSizeCm,200);
     const auto turns=offset/(radius*spatial::kFxTwoPi);
     // One local patch must not wrap around the body or reach its antipode.
-    if(fxAbs(turns)>=Fixed::fromRatio(1,4))return {};
+    if(fxAbs(turns)>=Real::fromRatio(1,4))return {};
     const auto direction=fxNormalize(frame.up*fxCosTurns(turns)+frame.east*fxSinTurns(turns));
     const auto ground=surface.project(game::Surface::anchor(frame.body)+direction*radius);
-    const auto height=Fixed::fromRatio(
+    const auto height=Real::fromRatio(
         int64_t(2)*placement.bottomClearanceCm+
         (int64_t(2)*(field.height-row)-1)*placement.cellSizeCm,200);
     const auto center=ground+direction*height;

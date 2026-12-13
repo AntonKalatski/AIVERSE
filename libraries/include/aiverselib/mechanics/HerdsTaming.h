@@ -12,13 +12,13 @@
 // Fixed math; record kind 209 (HerdState).
 #include "engine/mechanics/PolicyCommon.h"
 namespace aiverse::lib::mechanics {
-struct HerdConfig {Fixed cohesionRadius=8_fx,spacing=2_fx,wanderRadius=30_fx,arriveRadius=3_fx,fleeDistance=40_fx;uint32_t panicTicks=300,wanderPauseTicks=240;
+struct HerdConfig {Real cohesionRadius=8_fx,spacing=2_fx,wanderRadius=30_fx,arriveRadius=3_fx,fleeDistance=40_fx;uint32_t panicTicks=300,wanderPauseTicks=240;
     int64_t birthPerDayMicro=20000,deathPerDayMicro=10000;uint32_t ticksPerDay=72000;std::size_t maxMembers=64;};
 struct Herd {int64_t id=0,species=0,leader=0;Vec3 home{},goal{};std::vector<int64_t> members;uint32_t panicUntil=0,pauseUntil=0;Vec3 threat{};int64_t offscreenCount=0;bool offscreen=false;};
 struct TameBond {int64_t trust=0,owner=0;uint32_t lastFed=0;uint8_t order=0;bool tamed=false;};   // order: 0 follow, 1 stay, 2 guard
 struct HerdState {std::map<int64_t,Herd> herds;std::map<int64_t,std::map<int64_t,TameBond>> bonds;uint32_t lastTick=0;uint64_t seed=1;bool initialized=false;};   // animal -> player -> bond
 struct MemberFact {int64_t id=0;Vec3 position{};bool alive=true,alarmed=false;Vec3 threat{};};
-struct HerdSteer {int64_t animal=0;Vec3 direction{};Fixed speed{};bool fleeing=false;};
+struct HerdSteer {int64_t animal=0;Vec3 direction{};Real speed{};bool fleeing=false;};
 enum class HerdEventKind:uint8_t {Panicked,Calmed,LeaderChanged,Born,Died,Fed,Scared,Tamed,OrderChanged};
 struct HerdEvent {HerdEventKind kind{};int64_t herd=0,animal=0,player=0,value=0;};   // value: births/deaths of an off-screen herd
 struct TamingDef {int64_t species=0,preferredFood=0,trustPerFeed=200,otherFoodTrust=50,scareLoss=300,decayPerDay=100,threshold=1000;uint32_t feedCooldownTicks=600;};
@@ -26,11 +26,11 @@ enum class TameCommandKind:uint8_t {Feed,Scare,Order};
 struct TameCommand {TameCommandKind kind{};int64_t animal=0,player=0,food=0;uint8_t order=0;};
 struct HerdReport {std::vector<HerdSteer> steer;std::vector<HerdEvent> events;};
 
-inline bool valid(const HerdConfig& c){return c.cohesionRadius>Fixed{}&&c.spacing>Fixed{}&&c.wanderRadius>Fixed{}&&c.arriveRadius>Fixed{}&&c.fleeDistance>Fixed{}&&c.ticksPerDay>0&&c.maxMembers>0
+inline bool valid(const HerdConfig& c){return c.cohesionRadius>Real{}&&c.spacing>Real{}&&c.wanderRadius>Real{}&&c.arriveRadius>Real{}&&c.fleeDistance>Real{}&&c.ticksPerDay>0&&c.maxMembers>0
     &&c.birthPerDayMicro>=0&&c.deathPerDayMicro>=0;}
 inline uint32_t herdRand(uint64_t seed,uint32_t tick,int64_t herd,uint32_t salt){Hasher h;h.u64(seed);h.u32(tick);h.i64(herd);h.u32(salt);return uint32_t(h.value());}
 inline Vec3 herdGoal(const HerdConfig& c,uint64_t seed,uint32_t tick,const Herd& h){
-    auto a=herdRand(seed,tick,h.id,1),b=herdRand(seed,tick,h.id,2);auto turns=Fixed::fromRaw(int64_t(a%65536));auto r=c.wanderRadius*Fixed::fromRaw(int64_t(b%65536));
+    auto a=herdRand(seed,tick,h.id,1),b=herdRand(seed,tick,h.id,2);auto turns=fromQ16(int64_t(a%65536));auto r=c.wanderRadius*fromQ16(int64_t(b%65536));
     return h.home+Vec3{fxCosTurns(turns)*r,{},fxSinTurns(turns)*r};}
 inline bool addHerd(HerdState& s,Herd h){if(h.id<=0||s.herds.contains(h.id)||!policyBounded(h.home))return false;std::sort(h.members.begin(),h.members.end());
     if(!policySortedUnique(h.members)||(!h.members.empty()&&h.members.front()<=0))return false;if(!h.leader&&!h.members.empty())h.leader=h.members.front();h.goal=h.home;s.herds.emplace(h.id,h);return true;}
@@ -49,7 +49,7 @@ inline std::optional<HerdReport> stepHerds(const HerdConfig& c,const std::map<in
             if(tick%c.ticksPerDay==0){int64_t born=0,died=0;for(int64_t i=0;i<h.offscreenCount;++i){auto x=herdRand(s.seed,tick,hid,uint32_t(100+i))%1000000;
                 if(int64_t(x)<c.birthPerDayMicro)++born;else if(int64_t(x)>=1000000-c.deathPerDayMicro)++died;}
                 h.offscreenCount=std::clamp<int64_t>(h.offscreenCount+born-died,0,int64_t(c.maxMembers));if(born)ev.push_back({HerdEventKind::Born,hid,0,0,born});if(died)ev.push_back({HerdEventKind::Died,hid,0,0,died});}
-            if(tick>=h.pauseUntil){h.home=h.home+(herdGoal(c,s.seed,tick,h)-h.home)*Fixed::fromRatio(1,8);h.pauseUntil=tick+c.wanderPauseTicks*8;}
+            if(tick>=h.pauseUntil){h.home=h.home+(herdGoal(c,s.seed,tick,h)-h.home)*Real::fromRatio(1,8);h.pauseUntil=tick+c.wanderPauseTicks*8;}
             continue;}
         std::vector<int64_t> alive;for(auto m:h.members){auto f=fact.find(m);if(f!=fact.end()&&f->second->alive)alive.push_back(m);else ev.push_back({HerdEventKind::Died,hid,m,0});}
         h.members=alive;if(h.members.empty()){h.leader=0;continue;}
@@ -60,10 +60,10 @@ inline std::optional<HerdReport> stepHerds(const HerdConfig& c,const std::map<in
         if(!panic&&tick>=h.pauseUntil&&(h.goal-lead).length()<=c.arriveRadius){h.goal=herdGoal(c,s.seed,tick,h);h.pauseUntil=tick+c.wanderPauseTicks;}
         for(std::size_t i=0;i<h.members.size();++i){auto m=h.members[i];auto p=fact.at(m)->position;HerdSteer st{m};
             if(panic){auto away=policyFlat(p-h.threat);if(away==Vec3{})away={1_fx,{},{}};st.direction=away;st.speed=1_fx;st.fleeing=true;}
-            else if(m==h.leader){if(tick>=h.pauseUntil){st.direction=policyFlat(h.goal-p);st.speed=Fixed::fromRatio(1,2);}}
+            else if(m==h.leader){if(tick>=h.pauseUntil){st.direction=policyFlat(h.goal-p);st.speed=Real::fromRatio(1,2);}}
             else{auto to=lead-p;to.y={};auto dist=to.length();Vec3 dir{};if(dist>c.cohesionRadius)dir=to/dist;
-                for(auto o:h.members)if(o!=m){auto d=p-fact.at(o)->position;d.y={};auto l=d.length();if(l<c.spacing)dir+=(l>Fixed{}?d/l:Vec3{Fixed::fromRatio(o<m?1:-1,1),{},{}})*((c.spacing-l)/c.spacing);}
-                auto len=dir.length();if(len>1_fx)dir=dir/len;st.direction=dir;st.speed=dist>c.cohesionRadius?Fixed::fromRatio(3,5):Fixed::fromRatio(3,10);}
+                for(auto o:h.members)if(o!=m){auto d=p-fact.at(o)->position;d.y={};auto l=d.length();if(l<c.spacing)dir+=(l>Real{}?d/l:Vec3{Real::fromRatio(o<m?1:-1,1),{},{}})*((c.spacing-l)/c.spacing);}
+                auto len=dir.length();if(len>1_fx)dir=dir/len;st.direction=dir;st.speed=dist>c.cohesionRadius?Real::fromRatio(3,5):Real::fromRatio(3,10);}
             r.steer.push_back(st);}
     }
     // Taming.

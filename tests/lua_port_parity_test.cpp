@@ -71,7 +71,7 @@ struct Project {
 };
 
 Step rulesCommand(uint32_t s, const char* id) { return {s, id, {}, false, {}}; }
-Step pointCommand(uint32_t s, const char* id, int x, int z) { return {s, id, Vec3{Fixed::fromInt(x), Fixed{}, Fixed::fromInt(z)}, true, {}}; }
+Step pointCommand(uint32_t s, const char* id, int x, int z) { return {s, id, Vec3{Real::fromInt(x), Real{}, Real::fromInt(z)}, true, {}}; }
 
 std::vector<Project> projects() {
     std::vector<Project> out;
@@ -152,7 +152,7 @@ void submitSteps(Simulation& sim, const Project& p) {
             c.player = 1;
             c.type = g::kCmdScript;
             c.param = index;
-            if (s.hasPoint) c.args = {s.point.x.raw, s.point.z.raw};
+            if (s.hasPoint) c.args = {q16(s.point.x), q16(s.point.z)};
         }
         sim.submit(c);
     }
@@ -166,7 +166,7 @@ uint64_t digest(Simulation& sim) {
     Hasher h;
     h.u32(sim.tick()); h.i32(sim.result()); h.i32(gs.winnerTeam);
     for (const auto& p : sim.players()) { h.u32(p.slot); h.u32(p.alive ? 1 : 0); }
-    for (const auto& p : gs.players) for (Fixed s : p.stock) h.fx(s);
+    for (const auto& p : gs.players) for (Real s : p.stock) h.fx(s);
     for (const auto& [k, v] : gs.trig.vars) { h.str(k); h.fx(v); }
     for (const auto& m : gs.trig.messages) h.str(m);
     w.each<g::Unit, Owner, Transform>([&](Entity e, g::Unit& u, Owner& o, Transform& t) {

@@ -130,7 +130,7 @@ inline std::vector<TreeTrunkCollider> collectTreeTrunkColliders(
 // Fixed-point AABB in metres (SpatialWorld units). The square circumscribes
 // the trunk circle: conservative for movement, yaw independent.
 inline world::Bounds treeTrunkBounds(const TreeTrunkCollider& c){
-    const auto cm=[](int64_t v){return Fixed::fromRatio(v,100);};
+    const auto cm=[](int64_t v){return Real::fromRatio(v,100);};
     return {{cm(c.xCm-c.radiusCm),cm(c.baseYCm),cm(c.zCm-c.radiusCm)},
             {cm(c.xCm+c.radiusCm),cm(int64_t(c.baseYCm)+c.heightCm),cm(c.zCm+c.radiusCm)}};
 }

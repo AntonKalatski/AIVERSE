@@ -111,8 +111,8 @@ void GameLights::init(const Rules& rules) {
         if (v.has("contactShape")) L.contactBox = v.getStr("contactShape") == "box";
         bool ranged = false, splash = false;
         for (const WeaponDef& w : t.weapons) {
-            ranged |= w.projectileSpeed.raw > 0 || w.range > Fixed::fromInt(2);
-            splash |= w.splash.raw > 0;
+            ranged |= w.projectileSpeed > Real{} || w.range > Real::fromInt(2);
+            splash |= w.splash > Real{};
         }
         const float big = t.structure ? float(std::max(t.footprintW, t.footprintH)) : 0.0f;
         L.attack = flash(v["attackLight"], {ranged, {1.0f, 0.78f, 0.42f}, 2.2f, 2.4f, 0.09f, 0.45f});

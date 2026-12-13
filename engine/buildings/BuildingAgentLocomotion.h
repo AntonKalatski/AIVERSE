@@ -27,8 +27,8 @@ inline BuildingAgentMotor buildingAgentLocomotionMotor(
         const Vec3 diff{target.x-t->pos.x,{},target.z-t->pos.z};
         // Slow down near waypoints; existing locomotion owner still
         // handles acceleration, grounded/ceiling and collision checks.
-        const Fixed length=diff.length();
-        if(length<=Fixed{}){input->value.wish={};return BuildingAgentMoveResult::Moving;}
+        const Real length=diff.length();
+        if(length<=Real{}){input->value.wish={};return BuildingAgentMoveResult::Moving;}
         const auto wish=fxNormalize(diff)*fxMin(1_fx,length*2);
         input->value.wish={wish.x,wish.z};
         return BuildingAgentMoveResult::Moving;

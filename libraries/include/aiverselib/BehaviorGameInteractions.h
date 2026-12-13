@@ -42,7 +42,7 @@ AiQueryResult observeAiGameGatherSlots(game::GameCore& owner,Simulation& sim,Ent
         const auto objectId=aiInteractionOwnerId(s->object);
         const auto* tr=w.tryGetConst<Transform>(s->object);
         if(!objectId||!tr)return {};
-        if(systems::observe(next,memoryConfig,{*objectId,tr->pos.x.raw,tr->pos.y.raw,tr->pos.z.raw,0,tick}))
+        if(systems::observe(next,memoryConfig,{*objectId,q16(tr->pos.x),q16(tr->pos.y),q16(tr->pos.z),0,tick}))
             admitted.push_back(slot);
     }
     const auto ranked=queryEcsSmartSlots(w,actor,admitted,book,capacity,config,budget,top,ticketBudget,
@@ -91,8 +91,8 @@ AiGameOrderDelivery dispatchAiGameGatherSlot(game::GameCore& owner,Simulation& s
             const auto* tr=read.tryGetConst<Transform>(expectedObject);
             if(command.target!=expectedObject||observation==memory.known.end()||
                observation->second.entity!=*id||observation->second.seenAt!=tick||!tr||
-               observation->second.x!=tr->pos.x.raw||observation->second.y!=tr->pos.y.raw||
-               observation->second.z!=tr->pos.z.raw||
+               observation->second.x!=q16(tr->pos.x)||observation->second.y!=q16(tr->pos.y)||
+               observation->second.z!=q16(tr->pos.z)||
                !aiGameGatherTarget(owner,sim,e,player,expectedObject)||
                action!=plannerAction||!authorize(read,e,slot,expectedObject,expectedAction))return false;
             const auto result=acquireAiInteractionLease(read,book,capacity,scope,e,slot,expectedObject,

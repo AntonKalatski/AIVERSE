@@ -51,7 +51,7 @@ AIPlayerRules parseAIPlayerRules(const Json& j, const std::string& where) {
         r.thinkTicks = int(v);
     }
     if (j.has("aggression")) {
-        const int64_t v = j["aggression"].fx().raw * 1000 / Fixed::fromInt(1).raw;
+        const int64_t v = q16(j["aggression"].fx()) * 1000 / q16(Real::fromInt(1));
         if (v < 100 || v > 4000) throw std::runtime_error(where + ".aggression: expected 0.1..4");
         r.aggressionMilli = int(v);
     }
@@ -59,7 +59,7 @@ AIPlayerRules parseAIPlayerRules(const Json& j, const std::string& where) {
 }
 
 namespace {
-const Fixed kFxOne = Fixed::fromInt(1);
+const Real kFxOne = Real::fromInt(1);
 [[noreturn]] void fail(const std::string& where, const std::string& what) { throw std::runtime_error(where + ": " + what); }
 
 int indexOf(const std::vector<std::string>& v, const std::string& s) {
@@ -134,9 +134,9 @@ uint64_t Rules::tagMask(const std::string& name) const {
     int i = indexOf(tagNames, name);
     return i < 0 ? 0 : (uint64_t(1) << i);
 }
-Fixed Rules::damageMult(uint16_t d, uint16_t a) const {
+Real Rules::damageMult(uint16_t d, uint16_t a) const {
     if (d < damageTable.size() && a < damageTable[d].size()) return damageTable[d][a];
-    return Fixed::fromInt(1);
+    return Real::fromInt(1);
 }
 bool Rules::matches(const ModTarget& t, uint16_t type) const {
     if (t.all) return true;
@@ -173,7 +173,7 @@ void loadFlowFieldRules(const Json& ff, FlowFieldRules& fr, const std::string& w
     fr.spread = ff.getFx("spread", fr.spread);
     fr.maxFields = int(std::clamp<int64_t>(ff.getInt("maxFields", fr.maxFields), 1, 4096));
     fr.budgetMB = int(std::clamp<int64_t>(ff.getInt("budgetMB", fr.budgetMB), 1, 4096));
-    if (fr.spread.raw < 0) fail(where + ".spread", "must be >= 0");
+    if (fr.spread < Real{}) fail(where + ".spread", "must be >= 0");
     for (auto& [k, v] : ff.members())
         if (k != "minGroup" && k != "minCells" && k != "waves" && k != "spread" && k != "maxFields" && k != "budgetMB")
             fail(where, "unknown key '" + k + "' (minGroup, minCells, waves, spread, maxFields, budgetMB)");
@@ -189,13 +189,13 @@ Rules loadRules(const Json& j) {
             throw std::runtime_error(std::string(block) + ": expected an object");
     Rules r;
     if (j.has("minUnitSpeed")) {
-        if (!j["minUnitSpeed"].isNumber() || j["minUnitSpeed"].fx().raw < 0)
+        if (!j["minUnitSpeed"].isNumber() || j["minUnitSpeed"].fx() < Real{})
             throw std::runtime_error("minUnitSpeed: expected nonnegative number");
         r.hasMinUnitSpeed = true;
         r.minUnitSpeed = j["minUnitSpeed"].fx();
     }
     if (j.has("maxUnitSpeed")) {
-        if (!j["maxUnitSpeed"].isNumber() || j["maxUnitSpeed"].fx().raw < 0)
+        if (!j["maxUnitSpeed"].isNumber() || j["maxUnitSpeed"].fx() < Real{})
             throw std::runtime_error("maxUnitSpeed: expected nonnegative number");
         r.hasMaxUnitSpeed = true;
         r.maxUnitSpeed = j["maxUnitSpeed"].fx();
@@ -268,14 +268,14 @@ Rules loadRules(const Json& j) {
                     if (k == "ground") r.terrain.maxSlopeGround = v.fx();
                     else if (k == "sand") r.terrain.maxSlopeSand = v.fx();
                     else fail("terrain.maxSlope", "unknown move layer '" + k + "' (ground, sand)");
-                    if (v.fx().raw <= 0) fail("terrain.maxSlope." + k, "must be positive");
+                    if (v.fx() <= Real{}) fail("terrain.maxSlope." + k, "must be positive");
                 }
             } else fail("terrain.maxSlope", "expected a number or {\"ground\": x, \"sand\": y}");
-            if (r.terrain.maxSlopeGround.raw <= 0) fail("terrain.maxSlope", "must be positive");
+            if (r.terrain.maxSlopeGround <= Real{}) fail("terrain.maxSlope", "must be positive");
         }
-        auto nonNeg = [&](const char* key, Fixed& v) {
+        auto nonNeg = [&](const char* key, Real& v) {
             v = tr.getFx(key, v);
-            if (v.raw < 0) fail(std::string("terrain.") + key, "must not be negative");
+            if (v < Real{}) fail(std::string("terrain.") + key, "must not be negative");
         };
         nonNeg("buildSlope", r.terrain.buildSlope);
         nonNeg("uphillSpeed", r.terrain.uphillSpeed);
@@ -369,7 +369,7 @@ Rules loadRules(const Json& j) {
     }
     for (auto& pa : j["playerAbilities"].items()) for (auto& e : pa["effects"].items()) damageIdx(e.getStr("damageType", "normal"));
     for (auto& [fid, fj] : j["fields"].members()) for (auto& e : fj["effects"].items()) if (e.has("damageType")) damageIdx(e.getStr("damageType"));   // grid fields
-    r.damageTable.assign(r.damageTypes.size(), std::vector<Fixed>(r.armorTypes.size(), Fixed::fromInt(1)));
+    r.damageTable.assign(r.damageTypes.size(), std::vector<Real>(r.armorTypes.size(), Real::fromInt(1)));
     for (auto& [dt, row] : j["damageTable"].members())
         for (auto& [at, v] : row.members()) r.damageTable[size_t(indexOf(r.damageTypes, dt))][size_t(indexOf(r.armorTypes, at))] = v.fx();
 
@@ -395,7 +395,7 @@ Rules loadRules(const Json& j) {
         m.stat = parseStat(e.getStr("stat", "damage"), &ok);
         if (!ok) fail(where, "unknown stat '" + e.getStr("stat") + "'");
         m.add = e.getFx("add");
-        m.mul = e.getFx("mul", Fixed::fromInt(1));
+        m.mul = e.getFx("mul", Real::fromInt(1));
         m.lerp = e.getFx("lerp");
         m.floor = e.getFx("floor");
         return m;
@@ -420,7 +420,7 @@ Rules loadRules(const Json& j) {
         DiggableDef d;
         d.ch = ch[0];
         d.hardness = dj.getFx("hardness", d.hardness);
-        if (d.hardness.raw <= 0) fail(where, "hardness must be positive");
+        if (d.hardness <= Real{}) fail(where, "hardness must be positive");
         amounts(where + " yields", dj["yields"], d.yields, {});
         d.infinite = dj.getBool("infinite", false);
         d.fortifiable = dj.getBool("fortifiable", d.yields.empty() && !d.infinite);
@@ -462,7 +462,7 @@ Rules loadRules(const Json& j) {
         t.tags = tagsOf(tj["tags"]);
         if (const Json& h = tj["health"]; h.isObject()) {
             t.maxHp = h.getFx("max", t.maxHp);
-            t.armor = h["armor"].isObject() ? Fixed{} : h.getFx("armor");   // object form: OriginalsData.cpp
+            t.armor = h["armor"].isObject() ? Real{} : h.getFx("armor");   // object form: OriginalsData.cpp
             t.regen = h.getFx("regen");
             t.armorType = armorIdx(h.getStr("armorType", "none"));
         }
@@ -475,28 +475,28 @@ Rules loadRules(const Json& j) {
             t.walls.push_back({b[0].fx(), b[1].fx(), b[2].fx(), b[3].fx()});
         }
         if (const Json& vj = tj["vision"]; vj.isObject()) {
-            t.visionBlock = fxMax(Fixed{}, vj.getFx("blocks"));
-            t.eyeHeight = fxMax(Fixed{}, vj.getFx("eye"));
+            t.visionBlock = fxMax(Real{}, vj.getFx("blocks"));
+            t.eyeHeight = fxMax(Real{}, vj.getFx("eye"));
             t.seesOver = vj.getBool("seesOver", false);
         }
         if (const Json& m = tj["move"]; m.isObject()) {
-            t.speed = m.getFx("speed", Fixed::fromInt(2));
+            t.speed = m.getFx("speed", Real::fromInt(2));
             t.layer = parseLayers(m["layer"], kLayerGround);
             t.transitSpeed = m.getFx("transitSpeed", t.speed * 10);
             t.radius = m.getFx("radius", t.radius);
             if (m.has("maxSlope")) {
                 t.maxSlope = m.getFx("maxSlope");
-                if (t.maxSlope.raw <= 0) fail(where + " move.maxSlope", "must be positive");
+                if (t.maxSlope <= Real{}) fail(where + " move.maxSlope", "must be positive");
             }
             t.mass = m.getFx("mass", t.radius * t.radius * 4);
-            if (t.radius.raw <= 0 || t.mass.raw <= 0) fail(where + " move", "radius and mass must be positive");
+            if (t.radius <= Real{} || t.mass <= Real{}) fail(where + " move", "radius and mass must be positive");
         }
         if (const Json& s = tj["structure"]; s.isObject()) {
             t.structure = true;
             t.footprintW = int(s["footprint"][0].integer(2));
             t.footprintH = int(s["footprint"][1].integer(2));
-            t.radius = Fixed::fromInt(std::max(t.footprintW, t.footprintH)) / 2;
-            t.speed = Fixed{};
+            t.radius = Real::fromInt(std::max(t.footprintW, t.footprintH)) / 2;
+            t.speed = Real{};
             if (s.has("on")) t.placeOn = typeRef(where + " structure.on", s.getStr("on"));
             t.takesOverNode = s.getBool("takesOverNode", false);
             std::string tr = s.getStr("terrain", "any");
@@ -514,13 +514,13 @@ Rules loadRules(const Json& j) {
             w.cooldown = wj.getFx("cooldown", w.cooldown);
             if (wj.has("preciseCooldown") && wj["preciseCooldown"].type() != Json::Type::Bool)
                 fail(where + " weapon " + w.id, "preciseCooldown must be a boolean");
-            w.preciseCooldown = wj.getBool("preciseCooldown", w.cooldown.raw > 0);
+            w.preciseCooldown = wj.getBool("preciseCooldown", w.cooldown > Real{});
             for (const char* key : {"windup", "backswing"})
-                if (wj.has(key) && (!wj[key].isNumber() || wj[key].fx().raw < 0 || wj[key].fx() > Fixed::fromInt(60)))
+                if (wj.has(key) && (!wj[key].isNumber() || wj[key].fx() < Real{} || wj[key].fx() > Real::fromInt(60)))
                     fail(where + " weapon " + w.id, std::string(key) + " must be seconds in [0, 60]");
             w.windup = wj.getFx("windup");
             w.backswing = wj.getFx("backswing");
-            if (w.preciseCooldown && w.cooldown.raw <= 0)
+            if (w.preciseCooldown && w.cooldown <= Real{})
                 fail(where + " weapon " + w.id, "preciseCooldown requires positive cooldown");
             w.targets = parseLayers(wj["targets"], kLayerGround | kLayerNaval | kLayerSandOnly);
             auto weaponTags = [&](const char* key) {
@@ -540,7 +540,7 @@ Rules loadRules(const Json& j) {
                 const auto n = wj.getInt("extraTargets", -1);
                 if (!wj["extraTargets"].isNumber() || n < 0 ||
                     n > int64_t(lib::mechanics::kMaxExtraWeaponTargets) ||
-                    wj["extraTargets"].fx() != Fixed::fromInt(n))
+                    wj["extraTargets"].fx() != Real::fromInt(n))
                     fail(where + " weapon " + w.id, "extraTargets must be an integer in [0, 16]");
                 w.extraTargets = uint8_t(n);
             }
@@ -550,7 +550,7 @@ Rules loadRules(const Json& j) {
             w.projectileSpeed = wj.getFx("projectileSpeed");
             if (wj.has("flight")) {
                 w.flight = parseProjectileFlight(wj["flight"], where + " weapon " + w.id + " flight");
-                if (w.projectileSpeed <= Fixed{} || w.projectileSpeed > Fixed::fromInt(1024)) fail(where, "flight requires projectileSpeed in (0,1024]");
+                if (w.projectileSpeed <= Real{} || w.projectileSpeed > Real::fromInt(1024)) fail(where, "flight requires projectileSpeed in (0,1024]");
             }
             w.splash = wj.getFx("splash");
             w.hitsWalls = wj.getBool("hitsWalls", false);
@@ -559,7 +559,7 @@ Rules loadRules(const Json& j) {
             w.damageType = damageIdx(wj.getStr("damageType", "normal"));
             w.chargeTime = wj.getFx("chargeTime");
             w.rangeAspect = wj.getFx("rangeAspect", w.rangeAspect);
-            if (w.rangeAspect.raw <= 0) fail(where + " weapon " + w.id + " rangeAspect", "must be > 0");
+            if (w.rangeAspect <= Real{}) fail(where + " weapon " + w.id + " rangeAspect", "must be > 0");
             if (wj.has("onHit")) {
                 const Json& oh = wj["onHit"];
                 w.onHit = int16_t(ep.payload(where + " weapon " + w.id + " onHit", oh.isObject() && oh.has("effects") ? oh["effects"] : oh));
@@ -568,8 +568,8 @@ Rules loadRules(const Json& j) {
             t.weapons.push_back(w);
         }
         if (const Json& e = tj["energy"]; e.isObject()) {
-            t.maxEnergy = e.getFx("max", Fixed::fromInt(100));
-            t.energyRegen = e.getFx("regen", Fixed::fromRatio(1, 2));
+            t.maxEnergy = e.getFx("max", Real::fromInt(100));
+            t.energyRegen = e.getFx("regen", Real::fromRatio(1, 2));
             t.startEnergy = e.getFx("start", t.maxEnergy / 2);
         }
         for (auto& aj : tj["abilities"].items()) {
@@ -582,7 +582,7 @@ Rules loadRules(const Json& j) {
         t.level = int(tj.getInt("level", 1));
         t.blocksLanes = tj.getBool("blocksLanes", false);
         t.collider = tj.getBool("collider", false);
-        if (t.collider && (t.structure || t.radius.raw <= 0)) fail(where + " collider", "needs move.radius and no structure block");
+        if (t.collider && (t.structure || t.radius <= Real{})) fail(where + " collider", "needs move.radius and no structure block");
         if (const Json& h = tj["hero"]; h.isObject()) {
             t.hero = true;
             t.unique = true;
@@ -590,14 +590,14 @@ Rules loadRules(const Json& j) {
             for (auto& m : h["perLevel"].items()) t.perLevel.push_back(statMod(where + " hero.perLevel", m));
         }
         t.unique = tj.getBool("unique", t.unique);
-        Fixed costSum{};
+        Real costSum{};
         if (const Json& c = tj["cost"]; c.isObject()) {
             amounts(where + " cost", c, t.cost, {"time", "supply", "garrison", "growth"});
             t.buildTime = c.getFx("time", t.buildTime);
             t.supplyUsed = c.getFx("supply");
             for (auto& a : t.cost) costSum += a.value;
         }
-        t.xpValue = tj.getFx("xp", fxMax(Fixed::fromInt(10), t.maxHp / 10));
+        t.xpValue = tj.getFx("xp", fxMax(Real::fromInt(10), t.maxHp / 10));
         amounts(where + " bounty", tj["bounty"], t.bounty, {});
         if (const Json& s = tj["squad"]; s.isObject()) {
             t.members = std::max<int>(1, int(s.getInt("members", 4)));
@@ -621,26 +621,26 @@ Rules loadRules(const Json& j) {
         t.buildMode = bm == "warp" ? BuildMode::Warp : bm == "morph" ? BuildMode::Morph : BuildMode::Walk;
         t.buildPower = tj.getFx("buildPower", t.buildPower);
         for (auto& [res, g] : tj["gather"].members())
-            t.gathers.push_back({resRef(where + " gather", res), g.getFx("carry", Fixed::fromInt(10)), g.getFx("time", Fixed::fromInt(2))});
+            t.gathers.push_back({resRef(where + " gather", res), g.getFx("carry", Real::fromInt(10)), g.getFx("time", Real::fromInt(2))});
         if (const Json& rn = tj["resourceNode"]; rn.isObject()) {
             t.resourceNode = int16_t(resRef(where + " resourceNode", rn.getStr("resource")));
-            t.resourceAmount = rn.getFx("amount", Fixed::fromInt(1000));
+            t.resourceAmount = rn.getFx("amount", Real::fromInt(1000));
             t.ownerOnly = rn.getBool("ownerOnly", false);
         }
         for (auto& d : tj["dropoff"].items()) t.dropoffMask |= 1u << resRef(where + " dropoff", d.str());
         if (const Json& c = tj["charges"]; c.isObject()) {
             t.chargesMax = int(c.getInt("max", 3));
-            t.chargeInterval = c.getFx("interval", Fixed::fromInt(10));
+            t.chargeInterval = c.getFx("interval", Real::fromInt(10));
         }
         if (const Json& wi = tj["warpIn"]; wi.isObject()) {
             t.warpField = int16_t(std::clamp<int64_t>(wi.getInt("field", 0), 0, 255));
-            t.warpTime = wi.getFx("time", Fixed::fromInt(5));
-            if (t.warpTime.raw < 0) throw std::runtime_error(where + ": warpIn.time must be >= 0");
+            t.warpTime = wi.getFx("time", Real::fromInt(5));
+            if (t.warpTime < Real{}) throw std::runtime_error(where + ": warpIn.time must be >= 0");
         } else if (tj.has("warpIn")) throw std::runtime_error(where + ": warpIn: expected an object");
         t.creepRadius = int(tj.getInt("creep", 0));
         if (const Json& fs = tj["fieldSpawner"]; fs.isObject()) {
             t.fieldSpawnRes = int16_t(resRef(where + " fieldSpawner", fs.getStr("resource")));
-            t.fieldSpawnRate = fs.getFx("rate", Fixed::fromInt(10));
+            t.fieldSpawnRate = fs.getFx("rate", Real::fromInt(10));
             t.fieldSpawnRadius = int(fs.getInt("radius", 3));
         }
         if (tj.has("deploysTo")) t.deploysTo = typeRef(where + " deploysTo", tj.getStr("deploysTo"));
@@ -651,12 +651,12 @@ Rules loadRules(const Json& j) {
             if (g.has("unit")) t.spawnUnit = typeRef(where + " garrison.unit", g.getStr("unit"));
             t.spawnInterval = g.getFx("interval");
             t.capturable = g.getBool("capturable", true);
-            t.garrisonDefense = g.getFx("defense", Fixed::fromInt(1));
-            t.garrisonDecay = g.getFx("decay", Fixed::fromInt(1));
+            t.garrisonDefense = g.getFx("defense", Real::fromInt(1));
+            t.garrisonDecay = g.getFx("decay", Real::fromInt(1));
         }
         t.entersGarrison = tj.getBool("entersGarrison", false);
         if (const Json& c = tj["capture"]; c.isObject()) {
-            t.captureTime = c.getFx("time", Fixed::fromInt(10));
+            t.captureTime = c.getFx("time", Real::fromInt(10));
             t.captureRadius = c.getFx("radius", t.captureRadius);
             t.victoryPoint = c.getBool("victoryPoint", false);
             t.capturesRegion = c.getBool("region", false);
@@ -668,7 +668,7 @@ Rules loadRules(const Json& j) {
         }
         t.worker = tj.getBool("worker", !t.gathers.empty() || !t.builds.empty());
         t.key = tj.getBool("key", false);
-        bool defaultCounts = t.resourceNode < 0 && t.captureTime.raw == 0 && t.placeOn == kNoType && (!t.invulnerable || t.garrisonMax > 0);
+        bool defaultCounts = t.resourceNode < 0 && t.captureTime == Real{} && t.placeOn == kNoType && (!t.invulnerable || t.garrisonMax > 0);
         t.countsForVictory = tj.getBool("countsForVictory", defaultCounts);
         if (const Json& ws = tj["waveSpawn"]; ws.isObject()) {
             t.waveUnit = typeRef(where + " waveSpawn.unit", ws.getStr("unit"));
@@ -677,9 +677,9 @@ Rules loadRules(const Json& j) {
         for (auto& u : tj["upgrades"].items()) t.upgrades.push_back(typeRef(where + " upgrades", u.str()));
         t.capturable = tj.getBool("capturable", t.capturable);
         if (const Json& d = tj["digs"]; d.isObject()) t.digRate = d.getFx("rate", kFxOne);
-        if (const Json& c = tj["claimer"]; c.isObject()) t.claimerTime = c.getFx("time", Fixed::fromInt(2));
+        if (const Json& c = tj["claimer"]; c.isObject()) t.claimerTime = c.getFx("time", Real::fromInt(2));
         if (const Json& c = tj["claim"]; c.isObject()) {
-            t.claimRadius = c.getFx("radius", Fixed::fromInt(1));
+            t.claimRadius = c.getFx("radius", Real::fromInt(1));
             t.claimRate = c.getFx("rate", kFxOne);
         }
         t.claimedByTerritory = tj.getBool("claimedByTerritory", false);
@@ -696,12 +696,12 @@ Rules loadRules(const Json& j) {
                 out.starve = q.getFx("starve");
                 out.time = q.getFx("time", out.time);
                 amounts(where + " needs." + key + ".cost", q["cost"], out.cost, {});
-                if (out.interval.raw <= 0) fail(where + " needs." + key, "interval must be positive");
+                if (out.interval <= Real{}) fail(where + " needs." + key, "interval must be positive");
             };
             need("hunger", nd.hunger);
             need("sleep", nd.sleep);
             if (const Json& py = n["pay"]; py.isObject()) {
-                nd.payInterval = py.getFx("interval", Fixed::fromInt(120));
+                nd.payInterval = py.getFx("interval", Real::fromInt(120));
                 amounts(where + " needs.pay.amount", py["amount"], nd.pay, {});
             }
             for (auto& wr : n["works"].items()) nd.works.push_back(uint16_t(roomRef(where + " needs.works", wr.str())));
@@ -723,11 +723,11 @@ Rules loadRules(const Json& j) {
             t.attract.weight = a.getFx("weight", t.attract.weight);
         }
         if (const Json& p = tj["portal"]; p.isObject()) {
-            t.portalInterval = p.getFx("interval", Fixed::fromInt(20));
+            t.portalInterval = p.getFx("interval", Real::fromInt(20));
             for (auto& u : p["pool"].items()) t.portalPool.push_back(typeRef(where + " portal.pool", u.str()));
-            if (t.portalInterval.raw <= 0) fail(where + " portal", "interval must be positive");
+            if (t.portalInterval <= Real{}) fail(where + " portal", "interval must be positive");
         }
-        if (const Json& sh = tj["storehouse"]; sh.isObject()) t.storeCapacity = sh.getFx("capacity", Fixed::fromInt(1000));
+        if (const Json& sh = tj["storehouse"]; sh.isObject()) t.storeCapacity = sh.getFx("capacity", Real::fromInt(1000));
         if (const Json& rc = tj["recipe"]; rc.isObject()) {
             t.recipe.enabled = true;
             amounts(where + " recipe.in", rc["in"], t.recipe.in, {});
@@ -737,16 +737,16 @@ Rules loadRules(const Json& j) {
             t.recipe.radius = rc.getFx("radius", t.recipe.radius);
             t.recipe.buffer = std::max<int>(1, int(rc.getInt("buffer", 2)));
             if (t.recipe.out.empty()) fail(where + " recipe", "needs 'out'");
-            if (t.recipe.time.raw <= 0) fail(where + " recipe", "time must be positive");
+            if (t.recipe.time <= Real{}) fail(where + " recipe", "time must be positive");
         }
         if (const Json& cr = tj["carrier"]; cr.isObject()) t.carrierCapacity = cr.getFx("capacity", kFxOne);
         if (tj.has("trainFrom")) t.trainFrom = typeRef(where + " trainFrom", tj.getStr("trainFrom"));
         if (const Json& at = tj["autoTrain"]; at.isObject()) {
             t.autoTrainUnit = typeRef(where + " autoTrain.unit", at.getStr("unit"));
             t.autoTrainInterval = at.getFx("interval", t.autoTrainInterval);
-            if (t.autoTrainInterval.raw <= 0) fail(where + " autoTrain", "interval must be positive");
+            if (t.autoTrainInterval <= Real{}) fail(where + " autoTrain", "interval must be positive");
         }
-        t.score = tj.getFx("score", t.structure ? Fixed::fromInt(5) : Fixed::fromInt(1));
+        t.score = tj.getFx("score", t.structure ? Real::fromInt(5) : Real::fromInt(1));
         t.view = tj["view"];
         if (t.view.has("showUpgradeTarget") && t.view["showUpgradeTarget"].type() != Json::Type::Bool)
             fail(where + " view.showUpgradeTarget", "expected boolean");
@@ -802,7 +802,7 @@ Rules loadRules(const Json& j) {
         r.factions.push_back(f);
     }
 
-    for (auto& u : j["upkeep"].items()) r.upkeep.push_back({u.getFx("supply"), u.getFx("gatherMult", Fixed::fromInt(1))});
+    for (auto& u : j["upkeep"].items()) r.upkeep.push_back({u.getFx("supply"), u.getFx("gatherMult", Real::fromInt(1))});
     if (const Json& rg = j["regions"]; rg.isObject()) {
         r.regions.enabled = true;
         amounts("regions.claimCost", rg["claimCost"], r.regions.claimCost, {});
@@ -819,8 +819,8 @@ Rules loadRules(const Json& j) {
         r.territory.startRadius = int(tr.getInt("startRadius", 0));
         r.territory.buildOnlyOwned = tr.getBool("buildOnlyOwned", false);
         if (const Json& ft = tr["fortify"]; !ft.isNull()) {
-            r.territory.fortifyTime = ft.isObject() ? ft.getFx("time", Fixed::fromInt(2)) : ft.fx();
-            if (r.territory.fortifyTime.raw <= 0) fail("territory.fortify", "time must be positive");
+            r.territory.fortifyTime = ft.isObject() ? ft.getFx("time", Real::fromInt(2)) : ft.fx();
+            if (r.territory.fortifyTime <= Real{}) fail("territory.fortify", "time must be positive");
         }
     }
     if (const Json& h = j["hand"]; h.isObject()) {
@@ -870,10 +870,10 @@ Rules loadRules(const Json& j) {
         r.movement.timeHorizon = mv.getFx("timeHorizon", r.movement.timeHorizon);
         r.movement.planetHpaCells = int(std::clamp<int64_t>(mv.getInt("planetHpaCells", r.movement.planetHpaCells), 0, int64_t(1) << 30));
         r.movement.airOverRock = mv.getBool("airOverRock", true);
-        if (const Json& mb = mv["magicBox"]; !mb.isNull() && !mb.isNumber()) r.movement.magicBox = mb.boolean(false) ? Fixed::fromInt(8) : Fixed{};
+        if (const Json& mb = mv["magicBox"]; !mb.isNull() && !mb.isNumber()) r.movement.magicBox = mb.boolean(false) ? Real::fromInt(8) : Real{};
         else if (mv.has("magicBox")) {
             r.movement.magicBox = mv.getFx("magicBox");
-            if (r.movement.magicBox.raw < 0) fail("movement.magicBox", "expected true / false or a radius >= 0");
+            if (r.movement.magicBox < Real{}) fail("movement.magicBox", "expected true / false or a radius >= 0");
         }
         if (mv.has("blockedGoals")) {
             const std::string bg = mv.getStr("blockedGoals");
@@ -901,7 +901,7 @@ Rules loadRules(const Json& j) {
             r.movement.pathMode = uint8_t(pf == "navmesh" ? 1 : (pf == "composite" || pf == "hybrid") ? 2 : 0);
         }
         if (const Json& hy = mv["hybrid"]; hy.isObject()) {
-            r.movement.hybridMazeRatio = fxClamp(hy.getFx("mazeRatio", r.movement.hybridMazeRatio), Fixed::fromRatio(1, 100), Fixed::fromInt(1));
+            r.movement.hybridMazeRatio = fxClamp(hy.getFx("mazeRatio", r.movement.hybridMazeRatio), Real::fromRatio(1, 100), Real::fromInt(1));
         } else if (mv.has("hybrid")) fail("movement.hybrid", "expected an object");
         if (const Json& ff = mv["flowField"]; ff.isObject()) {
             loadFlowFieldRules(ff, r.movement.flow, "movement.flowField");
@@ -910,7 +910,7 @@ Rules loadRules(const Json& j) {
     // slope classes: types with their own move.maxSlope get a class (pathing and passability per class)
     for (auto& t : r.types) {
         t.pathLayer = uint8_t(t.layer & ~kLayerOrbit);   // bits 4..7 of pathLayer are the slope class
-        if (!r.terrain.heightfield() || t.maxSlope.raw < 0 || (t.layer & kLayerAir)) continue;
+        if (!r.terrain.heightfield() || t.maxSlope < Real{} || (t.layer & kLayerAir)) continue;
         auto& cls = r.terrain.slopeClasses;
         auto it = std::find(cls.begin(), cls.end(), t.maxSlope);
         if (it == cls.end()) {
@@ -921,16 +921,16 @@ Rules loadRules(const Json& j) {
         t.pathLayer = uint8_t(t.layer | ((it - cls.begin() + 1) << 4));
     }
     bool anySettlers = r.buildingStorage || r.roadNetwork.enabled;
-    for (auto& t : r.types) if (t.storeCapacity.raw > 0 || t.recipe.enabled || t.carrierCapacity.raw > 0 || t.trainFrom != kNoType) anySettlers = true;
+    for (auto& t : r.types) if (t.storeCapacity > Real{} || t.recipe.enabled || t.carrierCapacity > Real{} || t.trainFrom != kNoType) anySettlers = true;
     r.settlers = anySettlers;
     bool anyDungeonType = false;
     for (auto& t : r.types)
-        if (t.digRate.raw > 0 || t.claimerTime.raw > 0 || t.claimRate.raw > 0 || t.hasNeeds || t.portalInterval.raw > 0 ||
+        if (t.digRate > Real{} || t.claimerTime > Real{} || t.claimRate > Real{} || t.hasNeeds || t.portalInterval > Real{} ||
             t.autoTrainUnit != kNoType || t.claimedByTerritory) anyDungeonType = true;
     for (auto& t : r.types) if (t.hasNeeds) anyDungeonType = true;
     if (anyDungeonType && !r.territory.enabled) {
         // claimers / portals imply a territory layer
-        for (auto& t : r.types) if (t.claimerTime.raw > 0 || t.claimRate.raw > 0 || t.claimedByTerritory) r.territory.enabled = true;
+        for (auto& t : r.types) if (t.claimerTime > Real{} || t.claimRate > Real{} || t.claimedByTerritory) r.territory.enabled = true;
     }
     loadOriginals(r, j, ep);   // fidelity mechanics (OriginalsData.cpp)
     loadFidelity(r, j, ep);    // foundations, traps (FidelityData.cpp)
@@ -952,17 +952,17 @@ Rules loadRules(const Json& j) {
     // anything beyond the original instant effects switches the effect engine on (old games stay bit-identical)
     bool adv = r.userStatuses > 0 || r.loadoutSlots > 0 || !r.traps.empty();
     for (auto& t : r.types) if (t.onDeath >= 0) adv = true;
-    for (auto& pl : r.payloads) for (auto& e : pl) if (e.kind > EffectKind::Blink || e.chance < Fixed::fromInt(1) || e.targetChance < Fixed::fromInt(1) || e.randomAmount || e.useWeaponDamage || e.limit > 0 || e.filter.explicitShape) adv = true;
-    for (auto& rs : r.resources) if (rs.regen.raw != 0) adv = true;
+    for (auto& pl : r.payloads) for (auto& e : pl) if (e.kind > EffectKind::Blink || e.chance < Real::fromInt(1) || e.targetChance < Real::fromInt(1) || e.randomAmount || e.useWeaponDamage || e.limit > 0 || e.filter.explicitShape) adv = true;
+    for (auto& rs : r.resources) if (rs.regen != Real{}) adv = true;
     for (auto& t : r.types) {
         if (!t.statuses.empty() || t.blocksLanes || t.level != 1) adv = true;
-        for (auto& wd : t.weapons) if (wd.onHit >= 0 || wd.chargeTime.raw > 0) adv = true;
+        for (auto& wd : t.weapons) if (wd.onHit >= 0 || wd.chargeTime > Real{}) adv = true;
         for (auto& a : t.abilities)
-            if (a.castTime.raw > 0 || a.backswing.raw > 0 || a.channel || a.chargesMax > 0 || !a.levels.empty() || a.initialCooldown.raw > 0 ||
+            if (a.castTime > Real{} || a.backswing > Real{} || a.channel || a.chargesMax > 0 || !a.levels.empty() || a.initialCooldown > Real{} ||
                 !a.cost.empty() || !a.requires_.empty() || a.smart != SmartRule::Auto || a.target > TargetKind::Point) adv = true;
     }
     for (auto& a : r.playerAbilities)
-        if (!a.levels.empty() || a.passive || a.autoEvery.raw > 0 || a.castTime.raw > 0 || !a.requires_.empty() || a.initialCooldown.raw > 0 ||
+        if (!a.levels.empty() || a.passive || a.autoEvery > Real{} || a.castTime > Real{} || !a.requires_.empty() || a.initialCooldown > Real{} ||
             (a.target != TargetKind::Point && a.target != TargetKind::None) || a.smart != SmartRule::Auto) adv = true;
     r.advancedEffects = adv;
     r.dungeon = anyDungeonType || r.territory.enabled || !r.diggables.empty() || !r.rooms.empty() || r.hand.max > 0 ||

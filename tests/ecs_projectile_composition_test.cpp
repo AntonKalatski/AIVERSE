@@ -45,7 +45,7 @@ static void exerciseSharedSweptContacts() {
     checkSweep(atEnd && atEnd.target->id==18 &&
                atEnd.fraction==1_fx,
                "projectile endpoint contact must be accepted");
-    const auto expanded=query(tied,{Fixed{},Fixed{},1_fx});
+    const auto expanded=query(tied,{Real{},Real{},1_fx});
     checkSweep(expanded && expanded.target->id==4 &&
                expanded.fraction==2_fx/10_fx,
                "swept radius did not expand the target hitbox");
@@ -64,25 +64,25 @@ static void exerciseSharedBounceMotion() {
     checkSweep(collision.add({51,{{-10_fx,-2_fx,-10_fx},
                                    {10_fx,0_fx,10_fx}}}),
                "bounce fixture ground collider invalid");
-    const Fixed dt=Fixed::fromRatio(1,20);
+    const Real dt=Real::fromRatio(1,20);
     struct Case {Vec3 position,velocity;};
     const std::vector<Case> cases{
         {{0_fx,1_fx,0_fx},{0_fx,-20_fx,0_fx}},
         {{0_fx,1_fx,0_fx},{2_fx,4_fx,1_fx}},
-        {{0_fx,Fixed::fromRatio(1,10),0_fx},{1_fx,-3_fx,0_fx}}
+        {{0_fx,Real::fromRatio(1,10),0_fx},{1_fx,-3_fx,0_fx}}
     };
     for(const Case& initial:cases) {
         Vec3 expectedPosition=initial.position;
         Vec3 expectedVelocity=initial.velocity;
         expectedVelocity.y-=10_fx*dt;
         const auto delta=expectedVelocity*dt;
-        const Vec3 half{Fixed::fromRatio(1,10),
-                        Fixed::fromRatio(1,10),
-                        Fixed::fromRatio(1,10)};
+        const Vec3 half{Real::fromRatio(1,10),
+                        Real::fromRatio(1,10),
+                        Real::fromRatio(1,10)};
         const auto hit=collision.cast(expectedPosition,delta,half);
         if(hit.hit) {
-            expectedPosition+=delta*fxMax(Fixed{},
-                hit.fraction-Fixed::fromRatio(1,100));
+            expectedPosition+=delta*fxMax(Real{},
+                hit.fraction-Real::fromRatio(1,100));
             expectedVelocity=(expectedVelocity-hit.normal*
                 expectedVelocity.dot(hit.normal)*2_fx)/2_fx;
         } else expectedPosition+=delta;
@@ -117,12 +117,12 @@ public:
         for(int i=0;i<4;++i) {
             Entity projectile=w.create();
             lg::ProjectileFlightComponent data;
-            data.config.gravity=Fixed{};
+            data.config.gravity=Real{};
             data.config.lifetime=60;
             data.config.maxBounces=0;
-            data.config.radius=Fixed::fromRatio(1,20);
-            data.state.position={Fixed::fromInt(i*2-3),1_fx,Fixed{}};
-            data.state.velocity={Fixed{},Fixed{},20_fx};
+            data.config.radius=Real::fromRatio(1,20);
+            data.state.position={Real::fromInt(i*2-3),1_fx,Real{}};
+            data.state.velocity={Real{},Real{},20_fx};
             data.owner=owner;
             data.shotId=uint32_t(100+i);
             w.add<lg::ProjectileFlightComponent>(projectile,data);
@@ -144,10 +144,10 @@ public:
                 if(!w.alive(e))return;
                 h.u64(e.packed());
                 h.u32(v.shotId);
-                h.i64(v.state.position.x.raw);
-                h.i64(v.state.position.y.raw);
-                h.i64(v.state.position.z.raw);
-                h.i64(v.state.velocity.z.raw);
+                h.i64(q16(v.state.position.x));
+                h.i64(q16(v.state.position.y));
+                h.i64(q16(v.state.position.z));
+                h.i64(q16(v.state.velocity.z));
                 h.u32(v.state.age);
             });
         const auto* log=w.resourceConst<ImpactLog>();

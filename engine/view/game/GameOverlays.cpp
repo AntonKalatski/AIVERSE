@@ -111,8 +111,8 @@ uint32_t GameOverlays::entityFlags(const SceneObject& o) const {
     if (o.carry > 0) f |= kOvCarrying;
     if (o.hasTarget) f |= kOvAttacking;
     if (t.resourceNode >= 0) f |= kOvResource;
-    if (t.maxEnergy.raw > 0) f |= kOvEnergy;
-    for (auto& wd : t.weapons) if (wd.range > Fixed::fromRatio(3, 2)) { f |= kOvRanged; break; }
+    if (t.maxEnergy > Real{}) f |= kOvEnergy;
+    for (auto& wd : t.weapons) if (wd.range > Real::fromRatio(3, 2)) { f |= kOvRanged; break; }
     for (auto& ab : t.abilities) if (ab.aura) { f |= kOvAura; break; }
     return f;
 }
@@ -247,7 +247,7 @@ bool GameOverlays::cellTest(OvPred p, int x, int y) const {
     }
     case OvPred::Walkable: return (g.flags[i] & kCellGround) && (g.blocked.size() <= i || !g.blocked[i]);
     case OvPred::Water: return (g.flags[i] & kCellWater) != 0;
-    case OvPred::Resource: return g.fieldRes.size() > i && g.fieldRes[i] >= 0 && g.fieldAmt[i].raw > 0 && vis() >= 1;
+    case OvPred::Resource: return g.fieldRes.size() > i && g.fieldRes[i] >= 0 && g.fieldAmt[i] > Real{} && vis() >= 1;
     case OvPred::Creep: return g.creep.size() > i && g.creep[i] != 0;
     case OvPred::Road: return (g.flags[i] & kCellRoad) != 0;
     case OvPred::Region: return g.region.size() > i && g.region[i] >= 0;
@@ -269,15 +269,15 @@ void GameOverlays::processEvents(const GameScene& s) {
     popups_.erase(std::remove_if(popups_.begin(), popups_.end(), [&](const Popup& p) {
         return p.def >= set_.defs.size() || time_ - p.born > double(set_.defs[p.def].event.lifetime); }), popups_.end());
     const size_t globalCap = quality_ == OverlayQuality::Low ? 24 : quality_ == OverlayQuality::Medium ? 96 : 256;
-    using BountyRows = std::vector<std::pair<uint16_t, Fixed>>;
+    using BountyRows = std::vector<std::pair<uint16_t, Real>>;
     std::map<uint64_t, BountyRows> rewards;
     if (s.tick != lastTick_) for (const auto& ev : s.events)
         if (ev.type == kEvBounty && ev.subjectKey != UINT64_MAX &&
             ev.resource < rules_->resources.size() && ev.value > 0) {
             auto& rows = rewards[ev.subjectKey];
             auto it = std::find_if(rows.begin(), rows.end(), [&](const auto& row) { return row.first == ev.resource; });
-            if (it == rows.end()) rows.push_back({ev.resource, Fixed::fromRaw(ev.value)});
-            else it->second += Fixed::fromRaw(ev.value);
+            if (it == rows.end()) rows.push_back({ev.resource, fromQ16(ev.value)});
+            else it->second += fromQ16(ev.value);
         }
     auto spawn = [&](size_t di, const SimEvent& ev, uint32_t salt) {
         const uint16_t kind = ev.type; const uint8_t player = ev.player;
@@ -290,7 +290,7 @@ void GameOverlays::processEvents(const GameScene& s) {
         if (w && a.valid()) {
             if (auto* ow = w->tryGet<Owner>(a)) owner = ow->player;
             if (auto* u = w->tryGet<Unit>(a)) type = u->type;
-            if (kind != kViewEventOrder && pos.x.raw == 0 && pos.z.raw == 0) if (auto* tr = w->tryGet<Transform>(a)) pos = tr->pos;
+            if (kind != kViewEventOrder && pos.x == Real{} && pos.z == Real{}) if (auto* tr = w->tryGet<Transform>(a)) pos = tr->pos;
         }
         if (ev.subjectType < rules_->types.size()) type = ev.subjectType;
         if (ev.subjectOwner <= UINT8_MAX) owner = uint8_t(ev.subjectOwner);
@@ -302,11 +302,11 @@ void GameOverlays::processEvents(const GameScene& s) {
             auto it = rewards.find(ev.subjectKey);
             if (it != rewards.end()) bounty = it->second;
         } else if (kind == kEvBounty && ev.resource < rules_->resources.size() && value > 0)
-            bounty.push_back({ev.resource, Fixed::fromRaw(value)});
-        Fixed selectedBounty{};
+            bounty.push_back({ev.resource, fromQ16(value)});
+        Real selectedBounty{};
         if (d.event.bountyResource >= 0) {
             for (const auto& row : bounty) if (row.first == d.event.bountyResource) selectedBounty += row.second;
-            if (selectedBounty.raw <= 0) return;
+            if (selectedBounty <= Real{}) return;
         }
         if (d.event.by && !(d.event.by & relation(player))) return;
         if (d.event.on && !(d.event.on & relation(owner))) return;
@@ -324,9 +324,9 @@ void GameOverlays::processEvents(const GameScene& s) {
         Popup p;
         p.def = uint16_t(di); p.kind = kind; p.born = time_; p.value = value; p.owner = owner; p.player = player; p.type = type;
         p.pos = toF(pos); p.critical = critical; p.bounty = std::move(bounty);
-        if (kind == kEvBounty) { p.res = int16_t(ev.resource); p.amount = float(Fixed::fromRaw(value).toDouble()); }
+        if (kind == kEvBounty) { p.res = int16_t(ev.resource); p.amount = float(fromQ16(value).toDouble()); }
         if (d.event.bountyResource >= 0) { p.res = int16_t(d.event.bountyResource); p.amount = float(selectedBounty.toDouble()); }
-        if (kind == kEvHit) p.amount = float(Fixed::fromRaw(value).toDouble());
+        if (kind == kEvHit) p.amount = float(fromQ16(value).toDouble());
         if (kind == kEvGathered) {
             p.res = int16_t(value);
             auto it = carry_.find(a.packed());
@@ -350,7 +350,7 @@ void GameOverlays::processEvents(const GameScene& s) {
     if (ctx_.pings)
         for (size_t pi = 0; pi < ctx_.pings->size(); ++pi) {
             const OverlayPing& pg = (*ctx_.pings)[pi];
-            Vec3 pos{Fixed::fromRatio(int64_t(pg.pos.x * 256), 256), Fixed{}, Fixed::fromRatio(int64_t(pg.pos.z * 256), 256)};
+            Vec3 pos{Real::fromRatio(int64_t(pg.pos.x * 256), 256), Real{}, Real::fromRatio(int64_t(pg.pos.z * 256), 256)};
             for (size_t di = 0; di < set_.defs.size(); ++di)
                 if (set_.defs[di].hasEvent) spawn(di, SimEvent{kOvEventPing, pg.player, kNullEntity, kNullEntity, 0, pos}, uint32_t(time_ * 1000) + uint32_t(pi));
         }
@@ -380,7 +380,7 @@ void GameOverlays::spawnPreviewPopups() {
         p.critical = d.event.critical == 1;
         if ((p.kind == kEvDied || p.kind == kEvBounty) && !rules_->resources.empty()) {
             p.res = int16_t(d.event.bountyResource >= 0 ? d.event.bountyResource : 0);
-            p.bounty.push_back({uint16_t(p.res), Fixed::fromInt(12)});
+            p.bounty.push_back({uint16_t(p.res), Real::fromInt(12)});
         }
         if (ctx_.hasCursor) p.pos = ctx_.cursor;
         else if (!scene_->objects.empty()) { p.pos = scene_->objects[0].pos; p.type = scene_->objects[0].type; }
@@ -506,7 +506,7 @@ bool GameOverlays::gather(const OverlayDef& d, size_t di, bool screenPass) {
                     for (auto& ord : od->queue) {
                         Vec3 p = ord.point;
                         if (ord.target.valid()) if (auto* tt = w->tryGet<Transform>(ord.target)) p = tt->pos;
-                        if (p.x.raw == 0 && p.z.raw == 0) continue;
+                        if (p.x == Real{} && p.z == Real{}) continue;
                         pathPts_.push_back(toF(p));
                     }
             } else if (d.anchor == OvAnchor::Route) {
@@ -574,7 +574,7 @@ float GameOverlays::valueOf(const OverlayDef& d, const SceneObject& o) const {
     case OvValue::Build: return o.build;
     case OvValue::Garrison: return t.garrisonMax > 0 && o.garrison >= 0 ? float(o.garrison) / float(t.garrisonMax) : 0;
     case OvValue::Energy:
-        if (w && o.entity.valid() && t.maxEnergy.raw > 0) if (auto* u = w->tryGet<Unit>(o.entity)) return float((u->energy / t.maxEnergy).toDouble());
+        if (w && o.entity.valid() && t.maxEnergy > Real{}) if (auto* u = w->tryGet<Unit>(o.entity)) return float((u->energy / t.maxEnergy).toDouble());
         return 0;
     case OvValue::Production:
         if (w && o.entity.valid()) if (auto* pr = w->tryGet<Production>(o.entity); pr && !pr->queue.empty()) return float(pr->queue.front().progress.toDouble());
@@ -622,7 +622,7 @@ const std::string& GameOverlays::format(const OverlayDef& d, const Inst& in) {
         }
         else if (key.rfind("bounty:", 0) == 0) {
             const int resource = rules_->findResource(key.substr(7));
-            Fixed amount{};
+            Real amount{};
             if (p && resource >= 0) for (const auto& row : p->bounty) if (row.first == resource) amount += row.second;
             appendNumber(text_, amount.toDouble());
         }

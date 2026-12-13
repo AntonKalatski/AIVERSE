@@ -741,8 +741,8 @@ private:
                 ImVec2 p0 = ImGui::GetCursorScreenPos();
                 ImGui::GetWindowDrawList()->AddRectFilled(p0, ImVec2(p0.x + ImGui::GetContentRegionAvail().x * share, p0.y + ImGui::GetTextLineHeight()), IM_COL32(90, 140, 220, 60));
                 ImGui::TextUnformatted(rw.path.c_str());
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s\n%s -> %s (%s)", rw.path.c_str(), mb(rw.raw).c_str(), mb(rw.stored).c_str(), rw.codec.c_str());
-                ImGui::TableNextColumn(); ImGui::TextUnformatted(mb(rw.raw).c_str());
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s\n%s -> %s (%s)", rw.path.c_str(), mb(q16(rw)).c_str(), mb(rw.stored).c_str(), rw.codec.c_str());
+                ImGui::TableNextColumn(); ImGui::TextUnformatted(mb(q16(rw)).c_str());
                 ImGui::TableNextColumn(); ImGui::Text("%s", mb(rw.stored).c_str());
                 ImGui::TableNextColumn();
                 {   // compression: default / store / level

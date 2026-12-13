@@ -71,11 +71,11 @@ static void graphOperableWindow(){
     auto bad=recipe();bad.features[1].operable=true;
     CHECK(!generator.generateRecipe(style,bad));
     // Window leaf geometry: halves split horizontally, rise together.
-    const world::Bounds b{{0_fx,1_fx,0_fx},{2_fx,2_fx,Fixed::fromRatio(9,25)}};
+    const world::Bounds b{{0_fx,1_fx,0_fx},{2_fx,2_fx,Real::fromRatio(9,25)}};
     const auto closed=BuildingDualLeafOwner::leafBounds(b,0,BuildingFeatureKind::Window);
     const auto half=BuildingDualLeafOwner::leafBounds(b,500,BuildingFeatureKind::Window);
     CHECK(closed.first.max.x==1_fx&&closed.second.min.x==1_fx);
-    CHECK(half.first.min.y==Fixed::fromRatio(3,2)&&half.second.max.y==Fixed::fromRatio(5,2));
+    CHECK(half.first.min.y==Real::fromRatio(3,2)&&half.second.max.y==Real::fromRatio(5,2));
     CHECK(half.first.min.x==0_fx&&half.second.max.x==2_fx);
     std::puts("operable window graph + leaf geometry: PASS");
 }

@@ -24,7 +24,7 @@ class GameHost;
 
 struct CareerRank {
     std::string name;
-    Fixed points;                        // reached at this many
+    Real points;                        // reached at this many
     std::vector<std::string> perks;      // gained here, kept on higher ranks
 };
 
@@ -42,7 +42,7 @@ struct CareerRules {
 
 struct CareerProgress {
     bool joined = false;
-    Fixed points;
+    Real points;
 };
 
 struct CareerStore {
@@ -70,7 +70,7 @@ public:
     // simulation code only
     bool join(Simulation& sim, uint8_t player, int career);               // false: already in, or unknown
     bool leave(Simulation& sim, uint8_t player, int career);              // the points are lost
-    int add(Simulation& sim, uint8_t player, int career, Fixed points);   // ranks gained (negative: lost); 0 when not joined
+    int add(Simulation& sim, uint8_t player, int career, Real points);   // ranks gained (negative: lost); 0 when not joined
     // A player's careers as data that outlives the match (a server keeps it with his account): {"police": raw points}.
     // load replaces what the slot has (unknown careers are skipped); clear empties the slot for the next player.
     Json save(Simulation& sim, uint8_t player) const;
@@ -78,7 +78,7 @@ public:
     void clear(Simulation& sim, uint8_t player);
 
 private:
-    int rankOf(const CareerType& c, Fixed points) const;
+    int rankOf(const CareerType& c, Real points) const;
 
     GameHost* m_ = nullptr;
     CareerRules rules_;

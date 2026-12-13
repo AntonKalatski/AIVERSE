@@ -20,7 +20,7 @@ bool computer(Simulation& sim,std::uint8_t slot){
 }
 bool owns(const World& w,Entity e,std::uint8_t player){
     const auto* o=w.tryGetConst<Owner>(e);const auto* u=w.tryGetConst<g::Unit>(e);
-    return w.alive(e)&&o&&o->player==player&&u&&u->hp.raw>0&&
+    return w.alive(e)&&o&&o->player==player&&u&&u->hp > Real{}&&
         !(u->flags&(g::kUnitOffMap|g::kUnitPossessed|g::kUnitUnderConstruction));
 }
 class DirectorLab final:public g::NativeModule{
@@ -50,7 +50,7 @@ public:
         if(cell.size()!=2||type<0||std::size_t(type)>=game.rules().types.size())
             fail("directorLab","invalid challenge content");
         const auto& unitType=game.rules().types[type];
-        if(unitType.structure||unitType.speed.raw<=0||unitType.weapons.empty())
+        if(unitType.structure||unitType.speed <= Real{}||unitType.weapons.empty())
             fail("directorLab","challenge must be a mobile armed unit");
         const auto& grid=game.state(sim).grid;
         const auto x=u32(cell[0],"directorLab.spawnCell.x",0,grid.w-1);
@@ -79,8 +79,8 @@ public:
                 if(computer(current,participant)&&owns(w,anchor,participant)){
                     const auto* u=static_cast<const World&>(w).tryGetConst<g::Unit>(anchor);
                     const auto maximum=game.stat(current,anchor,g::Stat::MaxHp);
-                    if(u&&maximum.raw>0){
-                        const auto health=std::clamp<int64_t>((u->hp/maximum*Fixed::fromInt(1000)).floorInt(),0,1000);
+                    if(u&&maximum > Real{}){
+                        const auto health=std::clamp<int64_t>((u->hp/maximum*Real::fromInt(1000)).floorInt(),0,1000);
                         const auto* progress=static_cast<const World&>(w).resourceConst<Progress>();
                         // Health is the actual observation, not a scripted
                         // tick threshold. Active challenge raises pressure.
@@ -170,7 +170,7 @@ public:
                 bool occupied=false;
                 static_cast<const World&>(w).eachExistingConst<Transform>([&](Entity e,const Transform& tr){
                     if(w.alive(e)&&static_cast<const World&>(w).tryGetConst<g::Unit>(e)&&
-                       (tr.pos-spawnPoint).xz().length()<Fixed::fromInt(2))occupied=true;
+                       (tr.pos-spawnPoint).xz().length()<Real::fromInt(2))occupied=true;
                 });
                 if(occupied)continue;
                 const auto e=game.spawn(current,uint16_t(type),enemy,spawnPoint);

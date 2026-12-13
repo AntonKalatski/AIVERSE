@@ -21,7 +21,7 @@ int main(int argc,char** argv){
 
     world::SpatialWorld spatial;
     for(uint32_t i=10000;i<20000;++i)
-        check(spatial.add({i,{{Fixed::fromInt(i),20_fx,0_fx},{Fixed::fromInt(i+1),21_fx,1_fx}}}),"background");
+        check(spatial.add({i,{{Real::fromInt(i),20_fx,0_fx},{Real::fromInt(i+1),21_fx,1_fx}}}),"background");
     auto unrelated=spatial.colliderGeneration(10000);
     BuildingCirculationEcsScene<TestBody> owner;
     bool blocked=true;unsigned checks=0;

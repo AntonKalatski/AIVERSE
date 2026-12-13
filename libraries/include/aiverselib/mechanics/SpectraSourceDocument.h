@@ -21,7 +21,7 @@ inline SpectraSourceComponent readSpectraSourceDocument(const Json& doc){
     const double scale=doc["scale"].toDouble();
     if(!doc["scale"].isNumber()||!std::isfinite(scale)||scale<0.001||scale>100)
         throw std::runtime_error("SpectraFX scale must be 0.001..100");
-    source.scale=Fixed::fromRaw(int64_t(std::llround(scale*double(Fixed::kOne))));
+    source.scale=fromQ16(int64_t(std::llround(scale*double(kQ16One))));
     const auto revision=doc["revision"].integer(-1);
     if(!doc["revision"].isNumber()||revision<0||revision>4294967295LL||
        doc["revision"].numberLiteral().find_first_of(".eE-")!=std::string::npos)
@@ -37,7 +37,7 @@ inline SpectraSourceComponent readSpectraSourceDocument(const Json& doc){
             const double n=value.toDouble();
             if(!spectra::instanceParameterNameOk(name)||!value.isNumber()||!std::isfinite(n)||std::abs(n)>1e7)
                 throw std::runtime_error("Invalid SpectraFX parameter: "+name);
-            source.parameters.emplace(name,Fixed::fromRaw(int64_t(std::llround(n*double(Fixed::kOne)))));
+            source.parameters.emplace(name,fromQ16(int64_t(std::llround(n*double(kQ16One)))));
         }
     }
     return source;

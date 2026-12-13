@@ -11,13 +11,13 @@ direct_control::Input DirectControl::requantize(const DirectControlRules& r, dir
 }
 
 Vec3 DirectControl::direction(int32_t angle) {
-    const Fixed t = Fixed::fromRaw(int64_t(angle & 0xFFFF));   // Q16 turns: one binary step = one raw unit
-    return {fxSinTurns(t), Fixed{}, fxCosTurns(t)};
+    const Real t = fromQ16(int64_t(angle & 0xFFFF));   // Q16 turns: one binary step = one raw unit
+    return {fxSinTurns(t), Real{}, fxCosTurns(t)};
 }
 
 int32_t DirectControl::angleOf(Vec3 d) {
-    if (d.x.raw == 0 && d.z.raw == 0) return 0;
-    return int32_t((fxAtan2Turns(d.x, d.z).raw + direct_control::kAngleSteps) & 0xFFFF);
+    if (d.x == Real{} && d.z == Real{}) return 0;
+    return int32_t((q16(fxAtan2Turns(d.x, d.z)) + direct_control::kAngleSteps) & 0xFFFF);
 }
 
 } // namespace aiverse::game

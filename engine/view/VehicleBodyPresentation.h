@@ -33,7 +33,7 @@ struct VehicleBodyPose {
 };
 
 namespace vehicle_body_detail {
-inline float f(Fixed v) { return float(v.toDouble()); }
+inline float f(Real v) { return float(v.toDouble()); }
 inline constexpr float kTwoPi = 6.2831853f;
 }
 

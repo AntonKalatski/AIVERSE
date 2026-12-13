@@ -16,10 +16,10 @@ bool ActorHost::stepProgrammedProjectile(Simulation& sim,Projectile& p,
                                      std::vector<Projectile>& children,
                                      std::size_t liveCount) {
     auto& state_=state(sim);
-    const Vec3 up{Fixed{},1_fx,Fixed{}};
+    const Vec3 up{Real{},1_fx,Real{}};
     auto& s=p.program;
         const auto& weapon=config_.weapons[p.weapon];const auto& f=weapon.flight;
-        bool alive=s.distanceLeft>Fixed{}&&s.lifetimeLeft>Fixed{};
+        bool alive=s.distanceLeft>Real{}&&s.lifetimeLeft>Real{};
         struct Candidate {Entity id;Vec3 centre;world::Bounds bounds;};
         auto candidates=[&](){
             std::vector<Candidate> out;
@@ -34,7 +34,7 @@ bool ActorHost::stepProgrammedProjectile(Simulation& sim,Projectile& p,
             }
             for(const auto& v:vehicles(sim))if(v.health>0&&v.driver!=p.owner){
                 const Entity id{201u+v.id,0};
-                if(!projectile::seen(s,id))out.push_back({id,v.pos+up, {v.pos-Vec3{1_fx,Fixed{},2_fx},v.pos+Vec3{1_fx,2_fx,2_fx}}});
+                if(!projectile::seen(s,id))out.push_back({id,v.pos+up, {v.pos-Vec3{1_fx,Real{},2_fx},v.pos+Vec3{1_fx,2_fx,2_fx}}});
             }
             std::sort(out.begin(),out.end(),[](const auto& a,const auto& b){return a.id.index<b.id.index;});
             return out;
@@ -48,21 +48,21 @@ bool ActorHost::stepProgrammedProjectile(Simulation& sim,Projectile& p,
             children.push_back(std::move(child));
         };
         auto split=[&](size_t i){projectile::split(s,p.programSpeed,f,i,up,spawn);};
-        Fixed time=fxMin(sim.dt(),s.lifetimeLeft);
-        while(alive&&time>Fixed{}) {
-            Fixed dt=projectile::sliceTime(s,p.programSpeed,time,s.ballistic);
+        Real time=fxMin(sim.dt(),s.lifetimeLeft);
+        while(alive&&time>Real{}) {
+            Real dt=projectile::sliceTime(s,p.programSpeed,time,s.ballistic);
             for(size_t i=0;i<s.cursor;++i){const auto& m=f.modifiers[i];
                 if(m.kind!=projectile::ProjectileModKind::Split||!m.timed||(s.consumed&(1u<<i)))continue;
                 if(s.age>=m.after)split(i);else dt=fxMin(dt,m.after-s.age);
             }
             auto targets=candidates();
             if(f.homing)for(const auto& t:targets)if(t.id==p.programTarget){
-                auto heading=fxNormalize(t.centre-p.pos);if(heading.lengthSq()>Fixed{})s.direction=heading;
+                auto heading=fxNormalize(t.centre-p.pos);if(heading.lengthSq()>Real{})s.direction=heading;
             }
             Vec3 delta=projectile::displacement(s,p.programSpeed,up,dt);
-            Fixed length=projectile::magnitude(delta);
+            Real length=projectile::magnitude(delta);
             if(length>s.distanceLeft){auto ratio=s.distanceLeft/length;delta=delta*ratio;dt*=ratio;length=s.distanceLeft;}
-            Fixed fraction=1_fx;std::optional<Candidate> victim;
+            Real fraction=1_fx;std::optional<Candidate> victim;
             const Vec3 extent{s.radius,s.radius,s.radius};
             // The same sweep query now serves actor physical/projectile-program
             // flight and any other native game. Endpoint hits and stable
@@ -89,10 +89,10 @@ bool ActorHost::stepProgrammedProjectile(Simulation& sim,Projectile& p,
                     }
                 }
             }
-            const Fixed elapsed=dt*fraction;
+            const Real elapsed=dt*fraction;
             p.pos+=delta*fraction;s.verticalSpeed-=s.gravity*elapsed;
-            s.distanceLeft=fxMax(Fixed{},s.distanceLeft-length*fraction);
-            s.lifetimeLeft=fxMax(Fixed{},s.lifetimeLeft-elapsed);s.age+=elapsed;time-=elapsed;
+            s.distanceLeft=fxMax(Real{},s.distanceLeft-length*fraction);
+            s.lifetimeLeft=fxMax(Real{},s.lifetimeLeft-elapsed);s.age+=elapsed;time-=elapsed;
             if(wall){
                 auto material=penetrable_.find(wall);
                 if(material!=penetrable_.end()&&p.penetration>=material->second&&p.piercedCount<8){
@@ -101,9 +101,9 @@ bool ActorHost::stepProgrammedProjectile(Simulation& sim,Projectile& p,
             }else if(victim){
                 if(s.hit.size()>=256){alive=false;break;}
                 s.hit.push_back(victim->id);
-                const Fixed scale=s.damageScale;
-                auto branch=projectile::contact(s,p.programSpeed,f,split,[&](Fixed radius)->std::optional<projectile::Target>{
-                    std::optional<projectile::Target> result;Fixed best=radius;
+                const Real scale=s.damageScale;
+                auto branch=projectile::contact(s,p.programSpeed,f,split,[&](Real radius)->std::optional<projectile::Target>{
+                    std::optional<projectile::Target> result;Real best=radius;
                     for(const auto& t:candidates()){
                         auto offset=t.centre-p.pos;auto distance=offset.length();
                         if(distance>best)continue;
@@ -115,21 +115,21 @@ bool ActorHost::stepProgrammedProjectile(Simulation& sim,Projectile& p,
                     return result;
                 });
                 if(branch)spawn(std::move(*branch));
-                int32_t amount=int32_t((Fixed::fromInt(p.damage)*scale).floorInt());
+                int32_t amount=int32_t((Real::fromInt(p.damage)*scale).floorInt());
                 if(victim->id.gen){
                     auto actor=character(sim,uint8_t(victim->id.index));bool head=false;
                     if(config_.systems.enabled){
                         auto relative=p.pos.y-actor.pos.y;auto height=stanceHeight(actor,config_.motor);
-                        head=relative>height*Fixed::fromRatio(4,5);
-                        if(head)amount=int32_t((Fixed::fromInt(amount)*weapon.headMultiplier).floorInt());
-                        else if(relative<height*Fixed::fromRatio(2,5))amount=int32_t((Fixed::fromInt(amount)*weapon.limbMultiplier).floorInt());
+                        head=relative>height*Real::fromRatio(4,5);
+                        if(head)amount=int32_t((Real::fromInt(amount)*weapon.headMultiplier).floorInt());
+                        else if(relative<height*Real::fromRatio(2,5))amount=int32_t((Real::fromInt(amount)*weapon.limbMultiplier).floorInt());
                     }
                     damage(sim,p.owner,actor,amount,head);
                 }else damageVehicle(sim,p.owner,victim->id.index-201u,amount);
                 sim.emit({1,p.owner,{}, {},int32_t(victim->id.index),p.pos});
                 alive=!branch&&projectile::pass(s,f);
             }
-            alive=alive&&s.distanceLeft>Fixed{}&&s.lifetimeLeft>Fixed{}&&
+            alive=alive&&s.distanceLeft>Real{}&&s.lifetimeLeft>Real{}&&
                 fxAbs(p.pos.x)<=config_.worldLimit&&fxAbs(p.pos.y)<=config_.worldLimit&&fxAbs(p.pos.z)<=config_.worldLimit;
             if(alive)for(size_t i=0;i<s.cursor;++i){const auto& m=f.modifiers[i];
                 if(m.kind==projectile::ProjectileModKind::Split&&m.timed&&!(s.consumed&(1u<<i))&&s.age>=m.after)split(i);

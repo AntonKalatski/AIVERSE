@@ -20,15 +20,15 @@ int failures = 0;
 Settings grid() {
     Settings s;
     s.width = 16; s.height = 12; s.cellSizeMeters = 4; s.seed = 5;
-    s.baseTemperature = Fixed::fromInt(24); s.baseHumidity = Fixed::fromRatio(3, 10);
+    s.baseTemperature = Real::fromInt(24); s.baseHumidity = Real::fromRatio(3, 10);
     return s;
 }
 
 // Fire changes only through the tornado (no spread / growth / burn-out).
 DisasterConfig frozenFire() {
     DisasterConfig c;
-    c.fireSpreadRate = Fixed{}; c.fireGrowthRate = Fixed{}; c.fuelConsumptionRate = Fixed{};
-    c.rainSuppressionRate = Fixed{}; c.wetnessSuppressionRate = Fixed{};
+    c.fireSpreadRate = Real{}; c.fireGrowthRate = Real{}; c.fuelConsumptionRate = Real{};
+    c.rainSuppressionRate = Real{}; c.wetnessSuppressionRate = Real{};
     return c;
 }
 
@@ -36,36 +36,36 @@ StormEvent vortex(Vec3 at) {
     StormEvent e;
     e.kind = StormKind::Tornado;
     e.center = at;
-    e.eyeRadiusMeters = Fixed::fromInt(3);
-    e.outerRadiusMeters = Fixed::fromInt(14);
-    e.heightMeters = Fixed::fromInt(60);
-    e.tangentialWind = Fixed::fromInt(45);
-    e.updraft = Fixed::fromInt(18);
-    e.radialInflow = Fixed::fromInt(5);
+    e.eyeRadiusMeters = Real::fromInt(3);
+    e.outerRadiusMeters = Real::fromInt(14);
+    e.heightMeters = Real::fromInt(60);
+    e.tangentialWind = Real::fromInt(45);
+    e.updraft = Real::fromInt(18);
+    e.radialInflow = Real::fromInt(5);
     return e;
 }
 
-TornadoTrack straight(Fixed toX, Fixed z, Fixed speedPerTick) {
+TornadoTrack straight(Real toX, Real z, Real speedPerTick) {
     TornadoTrack t;
     t.mode = TornadoPathMode::Waypoints;
     t.speedPerTick = speedPerTick;
-    t.waypoints = {{toX, Fixed{}, z}};
+    t.waypoints = {{toX, Real{}, z}};
     t.rampTicks = 0;
     return t;
 }
 
-Vec3 at(int x, int z) { return {Fixed::fromInt(x), Fixed{}, Fixed::fromInt(z)}; }
+Vec3 at(int x, int z) { return {Real::fromInt(x), Real{}, Real::fromInt(z)}; }
 
 struct Water {   // open water for x >= edge
-    Fixed edge = Fixed::fromInt(1000000);
-    static Fixed depth(void* user, Fixed x, Fixed) {
-        return x >= static_cast<Water*>(user)->edge ? Fixed::fromInt(2) : Fixed{};
+    Real edge = Real::fromInt(1000000);
+    static Real depth(void* user, Real x, Real) {
+        return x >= static_cast<Water*>(user)->edge ? Real::fromInt(2) : Real{};
     }
 };
 
 struct Damage {
-    std::map<std::uint64_t, Fixed> total;
-    static void hit(void* user, Entity target, Fixed amount, Entity) {
+    std::map<std::uint64_t, Real> total;
+    static void hit(void* user, Entity target, Real amount, Entity) {
         static_cast<Damage*>(user)->total[target.packed()] += amount;
     }
 };
@@ -78,9 +78,9 @@ TornadoTickStats step(World& w, Water* water = nullptr, Damage* damage = nullptr
     TornadoHooks h;
     h.user = &hosts;
     if (water)
-        h.waterDepth = [](void* u, Fixed x, Fixed z) { return Water::depth(static_cast<Hosts*>(u)->water, x, z); };
+        h.waterDepth = [](void* u, Real x, Real z) { return Water::depth(static_cast<Hosts*>(u)->water, x, z); };
     if (damage)
-        h.damage = [](void* u, Entity t, Fixed a, Entity s) { Damage::hit(static_cast<Hosts*>(u)->damage, t, a, s); };
+        h.damage = [](void* u, Entity t, Real a, Entity s) { Damage::hit(static_cast<Hosts*>(u)->damage, t, a, s); };
     return advanceTornadoes(w, h);
 }
 
@@ -102,13 +102,13 @@ const StormEvent& stormOf(const World& w) {
     return *t;
 }
 
-void burn(World& w, int x0, int z0, int x1, int z1, Fixed strength) {
+void burn(World& w, int x0, int z0, int x1, int z1, Real strength) {
     for (int z = z0; z <= z1; ++z)
         for (int x = x0; x <= x1; ++x) (void)ignite(w, x, z, strength);
 }
 
-Fixed totalFire(const World& w) {
-    Fixed s{};
+Real totalFire(const World& w) {
+    Real s{};
     w.eachExistingConst<HazardCell>([&](Entity, const HazardCell& h) { s += h.fire; });
     return s;
 }
@@ -122,22 +122,22 @@ void growthByAmount() {
         TornadoTrack still;   // drift mode, no drift: stays in place
         (void)spawnTornado(*w, vortex(at(32, 24)), still, defaultTornadoNature(20));
     }
-    burn(big, 4, 2, 11, 9, Fixed::fromInt(1));             // the whole area under the vortex
-    burn(small, 8, 6, 8, 6, Fixed::fromRatio(1, 5));       // one weakly burning cell under the core
-    Fixed peakBig{}, peakSmall{};
+    burn(big, 4, 2, 11, 9, Real::fromInt(1));             // the whole area under the vortex
+    burn(small, 8, 6, 8, 6, Real::fromRatio(1, 5));       // one weakly burning cell under the core
+    Real peakBig{}, peakSmall{};
     for (int i = 0; i < 200; ++i) {
         step(big); step(small); step(none);
         peakBig = fxMax(peakBig, natureOf(big).fireness);
         peakSmall = fxMax(peakSmall, natureOf(small).fireness);
     }
     std::printf("fireness peak: big %.3f small %.3f\n", peakBig.toDouble(), peakSmall.toDouble());
-    CHECK(peakBig > Fixed::fromRatio(1, 2));
-    CHECK(peakSmall > Fixed{});
-    CHECK(peakSmall < Fixed::fromRatio(1, 10));
+    CHECK(peakBig > Real::fromRatio(1, 2));
+    CHECK(peakSmall > Real{});
+    CHECK(peakSmall < Real::fromRatio(1, 10));
     CHECK(peakBig > peakSmall * 5);
-    CHECK(natureOf(none).fireness == Fixed{});
+    CHECK(natureOf(none).fireness == Real{});
     // The drawn fire left the ground (the vortex took it in).
-    CHECK(totalFire(big) < Fixed::fromInt(64));
+    CHECK(totalFire(big) < Real::fromInt(64));
 }
 
 // No more fire under it -> heat decays and fireness falls to ~0.
@@ -146,15 +146,15 @@ void decay() {
     initialize(w, grid());
     initializeDisasters(w, frozenFire());
     (void)spawnTornado(w, vortex(at(32, 24)), TornadoTrack{}, defaultTornadoNature(20));
-    burn(w, 4, 2, 11, 9, Fixed::fromInt(1));
+    burn(w, 4, 2, 11, 9, Real::fromInt(1));
     for (int i = 0; i < 60; ++i) step(w);
     // Burned out: no fire and no fuel left (a fire whirl over fuel would keep
     // igniting it and stay fiery).
-    w.eachExisting<HazardCell>([&](Entity, HazardCell& h) { h.fire = Fixed{}; h.fuel = Fixed{}; });
+    w.eachExisting<HazardCell>([&](Entity, HazardCell& h) { h.fire = Real{}; h.fuel = Real{}; });
     if (auto* embers = w.resource<TornadoEmberField>()) embers->embers.clear();
-    const Fixed start = natureOf(w).fireness;
-    CHECK(start > Fixed::fromRatio(1, 3));
-    Fixed prev = start;
+    const Real start = natureOf(w).fireness;
+    CHECK(start > Real::fromRatio(1, 3));
+    Real prev = start;
     bool monotonic = true;
     for (int i = 0; i < 600; ++i) {
         step(w);
@@ -172,10 +172,10 @@ void ignitionOnPath() {
         initialize(*w, grid());
         initializeDisasters(*w, frozenFire());
         TornadoNature n = defaultTornadoNature(20);
-        n.heatDecayPerTick = Fixed{};                   // keep the heat for the test
-        if (w != &cold) n.heat = Fixed::fromInt(600);   // fireness ~0.9
-        (void)spawnTornado(*w, vortex(at(6, 24)), straight(Fixed::fromInt(58), Fixed::fromInt(24),
-                                                           Fixed::fromRatio(1, 10)), n);
+        n.heatDecayPerTick = Real{};                   // keep the heat for the test
+        if (w != &cold) n.heat = Real::fromInt(600);   // fireness ~0.9
+        (void)spawnTornado(*w, vortex(at(6, 24)), straight(Real::fromInt(58), Real::fromInt(24),
+                                                           Real::fromRatio(1, 10)), n);
     }
     std::uint32_t embersSeen = 0;
     for (int i = 0; i < 600; ++i) {
@@ -185,15 +185,15 @@ void ignitionOnPath() {
     int burning = 0, coldBurning = 0;
     for (int x = 2; x < 14; ++x) {
         HazardCell h;
-        if (hazardAt(hot, x, 6, h) && h.fire > Fixed{}) ++burning;
-        if (hazardAt(cold, x, 6, h) && h.fire > Fixed{}) ++coldBurning;
+        if (hazardAt(hot, x, 6, h) && h.fire > Real{}) ++burning;
+        if (hazardAt(cold, x, 6, h) && h.fire > Real{}) ++coldBurning;
     }
     std::printf("ignited on path: %d, embers in air max %u, ember ignitions %u\n", burning, embersSeen,
                 hot.resourceConst<TornadoEmberField>()->ignitions);
     CHECK(burning >= 6);
     CHECK(coldBurning == 0);
     CHECK(embersSeen > 0);
-    CHECK(totalFire(cold) == Fixed{});
+    CHECK(totalFire(cold) == Real{});
     // Deterministic: the same world twice gives the same fire map and embers.
     bool same = true;
     for (Entity c : hot.resourceConst<State>()->cells) {
@@ -211,16 +211,16 @@ void heatDamage() {
     initialize(w, grid());
     initializeDisasters(w, frozenFire());
     TornadoNature n = defaultTornadoNature(20);
-    n.heat = Fixed::fromInt(600);
-    n.heatDecayPerTick = Fixed{};
+    n.heat = Real::fromInt(600);
+    n.heatDecayPerTick = Real{};
     (void)spawnTornado(w, vortex(at(32, 24)), TornadoTrack{}, n);   // wind damage 0
     const Entity nearE = w.create();
-    w.add<Transform>(nearE, Transform{at(40, 24), {}, Fixed{}});    // 8 m: ring
+    w.add<Transform>(nearE, Transform{at(40, 24), {}, Real{}});    // 8 m: ring
     const Entity farE = w.create();
-    w.add<Transform>(farE, Transform{at(60, 44), {}, Fixed{}});
+    w.add<Transform>(farE, Transform{at(60, 44), {}, Real{}});
     Damage d;
     for (int i = 0; i < 40; ++i) step(w, nullptr, &d);
-    CHECK(d.total[nearE.packed()] > Fixed{});
+    CHECK(d.total[nearE.packed()] > Real{});
     CHECK(d.total.count(farE.packed()) == 0);
 }
 
@@ -230,11 +230,11 @@ void landTornadoOverWater() {
     initialize(w, grid());
     initializeDisasters(w, frozenFire());
     TornadoNature n = defaultTornadoNature(20);
-    n.heat = Fixed::fromInt(600);
-    (void)spawnTornado(w, vortex(at(16, 24)), straight(Fixed::fromInt(56), Fixed::fromInt(24),
-                                                       Fixed::fromRatio(1, 10)), n);
-    Water water; water.edge = Fixed::fromInt(40);
-    Fixed landIntensity{}, firenessAtShore{};
+    n.heat = Real::fromInt(600);
+    (void)spawnTornado(w, vortex(at(16, 24)), straight(Real::fromInt(56), Real::fromInt(24),
+                                                       Real::fromRatio(1, 10)), n);
+    Water water; water.edge = Real::fromInt(40);
+    Real landIntensity{}, firenessAtShore{};
     bool sawWater = false, spoutOnLand = false;
     std::uint32_t overWaterTicks = 0;
     for (int i = 0; i < 2000 && !natureOf(w).dissipated; ++i) {
@@ -246,13 +246,13 @@ void landTornadoOverWater() {
         if (overWaterTicks == 40) {
             CHECK(nat.fireness < firenessAtShore / 3);     // quenched
             CHECK(trackOf(w).intensity < landIntensity);
-            CHECK(nat.spray > Fixed{});
+            CHECK(nat.spray > Real{});
         }
     }
     CHECK(sawWater);
     CHECK(!spoutOnLand);
     CHECK(natureOf(w).dissipated);
-    CHECK(trackOf(w).intensity == Fixed{});
+    CHECK(trackOf(w).intensity == Real{});
     CHECK(!stormOf(w).enabled);
     std::printf("land tornado over water: dissipated after %u ticks\n", overWaterTicks);
     CHECK(overWaterTicks > 150 && overWaterTicks < 400);   // ~12.5 s at the default rate
@@ -263,14 +263,14 @@ void waterspout() {
     World w;
     initialize(w, grid());
     initializeDisasters(w, frozenFire());
-    (void)spawnTornado(w, vortex(at(56, 24)), straight(Fixed::fromInt(8), Fixed::fromInt(24),
-                                                       Fixed::fromRatio(1, 10)), defaultTornadoNature(20));
-    Water water; water.edge = Fixed::fromInt(30);
+    (void)spawnTornado(w, vortex(at(56, 24)), straight(Real::fromInt(8), Real::fromInt(24),
+                                                       Real::fromRatio(1, 10)), defaultTornadoNature(20));
+    Water water; water.edge = Real::fromInt(30);
     step(w, &water);
     CHECK(natureOf(w).waterspout);
-    CHECK(natureOf(w).spray > Fixed{});
-    CHECK(stormOf(w).tangentialWind <= Fixed::fromInt(45) * Fixed::fromRatio(11, 20) + Fixed::fromRatio(1, 100));
-    CHECK(stormOf(w).tangentialWind > Fixed::fromInt(20));
+    CHECK(natureOf(w).spray > Real{});
+    CHECK(stormOf(w).tangentialWind <= Real::fromInt(45) * Real::fromRatio(11, 20) + Real::fromRatio(1, 100));
+    CHECK(stormOf(w).tangentialWind > Real::fromInt(20));
     std::uint32_t landTicks = 0;
     for (int i = 0; i < 2000 && !natureOf(w).dissipated; ++i) {
         step(w, &water);
@@ -294,14 +294,14 @@ void waterspout() {
 // Ground scour along the path, deposit around it, none over water; same twice.
 void erosion() {
     World a, b;
-    Water water; water.edge = Fixed::fromInt(44);
+    Water water; water.edge = Real::fromInt(44);
     for (World* w : {&a, &b}) {
         initialize(*w, grid());
         initializeDisasters(*w, frozenFire());
         TornadoNature n = defaultTornadoNature(20);
-        n.waterDecayPerTick = Fixed{};                   // keep it alive over water
-        (void)spawnTornado(*w, vortex(at(6, 24)), straight(Fixed::fromInt(58), Fixed::fromInt(24),
-                                                           Fixed::fromRatio(1, 20)), n);
+        n.waterDecayPerTick = Real{};                   // keep it alive over water
+        (void)spawnTornado(*w, vortex(at(6, 24)), straight(Real::fromInt(58), Real::fromInt(24),
+                                                           Real::fromRatio(1, 20)), n);
     }
     std::uint32_t touched = 0;
     for (int i = 0; i < 1200; ++i) { touched += step(a, &water).scoured; step(b, &water); }
@@ -314,14 +314,14 @@ void erosion() {
         if (fa.cells[i].x != fb.cells[i].x || fa.cells[i].z != fb.cells[i].z || !(fa.cells[i].delta == fb.cells[i].delta))
             same = false;
     CHECK(same);
-    const Fixed track = groundScourAt(a, Fixed::fromInt(24), Fixed::fromRatio(49, 2));
-    const Fixed sea = groundScourAt(a, Fixed::fromInt(52), Fixed::fromRatio(49, 2));
+    const Real track = groundScourAt(a, Real::fromInt(24), Real::fromRatio(49, 2));
+    const Real sea = groundScourAt(a, Real::fromInt(52), Real::fromRatio(49, 2));
     bool deposit = false;
-    for (const auto& c : fa.cells) if (c.delta > Fixed{}) deposit = true;
+    for (const auto& c : fa.cells) if (c.delta > Real{}) deposit = true;
     std::printf("scour: %zu cells, track %.3f m, over water %.3f m\n", fa.cells.size(),
                 track.toDouble(), sea.toDouble());
-    CHECK(track < -Fixed::fromRatio(1, 20));
-    CHECK(sea >= Fixed{});
+    CHECK(track < -Real::fromRatio(1, 20));
+    CHECK(sea >= Real{});
     CHECK(deposit);
     CHECK(track >= -natureOf(a).maxScourMeters);
 }
@@ -332,22 +332,22 @@ struct HostModule final : GameModule {
     void setup(Simulation& sim, const Json&, const Json&) override {
         for (int i = 0; i < 5; ++i) {
             const Entity e = sim.world().create();
-            sim.world().add<Transform>(e, Transform{at(10 + 8 * i, 24), {}, Fixed{}});
+            sim.world().add<Transform>(e, Transform{at(10 + 8 * i, 24), {}, Real{}});
         }
     }
     void applyCommand(Simulation&, const Command&) override {}
     void hashState(Simulation&, Hasher& h) override {
-        for (const auto& [k, v] : damage) { h.u64(k); h.u64(std::uint64_t(v.raw)); }
+        for (const auto& [k, v] : damage) { h.u64(k); h.u64(std::uint64_t(q16(v))); }
     }
     int result(Simulation&) override { return 0; }
     bool serializeState(Simulation&, Archive& a) override { a(damage); return a.ok(); }
-    void environmentDamage(Simulation&, Entity target, Fixed amount, Entity) override {
+    void environmentDamage(Simulation&, Entity target, Real amount, Entity) override {
         damage[target.packed()] += amount;
     }
-    Fixed environmentWaterDepth(Simulation&, Fixed x, Fixed) override {
-        return x >= Fixed::fromInt(48) ? Fixed::fromInt(3) : Fixed{};
+    Real environmentWaterDepth(Simulation&, Real x, Real) override {
+        return x >= Real::fromInt(48) ? Real::fromInt(3) : Real{};
     }
-    std::map<std::uint64_t, Fixed> damage;
+    std::map<std::uint64_t, Real> damage;
 };
 
 const char* kMap = R"({"physis":{
@@ -382,13 +382,13 @@ void mapSavesAndDeterminism() {
     CHECK(a->world().resourceConst<GroundScourField>() != nullptr);
     CHECK(a->world().resourceConst<TornadoEmberField>() != nullptr);
     CHECK(a->systemCount() == 3);                      // environment + tornadoes + ignitions
-    Fixed peak{};
+    Real peak{};
     for (int i = 0; i < 300; ++i) {
         a->step(); b->step();
         peak = fxMax(peak, natureOf(a->world()).fireness);
     }
     CHECK(a->checksum() == b->checksum());
-    CHECK(peak > Fixed::fromRatio(1, 5));
+    CHECK(peak > Real::fromRatio(1, 5));
     const auto bytes = a->serialize();
     auto c = make(map);
     std::string error;
@@ -408,7 +408,7 @@ void mapSavesAndDeterminism() {
     CHECK(!a->world().resourceConst<GroundScourField>()->cells.empty());
     const auto& host = static_cast<const HostModule&>(a->module());
     std::size_t hit = 0;
-    for (const auto& [k, v] : host.damage) if (v > Fixed{}) ++hit;
+    for (const auto& [k, v] : host.damage) if (v > Real{}) ++hit;
     CHECK(hit >= 3);
     // Errors: ignitions without disasters; bad surface kind.
     std::string noDisasters = kMap;
@@ -423,7 +423,7 @@ void mapSavesAndDeterminism() {
     CHECK(threw);
     const auto off = parseTornadoes(Json::parse(
         R"({"tornadoes":[{"id":"a","center":[0,0],"erosion":false,"fire":{"whirl":false},"surface":"water"}]})"), 20);
-    CHECK(off.size() == 1 && off[0].nature.scourPerTick == Fixed{} && !off[0].nature.fire &&
+    CHECK(off.size() == 1 && off[0].nature.scourPerTick == Real{} && !off[0].nature.fire &&
           off[0].nature.kind == TornadoSurfaceKind::Water);
 }
 
@@ -433,13 +433,13 @@ void withoutNatureUnchanged() {
     World w;
     initialize(w, grid());
     initializeDisasters(w, frozenFire());
-    TornadoTrack t; t.fireSuppression = Fixed::fromRatio(1, 10);
+    TornadoTrack t; t.fireSuppression = Real::fromRatio(1, 10);
     (void)spawnTornado(w, vortex(at(34, 26)), t);
-    (void)ignite(w, 8, 6, Fixed::fromInt(1));
+    (void)ignite(w, 8, 6, Real::fromInt(1));
     step(w);
     HazardCell h;
     CHECK(hazardAt(w, 8, 6, h));
-    CHECK(h.fire < Fixed::fromInt(1));
+    CHECK(h.fire < Real::fromInt(1));
     CHECK(w.countExisting<TornadoNature>() == 0);
     CHECK(!w.resourceConst<GroundScourField>());
 }

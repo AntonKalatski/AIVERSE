@@ -23,11 +23,11 @@ bool fieldArg(lua_State* L, Vm& vm, int idx, FieldArg& out) {
     return true;
 }
 void pushValue(lua_State* L, const GridFieldDef& d, int64_t v) {
-    if (d.fixed) pushFx(L, Fixed::fromRaw(v));
+    if (d.fixed) pushFx(L, fromQ16(v));
     else lua_pushinteger(L, lua_Integer(v));
 }
 bool valueArg(lua_State* L, Vm& vm, int idx, const GridFieldDef& d, int32_t& out) {
-    Fixed f;
+    Real f;
     if (!argFx(L, vm, idx, f, "value")) return false;
     out = d.raw(f);
     return true;
@@ -53,7 +53,7 @@ int32_t valueAt(Vm& vm, const FieldArg& fa, int cx, int cz, int layer) {
     return best == INT32_MIN ? fa.def->def : best;
 }
 bool posArg(lua_State* L, Vm& vm, int idx, const FieldArg& fa, int& cx, int& cz) {
-    Fixed x, z;
+    Real x, z;
     if (!argFx(L, vm, idx, x, "x") || !argFx(L, vm, idx + 1, z, "z")) return false;
     if (!fa.gf->cellOf(fa.index, x, z, cx, cz)) { cx = -1; cz = -1; }
     return true;
@@ -66,7 +66,7 @@ bool cellArg(lua_State* L, Vm& vm, int idx, int& cx, int& cz) {
 }
 // world rect (x0, z0, x1, z1) -> clamped field cell rect; false: empty
 bool rectArg(lua_State* L, Vm& vm, int idx, const FieldArg& fa, int& x0, int& z0, int& x1, int& z1, bool& ok) {
-    Fixed a, b, c, d;
+    Real a, b, c, d;
     ok = false;
     if (!argFx(L, vm, idx, a, "x0") || !argFx(L, vm, idx + 1, b, "z0") || !argFx(L, vm, idx + 2, c, "x1") || !argFx(L, vm, idx + 3, d, "z1")) return false;
     const int res = fa.def->resolution;
@@ -74,7 +74,7 @@ bool rectArg(lua_State* L, Vm& vm, int idx, const FieldArg& fa, int& x0, int& z0
     const auto& f = st->fields[size_t(fa.index)];
     x0 = int(std::max<int64_t>(0, fxMin(a, c).floorInt() / res)); x1 = int(std::min<int64_t>(f.w - 1, fxMax(a, c).floorInt() / res));
     z0 = int(std::max<int64_t>(0, fxMin(b, d).floorInt() / res)); z1 = int(std::min<int64_t>(f.h - 1, fxMax(b, d).floorInt() / res));
-    ok = x0 <= x1 && z0 <= z1 && fxMax(a, c).raw >= 0 && fxMax(b, d).raw >= 0;
+    ok = x0 <= x1 && z0 <= z1 && fxMax(a, c) >= Real{} && fxMax(b, d) >= Real{};
     return true;
 }
 int modeArg(lua_State* L, Vm& vm, int idx) {
@@ -179,7 +179,7 @@ int fFind(lua_State* L, Vm& vm) {
     const int top = lua_gettop(L);
     auto field = [&](const char* k) { if (!lua_istable(L, opt)) { lua_pushnil(L); return LUA_TNIL; } lua_pushstring(L, k); return lua_rawget(L, opt); };
     bool hasAbove = false, hasBelow = false, circle = false;
-    int32_t above = 0, below = 0; Fixed cx{}, cz{}, radius{}; int64_t limit = 64; int layer = fa.def->perPlayer ? -2 : 0;
+    int32_t above = 0, below = 0; Real cx{}, cz{}, radius{}; int64_t limit = 64; int layer = fa.def->perPlayer ? -2 : 0;
     if (field("above") != LUA_TNIL) { hasAbove = true; if (!valueArg(L, vm, -1, *fa.def, above)) return -1; }
     lua_settop(L, top);
     if (field("below") != LUA_TNIL) { hasBelow = true; if (!valueArg(L, vm, -1, *fa.def, below)) return -1; }
@@ -206,7 +206,7 @@ int fFind(lua_State* L, Vm& vm) {
     lua_newtable(L);
     const int out = lua_gettop(L);
     int64_t found = 0, examined = 0;
-    const Fixed r2 = radius * radius;
+    const Real r2 = radius * radius;
     for (int z = z0; z <= z1 && found < limit && examined < 65536; ++z)
         for (int x = x0; x <= x1 && found < limit && examined < 65536; ++x) {
             const Vec3 c = fa.gf->centerOf(fa.index, x, z);
@@ -260,11 +260,11 @@ int fFillRect(lua_State* L, Vm& vm) {
 }
 // field.fill_circle(id, x, z, radius, v [, mode [, player]]) -> cells changed
 int fFillCircle(lua_State* L, Vm& vm) {
-    FieldArg fa; Fixed x, z, r; int layer; int32_t v;
+    FieldArg fa; Real x, z, r; int layer; int32_t v;
     if (!fieldArg(L, vm, 1, fa) || !argFx(L, vm, 2, x, "x") || !argFx(L, vm, 3, z, "z") || !argFx(L, vm, 4, r, "radius") || !valueArg(L, vm, 5, *fa.def, v)) return -1;
     const int mode = modeArg(L, vm, 6);
     if (mode < 0 || !layerArg(L, vm, 7, fa, layer, true)) return -1;
-    if (r.raw > Fixed::fromInt(256).raw) r = Fixed::fromInt(256);
+    if (q16(r) > q16(Real::fromInt(256))) r = Real::fromInt(256);
     lua_pushinteger(L, fa.gf->fillCircle(*vm.sim, fa.index, x, z, r, layer, v, mode));
     return 1;
 }

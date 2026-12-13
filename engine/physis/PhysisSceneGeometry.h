@@ -18,7 +18,7 @@ struct SceneDiagnosticTile {
 inline std::vector<SceneDiagnosticTile> makeSceneDiagnosticTiles(
     const World& world, const DiagnosticRaster& raster,
     DebugPalette palette = DebugPalette::Thermal,
-    Fixed lift = Fixed::fromRatio(1, 20)) {
+    Real lift = Real::fromRatio(1, 20)) {
     std::vector<SceneDiagnosticTile> result;
     const auto* state = world.resourceConst<State>();
     if (!state || raster.width <= 0 || raster.height <= 0 ||
@@ -30,7 +30,7 @@ inline std::vector<SceneDiagnosticTile> makeSceneDiagnosticTiles(
     const auto metres = std::int64_t(state->settings.cellSizeMeters);
     const auto span = metres * raster.stride;
     const auto maxMetres = std::numeric_limits<std::int64_t>::max() /
-                           Fixed::kOne / 2;
+                           kQ16One / 2;
     for (int row = 0; row < raster.height; ++row) {
         for (int col = 0; col < raster.width; ++col) {
             const std::size_t index = std::size_t(row) *
@@ -55,11 +55,11 @@ inline std::vector<SceneDiagnosticTile> makeSceneDiagnosticTiles(
                 z1 < -maxMetres || z1 > maxMetres) continue;
             SceneDiagnosticTile tile;
             tile.cellX = std::int32_t(xCell); tile.cellZ = std::int32_t(zCell);
-            const Fixed y = coordinate->elevation + lift;
-            tile.corners[0] = {Fixed::fromInt(x0), y, Fixed::fromInt(z0)};
-            tile.corners[1] = {Fixed::fromInt(x1), y, Fixed::fromInt(z0)};
-            tile.corners[2] = {Fixed::fromInt(x1), y, Fixed::fromInt(z1)};
-            tile.corners[3] = {Fixed::fromInt(x0), y, Fixed::fromInt(z1)};
+            const Real y = coordinate->elevation + lift;
+            tile.corners[0] = {Real::fromInt(x0), y, Real::fromInt(z0)};
+            tile.corners[1] = {Real::fromInt(x1), y, Real::fromInt(z0)};
+            tile.corners[2] = {Real::fromInt(x1), y, Real::fromInt(z1)};
+            tile.corners[3] = {Real::fromInt(x0), y, Real::fromInt(z1)};
             tile.color = diagnosticColor(raster, index, palette);
             result.push_back(tile);
         }

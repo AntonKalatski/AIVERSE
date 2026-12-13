@@ -12,18 +12,18 @@ struct SystemsConfig {
     int32_t startArmor=0,startMoney=800,killReward=300,winReward=3000,lossReward=1500;
     uint32_t healTicks=180,reviveTicks=240,bleedTicks=1800,freezeTicks=180,buyTicks=1200,plantTicks=180,defuseTicks=300,bombTicks=2400,roundsToWin=3;
     uint32_t grenadeFuse=120,smokeTicks=900,flashTicks=180;
-    Fixed interactRange=3_fx,blastRadius=8_fx,smokeRadius=6_fx,flashRadius=20_fx;
+    Real interactRange=3_fx,blastRadius=8_fx,smokeRadius=6_fx,flashRadius=20_fx;
 };
 struct Projectile {
     uint32_t id=0,expires=0;uint8_t owner=0,kind=0; // 0 bullet, 1 frag, 2 smoke, 3 flash, 4 smoke cloud
-    Vec3 pos{},velocity{};int32_t damage=0;Fixed remaining{};uint8_t weapon=0;Fixed penetration{};uint32_t pierced[8]{};uint8_t piercedCount=0;
+    Vec3 pos{},velocity{};int32_t damage=0;Real remaining{};uint8_t weapon=0;Real penetration{};uint32_t pierced[8]{};uint8_t piercedCount=0;
     // Authoritative simulation only. Snapshots keep their compact position/velocity wire layout.
-    projectile::State program{};Fixed programSpeed{};Entity programTarget{};
+    projectile::State program{};Real programSpeed{};Entity programTarget{};
 };
 inline void io(Archive& ar,Projectile& v){ar(v.id,v.expires,v.owner,v.kind,v.pos,v.velocity,v.damage,v.remaining,v.weapon,v.penetration,v.pierced,v.piercedCount);}
 struct Loot {uint32_t id=0;Vec3 pos{};int32_t type=0,count=1,ammo=0,reserve=0;uint8_t attachments=0;};
 inline void io(Archive& ar,Loot& v){ar(v.id,v.pos,v.type,v.count,v.ammo,v.reserve,v.attachments);}
-struct Vehicle {uint32_t id=0;Vec3 pos{},velocity{};Fixed yaw{},speed=15_fx;uint8_t driver=0;int32_t health=500;};
+struct Vehicle {uint32_t id=0;Vec3 pos{},velocity{};Real yaw{},speed=15_fx;uint8_t driver=0;int32_t health=500;};
 inline void io(Archive& ar,Vehicle& v){ar(v.id,v.pos,v.velocity,v.yaw,v.speed,v.driver,v.health);}
 struct RoundState {
     uint32_t start=0,end=0,bombExplodes=0;int32_t scoreA=0,scoreB=0,winner=0;

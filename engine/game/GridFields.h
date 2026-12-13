@@ -65,22 +65,22 @@ public:
     int addHook(int field, int32_t value, bool fall);             // Lua registration (while scripts load)
     // spread kernels of `field` succeed with chance x scale (0..1; setup only, e.g. rain over a grass fire). Not state:
     // set from the match data by every peer before the first tick.
-    void setSpreadScale(int field, Fixed scale) {
+    void setSpreadScale(int field, Real scale) {
         if (field < 0) return;
         if (spreadScale_.size() <= size_t(field)) spreadScale_.resize(size_t(field) + 1, 65536);
-        spreadScale_[size_t(field)] = std::clamp<int64_t>(scale.raw, 0, 65536);
+        spreadScale_[size_t(field)] = std::clamp<int64_t>(q16(scale), 0, 65536);
     }
     const std::vector<Hook>& hooks() const { return hooks_; }
 
     // ---- cell access (field cells; layer 0 for plain fields, the player slot for per-player fields)
     GridFieldStore* store(Simulation& sim) const;
-    bool cellOf(int field, Fixed x, Fixed z, int& cx, int& cz) const;   // world -> field cell (false: outside)
+    bool cellOf(int field, Real x, Real z, int& cx, int& cz) const;   // world -> field cell (false: outside)
     Vec3 centerOf(int field, int cx, int cz) const;
     int32_t get(Simulation& sim, int field, int cx, int cz, int layer = 0) const;
     // set / add / max one cell (clamped); returns true when the value changed
     bool write(Simulation& sim, int field, int cx, int cz, int layer, int32_t v, int mode);   // mode 0 set, 1 add, 2 max
     // disc of world radius around (x, z) (radius 0: the one cell); returns cells changed
-    int fillCircle(Simulation& sim, int field, Fixed x, Fixed z, Fixed radius, int layer, int32_t v, int mode);
+    int fillCircle(Simulation& sim, int field, Real x, Real z, Real radius, int layer, int32_t v, int mode);
     int fillRect(Simulation& sim, int field, int cx0, int cz0, int cx1, int cz1, int layer, int32_t v, int mode);
     int layerFor(int field, uint8_t owner) const;                 // -1: no layer for this owner
     int layers(int field) const;
@@ -88,7 +88,7 @@ public:
     // ---- hooks into other systems
     bool blocksVision() const { return blocksVision_; }
     bool hasSpeed() const { return hasSpeed_; }
-    Fixed speedMul(Simulation& sim, Vec3 pos, uint8_t owner) const;   // multiplier of speed effects at pos
+    Real speedMul(Simulation& sim, Vec3 pos, uint8_t owner) const;   // multiplier of speed effects at pos
     // vision: occluders over the map cells / reveal cells to players
     void visionBlockers(Simulation& sim, const std::function<void(int x, int y, int64_t h)>& raise) const;   // h: 1/64 units
     void reveal(Simulation& sim, const std::function<void(uint8_t, size_t)>& see) const;

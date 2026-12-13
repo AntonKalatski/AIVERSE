@@ -52,9 +52,9 @@ inline std::shared_ptr<const SnowHeightField> freezeSnowHeightField(const World&
         physis::SnowSurfaceSample value;
         if(!c||c->x!=s.originX+int32_t(i%size_t(s.width))||
            c->z!=s.originZ+int32_t(i/size_t(s.width))||
-           !physis::snowSurfaceAt(world,e,value)||value.depth>Fixed::fromInt(200))
+           !physis::snowSurfaceAt(world,e,value)||value.depth>Real::fromInt(200))
             return {};
-        out->depthsCm[i]=uint16_t((value.depth.raw*100+Fixed::kOne/2)/Fixed::kOne);
+        out->depthsCm[i]=uint16_t((q16(value.depth)*100+kQ16One/2)/kQ16One);
     }
     // Optional sparse pressure-contact shape. The coarse PHYSIS depth has
     // already incorporated physical bulk compaction. The fine residual is
@@ -74,7 +74,7 @@ inline std::shared_ptr<const SnowHeightField> freezeSnowHeightField(const World&
             if(!c||!physis::readPlanarSnowContactColumn(world,track.site.column,climate->tick,input))return {};
             const auto bin=physis::snowContactBinArea(area,n,track.site.u,track.site.v);
             if(!bin)return {};
-            const auto cm=uint16_t((uint64_t(track.indent.depthRaw)*100+Fixed::kOne/2)/Fixed::kOne);
+            const auto cm=uint16_t((uint64_t(track.indent.depthRaw)*100+kQ16One/2)/kQ16One);
             if(!cm)continue;
             const SnowTrackLattice::Key fine{int64_t(c->x)*n+track.site.u,int64_t(c->z)*n+track.site.v};
             if(!out->tracks.depressions.emplace(fine,cm).second)return {};

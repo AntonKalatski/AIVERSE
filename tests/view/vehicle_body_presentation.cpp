@@ -26,17 +26,17 @@ static float yAt(const render::mat4& m, render::float3 p) { return m.transformPo
 static lm::VehicleControllerDef suspendedCar() {
     lm::VehicleControllerDef d;
     auto& s = d.wheeled.suspension;
-    s.stiffness = Fixed::fromInt(40000); s.damping = Fixed::fromInt(4000); s.antiRoll = Fixed::fromInt(8000);
+    s.stiffness = Real::fromInt(40000); s.damping = Real::fromInt(4000); s.antiRoll = Real::fromInt(8000);
     return d;
 }
 
 static void helperPose() {
-    const Fixed dt = Fixed::fromRatio(1, 60);
+    const Real dt = Real::fromRatio(1, 60);
     const auto def = suspendedCar();
     const render::float3 ground{10, 2, -4}, north{0, 0, 1};
     // At rest (static sag): nothing moves; the frame is the identity.
     {
-        const auto s = lm::makeVehicleState(def, {}, Fixed{});
+        const auto s = lm::makeVehicleState(def, {}, Real{});
         const auto p = view::vehicleBodyPose(def, s);
         check(p.active && p.wheels == 4 && near(p.pitch, 0, 1e-6f) && near(p.roll, 0, 1e-6f) && near(p.drop, 0, 1e-5f), "rest pose");
         for (int i = 0; i < 4; ++i) check(near(p.wheelLift[i], 0, 1e-5f), "rest wheel lift");
@@ -47,18 +47,18 @@ static void helperPose() {
     // Without suspension (or another kind): inactive, identity.
     {
         lm::VehicleControllerDef plain;
-        const auto p = view::vehicleBodyPose(plain, lm::makeVehicleState(plain, {}, Fixed{}));
+        const auto p = view::vehicleBodyPose(plain, lm::makeVehicleState(plain, {}, Real{}));
         check(!p.active && view::vehicleBodyFrame(p, ground, north, 1).transformPoint({1, 2, 3}).y == 2.0f, "plain car stays level");
     }
     // Hard braking from speed: the controller dives; the drawn nose drops below the tail.
     {
-        auto s = lm::makeVehicleState(def, {}, Fixed{});
+        auto s = lm::makeVehicleState(def, {}, Real{});
         uint32_t t = 0;
         for (; t < 180; ++t) check(bool(lm::stepVehicle(def, s, t, dt, {1_fx}, {})), "accelerate");
         float minPitch = 0;
         lm::VehicleState dive = s;
         for (int i = 0; i < 20; ++i, ++t) {
-            check(bool(lm::stepVehicle(def, s, t, dt, {Fixed{}, 1_fx}, {})), "brake");
+            check(bool(lm::stepVehicle(def, s, t, dt, {Real{}, 1_fx}, {})), "brake");
             const float pitch = view::vehicleBodyPose(def, s).pitch;
             if (pitch < minPitch) { minPitch = pitch; dive = s; }
         }
@@ -72,8 +72,8 @@ static void helperPose() {
     }
     // Roll + = the library's right side down; for a car facing +z the library's right is world +x.
     {
-        auto s = lm::makeVehicleState(def, {}, Fixed{});
-        auto b = lm::vehicleBody(s); b.roll = Fixed::fromRatio(1, 100); lm::setVehicleBody(s, b);   // 3.6 degrees
+        auto s = lm::makeVehicleState(def, {}, Real{});
+        auto b = lm::vehicleBody(s); b.roll = Real::fromRatio(1, 100); lm::setVehicleBody(s, b);   // 3.6 degrees
         const auto p = view::vehicleBodyPose(def, s);
         check(near(p.roll, 0.0628318f, 1e-4f), "roll in radians");
         const auto m = view::vehicleBodyFrame(p, ground, north, 1);
@@ -82,7 +82,7 @@ static void helperPose() {
         const auto e = view::vehicleBodyFrame(p, ground, {1, 0, 0}, 1);
         check(yAt(e, {ground.x, ground.y + 0.6f, ground.z - 1}) < yAt(e, {ground.x, ground.y + 0.6f, ground.z + 1}) - 0.1f, "right side follows the facing");
         // Grid maps: world units per metre scale the drop and the pivot, not the angles.
-        auto h = lm::vehicleBody(s); h.roll = Fixed{}; h.heave = lm::vehicleStaticSag(def.wheeled) + Fixed::fromRatio(1, 10); lm::setVehicleBody(s, h);
+        auto h = lm::vehicleBody(s); h.roll = Real{}; h.heave = lm::vehicleStaticSag(def.wheeled) + Real::fromRatio(1, 10); lm::setVehicleBody(s, h);
         const auto dropPose = view::vehicleBodyPose(def, s);
         check(near(dropPose.drop, 0.1f, 1e-4f), "heave above the sag is the drawn drop");
         check(near(view::vehicleBodyFrame(dropPose, ground, north, 0.25f).transformPoint({0, 1, 0}).y, 1 - 0.025f, 1e-4f), "drop in host units");
@@ -90,8 +90,8 @@ static void helperPose() {
     // A kerb under the front-right wheel (telemetry from the host's per-wheel heights): that hub lifts by the kerb
     // height; with the body pitched and rolled, every hub stays one radius above its own road.
     {
-        auto s = lm::makeVehicleState(def, {}, Fixed{});
-        lm::VehicleContacts kerb; kerb.wheels.assign(4, lm::VehicleWheelContact{}); kerb.wheels[1].height = Fixed::fromRatio(8, 100);
+        auto s = lm::makeVehicleState(def, {}, Real{});
+        lm::VehicleContacts kerb; kerb.wheels.assign(4, lm::VehicleWheelContact{}); kerb.wheels[1].height = Real::fromRatio(8, 100);
         lm::VehicleInput park; park.handbrake = true;
         lm::VehicleTelemetry tel;
         for (uint32_t t = 0; t < 90; ++t) { auto r = lm::stepVehicle(def, s, t, dt, park, kerb); check(bool(r), "kerb step"); tel = r->telemetry; }
@@ -110,9 +110,9 @@ static void helperPose() {
     }
     // Interpolation between ticks.
     {
-        auto s = lm::makeVehicleState(def, {}, Fixed{});
+        auto s = lm::makeVehicleState(def, {}, Real{});
         const auto a = view::vehicleBodyPose(def, s);
-        auto b = lm::vehicleBody(s); b.pitch = Fixed::fromRatio(2, 100); lm::setVehicleBody(s, b);
+        auto b = lm::vehicleBody(s); b.pitch = Real::fromRatio(2, 100); lm::setVehicleBody(s, b);
         const auto c = view::vehicleBodyPose(def, s), mid = view::lerp(a, c, 0.5f);
         check(near(mid.pitch, c.pitch * 0.5f, 1e-6f) && near(mid.wheelLift[0], c.wheelLift[0] * 0.5f, 1e-6f), "half-way blend");
     }
@@ -153,8 +153,8 @@ static void gridHostScene() {
     check(type && type->def.wheeled.suspension.enabled(), "suspension read from rules");
     // Test setup only: put the body in a dive with a roll (the simulation would get there by braking in a turn).
     auto b = lm::vehicleBody(d->controller);
-    b.heave = lm::vehicleStaticSag(type->def.wheeled) + Fixed::fromRatio(3, 100);
-    b.pitch = -Fixed::fromRatio(1, 100); b.roll = Fixed::fromRatio(1, 200); b.heaveRate = Fixed::fromInt(1);
+    b.heave = lm::vehicleStaticSag(type->def.wheeled) + Real::fromRatio(3, 100);
+    b.pitch = -Real::fromRatio(1, 100); b.roll = Real::fromRatio(1, 200); b.heaveRate = Real::fromInt(1);
     lm::setVehicleBody(d->controller, b);
     const auto expectA = view::vehicleBodyPose(type->def, d->controller);
 

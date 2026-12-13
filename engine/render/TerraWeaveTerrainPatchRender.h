@@ -113,7 +113,7 @@ inline std::unique_ptr<render::Model> makeEarthworksTerrainModel(
     }
     const int64_t cellX=int64_t(patch.cell.x)*patch.cellSizeMetres;
     const int64_t cellZ=int64_t(patch.cell.z)*patch.cellSizeMetres;
-    const Vec3 chunkOrigin{Fixed::fromInt(cellX),{},Fixed::fromInt(cellZ)};
+    const Vec3 chunkOrigin{Real::fromInt(cellX),{},Real::fromInt(cellZ)};
     const float uvX=float(cellX)*uvScale,uvZ=float(cellZ)*uvScale;
     render::MeshDef mesh;mesh.name="TerraWeave Terrain Patch";
     std::vector<uint8_t> buckets;

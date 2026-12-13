@@ -48,9 +48,9 @@ public:
         for (const SimEvent& ev : events) {
             if (ev.type == kEvDied) {
                 if (v.at("boss") >= 0 && ev.value == v.at("boss")) v["bossDown"] = 1;
-                if (ev.player == v.at("opponent")) game.setVar(sim, "kills", Fixed::fromInt(++v["kills"]));
+                if (ev.player == v.at("opponent")) game.setVar(sim, "kills", Real::fromInt(++v["kills"]));
             } else if (ev.type == kEvLevelUp && v.at("choicesOn") && ev.player == v.at("player")) {
-                game.setVar(sim, "choices", Fixed::fromInt(++v["choices"]));
+                game.setVar(sim, "choices", Real::fromInt(++v["choices"]));
             }
         }
     }
@@ -63,13 +63,13 @@ public:
         if (def.id == "move_hero") {
             const int k = scriptArgIndex(def, "where");
             if (k < 0) return false;
-            game.orderUnits(sim, heroes, kCmdMove, Vec3{Fixed::fromRaw(cmd.args[size_t(k)]), Fixed{}, Fixed::fromRaw(cmd.args[size_t(k) + 1])});
+            game.orderUnits(sim, heroes, kCmdMove, Vec3{fromQ16(cmd.args[size_t(k)]), Real{}, fromQ16(cmd.args[size_t(k) + 1])});
             return true;
         }
         const auto choice = v.find("choice." + def.id);
         if (choice == v.end() || v.at("choices") <= 0) return false;
-        game.addBuff(sim, heroes[0], Stat(choice->second), Fixed::fromInt(1), Fixed::fromInt(1), Fixed{});
-        game.setVar(sim, "choices", Fixed::fromInt(--v["choices"]));
+        game.addBuff(sim, heroes[0], Stat(choice->second), Real::fromInt(1), Real::fromInt(1), Real{});
+        game.setVar(sim, "choices", Real::fromInt(--v["choices"]));
         return true;
     }
 };

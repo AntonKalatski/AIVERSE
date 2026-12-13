@@ -14,8 +14,8 @@ namespace aiverse::lib::nereid {
 struct WaterConfluenceFlowContribution {
     uint64_t confluenceId=0;
     Vec2 desired{};
-    Fixed weight{};
-    Fixed speedLimit=1000_fx; // applied only for retained contributors
+    Real weight{};
+    Real speedLimit=1000_fx; // applied only for retained contributors
 };
 
 // Shared math kernel is also available to future immutable scene adapters.
@@ -25,11 +25,11 @@ inline WaterConfluenceFlowContribution waterConfluenceMouthContribution(
         Vec2 upstreamMean,Vec3 position) {
     WaterConfluenceFlowContribution out;
     if(!validWaterConfluenceFlowPolicy(junction))return out;
-    const Fixed distance=(position.xz()-junction.mouth.xz()).length();
+    const Real distance=(position.xz()-junction.mouth.xz()).length();
     if(distance>=junction.radius)return out;
-    const Fixed t=fxClamp(1_fx-distance/junction.radius,0_fx,1_fx);
-    const Fixed weight=junction.blend*t*t*(3_fx-2_fx*t);
-    if(weight<=Fixed{})return out;
+    const Real t=fxClamp(1_fx-distance/junction.radius,0_fx,1_fx);
+    const Real weight=junction.blend*t*t*(3_fx-2_fx*t);
+    if(weight<=Real{})return out;
     return {id,upstreamMean,weight,junction.speedLimit};
 }
 
@@ -44,8 +44,8 @@ inline Vec3 blendWaterConfluenceContributions(
             return a.confluenceId<b.confluenceId;
         });
     Vec2 weighted{};
-    Fixed weightSum{};
-    Fixed clampLimit=1000_fx;
+    Real weightSum{};
+    Real clampLimit=1000_fx;
     // A discarded higher-ID junction must not constrain flow from
     // the 32 retained, lowest-ID eligible contributions.
     for(size_t i=0;i<count;++i) {
@@ -53,9 +53,9 @@ inline Vec3 blendWaterConfluenceContributions(
         weightSum+=entries[i].weight;
         clampLimit=fxMin(clampLimit,entries[i].speedLimit);
     }
-    if(weightSum<=Fixed{})return base;
+    if(weightSum<=Real{})return base;
     const Vec2 desired=weighted/weightSum;
-    const Fixed alpha=fxClamp(weightSum,0_fx,1_fx);
+    const Real alpha=fxClamp(weightSum,0_fx,1_fx);
     const Vec2 mixed=base.xz()*(1_fx-alpha)+desired*alpha;
     base.x=fxClamp(mixed.x,-clampLimit,clampLimit);
     base.z=fxClamp(mixed.y,-clampLimit,clampLimit);
@@ -104,10 +104,10 @@ inline void applyWaterConfluenceFlow(const World& world,Vec3 position,
                 sum.x+=fxClamp(current.x,-1000_fx,1000_fx);
                 sum.y+=fxClamp(current.z,-1000_fx,1000_fx);
             }
-            const Fixed count=Fixed::fromInt(junction.inletCount);
+            const Real count=Real::fromInt(junction.inletCount);
             const auto contribution=waterConfluenceMouthContribution(
                 uint64_t(e.packed()),junction,sum/count,position);
-            if(contribution.weight<=Fixed{})return;
+            if(contribution.weight<=Real{})return;
             if(used<kMaxContributions)entries[used++]=contribution;
             else {
                 size_t largest=0;

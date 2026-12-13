@@ -129,7 +129,7 @@ inline std::optional<AiLlmRequest> communityLlmSnapshot(const World& w,Entity ba
     for(const auto actor:{speaker,listener}){
         const auto* owner=w.tryGetConst<Owner>(actor);
         const auto* unit=w.tryGetConst<g::Unit>(actor);
-        if(!owner||owner->player!=communitySeat||!unit||unit->hp.raw<=0)return {};
+        if(!owner||owner->player!=communitySeat||!unit||unit->hp <= Real{})return {};
     }
     AiLlmRequest req;req.scope=base.packed();req.catalog=communityLlmCatalog;req.purpose=AiLlmPurpose::Dialogue;
     req.facts={{1,contact->trust},{2,personality->personality.traits[static_cast<std::size_t>(AiTrait::Sociability)]}};

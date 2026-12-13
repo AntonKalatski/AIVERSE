@@ -4587,8 +4587,14 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
         demos/order-upgrade/native/CourtyardRules.cpp demos/campaign-encounter/native/EncounterRules.cpp
         demos/selection-targeting/native/SelectionRules.cpp)
     target_link_libraries(aiverse_lua_port_parity_test PRIVATE aiverse_game)
-    add_test(NAME lua_port_parity COMMAND aiverse_lua_port_parity_test ${CMAKE_CURRENT_SOURCE_DIR}
-        --expect ${CMAKE_CURRENT_SOURCE_DIR}/tests/lua_port/baseline.txt)
+    # The baseline digests are bit-exact goldens: compared in the deterministic mode only; the float
+    # build still plays every project and seed to the end.
+    if(AIVERSE_NUMERIC_MODE STREQUAL "float")
+        add_test(NAME lua_port_parity COMMAND aiverse_lua_port_parity_test ${CMAKE_CURRENT_SOURCE_DIR})
+    else()
+        add_test(NAME lua_port_parity COMMAND aiverse_lua_port_parity_test ${CMAKE_CURRENT_SOURCE_DIR}
+            --expect ${CMAKE_CURRENT_SOURCE_DIR}/tests/lua_port/baseline.txt)
+    endif()
     set_tests_properties(lua_port_parity PROPERTIES LABELS "Gameplay;ECS" TIMEOUT 600)
 
     add_executable(aiverse_unit_authored_pose_test tests/unit_authored_pose_test.cpp)
@@ -9834,6 +9840,20 @@ function(aiverse_tests_without_focus dir)
         aiverse_tests_without_focus("${_sub}")
     endforeach()
 endfunction()
+
+# Numeric mode (docs/numeric-mode.md): lockstep sessions, rollback over inputs and the lockstep match server refuse a
+# float build by design (engine/net/LockstepMode.h), so their suites (and the voice relay tests, which ride the lockstep
+# server) run only in the deterministic build. Every other
+# suite runs in both modes; bit-exact goldens inside them are checked only when kDeterministicSimulation.
+if(AIVERSE_NUMERIC_MODE STREQUAL "float" AND AIVERSE_BUILD_TESTS)
+    foreach(_aiverse_det_test IN ITEMS aiverse_net_tests aiverse_battle_tests ecs_cow_rollback_session_test
+            building_native_world_lockstep voice_net voice_chat aiverse_remote_tests)
+        if(TEST ${_aiverse_det_test})
+            set_tests_properties(${_aiverse_det_test} PROPERTIES DISABLED TRUE)
+        endif()
+    endforeach()
+endif()
+
 if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.28)
     aiverse_tests_without_focus("${CMAKE_CURRENT_SOURCE_DIR}")
 else()

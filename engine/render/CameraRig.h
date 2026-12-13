@@ -46,7 +46,7 @@ inline quat cameraEcsRotation(const Rotation& r) {
     return qnormalize(quat{float(r.x.toDouble()),float(r.y.toDouble()),float(r.z.toDouble()),float(r.w.toDouble())});
 }
 inline CameraFollowSettings cameraFollowSettings(const CameraFollowComponent& f) {
-    auto v=[](Fixed x){return float(x.toDouble());};
+    auto v=[](Real x){return float(x.toDouble());};
     CameraFollowSettings c;
     c.pitch=v(f.pitch);c.yaw=v(f.yaw);c.distance=v(f.distance);
     c.minDistance=v(f.minDistance);c.maxDistance=v(f.maxDistance);
@@ -163,7 +163,7 @@ public:
                 auto& body=cached.shoulder;
                 if(cached.shoulderTarget!=rig->target){body.reset();cached.shoulderTarget=rig->target;}
                 body.enabled=true;
-                body.left=rig->offset.x<Fixed{};
+                body.left=rig->offset.x<Real{};
                 body.profile.shoulder=std::abs(float(rig->offset.x.toDouble()));
                 body.profile.height=float(rig->offset.y.toDouble());
                 body.profile.distance=std::max(.1f,float(rig->distance.toDouble()));

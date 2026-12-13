@@ -1,3 +1,4 @@
+#include "tests/NumericCheck.h"
 // aiverse_tests part 2: Bunker Wars skills, terrain rendering, FBX / IK / morph models, fog of war,
 // lighting, native plugins, overlays, particle modules, cube-sphere, map generator, planet view,
 // sound groups, splash and icons, sprite shadows, MCP setup (registered after part 1).
@@ -33,7 +34,7 @@ TEST(bw_garrison_primitives) {
     auto& m = mod(*sim);
     Entity a1 = hutAt(*sim, 4, 8), a2 = hutAt(*sim, 10, 3), b1 = hutAt(*sim, 36, 8), b2 = hutAt(*sim, 30, 13), nh = hutAt(*sim, 20, 8);
     auto g = [&](Entity e) -> game::Garrison& { return w.get<game::Garrison>(e); };
-    for (Entity e : {a1, a2, b1, b2}) g(e).growth = Fixed{};
+    for (Entity e : {a1, a2, b1, b2}) g(e).growth = Real{};
     // bomb: half of the garrison
     g(b1).count = 20;
     cast(*sim, 1, "bomb", {}, b1); run(*sim, 0.2);
@@ -71,7 +72,7 @@ TEST(bw_garrison_primitives) {
     cast(*sim, 1, "average", {}, a1); run(*sim, 0.2);
     CHECK(std::abs(garrisonOf(*sim, a1) - garrisonOf(*sim, b2)) <= 1);
     // lock: no production, no sending
-    g(b1).count = 10; g(b1).growth = Fixed{};
+    g(b1).count = 10; g(b1).growth = Real{};
     cast(*sim, 1, "lock", {}, b1); run(*sim, 0.2);
     send(*sim, 2, b1, b2, 50); run(*sim, 2);
     CHECK(garrisonOf(*sim, b1) == 10);
@@ -106,7 +107,7 @@ TEST(bw_assault_defense_shield_plague_revenge) {
     // revenge: capturing a structure with it costs the capturer the garrison it brought
     Entity a2 = hutAt(*sim, 10, 3);
     w.get<game::Garrison>(a2).count = 0;
-    w.get<game::Garrison>(a2).growth = Fixed{};
+    w.get<game::Garrison>(a2).growth = Real{};
     cast(*sim, 1, "revenge", {}, a2); run(*sim, 0.2);
     w.get<game::Garrison>(b2).count = 30;
     send(*sim, 2, b2, a2, 100);
@@ -132,7 +133,7 @@ TEST(bw_groups_on_lanes) {
     cast(*sim, 2, "freeze", {}, group[0]); run(*sim, 0.2);
     Vec3 p0 = w.get<Transform>(group[0]).pos;
     run(*sim, 1);
-    CHECK(dist2DTest(w.get<Transform>(group[0]).pos, p0) < Fixed::fromRatio(1, 10));
+    CHECK(dist2DTest(w.get<Transform>(group[0]).pos, p0) < Real::fromRatio(1, 10));
     run(*sim, 2.5);
     // throw back: lane position goes down
     uint16_t lp = w.get<game::LaneWalker>(group[0]).pos;
@@ -201,7 +202,7 @@ TEST(bw_hazards_portal_mines_souls_barrier) {
     auto sim3 = makeSimJson(kBwRules, bwMap(R"(,{"type":"skeleton","owner":1,"pos":[25,3]},{"type":"skeleton","owner":1,"pos":[25.5,3]})"));
     cast(*sim3, 2, "souls", P(25, 3));
     run(*sim3, 0.3);
-    sim3->world().each<game::Unit, Owner>([&](Entity, game::Unit& u, Owner& o) { if (o.player == 1 && mod(*sim3).rules().types[u.type].id == "skeleton") u.hp = Fixed{}; });
+    sim3->world().each<game::Unit, Owner>([&](Entity, game::Unit& u, Owner& o) { if (o.player == 1 && mod(*sim3).rules().types[u.type].id == "skeleton") u.hp = Real{}; });
     run(*sim3, 0.3);
     CHECK(countType(*sim3, "skeleton", 2) == 2);
     (void)died;
@@ -218,10 +219,10 @@ TEST(bw_player_skills_loadout_levels_auto) {
     CHECK(!m.canUsePlayerAbility(*sim, 2, paIndex(*sim, "silence")));
     CHECK(m.canUsePlayerAbility(*sim, 2, paIndex(*sim, "bomb")));
     // passive: A's mana income is doubled (regen 2 -> 4/s)
-    Fixed mana = stockOf(*sim, 1, "mana"), manaB = stockOf(*sim, 2, "mana");
+    Real mana = stockOf(*sim, 1, "mana"), manaB = stockOf(*sim, 2, "mana");
     run(*sim, 5);
-    CHECK(fxAbs(stockOf(*sim, 1, "mana") - mana - Fixed::fromInt(20)) < Fixed::fromRatio(1, 100));
-    CHECK(fxAbs(stockOf(*sim, 2, "mana") - manaB - Fixed::fromInt(10)) < Fixed::fromRatio(1, 100));
+    CHECK(fxAbs(stockOf(*sim, 1, "mana") - mana - Real::fromInt(20)) < Real::fromRatio(1, 100));
+    CHECK(fxAbs(stockOf(*sim, 2, "mana") - manaB - Real::fromInt(10)) < Real::fromRatio(1, 100));
     // freeze regen
     cast(*sim, 1, "drought", P(36, 8), b1);
     run(*sim, 0.2);
@@ -234,14 +235,14 @@ TEST(bw_player_skills_loadout_levels_auto) {
     CHECK(!m.canUsePlayerAbility(*sim, 2, paIndex(*sim, "bomb")));
     // morale thief and equalize
     cast(*sim, 1, "thief", P(36, 8), b1); run(*sim, 0.2);
-    CHECK(stockOf(*sim, 1, "morale") == Fixed::fromInt(70) && stockOf(*sim, 2, "morale") == Fixed::fromInt(30));
+    CHECK(stockOf(*sim, 1, "morale") == Real::fromInt(70) && stockOf(*sim, 2, "morale") == Real::fromInt(30));
     cast(*sim, 1, "share", P(36, 8), b1); run(*sim, 0.2);
-    CHECK(stockOf(*sim, 1, "morale") == Fixed::fromInt(50) && stockOf(*sim, 2, "morale") == Fixed::fromInt(50));
+    CHECK(stockOf(*sim, 1, "morale") == Real::fromInt(50) && stockOf(*sim, 2, "morale") == Real::fromInt(50));
     // sacrifice half a garrison for mana
     w.get<game::Garrison>(a1).count = 20;
-    Fixed m0 = stockOf(*sim, 1, "mana");
+    Real m0 = stockOf(*sim, 1, "mana");
     cast(*sim, 1, "sacrifice", {}, a1); run(*sim, 0.2);
-    CHECK(stockOf(*sim, 1, "mana") >= m0 + Fixed::fromInt(19));
+    CHECK(stockOf(*sim, 1, "mana") >= m0 + Real::fromInt(19));
     // steal a skill B has and A doesn't
     cast(*sim, 1, "steal", P(36, 8), b1); run(*sim, 0.2);
     CHECK(gs.playerAbilities[1][size_t(paIndex(*sim, "possession"))].owned);
@@ -290,20 +291,20 @@ TEST(bw_more_primitives) {
     auto& m = mod(*sim);
     Entity a1 = hutAt(*sim, 4, 8), a2 = hutAt(*sim, 10, 3), b1 = hutAt(*sim, 36, 8), b2 = hutAt(*sim, 30, 13), nh = hutAt(*sim, 20, 8);
     // panic: 30% of the garrison flees
-    w.get<game::Garrison>(b2).count = 10; w.get<game::Garrison>(b2).growth = Fixed{};
+    w.get<game::Garrison>(b2).count = 10; w.get<game::Garrison>(b2).growth = Real{};
     cast(*sim, 1, "panic", {}, b2); run(*sim, 0.2);
     CHECK(garrisonOf(*sim, b2) == 7);
     // fortify / production boost / shield on own structures
     cast(*sim, 2, "fortify", {}, b1); cast(*sim, 2, "boom", {}, b1); cast(*sim, 2, "shield5", {}, b1);
     run(*sim, 0.2);
-    CHECK(m.stat(*sim, b1, game::Stat::Defense) == Fixed::fromInt(2) && m.stat(*sim, b1, game::Stat::ProductionSpeed) == Fixed::fromInt(3));
+    CHECK(m.stat(*sim, b1, game::Stat::Defense) == Real::fromInt(2) && m.stat(*sim, b1, game::Stat::ProductionSpeed) == Real::fromInt(3));
     // wind: B's units are slowed
     cast(*sim, 1, "wind", P(36, 8), b1); run(*sim, 0.2);
     w.get<game::Garrison>(b1).count = 20;
     send(*sim, 2, b1, b2, 50); run(*sim, 1);
     Entity bs;
     w.each<game::GroupTag, Owner>([&](Entity e, game::GroupTag&, Owner& o) { if (o.player == 2) bs = e; });
-    CHECK(bs.valid() && m.stat(*sim, bs, game::Stat::Speed) < Fixed::fromInt(2));
+    CHECK(bs.valid() && m.stat(*sim, bs, game::Stat::Speed) < Real::fromInt(2));
     // A's group: illusions double it, flight takes it off the lane, a portal throws it forward, a kill aura hurts enemies
     w.get<game::Garrison>(a1).count = 30;
     cast(*sim, 1, "shortway", P(9, 8));
@@ -317,7 +318,7 @@ TEST(bw_more_primitives) {
     w.each<game::GroupTag, Owner>([&](Entity e, game::GroupTag&, Owner& o) { if (o.player == 1 && (m.statusFlags(*sim, e) & game::kStFake)) ++fakes; });
     CHECK(fakes >= int(n0) - 1);
     bool jumped = false;
-    for (int i = 0; i < 40 && !jumped; ++i) { sim->step(); for (Entity e : grp) if (w.alive(e) && w.get<Transform>(e).pos.x > Fixed::fromInt(18)) jumped = true; }
+    for (int i = 0; i < 40 && !jumped; ++i) { sim->step(); for (Entity e : grp) if (w.alive(e) && w.get<Transform>(e).pos.x > Real::fromInt(18)) jumped = true; }
     CHECK(jumped);                                                       // the shortcut portal moved someone 12 cells ahead
     // flight: straight to the target, then the illusions arrive without effect
     int gnh = garrisonOf(*sim, nh);
@@ -325,7 +326,7 @@ TEST(bw_more_primitives) {
     CHECK(w.get<Owner>(nh).player == 1 || garrisonOf(*sim, nh) < gnh);
     // auto skill: tide gives an own structure 2 units every 10 s on its own
     int tot = 0;
-    w.each<game::Garrison, Owner>([&](Entity, game::Garrison& g, Owner& o) { if (o.player == 2) { tot += g.count; g.growth = Fixed{}; } });
+    w.each<game::Garrison, Owner>([&](Entity, game::Garrison& g, Owner& o) { if (o.player == 2) { tot += g.count; g.growth = Real{}; } });
     (void)tot; (void)a2;
 }
 
@@ -337,7 +338,7 @@ TEST(terrain_hpa_path_matches_astar) {
         for (int y = 0; y < 256; ++y) if ((y + x) % 90 > 6) g.flags[size_t(g.index(x, y))] = 0;
     for (int y = 30; y < 256; y += 53)
         for (int x = 0; x < 230; ++x) if (x % 70 > 5) g.flags[size_t(g.index(x, y))] = 0;
-    auto lengthOf = [](Vec3 from, const std::vector<Vec3>& p) { Fixed l{}; for (auto& q : p) { l += (q - from).xz().length(); from = q; } return l; };
+    auto lengthOf = [](Vec3 from, const std::vector<Vec3>& p) { Real l{}; for (auto& q : p) { l += (q - from).xz().length(); from = q; } return l; };
     Random rng(9);
     int compared = 0;
     for (int i = 0; i < 30; ++i) {
@@ -350,8 +351,8 @@ TEST(terrain_hpa_path_matches_astar) {
         bool okB = g.findPath(g.cellCenter(x0, y0), g.cellCenter(x1, y1), game::kLayerGround, b, 40000);
         CHECK(okA == okB);
         if (!okA) continue;
-        Fixed la = lengthOf(g.cellCenter(x0, y0), a), lb = lengthOf(g.cellCenter(x0, y0), b);
-        CHECK(lb <= la * Fixed::fromRatio(115, 100) + Fixed::fromInt(4));   // near-optimal
+        Real la = lengthOf(g.cellCenter(x0, y0), a), lb = lengthOf(g.cellCenter(x0, y0), b);
+        CHECK(lb <= la * Real::fromRatio(115, 100) + Real::fromInt(4));   // near-optimal
         for (size_t k = 0; k + 1 < b.size(); ++k)                           // every leg is walkable
             CHECK(g.lineWalkable(g.cellX(b[k].x), g.cellY(b[k].z), g.cellX(b[k + 1].x), g.cellY(b[k + 1].z), game::kLayerGround));
         ++compared;
@@ -470,7 +471,7 @@ TEST(terrain_view_surface_heightfield_matches_mesh_triangles) {
     // the view agrees with the simulation's bilinear surface at corners and cell centres within the diagonal error
     for (int Y = 0; Y <= 2; ++Y)
         for (int X = 0; X <= 2; ++X)
-            CHECK(std::fabs(float(g.surfaceHeight(Fixed::fromInt(X), Fixed::fromInt(Y)).toDouble()) - game::terrain::heightAt(g, 1.5f, float(X), float(Y))) < 1e-3f);
+            CHECK(std::fabs(float(g.surfaceHeight(Real::fromInt(X), Real::fromInt(Y)).toDouble()) - game::terrain::heightAt(g, 1.5f, float(X), float(Y))) < 1e-3f);
     // outside the map: clamped to the border
     CHECK(std::fabs(game::terrain::heightAt(g, 1.5f, -3.0f, -3.0f) - 0.0f) < 1e-5f);
 }
@@ -984,7 +985,7 @@ TEST(fog_line_of_sight_3d_blockers) {
     // the wall destroyed: sight opens again
     Entity w = findType(*walled, "wall", 0);
     CHECK(w.valid());
-    if (w.valid()) { walled->world().get<game::Unit>(w).hp = Fixed{}; run(*walled, 1); CHECK(vis(*walled, 16)); }
+    if (w.valid()) { walled->world().get<game::Unit>(w).hp = Real{}; run(*walled, 1); CHECK(vis(*walled, 16)); }
     // smoke cloud between the eyes and the target
     auto smoke = makeSimJson(rules, flatMap(32, 8, R"(,"entities":[{"type":"scout","owner":1,"pos":[5.5,4.5]},{"type":"smoker","owner":1,"pos":[5.5,6.5]},{"type":"scout","owner":2,"pos":[30.5,4.5]}])"));
     run(*smoke, 1);
@@ -1119,8 +1120,8 @@ TEST(vision_fast_equals_reference_flat) {
             randomLevels(s, r, 2);
             std::vector<Entity> walls, smokers;
             const int wall = mod(s).rules().findType("wall"), smoker = mod(s).rules().findType("smoker");
-            s.world().each<game::Unit>([&](Entity e, game::Unit& u) { if (u.type == wall && u.hp.raw > 0) walls.push_back(e); if (u.type == smoker) smokers.push_back(e); });
-            if (!walls.empty() && r.below(2)) s.world().get<game::Unit>(walls[size_t(r.below(int(walls.size())))]).hp = Fixed{};
+            s.world().each<game::Unit>([&](Entity e, game::Unit& u) { if (u.type == wall && u.hp > Real{}) walls.push_back(e); if (u.type == smoker) smokers.push_back(e); });
+            if (!walls.empty() && r.below(2)) s.world().get<game::Unit>(walls[size_t(r.below(int(walls.size())))]).hp = Real{};
             for (Entity e : smokers) castAbility(s, e, 0, kNullEntity, pt(s, r));
         }, 420, seed, &passes));
         // plain cliff levels (no line of sight), level changes
@@ -1179,8 +1180,8 @@ TEST(vision_fast_equals_reference_planet) {
             for (int k = 0; k < 30; ++k) { const size_t i = size_t(rr.below(int(g.dig.size()))); if (i < g.dig.size()) g.dig[i] = 0; }
             std::vector<Entity> walls;
             const int wall = mod(s).rules().findType("wall");
-            s.world().each<game::Unit>([&](Entity e, game::Unit& u) { if (u.type == wall && u.hp.raw > 0) walls.push_back(e); });
-            if (!walls.empty() && rr.below(2) == 0) s.world().get<game::Unit>(walls[size_t(rr.below(int(walls.size())))]).hp = Fixed{};
+            s.world().each<game::Unit>([&](Entity e, game::Unit& u) { if (u.type == wall && u.hp > Real{}) walls.push_back(e); });
+            if (!walls.empty() && rr.below(2) == 0) s.world().get<game::Unit>(walls[size_t(rr.below(int(walls.size())))]).hp = Real{};
         }, 420, seed, &passes));
         CHECK(passes > 60);
         // and the shipped planet maps over a stretch of a match
@@ -2094,7 +2095,7 @@ TEST(overlay_conditions_on_sim_state) {
     ctx.placeType = R.findType("barracks");
     ov.setContext(ctx);
     auto& gs = m.state(*sim);
-    gs.trig.vars["alarm"] = Fixed::fromInt(3);
+    gs.trig.vars["alarm"] = Real::fromInt(3);
     ov.prepare(scene, 1.0, &gs.vision[1], gs.grid, 30);
     auto cond = [&](const char* when) {
         Json e = Json::parse(std::string(R"({"id": "t", "shape": "ring", "anchor": "cursor", "when": )") + when + "}");
@@ -2124,7 +2125,7 @@ TEST(overlay_conditions_on_sim_state) {
     CHECK(ov.cellTest(game::OvPred::Buildable, cx, cz) == (gs.grid.areaBuildable(cx, cz, 1, 1)));
     CHECK(ov.cellTest(game::OvPred::Blocked, -5, -5) == false);
     // events become popups: a hit on the own unit, filtered by the owner of the entity hit
-    scene.events.push_back({uint16_t(game::kEvHit), 2, o.entity, en.entity, Fixed::fromInt(7).raw, sim->world().get<Transform>(o.entity).pos});
+    scene.events.push_back({uint16_t(game::kEvHit), 2, o.entity, en.entity, q16(Real::fromInt(7)), sim->world().get<Transform>(o.entity).pos});
     scene.tick += 1;
     {
         auto candidate=ov.beginFramePreparation();
@@ -2646,12 +2647,12 @@ TEST(sphere_cells_and_dirs_round_trip) {
             const spatial::SphereCell c = s.cell(id);
             if (s.cellId(c.face, c.x, c.y) != id) ++bad;
             const Vec3 d = s.cellCenterDir(id);
-            if (fxAbs(d.length() - Fixed::fromInt(1)) > Fixed::fromRaw(8)) ++bad;
+            if (fxAbs(d.length() - Real::fromInt(1)) > fromQ16(8)) ++bad;
             if (s.cellFromDir(d) != id) ++bad;
-            int f; Fixed a, b;
-            s.faceFromDir(d * Fixed::fromInt(37), f, a, b);          // any length works
+            int f; Real a, b;
+            s.faceFromDir(d * Real::fromInt(37), f, a, b);          // any length works
             // stage 1: the inverse warp is linear inside a cell (exact at cell edges), up to ~0.07 cell off at the centre
-            if (f != c.face || fxAbs(a - (Fixed::fromInt(c.x) + Fixed::fromRatio(1, 2))) > Fixed::fromRatio(1, 10)) ++bad;
+            if (f != c.face || fxAbs(a - (Real::fromInt(c.x) + Real::fromRatio(1, 2))) > Real::fromRatio(1, 10)) ++bad;
         }
         CHECK(bad == 0);
     }
@@ -2662,7 +2663,7 @@ TEST(sphere_neighbors_symmetric_and_adjacent) {
     for (int N : {1, 2, 5, 8}) {
         spatial::CubeSphere s(N);
         int asym = 0, far = 0, cornerCells = 0, total = 0;
-        const Fixed cellTurns = Fixed::fromRatio(1, 4 * N);
+        const Real cellTurns = Real::fromRatio(1, 4 * N);
         for (int id = 0; id < s.cellCount(); ++id) {
             int nb[8];
             const int k = s.neighbors8(id, nb);
@@ -2674,8 +2675,8 @@ TEST(sphere_neighbors_symmetric_and_adjacent) {
                 bool found = false;
                 for (int j = 0; j < kb; ++j) found |= back[j] == id;
                 if (!found || nb[i] == id) ++asym;
-                const Fixed arc = spatial::sphereArcTurns(s.cellCenterDir(id), s.cellCenterDir(nb[i]));
-                if (arc.raw <= 0 || arc > cellTurns * 2) ++far;
+                const Real arc = spatial::sphereArcTurns(s.cellCenterDir(id), s.cellCenterDir(nb[i]));
+                if (arc <= Real{} || arc > cellTurns * 2) ++far;
             }
             for (int i = 0; i < k; ++i) for (int j = i + 1; j < k; ++j) if (nb[i] == nb[j] && N > 1) ++asym;
             // orthogonal neighbours are mutually orthogonal neighbours
@@ -2730,31 +2731,31 @@ TEST(sphere_great_circle_steps) {
     using namespace aiverse::game;
     spatial::CubeSphere s(16);
     const Vec3 a = s.cellCenterDir(s.cellId(0, 3, 4)), b = s.cellCenterDir(s.cellId(5, 12, 9));
-    const Fixed arc0 = spatial::sphereArcTurns(a, b);
-    CHECK(arc0 > Fixed::fromRatio(1, 8) && arc0 < Fixed::fromRatio(1, 2));
+    const Real arc0 = spatial::sphereArcTurns(a, b);
+    CHECK(arc0 > Real::fromRatio(1, 8) && arc0 < Real::fromRatio(1, 2));
     Vec3 p = a;
     bool reached = false;
     int steps = 0;
-    Fixed prev = arc0;
+    Real prev = arc0;
     bool monotonic = true;
     while (!reached && steps < 1000) {
-        p = spatial::sphereRotateToward(p, b, Fixed::fromRatio(1, 200), &reached);
-        const Fixed arc = spatial::sphereArcTurns(p, b);
+        p = spatial::sphereRotateToward(p, b, Real::fromRatio(1, 200), &reached);
+        const Real arc = spatial::sphereArcTurns(p, b);
         if (!reached && arc >= prev) monotonic = false;
         prev = arc;
         ++steps;
     }
     CHECK(reached && monotonic);
-    CHECK(steps >= arc0.raw * 200 / Fixed::kOne && steps <= arc0.raw * 200 / Fixed::kOne + 3);
-    CHECK(fxAbs(p.length() - Fixed::fromInt(1)) <= Fixed::fromRaw(8));
+    CHECK(steps >= q16(arc0) * 200 / kQ16One && steps <= q16(arc0) * 200 / kQ16One + 3);
+    CHECK(fxAbs(p.length() - Real::fromInt(1)) <= fromQ16(8));
     // antipodal start still moves deterministically
-    Vec3 q = spatial::sphereRotateToward(a, a * Fixed::fromInt(-1), Fixed::fromRatio(1, 100));
-    CHECK(spatial::sphereArcTurns(q, a) > Fixed::fromRatio(1, 200));
+    Vec3 q = spatial::sphereRotateToward(a, a * Real::fromInt(-1), Real::fromRatio(1, 100));
+    CHECK(spatial::sphereArcTurns(q, a) > Real::fromRatio(1, 200));
     // tangents are unit and orthogonal to the direction
     Vec3 e, so;
     spatial::CubeSphere::faceTangents(2, s.cellCenterDir(s.cellId(2, 5, 5)), e, so);
-    CHECK(fxAbs(e.dot(s.cellCenterDir(s.cellId(2, 5, 5)))) < Fixed::fromRatio(1, 100));
-    CHECK(fxAbs(e.length() - Fixed::fromInt(1)) < Fixed::fromRatio(1, 100));
+    CHECK(fxAbs(e.dot(s.cellCenterDir(s.cellId(2, 5, 5)))) < Real::fromRatio(1, 100));
+    CHECK(fxAbs(e.length() - Real::fromInt(1)) < Real::fromRatio(1, 100));
 }
 
 // golden generator hashes (pure integer pipeline: identical on every platform / compiler)
@@ -2801,7 +2802,7 @@ TEST(gen_noise_deterministic) {
         h = (h ^ uint64_t(uint32_t(gen::valueNoise2(int64_t(i) * 70001, int64_t(i) * 3, 3)))) * 1099511628211ull;
     }
     std::printf("  noise hash %016llx\n", (unsigned long long)h);
-    CHECK(h == GEN_GOLD_NOISE);
+    CHECK(aiverse::test::goldenEq(h, GEN_GOLD_NOISE));
     // ranges
     int lo = 0, hi = 0;
     for (int i = 0; i < 2000; ++i) { int v = gen::gradNoise2(int64_t(i) * 9973, int64_t(i) * 5003, 1); lo = std::min(lo, v); hi = std::max(hi, v); }
@@ -2839,7 +2840,7 @@ TEST(gen_golden_maps) {
     for (auto& g : gold) {
         const uint64_t h = genHash(g.preset, 7, g.players);
         std::printf("  %s/%d %016llx\n", g.preset, g.players, (unsigned long long)h);
-        CHECK(h == g.gold);
+        CHECK(aiverse::test::goldenEq(h, g.gold));
     }
 }
 
@@ -2898,7 +2899,7 @@ TEST(gen_caves_and_heightfield) {
     Json m;
     const uint64_t h = genHash("caves", 5, 2, caveRules, "auto", &m);
     std::printf("  caves %016llx\n", (unsigned long long)h);
-    CHECK(h == GEN_GOLD_CAVES);
+    CHECK(aiverse::test::goldenEq(h, GEN_GOLD_CAVES));
     std::string rows;
     for (auto& r : m["terrain"]["rows"].items()) rows += r.str();
     CHECK(rows.find('D') != std::string::npos && rows.find('G') != std::string::npos);
@@ -2907,7 +2908,7 @@ TEST(gen_caves_and_heightfield) {
     Json hm;
     const uint64_t hh = genHash("metal", 5, 2, hfRules, "auto", &hm);
     std::printf("  metal %016llx\n", (unsigned long long)hh);
-    CHECK(hh == GEN_GOLD_METAL);
+    CHECK(aiverse::test::goldenEq(hh, GEN_GOLD_METAL));
     CHECK(hm["terrain"]["corners"].size() == size_t(49 * 49));   // the map's own size wins over the preset size
     CHECK(hm["generated"].getBool("connected"));
 }
@@ -2935,14 +2936,14 @@ TEST(gen_planet_seams) {
     CHECK(seams);
     CHECK(body["generated"]["starts"].size() == 3);
     // three sites on a sphere: maximally separated means well over a quarter turn apart
-    CHECK(body["generated"]["minStartArc"].fx() > Fixed::fromRatio(25, 100));
+    CHECK(body["generated"]["minStartArc"].fx() > Real::fromRatio(25, 100));
     Json again = Json::parse(R"({"size": [16, 16], "players": [{}, {}, {}],
         "world": {"bodies": [{"id": "terra", "kind": "planet", "radius": 64, "faceSize": 12,
                               "generate": {"preset": "rocky", "seed": 3, "players": 3}}]}})");
     CHECK(gen::applyGenerate(again, rules, rj, 99, 3, &err));
     CHECK(gen::mapHash(again) == gen::mapHash(map));
     std::printf("  planet %016llx\n", (unsigned long long)gen::mapHash(map));
-    CHECK(gen::mapHash(map) == GEN_GOLD_PLANET);
+    CHECK(aiverse::test::goldenEq(gen::mapHash(map), GEN_GOLD_PLANET));
 }
 
 // ---- planet view (agent-planet-render): float cube-sphere surface of GamePlanet.h

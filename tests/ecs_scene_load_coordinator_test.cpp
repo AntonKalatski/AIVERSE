@@ -146,7 +146,7 @@ static void coordinatorLifecycle() {
             }
             if(object.properties.has("x")) {
                 LocalTransform local;
-                local.position.x = Fixed::fromInt(
+                local.position.x = Real::fromInt(
                     object.properties.getInt("x"));
                 w.add<LocalTransform>(e,local);
             }

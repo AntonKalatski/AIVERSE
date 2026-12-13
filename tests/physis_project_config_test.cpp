@@ -34,8 +34,8 @@ void optionsAndRejections() {
     CHECK(opt->climate.originZ==5);
     CHECK(opt->climate.width==9 && opt->climate.height==7);
     CHECK(opt->climate.cellSizeMeters==100 && opt->climate.seed==44);
-    CHECK(opt->climate.baseTemperature==Fixed::fromRatio(45,2));
-    CHECK(opt->climate.baseHumidity==Fixed::fromRatio(1,4));
+    CHECK(opt->climate.baseTemperature==Real::fromRatio(45,2));
+    CHECK(opt->climate.baseHumidity==Real::fromRatio(1,4));
     CHECK(opt->enableStorms && opt->enableDisasters);
     CHECK(opt->enableWindZones && opt->enableGravityFields);
     CHECK(!opt->enableForces);

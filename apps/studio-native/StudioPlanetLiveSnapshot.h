@@ -163,7 +163,7 @@ inline Json samplePlanetEvolve(const World& ecs,const game::Surface& surface,
             if(rows.size()>=limit){truncated=true;break;}
             const auto& body=surface.bodies[size_t(frame->body)];
             const auto anchor=game::Surface::anchor(frame->body);
-            const auto lift=fxMin(Fixed::fromInt(3),fxMax(Fixed::fromRatio(1,4),body.radius*Fixed::fromRatio(8,1000)));
+            const auto lift=fxMin(Real::fromInt(3),fxMax(Real::fromRatio(1,4),body.radius*Real::fromRatio(8,1000)));
             const auto& a=area->local;
             const int64_t x0=a.centerXcm-a.halfWidthCm,x1=a.centerXcm+a.halfWidthCm;
             const int64_t z0=a.centerZcm-a.halfDepthCm,z1=a.centerZcm+a.halfDepthCm;
@@ -175,8 +175,8 @@ inline Json samplePlanetEvolve(const World& ecs,const game::Surface& surface,
                 const auto [bx,bz]=corners[(edge+1)%4];
                 Json points=Json::array();
                 for(int i=0;i<=16;++i){
-                    const auto x=Fixed::fromRatio(ax*(16-i)+bx*i,1600);
-                    const auto z=Fixed::fromRatio(az*(16-i)+bz*i,1600);
+                    const auto x=Real::fromRatio(ax*(16-i)+bx*i,1600);
+                    const auto z=Real::fromRatio(az*(16-i)+bz*i,1600);
                     const auto dir=evolve::surfaceRegionDirection(frame->up,frame->east,frame->south,body.radius,x,z);
                     if(!dir){chartClipped=true;points.push(Json{});continue;}
                     const auto pos=surface.project(anchor+*dir*body.radius,lift);
@@ -235,17 +235,17 @@ inline Json samplePlanetGravity(const World& ecs,const game::Surface& surface,
         const auto anchor=game::Surface::anchor(index);
         Json record=Json::object(),samples=Json::array();
         size_t zero=0,inward=0,outward=0,tangent=0;
-        Fixed lo=Fixed::fromInt(1000),hi{};
+        Real lo=Real::fromInt(1000),hi{};
         for(int face=0;face<6;++face)for(int y=0;y<resolution;++y)for(int x=0;x<resolution;++x){
-            const auto a=Fixed::fromRatio((2*x+1)*body.faceSize,2*resolution);
-            const auto b=Fixed::fromRatio((2*y+1)*body.faceSize,2*resolution);
+            const auto a=Real::fromRatio((2*x+1)*body.faceSize,2*resolution);
+            const auto b=Real::fromRatio((2*y+1)*body.faceSize,2*resolution);
             const auto position=anchor+surface.facePoint(index,face,a,b);
             const auto frame=wp::surfaceFrame(&surface,position);
             if(!frame||frame->body!=index){++rejected;continue;}
             const auto gravity=physis::gravityAt(ecs,position);
             const auto magnitude=gravity.length();
             const auto radial=gravity.dot(frame->up);
-            const auto threshold=Fixed::fromRatio(1,100);
+            const auto threshold=Real::fromRatio(1,100);
             const char* kind="tangent";
             if(magnitude<=threshold){kind="zero";++zero;}
             else if(radial< -threshold){kind="inward";++inward;}

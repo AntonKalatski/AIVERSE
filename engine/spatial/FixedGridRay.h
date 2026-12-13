@@ -22,13 +22,13 @@ bool walkFixedGridRay(const std::array<T,3>& start,const std::array<T,3>& delta,
     std::array<std::int32_t,3> cell{};
     for(int a=0;a<3;++a)cell[a]=static_cast<std::int32_t>(start[a].floorInt());
     const T one=T::fromInt(1);
-    const T huge=T::fromRaw(std::int64_t(1)<<46);
+    const T huge=T::fromInt(std::int64_t(1)<<30);  // 2^30 (Q16 raw 2^46)
     int step[3];T tMax[3],tDelta[3];
     for(int a=0;a<3;++a){
         const T d=delta[a],s=start[a];const auto c=cell[a];
-        if(d.raw==0){step[a]=0;tMax[a]=huge;tDelta[a]=huge;continue;}
-        step[a]=d.raw>0?1:-1;const T ad=d.raw<0?-d:d;tDelta[a]=one/ad;
-        const T boundary=d.raw>0?T::fromInt(c+1)-s:s-T::fromInt(c);tMax[a]=boundary/ad;
+        if(d == T{}){step[a]=0;tMax[a]=huge;tDelta[a]=huge;continue;}
+        step[a]=d > T{}?1:-1;const T ad=d < T{}?-d:d;tDelta[a]=one/ad;
+        const T boundary=d > T{}?T::fromInt(c+1)-s:s-T::fromInt(c);tMax[a]=boundary/ad;
     }
     for(int i=0;i<maxSteps;++i){
         const int a=tMax[0]<=tMax[1]?(tMax[0]<=tMax[2]?0:2):(tMax[1]<=tMax[2]?1:2);

@@ -15,7 +15,7 @@ namespace aiverse::lib::bots {
 struct TargetFacts {
     int64_t team=0;
     Vec3 position{},velocity{};   // current pose; used only while the target is visible this tick
-    Fixed yaw{};
+    Real yaw{};
     bool guarding=false,vulnerable=false;
     int64_t healthMilli=1000;
     MeleeThreat threat{};

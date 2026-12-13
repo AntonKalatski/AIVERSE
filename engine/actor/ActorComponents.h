@@ -53,21 +53,21 @@ constexpr uint32_t selectWeapon(uint32_t index) { return (index+1)<<5; }
 // Weapon selection occupies bits 5..7; zero means keep the equipped weapon.
 struct Input {
     int32_t forward=0, right=0; // [-1000,1000], relative to yaw
-    Fixed yaw{},pitch{};       // turns; pitch positive up
+    Real yaw{},pitch{};       // turns; pitch positive up
     uint32_t buttons=0,viewTick=0,sequence=0;
     Action action=Action::None;uint32_t argument=0;
     bool operator==(const Input&) const = default;
 };
 void io(Archive&,Input&);
 struct MotorConfig {
-    Fixed radius=Fixed::fromRatio(3,10),height=Fixed::fromRatio(18,10),crouchHeight=1_fx;
-    Fixed speed=5_fx,sprintSpeed=8_fx,jumpSpeed=6_fx,gravity=20_fx,stepHeight=Fixed::fromRatio(3,10);
+    Real radius=Real::fromRatio(3,10),height=Real::fromRatio(18,10),crouchHeight=1_fx;
+    Real speed=5_fx,sprintSpeed=8_fx,jumpSpeed=6_fx,gravity=20_fx,stepHeight=Real::fromRatio(3,10);
 };
 
 // ---- character components (defaults = a freshly spawned character)
 struct CharacterId { uint8_t slot=0,team=0; uint32_t life=1; int32_t kills=0; };
 struct CharacterBody {
-    Vec3 pos{},velocity{};Fixed yaw{},pitch{};
+    Vec3 pos{},velocity{};Real yaw{},pitch{};
     bool grounded=false,crouched=false,prone=false,climbing=false,frozen=false;
     uint32_t vehicle=0;   // id of the vehicle the character sits in, 0 = on foot
 };
@@ -75,7 +75,7 @@ struct CharacterHealth { int32_t health=100,armor=0;bool downed=false;uint32_t r
 struct CharacterWeapons {
     uint8_t weaponIndex=0;int32_t ammo=30,reserve=120;int32_t storedAmmo[4]{},storedReserve[4]{};
     uint32_t shots=0,hits=0,switchUntil=0;bool fireHeld=false;uint32_t reloadUntil=0,nextFire=0;
-    Fixed recoil{};bool aiming=false;uint8_t owned=15,attachments[4]{};
+    Real recoil{};bool aiming=false;uint8_t owned=15,attachments[4]{};
 };
 struct CharacterInventory { std::vector<Item> bag;int32_t money=0; };
 struct CharacterControl { Input input{};uint32_t lastInputTick=0,lastSequence=0; };
@@ -158,7 +158,7 @@ template<bool Const,class W> BasicCharacterRef<Const> makeCharacterRef(W& world,
 struct CharacterSnapshot {
     uint8_t slot=0,team=0;
     Vec3 pos{},velocity{};
-    Fixed yaw{},pitch{};
+    Real yaw{},pitch{};
     int32_t health=100,ammo=30,reserve=120,kills=0;
     uint32_t life=1;
     uint8_t weaponIndex=0;
@@ -169,7 +169,7 @@ struct CharacterSnapshot {
     bool grounded=false,crouched=false;
     Input input{};
     int32_t armor=0,money=0;uint8_t owned=15,attachments[4]{};
-    Fixed recoil{};bool aiming=false,prone=false,downed=false,climbing=false,frozen=false;
+    Real recoil{};bool aiming=false,prone=false,downed=false,climbing=false,frozen=false;
     uint32_t bleedUntil=0,blindUntil=0,vehicle=0,lastDamage=0;
     Action activeAction=Action::None;uint32_t actionUntil=0,actionTarget=0;Vec3 actionOrigin{};
     std::vector<Item> bag;
@@ -217,17 +217,17 @@ struct HitPose {
 };
 
 // ---- motor helpers over any type with the body fields (CharacterRef, CharacterSnapshot, HitPose)
-inline Fixed stanceHeight(bool prone,bool downed,bool crouched,const MotorConfig& c){return (prone||downed)?Fixed::fromRatio(6,10):crouched?c.crouchHeight:c.height;}
-template<class C> Fixed stanceHeight(const C& a,const MotorConfig& c){return stanceHeight(bool(a.prone),bool(a.downed),bool(a.crouched),c);}
-inline world::Bounds bodyBounds(Vec3 pos,Fixed height,const MotorConfig& c){return {pos-Vec3{c.radius,{},c.radius},pos+Vec3{c.radius,height,c.radius}};}
+inline Real stanceHeight(bool prone,bool downed,bool crouched,const MotorConfig& c){return (prone||downed)?Real::fromRatio(6,10):crouched?c.crouchHeight:c.height;}
+template<class C> Real stanceHeight(const C& a,const MotorConfig& c){return stanceHeight(bool(a.prone),bool(a.downed),bool(a.crouched),c);}
+inline world::Bounds bodyBounds(Vec3 pos,Real height,const MotorConfig& c){return {pos-Vec3{c.radius,{},c.radius},pos+Vec3{c.radius,height,c.radius}};}
 template<class C> world::Bounds actorBounds(const C& a,const MotorConfig& c){return bodyBounds(a.pos,stanceHeight(a,c),c);}
 // Fields read and written by the character motor.
 struct MotorBody {
-    Vec3 pos{},velocity{};Fixed yaw{},pitch{};int32_t health=100;uint32_t vehicle=0,life=0;
+    Vec3 pos{},velocity{};Real yaw{},pitch{};int32_t health=100;uint32_t vehicle=0,life=0;
     bool grounded=false,crouched=false,prone=false,climbing=false,frozen=false,downed=false;
 };
-void moveBody(MotorBody&,const Input&,const MotorConfig&,const world::SpatialWorld&,Fixed dt,Fixed limit);
-template<class C> void moveActor(C&& a,const Input& input,const MotorConfig& config,const world::SpatialWorld& world,Fixed dt,Fixed limit) {
+void moveBody(MotorBody&,const Input&,const MotorConfig&,const world::SpatialWorld&,Real dt,Real limit);
+template<class C> void moveActor(C&& a,const Input& input,const MotorConfig& config,const world::SpatialWorld& world,Real dt,Real limit) {
     MotorBody b;b.pos=a.pos;b.velocity=a.velocity;b.yaw=a.yaw;b.pitch=a.pitch;b.health=a.health;b.vehicle=a.vehicle;
     b.grounded=a.grounded;b.crouched=a.crouched;b.prone=a.prone;b.climbing=a.climbing;b.frozen=a.frozen;b.downed=a.downed;
     moveBody(b,input,config,world,dt,limit);
@@ -239,7 +239,7 @@ template<class C> void moveActor(C&& a,const Input& input,const MotorConfig& con
 // report of the sweep and the life the state belongs to (a respawn starts a fresh state).
 struct LocomotionBody {
     lib::mechanics::LocomotionState state;
-    Vec3 anchor{},groundNormal{Fixed{},1_fx,Fixed{}};
+    Vec3 anchor{},groundNormal{Real{},1_fx,Real{}};
     uint32_t buttons=0,life=0;bool anchored=false,ceiling=false;
 };
 void io(Archive&,LocomotionBody&);
@@ -247,8 +247,8 @@ bool valid(const LocomotionBody&);
 void hashLocomotionBody(Hasher&,const LocomotionBody&);
 // Same stance, speed and sweep rules as moveBody; velocity comes from lib::mechanics::stepLocomotion instead.
 // The motor reports ground / ceiling / side walls (short probes) and the grapple hit (view ray) to the policy.
-void moveBodyModes(MotorBody&,LocomotionBody&,const Input&,const MotorConfig&,const lib::mechanics::LocomotionModeConfig&,const world::SpatialWorld&,Fixed dt,Fixed limit,const world::LocomotionMap* contacts=nullptr);
-template<class C> void moveActorModes(C&& a,LocomotionBody& l,const Input& input,const MotorConfig& config,const lib::mechanics::LocomotionModeConfig& modes,const world::SpatialWorld& world,Fixed dt,Fixed limit,const world::LocomotionMap* contacts=nullptr) {
+void moveBodyModes(MotorBody&,LocomotionBody&,const Input&,const MotorConfig&,const lib::mechanics::LocomotionModeConfig&,const world::SpatialWorld&,Real dt,Real limit,const world::LocomotionMap* contacts=nullptr);
+template<class C> void moveActorModes(C&& a,LocomotionBody& l,const Input& input,const MotorConfig& config,const lib::mechanics::LocomotionModeConfig& modes,const world::SpatialWorld& world,Real dt,Real limit,const world::LocomotionMap* contacts=nullptr) {
     MotorBody b;b.pos=a.pos;b.velocity=a.velocity;b.yaw=a.yaw;b.pitch=a.pitch;b.health=a.health;b.vehicle=a.vehicle;b.life=a.life;
     b.grounded=a.grounded;b.crouched=a.crouched;b.prone=a.prone;b.climbing=a.climbing;b.frozen=a.frozen;b.downed=a.downed;
     moveBodyModes(b,l,input,config,modes,world,dt,limit,contacts);

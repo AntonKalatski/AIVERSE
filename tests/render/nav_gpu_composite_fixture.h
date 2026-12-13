@@ -33,7 +33,7 @@ inline void runComposite(gfx::Device& d) {
         require(mesh.build(src, c), "composite mesh build", d);
         CompositeGridRegion r0(g, f, CompositeGridRegion::AStar, 0, 0, 32, 24), r1(g, f, CompositeGridRegion::JumpPoint, 32, 0, 64, 24),
             r2(g, f, CompositeGridRegion::ThetaStar, 0, 24, 32, 48);
-        Query mq; mq.margin = Fixed::fromRatio(1, 4);
+        Query mq; mq.margin = Real::fromRatio(1, 4);
         CompositeMeshRegion r3(mesh, mq);
         auto regionOfCell = [](uint32_t cell) { const uint32_t x = cell % 64, y = cell / 64; return (x >= 32 ? 1u : 0u) + (y >= 24 ? 2u : 0u); };
         CompositePlanner p;

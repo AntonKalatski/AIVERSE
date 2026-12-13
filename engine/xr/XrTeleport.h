@@ -85,7 +85,7 @@ inline std::vector<XrTeleportResult> applyXrTeleportCommands(World& world, std::
                 t.pos = c.target;
                 t.prevPos = c.target;  // a jump, not motion: no interpolation streak
                 const Real half = Real::fromRatio(1, 2);
-                t.yaw = detail::wrapTurns(t.yaw + detail::toFixed(fxClamp(c.turn, -half, half)));
+                t.yaw = detail::wrapTurns(t.yaw + fxClamp(c.turn, -half, half));
                 tp.cooldownLeft = tp.cooldownSeconds;
             }
         }

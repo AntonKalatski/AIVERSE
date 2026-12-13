@@ -64,12 +64,12 @@ inline bool liquaPresetFromName(const std::string& name, LiquaPreset& out) {
 template <class R = Real>
 inline R liquaJsonReal(const Json& j, R def) {
     if (!j.isNumber()) return def;
-    if constexpr (std::is_same_v<R, Fixed>) return j.fx(def);
+    if constexpr (std::is_same_v<R, Real>) return j.fx(def);
     else return R::fromDouble(j.toDouble(def.toDouble()));
 }
 template <class R = Real>
 inline Json liquaRealJson(R v) {
-    if constexpr (std::is_same_v<R, Fixed>) return Json::number(v);
+    if constexpr (std::is_same_v<R, Real>) return Json::number(v);
     else return Json::number(v.toDouble(), 6);
 }
 

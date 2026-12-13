@@ -1,3 +1,4 @@
+#include "tests/NumericCheck.h"
 // last-standing: phased zone, bombardment, supply drops, air insertion, standings, lobby, persistence and JSON.
 #include "engine/mechanics/laststanding/LastStanding.h"
 #include <fstream>
@@ -14,8 +15,8 @@ template<class State> void roundtrip(const State& s){
 }
 // Range-for over `*step(...)` would bind to a temporary optional (dangling before C++23): copy the value.
 template<class T> T val(std::optional<T> o){CHECK(o);return std::move(*o);}
-Vec2 v(int64_t x,int64_t z){return {Fixed::fromInt(x),Fixed::fromInt(z)};}
-bool within(const LastStandingCircle& inner,const LastStandingCircle& outer){return (inner.center-outer.center).length()+inner.radius<=outer.radius+Fixed::fromRatio(1,100);}
+Vec2 v(int64_t x,int64_t z){return {Real::fromInt(x),Real::fromInt(z)};}
+bool within(const LastStandingCircle& inner,const LastStandingCircle& outer){return (inner.center-outer.center).length()+inner.radius<=outer.radius+Real::fromRatio(1,100);}
 SafeZoneDef safeZoneDef(){
     SafeZoneDef d;d.bounds={v(-1000,-1000),v(1000,1000)};d.initial={v(0,0),1400_fx};d.startTick=10;
     d.phases={{20,40,600_fx,1,10,{}},{10,20,250_fx,2,10,{}},{0,0,100_fx,5,5,{}},{5,10,0_fx,9,5,{}}};return d;
@@ -35,7 +36,7 @@ void zone(){
     std::vector<SafeZoneEvent> all;for(uint32_t t=31;t<=200;++t)for(auto x:val(stepSafeZone(d,s,t)))all.push_back(x);
     // phase 1 announced when phase 0 ends at 70; phase 2 has no wait / no shrink; phase 3 closes at 70+10+20+0+5+10=115
     CHECK(all.front().kind==SafeZoneEventKind::ShrinkEnded&&all.front().phase==0);
-    CHECK(s.stage==SafeZoneStage::Closed&&s.phase==3&&safeZoneCircle(d,s,500).radius==Fixed{});
+    CHECK(s.stage==SafeZoneStage::Closed&&s.phase==3&&safeZoneCircle(d,s,500).radius==Real{});
     CHECK(all.back().kind==SafeZoneEventKind::Closed);
     LastStandingCircle prev=first;for(auto x:all)if(x.kind==SafeZoneEventKind::Announced){CHECK(within(x.circle,prev));prev=x.circle;}
     // same seed, one coarse step: identical end state; another seed: another first circle
@@ -62,7 +63,7 @@ void supply(){
     for(uint32_t t=0;t<=400;++t)for(auto e:val(stepSupplyDrops(d,s,area,t))){
         if(e.kind==SupplyDropEventKind::Announced){++announced;CHECK(t==50+uint32_t(announced-1)*100&&e.lands==t+30&&insideCircle(LastStandingCircle{{},95_fx},e.point));}
         else{++landed;CHECK(t==e.lands);}
-        if(t==60&&!s.falling.empty())CHECK(supplyDropPosition(d,s.falling[0],65,10_fx).y==Fixed::fromInt(10)+d.altitude/2);
+        if(t==60&&!s.falling.empty())CHECK(supplyDropPosition(d,s.falling[0],65,10_fx).y==Real::fromInt(10)+d.altitude/2);
     }
     CHECK(announced==3&&landed==3&&s.falling.empty());roundtrip(s);
 }
@@ -71,17 +72,17 @@ void insertion(){
     auto f=*planInsertionFlight(fd,b,11,100);CHECK(f.durationTicks>0&&planInsertionFlight(fd,b,11,100)==f&&!(planInsertionFlight(fd,b,12,100)==f));
     auto mid=(f.start+f.end)/2_fx;CHECK(mid.xz().length()<=101_fx);CHECK(fxAbs(f.start.x)>1000_fx||fxAbs(f.start.z)>1000_fx);
     CHECK(insertionPosition(f,100)==f.start&&insertionPosition(f,100+f.durationTicks)==f.end&&!insertionDoorOpen(fd,f,105)&&insertionDoorOpen(fd,f,110));
-    SkydiveDef d;SkydiverState s;SkydiveInput none;CHECK(stepSkydiver(d,fd,f,s,none,Fixed{},100)->empty());
-    SkydiveInput jump;jump.jump=true;CHECK(stepSkydiver(d,fd,f,s,jump,Fixed{},105)->empty());   // door still closed
-    auto e=*stepSkydiver(d,fd,f,s,jump,Fixed{},110);CHECK(e.size()==1&&e[0].kind==SkydiveEventKind::Jumped&&s.phase==SkydivePhase::Freefall);
+    SkydiveDef d;SkydiverState s;SkydiveInput none;CHECK(stepSkydiver(d,fd,f,s,none,Real{},100)->empty());
+    SkydiveInput jump;jump.jump=true;CHECK(stepSkydiver(d,fd,f,s,jump,Real{},105)->empty());   // door still closed
+    auto e=*stepSkydiver(d,fd,f,s,jump,Real{},110);CHECK(e.size()==1&&e[0].kind==SkydiveEventKind::Jumped&&s.phase==SkydivePhase::Freefall);
     auto dive=s;SkydiveInput diving;diving.dive=true;diving.move=v(1,0);
-    uint32_t t=111;for(;t<220;++t){stepSkydiver(d,fd,f,s,none,Fixed{},t);stepSkydiver(d,fd,f,dive,diving,Fixed{},t);}
+    uint32_t t=111;for(;t<220;++t){stepSkydiver(d,fd,f,s,none,Real{},t);stepSkydiver(d,fd,f,dive,diving,Real{},t);}
     CHECK(dive.position.y<s.position.y&&dive.velocity.x>s.velocity.x);
     SkydiveInput deploy;deploy.deploy=true;
     bool opened=false,landed=false;
-    for(;t<5000&&!landed;++t)for(auto x:val(stepSkydiver(d,fd,f,s,deploy,Fixed{},t))){
+    for(;t<5000&&!landed;++t)for(auto x:val(stepSkydiver(d,fd,f,s,deploy,Real{},t))){
         if(x.kind==SkydiveEventKind::ParachuteOpened){opened=true;}
-        if(x.kind==SkydiveEventKind::Landed){landed=true;CHECK(x.position.y==Fixed{});}
+        if(x.kind==SkydiveEventKind::Landed){landed=true;CHECK(x.position.y==Real{});}
     }
     CHECK(opened&&landed&&s.phase==SkydivePhase::Landed&&s.velocity==Vec3{});
     // auto deploy: no input opens the chute at autoDeployHeight above the ground (ground at 500 m)
@@ -90,8 +91,8 @@ void insertion(){
         if(x.kind==SkydiveEventKind::ParachuteOpened){auto_=true;CHECK(x.position.y-500_fx<=d.autoDeployHeight&&x.position.y-500_fx>d.autoDeployHeight-d.fallSpeed*2);}
     CHECK(auto_);
     // forced eject at the end of the path
-    SkydiverState late;for(uint32_t u=100;u<=100+f.durationTicks;++u){auto x=*stepSkydiver(d,fd,f,late,none,Fixed{},u);if(u==100+f.durationTicks)CHECK(x.size()==1&&x[0].kind==SkydiveEventKind::Ejected);}
-    SkydiveInput wild;wild.move=v(2,0);auto copy=s;CHECK(!stepSkydiver(d,fd,f,s,wild,Fixed{},t+1)&&s==copy);
+    SkydiverState late;for(uint32_t u=100;u<=100+f.durationTicks;++u){auto x=*stepSkydiver(d,fd,f,late,none,Real{},u);if(u==100+f.durationTicks)CHECK(x.size()==1&&x[0].kind==SkydiveEventKind::Ejected);}
+    SkydiveInput wild;wild.move=v(2,0);auto copy=s;CHECK(!stepSkydiver(d,fd,f,s,wild,Real{},t+1)&&s==copy);
     roundtrip(f);roundtrip(s);roundtrip(late);
 }
 void standings(){
@@ -136,7 +137,7 @@ void lobby(){
 std::string read(const char* p){std::ifstream f(p);std::stringstream ss;ss<<f.rdbuf();return ss.str();}
 void data(const char* path){
     auto j=Json::parse(read(path));auto r=readLastStanding(j);
-    CHECK(r.zone.phases.size()==7&&r.flight&&r.flight->exitCarry==Fixed::fromRatio(1,4)&&r.bombardment&&r.supplyDrops&&r.lobby&&r.zone.startTick==3600);
+    CHECK(r.zone.phases.size()==7&&r.flight&&r.flight->exitCarry==Real::fromRatio(1,4)&&r.bombardment&&r.supplyDrops&&r.lobby&&r.zone.startTick==3600);
     CHECK(r.zone.initial.center==Vec2{}&&r.zone.initial.radius==5700_fx&&lastStandingDataHash(j)==lastStandingDataHash(Json::parse(read(path))));
     auto fails=[&](const std::string& text,const std::string& needle){
         try{readLastStanding(Json::parse(text));}catch(const JsonError& e){if(std::string(e.what()).find(needle)!=std::string::npos)return true;std::cerr<<e.what()<<"\n";}
@@ -158,7 +159,7 @@ void golden(){
     auto d=safeZoneDef();auto s=beginSafeZone(2026);stepSafeZone(d,s,500);
     InsertionFlightDef fd;auto f=*planInsertionFlight(fd,{v(-1000,-1000),v(1000,1000)},2026,0);
     std::cout<<"golden zone "<<lastStandingHash(s)<<" flight "<<lastStandingHash(f)<<"\n";
-    CHECK(lastStandingHash(s)==13358533664497283348ull);CHECK(lastStandingHash(f)==5352959581620080163ull);
+    CHECK(aiverse::test::goldenEq(lastStandingHash(s),13358533664497283348ull));CHECK(aiverse::test::goldenEq(lastStandingHash(f),5352959581620080163ull));
 }
 }
 int main(int argc,char** argv){

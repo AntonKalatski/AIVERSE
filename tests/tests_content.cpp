@@ -782,20 +782,20 @@ TEST(terrain_surface_height_and_slope) {
     game::MapGrid g;
     g.init(2, 2);
     g.corner = {0, 16, 32, 0, 16, 32, 0, 16, 32};     // plane rising 1 unit per cell along x
-    g.enableHeightfield(Fixed::fromInt(1));
-    CHECK(g.surfaceHeight(Fixed::fromInt(0), Fixed::fromInt(0)) == Fixed{});
-    CHECK(g.surfaceHeight(Fixed::fromRatio(1, 2), Fixed::fromRatio(3, 2)) == Fixed::fromRatio(1, 2));
-    CHECK(g.surfaceHeight(Fixed::fromRatio(5, 4), Fixed::fromInt(1)) == Fixed::fromRatio(5, 4));
-    CHECK(g.surfaceHeight(Fixed::fromInt(9), Fixed::fromInt(9)) == Fixed::fromInt(2));   // clamped to the map
-    CHECK(g.cellHeight(1, 0) == Fixed::fromRatio(3, 2));
+    g.enableHeightfield(Real::fromInt(1));
+    CHECK(g.surfaceHeight(Real::fromInt(0), Real::fromInt(0)) == Real{});
+    CHECK(g.surfaceHeight(Real::fromRatio(1, 2), Real::fromRatio(3, 2)) == Real::fromRatio(1, 2));
+    CHECK(g.surfaceHeight(Real::fromRatio(5, 4), Real::fromInt(1)) == Real::fromRatio(5, 4));
+    CHECK(g.surfaceHeight(Real::fromInt(9), Real::fromInt(9)) == Real::fromInt(2));   // clamped to the map
+    CHECK(g.cellHeight(1, 0) == Real::fromRatio(3, 2));
     CHECK(g.slope[0] == 256 && g.slope[1] == 256);       // rise 1 per cell, 1/256 units
     CHECK(g.level[1] == 1 && g.level[0] == 0);           // cliff level = floor(h / levelHeight)
-    Vec3 gr = g.gradient(Fixed::fromRatio(1, 2), Fixed::fromRatio(1, 2));
-    CHECK(gr.x == Fixed::fromInt(1) && gr.z == Fixed{});
+    Vec3 gr = g.gradient(Real::fromRatio(1, 2), Real::fromRatio(1, 2));
+    CHECK(gr.x == Real::fromInt(1) && gr.z == Real{});
     // bilinear inside a twisted cell
     g.corner = {0, 16, 0, 16, 0, 16, 0, 16, 0};
-    g.enableHeightfield(Fixed::fromInt(1));
-    CHECK(g.surfaceHeight(Fixed::fromRatio(1, 2), Fixed::fromRatio(1, 2)) == Fixed::fromRatio(1, 2));
+    g.enableHeightfield(Real::fromInt(1));
+    CHECK(g.surfaceHeight(Real::fromRatio(1, 2), Real::fromRatio(1, 2)) == Real::fromRatio(1, 2));
     CHECK(g.slope[0] >= 256);                            // steep edges count even without a gradient
 }
 
@@ -1534,8 +1534,8 @@ TEST(fx_chain_jump_retains_both_endpoints_after_tick_and_expires) {
     CHECK(bridge.warnings().empty());
     sim->addSystem("test.chain.presentation", [](Simulation& s) {
         SimEvent jump{game::kEvChainJump};
-        jump.pos = {Fixed::fromInt(8), {}, Fixed::fromInt(7)};
-        jump.chain = std::make_shared<ChainJumpPresentation>(ChainJumpPresentation{{Fixed::fromInt(2), {}, Fixed::fromInt(3)}, -1});
+        jump.pos = {Real::fromInt(8), {}, Real::fromInt(7)};
+        jump.chain = std::make_shared<ChainJumpPresentation>(ChainJumpPresentation{{Real::fromInt(2), {}, Real::fromInt(3)}, -1});
         s.emit(jump);
     });
     bridge.attach(*sim, 0);
@@ -1694,30 +1694,30 @@ TEST(fx_projectile_homing_arc_collide) {
     {   // homing rocket: damage arrives after the flight, not at once
         auto sim = fxSim(kFxRules, dummy(13, 10));
         Entity mage = findType(*sim, "mage", 1);
-        castAbility(*sim, mage, 0, unitAt(*sim, Fixed::fromInt(13), Fixed::fromInt(10)), {});
+        castAbility(*sim, mage, 0, unitAt(*sim, Real::fromInt(13), Real::fromInt(10)), {});
         bool launched = false;
         for (int i = 0; i < 12; ++i) { sim->step(); for (auto& ev : sim->events()) if (ev.type == game::kEvProjectileLaunch) launched = true; }
         CHECK(launched);
-        CHECK(hpAt(*sim, 13, 10) == Fixed::fromInt(1000));
+        CHECK(hpAt(*sim, 13, 10) == Real::fromInt(1000));
         run(*sim, 2.5);
-        CHECK(hpAt(*sim, 13, 10) == Fixed::fromInt(960));
+        CHECK(hpAt(*sim, 13, 10) == Real::fromInt(960));
     }
     {   // ballistic mortar: splash with falloff around the impact point
         auto sim = fxSim(kFxRules, dummy(12, 10) + dummy(13.5, 10));
         castAbility(*sim, findType(*sim, "mage", 1), 1, kNullEntity, P(12, 10));
         bool high = false;
-        for (int i = 0; i < 40; ++i) { sim->step(); sim->world().each<game::Projectile, Transform>([&](Entity, game::Projectile&, Transform& t) { if (t.pos.y > Fixed::fromInt(1)) high = true; }); }
+        for (int i = 0; i < 40; ++i) { sim->step(); sim->world().each<game::Projectile, Transform>([&](Entity, game::Projectile&, Transform& t) { if (t.pos.y > Real::fromInt(1)) high = true; }); }
         CHECK(high);                                                      // it flew an arc
-        CHECK(hpAt(*sim, 12, 10) == Fixed::fromInt(970));
-        Fixed far = sim->world().get<game::Unit>(unitAt(*sim, Fixed::fromRatio(27, 2), Fixed::fromInt(10))).hp;
-        CHECK(far > Fixed::fromInt(970) && far < Fixed::fromInt(1000));   // less at the edge
+        CHECK(hpAt(*sim, 12, 10) == Real::fromInt(970));
+        Real far = sim->world().get<game::Unit>(unitAt(*sim, Real::fromRatio(27, 2), Real::fromInt(10))).hp;
+        CHECK(far > Real::fromInt(970) && far < Real::fromInt(1000));   // less at the edge
     }
     {   // colliding lance hits the first enemy on its way
         auto sim = fxSim(kFxRules, dummy(9, 10) + dummy(12, 10));
         castAbility(*sim, findType(*sim, "mage", 1), 2, kNullEntity, P(15, 10));
         run(*sim, 2);
-        CHECK(hpAt(*sim, 9, 10) == Fixed::fromInt(975));
-        CHECK(hpAt(*sim, 12, 10) == Fixed::fromInt(1000));
+        CHECK(hpAt(*sim, 9, 10) == Real::fromInt(975));
+        CHECK(hpAt(*sim, 12, 10) == Real::fromInt(1000));
     }
 }
 
@@ -1727,51 +1727,51 @@ TEST(fx_delayed_area_channel_chain_cone_windup) {
         castAbility(*sim, findType(*sim, "mage", 1), 3, kNullEntity, P(15, 10));
         bool marker = false;
         for (int i = 0; i < 30; ++i) { sim->step(); for (auto& ev : sim->events()) if (ev.type == game::kEvAreaStart) marker = true; }
-        CHECK(marker && hpAt(*sim, 15, 10) == Fixed::fromInt(1000));
+        CHECK(marker && hpAt(*sim, 15, 10) == Real::fromInt(1000));
         run(*sim, 1.2);
-        CHECK(hpAt(*sim, 15, 10) == Fixed::fromInt(940));
+        CHECK(hpAt(*sim, 15, 10) == Real::fromInt(940));
         CHECK(sim->world().count<game::Area>() == 0);
     }
     {   // channel: ticks while channelling; a stun interrupts it
         auto sim = fxSim(kFxRules, dummy(9, 10));
         Entity mage = findType(*sim, "mage", 1);
-        castAbility(*sim, mage, 4, unitAt(*sim, Fixed::fromInt(9), Fixed::fromInt(10)), {});
+        castAbility(*sim, mage, 4, unitAt(*sim, Real::fromInt(9), Real::fromInt(10)), {});
         run(*sim, 3.5);
-        Fixed full = Fixed::fromInt(1000) - hpAt(*sim, 9, 10);
-        CHECK(full >= Fixed::fromInt(60) && full <= Fixed::fromInt(70));
+        Real full = Real::fromInt(1000) - hpAt(*sim, 9, 10);
+        CHECK(full >= Real::fromInt(60) && full <= Real::fromInt(70));
         auto sim2 = fxSim(kFxRules, dummy(9, 10));
         Entity m2 = findType(*sim2, "mage", 1);
-        castAbility(*sim2, m2, 4, unitAt(*sim2, Fixed::fromInt(9), Fixed::fromInt(10)), {});
+        castAbility(*sim2, m2, 4, unitAt(*sim2, Real::fromInt(9), Real::fromInt(10)), {});
         run(*sim2, 1.1);
         sim2->world().get<game::Buffs>(m2).stunUntil = sim2->tick() + 10;
         run(*sim2, 2.5);
-        Fixed cut = Fixed::fromInt(1000) - hpAt(*sim2, 9, 10);
-        CHECK(cut > Fixed{} && cut <= Fixed::fromInt(30));
+        Real cut = Real::fromInt(1000) - hpAt(*sim2, 9, 10);
+        CHECK(cut > Real{} && cut <= Real::fromInt(30));
     }
     {   // chain lightning: 80, 40, 20, 10 and nothing beyond the jump radius
         auto sim = fxSim(kFxRules, dummy(9, 10) + dummy(11, 10) + dummy(13, 10) + dummy(15, 10) + dummy(25, 10));
-        castAbility(*sim, findType(*sim, "mage", 1), 5, unitAt(*sim, Fixed::fromInt(9), Fixed::fromInt(10)), {});
+        castAbility(*sim, findType(*sim, "mage", 1), 5, unitAt(*sim, Real::fromInt(9), Real::fromInt(10)), {});
         run(*sim, 0.5);
-        CHECK(hpAt(*sim, 9, 10) == Fixed::fromInt(920) && hpAt(*sim, 11, 10) == Fixed::fromInt(960));
-        CHECK(hpAt(*sim, 13, 10) == Fixed::fromInt(980) && hpAt(*sim, 15, 10) == Fixed::fromInt(990));
-        CHECK(hpAt(*sim, 25, 10) == Fixed::fromInt(1000));
+        CHECK(hpAt(*sim, 9, 10) == Real::fromInt(920) && hpAt(*sim, 11, 10) == Real::fromInt(960));
+        CHECK(hpAt(*sim, 13, 10) == Real::fromInt(980) && hpAt(*sim, 15, 10) == Real::fromInt(990));
+        CHECK(hpAt(*sim, 25, 10) == Real::fromInt(1000));
     }
     {   // cone: in front only
         auto sim = fxSim(kFxRules, dummy(8, 10) + dummy(8, 13) + dummy(2, 10));
         castAbility(*sim, findType(*sim, "mage", 1), 6, kNullEntity, P(10, 10));
         run(*sim, 0.5);
-        CHECK(hpAt(*sim, 8, 10) == Fixed::fromInt(980));
-        CHECK(hpAt(*sim, 8, 13) == Fixed::fromInt(1000) && hpAt(*sim, 2, 10) == Fixed::fromInt(1000));
+        CHECK(hpAt(*sim, 8, 10) == Real::fromInt(980));
+        CHECK(hpAt(*sim, 8, 13) == Real::fromInt(1000) && hpAt(*sim, 2, 10) == Real::fromInt(1000));
     }
     {   // windup: nothing before the cast time, then the hit; backswing keeps the caster busy
         auto sim = fxSim(kFxRules, dummy(9, 10));
         Entity mage = findType(*sim, "mage", 1);
-        castAbility(*sim, mage, 7, unitAt(*sim, Fixed::fromInt(9), Fixed::fromInt(10)), {});
+        castAbility(*sim, mage, 7, unitAt(*sim, Real::fromInt(9), Real::fromInt(10)), {});
         bool windup = false;
         for (int i = 0; i < 12; ++i) { sim->step(); for (auto& ev : sim->events()) if (ev.type == game::kEvCastStart) windup = true; }
-        CHECK(windup && hpAt(*sim, 9, 10) == Fixed::fromInt(1000));
+        CHECK(windup && hpAt(*sim, 9, 10) == Real::fromInt(1000));
         run(*sim, 0.8);
-        CHECK(hpAt(*sim, 9, 10) == Fixed::fromInt(950));
+        CHECK(hpAt(*sim, 9, 10) == Real::fromInt(950));
         CHECK(sim->world().get<game::AbilityState>(mage).busyUntil > sim->tick());
     }
 }
@@ -1781,31 +1781,31 @@ TEST(fx_statuses_dot_hot_mods_flags) {
     auto sim = fx2(dummy(10, 10) + dummy(20, 10, 1) + dummy(30, 5, 1));
     World& w = sim->world();
     auto& m = mod(*sim);
-    Entity foe = unitAt(*sim, Fixed::fromInt(10), Fixed::fromInt(10)), mine = unitAt(*sim, Fixed::fromInt(20), Fixed::fromInt(10));
+    Entity foe = unitAt(*sim, Real::fromInt(10), Real::fromInt(10)), mine = unitAt(*sim, Real::fromInt(20), Real::fromInt(10));
     for (int k = 0; k < 4; ++k) { cast(*sim, 1, "poison", P(10, 10)); sim->step(); }
     run(*sim, 0.2);
     auto& st = w.get<game::Statuses>(foe).list;
     CHECK(st.size() == 1 && st[0].stacks == 3);                           // stacks capped at 3
     run(*sim, 2.05);
-    CHECK(w.get<game::Unit>(foe).hp == Fixed::fromInt(970));              // 2 ticks x 15
-    w.get<game::Unit>(mine).hp = Fixed::fromInt(500);
+    CHECK(w.get<game::Unit>(foe).hp == Real::fromInt(970));              // 2 ticks x 15
+    w.get<game::Unit>(mine).hp = Real::fromInt(500);
     cast(*sim, 1, "regen", P(20, 10));
     run(*sim, 3.5);
-    CHECK(w.get<game::Unit>(mine).hp == Fixed::fromInt(530));             // HoT 3 x 10
+    CHECK(w.get<game::Unit>(mine).hp == Real::fromInt(530));             // HoT 3 x 10
     cast(*sim, 1, "frost", P(10, 10));
     run(*sim, 0.2);
-    CHECK(m.stat(*sim, foe, game::Stat::Speed) == Fixed::fromInt(1));     // slowed by half
+    CHECK(m.stat(*sim, foe, game::Stat::Speed) == Real::fromInt(1));     // slowed by half
     cast(*sim, 2, "root", P(20, 10));
     run(*sim, 0.2);
     Vec3 before = w.get<Transform>(mine).pos;
     Command mv; mv.player = 1; mv.type = game::kCmdMove; mv.units = {mine}; mv.point = P(25, 10);
     sim->submit(mv);
     run(*sim, 1);
-    CHECK((w.get<Transform>(mine).pos - before).xz().length() < Fixed::fromRatio(1, 10));  // rooted
+    CHECK((w.get<Transform>(mine).pos - before).xz().length() < Real::fromRatio(1, 10));  // rooted
     run(*sim, 3);
-    CHECK(w.get<Transform>(mine).pos.x > before.x + Fixed::fromInt(2));   // free again
+    CHECK(w.get<Transform>(mine).pos.x > before.x + Real::fromInt(2));   // free again
     // dispel only what enemies cast: the own shield stays, the enemy frost goes
-    Entity far = unitAt(*sim, Fixed::fromInt(30), Fixed::fromInt(5));
+    Entity far = unitAt(*sim, Real::fromInt(30), Real::fromInt(5));
     cast(*sim, 1, "shield", P(30, 5));
     cast(*sim, 2, "frost", P(30, 5));
     run(*sim, 0.3);
@@ -1814,15 +1814,15 @@ TEST(fx_statuses_dot_hot_mods_flags) {
     run(*sim, 0.3);
     CHECK(w.get<game::Statuses>(far).list.size() == 1 && m.rules().statuses[w.get<game::Statuses>(far).list[0].def].id == "shielded");
     // the shield absorbs 50 damage, then breaks
-    m.dealDamage(*sim, far, Fixed::fromInt(30), 0, kNullEntity, 2);
-    CHECK(w.get<game::Unit>(far).hp == Fixed::fromInt(1000));
-    m.dealDamage(*sim, far, Fixed::fromInt(30), 0, kNullEntity, 2);
-    CHECK(w.get<game::Unit>(far).hp == Fixed::fromInt(990));
+    m.dealDamage(*sim, far, Real::fromInt(30), 0, kNullEntity, 2);
+    CHECK(w.get<game::Unit>(far).hp == Real::fromInt(1000));
+    m.dealDamage(*sim, far, Real::fromInt(30), 0, kNullEntity, 2);
+    CHECK(w.get<game::Unit>(far).hp == Real::fromInt(990));
     // invulnerable
     cast(*sim, 1, "stone", P(30, 5));
     run(*sim, 0.2);
-    m.dealDamage(*sim, far, Fixed::fromInt(100), 0, kNullEntity, 2);
-    CHECK(w.get<game::Unit>(far).hp == Fixed::fromInt(990));
+    m.dealDamage(*sim, far, Real::fromInt(100), 0, kNullEntity, 2);
+    CHECK(w.get<game::Unit>(far).hp == Real::fromInt(990));
 }
 
 TEST(fx_silence_disarm_invisibility_lifesteal_onhit) {
@@ -1830,7 +1830,7 @@ TEST(fx_silence_disarm_invisibility_lifesteal_onhit) {
     World& w = sim->world();
     auto& m = mod(*sim);
     Entity hero = findType(*sim, "hero", 1);
-    Entity archer = unitAt(*sim, Fixed::fromInt(10), Fixed::fromInt(10));
+    Entity archer = unitAt(*sim, Real::fromInt(10), Real::fromInt(10));
     cast(*sim, 2, "silence", P(6, 10));
     run(*sim, 0.2);
     CHECK(!m.canCast(*sim, hero, 0));
@@ -1851,16 +1851,16 @@ TEST(fx_silence_disarm_invisibility_lifesteal_onhit) {
     CHECK(!shot);
     // cloak: an enemy archer next to it doesn't see it as a target
     Entity mine = findType(*sim, "archer", 1);
-    Entity sneaky = unitAt(*sim, Fixed::fromInt(34), Fixed::fromInt(10));
+    Entity sneaky = unitAt(*sim, Real::fromInt(34), Real::fromInt(10));
     (void)sneaky;
     cast(*sim, 1, "cloak", P(30, 10));
     run(*sim, 0.3);
     w.get<game::Combat>(mine).target = kNullEntity;
     // vampiric archer heals from its hits
-    w.get<game::Unit>(mine).hp = Fixed::fromInt(200);
+    w.get<game::Unit>(mine).hp = Real::fromInt(200);
     cast(*sim, 1, "vamp", P(30, 10));
     run(*sim, 3);
-    CHECK(w.get<game::Unit>(mine).hp > Fixed::fromInt(200));
+    CHECK(w.get<game::Unit>(mine).hp > Real::fromInt(200));
     // invisible units can't be acquired by enemies
     Entity foeArcher = archer;
     w.get<Transform>(foeArcher).pos = P(27, 10);
@@ -1872,30 +1872,30 @@ TEST(fx_knockback_summon_teleport_resource_burn_reveal) {
     auto sim = fx2(dummy(10, 10) + dummy(12, 10) + dummy(35, 15, 1) + dummy(36, 15, 1));
     World& w = sim->world();
     auto& m = mod(*sim);
-    Entity a = unitAt(*sim, Fixed::fromInt(12), Fixed::fromInt(10));
+    Entity a = unitAt(*sim, Real::fromInt(12), Real::fromInt(10));
     cast(*sim, 1, "stomp", P(10, 10));
     run(*sim, 0.2);
-    CHECK(w.get<Transform>(a).pos.x > Fixed::fromInt(14));                   // pushed away
+    CHECK(w.get<Transform>(a).pos.x > Real::fromInt(14));                   // pushed away
     cast(*sim, 1, "pull", P(5, 10));
     run(*sim, 0.2);
-    CHECK(w.get<Transform>(a).pos.x < Fixed::fromInt(13));                   // pulled in
+    CHECK(w.get<Transform>(a).pos.x < Real::fromInt(13));                   // pulled in
     for (int k = 0; k < 3; ++k) { cast(*sim, 1, "wolves", P(20, 5)); run(*sim, 0.2); }
     CHECK(countType(*sim, "wolf", 1) == 3);                                  // summon limit
     cast(*sim, 1, "recall", P(20, 18));
     run(*sim, 0.2);
-    CHECK(dist2DTest(w.get<Transform>(unitAt(*sim, Fixed::fromInt(20), Fixed::fromInt(18))).pos, P(20, 18)) < Fixed::fromInt(2));
-    CHECK(w.get<Owner>(unitAt(*sim, Fixed::fromInt(35), Fixed::fromInt(15))).player != 1 || dist2DTest(w.get<Transform>(unitAt(*sim, Fixed::fromInt(35), Fixed::fromInt(15))).pos, P(35, 15)) > Fixed::fromInt(3));
-    Fixed g1 = stockOf(*sim, 1, "gold"), g2 = stockOf(*sim, 2, "gold");
+    CHECK(dist2DTest(w.get<Transform>(unitAt(*sim, Real::fromInt(20), Real::fromInt(18))).pos, P(20, 18)) < Real::fromInt(2));
+    CHECK(w.get<Owner>(unitAt(*sim, Real::fromInt(35), Real::fromInt(15))).player != 1 || dist2DTest(w.get<Transform>(unitAt(*sim, Real::fromInt(35), Real::fromInt(15))).pos, P(35, 15)) > Real::fromInt(3));
+    Real g1 = stockOf(*sim, 1, "gold"), g2 = stockOf(*sim, 2, "gold");
     cast(*sim, 1, "tithe", P(1, 1));
     run(*sim, 0.2);
     cast(*sim, 1, "rob", P(1, 1));
     run(*sim, 0.2);
-    CHECK(stockOf(*sim, 1, "gold") == g1 + Fixed::fromInt(90) && stockOf(*sim, 2, "gold") == g2 - Fixed::fromInt(40));
-    Entity foe = unitAt(*sim, Fixed::fromInt(10), Fixed::fromInt(10));
-    Fixed hp = w.get<game::Unit>(foe).hp;
+    CHECK(stockOf(*sim, 1, "gold") == g1 + Real::fromInt(90) && stockOf(*sim, 2, "gold") == g2 - Real::fromInt(40));
+    Entity foe = unitAt(*sim, Real::fromInt(10), Real::fromInt(10));
+    Real hp = w.get<game::Unit>(foe).hp;
     cast(*sim, 1, "burn", w.get<Transform>(foe).pos);
     run(*sim, 0.2);
-    CHECK(w.get<game::Unit>(foe).energy < Fixed::fromInt(50) && w.get<game::Unit>(foe).hp < hp - Fixed::fromInt(50));
+    CHECK(w.get<game::Unit>(foe).energy < Real::fromInt(50) && w.get<game::Unit>(foe).hp < hp - Real::fromInt(50));
     CHECK(!m.isVisible(*sim, 1, P(5, 3)));
     cast(*sim, 1, "flare", P(5, 3));
     run(*sim, 0.5);
@@ -1908,9 +1908,9 @@ TEST(fx_unit_ability_charges_levels_requires_smart) {
     auto sim = fx2(dummy(6, 10, 1, "hero") + dummy(9, 10) + dummy(7, 13, 1) + dummy(3, 3, 1, "school"));
     World& w = sim->world();
     auto& m = mod(*sim);
-    Entity hero = findType(*sim, "hero", 1), foe = unitAt(*sim, Fixed::fromInt(9), Fixed::fromInt(10));
+    Entity hero = findType(*sim, "hero", 1), foe = unitAt(*sim, Real::fromInt(9), Real::fromInt(10));
     for (int k = 0; k < 3; ++k) { castAbility(*sim, hero, 0, foe, {}); run(*sim, 0.3); }
-    CHECK(w.get<game::Unit>(foe).hp == Fixed::fromInt(980));               // two charges, the third cast fails
+    CHECK(w.get<game::Unit>(foe).hp == Real::fromInt(980));               // two charges, the third cast fails
     CHECK(!m.canCast(*sim, hero, 1));                                     // needs the tech
     Command r; r.player = 1; r.type = game::kCmdResearch; r.units = {findType(*sim, "school", 1)}; r.param = m.rules().findTech("lore");
     sim->submit(r);
@@ -1920,15 +1920,15 @@ TEST(fx_unit_ability_charges_levels_requires_smart) {
     run(*sim, 6.5);
     castAbility(*sim, hero, 0, foe, {});
     run(*sim, 0.3);
-    CHECK(w.get<game::Unit>(foe).hp == Fixed::fromInt(950));
+    CHECK(w.get<game::Unit>(foe).hp == Real::fromInt(950));
     // smart autocast heals the most wounded ally
-    Entity hurt = unitAt(*sim, Fixed::fromInt(7), Fixed::fromInt(13));
-    w.get<game::Unit>(hurt).hp = Fixed::fromInt(300);
+    Entity hurt = unitAt(*sim, Real::fromInt(7), Real::fromInt(13));
+    w.get<game::Unit>(hurt).hp = Real::fromInt(300);
     run(*sim, 1);
-    CHECK(w.get<game::Unit>(hurt).hp == Fixed::fromInt(400));
+    CHECK(w.get<game::Unit>(hurt).hp == Real::fromInt(400));
     // energy regen stat from a status
-    Fixed e0 = w.get<game::Unit>(hurt).energy;
+    Real e0 = w.get<game::Unit>(hurt).energy;
     cast(*sim, 1, "focus", w.get<Transform>(hurt).pos);
     run(*sim, 2);
-    CHECK(w.get<game::Unit>(hurt).energy >= e0 + Fixed::fromInt(5));
+    CHECK(w.get<game::Unit>(hurt).energy >= e0 + Real::fromInt(5));
 }

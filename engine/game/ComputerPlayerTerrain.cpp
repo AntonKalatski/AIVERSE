@@ -15,7 +15,7 @@ void AITerrain::build(Simulation& sim, GameCore& m, const std::vector<uint8_t>* 
     sphere = g.surf != nullptr;
     elev.assign(size_t(cells), 0);
     pass.assign(size_t(cells), 0);
-    const Fixed lh = R.levelHeight.raw > 0 ? R.levelHeight : Fixed::fromInt(1);
+    const Real lh = R.levelHeight > Real{} ? R.levelHeight : Real::fromInt(1);
     const uint16_t lim = g.slopeLimitFor(kLayerGround);
     // terrain only (no structures, trees or rocks): the analysis must come out the same whenever it is built
     // (match start, or the first think after loading a save state)
@@ -36,10 +36,10 @@ void AITerrain::build(Simulation& sim, GameCore& m, const std::vector<uint8_t>* 
         const size_t i = size_t(c);
         const bool ground = (g.flags[i] & kCellGround) && (!g.hf || g.slope.empty() || g.slope[i] <= lim);
         pass[i] = fromSave ? (*savedPass)[i] : ground && (!g.blocked[i] || playerBlock[i]) ? 1 : 0;
-        Fixed h{};
+        Real h{};
         if (sphere) h = g.surf->cellHeight(c) / lh;
         else if (g.hf) h = g.cellHeight(c % g.w, c / g.w) / lh;
-        else h = Fixed::fromInt(g.level[i]);
+        else h = Real::fromInt(g.level[i]);
         elev[i] = int32_t((h * kUnit).floorInt());
         if (g.flags[i] & kCellGround) { lo = std::min(lo, elev[i]); hi = std::max(hi, elev[i]); }
     }

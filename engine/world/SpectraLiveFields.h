@@ -14,7 +14,7 @@ public:
     // Invalid publication clears the current registry, never reuses stale data.
     Registry publish(const World& world,uint64_t sourceEpoch,uint64_t tick,
                      const SpectraFieldRegion& region,SpectraWaterGeometry geometry,
-                     Fixed seconds={},Vec3 simulationOffset={},std::optional<Vec3> sphereCenter={}) {
+                     Real seconds={},Vec3 simulationOffset={},std::optional<Vec3> sphereCenter={}) {
         if(!sourceEpoch||!region.count()||!validSpectraFieldOffset(simulationOffset)||
            (sphereCenter&&!validSpectraFieldOffset(*sphereCenter))||
            (geometry!=SpectraWaterGeometry::Plane&&geometry!=SpectraWaterGeometry::Sphere)){
@@ -49,7 +49,7 @@ private:
     uint64_t epoch_=0,tick_=0;
     SpectraFieldRegion region_{};
     SpectraWaterGeometry geometry_=SpectraWaterGeometry::Plane;
-    Fixed seconds_{};
+    Real seconds_{};
     Vec3 offset_{};
     std::optional<Vec3> sphereCenter_;
 };

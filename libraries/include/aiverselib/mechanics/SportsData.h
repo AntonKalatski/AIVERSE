@@ -28,9 +28,9 @@ inline void keys(const Json& j,const std::string& path,std::initializer_list<std
 inline std::string at(const std::string& path,std::size_t i){return path+"["+std::to_string(i)+"]";}
 inline Vec2 pair(const Json& j,const std::string& path,int64_t limit){
     if(!j.isArray()||j.size()!=2)throw JsonError(path+": expected [x,y] in milli-units");
-    return {Fixed::fromRatio(integer(j[0],path+"[0]",-limit,limit),1000),Fixed::fromRatio(integer(j[1],path+"[1]",-limit,limit),1000)};
+    return {Real::fromRatio(integer(j[0],path+"[0]",-limit,limit),1000),Real::fromRatio(integer(j[1],path+"[1]",-limit,limit),1000)};
 }
-inline void opt(const Json& j,const std::string& path,const char* key,Fixed& out,int64_t low,int64_t high){if(j.has(key))out=Fixed::fromRatio(integer(j[key],path+"."+key,low,high),1000);}
+inline void opt(const Json& j,const std::string& path,const char* key,Real& out,int64_t low,int64_t high){if(j.has(key))out=Real::fromRatio(integer(j[key],path+"."+key,low,high),1000);}
 inline SportsRole role(const Json& j,const std::string& path){
     auto s=j.str();if(s=="keeper")return SportsRole::Keeper;if(s=="defender")return SportsRole::Defender;if(s=="midfielder")return SportsRole::Midfielder;if(s=="forward")return SportsRole::Forward;
     throw JsonError(path+": expected keeper, defender, midfielder or forward");

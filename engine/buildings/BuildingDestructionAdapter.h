@@ -25,7 +25,7 @@ inline mechanics::StructureConfig config(BuildingSupportMode mode){
     c.collapseUnsupported=mode==BuildingSupportMode::LoadBearing;
     return c;
 }
-inline Fixed mm(float n){return Fixed::fromRatio(int64_t(std::llround(double(n)*1000.)),1000);}
+inline Real mm(float n){return Real::fromRatio(int64_t(std::llround(double(n)*1000.)),1000);}
 inline world::Bounds bounds(const BuildingGraphSolid& s){
     return {{mm(s.x0),mm(s.y0),mm(s.z0)},{mm(s.x1),mm(s.y1),mm(s.z1)}};
 }
@@ -37,7 +37,7 @@ inline bool supportedPart(BuildingGraphPart p){
 inline bool loadBearing(BuildingGraphPart p){
     return p==BuildingGraphPart::Floor||p==BuildingGraphPart::Wall||p==BuildingGraphPart::Roof;
 }
-inline int split(Fixed span){return span>=Fixed::fromRatio(3,1)?3:span>=Fixed::fromRatio(12,10)?2:1;}
+inline int split(Real span){return span>=Real::fromRatio(3,1)?3:span>=Real::fromRatio(12,10)?2:1;}
 inline mechanics::StructurePiece piece(const BuildingGraphSolid& s,int64_t id){
     mechanics::StructurePiece p;p.id=id;p.box=bounds(s);
     const auto size=p.box.max-p.box.min;
@@ -87,20 +87,20 @@ inline bool validBuildingDestruction(const BuildingDestructionState& s){
 // Fixed-point connectivity only, not structural engineering. The
 // tighter bearing contact tolerance is not widened by decorative gaps.
 inline std::set<int64_t> buildingSupportedPieces(const lib::mechanics::StructureState& state,
-    const std::map<int64_t,BuildingDestructionSource>& sources,Fixed tolerance=Fixed::fromRatio(1,20)){
+    const std::map<int64_t,BuildingDestructionSource>& sources,Real tolerance=Real::fromRatio(1,20)){
     using namespace buildingDestructionDetail;
     auto transmits=[&](const lib::mechanics::StructurePiece& p){
         const auto it=sources.find(p.id);return it!=sources.end()&&loadBearing(it->second.part);
     };
     return lib::mechanics::supportedPieces(state,tolerance,transmits,
-        [&](const auto& a,const auto& b,Fixed tol){
+        [&](const auto& a,const auto& b,Real tol){
             if(!transmits(a))return false;
             if(transmits(b))return lib::mechanics::touching(a.box,b.box,tol);
             // Authored window glass has a .06m inset, so attach terminal
             // finishes to nearby load-bearing faces with a .12m tolerance.
             const auto it=sources.find(b.id);
             if(it==sources.end())return false;
-            return lib::mechanics::touching(a.box,b.box,Fixed::fromRatio(12,100));
+            return lib::mechanics::touching(a.box,b.box,Real::fromRatio(12,100));
         });
 }
 inline bool extendBuildingDestructionLineage(std::map<int64_t,BuildingDestructionSource>& sources,
@@ -171,18 +171,18 @@ struct BuildingDestructionFrame {
     std::vector<lib::mechanics::StructureEvent> events;
 };
 inline std::optional<BuildingDestructionFrame> stageBuildingDestruction(
-    const BuildingDestructionState& current,uint32_t tick,Fixed dt,
+    const BuildingDestructionState& current,uint32_t tick,Real dt,
     std::span<const lib::mechanics::StructureDamage> hits){
     using namespace buildingDestructionDetail;
     if(!validBuildingDestruction(current)||current.revision==UINT64_MAX)return std::nullopt;
     // Bound multiplication in the shared falloff policy and prevent absurd
     // commands from producing oversized dirty regions.
-    for(const auto& hit:hits)if(hit.amount<0||hit.amount>1000000||hit.radius>Fixed::fromRatio(320,1))return std::nullopt;
+    for(const auto& hit:hits)if(hit.amount<0||hit.amount>1000000||hit.radius>Real::fromRatio(320,1))return std::nullopt;
     BuildingDestructionFrame frame;frame.baseHash=buildingDestructionStateHash(current);frame.next=current;
     if(!frame.baseHash)return std::nullopt;
     bool lineageOk=true,lineageApplied=false;
     auto report=lib::mechanics::stepStructureWithSupport(config(current.supportMode),frame.next.structure,tick,dt,hits,
-        [&](const lib::mechanics::StructureState& candidate,Fixed tol,const lib::mechanics::StructureReport& events){
+        [&](const lib::mechanics::StructureState& candidate,Real tol,const lib::mechanics::StructureReport& events){
             lineageApplied=true;lineageOk=extendBuildingDestructionLineage(frame.next.sources,events);
             return lineageOk?buildingSupportedPieces(candidate,frame.next.sources,tol):std::set<int64_t>{};
         });

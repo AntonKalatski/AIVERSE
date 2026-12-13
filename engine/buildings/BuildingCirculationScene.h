@@ -217,7 +217,7 @@ public:
         return lift.readyAt(floor);
     }
     bool admitsAuthoredPassenger(uint32_t feature,uint32_t floor,
-                                 const world::Bounds& body,Fixed feetTolerance)const{
+                                 const world::Bounds& body,Real feetTolerance)const{
         return authoredPassengerLanding(feature,floor)&&
             authored_->admitsPassenger(host_.lifts().at(feature),body,feetTolerance);
     }
@@ -228,7 +228,7 @@ public:
     }
     bool hasClearAuthoredLanding(uint32_t feature,uint32_t floor,
                                  const world::Bounds& from,const world::Bounds& to,
-                                 uint32_t actorId,uint64_t actorGeneration,Fixed tolerance)const{
+                                 uint32_t actorId,uint64_t actorGeneration,Real tolerance)const{
         return authoredPassengerLanding(feature,floor)&&
             authored_->hasClearSupportedLanding(host_.lifts().at(feature),floor,from,to,
                                                actorId,actorGeneration,tolerance);
@@ -318,7 +318,7 @@ public:
                     if(!passengerBoxStage_(spatial,host_.riderBindings(),delta,riderBoxes)||
                        !authored_->validatePassengerBoxes(riderBoxes))return false;
                     std::set<uint64_t> groups;
-                    const auto dy=Fixed::fromRatio(delta,1000);
+                    const auto dy=Real::fromRatio(delta,1000);
                     for(const auto& update:riderBoxes){
                         if(!update.rigidGroup||!host_.riderBindings().contains(update.rigidGroup-1))return false;
                         const auto& old=spatial.colliders().at(update.id).bounds;

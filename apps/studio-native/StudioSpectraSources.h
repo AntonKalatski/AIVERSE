@@ -179,7 +179,7 @@ public:
                     if(volumeOnly_.count(source.effect))continue;
                 }
                 lib::mechanics::SpectraSourceSnapshot row{identity,source,{float(p.x.toDouble()),float(p.y.toDouble()),float(p.z.toDouble())},{0,1,0}};
-                if(source.scale.raw==(1_fx).raw&&gpuDefinitions_.count(source.effect))gpuRows.push_back(std::move(row));
+                if(q16(source.scale)==q16((1_fx))&&gpuDefinitions_.count(source.effect))gpuRows.push_back(std::move(row));
                 else rows.push_back(std::move(row));
             }catch(const std::exception& e){
                 error_=e.what();

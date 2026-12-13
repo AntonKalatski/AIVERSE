@@ -16,7 +16,7 @@ import re
 import sys
 
 CODE = (".h", ".hpp", ".cpp", ".mm", ".inc", ".inl")
-NEVER = re.compile(r"(^|/)engine/core/(Fixed[^/]*|Archive\.h|Hash\.h|NumericMode\.h)$|(^|/)engine/(spatial|compute)/GpuFixedPoint\.h$|(^|/)third_party/")
+NEVER = re.compile(r"(^|/)engine/core/(Fixed[^/]*|Archive\.h|Hash\.h|NumericMode\.h)$|(^|/)engine/(spatial|compute)/GpuFixedPoint\.h$|(^|/)engine/compute/GpuReal\.h$|(^|/)third_party/")
 TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|R"([^(\s]*)\(.*?\)\1"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|\bFixed\b', re.S)
 
 

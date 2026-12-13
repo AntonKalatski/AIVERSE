@@ -15,10 +15,10 @@ enum class CameraProjection : uint8_t { Perspective, Orthographic };
 // PersistentEcs if a game registers a stable schema/codec for it.
 struct CameraComponent {
     CameraProjection projection = CameraProjection::Perspective;
-    Fixed verticalFov = Fixed::fromRatio(3, 4); // radians, not degrees
-    Fixed orthographicHalfHeight = 10_fx;
-    Fixed nearPlane = Fixed::fromRatio(1, 10);
-    Fixed farPlane = 1000_fx;
+    Real verticalFov = Real::fromRatio(3, 4); // radians, not degrees
+    Real orthographicHalfHeight = 10_fx;
+    Real nearPlane = Real::fromRatio(1, 10);
+    Real farPlane = 1000_fx;
     uint32_t visibilityMask = UINT32_MAX;
     int32_t priority = 0;
     bool enabled = true;

@@ -12,7 +12,7 @@ namespace aiverse::lib::mechanics {
 struct DecalVertex {float x=0,y=0,z=0;uint32_t rgba=0xffffffffu;};
 struct TelegraphColors {uint32_t ownBack=0x3366ff40u,ownFill=0x3366ffa0u,enemyBack=0xff333340u,enemyFill=0xff3333b0u;};
 namespace detail {
-inline float decalF(Fixed v){return float(v.toDouble());}
+inline float decalF(Real v){return float(v.toDouble());}
 inline void decalSector(std::vector<DecalVertex>& out,float cx,float cz,float y,float yaw,float half,float r0,float r1,uint32_t c,int segments){
     // yaw in turns, 0 faces +Z, +X right: direction (sin, cos).
     const float tau=6.28318530718f;int n=std::max(3,int(std::ceil(segments*half*2.f)));

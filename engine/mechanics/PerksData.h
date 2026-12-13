@@ -69,7 +69,7 @@ inline std::vector<VariantDef> variants(const Json& j,const std::string& path){
 }
 inline Vec3 perksPosition(const Json& p,const std::string& path){
     if(!p.isArray()||p.size()!=3)throw JsonError(path+": expected [x,y,z] in milli-metres");
-    auto c=[&](std::size_t i){return Fixed::fromRatio(perksInt(p[i],path+"["+std::to_string(i)+"]",-100000000,100000000),1000);};
+    auto c=[&](std::size_t i){return Real::fromRatio(perksInt(p[i],path+"["+std::to_string(i)+"]",-100000000,100000000),1000);};
     return {c(0),c(1),c(2)};
 }
 }
@@ -172,7 +172,7 @@ inline std::vector<SummonPointDef> readSummonPoints(const Json& j){
         SummonPointDef p;p.id=perksInt(raw["id"],"perks.summonPoints[].id",1,INT64_MAX);auto path="perks.summonPoint "+std::to_string(p.id);
         if(raw.has("team"))p.team=perksInt(raw["team"],path+".team",0,INT64_MAX);
         p.position=perksPosition(raw["position"],path+".position");
-        if(raw.has("radiusMilli"))p.radius=Fixed::fromRatio(perksInt(raw["radiusMilli"],path+".radiusMilli",1,1000000),1000);
+        if(raw.has("radiusMilli"))p.radius=Real::fromRatio(perksInt(raw["radiusMilli"],path+".radiusMilli",1,1000000),1000);
         if(raw.has("progressTicks"))p.progressTicks=uint32_t(perksInt(raw["progressTicks"],path+".progressTicks",0,kSummonMaxTicks));
         if(raw.has("cooldownTicks"))p.cooldownTicks=uint32_t(perksInt(raw["cooldownTicks"],path+".cooldownTicks",0,kSummonMaxTicks));
         if(raw.has("singleUse"))p.singleUse=perksBool(raw["singleUse"],path+".singleUse");

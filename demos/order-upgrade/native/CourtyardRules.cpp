@@ -24,7 +24,7 @@ public:
         state.values["player"] = config.getInt("player", 1);
         state.values["house"] = type("house", "outpost");
         state.values["tower"] = type("tower", "watchtower");
-        state.values["delay"] = config.getFx("delaySeconds", Fixed::fromInt(2)).raw;
+        state.values["delay"] = q16(config.getFx("delaySeconds", Real::fromInt(2)));
         state.values["started"] = 0;
         state.values["upgradeAt"] = -1;   // tick of the scheduled first upgrade (-1: none)
     }
@@ -34,7 +34,7 @@ public:
             v["started"] = 1;
             game.postMessage(sim, uint8_t(v.at("player")),
                 "Select the scout and right-click the ground to issue orders. The guard house upgrades in two seconds.");
-            const Fixed delay = Fixed::fromRaw(v.at("delay"));
+            const Real delay = fromQ16(v.at("delay"));
             v["upgradeAt"] = int64_t(sim.tick()) + std::max<int64_t>(1, (delay * int64_t(sim.tickRate())).toInt());
         }
         if (v.at("upgradeAt") >= 0 && int64_t(sim.tick()) >= v.at("upgradeAt")) {

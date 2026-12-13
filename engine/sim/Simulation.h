@@ -102,11 +102,11 @@ public:
     // `source` the hazard entity. The module applies its own health / armour / invulnerability rules and
     // ignores entities it does not damage. Called inside a simulation system, in stable entity order; it
     // must be deterministic. Default: the game takes no environmental damage.
-    virtual void environmentDamage(Simulation&, Entity /*target*/, Fixed /*amount*/, Entity /*source*/) {}
+    virtual void environmentDamage(Simulation&, Entity /*target*/, Real /*amount*/, Entity /*source*/) {}
     // Open surface water (lakes, rivers, sea; metres of depth, 0 = dry land) at world point (x, z), for shared
     // engine systems that know no game (PHYSIS tornadoes weaken over water, waterspouts form on it). Must be a
     // deterministic function of simulation state. Default: no water known to the module.
-    virtual Fixed environmentWaterDepth(Simulation&, Fixed /*x*/, Fixed /*z*/) { return Fixed{}; }
+    virtual Real environmentWaterDepth(Simulation&, Real /*x*/, Real /*z*/) { return Real{}; }
 };
 
 // Everything that changes while the simulation runs (rollback netcode saves one per tick).
@@ -348,7 +348,7 @@ public:
     uint32_t tick() const { return tick_; }
     // Local presentation/cache discontinuity; excluded from snapshots and checksum.
     uint64_t stateRestoreSerial() const { return stateRestoreSerial_; }
-    Fixed dt() const { return dt_; }
+    Real dt() const { return dt_; }
     uint32_t tickRate() const { return tickRate_; }
     const SimConfig& config() const { return cfg_; }
     std::vector<PlayerInfo>& players() { return players_; }
@@ -373,7 +373,7 @@ private:
     uint32_t tick_ = 0;
     uint64_t stateRestoreSerial_ = 0;
     uint32_t tickRate_ = 20;
-    Fixed dt_;
+    Real dt_;
     double accumulator_ = 0.0; // real-time only, never affects the simulation
     std::vector<System> systems_;
     std::vector<SystemFn> stateRestoredHooks_;

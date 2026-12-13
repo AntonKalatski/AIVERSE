@@ -24,8 +24,8 @@ inline bool validPlanetSurfaceCorners(const Surface& source,const std::vector<in
             const auto id=body.cornerBase+size_t(cube.cornerId(f,x,y));
             if(id>=corners.size())return false;
             const auto height=corners[id];
-            const auto radius=body.radius+Fixed::fromRatio(height,16);
-            if(radius<=Fixed{}||radius>Fixed::fromInt(1500))return false;
+            const auto radius=body.radius+Real::fromRatio(height,16);
+            if(radius<=Real{}||radius>Real::fromInt(1500))return false;
             if(x==0||x==n||y==0||y==n){
                 int aliases[3];const int count=cube.cornerDuplicates(f,x,y,aliases);
                 for(int i=0;i<count;++i){

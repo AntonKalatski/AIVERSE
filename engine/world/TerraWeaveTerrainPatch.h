@@ -73,15 +73,15 @@ inline TerrainPatch bakeEarthworksTerrainPatch(
     for(uint32_t z=0;z<resolution;++z)
         for(uint32_t x=0;x<resolution;++x) {
             // Fixed x/z are exactly those used by WorldAssets.cpp.
-            const Fixed xFixed=Fixed::fromRatio(
+            const Real xFixed=Real::fromRatio(
                 int64_t(x)*cellSizeMetres,denominator);
-            const Fixed zFixed=Fixed::fromRatio(
+            const Real zFixed=Real::fromRatio(
                 int64_t(z)*cellSizeMetres,denominator);
-            const auto quantizeCm=[](Fixed v)->int64_t {
-                const int64_t numerator=v.raw*100;
+            const auto quantizeCm=[](Real v)->int64_t {
+                const int64_t numerator=q16(v)*100;
                 return numerator>=0 ?
-                    (numerator+Fixed::kOne/2)/Fixed::kOne :
-                    (numerator-Fixed::kOne/2)/Fixed::kOne;
+                    (numerator+kQ16One/2)/kQ16One :
+                    (numerator-kQ16One/2)/kQ16One;
             };
             const int64_t sx=ox+quantizeCm(xFixed);
             const int64_t sz=oz+quantizeCm(zFixed);
@@ -92,14 +92,14 @@ inline TerrainPatch bakeEarthworksTerrainPatch(
             out.heightsCm.push_back(h);
         }
     out.collision.reserve(size_t(resolution-1u)*(resolution-1u)*2u);
-    const Vec3 origin{Fixed::fromInt(int64_t(cell.x)*cellSizeMetres),
-                      {},Fixed::fromInt(int64_t(cell.z)*cellSizeMetres)};
+    const Vec3 origin{Real::fromInt(int64_t(cell.x)*cellSizeMetres),
+                      {},Real::fromInt(int64_t(cell.z)*cellSizeMetres)};
     const auto point=[&](uint32_t x,uint32_t z)->Vec3 {
         const size_t idx=size_t(z)*resolution+x;
         return origin+Vec3{
-            Fixed::fromRatio(int64_t(x)*cellSizeMetres,denominator),
-            Fixed::fromRatio(out.heightsCm[idx],100),
-            Fixed::fromRatio(int64_t(z)*cellSizeMetres,denominator)};
+            Real::fromRatio(int64_t(x)*cellSizeMetres,denominator),
+            Real::fromRatio(out.heightsCm[idx],100),
+            Real::fromRatio(int64_t(z)*cellSizeMetres,denominator)};
     };
     for(uint32_t z=0;z+1u<resolution;++z)
         for(uint32_t x=0;x+1u<resolution;++x){
@@ -152,8 +152,8 @@ inline TerrainPatch composeTerrainHeightOverlay(TerrainPatch patch,uint64_t epoc
         throw std::out_of_range("TerraWeave height overlay collision extent");
     const auto n=patch.resolution;
     const auto denom=int64_t(n)-1;
-    const auto local=[&](uint32_t i){return Fixed::fromRatio(int64_t(i)*patch.cellSizeMetres,denom);};
-    const auto cm=[](Fixed v){return (v.raw*100+Fixed::kOne/2)/Fixed::kOne;};
+    const auto local=[&](uint32_t i){return Real::fromRatio(int64_t(i)*patch.cellSizeMetres,denom);};
+    const auto cm=[](Real v){return (q16(v)*100+kQ16One/2)/kQ16One;};
     if(snowAppearance)patch.snowDepthCm.resize(size_t(n)*n);
     for(uint32_t z=0;z<n;++z)for(uint32_t x=0;x<n;++x){
         const size_t i=size_t(z)*n+x;
@@ -166,10 +166,10 @@ inline TerrainPatch composeTerrainHeightOverlay(TerrainPatch patch,uint64_t epoc
         if(h< -1000000||h>1000000)throw std::out_of_range("TerraWeave derived terrain height");
         patch.heightsCm[i]=int32_t(h);
     }
-    const Vec3 origin{Fixed::fromInt(int64_t(patch.cell.x)*patch.cellSizeMetres),{},
-                      Fixed::fromInt(int64_t(patch.cell.z)*patch.cellSizeMetres)};
+    const Vec3 origin{Real::fromInt(int64_t(patch.cell.x)*patch.cellSizeMetres),{},
+                      Real::fromInt(int64_t(patch.cell.z)*patch.cellSizeMetres)};
     const auto p=[&](uint32_t x,uint32_t z){return origin+Vec3{
-        local(x),Fixed::fromRatio(patch.heightsCm[size_t(z)*n+x],100),local(z)};};
+        local(x),Real::fromRatio(patch.heightsCm[size_t(z)*n+x],100),local(z)};};
     if(snowBase){
         patch.collision.clear();
         patch.collision.reserve(snowNestedTriangleCount(snowBase,n,snowEdges));

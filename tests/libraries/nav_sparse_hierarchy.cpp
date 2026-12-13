@@ -138,7 +138,7 @@ int64_t pathCost(const SparseVolumeHierarchy& H, const GridLinks* L, const Spars
 }
 
 VolumeGrid randomGrid(Rng& r, int32_t nx, int32_t ny, int32_t nz, uint32_t pct) {
-    VolumeGrid g; g.nx = nx; g.ny = ny; g.nz = nz; g.cell = Fixed::fromInt(1);
+    VolumeGrid g; g.nx = nx; g.ny = ny; g.nz = nz; g.cell = Real::fromInt(1);
     g.blocked.assign(size_t(nx) * ny * nz, 0);
     for (auto& c : g.blocked) c = r.next() % 100 < pct;
     // walls with holes and an all-solid brick region make clusters matter

@@ -176,7 +176,7 @@ uint64_t mapLeaseFingerprint(const MapGrid& g) noexcept {
     h.array(g.territory);h.array(g.wall);h.array(g.room);
     h.array(g.foundation);h.array(g.fieldRes);h.array(g.creep);
     h.scalar(g.fieldAmt.size());
-    for(const auto& field:g.fieldAmt)h.scalar(field.raw);
+    for(const auto& field:g.fieldAmt)h.scalar(q16(field));
     return h.value;
 }
 uint64_t sceneLeaseFingerprint(const GameScene& s) noexcept {
@@ -212,9 +212,9 @@ uint64_t sceneLeaseFingerprint(const GameScene& s) noexcept {
             h.scalar(lane.a.packed());h.scalar(lane.b.packed());
             h.scalar(lane.offset);h.scalar(lane.points.size());
             for(const auto& point:lane.points) {
-                h.scalar(point.x.raw);
-                h.scalar(point.y.raw);
-                h.scalar(point.z.raw);
+                h.scalar(q16(point.x));
+                h.scalar(q16(point.y));
+                h.scalar(q16(point.z));
             }
         }
     }
@@ -726,7 +726,7 @@ void GameView::drawNereidLegacyWater(Renderer3D& r,bool terrainReady) {
         }
         if(signature.empty())return;
         const auto eye=r.camera().eye();
-        const auto fixed=[](float v){return Fixed::fromRaw(int64_t(std::llround(double(std::clamp(v,-1e6f,1e6f))*Fixed::kOne)));};
+        const auto fixed=[](float v){return fromQ16(int64_t(std::llround(double(std::clamp(v,-1e6f,1e6f))*kQ16One)));};
         const Vec3 observer{fixed(eye.x),fixed(eye.y),fixed(eye.z)};
         nereidLegacy_->update(*dev_,&observer);
         nereidLegacy_->draw(r,{},1);
@@ -2012,7 +2012,7 @@ void GameView::draw(Renderer3D& r, const GameScene& input, double time, const st
             return !(setting && std::strcmp(setting, "0") == 0);
         }();
         const bool groundEligible = cacheGround && !o.moving && !o.parented &&
-            (L.structure || rules_->types[o.modelType()].speed <= Fixed{});
+            (L.structure || rules_->types[o.modelType()].speed <= Real{});
         auto& cachedGround = st.ground;
         const uint64_t roadsGeneration = roads_ ? roads_->surfaceGeneration() : 0;
         const bool reuseGround = groundEligible && cachedGround.valid &&
@@ -2529,10 +2529,10 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
                 if (cell < gs.grid.territory.size()) so.teamOwner = gs.grid.territory[cell];
             }
         }
-        so.hp = ut.maxHp.raw > 0 ? float((u.hp / ut.maxHp).toDouble()) : 1.0f;
+        so.hp = ut.maxHp > Real{} ? float((u.hp / ut.maxHp).toDouble()) : 1.0f;
         if (!gs.routes.walks.empty()) so.fade = float(m->routeAlpha(sim, e).toDouble());   // route end fade
         if (auto* c = w.tryGet<Construction>(e)) so.build = float(c->progress.toDouble());
-        so.unpowered = (u.flags & kUnitDisabled) || (o.player < gs.players.size() && gs.players[o.player].productionMult < Fixed::fromInt(1));
+        so.unpowered = (u.flags & kUnitDisabled) || (o.player < gs.players.size() && gs.players[o.player].productionMult < Real::fromInt(1));
         if (auto* ap = w.tryGet<AuthoredPose>(e)) {
             so.posed = true; so.poseHasY = ap->hasY;
             so.poseY = float(ap->y.toDouble());
@@ -2628,7 +2628,7 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
             }
         }
         const Vec3 delta=t.pos-t.prevPos;
-        so.facing=toF(delta.lengthSq().raw>0?delta:pr.aim-t.pos);
+        so.facing=toF(delta.lengthSq() > Real{}?delta:pr.aim-t.pos);
         so.pos = lerp(toF(t.prevPos), toF(t.pos), alpha);
         if (viewer != 0) {
             int x = int(t.pos.x.floorInt()), y = int(t.pos.z.floorInt());

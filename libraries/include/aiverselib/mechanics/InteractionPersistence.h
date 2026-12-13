@@ -47,7 +47,7 @@ inline bool valid(const PushState& s){
 inline bool valid(const RopeState& s){
     if(s.ropes.size()>kPhysMaxObjects)return false;
     for(const auto& [id,r]:s.ropes){
-        if(id<=0||r.points.size()<2||r.points.size()>kPhysMaxSegments+1||r.velocities.size()!=r.points.size()||!valid(r.a)||!valid(r.b)||r.tension<Fixed{})return false;
+        if(id<=0||r.points.size()<2||r.points.size()>kPhysMaxSegments+1||r.velocities.size()!=r.points.size()||!valid(r.a)||!valid(r.b)||r.tension<Real{})return false;
         for(std::size_t i=0;i<r.points.size();++i)if(!physBounded(r.points[i])||!physBounded(r.velocities[i],kPhysMaxSpeed))return false;
     }
     return true;

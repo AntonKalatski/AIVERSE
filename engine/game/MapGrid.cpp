@@ -76,10 +76,10 @@ void MapGrid::init(int width, int h_) {
     blocked.assign(n, 0);
     creep.assign(n, 0);
     fieldRes.assign(n, -1);
-    fieldAmt.assign(n, Fixed{});
+    fieldAmt.assign(n, Real{});
     region.assign(n, -1);
     dig.assign(n, 0);
-    digHp.assign(n, Fixed{});
+    digHp.assign(n, Real{});
     digMark.assign(n, 0);
     territory.assign(n, 0);
     wall.assign(n, 0);
@@ -104,12 +104,12 @@ int64_t isqrt64(int64_t v) {  // floor(sqrt(v)), integer only
 }
 } // namespace
 
-uint16_t MapGrid::slopeUnits(Fixed rise) {
-    int64_t v = rise.raw >> (Fixed::kFracBits - 8);
+uint16_t MapGrid::slopeUnits(Real rise) {
+    int64_t v = q16(rise) >> (kQ16FracBits - 8);
     return uint16_t(std::clamp<int64_t>(v, 0, 65535));
 }
 
-void MapGrid::enableHeightfield(Fixed levelHeight) {
+void MapGrid::enableHeightfield(Real levelHeight) {
     hf = true;
     slope.assign(size_t(w * h), 0);
     for (int y = 0; y < h; ++y)
@@ -121,25 +121,25 @@ void MapGrid::enableHeightfield(Fixed levelHeight) {
             int64_t s = isqrt64((gx * gx + gz * gz) * 256 * 256 / 4) / 16;      // 1/256 units per cell
             for (int64_t e : {b - a, d - c, c - a, d - b}) s = std::max(s, (e < 0 ? -e : e) * 16);
             slope[size_t(index(x, y))] = uint16_t(std::min<int64_t>(s, 65535));
-            Fixed hc = cellHeight(x, y);
-            int lv = levelHeight.raw > 0 ? int((hc / levelHeight).floorInt()) : 0;
+            Real hc = cellHeight(x, y);
+            int lv = levelHeight > Real{} ? int((hc / levelHeight).floorInt()) : 0;
             level[size_t(index(x, y))] = int8_t(std::clamp(lv, 0, 9));
         }
     clearanceDirty = true;
 }
 
-Fixed MapGrid::cellHeight(int x, int y) const {
-    if (corner.empty() || !inside(x, y)) return Fixed{};
+Real MapGrid::cellHeight(int x, int y) const {
+    if (corner.empty() || !inside(x, y)) return Real{};
     int64_t s = int64_t(corner[size_t(cornerIndex(x, y))]) + corner[size_t(cornerIndex(x + 1, y))] +
                 corner[size_t(cornerIndex(x, y + 1))] + corner[size_t(cornerIndex(x + 1, y + 1))];
-    return Fixed::fromRaw(s << (Fixed::kFracBits - 6)); // sum / 4 / 16
+    return fromQ16(s << (kQ16FracBits - 6)); // sum / 4 / 16
 }
 
-Fixed MapGrid::surfaceHeight(Fixed x, Fixed z) const {
-    if (corner.empty() || w == 0) return Fixed{};
-    const int64_t one = int64_t(1) << Fixed::kFracBits;
-    int64_t rx = std::clamp<int64_t>(x.raw, 0, int64_t(w) * one), rz = std::clamp<int64_t>(z.raw, 0, int64_t(h) * one);
-    int cx = int(rx >> Fixed::kFracBits), cz = int(rz >> Fixed::kFracBits);
+Real MapGrid::surfaceHeight(Real x, Real z) const {
+    if (corner.empty() || w == 0) return Real{};
+    const int64_t one = int64_t(1) << kQ16FracBits;
+    int64_t rx = std::clamp<int64_t>(q16(x), 0, int64_t(w) * one), rz = std::clamp<int64_t>(q16(z), 0, int64_t(h) * one);
+    int cx = int(rx >> kQ16FracBits), cz = int(rz >> kQ16FracBits);
     int64_t fx = rx & (one - 1), fz = rz & (one - 1);
     if (cx >= w) { cx = w - 1; fx = one; }
     if (cz >= h) { cz = h - 1; fz = one; }
@@ -147,22 +147,22 @@ Fixed MapGrid::surfaceHeight(Fixed x, Fixed z) const {
     const int64_t c = corner[size_t(cornerIndex(cx, cz + 1))], d = corner[size_t(cornerIndex(cx + 1, cz + 1))];
     const int64_t top = a * (one - fx) + b * fx, bot = c * (one - fx) + d * fx;   // corner * 2^16
     const int64_t v = (top >> 4) * (one - fz) + (bot >> 4) * fz;                  // corner * 2^28
-    return Fixed::fromRaw(v >> (28 - Fixed::kFracBits + 4));                     // / 16 units
+    return fromQ16(v >> (28 - kQ16FracBits + 4));                     // / 16 units
 }
 
-Vec3 MapGrid::gradient(Fixed x, Fixed z) const {
+Vec3 MapGrid::gradient(Real x, Real z) const {
     if (corner.empty() || w == 0) return {};
     int cx = std::clamp(int(x.floorInt()), 0, w - 1), cz = std::clamp(int(z.floorInt()), 0, h - 1);
     const int64_t a = corner[size_t(cornerIndex(cx, cz))], b = corner[size_t(cornerIndex(cx + 1, cz))];
     const int64_t c = corner[size_t(cornerIndex(cx, cz + 1))], d = corner[size_t(cornerIndex(cx + 1, cz + 1))];
     // (diff sum / 2) / 16 units per cell
-    return {Fixed::fromRaw(((b - a) + (d - c)) << (Fixed::kFracBits - 5)), Fixed{}, Fixed::fromRaw(((c - a) + (d - b)) << (Fixed::kFracBits - 5))};
+    return {fromQ16(((b - a) + (d - c)) << (kQ16FracBits - 5)), Real{}, fromQ16(((c - a) + (d - b)) << (kQ16FracBits - 5))};
 }
 
-int MapGrid::clearanceFor(Fixed radius) {
+int MapGrid::clearanceFor(Real radius) {
     // a cell is 1 wide: bodies up to 0.5 fit anywhere, every further half cell needs one more free ring
-    if (radius <= Fixed::fromRatio(1, 2)) return 0;
-    return std::min(3, int(((radius - Fixed::fromRatio(1, 2)) * 2 + Fixed::fromRaw(65535)).floorInt()));
+    if (radius <= Real::fromRatio(1, 2)) return 0;
+    return std::min(3, int(((radius - Real::fromRatio(1, 2)) * 2 + fromQ16(65535)).floorInt()));
 }
 
 void MapGrid::updateClearance() {
@@ -279,7 +279,7 @@ bool MapGrid::areaBuildable(int x0, int y0, int fw, int fh) const {
     const auto inspect = [&](lib::gameplay::Cell cell) {
         const size_t i = size_t(index(int(cell.x), int(cell.z)));
         const bool open = !blocked[i] && (flags[i] & kCellGround) && !(flags[i] & kCellNoBuild)
-            && (hf || level[i] == lv) && !(fieldRes[i] >= 0 && fieldAmt[i].raw > 0);
+            && (hf || level[i] == lv) && !(fieldRes[i] >= 0 && fieldAmt[i] > Real{});
         return lib::gameplay::CellInfo{open, 0, hf ? slope[i] : 0};
     };
     // Padded searches can be larger than one placement. Keep a common base level.
@@ -496,17 +496,17 @@ std::vector<uint16_t> RoadGraph::path(World& w, int from, int to) const {
     std::vector<uint16_t> out;
     const size_t n = nodes.size();
     if (from < 0 || to < 0 || size_t(from) >= n || size_t(to) >= n) return out;
-    std::vector<Fixed> dist(n, Fixed::fromInt(int64_t(1) << 30));
+    std::vector<Real> dist(n, Real::fromInt(int64_t(1) << 30));
     std::vector<int> prev(n, -1);
     std::vector<char> done(n, 0);
-    dist[size_t(from)] = Fixed{};
+    dist[size_t(from)] = Real{};
     // SPATIUM best-first search: settles nodes in (distance, index) order, as the former selection loop did.
     using QE = std::pair<int64_t, int>;
     nav::SearchFrontier<QE> open;
     open.push({0, from});
     nav::runBestFirstSearch(open, [&](const QE& e) {
         const int u = e.second;
-        if (done[size_t(u)] || e.first != dist[size_t(u)].raw) return nav::SearchStep::Skip;
+        if (done[size_t(u)] || e.first != q16(dist[size_t(u)])) return nav::SearchStep::Skip;
         if (e.first >= (int64_t(1) << 46)) return nav::SearchStep::Stop;   // as far as the former loop looked
         done[size_t(u)] = 1;
         return u == to ? nav::SearchStep::Stop : nav::SearchStep::Expand;
@@ -517,8 +517,8 @@ std::vector<uint16_t> RoadGraph::path(World& w, int from, int to) const {
         for (uint16_t v : adj[size_t(u)]) {
             auto* tv = w.tryGet<Transform>(nodes[v]);
             if (!tv) continue;
-            Fixed d = dist[size_t(u)] + (tv->pos - tu->pos).length();
-            if (d < dist[v]) { dist[v] = d; prev[v] = u; open.push({d.raw, int(v)}); }
+            Real d = dist[size_t(u)] + (tv->pos - tu->pos).length();
+            if (d < dist[v]) { dist[v] = d; prev[v] = u; open.push({q16(d), int(v)}); }
         }
     });
     if (prev[size_t(to)] < 0 && from != to) return out;
@@ -585,16 +585,16 @@ const nav::Mesh* MapGrid::navMeshFor(uint8_t layer) {
 bool MapGrid::navPath(Vec3 from, Vec3 to, int sx, int sy, uint8_t layer, int maxNodes, int clear, std::vector<Vec3>& out) {
     const nav::Mesh& m = navFor(layer);
     nav::Query q;
-    q.margin = Fixed::fromRatio(1, 2) * int64_t(1 + clear);   // keep bodies off wall corners (cells of clearance)
-    q.yTolerance = Fixed::fromInt(1 << 20);                    // one surface per cell: heights don't matter
+    q.margin = Real::fromRatio(1, 2) * int64_t(1 + clear);   // keep bodies off wall corners (cells of clearance)
+    q.yTolerance = Real::fromInt(1 << 20);                    // one surface per cell: heights don't matter
     q.maxVisits = size_t(std::max(1, maxNodes));
     Vec3 a = cellX(from.x) == sx && cellY(from.z) == sy ? from : cellCenter(sx, sy);   // start moved off a blocked cell
-    a.y = Fixed{};
+    a.y = Real{};
     Vec3 b = to;
-    b.y = Fixed{};
+    b.y = Real{};
     std::vector<Vec3> pts;
     if (!m.findPath(a, b, q, pts)) return false;
-    for (size_t i = 1; i + 1 < pts.size(); ++i) out.push_back({pts[i].x, Fixed{}, pts[i].z});
+    for (size_t i = 1; i + 1 < pts.size(); ++i) out.push_back({pts[i].x, Real{}, pts[i].z});
     out.push_back(to);
     return true;
 }
@@ -625,8 +625,8 @@ bool MapGrid::hybridPath(Vec3 from, Vec3 to, int sx, int sy, int gx, int gy, uin
         }
     const int k = HpaGraph::kC;
     nav::Query q;
-    q.margin = Fixed::fromRatio(1, 2) * int64_t(1 + clear);
-    q.yTolerance = Fixed::fromInt(1 << 20);
+    q.margin = Real::fromRatio(1, 2) * int64_t(1 + clear);
+    q.yTolerance = Real::fromInt(1 << 20);
     q.maxVisits = size_t(k * k);   // a leg stays in (or next to) one cluster
     auto gridLeg = [&](Vec2 a, Vec2 b, nav::CompositeLeg& leg) {
         // legs are cached: they must not depend on this query's own end cells
@@ -643,7 +643,7 @@ bool MapGrid::hybridPath(Vec3 from, Vec3 to, int sx, int sy, int gx, int gy, uin
     };
     nav::CompositeFnRegion open("navmesh", [&](Vec2 a, Vec2 b, uint32_t, nav::CompositeLeg& leg) {
         std::vector<Vec3> pts;
-        if (m.findPath({a.x, Fixed{}, a.y}, {b.x, Fixed{}, b.y}, q, pts) && !pts.empty()) {
+        if (m.findPath({a.x, Real{}, a.y}, {b.x, Real{}, b.y}, q, pts) && !pts.empty()) {
             leg.points.assign(1, a);
             for (size_t j = 1; j + 1 < pts.size(); ++j) leg.points.push_back(pts[j].xz());
             leg.points.push_back(b);
@@ -673,7 +673,7 @@ bool MapGrid::hybridPath(Vec3 from, Vec3 to, int sx, int sy, int gx, int gy, uin
     Vec3 a3 = cellX(from.x) == sx && cellY(from.z) == sy ? from : cellCenter(sx, sy);
     const nav::CompositePath path = planner.findPath(a3.xz(), to.xz(), cq);
     if (!path.reached) { hybridNoRoute_ = path.abstractUnreachable; return false; }
-    for (size_t j = 1; j < path.points.size(); ++j) out.push_back(j + 1 == path.points.size() ? to : Vec3{path.points[j].x, Fixed{}, path.points[j].y});
+    for (size_t j = 1; j < path.points.size(); ++j) out.push_back(j + 1 == path.points.size() ? to : Vec3{path.points[j].x, Real{}, path.points[j].y});
     if (out.empty()) out.push_back(to);
     return true;
 }

@@ -105,10 +105,10 @@ void GridFields::setup(Simulation& sim, GameHost& m, const Json& map) {
             ground_[fi].assign(size_t(fw) * size_t(fh), 0);
             for (int y = 0; y < fh; ++y)
                 for (int x = 0; x < fw; ++x) {
-                    const Fixed wx = Fixed::fromInt(x * res) + Fixed::fromRatio(res, 2), wz = Fixed::fromInt(y * res) + Fixed::fromRatio(res, 2);
+                    const Real wx = Real::fromInt(x * res) + Real::fromRatio(res, 2), wz = Real::fromInt(y * res) + Real::fromRatio(res, 2);
                     const int mx = std::min(mapW_ - 1, x * res), my = std::min(mapH_ - 1, y * res);
-                    const Fixed hgt = g.hf ? g.surfaceHeight(wx, wz) : R.levelHeight * g.levelAt(mx, my);
-                    ground_[fi][size_t(y * fw + x)] = (hgt.raw * k.unitsPerHeight) >> Fixed::kFracBits;
+                    const Real hgt = g.hf ? g.surfaceHeight(wx, wz) : R.levelHeight * g.levelAt(mx, my);
+                    ground_[fi][size_t(y * fw + x)] = (q16(hgt) * k.unitsPerHeight) >> kQ16FracBits;
                 }
         }
     }
@@ -190,7 +190,7 @@ void GridFields::put(Simulation& sim, int fi, GridFieldStore::Field& f, size_t i
     }
 }
 
-bool GridFields::cellOf(int field, Fixed x, Fixed z, int& cx, int& cz) const {
+bool GridFields::cellOf(int field, Real x, Real z, int& cx, int& cz) const {
     if (field < 0 || size_t(field) >= defs_.size()) return false;
     const int res = defs_[size_t(field)].resolution;
     const int64_t mx = x.floorInt(), mz = z.floorInt();
@@ -201,7 +201,7 @@ bool GridFields::cellOf(int field, Fixed x, Fixed z, int& cx, int& cz) const {
 
 Vec3 GridFields::centerOf(int field, int cx, int cz) const {
     const int res = field >= 0 && size_t(field) < defs_.size() ? defs_[size_t(field)].resolution : 1;
-    return {Fixed::fromInt(cx * res) + Fixed::fromRatio(res, 2), Fixed{}, Fixed::fromInt(cz * res) + Fixed::fromRatio(res, 2)};
+    return {Real::fromInt(cx * res) + Real::fromRatio(res, 2), Real{}, Real::fromInt(cz * res) + Real::fromRatio(res, 2)};
 }
 
 int32_t GridFields::get(Simulation& sim, int field, int cx, int cz, int layer) const {
@@ -237,19 +237,19 @@ int GridFields::fillRect(Simulation& sim, int field, int cx0, int cz0, int cx1, 
     return n;
 }
 
-int GridFields::fillCircle(Simulation& sim, int field, Fixed x, Fixed z, Fixed radius, int layer, int32_t v, int mode) {
+int GridFields::fillCircle(Simulation& sim, int field, Real x, Real z, Real radius, int layer, int32_t v, int mode) {
     int cx, cz;
     if (field < 0 || size_t(field) >= defs_.size()) return 0;
-    if (radius.raw <= 0) return cellOf(field, x, z, cx, cz) ? int(write(sim, field, cx, cz, layer, v, mode)) : 0;
+    if (radius <= Real{}) return cellOf(field, x, z, cx, cz) ? int(write(sim, field, cx, cz, layer, v, mode)) : 0;
     const int res = defs_[size_t(field)].resolution;
     const int x0 = int((x - radius).floorInt()) / res - 1, x1 = int((x + radius).floorInt()) / res + 1;
     const int z0 = int((z - radius).floorInt()) / res - 1, z1 = int((z + radius).floorInt()) / res + 1;
-    const Fixed r2 = radius * radius;
+    const Real r2 = radius * radius;
     int n = 0;
     for (int iz = std::max(0, z0); iz <= z1; ++iz)
         for (int ix = std::max(0, x0); ix <= x1; ++ix) {
             const Vec3 c = centerOf(field, ix, iz);
-            const Fixed dx = c.x - x, dz = c.z - z;
+            const Real dx = c.x - x, dz = c.z - z;
             if (dx * dx + dz * dz <= r2) n += write(sim, field, ix, iz, layer, v, mode);
         }
     return n;
@@ -349,7 +349,7 @@ void GridFields::spread(GridFieldStore::Field& f, const GridFieldDef& d, const F
         tagMask_.assign(f.cells(), 0);
         const Rules& R = m_->rules();
         sim.world().each<Unit, Transform>([&](Entity, Unit& u, Transform& t) {
-            if (u.hp.raw <= 0 || !(R.types[u.type].tags & k.fuel.tags)) return;
+            if (u.hp <= Real{} || !(R.types[u.type].tags & k.fuel.tags)) return;
             int cx, cz;
             if (cellOf(fi, t.pos.x, t.pos.z, cx, cz)) tagMask_[size_t(cz * f.w + cx)] = 1;
         });
@@ -456,7 +456,7 @@ void GridFields::emit(Simulation& sim) {
     for (uint32_t p : emitPeriods_) {
         if (tick % p != 0) continue;
         sim.world().each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& t) {
-            if (u.type >= emitters_.size() || emitters_[u.type].empty() || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
+            if (u.type >= emitters_.size() || emitters_[u.type].empty() || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
             for (const Emitter& em : emitters_[u.type]) {
                 if (em.def.period != p || ((u.flags & kUnitUnderConstruction) && !em.def.whileBuilding)) continue;
                 const int layer = layerFor(em.def.field, o.player);
@@ -504,7 +504,7 @@ void GridFields::effects(Simulation& sim) {
             if (tick % e.period != 0) continue;
             const bool idle = !anyLive(f) && d.def < e.above;
             if (idle) continue;
-            const Fixed perRun = e.perSecond * int64_t(e.period) / int64_t(sim.tickRate());
+            const Real perRun = e.perSecond * int64_t(e.period) / int64_t(sim.tickRate());
             if (e.kind == FieldEffectKind::Yield && d.perPlayer) {   // per owned cell
                 for (int l = 1; l < f.layers; ++l) {
                     int64_t sum = 0;
@@ -518,7 +518,7 @@ void GridFields::effects(Simulation& sim) {
             }
             hits.clear();
             w.each<Unit, Owner, Transform>([&](Entity ent, Unit& u, Owner& o, Transform& t) {
-                if (u.hp.raw <= 0 || (u.flags & kUnitOffMap) || !unitMatches(e, R.types[u.type])) return;
+                if (u.hp <= Real{} || (u.flags & kUnitOffMap) || !unitMatches(e, R.types[u.type])) return;
                 int cx, cz;
                 if (!cellOf(int(fi), t.pos.x, t.pos.z, cx, cz)) return;
                 const int32_t v = valueFor(f, d, e, size_t(cz * f.w + cx), o.player, sim);
@@ -526,15 +526,15 @@ void GridFields::effects(Simulation& sim) {
             });
             for (const Hit& h : hits) {
                 if (!w.alive(h.e) || !w.has<Unit>(h.e)) continue;
-                const Fixed scale = e.scaled && e.above > 0 ? Fixed::fromInt(h.value) / e.above : Fixed::fromInt(1);
+                const Real scale = e.scaled && e.above > 0 ? Real::fromInt(h.value) / e.above : Real::fromInt(1);
                 switch (e.kind) {
                 case FieldEffectKind::Damage:
-                    if (w.get<Unit>(h.e).hp.raw > 0) m_->dealDamage(sim, h.e, perRun * scale, e.damageType, kNullEntity, 0);
+                    if (w.get<Unit>(h.e).hp > Real{}) m_->dealDamage(sim, h.e, perRun * scale, e.damageType, kNullEntity, 0);
                     break;
                 case FieldEffectKind::Status: {
                     EffectCtx ctx;
                     ctx.point = w.get<Transform>(h.e).pos;
-                    const Fixed dur = e.seconds.raw > 0 ? e.seconds : Fixed::fromInt(int64_t(e.period) * 2) / int64_t(sim.tickRate());
+                    const Real dur = e.seconds > Real{} ? e.seconds : Real::fromInt(int64_t(e.period) * 2) / int64_t(sim.tickRate());
                     m_->addStatus(sim, h.e, e.status, dur, ctx);
                     break;
                 }
@@ -558,8 +558,8 @@ void GridFields::tick(Simulation& sim) {
     effects(sim);
 }
 
-Fixed GridFields::speedMul(Simulation& sim, Vec3 pos, uint8_t owner) const {
-    Fixed mul = Fixed::fromInt(1);
+Real GridFields::speedMul(Simulation& sim, Vec3 pos, uint8_t owner) const {
+    Real mul = Real::fromInt(1);
     const GridFieldStore* st = store(sim);
     if (!st) return mul;
     for (size_t fi = 0; fi < defs_.size(); ++fi)
@@ -581,7 +581,7 @@ void GridFields::visionBlockers(Simulation& sim, const std::function<void(int, i
             if (e.kind != FieldEffectKind::BlockVision) continue;
             const auto& f = st->fields[fi];
             const int res = defs_[fi].resolution;
-            const int64_t hgt = (e.height.raw * 64) >> Fixed::kFracBits;
+            const int64_t hgt = (q16(e.height) * 64) >> kQ16FracBits;
             const bool all = defs_[fi].def >= e.above;
             for (int c = 0; c < f.cw * f.ch; ++c) {
                 if (!all && !f.live[size_t(c)]) continue;

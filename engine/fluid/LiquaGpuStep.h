@@ -32,7 +32,7 @@ public:
     // caller steps on the CPU and should stop asking for the GPU).
     template <class S>
     bool substep(gfx::Device& d, compute::ComputeProfiler* profiler, uint64_t key, BasicLiquaSolver<S>& s) {
-        constexpr bool deterministic = std::is_same_v<S, Fixed>;
+        constexpr bool deterministic = std::is_same_v<S, Fixed>;   // the Q16 twin; FloatReal runs the float twin
         const size_t n = s.size();
         if (!s.configured() || !n || n > spatial::kMaxGpuQueryEntries) return false;
         if (owner_ != &d) {

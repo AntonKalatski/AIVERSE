@@ -90,7 +90,7 @@ public:
         if(!inBounds(p))return false;
         if(!orientedGround(agent))return true;
         const auto basis=groundBasis(p);
-        return basis&&basis->up.y>=Fixed::fromRatio(99,100);
+        return basis&&basis->up.y>=Real::fromRatio(99,100);
     }
     bool residentSegment(PointCm a,PointCm b,const CaveAgentProfile& agent)const {
         validateProfile(agent);
@@ -224,12 +224,12 @@ private:
         if(residency_&&!residency_(p,p))return {};
         const auto up=callbacks_.groundUp(p);
         if(!up)return {};
-        const auto one=Fixed::fromInt(1);
-        const auto tol=Fixed::fromRatio(1,128);
+        const auto one=Real::fromInt(1);
+        const auto tol=Real::fromRatio(1,128);
         for(auto c:{up->x,up->y,up->z})if(c>one+tol||c< -one-tol)return {};
         if(fxAbs(up->lengthSq()-one)>tol)return {};
-        const Vec3 axis=fxAbs(up->x)<Fixed::fromRatio(7,8)?
-            Vec3{one,Fixed{},Fixed{}}:Vec3{Fixed{},Fixed{},one};
+        const Vec3 axis=fxAbs(up->x)<Real::fromRatio(7,8)?
+            Vec3{one,Real{},Real{}}:Vec3{Real{},Real{},one};
         auto right=fxNormalize(axis-*up*axis.dot(*up));
         const auto back=fxNormalize(fxCross(right,*up));
         right=fxNormalize(fxCross(*up,back));
@@ -239,19 +239,19 @@ private:
     }
     static PointCm offset(PointCm p,const GroundBasis& b,int64_t x,int64_t y,int64_t z){
         // Centimetres times bounded Q16 unit vectors, round symmetrically.
-        const auto cm=[](int64_t n){return (n+(n<0?-Fixed::kOne/2:Fixed::kOne/2))/Fixed::kOne;};
-        return {p.x+cm(x*b.right.x.raw+y*b.up.x.raw+z*b.back.x.raw),
-                p.y+cm(x*b.right.y.raw+y*b.up.y.raw+z*b.back.y.raw),
-                p.z+cm(x*b.right.z.raw+y*b.up.z.raw+z*b.back.z.raw)};
+        const auto cm=[](int64_t n){return (n+(n<0?-kQ16One/2:kQ16One/2))/kQ16One;};
+        return {p.x+cm(x*q16(b.right.x)+y*q16(b.up.x)+z*q16(b.back.x)),
+                p.y+cm(x*q16(b.right.y)+y*q16(b.up.y)+z*q16(b.back.y)),
+                p.z+cm(x*q16(b.right.z)+y*q16(b.up.z)+z*q16(b.back.z))};
     }
     bool groundStep(PointCm a,PointCm b,const CaveAgentProfile& agent,
                     std::optional<PointCm> at={})const{
         const auto within=[&](PointCm p){
             const auto basis=groundBasis(p);
             if(!basis)return false;
-            const int64_t delta=(b.x-a.x)*basis->up.x.raw+
-                (b.y-a.y)*basis->up.y.raw+(b.z-a.z)*basis->up.z.raw;
-            const int64_t limit=int64_t(agent.maxStepCm)*Fixed::kOne;
+            const int64_t delta=(b.x-a.x)*q16(basis->up.x)+
+                (b.y-a.y)*q16(basis->up.y)+(b.z-a.z)*q16(basis->up.z);
+            const int64_t limit=int64_t(agent.maxStepCm)*kQ16One;
             return delta>=-limit&&delta<=limit;
         };
         return at?within(*at):within(a)&&within(b);

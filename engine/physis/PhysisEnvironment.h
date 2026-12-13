@@ -9,23 +9,23 @@ namespace aiverse::physis {
 // from a terrain biome, snow surface or water shore; PHYSIS doesn't own assets.
 struct SurfaceMaterial {
     SurfaceParameters simulation{};
-    Fixed permeability = Fixed::fromRatio(1, 2); // 0 impervious, 1 permeable
-    Fixed tractionDry = Fixed::fromInt(1);        // dimensionless relative multiplier
+    Real permeability = Real::fromRatio(1, 2); // 0 impervious, 1 permeable
+    Real tractionDry = Real::fromInt(1);        // dimensionless relative multiplier
 };
 
 // Portable read-only adapter for physics, foliage, water, audio and render FX.
 struct EnvironmentalResponse {
-    Fixed temperature{};
-    Fixed humidity{};
+    Real temperature{};
+    Real humidity{};
     Vec2 wind{};
-    Fixed rain{};
-    Fixed snow{};
-    Fixed wetness{};
-    Fixed snowpack{};
-    Fixed ice{};
-    Fixed tractionMultiplier = Fixed::fromInt(1);
-    Fixed runoffPotential{};   // normalized, not water volume
-    Fixed fireSuppression{};   // rain + surface wetness factor, normalized
+    Real rain{};
+    Real snow{};
+    Real wetness{};
+    Real snowpack{};
+    Real ice{};
+    Real tractionMultiplier = Real::fromInt(1);
+    Real runoffPotential{};   // normalized, not water volume
+    Real fireSuppression{};   // rain + surface wetness factor, normalized
 };
 
 inline SurfaceParameters materialParametersAt(const World& world, const Cell& cell) {
@@ -50,9 +50,9 @@ inline bool environmentAt(const World& world, std::int32_t x,
     const Entity entity = cellAt(world, x, z);
     const auto* material = world.tryGetConst<SurfaceMaterial>(entity);
     const auto permeability = material ?
-        fxClamp(material->permeability, Fixed{}, Fixed::fromInt(1)) :
-        Fixed::fromRatio(1, 2);
-    const auto tractionDry = material ? material->tractionDry : Fixed::fromInt(1);
+        fxClamp(material->permeability, Real{}, Real::fromInt(1)) :
+        Real::fromRatio(1, 2);
+    const auto tractionDry = material ? material->tractionDry : Real::fromInt(1);
     response.temperature = sampleValue.atmosphere.temperature;
     response.humidity = sampleValue.atmosphere.humidity;
     response.wind = sampleValue.atmosphere.wind;
@@ -62,14 +62,14 @@ inline bool environmentAt(const World& world, std::int32_t x,
     response.snowpack = sampleValue.surface.snowpack;
     response.ice = sampleValue.surface.ice;
     response.tractionMultiplier = fxClamp(tractionDry *
-        (Fixed::fromInt(1) - response.wetness / 4 -
-         response.ice * Fixed::fromRatio(3, 4) -
-         fxClamp(response.snowpack, Fixed{}, Fixed::fromInt(1)) / 4),
-         Fixed::fromRatio(1, 10), Fixed::fromInt(2));
+        (Real::fromInt(1) - response.wetness / 4 -
+         response.ice * Real::fromRatio(3, 4) -
+         fxClamp(response.snowpack, Real{}, Real::fromInt(1)) / 4),
+         Real::fromRatio(1, 10), Real::fromInt(2));
     response.runoffPotential = fxClamp(response.rain *
-        (Fixed::fromInt(1) - permeability), Fixed{}, Fixed::fromInt(1));
+        (Real::fromInt(1) - permeability), Real{}, Real::fromInt(1));
     response.fireSuppression = fxClamp(response.rain +
-        response.wetness / 2, Fixed{}, Fixed::fromInt(1));
+        response.wetness / 2, Real{}, Real::fromInt(1));
     return true;
 }
 

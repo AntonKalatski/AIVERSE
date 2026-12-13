@@ -72,7 +72,7 @@ void testLayersAndDeterminism() {
     CHECK(sampleDiagnosticRaster(b, req, br));
     CHECK(ar.sampleCount == 4);
     CHECK(ar.rawValues == br.rawValues);
-    CHECK(ar.minRaw == 0 && ar.maxRaw == Fixed::kOne);
+    CHECK(ar.minRaw == 0 && ar.maxRaw == kQ16One);
     CHECK(diagnosticNormalized(ar, 0) == 65535);
     CHECK(diagnosticNormalized(ar, 1) == 0);
     CHECK(diagnosticNormalized(ar, 999) == 0);
@@ -108,9 +108,9 @@ void testAllLayersMatchFullNatureSampling() {
     initializeDisasters(world);
     CHECK(ignite(world, -2, -1));
     const Entity e = cellAt(world, -2, -1);
-    world.get<Surface>(e).wetness = Fixed::fromRatio(1, 2);
-    world.get<Surface>(e).snowpack = Fixed::fromRatio(1, 4);
-    world.get<Atmosphere>(e).rain = Fixed::fromRatio(3, 4);
+    world.get<Surface>(e).wetness = Real::fromRatio(1, 2);
+    world.get<Surface>(e).snowpack = Real::fromRatio(1, 4);
+    world.get<Atmosphere>(e).rain = Real::fromRatio(3, 4);
     WindZone zone;
     zone.center = {-150_fx, 0_fx, -50_fx};
     zone.radiusMeters = 200_fx;
@@ -160,13 +160,13 @@ void testAllLayersMatchFullNatureSampling() {
                 CHECK(position != nullptr);
                 if (!position) continue;
                 NatureFieldSample full;
-                const Vec3 center{Fixed::fromInt((cfg.originX + x) * 100 + 50),
+                const Vec3 center{Real::fromInt((cfg.originX + x) * 100 + 50),
                                   position->elevation,
-                                  Fixed::fromInt((cfg.originZ + z) * 100 + 50)};
+                                  Real::fromInt((cfg.originZ + z) * 100 + 50)};
                 CHECK(sampleNatureField(world, center, full));
                 CHECK(full.hasAtmosphere);
                 CHECK(raster.valid[index] == 1);
-                CHECK(raster.rawValues[index] == diagnosticValue(full, layer).raw);
+                CHECK(raster.rawValues[index] == q16(diagnosticValue(full, layer)));
             }
     }
     CHECK(world.resourceConst<State>()->tick == 0);

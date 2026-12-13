@@ -6466,7 +6466,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
                 if(!at.isObject())throw std::runtime_error("Missing canonical planet placement");
                 if(key=="placement"){
                     if(!value.isObject()||!value["body"].isString()||!value["face"].isNumber()||
-                       value["face"].fx()!=Fixed::fromInt(value["face"].integer())||
+                       value["face"].fx()!=Real::fromInt(value["face"].integer())||
                        value["face"].integer(-1)<0||value["face"].integer(-1)>5)
                         throw std::runtime_error("Invalid complete planet placement");
                     for(const char* axis:{"body","face","x","y"})at.set(axis,value[axis]);
@@ -6475,7 +6475,7 @@ Json StudioSession::dispatchImplCore(const Json& request) {
                     at.set(key,value);
                 }else if(key=="face"){
                     if(!value.isNumber()||value.integer(-1)<0||value.integer(-1)>5||
-                       value.fx()!=Fixed::fromInt(value.integer()))
+                       value.fx()!=Real::fromInt(value.integer()))
                         throw std::runtime_error("Expected cube face integer 0..5");
                     at.set(key,value);
                 }else if(key=="x"||key=="y"){

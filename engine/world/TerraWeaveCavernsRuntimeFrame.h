@@ -105,13 +105,13 @@ public:
     uint32_t volumeResolution()const noexcept{return chunkResolution_;}
     int32_t volumeSpacingCm()const noexcept{return chunkSpacingCm_;}
     std::vector<CaveOwnedRimRequest> selectRimSurfaceRequests(const CaveSurfaceGroupPlan& plan,
-            const std::map<uint64_t,Fixed>& lowerPlanes)const{
+            const std::map<uint64_t,Real>& lowerPlanes)const{
         auto snapshot=host_.sourceSnapshot();
         if(!snapshot)throw std::logic_error("Caverns rim selection requires open world");
         return selectOwnedRimRequests(plan,*snapshot,lowerPlanes,chunkResolution_,chunkSpacingCm_);
     }
     bool configureRimSurfaceGroupAuto(std::shared_ptr<const CaveSurfaceGroupPlan> plan,
-            const std::map<uint64_t,Fixed>& lowerPlanes,const CaveGameplayPhysicsBarrier::ExclusiveProof& exclusive){
+            const std::map<uint64_t,Real>& lowerPlanes,const CaveGameplayPhysicsBarrier::ExclusiveProof& exclusive){
         if(!plan||!exclusive||!exclusive()||closed_||physicsBarrier_.status().recoveryRequired)return false;
         auto requests=selectRimSurfaceRequests(*plan,lowerPlanes);
         return configureRimSurfaceGroup(std::move(plan),std::move(requests),exclusive,true);

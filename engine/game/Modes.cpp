@@ -18,7 +18,7 @@ namespace detail { void changeUnitType(GameCore& m, Simulation& sim, Entity e, u
 namespace {
 
 bool inRect(const ModeRect& r, Vec3 p) { return p.x >= r.x && p.x < r.x + r.w && p.z >= r.z && p.z < r.z + r.h; }
-ModeRect lerpRect(const ModeRect& a, const ModeRect& b, Fixed t) {
+ModeRect lerpRect(const ModeRect& a, const ModeRect& b, Real t) {
     return {a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t, a.h + (b.h - a.h) * t};
 }
 bool isWavePlayer(const GameState& gs, uint8_t slot) {
@@ -27,16 +27,16 @@ bool isWavePlayer(const GameState& gs, uint8_t slot) {
 bool neutralOwner(uint8_t p) { return p == 0 || p == kHostileNeutral; }
 
 // Rect of a zone chain at `t` seconds.
-void zoneAt(const ModesRules& m, ZoneState& z, Fixed t) {
+void zoneAt(const ModesRules& m, ZoneState& z, Real t) {
     if (z.start < 0) return;
     const ZoneStep* el = &m.zoneStart[size_t(z.start)];
     int cur = -1;
     ModeRect rect = el->rect;
-    Fixed d = t;
-    while (d.raw > 0) {
+    Real d = t;
+    while (d > Real{}) {
         d -= el->stay;
-        if (d.raw <= 0) break;                                    // stays on the current rect
-        if (d - el->move < Fixed{}) {                             // fading to the next rect
+        if (d <= Real{}) break;                                    // stays on the current rect
+        if (d - el->move < Real{}) {                             // fading to the next rect
             const ZoneStep* nx = el->next < 0 ? el : &m.zoneSteps[size_t(el->next)];
             rect = lerpRect(el->rect, nx->rect, d / el->move);
             break;
@@ -98,7 +98,7 @@ void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& ma
     w.each<Unit, Transform>([&](Entity e, Unit& u, Transform& tr) {
         if (!rules_.types[u.type].structure) return;
         uint8_t k = typeKind[u.type];
-        for (auto& mk : marked) if (mk.type == u.type && dist2D(mk.pos, tr.pos) < Fixed::fromRatio(1, 2)) k = mk.kind;
+        for (auto& mk : marked) if (mk.type == u.type && dist2D(mk.pos, tr.pos) < Real::fromRatio(1, 2)) k = mk.kind;
         if ((k & 1) && modes_.domination) found.push_back({e, 1});
         else if ((k & 2) && modes_.koh) found.push_back({e, 2});
     });
@@ -147,7 +147,7 @@ void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& ma
     // ---- sudden death custom configs: one rule set for everyone, slots shifted on zone maps
     if (!modes_.sdRuleSets.empty()) {
         ms.sdRuleSet = int(sim.rng().below(uint32_t(modes_.sdRuleSets.size())));
-        const Fixed shift = modes_.zones ? modes_.zoneSdDelay : Fixed{};
+        const Real shift = modes_.zones ? modes_.zoneSdDelay : Real{};
         for (TimedRule r : modes_.sdRuleSets[size_t(ms.sdRuleSet)]) {
             for (auto& s : r.slots) if (s.checkTime) { s.from += shift; s.to += shift; }
             modes_.timedRules.push_back(std::move(r));
@@ -158,8 +158,8 @@ void GameCore::modesSetup(Simulation& sim, const Json& rulesJson, const Json& ma
     // ---- resource levels, statistics, outcomes
     const size_t nl = modes_.levels.size();
     ms.level.assign(nl, std::vector<int16_t>(np, -1));
-    ms.decayTimer.assign(nl, std::vector<Fixed>(np));
-    ms.lastStock.assign(nl, std::vector<Fixed>(np));
+    ms.decayTimer.assign(nl, std::vector<Real>(np));
+    ms.lastStock.assign(nl, std::vector<Real>(np));
     ms.lastGain.assign(nl, std::vector<uint32_t>(np, 0));
     for (size_t l = 0; l < nl; ++l)
         for (size_t p = 0; p < np; ++p) {
@@ -198,15 +198,15 @@ int GameCore::modeLevel(Simulation& sim, uint8_t player, int16_t l) const {
     auto* gs = sim.world().resource<GameState>();
     if (!gs || l < 0 || size_t(l) >= modes_.levels.size() || player >= gs->players.size()) return -1;
     const ResourceLevels& rl = modes_.levels[size_t(l)];
-    const Fixed v = gs->players[player].stock[size_t(rl.res)];
+    const Real v = gs->players[player].stock[size_t(rl.res)];
     int idx = -1;
     for (size_t i = 0; i < rl.levels.size(); ++i) { if (v < rl.levels[i].at) break; idx = int(i); }
     return idx;
 }
 
 // stat mods of the player's current levels
-Fixed GameCore::modesLevelStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Fixed& mul) const {
-    Fixed add{};
+Real GameCore::modesLevelStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Real& mul) const {
+    Real add{};
     for (size_t l = 0; l < modes_.levels.size(); ++l) {
         int lv = modeLevel(sim, player, int16_t(l));
         if (lv < 0) continue;
@@ -227,15 +227,15 @@ void GameCore::sysModes(Simulation& sim) {
     GameState& gs = state(sim);
     ModesState& ms = gs.modes;
     const ModesRules& M = modes_;
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     const size_t np = gs.players.size();
-    ms.realTime += dt / fxMax(ms.speed, Fixed::fromRatio(1, 100));   // one tick lasts 1 / speed real ticks
-    const Fixed T = ms.realTime;
+    ms.realTime += dt / fxMax(ms.speed, Real::fromRatio(1, 100));   // one tick lasts 1 / speed real ticks
+    const Real T = ms.realTime;
 
     auto teamOfSlot = [&](uint8_t p) { return int(teamOf(sim, p)); };
     auto isPoint = [&](Entity e) {
         const Unit& u = w.get<Unit>(e);
-        if (u.hp.raw <= 0) return false;
+        if (u.hp <= Real{}) return false;
         return M.garrisonPoints ? w.has<Garrison>(e) : (rules_.types[u.type].structure && rules_.types[u.type].countsForVictory);
     };
     auto inZone = [&](uint8_t owner, Vec3 pos) {   // a point outside its owner's zone / screen does not count
@@ -289,12 +289,12 @@ void GameCore::sysModes(Simulation& sim) {
         const uint8_t owner = w.get<Owner>(mp.e).player;
         if (owner != mp.lastOwner) { mp.lastOwner = owner; mp.hold = M.domHold; }
         if (neutralOwner(owner)) continue;
-        if (mp.kind == 1) { if (mp.hold.raw > 0) mp.hold = mp.hold - dt; }
+        if (mp.kind == 1) { if (mp.hold > Real{}) mp.hold = mp.hold - dt; }
         else if (mp.kind == 2 && inZone(owner, w.get<Transform>(mp.e).pos)) {
             const size_t t = size_t(teamOfSlot(owner));
             if (t >= ms.kohScore.size()) continue;
-            const Fixed old = ms.kohScore[t];
-            ms.kohScore[t] = fxMax(Fixed{}, old - dt * M.kohRate);
+            const Real old = ms.kohScore[t];
+            ms.kohScore[t] = fxMax(Real{}, old - dt * M.kohRate);
             if (old > M.kohAlarm && ms.kohScore[t] <= M.kohAlarm && !ms.kohAlarmed[t]) {
                 ms.kohAlarmed[t] = 1;
                 sim.emit({kEvModePhase, owner, mp.e, kNullEntity, kModeKohAlarm, w.get<Transform>(mp.e).pos});
@@ -308,7 +308,7 @@ void GameCore::sysModes(Simulation& sim) {
             const size_t t = size_t(teamOfSlot(p.slot));
             if (t < ms.kohScore.size()) gs.trig.vars["koth_" + std::to_string(p.slot)] = ms.kohScore[t];
         }
-        gs.trig.vars["koth_max"] = ms.kohScore.empty() ? Fixed{} : fxMax(M.kohScore, M.kohTeamScore);
+        gs.trig.vars["koth_max"] = ms.kohScore.empty() ? Real{} : fxMax(M.kohScore, M.kohTeamScore);
     }
 
     // ---- zones: the rect chain follows real time; points outside their owner's rect turn neutral
@@ -360,7 +360,7 @@ void GameCore::sysModes(Simulation& sim) {
                             if (s.inverse) { if (T < s.from || T > s.to) { ok = false; decided = true; } }
                             else if (T >= s.from && T <= s.to) { ok = true; decided = true; }
                         }
-                        if (!decided && s.iterate && T.raw > 0 && Fixed::fromRaw(T.raw % s.every.raw) <= s.duration) { ok = true; decided = true; }
+                        if (!decided && s.iterate && T > Real{} && fromQ16(q16(T) % q16(s.every)) <= s.duration) { ok = true; decided = true; }
                         if (!decided) ok = !s.checkTime && !s.iterate;
                         if (ok) { valid = true; break; }
                     }
@@ -369,7 +369,7 @@ void GameCore::sysModes(Simulation& sim) {
                 if (valid && !on) {
                     on = 1;
                     EffectCtx ctx; ctx.owner = 0;
-                    addPlayerStatus(sim, uint8_t(p), tr.status, Fixed{}, ctx);
+                    addPlayerStatus(sim, uint8_t(p), tr.status, Real{}, ctx);
                 } else if (!valid && on) {
                     on = 0;
                     for (auto& in : gs.players[p].statuses)
@@ -382,18 +382,18 @@ void GameCore::sysModes(Simulation& sim) {
     // ---- resource levels: decay after a quiet period (Player.UpdateMorale / SubtractMoralePoints(checkTime))
     for (size_t l = 0; l < M.levels.size(); ++l) {
         const ResourceLevels& rl = M.levels[l];
-        const Fixed floor = rules_.resources[size_t(rl.res)].min;
+        const Real floor = rules_.resources[size_t(rl.res)].min;
         for (size_t p = 1; p < np; ++p) {
-            Fixed& stock = gs.players[p].stock[size_t(rl.res)];
+            Real& stock = gs.players[p].stock[size_t(rl.res)];
             if (stock > ms.lastStock[l][p]) ms.lastGain[l][p] = sim.tick();
             const int lv = modeLevel(sim, uint8_t(p), int16_t(l));
             if (lv >= 0) {
                 const LevelDef& d = rl.levels[size_t(lv)];
-                if (d.decayEvery.raw > 0) {
+                if (d.decayEvery > Real{}) {
                     ms.decayTimer[l][p] += dt;
                     if (ms.decayTimer[l][p] >= d.decayEvery) {
                         ms.decayTimer[l][p] -= d.decayEvery;
-                        const Fixed quiet = dt * int64_t(sim.tick() - ms.lastGain[l][p]);
+                        const Real quiet = dt * int64_t(sim.tick() - ms.lastGain[l][p]);
                         if (quiet > d.decayAfter && stock > floor) stock = fxMax(floor, stock - d.decayAmount);
                     }
                 }
@@ -410,7 +410,7 @@ void GameCore::sysModes(Simulation& sim) {
 
     // ---- time limit (TimeMod): countdown in game time, speed steps, the side with most points wins at zero
     if (M.timeLimit) {
-        if (ms.timeLeft.raw > 0) {
+        if (ms.timeLeft > Real{}) {
             ms.timeLeft -= dt;
             for (size_t i = 0; i < M.timeSpeed.size(); ++i)
                 if (int(i) > ms.timeIndex && ms.timeLeft <= M.timeSpeed[i].first) {
@@ -419,7 +419,7 @@ void GameCore::sysModes(Simulation& sim) {
                     sim.emit({kEvModePhase, 0, kNullEntity, kNullEntity, kModeTimeStep, {}});
                 }
             if (ms.timeIndex < 0) ms.timeSpeed = kOne;
-            if (ms.timeLeft.raw <= 0 && gs.winnerTeam < 0) {
+            if (ms.timeLeft <= Real{} && gs.winnerTeam < 0) {
                 sim.emit({kEvModePhase, 0, kNullEntity, kNullEntity, kModeTimeUp, {}});
                 auto n = pointsOfTeams();
                 int mx = -1;
@@ -434,7 +434,7 @@ void GameCore::sysModes(Simulation& sim) {
                     }
                 } else if (!n.empty()) {
                     int cnt = 0, win = -1;
-                    for (auto& [t, c] : n) if (M.timeCoef * int64_t(c) > Fixed::fromInt(mx)) { ++cnt; win = t; }
+                    for (auto& [t, c] : n) if (M.timeCoef * int64_t(c) > Real::fromInt(mx)) { ++cnt; win = t; }
                     if (cnt != 1) drawAll();   // several or none qualifying: a draw
                     else {
                         gs.winnerTeam = win; markTeam(win, 1);
@@ -455,7 +455,7 @@ void GameCore::sysModes(Simulation& sim) {
         for (auto& mp : ms.points) {
             if (mp.kind != 1 || !w.alive(mp.e) || !w.has<Owner>(mp.e)) continue;
             ready = true;
-            if (mp.hold.raw > 0) { abort = true; break; }
+            if (mp.hold > Real{}) { abort = true; break; }
             const uint8_t owner = w.get<Owner>(mp.e).player;
             if (!inZone(owner, w.get<Transform>(mp.e).pos)) continue;
             if (neutralOwner(owner)) { abort = true; break; }
@@ -482,17 +482,17 @@ void GameCore::sysModes(Simulation& sim) {
     if (M.koh && gs.winnerTeam < 0) {
         int win = -1;
         for (int t : teams)
-            if (size_t(t) < ms.kohScore.size() && ms.kohScore[size_t(t)].raw <= 0 &&
+            if (size_t(t) < ms.kohScore.size() && ms.kohScore[size_t(t)] <= Real{} &&
                 (win < 0 || ms.kohScore[size_t(t)] < ms.kohScore[size_t(win)])) win = t;
         if (win >= 0) winTeam(win);
     }
 
     // ---- sudden death: counter, slowed preview, factor status for everyone, optional end by points
     if (M.suddenDeath) {
-        const Fixed at = M.sdAt + (M.zones ? M.zoneSdDelay : Fixed{});
-        const Fixed start = at + M.sdPreview, end = start + M.sdEnd;
+        const Real at = M.sdAt + (M.zones ? M.zoneSdDelay : Real{});
+        const Real start = at + M.sdPreview, end = start + M.sdEnd;
         if (ms.sdPhase == 0) {
-            if (M.sdCounter.raw > 0 && !ms.sdCounter && T >= at - M.sdCounter && T < at) {
+            if (M.sdCounter > Real{} && !ms.sdCounter && T >= at - M.sdCounter && T < at) {
                 ms.sdCounter = true;
                 sim.emit({kEvModePhase, 0, kNullEntity, kNullEntity, kModeSdCounter, {}});
             }
@@ -504,11 +504,11 @@ void GameCore::sysModes(Simulation& sim) {
         if (ms.sdPhase == 1 && T >= start) {
             ms.sdPhase = 2; ms.sdSpeed = kOne;
             if (M.sdStatus >= 0)
-                for (size_t p = 1; p < np; ++p) { EffectCtx ctx; ctx.owner = 0; addPlayerStatus(sim, uint8_t(p), M.sdStatus, Fixed{}, ctx); }
+                for (size_t p = 1; p < np; ++p) { EffectCtx ctx; ctx.owner = 0; addPlayerStatus(sim, uint8_t(p), M.sdStatus, Real{}, ctx); }
             sim.emit({kEvModePhase, 0, kNullEntity, kNullEntity, kModeSdStart, {}});
         }
-        if (ms.sdPhase == 2 && M.sdEnd.raw > 0) {
-            if (M.sdCounter.raw > 0 && !ms.sdCounter && T >= end - M.sdCounter && T < end) {
+        if (ms.sdPhase == 2 && M.sdEnd > Real{}) {
+            if (M.sdCounter > Real{} && !ms.sdCounter && T >= end - M.sdCounter && T < end) {
                 ms.sdCounter = true;
                 sim.emit({kEvModePhase, 0, kNullEntity, kNullEntity, kModeSdCounter, {}});
             }
@@ -536,24 +536,24 @@ void GameCore::sysModes(Simulation& sim) {
     }
     (void)decided0;
     ms.speed = ms.timeSpeed * ms.sdSpeed;
-    if (auto it = gs.trig.vars.find("timeScale"); it != gs.trig.vars.end() && it->second.raw > 0) ms.speed = ms.speed * it->second;   // trigger timeScale
+    if (auto it = gs.trig.vars.find("timeScale"); it != gs.trig.vars.end() && it->second > Real{}) ms.speed = ms.speed * it->second;   // trigger timeScale
 
     // ---- HUD / script / AI view of the modes as trigger variables (overlays: "{var:mode_time_left}", conditions)
     auto& V = gs.trig.vars;
     if (M.timeLimit || M.suddenDeath) V["mode_speed"] = ms.speed;
-    if (M.timeLimit) V["mode_time_left"] = fxMax(Fixed{}, ms.timeLeft);
+    if (M.timeLimit) V["mode_time_left"] = fxMax(Real{}, ms.timeLeft);
     if (M.suddenDeath) {
-        const Fixed at = M.sdAt + (M.zones ? M.zoneSdDelay : Fixed{});
-        const Fixed next = ms.sdPhase == 0 ? at : ms.sdPhase == 1 ? at + M.sdPreview : M.sdEnd.raw > 0 ? at + M.sdPreview + M.sdEnd : Fixed{};
-        V["mode_sd_phase"] = Fixed::fromInt(ms.sdPhase);
-        V["mode_sd_left"] = next.raw > 0 && ms.sdPhase < 3 ? fxMax(Fixed{}, next - T) : Fixed{};
-        V["mode_sd_counter"] = Fixed::fromInt(ms.sdCounter ? 1 : 0);
+        const Real at = M.sdAt + (M.zones ? M.zoneSdDelay : Real{});
+        const Real next = ms.sdPhase == 0 ? at : ms.sdPhase == 1 ? at + M.sdPreview : M.sdEnd > Real{} ? at + M.sdPreview + M.sdEnd : Real{};
+        V["mode_sd_phase"] = Real::fromInt(ms.sdPhase);
+        V["mode_sd_left"] = next > Real{} && ms.sdPhase < 3 ? fxMax(Real{}, next - T) : Real{};
+        V["mode_sd_counter"] = Real::fromInt(ms.sdCounter ? 1 : 0);
     }
     if (M.domination) {
         std::vector<int> held(np, 0);
         for (auto& mp : ms.points)
-            if (mp.kind == 1 && w.alive(mp.e) && w.has<Owner>(mp.e) && w.get<Owner>(mp.e).player < np && mp.hold.raw <= 0) ++held[w.get<Owner>(mp.e).player];
-        for (size_t p = 1; p < np; ++p) V["dom_" + std::to_string(p)] = Fixed::fromInt(held[p]);
+            if (mp.kind == 1 && w.alive(mp.e) && w.has<Owner>(mp.e) && w.get<Owner>(mp.e).player < np && mp.hold <= Real{}) ++held[w.get<Owner>(mp.e).player];
+        for (size_t p = 1; p < np; ++p) V["dom_" + std::to_string(p)] = Real::fromInt(held[p]);
     }
     if (M.zones)
         for (size_t p = 1; p < np; ++p) {
@@ -606,7 +606,7 @@ void GameCore::sysMatchStats(Simulation& sim) {
     }
     std::vector<int64_t> units(np, 0), points(np, 0);
     w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-        if (!ok(o.player) || u.hp.raw <= 0) return;
+        if (!ok(o.player) || u.hp <= Real{}) return;
         const UnitType& t = rules_.types[u.type];
         if (!t.structure) { if (!(u.flags & kUnitOffMap)) ++units[o.player]; return; }
         if (modes_.garrisonPoints ? w.has<Garrison>(e) : t.countsForVictory) ++points[o.player];
@@ -617,7 +617,7 @@ void GameCore::sysMatchStats(Simulation& sim) {
         s[kMsPoints] = points[p];
         s[kMsMaxPoints] = std::max(s[kMsMaxPoints], points[p]);
         const size_t t = size_t(teamOf(sim, uint8_t(p)));
-        if (modes_.koh && t < ms.kohScore.size()) s[kMsModeScore] = ms.kohScore[t].raw;
+        if (modes_.koh && t < ms.kohScore.size()) s[kMsModeScore] = q16(ms.kohScore[t]);
     }
 }
 

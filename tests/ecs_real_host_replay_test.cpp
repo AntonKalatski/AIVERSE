@@ -98,7 +98,7 @@ std::vector<Command> commands(Genre genre,uint32_t tick,
             input.viewTick=tick;
             input.forward=(tick%9<5)?400:0;
             input.right=(tick%7<3)?150:0;
-            input.yaw=player==1?Fixed{}:Fixed::fromRatio(1,2);
+            input.yaw=player==1?Real{}:Real::fromRatio(1,2);
             if(tick%11==0)input.buttons=actor::Fire;
             Command cmd=actor::command(player,input);
             cmd.tick=tick;
@@ -142,7 +142,7 @@ uint64_t run(Genre genre,bool cow) {
             (!cow || a->world().sharedResourceCount()==sharedResources),
             "checksum detached COW resources");
     const std::string saved=a->serialize();
-    require(saved.size()>8 && uint8_t(saved[4])==9,
+    require(saved.size()>8 && uint8_t(saved[4])==(aiverse::kDeterministicSimulation?9:15),
             "real genre without registered native types must retain v9 save");
     require(a->checksum()==savedHash,"serialization mutated live simulation");
     auto restored=make(genre,cow);

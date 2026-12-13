@@ -19,7 +19,7 @@ struct PlanetProcessOverlays {
 namespace planet_overlay_detail {
 inline render::float3 surfacePoint(const editor::DocBody& body,
         const spatial::CubeSphere& cube,Vec3 direction,float radius,float lift){
-    int face;Fixed a,b;cube.faceFromDir(direction,face,a,b);
+    int face;Real a,b;cube.faceFromDir(direction,face,a,b);
     const auto x=float(std::clamp(a.toDouble(),0.,double(body.faceSize)));
     const auto y=float(std::clamp(b.toDouble(),0.,double(body.faceSize)));
     return StudioPlanetPreview::f3(direction)*
@@ -29,7 +29,7 @@ inline render::float3 surfacePoint(const editor::DocBody& body,
 // both face axes independently; solve their Gram matrix rather than
 // assuming they are perpendicular. The chart ends at the antipode.
 inline std::optional<Vec3> regionDirection(Vec3 up,Vec3 east,Vec3 south,
-        Fixed radius,Fixed x,Fixed z){
+        Real radius,Real x,Real z){
     return evolve::surfaceRegionDirection(up,east,south,radius,x,z);
 }
 }
@@ -60,7 +60,7 @@ inline PlanetProcessOverlays buildPlanetProcessOverlays(
             v.getInt("halfWidthCm",1000),v.getInt("halfDepthCm",1000),true};
         if(!evolve::valid(area))continue;
         const auto up=cube.dirFromFace(int(entity.at.getInt("face")),entity.at["x"].fx(),entity.at["y"].fx());
-        int face;Fixed a,b;cube.faceFromDir(up,face,a,b);
+        int face;Real a,b;cube.faceFromDir(up,face,a,b);
         Vec3 east,south;spatial::CubeSphere::faceTangents(face,up,east,south);
         const int64_t x0=area.centerXcm-area.halfWidthCm,x1=area.centerXcm+area.halfWidthCm;
         const int64_t z0=area.centerZcm-area.halfDepthCm,z1=area.centerZcm+area.halfDepthCm;
@@ -69,8 +69,8 @@ inline PlanetProcessOverlays buildPlanetProcessOverlays(
             const auto [ax,az]=corners[edge];const auto [bx,bz]=corners[(edge+1)%4];
             std::optional<render::float3> prev;
             for(int i=0;i<=16;++i){
-                const auto x=Fixed::fromRatio(ax*(16-i)+bx*i,1600);
-                const auto z=Fixed::fromRatio(az*(16-i)+bz*i,1600);
+                const auto x=Real::fromRatio(ax*(16-i)+bx*i,1600);
+                const auto z=Real::fromRatio(az*(16-i)+bz*i,1600);
                 const auto dir=planet_overlay_detail::regionDirection(up,east,south,radius,x,z);
                 if(!dir){prev.reset();out.regionChartClipped=true;continue;}
                 const auto point=planet_overlay_detail::surfacePoint(body,cube,*dir,preview.radius,lift);
@@ -99,16 +99,16 @@ inline PlanetProcessOverlays buildPlanetProcessOverlays(
                 field.mode==physis::GravityMode::Attract?render::rgba(115,180,255):render::rgba(240,200,100);
             for(int f=0;f<6;++f)for(int y=0;y<4;++y)for(int x=0;x<4;++x){
                 if(out.truncated)break;
-                const auto dir=cube.dirFromFace(f,Fixed::fromRatio((2*x+1)*body.faceSize,8),
-                    Fixed::fromRatio((2*y+1)*body.faceSize,8));
+                const auto dir=cube.dirFromFace(f,Real::fromRatio((2*x+1)*body.faceSize,8),
+                    Real::fromRatio((2*y+1)*body.faceSize,8));
                 const auto ground=planet_overlay_detail::surfacePoint(body,cube,dir,preview.radius,0);
                 const Vec3 pos=anchor+Vec3{StudioPlanetPreview::fixed(ground.x),
                     StudioPlanetPreview::fixed(ground.y),StudioPlanetPreview::fixed(ground.z)};
                 const auto weight=physis::gravityWeight(field,pos);
-                if(weight.raw<=0)continue;
+                if(weight <= Real{})continue;
                 const auto g=physis::gravityContribution(field,pos,weight);
                 const auto magnitude=g.length();
-                if(magnitude<Fixed::fromRatio(1,100))continue;
+                if(magnitude<Real::fromRatio(1,100))continue;
                 const auto arrow=StudioPlanetPreview::f3(g/magnitude);
                 const float len=std::clamp(float(magnitude.toDouble())*.2f,.1f,
                     std::max(.1f,preview.radius*.12f));

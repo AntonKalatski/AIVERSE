@@ -9,7 +9,7 @@
 namespace aiverse::game {
 
 namespace {
-Fixed dist(Vec3 a, Vec3 b) { return Surface::onSphere(a) ? (a - b).length() : (a - b).xz().length(); }
+Real dist(Vec3 a, Vec3 b) { return Surface::onSphere(a) ? (a - b).length() : (a - b).xz().length(); }
 bool isCombat(const UnitType& t) { return !t.structure && (!t.weapons.empty() || !t.abilities.empty()) && !t.worker; }
 // Units the player controls by hand (possessed, picked up) or that are leaving are not the AI's.
 bool controllable(World& w, Entity e, const Unit& u) {
@@ -22,7 +22,7 @@ bool idleOrders(const Orders& ord) {
     return ord.queue.empty() || (ord.queue.front().type == OrderType::Need && (ord.queue.front().param & 0xFF) == kNeedWork);
 }
 bool positiveIncome(const UnitType& t) {
-    for (auto& a : t.income) if (a.value.raw > 0) return true;
+    for (auto& a : t.income) if (a.value > Real{}) return true;
     return false;
 }
 } // namespace
@@ -60,7 +60,7 @@ void ComputerPlayer::updateBuiltin(Simulation& sim, GameCore& module) {
     if (hasOther) {
         if (auto* td = m->directControl(); td && td->active()) {   // hero stick (DirectControl.cpp); opt-in: progression goals first
             Command c;
-            Vec3 g; Fixed s;
+            Vec3 g; Real s;
             Progression* pg = td->rules().botProgression ? m->progression() : nullptr;   // rules directControl.bot.progression
             if (td->botPickupGoal(sim, player_, g, s)) { if (td->steerCommand(sim, player_, g, s, c)) send(sim, c); }   // hurt: heal pickups (directControl.bot.pickups)
             else if (pg && pg->active() && td->heroOf(sim, player_).valid() && pg->botGoal(sim, player_, g, s, td->botOrbRange(sim, player_))) { if (td->steerCommand(sim, player_, g, s, c)) send(sim, c); }
@@ -146,14 +146,14 @@ bool ComputerPlayer::build(Simulation& sim, GameCore& m, uint16_t type, int dept
     } else if (bt.placeOn != kNoType) {
         // nearest free node (geyser, metal spot) to the builder
         bool found = false;
-        Fixed bestD{};
+        Real bestD{};
         const uint32_t now = sim.tick();
         w.each<Unit, Transform>([&](Entity, Unit& u, Transform& tr) {
             if (u.type != bt.placeOn) return;
             const int pc = m.state(sim).grid.cellOf(tr.pos);
             for (auto& [c, until] : badSpots_) if (until > now && c == pc) return;
             if (!m.canPlace(sim, player_, type, tr.pos, builder)) return;
-            Fixed d = dist(tr.pos, bpos);
+            Real d = dist(tr.pos, bpos);
             if (!found || d < bestD) { bestD = d; spot = tr.pos; found = true; }
         });
         if (!found) { markNoSpot(sim, type); return false; }
@@ -162,9 +162,9 @@ bool ComputerPlayer::build(Simulation& sim, GameCore& m, uint16_t type, int dept
         // (at home it would idle for the whole match)
         if (!hasHome_) refreshBases(sim, m);
         const Vec3 from = hasHome_ ? home_ : bpos;
-        std::vector<std::pair<Fixed, Vec3>> nodes;
+        std::vector<std::pair<Real, Vec3>> nodes;
         w.each<ResourceStock, Unit, Owner, Transform>([&](Entity, ResourceStock& rs, Unit& nu, Owner& no, Transform& nt) {
-            if (rs.res != bt.recipe.fromRes || (!rs.infinite && rs.amount.raw <= 0) || (R.types[nu.type].ownerOnly && no.player != player_)) return;
+            if (rs.res != bt.recipe.fromRes || (!rs.infinite && rs.amount <= Real{}) || (R.types[nu.type].ownerOnly && no.player != player_)) return;
             nodes.push_back({dist(nt.pos, from), nt.pos});
         });
         if (R.resources[size_t(bt.recipe.fromRes)].field) {
@@ -189,7 +189,7 @@ bool ComputerPlayer::build(Simulation& sim, GameCore& m, uint16_t type, int dept
                 spotRetryTick_ = sim.tick() + 5 * sim.tickRate();
                 std::vector<Vec3> mine;
                 w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
-                    if (o.player == player_ && R.types[u.type].structure && dist(tr.pos, home_) > Fixed::fromInt(r)) mine.push_back(tr.pos);
+                    if (o.player == player_ && R.types[u.type].structure && dist(tr.pos, home_) > Real::fromInt(r)) mine.push_back(tr.pos);
                 });
                 for (int k = 0; k < 3 && !ok && !mine.empty(); ++k) ok = findSpot(sim, m, type, mine[rng_.below(uint32_t(mine.size()))], 6, spot, false);
                 if (!ok && R.buildRadius <= 0) ok = findSpot(sim, m, type, home_, 32, spot, false);   // anywhere flat in reach
@@ -219,7 +219,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
             if (m.canPlace(sim, player_, t.deploysTo, tr.pos, e)) { Command c; c.type = kCmdDeploy; c.units = {e}; send(sim, c); }
             else if (auto* ord = w.tryGet<Orders>(e); ord && ord->queue.empty()) {
                 Command c; c.type = kCmdMove; c.units = {e};
-                c.point = tr.pos + Vec3{Fixed::fromInt(int(rng_.below(7)) - 3), Fixed{}, Fixed::fromInt(int(rng_.below(7)) - 3)};
+                c.point = tr.pos + Vec3{Real::fromInt(int(rng_.below(7)) - 3), Real{}, Real::fromInt(int(rng_.below(7)) - 3)};
                 send(sim, c);
             }
         }
@@ -264,7 +264,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
         if (R.regions.requireExplored && player_ < gs.vision.size() && !gs.vision[player_].empty() && hasHome_) {
             const MapGrid& g = gs.grid;
             int pick = -1;
-            Fixed pd{};
+            Real pd{};
             for (int ri = 0; ri < gs.regionCount; ++ri) {
                 if (gs.regionOwner[size_t(ri)] != 0) continue;
                 bool adj = false;
@@ -272,7 +272,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
                 const Vec3 c = gs.regionCenter[size_t(ri)];
                 const int cell = g.cellOf(c);
                 if (!adj || cell < 0 || gs.vision[player_][size_t(cell)] != 0) continue;
-                const Fixed d = dist(c, home_);
+                const Real d = dist(c, home_);
                 if (pick < 0 || d < pd) { pick = ri; pd = d; }
             }
             if (pick >= 0) {
@@ -282,8 +282,8 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
                 int scoutRank = 9;
                 w.each<Unit, Owner, Orders>([&](Entity e, Unit& u, Owner& o, Orders& ord) {
                     if (o.player != player_ || R.types[u.type].structure || !controllable(w, e, u)) return;
-                    if (!ord.queue.empty() && ord.queue.front().type == OrderType::Move && dist(ord.queue.front().point, goal) < Fixed::fromInt(2)) going = true;
-                    if (!idleOrders(ord) || R.types[u.type].speed.raw <= 0) return;
+                    if (!ord.queue.empty() && ord.queue.front().type == OrderType::Move && dist(ord.queue.front().point, goal) < Real::fromInt(2)) going = true;
+                    if (!idleOrders(ord) || R.types[u.type].speed <= Real{}) return;
                     const int rank = isCombat(R.types[u.type]) ? 0 : R.types[u.type].worker ? 1 : 2;   // a soldier, else a spare hand
                     if (rank < scoutRank) { scoutRank = rank; scout = e; }
                 });
@@ -299,8 +299,8 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
         auto& states = gs.playerAbilities[player_];
         auto affordable = [&](const PlayerAbilityDef& a, bool reserve) {
             for (auto& c : a.cost) {
-                Fixed cap = eco.cap[c.res].raw > 0 ? eco.cap[c.res] : R.resources[c.res].storage;
-                Fixed keep = reserve && cap.raw > 0 ? cap / 5 : Fixed{};
+                Real cap = eco.cap[c.res] > Real{} ? eco.cap[c.res] : R.resources[c.res].storage;
+                Real keep = reserve && cap > Real{} ? cap / 5 : Real{};
                 if (eco.stock[c.res] - c.value < keep) return false;
             }
             return true;
@@ -308,7 +308,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
         auto tryCast = [&](int ai, bool reserve) {
             if (!m.canUsePlayerAbility(sim, player_, ai)) return false;
             const PlayerAbilityDef& a = m.playerAbilityFor(sim, player_, ai);
-            if (a.autoEvery.raw > 0 || !affordable(a, reserve)) return false;
+            if (a.autoEvery > Real{} || !affordable(a, reserve)) return false;
             Vec3 pt; Entity tg;
             if (a.smart == SmartRule::Auto && a.target == TargetKind::None) {
                 // untargeted skills: only when they clearly help (dispels when we are debuffed, damage when enemies are near)
@@ -337,7 +337,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
                 if (tryCast(int((start + k) % n), true)) break;
             if (sim.tick() != lastSkillTick_ && player_ < gs.playerAbilities.size() && size_t(goal) < states.size()) {
                 const PlayerAbilityDef& a = m.playerAbilityFor(sim, player_, goal);
-                if (states[size_t(goal)].owned && !a.passive && a.autoEvery.raw == 0 && !a.cost.empty() && !affordable(a, true)) {
+                if (states[size_t(goal)].owned && !a.passive && a.autoEvery == Real{} && !a.cost.empty() && !affordable(a, true)) {
                     savingFor_ = goal; savingUntil_ = sim.tick() + 20 * 25;
                 }
             }
@@ -348,7 +348,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
         for (size_t ai = 0; ai < R.playerAbilities.size(); ++ai) {
             const PlayerAbilityDef& a = R.playerAbilities[ai];
             bool offensive = false;
-            Fixed radius = Fixed::fromInt(2);
+            Real radius = Real::fromInt(2);
             for (auto& ef : a.effects) {
                 if ((ef.kind == EffectKind::Damage || ef.kind == EffectKind::Stun) && ef.enemies) offensive = true;
                 radius = fxMax(radius, ef.radius);
@@ -356,7 +356,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
             if (!offensive || a.target != TargetKind::Point || !m.canUsePlayerAbility(sim, player_, int(ai))) continue;
             std::vector<std::pair<Vec3, int>> foes, mine;
             w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
-                if (u.hp.raw <= 0 || R.types[u.type].invulnerable || (u.flags & kUnitOffMap)) return;
+                if (u.hp <= Real{} || R.types[u.type].invulnerable || (u.flags & kUnitOffMap)) return;
                 int value = R.types[u.type].structure ? 3 : 1;
                 if (o.player == player_ || (o.player != 0 && o.player != kHostileNeutral && sim.allied(o.player, player_))) mine.push_back({tr.pos, value});
                 else if (m.hostile(sim, player_, o.player) && o.player != kHostileNeutral) foes.push_back({tr.pos, value});
@@ -367,7 +367,7 @@ void ComputerPlayer::special(Simulation& sim, GameCore& m) {
             for (auto& [p, v] : foes) {
                 int score = 0, own = 0;
                 for (auto& [q, qv] : foes) if (dist(p, q) <= radius) score += qv;
-                for (auto& [q, qv] : mine) if (dist(p, q) <= radius + Fixed::fromInt(1)) own += qv;
+                for (auto& [q, qv] : mine) if (dist(p, q) <= radius + Real::fromInt(1)) own += qv;
                 if (own * 2 >= score) continue;
                 if (score > bestScore) { bestScore = score; best = p; }
             }
@@ -403,7 +403,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
     std::vector<int> count(R.types.size(), 0);
     std::vector<Entity> idleWorkers;
     int workers = 0, building = 0;
-    Fixed pendingSupply{};
+    Real pendingSupply{};
     std::vector<Entity> sitesHere;
     w.each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
         if (o.player != player_) return;
@@ -458,9 +458,9 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
                 // "floating": every resource the producer costs is at 3x its cost or near its storage cap
                 bool floating = true;
                 for (auto& a : R.types[candidates[0]].cost) {
-                    if (a.value.raw <= 0 || a.res >= eco.stock.size()) continue;
-                    const Fixed cap = eco.cap[a.res].raw > 0 ? eco.cap[a.res] : R.resources[a.res].storage;
-                    if (eco.stock[a.res] < a.value * 3 && !(cap.raw > 0 && eco.stock[a.res] * 10 >= cap * 8)) floating = false;
+                    if (a.value <= Real{} || a.res >= eco.stock.size()) continue;
+                    const Real cap = eco.cap[a.res] > Real{} ? eco.cap[a.res] : R.resources[a.res].storage;
+                    if (eco.stock[a.res] < a.value * 3 && !(cap > Real{} && eco.stock[a.res] * 10 >= cap * 8)) floating = false;
                 }
                 if (floating) want = std::max(want, milProducers + 1);
             }
@@ -499,8 +499,8 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
             onNode.push_back({f.target.index, 1});
         });
     auto crowd = [&](Entity n) {
-        for (auto& [i, k] : onNode) if (i == n.index) return Fixed::fromInt(std::max(0, k - crowdFree_) * crowdCost_);
-        return Fixed{};
+        for (auto& [i, k] : onNode) if (i == n.index) return Real::fromInt(std::max(0, k - crowdFree_) * crowdCost_);
+        return Real{};
     };
     // trips run between the node and a dropoff: a worker next to a dropoff (just trained, just delivered)
     // measures from the dropoff's centre, not from the side of it where it happens to stand
@@ -515,40 +515,40 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
         if (t.gathers.empty()) continue;
         Vec3 p = w.get<Transform>(wk).pos;
         {
-            Fixed bd{};
+            Real bd{};
             Vec3 bp = p;
             bool f = false;
             for (auto& [dp, mask] : drops) {
                 bool takes = false;
                 for (auto& g : t.gathers) if (mask & (1u << g.res)) takes = true;
-                const Fixed d = dist(dp, p);
-                if (takes && d < Fixed::fromInt(6) && (!f || d < bd)) { bd = d; bp = dp; f = true; }
+                const Real d = dist(dp, p);
+                if (takes && d < Real::fromInt(6) && (!f || d < bd)) { bd = d; bp = dp; f = true; }
             }
             p = bp;
         }
         Entity best;
         Vec3 bestField{};
         bool field = false;
-        Fixed bestScore{};
+        Real bestScore{};
         bool any = false;
         for (auto& g : t.gathers) {
-            Fixed have = eco.stock[g.res];
+            Real have = eco.stock[g.res];
             // short of workers: what workers cost comes first (the workers' own cost resource, not the one we have least of)
             if (workers < cfg_.workersPerBase)
-                for (auto& c : t.cost) if (c.res == g.res && c.value.raw > 0) have -= Fixed::fromInt(400);
+                for (auto& c : t.cost) if (c.res == g.res && c.value > Real{}) have -= Real::fromInt(400);
             if (R.resources[g.res].field) {
                 Vec3 cell;
                 if (m.findNearestFieldCell(sim, p, g.res, cell, 40).valid()) {
-                    Fixed score = dist(cell, p) * 4 + have / 20;
+                    Real score = dist(cell, p) * 4 + have / 20;
                     if (!any || score < bestScore) { any = true; bestScore = score; field = true; bestField = cell; best = kNullEntity; }
                 }
                 continue;
             }
             w.each<ResourceStock, Unit, Owner, Transform>([&](Entity n, ResourceStock& rs, Unit& nu, Owner& no, Transform& nt) {
-                if (rs.res != g.res || (!rs.infinite && rs.amount.raw <= 0) || (nu.flags & kUnitUnderConstruction)) return;
+                if (rs.res != g.res || (!rs.infinite && rs.amount <= Real{}) || (nu.flags & kUnitUnderConstruction)) return;
                 const UnitType& ntp = R.types[nu.type];
                 if (ntp.ownerOnly && no.player != player_) return;
-                Fixed score = dist(nt.pos, p) * 4 + have / 20 + crowd(n);
+                Real score = dist(nt.pos, p) * 4 + have / 20 + crowd(n);
                 if (!any || score < bestScore) { any = true; best = n; bestScore = score; field = false; }
             });
         }
@@ -573,7 +573,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
             if (rich < 0 || eco.stock[r] > eco.stock[size_t(rich)]) rich = int(r);
             if (poor < 0 || eco.stock[r] < eco.stock[size_t(poor)]) poor = int(r);
         }
-        if (rich >= 0 && poor >= 0 && rich != poor && eco.stock[size_t(rich)] > eco.stock[size_t(poor)] * 4 + Fixed::fromInt(300)) {
+        if (rich >= 0 && poor >= 0 && rich != poor && eco.stock[size_t(rich)] > eco.stock[size_t(poor)] * 4 + Real::fromInt(300)) {
             // nobody gathers the poor resource at all (its near nodes ran out): two workers go, however far the
             // next node is (a far node beats none: a bank of gold and no wood stalls every build)
             int onPoor = 0;
@@ -583,7 +583,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
                 if ((f.type == OrderType::Gather || f.type == OrderType::Return) && f.target.valid() && w.alive(f.target) &&
                     w.has<ResourceStock>(f.target) && w.get<ResourceStock>(f.target).res == poor) ++onPoor;
             });
-            const Fixed reach = Fixed::fromInt(onPoor == 0 ? 1000 : 25);
+            const Real reach = Real::fromInt(onPoor == 0 ? 1000 : 25);
             std::vector<Entity> moved;
             for (int k = 0; k < (onPoor == 0 ? 2 : 1); ++k) {
                 Entity mover, node;
@@ -596,10 +596,10 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
                     bool can = false;
                     for (auto& gd : R.types[u.type].gathers) if (gd.res == poor) can = true;
                     if (!can) return;
-                    Fixed bd{};
+                    Real bd{};
                     w.each<ResourceStock, Unit, Owner, Transform>([&](Entity n, ResourceStock& rs, Unit& nu, Owner& no, Transform& nt) {
-                        if (rs.res != poor || (!rs.infinite && rs.amount.raw <= 0) || (R.types[nu.type].ownerOnly && no.player != player_)) return;
-                        const Fixed d = dist(nt.pos, tr.pos);
+                        if (rs.res != poor || (!rs.infinite && rs.amount <= Real{}) || (R.types[nu.type].ownerOnly && no.player != player_)) return;
+                        const Real d = dist(nt.pos, tr.pos);
                         if (d < reach && (!node.valid() || d < bd)) { node = n; bd = d; }
                     });
                     if (node.valid()) mover = e;
@@ -622,12 +622,12 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
         });
         for (Entity s : sites) {
             if (std::find(busy.begin(), busy.end(), s) != busy.end()) continue;
-            Entity best; Fixed bestD{};
+            Entity best; Real bestD{};
             Vec3 sp = w.get<Transform>(s).pos;
             w.each<Unit, Owner, Orders, Transform>([&](Entity e, Unit& u, Owner& o, Orders& ord, Transform& tr) {
                 if (o.player != player_ || R.types[u.type].builds.empty() || !controllable(w, e, u)) return;
                 if (!ord.queue.empty() && ord.queue.front().type == OrderType::Build) return;
-                Fixed d = dist(tr.pos, sp);
+                Real d = dist(tr.pos, sp);
                 if (!best.valid() || d < bestD) { best = e; bestD = d; }
             });
             if (!best.valid()) break;
@@ -645,11 +645,11 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
     //     no more housing (every new mouth makes it worse), a producer of it instead
     bool starving = false;
     for (size_t r = 0; r < R.resources.size() && canBuildNow; ++r) {
-        if (R.resources[r].kind != ResourceKind::Stock || R.resources[r].field || eco.income[r].raw >= 0) continue;
+        if (R.resources[r].kind != ResourceKind::Stock || R.resources[r].field || eco.income[r] >= Real{}) continue;
         if (eco.stock[r] > -eco.income[r] * 60) continue;   // a minute of reserve left
         bool eaten = false;
         for (size_t ti = 0; ti < R.types.size(); ++ti)
-            if (count[ti] && !R.types[ti].structure) for (auto& a : R.types[ti].income) if (a.res == r && a.value.raw < 0) eaten = true;
+            if (count[ti] && !R.types[ti].structure) for (auto& a : R.types[ti].income) if (a.res == r && a.value < Real{}) eaten = true;
         if (!eaten) continue;
         starving = true;
         std::vector<std::pair<int, size_t>> cands;   // (own count, type): the kind we have fewest of first
@@ -657,7 +657,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
             const UnitType& t = R.types[ti];
             if (!t.structure || noSpot(sim, uint16_t(ti))) continue;
             bool makes = false;
-            for (auto& a : t.income) if (a.res == r && a.value.raw > 0) makes = true;
+            for (auto& a : t.income) if (a.res == r && a.value > Real{}) makes = true;
             if (t.recipe.enabled && t.recipe.in.empty()) for (auto& a : t.recipe.out) if (a.res == r) makes = true;
             if (makes && count[ti] < 8) cands.push_back({count[ti], ti});
         }
@@ -670,7 +670,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
         int have = 0, pick = -1;
         for (size_t ti = 0; ti < R.types.size(); ++ti) {
             const SensorTypeDef* d = sn->def(uint16_t(ti));
-            if (!d || d->radar.raw <= 0 || !R.types[ti].structure) continue;
+            if (!d || d->radar <= Real{} || !R.types[ti].structure) continue;
             have += count[ti];
             if (pick < 0 && m.canTrain(sim, player_, uint16_t(ti))) pick = int(ti);
         }
@@ -678,18 +678,18 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
     }
     // 2) supply (structures like farms/depots, or supply units like overlords)
     // (sites under way count: in games where sites wait for deliveries a new one every few seconds buried the base)
-    Fixed freeSupply = eco.supplyCap - eco.supplyUsed + pendingSupply;
-    if (eco.supplyCap < R.supplyCap && freeSupply < Fixed::fromInt(4) && buildOk && !starving) {
+    Real freeSupply = eco.supplyCap - eco.supplyUsed + pendingSupply;
+    if (eco.supplyCap < R.supplyCap && freeSupply < Real::fromInt(4) && buildOk && !starving) {
         // plain supply first (farms, depots, overlords); producers that also give supply when there is nothing else;
         // the cheapest per point of supply first
         for (int pass = 0; pass < 2; ++pass) {
             std::vector<std::pair<int64_t, size_t>> cands;
             for (size_t ti = 0; ti < R.types.size(); ++ti) {
                 const UnitType& t = R.types[ti];
-                if (t.supplyProvided.raw <= 0 || (pass == 0 && !t.produces.empty()) || (pass == 1 && (t.produces.empty() || !t.structure)) || t.key) continue;
+                if (t.supplyProvided <= Real{} || (pass == 0 && !t.produces.empty()) || (pass == 1 && (t.produces.empty() || !t.structure)) || t.key) continue;
                 int64_t cost = 0;
-                for (auto& a : t.cost) cost += a.value.raw;
-                cands.push_back({cost * 64 / std::max<int64_t>(1, t.supplyProvided.raw), ti});
+                for (auto& a : t.cost) cost += q16(a.value);
+                cands.push_back({cost * 64 / std::max<int64_t>(1, q16(t.supplyProvided)), ti});
             }
             std::sort(cands.begin(), cands.end());
             for (auto& [c, ti] : cands)
@@ -699,7 +699,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
     // 3) capacity (power): keep provided above consumed
     for (size_t r = 0; r < R.resources.size(); ++r) {
         if (R.resources[r].kind != ResourceKind::Capacity || !buildOk) continue;
-        if (eco.capProvided[r] - eco.capUsed[r] > Fixed::fromInt(15)) continue;
+        if (eco.capProvided[r] - eco.capUsed[r] > Real::fromInt(15)) continue;
         for (size_t ti = 0; ti < R.types.size(); ++ti) {
             const UnitType& t = R.types[ti];
             bool gives = false;
@@ -710,13 +710,13 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
     // 3b) a flow resource running dry (TA energy stall): build something that produces it
     for (size_t r = 0; r < R.resources.size(); ++r) {
         if (R.resources[r].kind != ResourceKind::Flow || !buildOk) continue;
-        Fixed cap = eco.cap[r].raw > 0 ? eco.cap[r] : R.resources[r].storage;
-        if (eco.income[r].raw > 0 && eco.stock[r] > cap / 5) continue;
+        Real cap = eco.cap[r] > Real{} ? eco.cap[r] : R.resources[r].storage;
+        if (eco.income[r] > Real{} && eco.stock[r] > cap / 5) continue;
         for (size_t ti = 0; ti < R.types.size(); ++ti) {
             const UnitType& t = R.types[ti];
             bool gives = false, costsIt = false;
-            for (auto& a : t.income) if (a.res == r && a.value.raw > 0) gives = true;
-            for (auto& a : t.cost) if (a.res == r && a.value.raw > 0) costsIt = true;
+            for (auto& a : t.income) if (a.res == r && a.value > Real{}) gives = true;
+            for (auto& a : t.cost) if (a.res == r && a.value > Real{}) costsIt = true;
             if (gives && !costsIt && t.structure && build(sim, m, uint16_t(ti))) return;
         }
     }
@@ -734,7 +734,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
         bool armed = false;
         w.each<Unit, Owner>([&](Entity, Unit& u, Owner& o) {
             const UnitType& t = R.types[u.type];
-            if (!armed && o.player != kHostileNeutral && m.hostile(sim, player_, o.player) && u.hp.raw > 0 && !t.structure && !t.worker && !t.weapons.empty()) armed = true;
+            if (!armed && o.player != kHostileNeutral && m.hostile(sim, player_, o.player) && u.hp > Real{} && !t.structure && !t.worker && !t.weapons.empty()) armed = true;
         });
         return armed;
     };
@@ -764,8 +764,8 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
         // converters (metal makers: energy -> metal) only with a clear surplus of what they consume
         bool converterStarved = false;
         for (auto& a : t.income)
-            if (a.value.raw < 0) {
-                Fixed cap = eco.cap[a.res].raw > 0 ? eco.cap[a.res] : R.resources[a.res].storage;
+            if (a.value < Real{}) {
+                Real cap = eco.cap[a.res] > Real{} ? eco.cap[a.res] : R.resources[a.res].storage;
                 if (eco.income[a.res] < -a.value * 2 || eco.stock[a.res] * 2 < cap) converterStarved = true;
             }
         if (converterStarved) continue;
@@ -804,7 +804,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
     for (size_t r = 0; r < R.resources.size(); ++r) {
         const ResourceDef& rd = R.resources[r];
         bool capped = rd.kind == ResourceKind::Flow || rd.capped;
-        if (!capped || eco.cap[r].raw <= 0 || eco.stock[r] < eco.cap[r] * Fixed::fromRatio(9, 10) || !buildOk) continue;
+        if (!capped || eco.cap[r] <= Real{} || eco.stock[r] < eco.cap[r] * Real::fromRatio(9, 10) || !buildOk) continue;
         for (size_t ti = 0; ti < R.types.size(); ++ti) {
             const UnitType& t = R.types[ti];
             bool stores = false;
@@ -827,7 +827,7 @@ void ComputerPlayer::economy(Simulation& sim, GameCore& m) {
         for (size_t ti = 0; ti < R.types.size(); ++ti) {
             const UnitType& t = R.types[ti];
             if (!t.worker || t.structure || t.deploysTo != kNoType || !m.canTrain(sim, player_, uint16_t(ti))) continue;
-            if (t.gathers.empty() && t.carrierCapacity.raw <= 0 && t.digRate.raw <= 0 && t.claimerTime.raw <= 0 && count[ti] >= 2) continue;
+            if (t.gathers.empty() && t.carrierCapacity <= Real{} && t.digRate <= Real{} && t.claimerTime <= Real{} && count[ti] >= 2) continue;
             bool producible = false;
             for (size_t pi = 0; pi < R.types.size(); ++pi)
                 if (count[pi] && std::find(R.types[pi].produces.begin(), R.types[pi].produces.end(), uint16_t(ti)) != R.types[pi].produces.end()) producible = true;
@@ -889,11 +889,11 @@ void ComputerPlayer::military(Simulation& sim, GameCore& m) {
     });
     // capture points / flags not ours: send a small squad to the nearest one (tickets, Z flags, resource points)
     if (!idleArmy.empty() && (gs.victory.mode == VictoryMode::Tickets || sim.tick() % 60 < cfg_.thinkTicks + 1)) {
-        Entity best; Fixed bestD{};
+        Entity best; Real bestD{};
         Vec3 from = w.get<Transform>(idleArmy[0]).pos;
         w.each<Capture, Unit, Owner, Transform>([&](Entity e, Capture&, Unit&, Owner& o, Transform& t) {
             if (o.player == player_ || (o.player != 0 && sim.allied(o.player, player_))) return;
-            Fixed d = dist(t.pos, from);
+            Real d = dist(t.pos, from);
             if (!best.valid() || d < bestD) { best = e; bestD = d; }
         });
         if (best.valid()) {
@@ -921,7 +921,7 @@ void ComputerPlayer::dungeon(Simulation& sim, GameCore& m) {
         if (o.player != player_) return;
         const UnitType& t = R.types[u.type];
         if (t.structure && (!hasHome || t.key)) { home = tr.pos; hasHome = true; }
-        if (t.digRate.raw > 0) diggers = true;
+        if (t.digRate > Real{}) diggers = true;
     });
     if (!hasHome) return;
     // 1) digging: keep a few marks open, tunnelling toward the nearest portal we don't own, then the enemy
@@ -932,8 +932,8 @@ void ComputerPlayer::dungeon(Simulation& sim, GameCore& m) {
         auto pays = [&](size_t i) {
             const auto& y = R.diggables[g.dig[i] - 1u].yields;
             for (auto& a : y) {
-                const Fixed cap = ecoD.cap[a.res];
-                if (!(R.resources[a.res].capped && cap.raw > 0 && ecoD.stock[a.res] * 10 >= cap * 9)) return true;
+                const Real cap = ecoD.cap[a.res];
+                if (!(R.resources[a.res].capped && cap > Real{} && ecoD.stock[a.res] * 10 >= cap * 9)) return true;
             }
             return false;
         };
@@ -966,23 +966,23 @@ void ComputerPlayer::dungeon(Simulation& sim, GameCore& m) {
             // tunnel to a portal nobody owns first; the enemy keep only once the dungeon can fight (a
             // computer player digs for gold and rooms early, and breaks into the enemy later)
             const auto& eco = gs.players[player_];
-            const bool aggressive = sim.tick() >= uint32_t(8 * 60 * sim.tickRate()) || eco.supplyUsed >= Fixed::fromInt(10);
+            const bool aggressive = sim.tick() >= uint32_t(8 * 60 * sim.tickRate()) || eco.supplyUsed >= Real::fromInt(10);
             Vec3 goal = home;
             bool found = false;
-            Fixed best{};
+            Real best{};
             w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
                 const UnitType& t = R.types[u.type];
                 bool want = (t.claimedByTerritory && (o.player == 0 || (aggressive && o.player != player_))) ||
                             (aggressive && m.hostile(sim, player_, o.player) && o.player != kHostileNeutral && t.structure);
                 if (!want) return;
-                Fixed d = dist(tr.pos, home) - (t.claimedByTerritory ? Fixed::fromInt(1000) : Fixed{});
+                Real d = dist(tr.pos, home) - (t.claimedByTerritory ? Real::fromInt(1000) : Real{});
                 if (!found || d < best) { found = true; best = d; goal = tr.pos; }
             });
             // no portal to take and not yet attacking: head for the nearest vein / gem seam
             if (!found)
                 for (size_t i = 0; i < g.dig.size(); ++i) {
                     if (!g.dig[i] || R.diggables[g.dig[i] - 1u].yields.empty()) continue;
-                    Fixed d = dist(g.centerOf(int(i)), home);
+                    Real d = dist(g.centerOf(int(i)), home);
                     if (!found || d < best) { found = true; best = d; goal = g.centerOf(int(i)); }
                 }
             // cells next to another keeper's floor are left alone until we attack (they'd open our dungeon to him)
@@ -1020,7 +1020,7 @@ void ComputerPlayer::dungeon(Simulation& sim, GameCore& m) {
                     q.push_back(n);
                 }
             }
-            std::vector<std::pair<Fixed, int>> cands;
+            std::vector<std::pair<Real, int>> cands;
             for (int c : q) {
                 // dig only from our own or unclaimed floor: imps sent to rock inside another keeper's dungeon (or past
                 // the heroes) die on the way, and their marks never clear
@@ -1033,9 +1033,9 @@ void ComputerPlayer::dungeon(Simulation& sim, GameCore& m) {
                     if (!g.dig[n] || (g.digMark[n] & bit)) continue;
                     if (g.wall[n] != 0 && g.wall[n] != player_) continue;   // another keeper's reinforced wall: can't be dug
                     if (nearEnemyFloor(nc)) continue;
-                    Fixed score = dist(g.centerOf(nc), goal);
+                    Real score = dist(g.centerOf(nc), goal);
                     if (!R.diggables[g.dig[n] - 1u].yields.empty()) {
-                        if (pays(n)) score -= Fixed::fromInt(24);   // veins first: gold pays for everything
+                        if (pays(n)) score -= Real::fromInt(24);   // veins first: gold pays for everything
                         else if (R.diggables[g.dig[n] - 1u].infinite) continue;   // a full seam: not now
                     }
                     cands.push_back({score, int(n)});
@@ -1061,12 +1061,12 @@ void ComputerPlayer::dungeon(Simulation& sim, GameCore& m) {
         auto& eco = gs.players[player_];
         for (size_t r = 0; r < R.rooms.size(); ++r) {
             // capacity rooms grow with the population
-            if (R.rooms[r].supply.raw > 0 && eco.supplyUsed + Fixed::fromInt(2) >= eco.supplyCap && eco.supplyCap < R.supplyCap)
+            if (R.rooms[r].supply > Real{} && eco.supplyUsed + Real::fromInt(2) >= eco.supplyCap && eco.supplyCap < R.supplyCap)
                 want[r] = std::max(want[r], m.roomCellsOf(sim, player_, int(r)) + 6);
             if (m.roomCellsOf(sim, player_, int(r)) >= want[r]) continue;
             // a free 3x2 rect of own territory, nearest to home
             int bestCell = -1;
-            Fixed bestD{};
+            Real bestD{};
             for (int y = 1; y + 2 < g.h; ++y)
                 for (int x = 1; x + 3 < g.w; ++x) {
                     bool ok = true;
@@ -1076,7 +1076,7 @@ void ComputerPlayer::dungeon(Simulation& sim, GameCore& m) {
                             if (g.territory[i] != player_ || g.room[i] >= 0 || g.blocked[i] || !(g.flags[i] & kCellGround)) ok = false;
                         }
                     if (!ok) continue;
-                    Fixed d = dist(g.cellCenter(x, y), home);
+                    Real d = dist(g.cellCenter(x, y), home);
                     if (bestCell < 0 || d < bestD) { bestCell = g.index(x, y); bestD = d; }
                 }
             if (bestCell < 0) break;
@@ -1104,7 +1104,7 @@ void ComputerPlayer::settlers(Simulation& sim, GameCore& m) {
         if (o.player != player_) return;
         count[u.type]++;
         const UnitType& t = R.types[u.type];
-        if (t.storeCapacity.raw > 0 && !(u.flags & kUnitUnderConstruction) && !store.valid()) store = e;
+        if (t.storeCapacity > Real{} && !(u.flags & kUnitUnderConstruction) && !store.valid()) store = e;
         if (t.structure && (w.has<Inventory>(e) || !t.produces.empty())) structures.push_back(e);
     });
     // 1) every building that trades goods must be on the road network
@@ -1166,7 +1166,7 @@ void ComputerPlayer::garrisonPlay(Simulation& sim, GameCore& m) {
     // Mushroom-Wars-style: send part of the strongest garrisons at the weakest reachable target.
     World& w = sim.world();
     const Rules& R = m.rules();
-    struct G { Entity e; int count; uint8_t owner; Vec3 pos; Fixed def; int max; };
+    struct G { Entity e; int count; uint8_t owner; Vec3 pos; Real def; int max; };
     std::vector<G> all;
     w.each<Garrison, Unit, Owner, Transform>([&](Entity e, Garrison& g, Unit& u, Owner& o, Transform& t) {
         all.push_back({e, g.count + g.pendingOut, o.player, t.pos, R.types[u.type].garrisonDefense, R.types[u.type].garrisonMax});
@@ -1181,7 +1181,7 @@ void ComputerPlayer::garrisonPlay(Simulation& sim, GameCore& m) {
     // a long match (both sides trade garrisons back and forth): mass attacks - every garrison may join, with a
     // margin, and enemy garrisons weigh more than neutral ones, so one side's push breaks through
     const bool mass = sim.tick() > 600 * sim.tickRate();
-    Fixed bestScore{};
+    Real bestScore{};
     int bestT = -1;
     std::vector<std::pair<Entity, int64_t>> bestSrc;
     for (size_t ti = 0; ti < all.size(); ++ti) {
@@ -1191,10 +1191,10 @@ void ComputerPlayer::garrisonPlay(Simulation& sim, GameCore& m) {
         for (size_t i = 0; i < all.size(); ++i) if (all[i].owner == player_ && all[i].count > 3 && m.canSend(sim, all[i].e, t.e)) mine.push_back(i);   // authored routes: neighbours only
         std::sort(mine.begin(), mine.end(), [&](size_t a, size_t b) {
             if (mass && full(all[a]) != full(all[b])) return full(all[a]);
-            Fixed da = dist(all[a].pos, t.pos), db = dist(all[b].pos, t.pos);
+            Real da = dist(all[a].pos, t.pos), db = dist(all[b].pos, t.pos);
             return da != db ? da < db : a < b;
         });
-        int need = int((Fixed::fromInt(t.count) * t.def * Fixed::fromRatio(13, 10)).toInt()) + 3 - incoming[ti];
+        int need = int((Real::fromInt(t.count) * t.def * Real::fromRatio(13, 10)).toInt()) + 3 - incoming[ti];
         if (t.owner != 0) need += int((dist(all[mine.empty() ? ti : mine[0]].pos, t.pos) / 2).toInt());
         if (mass && t.owner != 0) need = need * 3 / 2;
         int sent = 0;
@@ -1209,28 +1209,28 @@ void ComputerPlayer::garrisonPlay(Simulation& sim, GameCore& m) {
             sent += int(int64_t(all[i].count) * pct / 100);
         }
         if (sent < need || src.empty()) continue;   // (enough already on the way: not a target - it used to win the pick and freeze every other send)
-        Fixed d = dist(all[mine.empty() ? ti : mine[0]].pos, t.pos);
-        Fixed value = Fixed::fromInt(R.types[w.get<Unit>(t.e).type].garrisonMax + 10) * (t.owner ? cfg_.aggression + Fixed::fromInt(mass ? 3 : 1) : Fixed::fromInt(1));
-        Fixed score = value * 100 / (Fixed::fromInt(sent) + d * 2 + Fixed::fromInt(1));
+        Real d = dist(all[mine.empty() ? ti : mine[0]].pos, t.pos);
+        Real value = Real::fromInt(R.types[w.get<Unit>(t.e).type].garrisonMax + 10) * (t.owner ? cfg_.aggression + Real::fromInt(mass ? 3 : 1) : Real::fromInt(1));
+        Real score = value * 100 / (Real::fromInt(sent) + d * 2 + Real::fromInt(1));
         if (bestT < 0 || score > bestScore) { bestScore = score; bestT = int(ti); bestSrc = src; }
     }
     if (bestT < 0) {
         // nothing to attack yet: full garrisons pass half their units to our garrison nearest the enemy (the front)
         auto toEnemy = [&](const G& g) {   // distance to the nearest enemy garrison (-1: none)
-            Fixed best = Fixed::fromInt(-1);
+            Real best = Real::fromInt(-1);
             for (auto& o : all) {
                 if (o.owner == player_ || o.owner == 0 || o.owner == kHostileNeutral || sim.allied(o.owner, player_)) continue;
-                const Fixed d = dist(g.pos, o.pos);
-                if (best.raw < 0 || d < best) best = d;
+                const Real d = dist(g.pos, o.pos);
+                if (best < Real{} || d < best) best = d;
             }
             return best;
         };
         int front = -1;
-        Fixed fd{};
+        Real fd{};
         for (size_t i = 0; i < all.size(); ++i) {
             if (all[i].owner != player_ || full(all[i])) continue;
-            const Fixed d = toEnemy(all[i]);
-            if (d.raw >= 0 && (front < 0 || d < fd)) { front = int(i); fd = d; }
+            const Real d = toEnemy(all[i]);
+            if (d >= Real{} && (front < 0 || d < fd)) { front = int(i); fd = d; }
         }
         if (front < 0) return;
         for (auto& g : all) {
@@ -1267,12 +1267,12 @@ bool ComputerPlayer::expand(Simulation& sim, GameCore& m, const std::vector<int>
     for (int r = 0; r < int(R.resources.size()); ++r) {
         if (!(gathered & (1u << r))) continue;
         bool nearAny = false;
-        std::vector<std::pair<Fixed, Vec3>> far;   // candidate nodes by distance from home
+        std::vector<std::pair<Real, Vec3>> far;   // candidate nodes by distance from home
         if (R.resources[size_t(r)].field) {
             // fields (spice, crystal): a dropoff whose surroundings hold little any more is exhausted (regrowth crumbs
             // keep single cells alive); candidates are rich patches, sampled every 3 cells
             auto amountAround = [&](int cx, int cy, int rad) {
-                Fixed sum{};
+                Real sum{};
                 for (int y = cy - rad; y <= cy + rad; ++y)
                     for (int x = cx - rad; x <= cx + rad; ++x) {
                         if (!grid.inside(x, y)) continue;
@@ -1281,7 +1281,7 @@ bool ComputerPlayer::expand(Simulation& sim, GameCore& m, const std::vector<int>
                     }
                 return sum;
             };
-            const Fixed enough = Fixed::fromInt(300);
+            const Real enough = Real::fromInt(300);
             for (auto& [dp, mask] : drops) {
                 int cx, cy; grid.cellXY(dp, cx, cy);
                 if ((mask & (1u << r)) && amountAround(cx, cy, 10) >= enough) nearAny = true;
@@ -1292,14 +1292,14 @@ bool ComputerPlayer::expand(Simulation& sim, GameCore& m, const std::vector<int>
                         if (amountAround(x, y, 3) < enough) continue;
                         const Vec3 p = grid.cellCenter(x, y);
                         bool hostile = false;
-                        for (Vec3 e : enemies) if (dist(e, p) < Fixed::fromInt(16)) hostile = true;
+                        for (Vec3 e : enemies) if (dist(e, p) < Real::fromInt(16)) hostile = true;
                         if (!hostile) far.push_back({dist(p, home_), p});
                     }
         } else
         w.each<ResourceStock, Unit, Owner, Transform>([&](Entity, ResourceStock& rs, Unit& nu, Owner& no, Transform& nt) {
-            if (rs.res != r || (!rs.infinite && rs.amount.raw <= 0) || (R.types[nu.type].ownerOnly && no.player != player_)) return;
-            for (auto& [dp, mask] : drops) if ((mask & (1u << r)) && dist(dp, nt.pos) < Fixed::fromInt(12)) { nearAny = true; return; }
-            for (Vec3 e : enemies) if (dist(e, nt.pos) < Fixed::fromInt(16)) return;   // not under their walls
+            if (rs.res != r || (!rs.infinite && rs.amount <= Real{}) || (R.types[nu.type].ownerOnly && no.player != player_)) return;
+            for (auto& [dp, mask] : drops) if ((mask & (1u << r)) && dist(dp, nt.pos) < Real::fromInt(12)) { nearAny = true; return; }
+            for (Vec3 e : enemies) if (dist(e, nt.pos) < Real::fromInt(16)) return;   // not under their walls
             far.push_back({dist(nt.pos, home_), nt.pos});
         });
         if (nearAny || far.empty()) continue;
@@ -1328,14 +1328,14 @@ bool ComputerPlayer::expand(Simulation& sim, GameCore& m, const std::vector<int>
 
 // Damage per second of `u` against a structure of type `s` (damage table, tag bonuses, flat armor; rough: the AI
 // only compares unit kinds with it).
-Fixed ComputerPlayer::structureDps(const Rules& R, const UnitType& u, const UnitType& s) {
-    Fixed best{};
+Real ComputerPlayer::structureDps(const Rules& R, const UnitType& u, const UnitType& s) {
+    Real best{};
     for (auto& wd : u.weapons) {
         if (!weaponTargetMatches(wd, s.layer, s.tags)) continue;
-        Fixed raw = wd.damage * R.damageMult(wd.damageType, s.armorType);
+        Real raw = wd.damage * R.damageMult(wd.damageType, s.armorType);
         for (auto& [tags, add] : wd.bonus) if (s.tags & tags) raw += add;
-        const Fixed fin = fxMax(raw - s.armor, raw / 10);
-        best = fxMax(best, fin / fxMax(wd.cooldown, Fixed::fromRatio(1, 10)));
+        const Real fin = fxMax(raw - s.armor, raw / 10);
+        best = fxMax(best, fin / fxMax(wd.cooldown, Real::fromRatio(1, 10)));
     }
     return best;
 }
@@ -1356,7 +1356,7 @@ ComputerPlayer::SiegeGoal ComputerPlayer::siegeGoal(Simulation& sim, GameCore& m
     if (target < 0) return goal;
     const UnitType& tt = R.types[size_t(target)];
     std::vector<uint8_t> buildable(R.types.size(), 0), researchable(R.techs.size(), 0);
-    Fixed have{};
+    Real have{};
     for (size_t pi = 0; pi < R.types.size(); ++pi) {
         if (!count[pi]) continue;
         for (uint16_t b : R.types[pi].builds) buildable[b] = 1;
@@ -1384,7 +1384,7 @@ ComputerPlayer::SiegeGoal ComputerPlayer::siegeGoal(Simulation& sim, GameCore& m
         }
         return tech;
     };
-    Fixed bestDps = have * 2 + Fixed::fromRatio(1, 10);
+    Real bestDps = have * 2 + Real::fromRatio(1, 10);
     for (size_t pi = 0; pi < R.types.size(); ++pi) {
         const UnitType& p = R.types[pi];
         if (!p.structure) continue;
@@ -1392,7 +1392,7 @@ ComputerPlayer::SiegeGoal ComputerPlayer::siegeGoal(Simulation& sim, GameCore& m
         if (!own && !buildable[pi]) continue;
         for (uint16_t k : p.produces) {
             if (!isCombat(R.types[k])) continue;
-            const Fixed d = structureDps(R, R.types[k], tt);
+            const Real d = structureDps(R, R.types[k], tt);
             if (d <= bestDps) continue;
             if (!own) { if (m.canTrain(sim, player_, uint16_t(pi)) && !noSpot(sim, uint16_t(pi))) { bestDps = d; goal = {1, int(pi)}; } continue; }
             const int tech = missingTech(R.types[k].requires_);
@@ -1418,7 +1418,7 @@ int ComputerPlayer::materialProducer(Simulation& sim, GameCore& m, const std::ve
     auto ok = [&](size_t ti) { return buildable[ti] && m.canTrain(sim, player_, uint16_t(ti)) && !noSpot(sim, uint16_t(ti)); };
     auto costMask = [&](const UnitType& t) {
         uint32_t mask = 0;
-        for (auto& a : t.cost) if (a.value.raw > 0 && a.res < 32) mask |= 1u << a.res;
+        for (auto& a : t.cost) if (a.value > Real{} && a.res < 32) mask |= 1u << a.res;
         return mask;
     };
     uint32_t materials = 0, army = 0;

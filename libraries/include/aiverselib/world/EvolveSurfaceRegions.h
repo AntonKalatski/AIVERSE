@@ -46,27 +46,27 @@ inline std::optional<Vec2> surfaceRegionOffset(const game::Surface& surface,
     if(origin.body<0||origin.body!=point.body||
        size_t(origin.body)>=surface.bodies.size())return {};
     const auto turns=spatial::sphereArcTurns(origin.up,point.up);
-    if(turns.raw==0)return Vec2{};
+    if(turns == Real{})return Vec2{};
     const auto arc=turns*spatial::kFxTwoPi*surface.bodies[size_t(origin.body)].radius;
     auto direction=spatial::sphereTangentToward(origin.up,point.up);
-    if(direction.lengthSq().raw==0)direction=origin.east;
+    if(direction.lengthSq() == Real{})direction=origin.east;
     return Vec2{direction.dot(origin.east)*arc,direction.dot(origin.south)*arc};
 }
 // Inverse of surfaceRegionOffset on the open azimuthal chart. The
 // canonical face axes are independently projected and not orthogonal.
 // Do not invent an inverse at the antipodal cut.
 inline std::optional<Vec3> surfaceRegionDirection(Vec3 up,Vec3 east,Vec3 south,
-        Fixed radius,Fixed x,Fixed z){
-    if(radius.raw<=0)return {};
+        Real radius,Real x,Real z){
+    if(radius <= Real{})return {};
     const auto circumference=radius*spatial::kFxTwoPi;
-    if(circumference.raw<=0||fxAbs(x)>=circumference/2||fxAbs(z)>=circumference/2)return {};
-    const auto d=east.dot(south),den=Fixed::fromInt(1)-d*d;
-    if(den<Fixed::fromRatio(1,100))return {};
+    if(circumference <= Real{}||fxAbs(x)>=circumference/2||fxAbs(z)>=circumference/2)return {};
+    const auto d=east.dot(south),den=Real::fromInt(1)-d*d;
+    if(den<Real::fromRatio(1,100))return {};
     const auto tangent=east*((x-d*z)/den)+south*((z-d*x)/den);
     const auto distance=tangent.length();
     const auto turns=distance/circumference;
-    if(turns>=Fixed::fromRatio(1,2))return {};
-    if(distance.raw==0)return up;
+    if(turns>=Real::fromRatio(1,2))return {};
+    if(distance == Real{})return up;
     return fxNormalize(up*fxCosTurns(turns)+(tangent/distance)*fxSinTurns(turns));
 }
 inline bool containsSurfacePoint(const game::Surface& surface,const SurfaceArea& area,
@@ -77,10 +77,10 @@ inline bool containsSurfacePoint(const game::Surface& surface,const SurfaceArea&
     const auto offset=surfaceRegionOffset(surface,*origin,point);
     if(!offset)return false;
     const auto& a=area.local;
-    return offset->x>=Fixed::fromRatio(a.centerXcm-a.halfWidthCm,100)&&
-           offset->x< Fixed::fromRatio(a.centerXcm+a.halfWidthCm,100)&&
-           offset->y>=Fixed::fromRatio(a.centerZcm-a.halfDepthCm,100)&&
-           offset->y< Fixed::fromRatio(a.centerZcm+a.halfDepthCm,100);
+    return offset->x>=Real::fromRatio(a.centerXcm-a.halfWidthCm,100)&&
+           offset->x< Real::fromRatio(a.centerXcm+a.halfWidthCm,100)&&
+           offset->y>=Real::fromRatio(a.centerZcm-a.halfDepthCm,100)&&
+           offset->y< Real::fromRatio(a.centerZcm+a.halfDepthCm,100);
 }
 // Derived body buckets, immutable for one owner sampling step. Bounds and
 // membership may not change until the sampler completes. Region values

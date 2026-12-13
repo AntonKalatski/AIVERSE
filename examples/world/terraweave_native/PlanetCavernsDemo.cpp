@@ -290,7 +290,7 @@ struct Demo {
         }),"bind native restore proof");
         // A deeply immersed swimmer must deliberately steer vertically;
         // neutral buoyancy would otherwise rise toward the water surface.
-        swimConfig.buoyancy=Fixed{};
+        swimConfig.buoyancy=Real{};
         module->motor=[this](Simulation& s){
             CavePlanetMotorDispatchInput input;input.capabilities.ground=false;
             input.capabilities.flight=scenario!=Scenario::Swim;input.capabilities.swim=scenario==Scenario::Swim;
@@ -307,18 +307,18 @@ struct Demo {
                 input.crossing.velocity=fxNormalize(delta)*fxMin(1_fx,delta.length()/s.dt());
                 if(journey==Journey::Enter)input.crossingGoal=CavePlanetCrossingGoal{
                     frame->toSimulation(portalGoal),agentFor(scenario),"astar",3,8192};
-                input.crossingCoverage=[this](const World& w,Entity actor,uint64_t region,Vec3 a,Vec3 b,Fixed extent){
+                input.crossingCoverage=[this](const World& w,Entity actor,uint64_t region,Vec3 a,Vec3 b,Real extent){
                     if(actor!=module->actor||region!=regionId||!exclusive||
-                       !host->runtime().regionReady(w,region)||extent<=Fixed{})return false;
+                       !host->runtime().regionReady(w,region)||extent<=Real{})return false;
                     try{
                         const auto from=frame->fromSimulation(a),to=frame->fromSimulation(b);
-                        const auto cap=Fixed::fromRatio(8,1);
+                        const auto cap=Real::fromRatio(8,1);
                         for(const auto p:{from,to})if(fxAbs(p.x)+extent>=cap||
                             fxAbs(p.y)+extent>=cap||fxAbs(p.z)+extent>=cap)return false;
                         // Complete swept envelope against finest terrain
                         // leaves, not a camera-dependent residency flag.
-                        const auto lo=[](Fixed x){return floorDiv(x.raw*100,Fixed::kOne);};
-                        const auto hi=[&](Fixed x){return -lo(-x);};
+                        const auto lo=[](Real x){return floorDiv(q16(x)*100,kQ16One);};
+                        const auto hi=[&](Real x){return -lo(-x);};
                         const SurfaceRectCm rect{lo(fxMin(from.x,to.x)-extent),lo(fxMin(from.z,to.z)-extent),
                             hi(fxMax(from.x,to.x)+extent)+1,hi(fxMax(from.z,to.z)+extent)+1};
                         const auto needed=view.planets().selectCaveSurfaceSlots(*frame,rect);
@@ -328,7 +328,7 @@ struct Demo {
             }
             // The demo's existing flight controller requests velocity; the
             // engine owns collision, route cap and authoritative dispatch.
-            input.flight=[](const CavePlanetMotorIntent& intent,Vec3,Fixed){return std::optional<Vec3>{intent.simulationDirection*1_fx};};
+            input.flight=[](const CavePlanetMotorIntent& intent,Vec3,Real){return std::optional<Vec3>{intent.simulationDirection*1_fx};};
             input.position=position;
             input.publishPosition=[](World& w,Entity actor,const physics::CharacterState& state){
                 Vec3 p;if(!physics::physisVec3(state.position,p))return false;
@@ -356,7 +356,7 @@ struct Demo {
         if(restoreCompleted){
             if(!replayCompared&&sim->tick()==replayTargetTick){
                 const auto current=position(sim->world(),module->actor);
-                require(current&&(*current-replayTargetPosition).length()<=Fixed::fromRatio(3,100)&&
+                require(current&&(*current-replayTargetPosition).length()<=Real::fromRatio(3,100)&&
                     sim->world().get<ActorPosition>(module->actor).journey==replayTargetJourney,
                     "native replay position/journey mismatch");
                 replayCompared=true;
@@ -433,7 +433,7 @@ struct Demo {
                     auto& actor=sim->world().get<ActorPosition>(module->actor);
                     const auto* travel=sim->world().tryGetConst<CavePlanetTravel>(module->actor);
                     require(actual&&travel,"missing journey state");
-                    const auto at=[&](Vec3 goal){return (*actual-frame->toSimulation(goal)).length()<Fixed::fromRatio(35,100);};
+                    const auto at=[&](Vec3 goal){return (*actual-frame->toSimulation(goal)).length()<Real::fromRatio(35,100);};
                     if(scenario==Scenario::Portal){
                         if(actor.journey==Journey::Enter&&travel->occupiedRegion==regionId&&!travel->pendingRegion){
                             actor.journey=Journey::Explore;

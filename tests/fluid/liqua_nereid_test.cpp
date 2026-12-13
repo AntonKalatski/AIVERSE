@@ -36,8 +36,8 @@ struct Host final : GameModule {
         b.footprint = lib::nereid::WaterFootprint::Box;
         b.center = {Real::fromRatio(85, 100), Real{}, Real::fromRatio(2, 10)};
         b.halfExtents = {Real::fromRatio(15, 100), Real::fromRatio(3, 10)};
-        b.surfaceY = Fixed::fromRatio(15, 100);
-        b.bottomY = Fixed::fromInt(-1);
+        b.surfaceY = Real::fromRatio(15, 100);
+        b.bottomY = Real::fromInt(-1);
         w.add<lib::nereid::WaterBodyComponent>(lake, b);
         link = w.create();
         LiquaNereidLink l;

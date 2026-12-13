@@ -180,7 +180,7 @@ struct BuildingStyle{
         bool chimney=false,dormers=false,parapet=false,battlements=false;
         float parapetHeight=0.75f;
     }roofStyle;
-    struct Proportions{bool window=false,door=false,floorHeight=false;uint32_t minFloors=1,maxFloors=10;Fixed windowWidth,windowHeight,windowSill,windowSpacing,doorWidth,doorHeight,floor;}proportions;
+    struct Proportions{bool window=false,door=false,floorHeight=false;uint32_t minFloors=1,maxFloors=10;Real windowWidth,windowHeight,windowSill,windowSpacing,doorWidth,doorHeight,floor;}proportions;
 };
 // Writes the style's proportions into the definition; keeps the definition unchanged when the result would not
 // fit (the caller's footprint and agent win). Returns whether the style's proportions were applied.
@@ -331,7 +331,7 @@ struct Face{
         }
     }
 };
-inline float f(Fixed x){return float(x.toDouble());}
+inline float f(Real x){return float(x.toDouble());}
 }
 // Places the mesh like generateBuilding places the boxes: origin = minimum corner after yaw (quarter turns).
 inline StyledMesh dressBuilding(const BuildingDef& d,const BuildingStyle& st,uint64_t seed,Vec3 origin={},uint32_t yaw=0){
@@ -823,7 +823,7 @@ inline BuildingStyle readBuildingStyle(const Json& j,const std::string& path="st
         if(o.has("arch"))s.window.arch=parseWindowArch(o["arch"],p+".arch");
         if(o.has("mullions")){const auto& a=o["mullions"];if(!a.isArray()||a.size()!=2)throw JsonError(p+".mullions: expected [cols, rows]");
             for(int c=0;c<2;++c){if(!a[size_t(c)].isNumber())throw JsonError(p+".mullions: expected integer 1..4");
-                const Fixed v=a[size_t(c)].fx();if(v<1_fx||v>4_fx||v.raw%Fixed::kOne)throw JsonError(p+".mullions: expected integer 1..4");
+                const Real v=a[size_t(c)].fx();if(v<1_fx||v>4_fx||q16(v)%kQ16One)throw JsonError(p+".mullions: expected integer 1..4");
                 (c==0?s.window.mullionCols:s.window.mullionRows)=int(v.toInt());}}
         if(!std::isfinite(s.window.recess)||s.window.recess<0.f||s.window.recess>0.35f||
            !std::isfinite(s.window.sillDepth)||s.window.sillDepth<0.f||s.window.sillDepth>0.35f||
@@ -876,8 +876,8 @@ inline BuildingStyle readBuildingStyle(const Json& j,const std::string& path="st
             if(o.has("portalKind"))k.portalKind=int8_t(parsePortalKind(o["portalKind"],p+".portalKind"));
             // Json numbers are Q16 values; decimal endpoints such as 0.15 and
             // 0.85 can land one quantum outside their nominal float bounds.
-            constexpr float q16=1.f/65536.f;
-            auto inRange=[&](float value,float lo,float hi){return value>=lo-q16&&value<=hi+q16;};
+            constexpr float q16Eps=1.f/65536.f;
+            auto inRange=[&](float value,float lo,float hi){return value>=lo-q16Eps&&value<=hi+q16Eps;};
             if(!inRange(k.facadeBay,1.2f,12.f)||!inRange(k.facadeStorey,2.5f,8.f)||
                !inRange(k.glazingFraction,.15f,.85f)||!inRange(k.profileRoofScale,.4f,1.6f))
                 throw JsonError(p+": architectural facade/roof parameters outside supported bounds");
@@ -956,8 +956,8 @@ inline BuildingStyle readBuildingStyle(const Json& j,const std::string& path="st
                     get(v,"level",form.level,q);get(v,"taper",form.taper,q);get(v,"chance",form.chance,q);
                     if(v.has("repeat")){
                         if(!v["repeat"].isNumber())throw JsonError(q+".repeat: expected integer 1..8");
-                        const Fixed val=v["repeat"].fx();
-                        if(val<1_fx||val>8_fx||val.raw%Fixed::kOne)
+                        const Real val=v["repeat"].fx();
+                        if(val<1_fx||val>8_fx||q16(val)%kQ16One)
                             throw JsonError(q+".repeat: expected integer 1..8");
                         form.repeat=uint32_t(val.toInt());
                     }
@@ -997,14 +997,14 @@ inline BuildingStyle readBuildingStyle(const Json& j,const std::string& path="st
         if(s.sign.material<0)throw JsonError(p+".material: expected material");}
     if(j.has("proportions")){auto p=path+".proportions";const auto& o=j["proportions"];allow(o,p,{"window","door","floorHeight","floors"});auto& q=s.proportions;
         auto fx=[&](const Json& v,const std::string& at){if(!v.isNumber())throw JsonError(at+": expected number");return v.fx();};
-        auto list=[&](const char* key,std::initializer_list<Fixed*> outs){const auto& a=o[key];if(!a.isArray()||a.size()!=outs.size())throw JsonError(p+"."+key+": expected "+std::to_string(outs.size())+" numbers");
+        auto list=[&](const char* key,std::initializer_list<Real*> outs){const auto& a=o[key];if(!a.isArray()||a.size()!=outs.size())throw JsonError(p+"."+key+": expected "+std::to_string(outs.size())+" numbers");
             size_t i=0;for(auto* x:outs){*x=fx(a[i],p+"."+key+"["+std::to_string(i)+"]");++i;}};
         if(o.has("window")){q.window=true;list("window",{&q.windowWidth,&q.windowHeight,&q.windowSill,&q.windowSpacing});}
         if(o.has("door")){q.door=true;list("door",{&q.doorWidth,&q.doorHeight});}
-        if(o.has("floors")){Fixed lo,hi;list("floors",{&lo,&hi});if(lo<1_fx||hi>10_fx||hi<lo||lo.raw%Fixed::kOne||hi.raw%Fixed::kOne)throw JsonError(p+".floors: expected [min, max] in 1..10");
+        if(o.has("floors")){Real lo,hi;list("floors",{&lo,&hi});if(lo<1_fx||hi>10_fx||hi<lo||q16(lo)%kQ16One||q16(hi)%kQ16One)throw JsonError(p+".floors: expected [min, max] in 1..10");
             q.minFloors=uint32_t(lo.toInt());q.maxFloors=uint32_t(hi.toInt());}
         if(o.has("floorHeight")){q.floorHeight=true;q.floor=fx(o["floorHeight"],p+".floorHeight");}}
-    auto inRangeF=[](float v,float lo,float hi){constexpr float q16=1.f/65536.f;return std::isfinite(v)&&v>=lo-q16&&v<=hi+q16;};
+    auto inRangeF=[](float v,float lo,float hi){constexpr float q16Eps=1.f/65536.f;return std::isfinite(v)&&v>=lo-q16Eps&&v<=hi+q16Eps;};
     if(j.has("foundation")){auto p=path+".foundation";const auto& o=j["foundation"];
         allow(o,p,{"kind","material","capMaterial","beamMaterial","height","out","pileRadius","footingDepth","beacons"});auto& fn=s.foundation;
         if(o.has("kind")){fn.kind=parseFoundationKind(o["kind"],p+".kind");if(fn.kind!=FoundationKind::Pad)fn.beacons=false;}

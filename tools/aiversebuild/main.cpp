@@ -2,7 +2,7 @@
 //
 //   aiversebuild --project <project dir or .aiverse> --target <macos|ios|android|web|windows|linux|all>
 //            [--engine <engine dir>] [--out <dir>] [--config Debug|Release]
-//            [--generate-only] [--team <Apple team id>] [--jobs N] [--portable-paths]
+//            [--generate-only] [--team <Apple team id>] [--jobs N] [--portable-paths] [--numeric-mode M]
 //            [--no-pack] [--pack-level N] [--no-atlas] [--audio auto|off|desktop|mobile|web]
 //            [--split | --no-split] [--chunk-size 8MB] [--base-size 40MB] [--total-size 1GB] [--fill-base]
 //
@@ -148,6 +148,7 @@ struct Options {
     bool install = false;          // --install (Android): adb install -r + start; with --markup it also pairs (no code to type)
     bool precompileMetal = false;  // --precompile-metal: macOS ships offline .metallib + pipeline archive
     bool portablePaths = false;    // --portable-paths (or AIVERSE_PORTABLE_PATHS=ON): no build-machine paths in binaries
+    std::string numericMode;       // --numeric-mode deterministic|float; empty: game.json simulation.numericMode, else float
     bool protect = false;          // --protect: protected build (game.json "protection" also turns it on)
     // Protected build key, generated once per invocation (lazy, see protectedKey()): the plaintext
     // key seals the resource pack; the scrambled form is compiled into the game binary.
@@ -1043,7 +1044,14 @@ static bool voiceEnabled(const Json& game) {
 
 // Explicit optional engine modules for packaged clients. Without a declaration
 // preserve the historical CMake defaults; an empty array selects none.
+static std::string engineModuleSelection(const Options& o);
+// Simulation numeric mode of the whole build (docs/numeric-mode.md) plus the module selection. Always explicit, so a
+// reused CMake cache follows the project: --numeric-mode, else game.json simulation.numericMode, else float.
 std::string engineModuleVars(const Options& o) {
+    return " -DAIVERSE_NUMERIC_MODE=" + (o.numericMode.empty() ? std::string("float") : o.numericMode) + engineModuleSelection(o);
+}
+
+static std::string engineModuleSelection(const Options& o) {
     if (sceneClient(o)) {   // no game module: nothing optional can be used
         info("модули движка: клиент сцены (без игрового модуля)");
         std::string flags = " -DAIVERSE_SCENE_CLIENT=ON -DAIVERSE_BUILD_STRATA=OFF -DAIVERSE_RUNTIME_AUTOLOD=OFF -DAIVERSE_VULKAN=OFF"
@@ -1733,6 +1741,7 @@ void usage() {
               "                [--plugins name,name]   (native plugins; default: game.json \"plugins\")\n"
                  "                [--split | --no-split] [--chunk-size 8MB] [--base-size 40MB] [--total-size 1GB] [--fill-base]\n"
                  "                [--portable-paths]  (no source/build/home paths in binaries: release packages; env AIVERSE_PORTABLE_PATHS=ON)\n"
+                 "                [--numeric-mode deterministic|float]  (simulation numbers; default game.json simulation.numericMode, else float)\n"
                  "                [--estimate]  (content pack + size-report.json per target only, for the editor)\n"
                  "                [--check-engine-modules]  (show selected optional client modules without building)\n"
                  "                [--install]  (android: adb install -r on the connected phone and start it; with --markup it pairs with the Agent Bridge by itself)\n"
@@ -1819,6 +1828,10 @@ int main(int argc, char** argv) {
         else if (a == "--precompile-metal") o.precompileMetal = true;
         else if (a == "--protect") o.protect = true;
         else if (a == "--portable-paths") o.portablePaths = true;
+        else if (a == "--numeric-mode") {
+            o.numericMode = next();
+            if (o.numericMode != "deterministic" && o.numericMode != "float") die("--numeric-mode must be deterministic or float");
+        }
         else if (a == "--check-toolchain") checkTarget = next();
         else if (a == "--install-toolchain") installWhat = next();
         else if (a == "--json") json = true;
@@ -1930,6 +1943,9 @@ int main(int argc, char** argv) {
     }
     // Lockstep multiplayer needs the deterministic numeric mode, named explicitly (engine/net/lockstep/Lockstep.h).
     if (const auto mp = aiverse::net::lockstep::checkProjectMultiplayer(o.gameJson); !mp.ok()) die("game.json: " + mp.error);
+    else if (o.numericMode.empty()) o.numericMode = aiverse::numericModeName(mp.numericMode);
+    else if (mp.mode == aiverse::net::lockstep::MultiplayerMode::Lockstep && o.numericMode != "deterministic")
+        die("--numeric-mode float: game.json multiplayer.mode \"lockstep\" needs the deterministic numeric mode");
 
     // Protected build: generate the key material up front so the pack seal and the native build
     // (protectVar / cmakeVars) use the same one. Release only.

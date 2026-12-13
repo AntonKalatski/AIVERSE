@@ -16,12 +16,12 @@ struct alignas(16) GpuCubeSphereParams {
 };
 inline std::vector<std::array<uint32_t,2>> packGpuCubeSphereWarp(const CubeSphere& cs){
     std::vector<std::array<uint32_t,2>> w;
-    for(int k=0;k<=cs.faceSize();++k){const uint64_t r=uint64_t(cs.edgeWarp(k).raw);w.push_back({uint32_t(r),uint32_t(r>>32)});}
+    for(int k=0;k<=cs.faceSize();++k){const uint64_t r=uint64_t(q16(cs.edgeWarp(k)));w.push_back({uint32_t(r),uint32_t(r>>32)});}
     return w;
 }
 inline std::array<std::array<uint32_t,4>,2> packGpuCubeSphereDir(Vec3 d){
-    auto lo=[](Fixed f){return uint32_t(uint64_t(f.raw));};
-    auto hi=[](Fixed f){return uint32_t(uint64_t(f.raw)>>32);};
+    auto lo=[](Real f){return uint32_t(uint64_t(q16(f)));};
+    auto hi=[](Real f){return uint32_t(uint64_t(q16(f))>>32);};
     return {{{lo(d.x),hi(d.x),lo(d.y),hi(d.y)},{lo(d.z),hi(d.z),0,0}}};
 }
 

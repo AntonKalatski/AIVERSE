@@ -14,7 +14,7 @@ struct PlanetWeatherMapping {
     Entity cell=kNullEntity;
     std::string bodyId;
     Vec3 ground{};
-    Fixed coverage{}; // maximum same-body chord distance in metres
+    Real coverage{}; // maximum same-body chord distance in metres
 };
 struct PlanetRootClimateSite {
     std::string bodyId;
@@ -54,8 +54,8 @@ inline std::optional<PlanetRootClimateBatch> samplePlanetRootClimate(
     std::array<std::vector<Located>,game::Surface::kMaxBodies> byBody;
     std::set<uint64_t> seen;
     for(const auto& mapping:mappings){
-        if(mapping.bodyId.empty()||mapping.coverage<Fixed{}||
-           mapping.coverage>Fixed::fromInt(4096)||!world.alive(mapping.cell)||
+        if(mapping.bodyId.empty()||mapping.coverage<Real{}||
+           mapping.coverage>Real::fromInt(4096)||!world.alive(mapping.cell)||
            !seen.insert(mapping.cell.packed()).second)return {};
         const auto frame=wp::surfaceFrame(&surface,mapping.ground);
         if(!frame||surface.bodies[size_t(frame->body)].id!=mapping.bodyId||
@@ -66,7 +66,7 @@ inline std::optional<PlanetRootClimateBatch> samplePlanetRootClimate(
            !planet_ecology_detail::normalized(sample.atmosphere.humidity)||
            !planet_ecology_detail::normalized(sample.atmosphere.rain)||
            !planet_ecology_detail::normalized(sample.surface.wetness)||
-           !planet_ecology_detail::normalized(sample.surface.ice)||sample.surface.snowpack<Fixed{})return {};
+           !planet_ecology_detail::normalized(sample.surface.ice)||sample.surface.snowpack<Real{})return {};
         byBody[size_t(frame->body)].push_back({mapping,*frame});
     }
     size_t comparisons=0;
@@ -81,7 +81,7 @@ inline std::optional<PlanetRootClimateBatch> samplePlanetRootClimate(
         if(candidates.size()>kMaxPlanetWeatherComparisons-comparisons)return {};
         comparisons+=candidates.size();
         const Located* best=nullptr;
-        Fixed bestDistance{};
+        Real bestDistance{};
         for(const auto& candidate:candidates){
             const auto distance=wp::surfaceGroundDistance(&surface,*frame,candidate.frame);
             if(!distance||*distance>candidate.mapping.coverage)continue;

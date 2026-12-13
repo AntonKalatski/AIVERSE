@@ -19,13 +19,13 @@ namespace aiverse::nav {
 // 2 uvec4 per portal (side, target rectangle; lo, hi) from portal base.
 // Vec2 = uvec4 (x lo, x hi, z lo, z hi).
 inline std::array<uint32_t, 4> gpuVec2(Vec2 v) {
-    const uint64_t x = uint64_t(v.x.raw), y = uint64_t(v.y.raw);
+    const uint64_t x = uint64_t(q16(v.x)), y = uint64_t(q16(v.y));
     return {uint32_t(x), uint32_t(x >> 32), uint32_t(y), uint32_t(y >> 32)};
 }
 inline Vec2 gpuVec2Read(const std::array<uint32_t, 4>& w) {
-    return {Fixed::fromRaw(int64_t(uint64_t(w[0]) | (uint64_t(w[1]) << 32))), Fixed::fromRaw(int64_t(uint64_t(w[2]) | (uint64_t(w[3]) << 32)))};
+    return {fromQ16(int64_t(uint64_t(w[0]) | (uint64_t(w[1]) << 32))), fromQ16(int64_t(uint64_t(w[2]) | (uint64_t(w[3]) << 32)))};
 }
-inline std::array<uint32_t, 4> gpuFx2(Fixed a, Fixed b) { return gpuVec2({a, b}); }
+inline std::array<uint32_t, 4> gpuFx2(Real a, Real b) { return gpuVec2({a, b}); }
 // Packs the mesh; portalBase receives the uvec4 index of the first portal.
 inline std::vector<std::array<uint32_t, 4>> gpuCorridorMesh(const Mesh& m, uint32_t& portalBase) {
     std::vector<std::array<uint32_t, 4>> rects, ports;
@@ -237,7 +237,7 @@ inline void gpuSteerAgent(const SteerAgent& a, std::vector<std::array<uint32_t, 
     out.push_back({a.corners, a.lastIsEnd ? 1u : 0u, 0, 0});
     out.push_back(gpuFx2(a.p.maxSpeed, a.p.maxAccel));
     out.push_back(gpuFx2(a.p.slowRadius, a.p.separationDist));
-    out.push_back(gpuFx2(a.p.separationWeight, Fixed{}));
+    out.push_back(gpuFx2(a.p.separationWeight, Real{}));
 }
 
 class GpuNavCorridor {
@@ -262,10 +262,10 @@ public:
         if (!p.info[0] || p.info[0] > kMaxGpuQueryEntries || !gpuBuffersDistinct({agents, nb, out})) return false;
         return set_.encode(d, Steer, {agents, nb, out}, &p, sizeof p, p.info[0]);
     }
-    static GpuCorridorParams steerParams(uint32_t agents, uint32_t nbBase, Fixed dt) {
+    static GpuCorridorParams steerParams(uint32_t agents, uint32_t nbBase, Real dt) {
         GpuCorridorParams p;
         p.info = {agents, 0, 0, 0};
-        const uint64_t r = uint64_t(dt.raw), e = uint64_t(Fixed::fromRatio(1, 1000).raw);
+        const uint64_t r = uint64_t(q16(dt)), e = uint64_t(q16(Real::fromRatio(1, 1000)));
         p.more = {0, 0, uint32_t(r), uint32_t(r >> 32)};
         p.eps = {uint32_t(e), uint32_t(e >> 32), nbBase, 0};
         return p;

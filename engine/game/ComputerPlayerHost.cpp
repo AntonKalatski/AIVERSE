@@ -5,10 +5,10 @@
 
 namespace aiverse::game {
 bool applyAIPreset(AIConfig& c, const std::string& p) {
-    if (p == "easy") { c.thinkTicks = 30; c.workersPerBase = 10; c.firstAttackArmy = 12; c.aggression = Fixed::fromRatio(3, 4); }
+    if (p == "easy") { c.thinkTicks = 30; c.workersPerBase = 10; c.firstAttackArmy = 12; c.aggression = Real::fromRatio(3, 4); }
     else if (p == "hard") { c.thinkTicks = 5; c.workersPerBase = 18; c.firstAttackArmy = 6; c.maxAttackArmy = 24; }
-    else if (p == "rush") { c.thinkTicks = 6; c.firstAttackArmy = 4; c.armyGrowth = 2; c.aggression = Fixed::fromRatio(3, 2); }
-    else if (p == "defender") { c.firstAttackArmy = 14; c.maxAttackArmy = 24; c.towers = 3; c.aggression = Fixed::fromRatio(3, 4); }
+    else if (p == "rush") { c.thinkTicks = 6; c.firstAttackArmy = 4; c.armyGrowth = 2; c.aggression = Real::fromRatio(3, 2); }
+    else if (p == "defender") { c.firstAttackArmy = 14; c.maxAttackArmy = 24; c.towers = 3; c.aggression = Real::fromRatio(3, 4); }
     else if (p == "economist") { c.workersPerBase = 22; c.firstAttackArmy = 16; c.maxAttackArmy = 28; }
     else if (p != "normal") return false;
     return true;

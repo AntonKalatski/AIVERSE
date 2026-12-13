@@ -13,7 +13,7 @@ namespace aiverse::lib::mechanics {
 template<class Candidate>
 struct HitscanCandidate {
     const Candidate* target=nullptr; // pointer into caller's stable candidate range
-    Fixed fraction=1_fx;
+    Real fraction=1_fx;
     Vec3 normal{};
     explicit operator bool() const {return target!=nullptr;}
 };
@@ -28,14 +28,14 @@ struct HitscanCandidate {
 template<class CandidateRange,class Eligible,class BoundsProvider>
 auto selectClosestHitscanCandidate(
     const CandidateRange& candidates,Vec3 origin,Vec3 delta,
-    Fixed maximumFraction,Eligible&& eligible,BoundsProvider&& bounds) {
+    Real maximumFraction,Eligible&& eligible,BoundsProvider&& bounds) {
     using Candidate=std::remove_cv_t<std::remove_reference_t<
         decltype(*std::begin(candidates))>>;
     HitscanCandidate<Candidate> best;
     best.fraction=maximumFraction;
     for(const auto& candidate:candidates) {
         if(!eligible(candidate))continue;
-        Fixed fraction{};
+        Real fraction{};
         Vec3 normal{};
         if(world::intersect(origin,delta,bounds(candidate),fraction,normal) &&
            fraction<best.fraction) {

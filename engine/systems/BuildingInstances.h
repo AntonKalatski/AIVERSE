@@ -41,12 +41,12 @@ struct BuildingInstancePlacement {
     uint64_t id=0;Vec3 origin{};uint32_t yaw=0;
 };
 inline bool validBuildingInstancePlacement(const BuildingInstancePlacement& p){
-    const auto bound=Fixed::fromInt(999000);
+    const auto bound=Real::fromInt(999000);
     return p.id&&p.yaw<4&&fxAbs(p.origin.x)<=bound&&fxAbs(p.origin.y)<=bound&&fxAbs(p.origin.z)<=bound;
 }
 // Offset needed by a rotation about local zero to preserve the generator's
 // minimum-corner convention: yaw 1 => (D-z,x), yaw 2 => (W-x,D-z).
-inline Vec3 buildingInstanceRotationOffset(Fixed w,Fixed d,uint32_t yaw){
+inline Vec3 buildingInstanceRotationOffset(Real w,Real d,uint32_t yaw){
     switch(yaw){
         case 1:return {d,{},{}};
         case 2:return {w,{},d};
@@ -54,8 +54,8 @@ inline Vec3 buildingInstanceRotationOffset(Fixed w,Fixed d,uint32_t yaw){
         default:return {};
     }
 }
-inline Fixed buildingInstanceDimension(float n){return Fixed::fromRatio(int64_t(std::llround(double(n)*1000)),1000);}
-inline Vec3 buildingInstancePoint(Vec3 local,Fixed w,Fixed d,const BuildingInstancePlacement& p){
+inline Real buildingInstanceDimension(float n){return Real::fromRatio(int64_t(std::llround(double(n)*1000)),1000);}
+inline Vec3 buildingInstancePoint(Vec3 local,Real w,Real d,const BuildingInstancePlacement& p){
     switch(p.yaw){
         case 1:return p.origin+Vec3{d-local.z,local.y,local.x};
         case 2:return p.origin+Vec3{w-local.x,local.y,d-local.z};
@@ -75,7 +75,7 @@ inline bool placeBuildingInstance(const BuildingInstanceTemplate& resource,const
     if(!resource||!validBuildingInstancePlacement(p))return false;
     const auto& b=resource.local->building;
     const auto w=buildingInstanceDimension(b.constructionSize.width),d=buildingInstanceDimension(b.constructionSize.depth);
-    if(w<=Fixed{}||d<=Fixed{})return false;
+    if(w<=Real{}||d<=Real{})return false;
     BuildingPlacedInstance next;next.resource=resource;next.placement=p;
     next.boxes.reserve(b.boxes.size());
     for(const auto& box:b.boxes){

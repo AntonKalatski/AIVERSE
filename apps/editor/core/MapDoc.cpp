@@ -926,7 +926,7 @@ std::vector<Issue> MapDoc::validate(const game::Rules& rules, const Json& rulesJ
         char c = d.cell(int(std::floor(e.x)), int(std::floor(e.z)));
         bool naval = t.layer & game::kLayerNaval, air = t.layer & game::kLayerAir;
         // a unit that never moves (scenery, markers: move speed 0) stands wherever it is placed, as the loader allows
-        const bool fixedProp = !t.structure && t.speed.raw <= 0;
+        const bool fixedProp = !t.structure && t.speed <= Real{};
         if (!air && !fixedProp && !d.roadsOnly && ((naval && c != '~' && c != '=') || (!naval && (c == '~' || c == '#'))))
             out.push_back({true, nm + ": стоит на непроходимой клетке", int(i)});
     }
@@ -974,7 +974,7 @@ std::vector<Issue> MapDoc::validate(const game::Rules& rules, const Json& rulesJ
         g.init(d.w, d.h);
         g.corner = d.corners;
         g.slopeLimit[0] = game::MapGrid::slopeUnits(rules.terrain.maxSlopeGround);
-        g.sandLimit = game::MapGrid::slopeUnits(rules.terrain.maxSlopeSand.raw < 0 ? rules.terrain.maxSlopeGround : rules.terrain.maxSlopeSand);
+        g.sandLimit = game::MapGrid::slopeUnits(rules.terrain.maxSlopeSand < Real{} ? rules.terrain.maxSlopeGround : rules.terrain.maxSlopeSand);
         g.buildLimit = game::MapGrid::slopeUnits(rules.terrain.buildSlope);
         for (size_t k = 0; k < rules.terrain.slopeClasses.size() && k < 15; ++k) g.slopeLimit[k + 1] = game::MapGrid::slopeUnits(rules.terrain.slopeClasses[k]);
         g.enableHeightfield(rules.levelHeight);
@@ -987,14 +987,14 @@ std::vector<Issue> MapDoc::validate(const game::Rules& rules, const Json& rulesJ
             std::string nm = d.entities[i].id.empty() ? d.entities[i].type : d.entities[i].id;
             if (t.structure) {
                 int x0 = 0, y0 = 0;
-                game::GameCore::footprintAt(t, game::GameCore::snapToFootprint(t, {Fixed::fromRaw(int64_t(std::lround(double(d.entities[i].x) * 65536))), Fixed{},
-                                                                         Fixed::fromRaw(int64_t(std::lround(double(d.entities[i].z) * 65536)))}), x0, y0);
+                game::GameCore::footprintAt(t, game::GameCore::snapToFootprint(t, {fromQ16(int64_t(std::lround(double(d.entities[i].x) * 65536))), Real{},
+                                                                         fromQ16(int64_t(std::lround(double(d.entities[i].z) * 65536)))}), x0, y0);
                 bool steep = false;
                 for (int yy = y0; yy < y0 + t.footprintH; ++yy)
                     for (int xx = x0; xx < x0 + t.footprintW; ++xx)
                         if (g.inside(xx, yy) && g.slope[size_t(g.index(xx, yy))] > g.buildLimit) steep = true;
                 if (steep) out.push_back({false, nm + ": склон круче terrain.buildSlope под зданием", int(i)});
-            } else if (t.speed.raw > 0 && !g.passable(x, y, t.pathLayer)) {
+            } else if (t.speed > Real{} && !g.passable(x, y, t.pathLayer)) {
                 out.push_back({true, nm + ": склон слишком крутой для этого юнита (maxSlope)", int(i)});
             }
         }

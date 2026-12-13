@@ -35,7 +35,7 @@ int main(int argc,char** argv){
     auto noChange=spatial.mutationVersion();check(owner.synchronize(lift,dirty)&&spatial.mutationVersion()==noChange,"unchanged publication");
     lift.advance(450);lift.advance(100);
     check(owner.synchronize(lift,dirty),"travel");
-    check(spatial.colliders().at(floor).bounds.min.y-initialFloor.min.y==Fixed::fromRatio(140,1000),"platform displacement");
+    check(spatial.colliders().at(floor).bounds.min.y-initialFloor.min.y==Real::fromRatio(140,1000),"platform displacement");
     lift.takePlatformMotion();
     for(int i=0;i<100&&!lift.readyAt(1);++i){lift.advance(100);lift.takePlatformMotion();check(owner.synchronize(lift,dirty),"travel/arrival publish");}
     check(lift.readyAt(1)&&spatial.colliders().at(floor).bounds.min.y-initialFloor.min.y==3_fx,"arrived");

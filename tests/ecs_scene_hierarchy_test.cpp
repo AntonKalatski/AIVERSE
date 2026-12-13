@@ -9,7 +9,7 @@
               << ": " << #__VA_ARGS__ << "\n"; std::abort(); } } while(false)
 using namespace aiverse;
 static LocalTransform local(int x,int y=0,int z=0){
-    LocalTransform t;t.position={Fixed::fromInt(x),Fixed::fromInt(y),Fixed::fromInt(z)};
+    LocalTransform t;t.position={Real::fromInt(x),Real::fromInt(y),Real::fromInt(z)};
     return t;
 }
 static int x(const World& w,Entity e){
@@ -61,7 +61,7 @@ static void rotateScale() {
     Entity a=w.create(),b=w.create();
     LocalTransform root=local(10);
     root.scale={2_fx,2_fx,2_fx};
-    root.rotation={Fixed{},1_fx,Fixed{},Fixed{}}; // 180deg Y
+    root.rotation={Real{},1_fx,Real{},Real{}}; // 180deg Y
     CHECK(g.attach(w,a,root));
     CHECK(g.attach(w,b,local(1)));
     CHECK(g.setParent(w,b,a));
@@ -76,21 +76,21 @@ static void nonuniformScaleShear() {
     LocalTransform l;
     // 45 degrees around Z: combining this rotation with parent X-scale
     // produces shear that cannot be represented by quaternion + scale alone.
-    l.rotation.z=Fixed::fromRatio(382683,1000000);
-    l.rotation.w=Fixed::fromRatio(923880,1000000);
+    l.rotation.z=Real::fromRatio(382683,1000000);
+    l.rotation.w=Real::fromRatio(923880,1000000);
     CHECK(g.attach(w,parent,p));
     CHECK(g.attach(w,child,l));
     CHECK(g.setParent(w,child,parent));
     CHECK(g.update(w)==2);
     const auto* world=w.tryGetConst<WorldTransform>(child);
     CHECK(world);
-    auto result=hierarchy_detail::transformPoint(world->affine,Vec3{1_fx,Fixed{},Fixed{}});
-    CHECK(fxAbs(result.x-Fixed::fromRatio(1414214,1000000))<Fixed::fromRatio(1,100));
-    CHECK(fxAbs(result.y-Fixed::fromRatio(707107,1000000))<Fixed::fromRatio(1,100));
+    auto result=hierarchy_detail::transformPoint(world->affine,Vec3{1_fx,Real{},Real{}});
+    CHECK(fxAbs(result.x-Real::fromRatio(1414214,1000000))<Real::fromRatio(1,100));
+    CHECK(fxAbs(result.y-Real::fromRatio(707107,1000000))<Real::fromRatio(1,100));
     // The transformed basis vectors are non-orthogonal: real affine shear.
     const auto dot=world->affine.at(0,0)*world->affine.at(0,1)
                   +world->affine.at(1,0)*world->affine.at(1,1);
-    CHECK(fxAbs(dot)>Fixed::fromRatio(1,2));
+    CHECK(fxAbs(dot)>Real::fromRatio(1,2));
 }
 static void rollback() {
     World w;SceneHierarchy graph;

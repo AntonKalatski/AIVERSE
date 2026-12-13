@@ -12,19 +12,19 @@ struct StudioGlobeMarker {
     std::string id;
     render::float3 position{};
     Vec3 origin{},east{},up{},south{};
-    Fixed extent{};
+    Real extent{};
     float size=0;
 };
 struct StudioGlobeHit {
     int face=0;
-    Fixed a{},b{};
+    Real a{},b{};
     std::string regionId;
 };
 struct StudioPlanetGlobe {
     std::string body;
     spatial::CubeSphere cube;
     float scale=1;
-    Fixed radius{};
+    Real radius{};
     int divisions=0;
     std::vector<std::array<render::float3,3>> triangles;
     std::vector<StudioGlobeMarker> markers;
@@ -42,7 +42,7 @@ struct StudioPlanetGlobe {
         out.divisions=std::min(def.faceSize,64);
         const auto point=[&](Vec3 p){return render::float3{
             float(p.x.toDouble())*out.scale,float(p.y.toDouble())*out.scale,float(p.z.toDouble())*out.scale};};
-        const auto coord=[&](int i){return Fixed::fromRatio(int64_t(i)*def.faceSize,out.divisions);};
+        const auto coord=[&](int i){return Real::fromRatio(int64_t(i)*def.faceSize,out.divisions);};
         out.triangles.reserve(size_t(12)*out.divisions*out.divisions);
         for(int f=0;f<6;++f){
             const int n=out.divisions;
@@ -65,7 +65,7 @@ struct StudioPlanetGlobe {
             if(region.anchor.bodyId!=body)continue;
             const auto chart=pc::frameForDocument(map,region.anchor);
             const auto onSurface=surface.facePoint(frame.body(),region.anchor.face,region.anchor.a,region.anchor.b);
-            const auto extent=Fixed::fromRatio(region.anchor.halfExtentCm,100);
+            const auto extent=Real::fromRatio(region.anchor.halfExtentCm,100);
             const auto size=std::clamp(float(extent.toDouble())*out.scale*.18f,.07f,.24f);
             out.markers.push_back({std::to_string(id),point(onSurface)+render::normalize(point(onSurface))*size,
                 chart.originBody(),chart.east(),chart.up(),chart.south(),extent,size});
@@ -102,14 +102,14 @@ struct StudioPlanetGlobe {
         }
         if(!std::isfinite(best))return {};
         const auto p=origin+direction*best;
-        const auto fixed=[](float x){return Fixed::fromRaw(int64_t(std::llround(double(x)*Fixed::kOne)));};
+        const auto fixed=[](float x){return fromQ16(int64_t(std::llround(double(x)*kQ16One)));};
         const Vec3 bodyPoint{fixed(p.x/scale),fixed(p.y/scale),fixed(p.z/scale)};
         StudioGlobeHit hit;cube.faceFromDir(bodyPoint,hit.face,hit.a,hit.b);
         // Region selection is a chart footprint test on the reference sphere,
         // not a claim that the overview represents its actual cavern volume.
         const auto dir=fxNormalize(bodyPoint);
         for(const auto& marker:markers){
-            if(dir.dot(marker.up)<=Fixed{})continue;
+            if(dir.dot(marker.up)<=Real{})continue;
             const auto relative=dir*radius-marker.origin;
             if(fxAbs(relative.dot(marker.east))<=marker.extent&&
                fxAbs(relative.dot(marker.south))<=marker.extent){

@@ -12,7 +12,7 @@ namespace aiverse::lib::bots {
 // with separate layers for stacked floors; no floating point or unordered traversal is used.
 struct NavBuildConfig {
     world::Bounds bounds{{-64_fx,-4_fx,-64_fx},{64_fx,16_fx,64_fx}};
-    Fixed cellSize=2_fx,radius=Fixed::fromRatio(3,10),height=Fixed::fromRatio(18,10),stepHeight=Fixed::fromRatio(3,10);
+    Real cellSize=2_fx,radius=Real::fromRatio(3,10),height=Real::fromRatio(18,10),stepHeight=Real::fromRatio(3,10);
     uint32_t maxCells=65536,maxPolygons=65536,maxCandidatesPerCell=128;
 };
 // Walkable rectangles merged by the engine navigation mesh (engine/nav): every cell of a polygon is a supported,
@@ -31,19 +31,19 @@ inline uint64_t collisionHash(const world::SpatialWorld& world){
 inline bool valid(const NavBuildConfig& c){
     for(auto p:{c.bounds.min,c.bounds.max})if(p.x< -100000_fx||p.x>100000_fx||p.y< -100000_fx||p.y>100000_fx||p.z< -100000_fx||p.z>100000_fx)return false;
     return c.bounds.min.x<c.bounds.max.x&&c.bounds.min.y<c.bounds.max.y&&c.bounds.min.z<c.bounds.max.z&&
-        c.cellSize>=Fixed::fromRatio(1,4)&&c.cellSize<=32_fx&&c.radius>=Fixed::fromRatio(1,10)&&c.radius<=2_fx&&
-        c.height>=c.radius*2&&c.height<=4_fx&&c.stepHeight>=Fixed{}&&c.stepHeight<=1_fx&&
+        c.cellSize>=Real::fromRatio(1,4)&&c.cellSize<=32_fx&&c.radius>=Real::fromRatio(1,10)&&c.radius<=2_fx&&
+        c.height>=c.radius*2&&c.height<=4_fx&&c.stepHeight>=Real{}&&c.stepHeight<=1_fx&&
         c.maxCells>0&&c.maxCells<=262144&&c.maxPolygons>0&&c.maxPolygons<=262144&&c.maxCandidatesPerCell>0&&c.maxCandidatesPerCell<=1024;
 }
 namespace navDetail {
-constexpr auto skin=Fixed::fromRatio(1,100);
+constexpr auto skin=Real::fromRatio(1,100);
 // Exact union coverage of the expanded foot rectangle. Sampling corners alone misses holes.
 inline bool supported(const std::vector<world::Bounds>& floors,world::Bounds foot){
-    std::vector<Fixed> xs{foot.min.x,foot.max.x};
+    std::vector<Real> xs{foot.min.x,foot.max.x};
     for(const auto& b:floors){xs.push_back(fxClamp(b.min.x,foot.min.x,foot.max.x));xs.push_back(fxClamp(b.max.x,foot.min.x,foot.max.x));}
     std::sort(xs.begin(),xs.end());xs.erase(std::unique(xs.begin(),xs.end()),xs.end());
     for(size_t i=1;i<xs.size();++i){
-        std::vector<std::pair<Fixed,Fixed>> spans;
+        std::vector<std::pair<Real,Real>> spans;
         for(const auto& b:floors)if(b.min.x<=xs[i-1]&&b.max.x>=xs[i])spans.push_back({b.min.z,b.max.z});
         std::sort(spans.begin(),spans.end());auto end=foot.min.z;
         for(auto [lo,hi]:spans){if(lo>end)break;end=fxMax(end,hi);}
@@ -59,7 +59,7 @@ inline bool connection(const world::SpatialWorld& world,Vec3 from,Vec3 to,const 
 }
 // Spans of the sampled columns: supported floors under a clear body, as nav::Source for the engine mesh.
 struct NavColumns final : nav::Source {
-    const world::SpatialWorld& world;const NavBuildConfig& c;int32_t nx=0,nz=0;std::vector<std::vector<Fixed>> levels;
+    const world::SpatialWorld& world;const NavBuildConfig& c;int32_t nx=0,nz=0;std::vector<std::vector<Real>> levels;
     NavColumns(const world::SpatialWorld& w,const NavBuildConfig& config):world(w),c(config){}
     Vec3 center(int32_t x,int32_t z,uint32_t i) const {
         return {c.bounds.min.x+c.cellSize*x+c.cellSize/2,levels[size_t(z*nx+x)][i]+navDetail::skin,c.bounds.min.z+c.cellSize*z+c.cellSize/2};
@@ -73,8 +73,8 @@ struct NavColumns final : nav::Source {
 };
 inline NavBuildResult buildNavMesh(const world::SpatialWorld& world,const NavBuildConfig& c){
     if(!valid(c))return {{},"navmesh: invalid agent, bounds or limits"};
-    const auto nx=(c.bounds.max.x.raw-c.bounds.min.x.raw)/c.cellSize.raw;
-    const auto nz=(c.bounds.max.z.raw-c.bounds.min.z.raw)/c.cellSize.raw;
+    const auto nx=(q16(c.bounds.max.x)-q16(c.bounds.min.x))/q16(c.cellSize);
+    const auto nz=(q16(c.bounds.max.z)-q16(c.bounds.min.z))/q16(c.cellSize);
     if(nx<=0||nz<=0||nx>c.maxCells||nz>c.maxCells||nx*nz>c.maxCells)return {{},"navmesh: cell budget exceeded; use a smaller region or larger cells"};
     NavMesh mesh;mesh.config=c;mesh.collisionHash=collisionHash(world);
     NavColumns columns(world,mesh.config);columns.nx=int32_t(nx);columns.nz=int32_t(nz);columns.levels.resize(size_t(nx*nz));
@@ -84,7 +84,7 @@ inline NavBuildResult buildNavMesh(const world::SpatialWorld& world,const NavBui
         Vec3 center{x0+c.cellSize/2,{},z0+c.cellSize/2};
         world::Bounds column{{x0-c.radius,c.bounds.min.y-c.stepHeight,z0-c.radius},{x0+c.cellSize+c.radius,c.bounds.max.y+c.height,z0+c.cellSize+c.radius}};
         auto ids=world.query(column);if(ids.size()>c.maxCandidatesPerCell)return {{},"navmesh: candidate budget exceeded in a cell"};
-        std::set<Fixed> levels;
+        std::set<Real> levels;
         for(auto id:ids){const auto& b=world.colliders().at(id).bounds;
             if(b.max.y>=c.bounds.min.y&&b.max.y<=c.bounds.max.y&&center.x>=b.min.x&&center.x<=b.max.x&&center.z>=b.min.z&&center.z<=b.max.z)levels.insert(b.max.y);
         }
@@ -120,7 +120,7 @@ inline NavBuildResult buildNavMesh(const world::SpatialWorld& world,const NavBui
     }
     return {std::move(mesh),{}};
 }
-inline Fixed navTolerance(const NavMesh& mesh){return mesh.config.stepHeight+Fixed::fromRatio(1,5);}
+inline Real navTolerance(const NavMesh& mesh){return mesh.config.stepHeight+Real::fromRatio(1,5);}
 inline std::optional<size_t> navPolygonAt(const NavMesh& mesh,Vec3 point){
     const auto& c=mesh.config;if(!valid(c)||point.x<c.bounds.min.x||point.z<c.bounds.min.z||point.x>=c.bounds.max.x||point.z>=c.bounds.max.z||point.y<c.bounds.min.y-1_fx||point.y>c.bounds.max.y+1_fx)return {};
     auto id=mesh.core.locate(point,navTolerance(mesh));if(!id||*id>=mesh.polygons.size())return {};
@@ -129,7 +129,7 @@ inline std::optional<size_t> navPolygonAt(const NavMesh& mesh,Vec3 point){
 // Centre of the sampled cell under a point on polygon `index` (the motor's reference for joining the mesh).
 inline Vec3 navCellCenter(const NavMesh& mesh,size_t index,Vec3 point){
     const auto& c=mesh.config;const auto cell=c.cellSize;
-    const auto x=(point.x.raw-c.bounds.min.x.raw)/cell.raw,z=(point.z.raw-c.bounds.min.z.raw)/cell.raw;
+    const auto x=(q16(point.x)-q16(c.bounds.min.x))/q16(cell),z=(q16(point.z)-q16(c.bounds.min.z))/q16(cell);
     return {c.bounds.min.x+cell*x+cell/2,mesh.polygons[index].center.y,c.bounds.min.z+cell*z+cell/2};
 }
 // Any-angle route: from, corners on the polygon corridor, goal; empty means unreachable/stale/budget exhausted.
@@ -138,14 +138,14 @@ inline std::optional<std::vector<Vec3>> navPath(const NavMesh& mesh,const world:
     auto start=navPolygonAt(mesh,from),end=navPolygonAt(mesh,goal);if(!start||!end)return {};
     const auto& c=mesh.config;
     if(!navDetail::connection(world,from,navCellCenter(mesh,*start,from),c)||!navDetail::connection(world,navCellCenter(mesh,*end,goal),goal,c))return {};
-    nav::Query q;q.margin=fxMin(c.cellSize/4,Fixed::fromRatio(1,4));q.yTolerance=navTolerance(mesh);q.maxVisits=maxVisits;
+    nav::Query q;q.margin=fxMin(c.cellSize/4,Real::fromRatio(1,4));q.yTolerance=navTolerance(mesh);q.maxVisits=maxVisits;
     std::vector<Vec3> points;if(!mesh.core.findPath(from,goal,q,points))return {};
     return points;
 }
 inline std::optional<Vec3> navStep(const NavMesh& mesh,const world::SpatialWorld& world,Vec3 from,Vec3 goal,size_t maxVisits=8192){
     auto path=navPath(mesh,world,from,goal,maxVisits);if(!path)return {};
     // Corners stay on the polygon corridor; never shortcut across holes or disconnected floors.
-    const auto near=fxMin(mesh.config.cellSize/4,Fixed::fromRatio(1,4));
+    const auto near=fxMin(mesh.config.cellSize/4,Real::fromRatio(1,4));
     for(size_t i=1;i<path->size();++i)if(((*path)[i]-from).xz().length()>near){
         if(navDetail::connection(world,from,(*path)[i],mesh.config))return (*path)[i];
         return navCellCenter(mesh,*navPolygonAt(mesh,from),from);

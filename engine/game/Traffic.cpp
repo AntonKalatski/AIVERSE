@@ -26,12 +26,12 @@ using namespace detail;
 namespace tl = lib::mechanics;
 
 namespace {
-const Fixed kUnit = Fixed::fromInt(1);
+const Real kUnit = Real::fromInt(1);
 
-Fixed number(const Json& j, const char* key, Fixed def, const std::string& where, bool positive) {
+Real number(const Json& j, const char* key, Real def, const std::string& where, bool positive) {
     if (!j.isObject() || !j.has(key)) return def;
-    Fixed v = j.getFx(key, def);
-    if (v.raw < 0 || (positive && v.raw == 0))
+    Real v = j.getFx(key, def);
+    if (v < Real{} || (positive && v == Real{}))
         throw std::runtime_error(where + "." + key + (positive ? ": must be positive" : ": must not be negative"));
     return v;
 }
@@ -42,35 +42,35 @@ int integer(const Json& j, const char* key, int def, int lo, int hi, const std::
     return int(v);
 }
 // [min, max] pair: "key": [a, b] or a single number
-void range(const Json& j, const char* key, Fixed& lo, Fixed& hi, const std::string& where) {
+void range(const Json& j, const char* key, Real& lo, Real& hi, const std::string& where) {
     if (!j.isObject() || !j.has(key)) return;
     const Json& v = j[key];
     if (v.isNumber()) { lo = hi = v.fx(); }
     else if (v.isArray() && v.size() == 2) { lo = v[0].fx(); hi = v[1].fx(); }
     else throw std::runtime_error(where + "." + key + ": a number or [min, max]");
-    if (lo.raw < 0 || hi < lo) throw std::runtime_error(where + "." + key + ": 0 <= min <= max");
+    if (lo < Real{} || hi < lo) throw std::runtime_error(where + "." + key + ": 0 <= min <= max");
 }
-uint32_t ticksOf(Fixed seconds, uint32_t rate) { return uint32_t(std::max<int64_t>(0, (seconds * int64_t(rate)).toInt())); }
-Vec3 v3(Vec2 p) { return {p.x, Fixed{}, p.y}; }
+uint32_t ticksOf(Real seconds, uint32_t rate) { return uint32_t(std::max<int64_t>(0, (seconds * int64_t(rate)).toInt())); }
+Vec3 v3(Vec2 p) { return {p.x, Real{}, p.y}; }
 Vec2 v2(Vec3 p) { return {p.x, p.z}; }
 Vec2 rightOnScreen(Vec2 d) { return {-d.y, d.x}; }   // +x right, +z down the screen
-Fixed segDistSq(Vec2 p, Vec2 a, Vec2 b) {
+Real segDistSq(Vec2 p, Vec2 a, Vec2 b) {
     const Vec2 ab = b - a;
-    const Fixed l2 = ab.lengthSq();
-    Fixed t = l2.raw > 0 ? (p - a).dot(ab) / l2 : Fixed{};
-    t = fxClamp(t, Fixed{}, kUnit);
+    const Real l2 = ab.lengthSq();
+    Real t = l2 > Real{} ? (p - a).dot(ab) / l2 : Real{};
+    t = fxClamp(t, Real{}, kUnit);
     return (p - (a + ab * t)).lengthSq();
 }
 // A wheeled car's axles (cells): the rear axle's offset along the car from its centre (negative: behind it) and the
 // wheelbase, with the steering lock of its controller; a zero wheelbase for anything not on wheels. Traffic steers by
 // the rear axle (pure pursuit, the way a long vehicle actually follows a line) and plans its turns no tighter than the
 // car can drive them, so long vehicles do not swing out of their lane after a corner.
-struct Axles { Fixed rear{}, base{}, maxSteer{}, falloff{}; };
-Axles axlesOf(const vehicles::VehicleType* vt, Fixed mpc) {
+struct Axles { Real rear{}, base{}, maxSteer{}, falloff{}; };
+Axles axlesOf(const vehicles::VehicleType* vt, Real mpc) {
     Axles a;
-    if (!vt || vt->def.kind != lib::mechanics::VehicleKind::Wheeled || mpc.raw <= 0 || vt->def.wheeled.wheels.empty()) return a;
+    if (!vt || vt->def.kind != lib::mechanics::VehicleKind::Wheeled || mpc <= Real{} || vt->def.wheeled.wheels.empty()) return a;
     const auto& wc = vt->def.wheeled;
-    Fixed front = wc.wheels[0].offset.z, rear = front;
+    Real front = wc.wheels[0].offset.z, rear = front;
     for (auto& w : wc.wheels) { front = fxMax(front, w.offset.z); rear = fxMin(rear, w.offset.z); }
     if (front <= rear) return a;
     a.rear = rear / mpc;
@@ -80,29 +80,29 @@ Axles axlesOf(const vehicles::VehicleType* vt, Fixed mpc) {
     return a;
 }
 // the steering lock (turns) at `speed` m/s, as the wheeled controller limits it
-Fixed steerLock(const Axles& a, Fixed speed) {
-    return a.falloff.raw > 0 ? a.maxSteer * a.falloff / (a.falloff + fxAbs(speed)) : a.maxSteer;
+Real steerLock(const Axles& a, Real speed) {
+    return a.falloff > Real{} ? a.maxSteer * a.falloff / (a.falloff + fxAbs(speed)) : a.maxSteer;
 }
 // the tightest radius (cells) the rear axle can drive at `speed` m/s
-Fixed minTurnRadius(const Axles& a, Fixed speed) {
-    const Fixed lock = steerLock(a, speed);
-    const Fixed sn = fxSinTurns(lock), cs = fxCosTurns(lock);
-    if (sn <= Fixed::fromRatio(1, 100)) return Fixed::fromInt(1000);
+Real minTurnRadius(const Axles& a, Real speed) {
+    const Real lock = steerLock(a, speed);
+    const Real sn = fxSinTurns(lock), cs = fxCosTurns(lock);
+    if (sn <= Real::fromRatio(1, 100)) return Real::fromInt(1000);
     return a.base * cs / sn;
 }
 // the tightest radius (cells) along the quadratic Bezier e -> c (control) -> x
-Fixed curveMinRadius(Vec2 e, Vec2 c, Vec2 x) {
+Real curveMinRadius(Vec2 e, Vec2 c, Vec2 x) {
     constexpr int n = 12;
     Vec2 p[n + 1];
     for (int i = 0; i <= n; ++i) {
-        const Fixed t = Fixed::fromRatio(i, n), u = kUnit - t;
+        const Real t = Real::fromRatio(i, n), u = kUnit - t;
         p[i] = e * (u * u) + c * (u * t * 2) + x * (t * t);
     }
-    Fixed best = Fixed::fromInt(1000);
+    Real best = Real::fromInt(1000);
     for (int i = 1; i < n; ++i) {
         const Vec2 a = p[i] - p[i - 1], b = p[i + 1] - p[i], d = p[i + 1] - p[i - 1];
-        const Fixed cr = fxAbs(lib::mechanics::trafficDetail::cross(a, d));
-        if (cr.raw <= 0) continue;
+        const Real cr = fxAbs(lib::mechanics::trafficDetail::cross(a, d));
+        if (cr <= Real{}) continue;
         best = fxMin(best, a.length() * b.length() * d.length() / (cr * 2));
     }
     return best;
@@ -110,13 +110,13 @@ Fixed curveMinRadius(Vec2 e, Vec2 c, Vec2 x) {
 // A turn a long vehicle can follow: when the curve E -> C -> X is tighter than `need`, its control point moves away
 // from the inside of the corner (the vehicle swings wide into the junction box, as drivers of long vehicles do)
 // until the curve is wide enough, at most as far as the shorter leg is long.
-Vec2 widenTurn(Vec2 e, Vec2 c, Vec2 x, Fixed need) {
-    if (need.raw <= 0 || curveMinRadius(e, c, x) >= need) return c;
+Vec2 widenTurn(Vec2 e, Vec2 c, Vec2 x, Real need) {
+    if (need <= Real{} || curveMinRadius(e, c, x) >= need) return c;
     const Vec2 din = lib::mechanics::trafficDetail::normalised(c - e), dout = lib::mechanics::trafficDetail::normalised(x - c);
     const Vec2 out = lib::mechanics::trafficDetail::normalised(din - dout);
-    if (out.lengthSq().raw == 0) return c;
-    const Fixed lim = fxMin((c - e).length(), (x - c).length());
-    for (Fixed t = Fixed::fromRatio(1, 8); t <= lim; t += Fixed::fromRatio(1, 8))
+    if (out.lengthSq() == Real{}) return c;
+    const Real lim = fxMin((c - e).length(), (x - c).length());
+    for (Real t = Real::fromRatio(1, 8); t <= lim; t += Real::fromRatio(1, 8))
         if (curveMinRadius(e, c + out * t, x) >= need) return c + out * t;
     return c + out * lim;
 }
@@ -157,7 +157,7 @@ void silentRemove(Simulation& sim, Entity e) {
     if (!w.alive(e)) return;
     Unit& u = w.get<Unit>(e);
     u.flags |= kUnitSilent;
-    u.hp = Fixed{};
+    u.hp = Real{};
 }
 } // namespace
 
@@ -214,7 +214,7 @@ TrafficRules Traffic::parse(const Json& j, const std::vector<std::string>& ids, 
     r.despawn = number(c, "despawn", r.despawn, "traffic.cars", true);
     if (r.spawnMax <= r.spawnMin || r.despawn < r.spawnMax) throw std::runtime_error("traffic.cars: spawnMin < spawnMax <= despawn");
     range(c, "speed", r.speedMin, r.speedMax, "traffic.cars");
-    if (r.speedMax.raw <= 0) throw std::runtime_error("traffic.cars.speed: must be positive");
+    if (r.speedMax <= Real{}) throw std::runtime_error("traffic.cars.speed: must be positive");
     r.turnSpeed = number(c, "turnSpeed", r.turnSpeed, "traffic.cars", true);
     r.decel = number(c, "decel", r.decel, "traffic.cars", true);
     r.gap = number(c, "gap", r.gap, "traffic.cars", false);
@@ -257,7 +257,7 @@ TrafficRules Traffic::parse(const Json& j, const std::vector<std::string>& ids, 
             r.busDepots.push_back({ds[i][0].fx(), ds[i][1].fx()});
         }
     if (!r.busDepots.empty()) { r.busDepot = true; r.busCrew = b.getStr("crew", ""); }
-    if (!r.buses.empty() && r.busMax.raw <= 0) throw std::runtime_error("traffic.buses.speed: must be positive");
+    if (!r.buses.empty() && r.busMax <= Real{}) throw std::runtime_error("traffic.buses.speed: must be positive");
 
     const Json& em = j["emergency"];
     r.emergency = weighted(em["types"], "traffic.emergency.types");
@@ -266,7 +266,7 @@ TrafficRules Traffic::parse(const Json& j, const std::vector<std::string>& ids, 
     range(em, "speed", r.emMin, r.emMax, "traffic.emergency");
     range(em, "interval", r.emIntervalMin, r.emIntervalMax, "traffic.emergency");
     r.yieldRadius = number(em, "yield", r.yieldRadius, "traffic.emergency", false);
-    if (!r.emergency.empty() && r.emMax.raw <= 0) throw std::runtime_error("traffic.emergency.speed: must be positive");
+    if (!r.emergency.empty() && r.emMax <= Real{}) throw std::runtime_error("traffic.emergency.speed: must be positive");
 
     const Json& s = j["signals"];
     r.signals = !(s.type() == Json::Type::Bool && !s.boolean(true));
@@ -290,7 +290,7 @@ TrafficRules Traffic::parse(const Json& j, const std::vector<std::string>& ids, 
         }
     }
     r.placeLights = s.getBool("place", true);
-    r.lightRadius = number(s, "radius", fxMax(r.despawn, r.spawnMax) + Fixed::fromInt(4), "traffic.signals", true);
+    r.lightRadius = number(s, "radius", fxMax(r.despawn, r.spawnMax) + Real::fromInt(4), "traffic.signals", true);
 
     const Json& p = j["pedestrians"];
     r.walkTiles = p.getStr("walk");
@@ -303,9 +303,9 @@ TrafficRules Traffic::parse(const Json& j, const std::vector<std::string>& ids, 
     r.peopleMin = number(p, "spawnMin", r.peopleMin, "traffic.pedestrians", false);
     r.peopleMax = number(p, "spawnMax", r.peopleMax, "traffic.pedestrians", true);
     r.peopleDespawn = number(p, "despawn", r.peopleDespawn, "traffic.pedestrians", true);
-    r.peopleGrace = uint32_t((number(p, "grace", Fixed{}, "traffic.pedestrians", false) * Fixed::fromInt(int64_t(tickRate))).floorInt());
+    r.peopleGrace = uint32_t((number(p, "grace", Real{}, "traffic.pedestrians", false) * Real::fromInt(int64_t(tickRate))).floorInt());
     if (r.peopleMax <= r.peopleMin || r.peopleDespawn < r.peopleMax) throw std::runtime_error("traffic.pedestrians: spawnMin < spawnMax <= despawn");
-    Fixed rlo = Fixed::fromInt(r.routeMin), rhi = Fixed::fromInt(r.routeMax);
+    Real rlo = Real::fromInt(r.routeMin), rhi = Real::fromInt(r.routeMax);
     range(p, "route", rlo, rhi, "traffic.pedestrians");
     r.routeMin = std::max(1, int(rlo.toInt())); r.routeMax = std::max(r.routeMin, int(rhi.toInt()));
     range(p, "pause", r.pauseMin, r.pauseMax, "traffic.pedestrians");
@@ -418,7 +418,7 @@ void Traffic::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const J
             // sidewalks on both sides (4-neighbours walkable beyond the road), else it is left out
             for (int end = 0; end < 2; ++end) {
                 const int J = p.junction[size_t(end)];
-                if (J < 0 || net_.junctions[size_t(J)].arms() < 3 || p.len < Fixed::fromInt(2)) continue;
+                if (J < 0 || net_.junctions[size_t(J)].arms() < 3 || p.len < Real::fromInt(2)) continue;
                 const int sd = tl::trafficSideOf(p, end);
                 std::vector<int> cells;
                 int x0 = w, z0 = h, x1 = -1, z1 = -1;
@@ -428,9 +428,9 @@ void Traffic::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const J
                     for (int x = x0; x <= x1; ++x) {
                         const int cc = z * w + x;
                         if (net_.pieceAt[size_t(cc)] != int(pi) || stripAt_[size_t(cc)] >= 0) continue;
-                        const Vec2 c{Fixed::fromInt(x) + kHalf, Fixed::fromInt(z) + kHalf};
-                        const Fixed a = tl::trafficAlongOf(p, c), d = end == 0 ? a : p.len - a;
-                        if (d >= Fixed{} && d < kUnit) cells.push_back(cc);
+                        const Vec2 c{Real::fromInt(x) + kHalf, Real::fromInt(z) + kHalf};
+                        const Real a = tl::trafficAlongOf(p, c), d = end == 0 ? a : p.len - a;
+                        if (d >= Real{} && d < kUnit) cells.push_back(cc);
                     }
                 if (cells.empty()) continue;
                 // the two kerbs: walkable cells next to the strip on its two sides across the road
@@ -442,8 +442,8 @@ void Traffic::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const J
                         if (q[0] < 0 || q[1] < 0 || q[0] >= w || q[1] >= h) continue;
                         const int nc = q[1] * w + q[0];
                         if (!side[size_t(nc)] || net_.pieceAt[size_t(nc)] >= 0 || net_.junctionAt[size_t(nc)] >= 0) continue;
-                        const Fixed across = tl::trafficAcrossOf(p, Vec2{Fixed::fromInt(q[0]) + kHalf, Fixed::fromInt(q[1]) + kHalf});
-                        (across < Fixed{} ? lo : hi) = true;
+                        const Real across = tl::trafficAcrossOf(p, Vec2{Real::fromInt(q[0]) + kHalf, Real::fromInt(q[1]) + kHalf});
+                        (across < Real{} ? lo : hi) = true;
                     }
                 }
                 if (!lo || !hi) continue;
@@ -508,8 +508,8 @@ void Traffic::setup(Simulation& sim, GameHost& m, const Json& rulesJson, const J
         if (ix1 < 0 || ix0 <= jn.x0 || iz0 <= jn.z0 || ix1 >= jn.x1 || iz1 >= jn.z1) continue;   // none, or not an island
         Ring& r = ring_[i];
         r.on = true;
-        r.x0 = Fixed::fromRatio(jn.x0 + ix0, 2); r.x1 = Fixed::fromRatio(ix1 + 1 + jn.x1 + 1, 2);
-        r.z0 = Fixed::fromRatio(jn.z0 + iz0, 2); r.z1 = Fixed::fromRatio(iz1 + 1 + jn.z1 + 1, 2);
+        r.x0 = Real::fromRatio(jn.x0 + ix0, 2); r.x1 = Real::fromRatio(ix1 + 1 + jn.x1 + 1, 2);
+        r.z0 = Real::fromRatio(jn.z0 + iz0, 2); r.z1 = Real::fromRatio(iz1 + 1 + jn.z1 + 1, 2);
     }
     // sidewalk islands: cells that can reach each other on foot share a number (a goal on another island is known at once)
     island_.assign(walk_.size(), -1);
@@ -572,7 +572,7 @@ void Traffic::findStops(Simulation& sim) {
         BusStop s;
         s.piece = piece;
         s.dir = int8_t((tl::trafficLaneAcross(net_, P, 1, 0) >= P.centre()) == high ? 1 : -1);
-        s.along = fxClamp(tl::trafficAlongOf(P, f.p), Fixed::fromInt(P.along0 + 2), Fixed::fromInt(P.along1 - 1));
+        s.along = fxClamp(tl::trafficAlongOf(P, f.p), Real::fromInt(P.along0 + 2), Real::fromInt(P.along1 - 1));
         s.kerb = f.p;
         stops_.push_back(s);
     }
@@ -583,9 +583,9 @@ void Traffic::findStops(Simulation& sim) {
             for (int dir = -1; dir <= 1; dir += 2) {
                 BusStop s;
                 s.piece = int32_t(pi); s.dir = int8_t(dir);
-                s.along = Fixed::fromRatio(P.along0 + P.along1 + 1, 2);
-                const Fixed sign = tl::trafficLaneAcross(net_, P, dir, 0) >= P.centre() ? kUnit : -kUnit;
-                s.kerb = tl::trafficDetail::at(P, s.along, P.centre() + sign * (Fixed::fromInt(P.width()) / 2 + kHalf));
+                s.along = Real::fromRatio(P.along0 + P.along1 + 1, 2);
+                const Real sign = tl::trafficLaneAcross(net_, P, dir, 0) >= P.centre() ? kUnit : -kUnit;
+                s.kerb = tl::trafficDetail::at(P, s.along, P.centre() + sign * (Real::fromInt(P.width()) / 2 + kHalf));
                 stops_.push_back(s);
             }
         }
@@ -595,7 +595,7 @@ void Traffic::findStops(Simulation& sim) {
     std::vector<BusStop> kept;
     for (auto& s : stops_) {
         bool twin = false;
-        for (auto& k : kept) twin = twin || (k.piece == s.piece && k.dir == s.dir && fxAbs(k.along - s.along) < Fixed::fromInt(3));
+        for (auto& k : kept) twin = twin || (k.piece == s.piece && k.dir == s.dir && fxAbs(k.along - s.along) < Real::fromInt(3));
         if (!twin) kept.push_back(s);
     }
     stops_ = std::move(kept);
@@ -608,7 +608,7 @@ tl::TrafficLight Traffic::light(Simulation& sim, int j, tl::TrafficAxis axis) co
     return tl::trafficLight(rules_.timing, offset_[size_t(j)], sim.tick(), axis);
 }
 
-int Traffic::junctionAt(Fixed x, Fixed z) const {
+int Traffic::junctionAt(Real x, Real z) const {
     const int cx = int(x.floorInt()), cz = int(z.floorInt());
     int best = -1; int64_t bd = 0;
     for (size_t i = 0; i < net_.junctions.size(); ++i) {
@@ -624,12 +624,12 @@ int Traffic::junctionAt(Fixed x, Fixed z) const {
 // Is the lane a car takes out of the junction at route point `i` held up just past the box: a car (driven or
 // parked, not this one) standing or crawling within its own length plus one cell of the first lane point after the
 // turn, in that lane (not the kerb lane beside it)?
-bool Traffic::exitBlocked(Simulation& sim, const TrafficCar& c, size_t i, Fixed halfLen) const {
+bool Traffic::exitBlocked(Simulation& sim, const TrafficCar& c, size_t i, Real halfLen) const {
     size_t n = i + 1;
     while (n < c.route.size() && c.route[n].turn) ++n;
     if (n + 1 >= c.route.size()) return false;
     const Vec2 e = c.route[n].p, dir = tl::trafficDetail::normalised(c.route[n + 1].p - e);
-    if (dir.lengthSq().raw <= 0) return false;
+    if (dir.lengthSq() <= Real{}) return false;
     World& w = sim.world();
     Driving* drv = m_->driving();
     if (!drv || !drv->active()) return false;
@@ -637,11 +637,11 @@ bool Traffic::exitBlocked(Simulation& sim, const TrafficCar& c, size_t i, Fixed 
         const auto& o = *vehicles::driveOf(w, oe);
         if (oe == c.e) continue;
         auto* u = w.tryGet<Unit>(oe);
-        if (!u || u->hp.raw <= 0 || (u->flags & kUnitOffMap)) continue;
+        if (!u || u->hp <= Real{} || (u->flags & kUnitOffMap)) continue;
         const Vec2 rel = v2(w.get<Transform>(oe).pos) - e;
-        const Fixed ahead = rel.dot(dir), side = tl::trafficDetail::cross(dir, rel);
-        if (ahead < -kHalf || ahead > halfLen * 2 + kUnit || fxAbs(side) > Fixed::fromRatio(2, 5)) continue;
-        if (fxAbs(tl::vehicleForwardSpeed(o.controller)) < Fixed::fromInt(1)) return true;
+        const Real ahead = rel.dot(dir), side = tl::trafficDetail::cross(dir, rel);
+        if (ahead < -kHalf || ahead > halfLen * 2 + kUnit || fxAbs(side) > Real::fromRatio(2, 5)) continue;
+        if (fxAbs(tl::vehicleForwardSpeed(o.controller)) < Real::fromInt(1)) return true;
     }
     return false;
 }
@@ -714,8 +714,8 @@ void Traffic::focus(Simulation& sim, std::vector<Vec2>& out) const {
 }
 
 namespace {
-Fixed nearestSq(const std::vector<Vec2>& foci, Vec2 p) {
-    Fixed best = Fixed::fromInt(1 << 20);
+Real nearestSq(const std::vector<Vec2>& foci, Vec2 p) {
+    Real best = Real::fromInt(1 << 20);
     for (auto& f : foci) best = fxMin(best, (f - p).lengthSq());
     return best;
 }
@@ -834,8 +834,8 @@ void Traffic::collect(Simulation& sim) {
     for (const SimEvent& ev : sim.events()) {
         const uint16_t cue = weaponCueEventType(ev.type, ev.flags);
         if (cue != kEvAttack && ev.type != kEvHit && ev.type != kEvDied) continue;
-        Fixed blow{};
-        if (ev.type == kEvHit && st->blows.size() < 1024) st->blows.push_back({ev.a, Fixed::fromRaw(ev.value), sim.tick()});
+        Real blow{};
+        if (ev.type == kEvHit && st->blows.size() < 1024) st->blows.push_back({ev.a, fromQ16(ev.value), sim.tick()});
         if (ev.type == kEvDied) for (auto& b : st->blows) if (b.e == ev.a) blow = fxMax(blow, b.damage);
         if (st->happened.size() < 4096) st->happened.push_back({cue, ev.type == kEvDied ? uint16_t(ev.value) : uint16_t(0), ev.pos, ev.a, ev.b, blow});
     }
@@ -848,7 +848,7 @@ void Traffic::collect(Simulation& sim) {
 void Traffic::syncLights(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci) {
     if (!rules_.placeLights || rules_.light[0] == UINT16_MAX || foci.empty()) return;
     World& w = sim.world();
-    const Fixed R = rules_.lightRadius, out = R + Fixed::fromInt(4);
+    const Real R = rules_.lightRadius, out = R + Real::fromInt(4);
     // too far from every hero: remove (with some slack, so a hero pacing at the edge does not churn them)
     for (size_t i = 0; i < st.lit.size();) {
         if (nearestSq(foci, net_.junctions[size_t(st.lit[i])].centre()) <= out * out) { ++i; continue; }
@@ -886,13 +886,13 @@ void Traffic::placeLightsAt(Simulation& sim, TrafficStore& st, int junction) {
             const auto& p = net_.pieces[size_t(pi)];
             const int out = tl::trafficExitDirAt(net_, int(ji), sd), in = -out;   // traffic of this arm drives `in` into the box
             if (tl::trafficLanes(p, in) <= 0) continue;                    // a one-way arm leaving the box
-            const Fixed edge = tl::trafficPieceEnd(p, in);                 // stop line
+            const Real edge = tl::trafficPieceEnd(p, in);                 // stop line
             // the curb on the right of the incoming traffic, just outside the band, a little before the stop line
-            const Fixed laneOuter = tl::trafficLaneAcross(net_, p, in, 0) - p.centre();
-            const Fixed sign = laneOuter.raw >= 0 ? kUnit : -kUnit;
-            const Fixed across = p.centre() + sign * (Fixed::fromInt(p.width()) / 2 + Fixed::fromRatio(3, 10));
-            const Fixed back = stripAtEnd(p, in > 0 ? 1 : 0) ? Fixed::fromRatio(13, 10) : Fixed::fromRatio(3, 10);   // before the crossing
-            const Fixed along = edge - Fixed::fromInt(in) * back;
+            const Real laneOuter = tl::trafficLaneAcross(net_, p, in, 0) - p.centre();
+            const Real sign = laneOuter >= Real{} ? kUnit : -kUnit;
+            const Real across = p.centre() + sign * (Real::fromInt(p.width()) / 2 + Real::fromRatio(3, 10));
+            const Real back = stripAtEnd(p, in > 0 ? 1 : 0) ? Real::fromRatio(13, 10) : Real::fromRatio(3, 10);   // before the crossing
+            const Real along = edge - Real::fromInt(in) * back;
             const Vec2 pos = tl::trafficDetail::at(p, along, across);
             const Entity e = m_->spawn(sim, rules_.light[0], 0, v3(pos));
             if (!e.valid()) continue;
@@ -906,7 +906,7 @@ void Traffic::placeLightsAt(Simulation& sim, TrafficStore& st, int junction) {
 void Traffic::updateLights(Simulation& sim, TrafficStore& st) {
     World& w = sim.world();
     for (auto& l : st.lights) {
-        if (!w.alive(l.e) || w.get<Unit>(l.e).hp.raw <= 0) continue;
+        if (!w.alive(l.e) || w.get<Unit>(l.e).hp <= Real{}) continue;
         const uint8_t s = uint8_t(light(sim, l.junction, tl::TrafficAxis(l.axis)));
         if (s == l.shown) continue;
         l.shown = s;
@@ -918,15 +918,15 @@ void Traffic::updateLights(Simulation& sim, TrafficStore& st) {
 
 void Traffic::extendRoute(Simulation& sim, TrafficCar& c) {
     // how tight a turn this car can follow at turning speed (with a margin for its slow steering rack)
-    Fixed needR{};
+    Real needR{};
     if (Driving* drv = m_->driving(); drv && sim.world().alive(c.e) && sim.world().has<Unit>(c.e)) {
         const uint16_t ty = sim.world().get<Unit>(c.e).type;
         for (auto& t : drv->rules().vehicles)
             if (t.type == ty) {
                 const Axles ax = axlesOf(&t, mpc_);
-                if (ax.base.raw > 0) {
-                    const Fixed ts = t.length / 2 > Fixed::fromRatio(4, 5) ? fxMin(rules_.turnSpeed, Fixed::fromRatio(5, 2)) : rules_.turnSpeed;
-                    needR = minTurnRadius(ax, ts) * Fixed::fromRatio(5, 4);
+                if (ax.base > Real{}) {
+                    const Real ts = t.length / 2 > Real::fromRatio(4, 5) ? fxMin(rules_.turnSpeed, Real::fromRatio(5, 2)) : rules_.turnSpeed;
+                    needR = minTurnRadius(ax, ts) * Real::fromRatio(5, 4);
                 }
                 break;
             }
@@ -941,15 +941,15 @@ void Traffic::extendRoute(Simulation& sim, TrafficCar& c) {
         int Q = c.tailPiece, s2 = -s;
         if (J < 0) {   // dead end / map edge: turn around on the road
             const int k2 = std::min(k, std::max(P.lanes - 1, 0));
-            const Fixed back = fxMin(Fixed::fromInt(2), tl::trafficPieceLength(P));
-            const Vec2 X = tl::trafficLanePoint(net_, P, s2, k2, tl::trafficPieceEnd(P, s) - Fixed::fromInt(s) * back);
-            const Vec2 C = (E + X) * kHalf + tl::trafficDir(P, tl::trafficPieceEnd(P, s), s) * Fixed::fromRatio(1, 2);
+            const Real back = fxMin(Real::fromInt(2), tl::trafficPieceLength(P));
+            const Vec2 X = tl::trafficLanePoint(net_, P, s2, k2, tl::trafficPieceEnd(P, s) - Real::fromInt(s) * back);
+            const Vec2 C = (E + X) * kHalf + tl::trafficDir(P, tl::trafficPieceEnd(P, s), s) * Real::fromRatio(1, 2);
             tl::trafficCurve(E, C, X, 5, pts);
             for (auto& q : pts) c.route.push_back({q, -1, 0, 1});
             c.tailDir = int8_t(s2); c.tailLane = uint8_t(k2);
             const auto& PP = net_.pieces[size_t(Q)];
             const int jEnd = PP.junction[s2 > 0 ? 1 : 0];
-            for (const Vec2& q : tl::trafficLaneCurve(net_, PP, s2, k2, tl::trafficPieceEnd(P, s) - Fixed::fromInt(s) * back)) c.route.push_back({q, -1, 0, 0});
+            for (const Vec2& q : tl::trafficLaneCurve(net_, PP, s2, k2, tl::trafficPieceEnd(P, s) - Real::fromInt(s) * back)) c.route.push_back({q, -1, 0, 0});
             c.route.push_back({tl::trafficLanePoint(net_, PP, s2, k2, tl::trafficPieceEnd(PP, s2)), int32_t(jEnd), uint8_t(tl::trafficApproachAxis(PP, s2 > 0 ? 1 : 0)), 0});
             continue;
         }
@@ -1003,8 +1003,8 @@ void Traffic::extendRoute(Simulation& sim, TrafficCar& c) {
             for (int n = 0; n < 4; ++n) { pts.push_back((left ? lh : rh)[k0]); if (k0 == k1) break; k0 = (k0 + 1) % 4; }
             pts.push_back(X);
         } else if (Q == c.tailPiece) {   // nowhere else to go: U-turn inside the box
-            const Fixed depth = Fixed::fromInt(P.axis == tl::TrafficAxis::X ? jn.x1 - jn.x0 + 1 : jn.z1 - jn.z0 + 1);
-            const Vec2 C = (E + X) * kHalf + tl::trafficDir(P, tl::trafficPieceEnd(P, s), s) * (depth * Fixed::fromRatio(3, 4));
+            const Real depth = Real::fromInt(P.axis == tl::TrafficAxis::X ? jn.x1 - jn.x0 + 1 : jn.z1 - jn.z0 + 1);
+            const Vec2 C = (E + X) * kHalf + tl::trafficDir(P, tl::trafficPieceEnd(P, s), s) * (depth * Real::fromRatio(3, 4));
             tl::trafficCurve(E, C, X, 6, pts);
         } else if (!P.curved() && !QP.curved() && QP.axis == P.axis) {
             pts.push_back(X);
@@ -1013,11 +1013,11 @@ void Traffic::extendRoute(Simulation& sim, TrafficCar& c) {
             tl::trafficCurve(E, C, X, 6, pts);
         } else {   // spline roads: the curve through the point where the way in and the way out meet
             const Vec2 din = tl::trafficDir(P, tl::trafficPieceEnd(P, s), s), dout = tl::trafficDir(QP, tl::trafficPieceStart(QP, s2), s2);
-            const Fixed den = tl::trafficDetail::cross(din, dout);
+            const Real den = tl::trafficDetail::cross(din, dout);
             Vec2 C = (E + X) * kHalf;
-            if (fxAbs(den) > Fixed::fromRatio(1, 20)) {
-                const Fixed u = tl::trafficDetail::cross(X - E, dout) / den;
-                if (u > Fixed{} && u < (X - E).length() * 2) C = widenTurn(E, E + din * u, X, needR);
+            if (fxAbs(den) > Real::fromRatio(1, 20)) {
+                const Real u = tl::trafficDetail::cross(X - E, dout) / den;
+                if (u > Real{} && u < (X - E).length() * 2) C = widenTurn(E, E + din * u, X, needR);
             }
             tl::trafficCurve(E, C, X, 6, pts);
         }
@@ -1050,13 +1050,13 @@ bool Traffic::reroute(Simulation& sim, TrafficCar& c, Vec2 pos, Vec2 fwd) {
     c.route.clear(); c.wp = 0;
     if (piece < 0 && junction >= 0) {
         const auto& jn = net_.junctions[size_t(junction)];
-        Fixed best{}; int bestSide = -1;
+        Real best{}; int bestSide = -1;
         for (int sd = 0; sd < 4; ++sd) {
             const int q = jn.piece[size_t(sd)];
             if (q < 0 || net_.pieces[size_t(q)].lanes <= 0) continue;
             const int od = tl::trafficExitDirAt(net_, junction, sd);
             if (tl::trafficLanes(net_.pieces[size_t(q)], od) <= 0) continue;
-            const Fixed d = tl::trafficDir(net_.pieces[size_t(q)], tl::trafficPieceStart(net_.pieces[size_t(q)], od), od).dot(fwd);
+            const Real d = tl::trafficDir(net_.pieces[size_t(q)], tl::trafficPieceStart(net_.pieces[size_t(q)], od), od).dot(fwd);
             if (bestSide < 0 || d > best) { best = d; bestSide = sd; }
         }
         if (bestSide < 0) return false;
@@ -1071,16 +1071,16 @@ bool Traffic::reroute(Simulation& sim, TrafficCar& c, Vec2 pos, Vec2 fwd) {
     }
     if (piece < 0) return false;
     const auto& P = net_.pieces[size_t(piece)];
-    int s = tl::trafficDir(P, tl::trafficAlongOf(P, pos), 1).dot(fwd).raw >= 0 ? 1 : -1;
+    int s = tl::trafficDir(P, tl::trafficAlongOf(P, pos), 1).dot(fwd) >= Real{} ? 1 : -1;
     if (tl::trafficLanes(P, s) <= 0) s = -s;   // a one-way road: its own way
     if (tl::trafficLanes(P, s) <= 0) return false;
-    int lane = 0; Fixed bd{};
+    int lane = 0; Real bd{};
     for (int k = 0; k < tl::trafficLanes(P, s); ++k) {
-        const Fixed d = fxAbs(tl::trafficLaneAcross(net_, P, s, k) - tl::trafficAcrossOf(P, pos));
+        const Real d = fxAbs(tl::trafficLaneAcross(net_, P, s, k) - tl::trafficAcrossOf(P, pos));
         if (k == 0 || d < bd) { bd = d; lane = k; }
     }
     // rejoin a little ahead of where the car is
-    const Fixed along = fxClamp(tl::trafficAlongOf(P, pos) + Fixed::fromInt(s) * Fixed::fromRatio(3, 2), tl::trafficPieceStart(P, 1), tl::trafficPieceEnd(P, 1));
+    const Real along = fxClamp(tl::trafficAlongOf(P, pos) + Real::fromInt(s) * Real::fromRatio(3, 2), tl::trafficPieceStart(P, 1), tl::trafficPieceEnd(P, 1));
     c.route.push_back({tl::trafficLanePoint(net_, P, s, lane, along), -1, 0, 0});
     c.tailPiece = int32_t(piece); c.tailDir = int8_t(s); c.tailLane = uint8_t(lane);
     for (const Vec2& q : tl::trafficLaneCurve(net_, P, s, lane, along)) c.route.push_back({q, -1, 0, 0});
@@ -1090,7 +1090,7 @@ bool Traffic::reroute(Simulation& sim, TrafficCar& c, Vec2 pos, Vec2 fwd) {
 
 // A random cell of the square around a hero that is a lane of a driven road, in the spawn ring: the cost does not
 // depend on the size of the city.
-bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Fixed minDist, uint8_t kind, int service, Entity* out) {
+bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Real minDist, uint8_t kind, int service, Entity* out) {
     const auto& fleet = service >= 0 ? rules_.services[size_t(service)].types : kind == kTrafficBus ? rules_.buses : kind == kTrafficEmergency ? rules_.emergency : rules_.cars;
     if (fleet.empty()) return false;
     World& w = sim.world();
@@ -1123,7 +1123,7 @@ bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2
             if (LP.length() < 3) continue;
             const int a = sim.rng().range(LP.along0 + 1, LP.along1 - 1);
             if (LP.curved()) {
-                const Vec2 q = tl::trafficDetail::curvePoint(LP, Fixed::fromInt(a));
+                const Vec2 q = tl::trafficDetail::curvePoint(LP, Real::fromInt(a));
                 cx = int(q.x.floorInt()); cz = int(q.y.floorInt());
             } else {
                 cx = LP.axis == tl::TrafficAxis::X ? a : LP.across0;
@@ -1134,27 +1134,27 @@ bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2
         const int pi = net_.pieceAt[size_t(cz * net_.w + cx)];
         if (pi < 0) continue;
         const auto& P = net_.pieces[size_t(pi)];
-        const Vec2 cellMid{Fixed::fromInt(cx) + kHalf, Fixed::fromInt(cz) + kHalf};
+        const Vec2 cellMid{Real::fromInt(cx) + kHalf, Real::fromInt(cz) + kHalf};
         // spline roads: the along of the cell on the centre line (whole cells, as the grid has them)
         const int ac = P.curved() ? int(tl::trafficAlongOf(P, cellMid).floorInt()) : P.axis == tl::TrafficAxis::X ? cx : cz;
         if (P.lanes <= 0 || P.length() < 3 || ac <= P.along0 || ac >= P.along1) continue;   // keep away from the junctions
         int s = sim.rng().below(2) ? 1 : -1;
         if (!foci.empty()) {   // heading toward the hero rather than out of the simulated area
             Vec2 near = foci[0];
-            const Vec2 here{Fixed::fromInt(cx) + kHalf, Fixed::fromInt(cz) + kHalf};
+            const Vec2 here{Real::fromInt(cx) + kHalf, Real::fromInt(cz) + kHalf};
             for (auto& f : foci) if ((f - here).lengthSq() < (near - here).lengthSq()) near = f;
-            const Fixed toward = tl::trafficDir(P, Fixed::fromInt(ac), 1).dot(near - here);
-            if (fxAbs(toward) > Fixed::fromInt(3)) s = toward.raw > 0 ? 1 : -1;
+            const Real toward = tl::trafficDir(P, Real::fromInt(ac), 1).dot(near - here);
+            if (fxAbs(toward) > Real::fromInt(3)) s = toward > Real{} ? 1 : -1;
         }
         if (onLine) s = onLine->dir;
         if (tl::trafficLanes(P, s) <= 0) { if (onLine) continue; s = -s; }   // one-way roads
         const uint16_t lineLeg = onLine ? onLine->leg : 0;
         const int nl = tl::trafficLanes(P, s);
         const int k = kind == kTrafficBus ? nl - 1 : int(sim.rng().below(uint32_t(nl)));   // buses keep to the kerb
-        const Fixed along = Fixed::fromInt(ac) + Fixed::fromRatio(int(sim.rng().below(8)), 8);
+        const Real along = Real::fromInt(ac) + Real::fromRatio(int(sim.rng().below(8)), 8);
         const Vec2 pos = tl::trafficLanePoint(net_, P, s, k, along);
         if (!foci.empty() && !(onLine && rules_.busDepot)) {   // a depot's bus comes out at the depot, seen or not
-            const Fixed d2 = nearestSq(foci, pos);
+            const Real d2 = nearestSq(foci, pos);
             if (d2 < minDist * minDist || d2 > rules_.spawnMax * rules_.spawnMax) continue;
         }
         if (!gs.grid.passableAt(v3(pos), kLayerGround)) continue;
@@ -1163,13 +1163,13 @@ bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2
         bool clear = true;
         const uint16_t type = pick(sim, fleet);
         if (type == UINT16_MAX) return false;
-        const Fixed body = m_->rules().types[type].radius;
+        const Real body = m_->rules().types[type].radius;
         w.each<Unit, Transform>([&](Entity o, const Unit&, const Transform&) { // current-tick occupancy
             auto* ou = w.tryGet<Unit>(o);
-            if (!ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
+            if (!ou || ou->hp <= Real{} || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
             const Vec2 rel = v2(w.get<Transform>(o).pos) - pos;
-            if (fxAbs(tl::trafficDetail::cross(dir, rel)) < Fixed::fromRatio(7, 10) &&
-                fxAbs(rel.dot(dir)) < Fixed::fromInt(3) + body + m_->rules().types[ou->type].radius) clear = false;
+            if (fxAbs(tl::trafficDetail::cross(dir, rel)) < Real::fromRatio(7, 10) &&
+                fxAbs(rel.dot(dir)) < Real::fromInt(3) + body + m_->rules().types[ou->type].radius) clear = false;
         });
         if (!clear) continue;
         const Entity e = m_->spawn(sim, type, service >= 0 ? rules_.services[size_t(service)].owner : rules_.carOwner, v3(pos));
@@ -1178,8 +1178,8 @@ bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2
         TrafficCar c;
         c.e = e;
         c.kind = kind;
-        const Fixed lo = service >= 0 ? rules_.services[size_t(service)].speedMin : kind == kTrafficBus ? rules_.busMin : kind == kTrafficEmergency ? rules_.emMin : rules_.speedMin;
-        const Fixed hi = service >= 0 ? rules_.services[size_t(service)].speedMax : kind == kTrafficBus ? rules_.busMax : kind == kTrafficEmergency ? rules_.emMax : rules_.speedMax;
+        const Real lo = service >= 0 ? rules_.services[size_t(service)].speedMin : kind == kTrafficBus ? rules_.busMin : kind == kTrafficEmergency ? rules_.emMin : rules_.speedMin;
+        const Real hi = service >= 0 ? rules_.services[size_t(service)].speedMax : kind == kTrafficBus ? rules_.busMax : kind == kTrafficEmergency ? rules_.emMax : rules_.speedMax;
         c.service = int8_t(service);
         c.line = int16_t(line); c.lineLeg = lineLeg;
         if (out) *out = e;
@@ -1189,7 +1189,7 @@ bool Traffic::spawnCar(Simulation& sim, TrafficStore& st, const std::vector<Vec2
         for (const Vec2& q : tl::trafficLaneCurve(net_, P, s, k, along)) c.route.push_back({q, -1, 0, 0});
         c.route.push_back({tl::trafficLanePoint(net_, P, s, k, tl::trafficPieceEnd(P, s)), int32_t(P.junction[s > 0 ? 1 : 0]), uint8_t(tl::trafficApproachAxis(P, s > 0 ? 1 : 0)), 0});
         c.wp = 1;
-        m_->driving()->adopt(sim, e, c.cruise * Fixed::fromRatio(3, 4));
+        m_->driving()->adopt(sim, e, c.cruise * Real::fromRatio(3, 4));
         insertSorted(st.cars, std::move(c));
         return true;
     }
@@ -1203,15 +1203,15 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
     // gone, wrecked or taken by a hero: no longer traffic
     for (size_t i = 0; i < st.cars.size();) {
         TrafficCar& c = st.cars[i];
-        const vehicles::VehicleDrive* dc = w.alive(c.e) && w.get<Unit>(c.e).hp.raw > 0 ? drv->car(sim, c.e) : nullptr;
+        const vehicles::VehicleDrive* dc = w.alive(c.e) && w.get<Unit>(c.e).hp > Real{} ? drv->car(sim, c.e) : nullptr;
         if (dc && !dc->driver.valid()) { ++i; continue; }
         if (dc && dc->driver.valid() && (rules_.driverPerson != UINT16_MAX || c.citizen >= 0)) {   // hijacked: the driver gets out on the far side
             const Vec3 cp = w.get<Transform>(c.e).pos, hp = w.get<Transform>(dc->driver).pos;
             Vec3 away = flat(cp - hp);
-            const Fixed l = away.length();
-            away = l.raw > 0 ? away / l : Vec3{kUnit, Fixed{}, Fixed{}};
-            Vec3 spot = cp + away * Fixed::fromRatio(4, 5);
-            if (!m_->state(sim).grid.passableAt(spot, kLayerGround)) spot = cp - away * Fixed::fromRatio(4, 5);
+            const Real l = away.length();
+            away = l > Real{} ? away / l : Vec3{kUnit, Real{}, Real{}};
+            Vec3 spot = cp + away * Real::fromRatio(4, 5);
+            if (!m_->state(sim).grid.passableAt(spot, kLayerGround)) spot = cp - away * Real::fromRatio(4, 5);
             const bool room = m_->state(sim).grid.passableAt(spot, kLayerGround);
             if (c.citizen >= 0) {   // a citizen on his way: he is on the street now and goes on on foot
                 const Entity pe = tripDriverOut(sim, st, c, spot, room);
@@ -1220,7 +1220,7 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
                 const Entity pe = m_->spawn(sim, rules_.driverPerson, rules_.peopleOwner, spot);
                 if (pe.valid()) {
                     TrafficPerson p; p.e = pe; p.hp = w.get<Unit>(pe).hp; p.lastPos = spot;
-                    p.side = Fixed::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
+                    p.side = Real::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
                     insertSorted(st.people, p);
                     panic(sim, *byEntity(st.people, pe), v2(hp));
                 }
@@ -1236,7 +1236,7 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
             if (c.task != kTaskNone && c.task != kTaskTrip) continue;   // on call: it gets there wherever the heroes are
             const bool depotBus = rules_.busDepot && c.kind == kTrafficBus && c.service < 0;   // depot buses run citywide
             const Vec2 p = v2(w.get<Transform>(c.e).pos);
-            const Fixed d2 = nearestSq(foci, p);
+            const Real d2 = nearestSq(foci, p);
             const bool stuckAway = c.stopped > sim.tickRate() * 30 && d2 > rules_.spawnMin * rules_.spawnMin;
             const bool lostAway = c.lostSince && sim.tick() - c.lostSince > sim.tickRate() * 5 && d2 > rules_.spawnMin * rules_.spawnMin;
             // a depot bus wedged or off the road out of sight is towed in: its driver brings the next one out of the depot
@@ -1248,17 +1248,17 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
             }
         }
     for (size_t i = 0; i < st.cars.size();) {
-        if (w.get<Unit>(st.cars[i].e).hp.raw <= 0) { dropCall(sim, st, st.cars[i]); st.cars.erase(st.cars.begin() + long(i)); continue; }
+        if (w.get<Unit>(st.cars[i].e).hp <= Real{}) { dropCall(sim, st, st.cars[i]); st.cars.erase(st.cars.begin() + long(i)); continue; }
         ++i;
     }
     responders(sim, st);
     trips(sim, st);
     for (size_t i = 0; i < st.cars.size();) {   // drove into its station
-        if (w.get<Unit>(st.cars[i].e).hp.raw <= 0) { st.cars.erase(st.cars.begin() + long(i)); continue; }
+        if (w.get<Unit>(st.cars[i].e).hp <= Real{}) { st.cars.erase(st.cars.begin() + long(i)); continue; }
         ++i;
     }
     // top up: the first tick fills the whole area, later ones only out of sight; a couple per tick at most
-    const Fixed minDist = st.placed ? rules_.spawnMin : Fixed::fromInt(4);
+    const Real minDist = st.placed ? rules_.spawnMin : Real::fromInt(4);
     int count[3] = {0, 0, 0};
     for (auto& c : st.cars) if (c.service < 0) count[c.kind]++;
     int budget = st.placed ? (base_ ? std::max(1, (rules_.maxCars - count[kTrafficCar]) / 10) : 1) : rules_.maxCars * 3;   // the first tick fills the streets; scaled limits (a server) catch up fast
@@ -1280,8 +1280,8 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
                 if (!ds) continue;
                 const auto& P = net_.pieces[size_t(ds->piece)];
                 const Vec2 at = v2(w.get<Transform>(c.e).pos);
-                const Fixed reach = Fixed::fromInt(int(P.length()) / 2 + 2);
-                const Vec2 mid = tl::trafficLanePoint(net_, P, ds->dir, 0, (Fixed::fromInt(P.along0) + Fixed::fromInt(P.along1)) / 2);
+                const Real reach = Real::fromInt(int(P.length()) / 2 + 2);
+                const Vec2 mid = tl::trafficLanePoint(net_, P, ds->dir, 0, (Real::fromInt(P.along0) + Real::fromInt(P.along1)) / 2);
                 if ((at - mid).lengthSq() > reach * reach || hasLivePassengers(w, c.e)) continue;
                 tripGone(sim, st, c); busGone(sim, st, c.e); silentRemove(sim, c.e);
                 st.cars.erase(st.cars.begin() + long(i));
@@ -1304,7 +1304,7 @@ void Traffic::cars(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& f
         const int j = cell >= 0 && size_t(cell) < net_.junctionAt.size() ? net_.junctionAt[size_t(cell)] : -1;
         if (j < 0 || !ring_[size_t(j)].on) continue;
         bool longOne = false;
-        for (auto& t : drv->rules().vehicles) if (t.type == w.get<Unit>(c.e).type) longOne = t.length > Fixed::fromInt(2);
+        for (auto& t : drv->rules().vehicles) if (t.type == w.get<Unit>(c.e).type) longOne = t.length > Real::fromInt(2);
         auto it = std::lower_bound(occupied_.begin(), occupied_.end(), j, [](const Occupied& o, int32_t q) { return o.junction < q; });
         if (it == occupied_.end() || it->junction != j) it = occupied_.insert(it, {j, 0, false});
         it->count++; it->longOne = it->longOne || longOne;
@@ -1328,17 +1328,17 @@ void Traffic::plan(Simulation& sim, TrafficStore& st, TrafficCar& c) {
         return;
     }
     const Vec2 pos = v2(w.get<Transform>(c.e).pos);
-    const Fixed yaw = dc->controller.yaw;
+    const Real yaw = dc->controller.yaw;
     const Vec2 fwd{fxSinTurns(yaw), fxCosTurns(yaw)};
-    const Fixed v = tl::vehicleForwardSpeed(dc->controller);
+    const Real v = tl::vehicleForwardSpeed(dc->controller);
     const auto* vt = [&]() -> const vehicles::VehicleType* { for (auto& t : drv->rules().vehicles) if (t.type == w.get<Unit>(c.e).type) return &t; return nullptr; }();
-    const Fixed halfLen = vt ? vt->length / 2 : kHalf, halfWid = vt ? vt->width / 2 : Fixed::fromRatio(1, 4);
+    const Real halfLen = vt ? vt->length / 2 : kHalf, halfWid = vt ? vt->width / 2 : Real::fromRatio(1, 4);
 
     // advance along the route
     while (c.wp < c.route.size()) {
         const Vec2 q = c.route[c.wp].p;
-        if ((q - pos).lengthSq() < (fireResponse&&c.ignore.valid()&&sim.tick()<c.ignoreUntil?Fixed::fromRatio(1,25):Fixed::fromRatio(9,25))) { ++c.wp; continue; }
-        if (c.wp > 0 && (pos - q).dot(q - c.route[c.wp - 1].p).raw > 0) { ++c.wp; continue; }   // passed it
+        if ((q - pos).lengthSq() < (fireResponse&&c.ignore.valid()&&sim.tick()<c.ignoreUntil?Real::fromRatio(1,25):Real::fromRatio(9,25))) { ++c.wp; continue; }
+        if (c.wp > 0 && (pos - q).dot(q - c.route[c.wp - 1].p) > Real{}) { ++c.wp; continue; }   // passed it
         break;
     }
     if (c.wp > 8) { c.route.erase(c.route.begin(), c.route.begin() + (c.wp - 1)); c.wp = 1; }
@@ -1346,7 +1346,7 @@ void Traffic::plan(Simulation& sim, TrafficStore& st, TrafficCar& c) {
     extendRoute(sim, c);
     // pushed off the route (hit by the hero, a crash): find the road again
     const Vec2 from = c.wp > 0 ? c.route[c.wp - 1].p : pos;
-    const bool off = c.wp >= c.route.size() || segDistSq(pos, from, c.route[c.wp].p) > Fixed::fromRatio(9, 4);
+    const bool off = c.wp >= c.route.size() || segDistSq(pos, from, c.route[c.wp].p) > Real::fromRatio(9, 4);
     if (off) {
         if (reroute(sim, c, pos, fwd)) { c.lostSince = 0; extendRoute(sim, c); }
         else if (!c.lostSince) c.lostSince = std::max<uint32_t>(sim.tick(), 1);
@@ -1362,76 +1362,76 @@ void Traffic::plan(Simulation& sim, TrafficStore& st, TrafficCar& c) {
         const int hc = m_->state(sim).grid.cellOf(v3(pos));
         const int pi = hc >= 0 && size_t(hc) < net_.pieceAt.size() ? net_.pieceAt[size_t(hc)] : -1;
         if (pi >= 0 && net_.pieces[size_t(pi)].curved()) {
-            const Fixed lw = net_.pieces[size_t(pi)].laneW;
-            if (lw.raw > 0 && vt->width * 4 > lw * 3) {
-                const Fixed bias = fxMin(fxMax((lw - vt->width) / 2, Fixed{}) + Fixed::fromRatio(1, 10), Fixed::fromRatio(1, 5));
+            const Real lw = net_.pieces[size_t(pi)].laneW;
+            if (lw > Real{} && vt->width * 4 > lw * 3) {
+                const Real bias = fxMin(fxMax((lw - vt->width) / 2, Real{}) + Real::fromRatio(1, 10), Real::fromRatio(1, 5));
                 for (size_t i = 0; i + 1 < pts.size(); ++i) {
                     const Vec2 d = tl::trafficDetail::normalised(pts[i + 1] - pts[i]);
-                    if (d.lengthSq().raw) pts[i] = pts[i] + rightOnScreen(d) * bias;
+                    if (q16(d.lengthSq())) pts[i] = pts[i] + rightOnScreen(d) * bias;
                 }
-                if (pts.size() >= 2) { const Vec2 d = tl::trafficDetail::normalised(pts.back() - pts[pts.size() - 2]); if (d.lengthSq().raw) pts.back() = pts.back() + rightOnScreen(d) * bias; }
+                if (pts.size() >= 2) { const Vec2 d = tl::trafficDetail::normalised(pts.back() - pts[pts.size() - 2]); if (q16(d.lengthSq())) pts.back() = pts.back() + rightOnScreen(d) * bias; }
             }
         }
     }
-    const Fixed vc = fxMax(v, Fixed{}) / mpc_;   // cells/s
-    const Fixed look = fireResponse && c.ignore.valid() && sim.tick()<c.ignoreUntil ? Fixed::fromRatio(3,5) : (fireResponse?fxMax(Fixed::fromRatio(6,5),halfLen*3):Fixed::fromRatio(6,5)) + vc*Fixed::fromRatio(1,5);
+    const Real vc = fxMax(v, Real{}) / mpc_;   // cells/s
+    const Real look = fireResponse && c.ignore.valid() && sim.tick()<c.ignoreUntil ? Real::fromRatio(3,5) : (fireResponse?fxMax(Real::fromRatio(6,5),halfLen*3):Real::fromRatio(6,5)) + vc*Real::fromRatio(1,5);
     Vec2 target = tl::trafficPursuit(pos, pts, look);
     const Vec2 target0 = target;   // what follows may move it (sirens, the kerb, round a parked car)
     Vec2 dirRef = tl::trafficDetail::normalised(target - pos);
-    if (dirRef.lengthSq().raw == 0) dirRef = fwd;
+    if (dirRef.lengthSq() == Real{}) dirRef = fwd;
     // sirens: an emergency vehicle rides the centre line. Whoever drives the same way ahead of it keeps going, close
     // to the kerb and through red lights (a queue that stops would trap it); everybody else near it keeps to the
     // kerb side of its lane and waits at the next junction instead of driving into it.
     const bool priorityCar=beaconEnabled(*m_,sim,c.e);
     bool yielding = false, escort = false;
-    Fixed shift{};
-    if (priorityCar) shift = -Fixed::fromRatio(35, 100);
+    Real shift{};
+    if (priorityCar) shift = -Real::fromRatio(35, 100);
     else
         for (auto& sr : sirens_) {
             const Vec2 rel = pos - sr.pos;
             if (rel.lengthSq() > rules_.yieldRadius * rules_.yieldRadius || rel.dot(sr.fwd) <= -kUnit) continue;
-            if (fwd.dot(sr.fwd) > kHalf && rel.dot(sr.fwd).raw > 0) { escort = true; shift = Fixed::fromRatio(3, 10); }
-            else { yielding = true; shift = Fixed::fromRatio(3, 10); }
+            if (fwd.dot(sr.fwd) > kHalf && rel.dot(sr.fwd) > Real{}) { escort = true; shift = Real::fromRatio(3, 10); }
+            else { yielding = true; shift = Real::fromRatio(3, 10); }
             break;
         }
-    if (shift.raw == 0) shift = tripShift(sim, c, pos, fwd, target);   // pulling in to the kerb at his address
-    if (shift.raw != 0) {
+    if (shift == Real{}) shift = tripShift(sim, c, pos, fwd, target);   // pulling in to the kerb at his address
+    if (shift != Real{}) {
         const Vec2 rv = rightOnScreen(dirRef) * (rules_.net.leftHand ? -shift : shift);
         target += rv;
         const Vec2 d2 = tl::trafficDetail::normalised(target - pos);
-        if (d2.lengthSq().raw > 0) dirRef = d2;
+        if (d2.lengthSq() > Real{}) dirRef = d2;
     }
 
-    Fixed want = c.cruise;
+    Real want = c.cruise;
     const MapGrid& gs0 = m_->state(sim).grid;
     // long vehicles swing wide: they take bends at walking pace (slower than anything that would run a person over)
-    const Fixed turnSpeed = halfLen > Fixed::fromRatio(4, 5) ? fxMin(rules_.turnSpeed, Fixed::fromRatio(5, 2)) : rules_.turnSpeed;
+    const Real turnSpeed = halfLen > Real::fromRatio(4, 5) ? fxMin(rules_.turnSpeed, Real::fromRatio(5, 2)) : rules_.turnSpeed;
     // turns and signals ahead, by distance along the route
     bool heldBySignal = false;
-    Fixed dist = (c.route[c.wp].p - pos).length();
-    for (size_t i = c.wp; i < c.route.size() && dist < Fixed::fromInt(24); ++i) {
+    Real dist = (c.route[c.wp].p - pos).length();
+    for (size_t i = c.wp; i < c.route.size() && dist < Real::fromInt(24); ++i) {
         const TrafficWaypoint& q = c.route[i];
-        if (q.turn) want = fxMin(want, tl::trafficStopSpeed(fxMax(dist - kHalf, Fixed{}) * mpc_, rules_.decel) + turnSpeed);
+        if (q.turn) want = fxMin(want, tl::trafficStopSpeed(fxMax(dist - kHalf, Real{}) * mpc_, rules_.decel) + turnSpeed);
         bool leftYield=false;
         if(q.junction>=0 && !priorityCar) {
             const auto& junction=net_.junctions[size_t(q.junction)];
-            const Vec2 centre{Fixed::fromRatio(junction.x0+junction.x1+1,2),Fixed::fromRatio(junction.z0+junction.z1+1,2)};
+            const Vec2 centre{Real::fromRatio(junction.x0+junction.x1+1,2),Real::fromRatio(junction.z0+junction.z1+1,2)};
             Vec2 incoming=tl::trafficDetail::axisDir(tl::TrafficAxis(q.axis),1);
-            if(incoming.dot(centre-pos)<Fixed{})incoming=incoming*Fixed::fromInt(-1);
+            if(incoming.dot(centre-pos)<Real{})incoming=incoming*Real::fromInt(-1);
             const Vec2 right=rightOnScreen(incoming);
             Vec2 outgoing=incoming;
             for(size_t n=i+1;n<c.route.size();++n)if(!c.route[n].turn){outgoing=tl::trafficDetail::normalised(c.route[n].p-centre);break;}
-            if(outgoing.dot(right)<-kHalf && (pos-centre).dot(incoming)<Fixed{}) {
+            if(outgoing.dot(right)<-kHalf && (pos-centre).dot(incoming)<Real{}) {
                 if(drv->active())for(const Entity oe:vehicles::vehicleEntities(w)) {
                     const auto& other=*vehicles::driveOf(w,oe);
                     if(oe==c.e)continue;
-                    auto* unit=w.tryGet<Unit>(oe);if(!unit||unit->hp.raw<=0||(unit->flags&kUnitOffMap))continue;
+                    auto* unit=w.tryGet<Unit>(oe);if(!unit||unit->hp <= Real{}||(unit->flags&kUnitOffMap))continue;
                     const Vec2 rel=v2(w.get<Transform>(oe).pos)-centre;
                     const Vec2 heading{fxSinTurns(other.controller.yaw),fxCosTurns(other.controller.yaw)};
-                    const Fixed speed=tl::vehicleForwardSpeed(other.controller);
+                    const Real speed=tl::vehicleForwardSpeed(other.controller);
                     // Only an approaching car on the right. Parked/departing cars
                     // and traffic held by its red signal cannot deadlock this turn.
-                    if(rel.dot(right)<=kHalf || rel.lengthSq()>Fixed::fromInt(64) || heading.dot(right)>-kHalf || speed<Fixed::fromRatio(1,5))continue;
+                    if(rel.dot(right)<=kHalf || rel.lengthSq()>Real::fromInt(64) || heading.dot(right)>-kHalf || speed<Real::fromRatio(1,5))continue;
                     auto axis=tl::TrafficAxis(q.axis==0?1:0);
                     if(junction.signal && light(sim,q.junction,axis)==tl::TrafficLight::Red && !beaconEnabled(*m_,sim,oe))continue;
                     leftYield=true;break;
@@ -1443,14 +1443,14 @@ void Traffic::plan(Simulation& sim, TrafficStore& st, TrafficCar& c) {
             // the nose stops at the line; the line is before the pedestrian crossing when there is one
             const Vec2 back = i > 0 ? tl::trafficDetail::normalised(c.route[i - 1].p - q.p) * kHalf : Vec2{};
             const int lineCell = gs0.cellOf(v3(q.p + back));
-            const Fixed strip = lineCell >= 0 && stripAt(lineCell) >= 0 ? kUnit : Fixed{};
-            const Fixed stopAt = dist - halfLen - Fixed::fromRatio(1, 5) - strip;
+            const Real strip = lineCell >= 0 && stripAt(lineCell) >= 0 ? kUnit : Real{};
+            const Real stopAt = dist - halfLen - Real::fromRatio(1, 5) - strip;
             bool stop = (L == tl::TrafficLight::Red && !escort) || yielding || leftYield;
             // don't block the box: a car that has not reached the line waits there while the lane it leaves the
             // junction by is held up just past it (a queue, a breakdown), so the cross traffic still gets through
             if (!stop && !priorityCar && stopAt > -halfLen && exitBlocked(sim, c, i, halfLen)) stop = true;
             if (L == tl::TrafficLight::Yellow) {   // stop when it comfortably can, else go through
-                const Fixed need = v * v / (rules_.decel * 2) / mpc_;
+                const Real need = v * v / (rules_.decel * 2) / mpc_;
                 stop = (stopAt > need && !escort) || yielding || leftYield;
             }
             // the lane round an island is tight: nobody joins a long vehicle on it, and a long vehicle waits for it to
@@ -1460,9 +1460,9 @@ void Traffic::plan(Simulation& sim, TrafficStore& st, TrafficCar& c) {
                 if (it != occupied_.end() && it->junction == q.junction && (it->longOne || halfLen > kUnit)) stop = true;
             }
             if (stop && priorityCar) {   // through the red light, carefully
-                want = fxMin(want, tl::trafficStopSpeed(fxMax(stopAt, Fixed{}) * mpc_, rules_.decel) + rules_.turnSpeed);
+                want = fxMin(want, tl::trafficStopSpeed(fxMax(stopAt, Real{}) * mpc_, rules_.decel) + rules_.turnSpeed);
             } else if (stop && stopAt > -halfLen) {
-                const Fixed vs = stopAt.raw > 0 ? tl::trafficStopSpeed(stopAt * mpc_, rules_.decel) : Fixed{};
+                const Real vs = stopAt > Real{} ? tl::trafficStopSpeed(stopAt * mpc_, rules_.decel) : Real{};
                 if (vs < want) { want = vs; heldBySignal = true; }
             }
             break;   // only the next signal matters
@@ -1476,48 +1476,48 @@ void Traffic::plan(Simulation& sim, TrafficStore& st, TrafficCar& c) {
     const bool inMap = hereCell >= 0 && size_t(hereCell) < net_.pieceAt.size();
     if ((c.task == kTaskGoing || c.task == kTaskHome || c.task == kTaskTrip || c.task == 250 || c.task == kTaskGang) && inMap && net_.pieceAt[size_t(hereCell)] == c.destPiece && c.destPiece >= 0) {
         const auto& P = net_.pieces[size_t(c.destPiece)];   // pull up at the address
-        const int s = tl::trafficDir(P, tl::trafficAlongOf(P, pos), 1).dot(fwd).raw >= 0 ? 1 : -1;
-        const Fixed d = (c.destAlong - tl::trafficAlongOf(P, pos)) * s;
-        if (d > -kHalf) { want = fxMin(want, tl::trafficStopSpeed(fxMax(d - Fixed::fromRatio(1, 10), Fixed{}) * mpc_, rules_.decel)); if (d < Fixed::fromInt(3)) heldBySignal = true; }
+        const int s = tl::trafficDir(P, tl::trafficAlongOf(P, pos), 1).dot(fwd) >= Real{} ? 1 : -1;
+        const Real d = (c.destAlong - tl::trafficAlongOf(P, pos)) * s;
+        if (d > -kHalf) { want = fxMin(want, tl::trafficStopSpeed(fxMax(d - Real::fromRatio(1, 10), Real{}) * mpc_, rules_.decel)); if (d < Real::fromInt(3)) heldBySignal = true; }
     }
     if (c.kind == kTrafficBus) {
-        if (sim.tick() < c.dwellUntil) { want = Fixed{}; heldBySignal = true; }
+        if (sim.tick() < c.dwellUntil) { want = Real{}; heldBySignal = true; }
         else if (const int pi = inMap ? net_.pieceAt[size_t(hereCell)] : -1; pi >= 0) {
             const auto& P = net_.pieces[size_t(pi)];
-            const Fixed a = tl::trafficAlongOf(P, pos);
-            const int s = tl::trafficDir(P, a, 1).dot(fwd).raw >= 0 ? 1 : -1;
+            const Real a = tl::trafficAlongOf(P, pos);
+            const int s = tl::trafficDir(P, a, 1).dot(fwd) >= Real{} ? 1 : -1;
             auto it = std::lower_bound(stops_.begin(), stops_.end(), pi, [](const BusStop& b, int q) { return b.piece < q; });
             for (; it != stops_.end() && it->piece == pi; ++it) {
                 const int idx = int(it - stops_.begin());
-                const Fixed d = (it->along - a) * s;
+                const Real d = (it->along - a) * s;
                 if (it->dir != s || idx == c.lastStop || d < -kHalf) continue;
-                if (d < Fixed::fromRatio(35, 100) && v < Fixed::fromRatio(3, 5)) {   // at the stop: doors
+                if (d < Real::fromRatio(35, 100) && v < Real::fromRatio(3, 5)) {   // at the stop: doors
                     c.lastStop = idx;
                     c.dwellUntil = sim.tick() + std::max<uint32_t>(1, ticksOf(rules_.dwellMin + (rules_.dwellMax - rules_.dwellMin) * sim.rng().unit(), sim.tickRate()));
                     passengers(sim, st, *it, c);
-                    want = Fixed{};
-                } else want = fxMin(want, tl::trafficStopSpeed(fxMax(d - Fixed::fromRatio(15, 100), Fixed{}) * mpc_, rules_.decel));
+                    want = Real{};
+                } else want = fxMin(want, tl::trafficStopSpeed(fxMax(d - Real::fromRatio(15, 100), Real{}) * mpc_, rules_.decel));
                 // pulling in to the stop is no standstill; standing short of it (wedged against a parked car) is
-                if (d < Fixed::fromInt(3) && (v > Fixed::fromRatio(1, 5) || d < Fixed::fromRatio(35, 100))) heldBySignal = true;
+                if (d < Real::fromInt(3) && (v > Real::fromRatio(1, 5) || d < Real::fromRatio(35, 100))) heldBySignal = true;
                 break;
             }
         }
     }
-    const Fixed range = Fixed::fromInt(3) + vc * Fixed::fromRatio(3, 2);
+    const Real range = Real::fromInt(3) + vc * Real::fromRatio(3, 2);
     Entity blocker = kNullEntity;
-    Fixed bestGap = range;
-    gs.hash.query(v3(pos), range + Fixed::fromInt(1), [&](Entity o) {
+    Real bestGap = range;
+    gs.hash.query(v3(pos), range + Real::fromInt(1), [&](Entity o) {
         if (o == c.e) return; // Never disable physical obstacle awareness to break a deadlock.
         auto* ou = w.tryGet<Unit>(o);
-        if (!ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap)) return;
+        if (!ou || ou->hp <= Real{} || (ou->flags & kUnitOffMap)) return;
         const UnitType& ot = m_->rules().types[ou->type];
         if (ot.structure || (ot.layer & kLayerAir)) return;
         const Vec2 op = v2(w.get<Transform>(o).pos);
         if (!onRoad(op)) return;   // lamp posts, light props, people on the sidewalk
         const Vec2 rel = op - pos;
-        const Fixed ahead = rel.dot(dirRef), lat = fxAbs(tl::trafficDetail::cross(dirRef, rel));
-        if (ahead.raw <= 0 || ahead > range + Fixed::fromInt(1)) return;
-        Fixed orad = ot.radius, olen = ot.radius;
+        const Real ahead = rel.dot(dirRef), lat = fxAbs(tl::trafficDetail::cross(dirRef, rel));
+        if (ahead <= Real{} || ahead > range + Real::fromInt(1)) return;
+        Real orad = ot.radius, olen = ot.radius;
         Vec2 ofwd{};
         if (const vehicles::VehicleDrive* oc = drv->car(sim, o)) {
             for (auto& t : drv->rules().vehicles) if (t.type == ou->type) { orad = t.width / 2; olen = t.length / 2; }
@@ -1529,87 +1529,87 @@ void Traffic::plan(Simulation& sim, TrafficStore& st, TrafficCar& c) {
         // A tight rejoin may point across a car we are already moving away from.
         // Let the chassis clear it at walking pace before turning; never disable
         // front obstacles or pedestrians, and retain the physical collision sweep.
-        if(ofwd.lengthSq().raw>0 && rel.dot(fwd)<-halfLen/2 && fwd.dot(dirRef)>Fixed{} && v>=Fixed{}) {
-            want=fxMin(want,Fixed::fromRatio(3,2)); return;
+        if(ofwd.lengthSq() > Real{} && rel.dot(fwd)<-halfLen/2 && fwd.dot(dirRef)>Real{} && v>=Real{}) {
+            want=fxMin(want,Real::fromRatio(3,2)); return;
         }
         // people get a wide berth: they step into the lane from the side (crossings, a turn across a crossing)
-        const bool walker = ofwd.lengthSq().raw == 0 && ot.speed.raw > 0;
-        const Fixed margin = walker ? Fixed::fromRatio(3, 5) : Fixed::fromRatio(15, 100);
-        const Fixed across = ofwd.lengthSq().raw > 0 ? fxAbs(ofwd.dot(dirRef))*orad + fxAbs(tl::trafficDetail::cross(ofwd,dirRef))*olen : orad;
+        const bool walker = ofwd.lengthSq() == Real{} && ot.speed > Real{};
+        const Real margin = walker ? Real::fromRatio(3, 5) : Real::fromRatio(15, 100);
+        const Real across = ofwd.lengthSq() > Real{} ? fxAbs(ofwd.dot(dirRef))*orad + fxAbs(tl::trafficDetail::cross(ofwd,dirRef))*olen : orad;
         if (lat > halfWid + across + margin) return;
         // off the path the car follows (it drifted toward a parked car at the curb and is steering back): not ahead
-        Fixed pathD2 = segDistSq(op, pts[0], pts[1]);
+        Real pathD2 = segDistSq(op, pts[0], pts[1]);
         for (size_t i = 1; i + 1 < pts.size() && i < 4; ++i) pathD2 = fxMin(pathD2, segDistSq(op, pts[i], pts[i + 1]));
-        const Fixed clearance = halfWid + across + (walker ? Fixed::fromRatio(3, 5) : Fixed::fromRatio(1, 10));
+        const Real clearance = halfWid + across + (walker ? Real::fromRatio(3, 5) : Real::fromRatio(1, 10));
         if ((c.kind != kTrafficEmergency || fireResponse) && ahead > halfLen + olen + kHalf && pathD2 > clearance * clearance) return;
         // the other body's extent along our direction
-        const Fixed along = ofwd.lengthSq().raw > 0 ? fxAbs(ofwd.dot(dirRef)) * olen + fxAbs(tl::trafficDetail::cross(ofwd, dirRef)) * orad : orad;
-        const Fixed gap = ahead - halfLen - along;
+        const Real along = ofwd.lengthSq() > Real{} ? fxAbs(ofwd.dot(dirRef)) * olen + fxAbs(tl::trafficDetail::cross(ofwd, dirRef)) * orad : orad;
+        const Real gap = ahead - halfLen - along;
         if (gap < bestGap || (gap == bestGap && (!blocker.valid() || o.index < blocker.index))) { bestGap = gap; blocker = o; }
     });
     if (blocker.valid()) {
-        Fixed lead{};
-        if (const vehicles::VehicleDrive* oc = drv->car(sim, blocker)) lead = fxMax(Vec2{oc->controller.velocity.x,oc->controller.velocity.z}.dot(dirRef), Fixed{});
-        const Fixed room = fxMax(bestGap - rules_.gap, Fixed{});
-        const Fixed vf = tl::trafficStopSpeed(room * mpc_, rules_.decel) + lead / 2;
-        want = fxMin(want, room.raw > 0 ? vf : Fixed{});
+        Real lead{};
+        if (const vehicles::VehicleDrive* oc = drv->car(sim, blocker)) lead = fxMax(Vec2{oc->controller.velocity.x,oc->controller.velocity.z}.dot(dirRef), Real{});
+        const Real room = fxMax(bestGap - rules_.gap, Real{});
+        const Real vf = tl::trafficStopSpeed(room * mpc_, rules_.decel) + lead / 2;
+        want = fxMin(want, room > Real{} ? vf : Real{});
     }
     // waiting: deadlock breaks and detours
-    const bool standing = v < Fixed::fromRatio(1, 2) && (!heldBySignal || ((fireResponse || responsePriority) && blocker.valid()));
+    const bool standing = v < Real::fromRatio(1, 2) && (!heldBySignal || ((fireResponse || responsePriority) && blocker.valid()));
     c.stopped = standing ? c.stopped + 1 : 0;
-    if (c.anchorTick == 0 || (pos - c.anchor).lengthSq() > Fixed::fromRatio(9, 4) || sim.tick() < c.dwellUntil) { c.anchor = pos; c.anchorTick = sim.tick(); }
+    if (c.anchorTick == 0 || (pos - c.anchor).lengthSq() > Real::fromRatio(9, 4) || sim.tick() < c.dwellUntil) { c.anchor = pos; c.anchorTick = sim.tick(); }
     c.blocker = standing ? blocker : kNullEntity;
     if (standing && blocker.valid() && c.stopped > sim.tickRate() * 2) {
         TrafficCar* other = byEntity(st.cars, blocker);
         const bool person = isPersonType(w.get<Unit>(blocker).type) || !drv->car(sim, blocker);
-        if (!(fireResponse || responsePriority) && person && !other && m_->rules().types[w.get<Unit>(blocker).type].speed.raw > 0) {
+        if (!(fireResponse || responsePriority) && person && !other && m_->rules().types[w.get<Unit>(blocker).type].speed > Real{}) {
             if(c.kind!=kTrafficEmergency || (fireResponse || responsePriority)){if (c.stopped > sim.tickRate()*4) { c.reverseUntil=sim.tick()+sim.tickRate()*2; c.stopped=0; }}else{if (c.stopped > sim.tickRate() * 3) { c.ignore = blocker; c.ignoreUntil = sim.tick() + sim.tickRate() * 3 / 2; }}   // creep on: people step aside
         } else if (!(fireResponse || responsePriority) && c.kind == kTrafficEmergency && (sim.world().has<CarryCar>(c.e) && sim.world().get<CarryCar>(c.e).owned) && c.stopped > sim.tickRate()*4) {
             c.reverseUntil=sim.tick()+sim.tickRate()*2;c.stopped=0;
         } else if (c.kind == kTrafficEmergency && !(fireResponse || responsePriority)) { c.ignore=c.e; c.ignoreUntil=sim.tick()+sim.tickRate()*2; }
         else if (!(fireResponse || responsePriority) && other && other->blocker == c.e && c.e.index < blocker.index) {   // they wait for each other: the lower index goes
             c.reverseUntil = sim.tick() + sim.tickRate()*2; c.stopped = 0; // lower ID backs out, with rear clearance below
-        } else if (((fireResponse || responsePriority) || !other || (other->task == kTaskNone && other->cruise.raw == 0)) && c.stopped > sim.tickRate() * 4) {
+        } else if (((fireResponse || responsePriority) || !other || (other->task == kTaskNone && other->cruise == Real{})) && c.stopped > sim.tickRate() * 4) {
             const vehicles::VehicleDrive* oc = drv->car(sim, blocker);
-            const bool parked = oc ? !oc->driver.valid() : (m_->rules().types[w.get<Unit>(blocker).type].speed.raw == 0);
+            const bool parked = oc ? !oc->driver.valid() : (m_->rules().types[w.get<Unit>(blocker).type].speed == Real{});
             bool straight = net_.junctionAt[size_t(gs.grid.cellOf(v3(pos)))] < 0;
             for (size_t i = c.wp; i < c.route.size() && i < size_t(c.wp) + 2; ++i) straight = straight && !c.route[i].turn;
             // a wreck or a prop is gone round anywhere, a junction included (it will not move); a parked car only on a straight
-            const bool wreck = !oc && m_->rules().types[w.get<Unit>(blocker).type].speed.raw == 0;
+            const bool wreck = !oc && m_->rules().types[w.get<Unit>(blocker).type].speed == Real{};
             if ((parked || (fireResponse || responsePriority)) && (straight || wreck || (fireResponse || responsePriority))) {   // a parked car, a wreck, a prop in the lane: drive round it on the side of the centre line
                 const Vec2 bp = v2(w.get<Transform>(blocker).pos);
                 Vec2 left = rightOnScreen(dirRef) * -kUnit;
                 if (rules_.net.leftHand) left = left * -kUnit;
-                const Fixed shift = rules_.net.laneWidth * Fixed::fromRatio(11, 10);
+                const Real shift = rules_.net.laneWidth * Real::fromRatio(11, 10);
                 if(c.kind==kTrafficEmergency && !(fireResponse || responsePriority)){
-                const Vec2 a = pos + dirRef * Fixed::fromRatio(4, 5) + left * shift, b = bp + dirRef * Fixed::fromRatio(8, 5) + left * shift;
+                const Vec2 a = pos + dirRef * Real::fromRatio(4, 5) + left * shift, b = bp + dirRef * Real::fromRatio(8, 5) + left * shift;
                 c.route.insert(c.route.begin() + c.wp, {TrafficWaypoint{a, -1, 0, 0}, TrafficWaypoint{b, -1, 0, 0}});
                 c.ignore = blocker; c.ignoreUntil = sim.tick() + sim.tickRate() * 5;
                 c.stopped = 0;
                 }else{
                 if((fireResponse || responsePriority)){
-                    struct Obstacle{Vec2 pos,axis;Fixed length,width;};std::vector<Obstacle> obstacles;
-                    gs.hash.query(v3(pos),Fixed::fromInt(10),[&](Entity e){if(e==c.e)return;auto*u=w.tryGet<Unit>(e);auto*tr=w.tryGet<Transform>(e);if(!u||!tr||(u->flags&kUnitOffMap))return;
+                    struct Obstacle{Vec2 pos,axis;Real length,width;};std::vector<Obstacle> obstacles;
+                    gs.hash.query(v3(pos),Real::fromInt(10),[&](Entity e){if(e==c.e)return;auto*u=w.tryGet<Unit>(e);auto*tr=w.tryGet<Transform>(e);if(!u||!tr||(u->flags&kUnitOffMap))return;
                         if(auto*car=drv->car(sim,e)){for(const auto&type:drv->rules().vehicles)if(type.type==u->type){obstacles.push_back({v2(tr->pos),{fxSinTurns(car->controller.yaw),fxCosTurns(car->controller.yaw)},type.length/2,type.width/2});break;}}
-                        else {const auto&type=m_->rules().types[u->type];if(u->hp.raw>0 && !(type.layer&kLayerAir)){Fixed r=type.radius+(type.speed.raw>0?Fixed::fromRatio(3,5):Fixed{});obstacles.push_back({v2(tr->pos),{kUnit,Fixed{}},r,r});}}
+                        else {const auto&type=m_->rules().types[u->type];if(u->hp > Real{} && !(type.layer&kLayerAir)){Real r=type.radius+(type.speed > Real{}?Real::fromRatio(3,5):Real{});obstacles.push_back({v2(tr->pos),{kUnit,Real{}},r,r});}}
                     });
                     Vec2 axis=fwd;int cell=gs.grid.cellOf(v3(pos));int piece=cell>=0?net_.pieceAt[size_t(cell)]:-1;
-                    if(piece>=0){const auto& rp=net_.pieces[size_t(piece)];auto roadAxis=tl::trafficDir(rp,tl::trafficAlongOf(rp,pos),1);axis=roadAxis*(roadAxis.dot(fwd)>=Fixed{}?kUnit:-kUnit);}
-                    const Fixed radius=halfWid+Fixed::fromRatio(1,10);
+                    if(piece>=0){const auto& rp=net_.pieces[size_t(piece)];auto roadAxis=tl::trafficDir(rp,tl::trafficAlongOf(rp,pos),1);axis=roadAxis*(roadAxis.dot(fwd)>=Real{}?kUnit:-kUnit);}
+                    const Real radius=halfWid+Real::fromRatio(1,10);
                     auto clear=[&](Vec2 q){for(int x:{-1,1})for(int z:{-1,1}){auto sample=q+Vec2{radius*x,radius*z};if(!onRoad(sample)||!gs.grid.passableAt(v3(sample),kLayerGround))return false;}
-                        for(const auto&o:obstacles){auto delta=q-o.pos;Fixed along=fxMax(fxAbs(delta.dot(o.axis))-o.length,Fixed{}),across=fxMax(fxAbs(tl::trafficDetail::cross(delta,o.axis))-o.width,Fixed{});if(along*along+across*across<radius*radius)return false;}return true;};
-                    auto points=lib::mechanics::trafficLocalDetour(pos,bp+axis*Fixed::fromInt(3),clear);
-                    if(points.size()>1){bool active=c.ignore.valid()&&sim.tick()<c.ignoreUntil;Vec2 end=points.back();while(c.wp<c.route.size()&&(c.route[c.wp].p-end).dot(axis)<Fixed{})++c.wp;
+                        for(const auto&o:obstacles){auto delta=q-o.pos;Real along=fxMax(fxAbs(delta.dot(o.axis))-o.length,Real{}),across=fxMax(fxAbs(tl::trafficDetail::cross(delta,o.axis))-o.width,Real{});if(along*along+across*across<radius*radius)return false;}return true;};
+                    auto points=lib::mechanics::trafficLocalDetour(pos,bp+axis*Real::fromInt(3),clear);
+                    if(points.size()>1){bool active=c.ignore.valid()&&sim.tick()<c.ignoreUntil;Vec2 end=points.back();while(c.wp<c.route.size()&&(c.route[c.wp].p-end).dot(axis)<Real{})++c.wp;
                         std::vector<TrafficWaypoint> route;for(auto p:points)route.push_back({p,-2,0,0});c.route.insert(c.route.begin()+c.wp,route.begin(),route.end());c.ignore=blocker;c.ignoreUntil=sim.tick()+sim.tickRate()*60;if(!active)c.reverseUntil=sim.tick()+sim.tickRate()*2;
                     }else c.reverseUntil=sim.tick()+sim.tickRate()*2;
                     c.stopped=0;
                 }else{
                 bool found=false;
                 for(int side:{1,-1}){
-                    const Vec2 a=pos+dirRef*Fixed::fromRatio(4,5)+left*(shift*side);
-                    const Vec2 b=bp+dirRef*Fixed::fromRatio(8,5)+left*(shift*side);
+                    const Vec2 a=pos+dirRef*Real::fromRatio(4,5)+left*(shift*side);
+                    const Vec2 b=bp+dirRef*Real::fromRatio(8,5)+left*(shift*side);
                     bool clear=true;
-                    for(auto point:{a,b})for(int edge:{-1,0,1}){auto probe=point+left*((halfWid+Fixed::fromRatio(1,10))*edge);if(!onRoad(probe)||!gs.grid.passableAt(v3(probe),kLayerGround))clear=false;}
+                    for(auto point:{a,b})for(int edge:{-1,0,1}){auto probe=point+left*((halfWid+Real::fromRatio(1,10))*edge);if(!onRoad(probe)||!gs.grid.passableAt(v3(probe),kLayerGround))clear=false;}
                     if(!clear)continue;
                     c.route.insert(c.route.begin()+c.wp,{TrafficWaypoint{a,-1,0,0},TrafficWaypoint{b,-1,0,0}});found=true;break;
                 }
@@ -1624,52 +1624,52 @@ void Traffic::plan(Simulation& sim, TrafficStore& st, TrafficCar& c) {
     }
     // creeping past a person it stopped for: walking pace (never fast enough to run anybody over)
     if (c.ignore.valid() && c.ignore != c.e && sim.tick() < c.ignoreUntil && w.alive(c.ignore) && !drv->car(sim, c.ignore))
-        want = fxMin(want, Fixed::fromInt(2));
+        want = fxMin(want, Real::fromInt(2));
     // wedged (full throttle, nothing ahead, not moving): back off a little and try again
-    if (standing && !blocker.valid() && want > Fixed::fromInt(1) && c.stopped > sim.tickRate() * 4) { reroute(sim,c,pos,fwd); c.reverseUntil = sim.tick() + sim.tickRate() * 3; c.stopped = 0; }
+    if (standing && !blocker.valid() && want > Real::fromInt(1) && c.stopped > sim.tickRate() * 4) { reroute(sim,c,pos,fwd); c.reverseUntil = sim.tick() + sim.tickRate() * 3; c.stopped = 0; }
     if (sim.tick() < c.reverseUntil) {
         bool clear=true;
-        const Vec2 rear=pos-fwd*(halfLen+Fixed::fromRatio(35,100));
+        const Vec2 rear=pos-fwd*(halfLen+Real::fromRatio(35,100));
         if(!onRoad(rear)||!gs.grid.passableAt(v3(rear),kLayerGround))clear=false;
-        gs.hash.query(v3(pos),halfLen+Fixed::fromInt(3),[&](Entity e){
+        gs.hash.query(v3(pos),halfLen+Real::fromInt(3),[&](Entity e){
             if(e==c.e)return;
             const auto* u=w.tryGet<Unit>(e);const auto* tr=w.tryGet<Transform>(e);
             if(!u||!tr||(u->flags&kUnitOffMap))return;
-            Fixed along=m_->rules().types[u->type].radius,across=along;
+            Real along=m_->rules().types[u->type].radius,across=along;
             if(const auto* other=drv->car(sim,e))for(const auto& type:drv->rules().vehicles)if(type.type==u->type){
                 const Vec2 axis{fxSinTurns(other->controller.yaw),fxCosTurns(other->controller.yaw)};
-                const Fixed dot=fxAbs(axis.dot(fwd)),cross=fxAbs(tl::trafficDetail::cross(axis,fwd));
+                const Real dot=fxAbs(axis.dot(fwd)),cross=fxAbs(tl::trafficDetail::cross(axis,fwd));
                 along=dot*type.length/2+cross*type.width/2;across=dot*type.width/2+cross*type.length/2;
                 // The other body's axes matter too: two diagonal boxes can have
                 // overlapping forward/side projections while remaining disjoint.
-                const Fixed sweep=Fixed::fromRatio(35,100),margin=Fixed::fromRatio(1,20);
+                const Real sweep=Real::fromRatio(35,100),margin=Real::fromRatio(1,20);
                 const Vec2 separation=v2(tr->pos)-(pos-fwd*(sweep/2));
                 if(fxAbs(separation.dot(axis))>(halfLen+sweep/2)*dot+(halfWid+margin)*cross+type.length/2 ||
                    fxAbs(tl::trafficDetail::cross(separation,axis))>(halfLen+sweep/2)*cross+(halfWid+margin)*dot+type.width/2)return;
             }
             const Vec2 rel=v2(tr->pos)-pos;
-            if(rel.dot(fwd)<Fixed{} && rel.dot(fwd)>-halfLen-along-Fixed::fromRatio(35,100) && fxAbs(tl::trafficDetail::cross(fwd,rel))<halfWid+across+Fixed::fromRatio(1,20))clear=false;
+            if(rel.dot(fwd)<Real{} && rel.dot(fwd)>-halfLen-along-Real::fromRatio(35,100) && fxAbs(tl::trafficDetail::cross(fwd,rel))<halfWid+across+Real::fromRatio(1,20))clear=false;
         });
         c.input={};
-        if(clear){c.input.steer=fireResponse?Fixed{}:-tl::trafficDriverInput(rules_.driver,yaw,v,pos,target,want).steer;if(v> -Fixed::fromInt(1))c.input.brake=Fixed::fromRatio(3,10);}
+        if(clear){c.input.steer=fireResponse?Real{}:-tl::trafficDriverInput(rules_.driver,yaw,v,pos,target,want).steer;if(v> -Real::fromInt(1))c.input.brake=Real::fromRatio(3,10);}
         else { c.input.handbrake=true; c.reverseUntil=0; if(!fireResponse)reroute(sim,c,pos,fwd); }
         return;
     }
-    if(fwd.dot(dirRef)<-kHalf && v<Fixed::fromRatio(1,2) && want>Fixed{}) {
+    if(fwd.dot(dirRef)<-kHalf && v<Real::fromRatio(1,2) && want>Real{}) {
         reroute(sim,c,pos,fwd); c.reverseUntil=sim.tick()+sim.tickRate()*2; c.input={}; c.input.handbrake=true; return;
     }
-    if(fwd.dot(dirRef)<-kHalf)want=Fixed{};
+    if(fwd.dot(dirRef)<-kHalf)want=Real{};
     // A checked detour can creep out of the broad pedestrian comfort zone.
     // Keep a swept chassis margin against every nearby person before moving.
     // Driving still performs its normal swept-body collision checks.
-    if(fireResponse && c.ignore.valid() && sim.tick()<c.ignoreUntil){want=fxMin(want,Fixed::fromRatio(5,2));if(blocker.valid()){
+    if(fireResponse && c.ignore.valid() && sim.tick()<c.ignoreUntil){want=fxMin(want,Real::fromRatio(5,2));if(blocker.valid()){
         bool safe=true;
-        gs.hash.query(v3(pos),halfLen+Fixed::fromInt(2),[&](Entity e){if(e==c.e||drv->car(sim,e))return;auto*u=w.tryGet<Unit>(e);auto*tr=w.tryGet<Transform>(e);if(!u||!tr||u->hp.raw<=0||(u->flags&kUnitOffMap))return;const auto&type=m_->rules().types[u->type];if(type.structure||(type.layer&kLayerAir))return;
-            const Vec2 d=v2(tr->pos)-pos;const Fixed along=d.dot(fwd),side=fxAbs(tl::trafficDetail::cross(d,fwd));
-            const Fixed dx=fxMax(fxMax(-halfLen-along,along-halfLen-Fixed::fromRatio(1,4)),Fixed{}),dy=fxMax(side-halfWid,Fixed{}),margin=type.radius+Fixed::fromRatio(1,5);
+        gs.hash.query(v3(pos),halfLen+Real::fromInt(2),[&](Entity e){if(e==c.e||drv->car(sim,e))return;auto*u=w.tryGet<Unit>(e);auto*tr=w.tryGet<Transform>(e);if(!u||!tr||u->hp <= Real{}||(u->flags&kUnitOffMap))return;const auto&type=m_->rules().types[u->type];if(type.structure||(type.layer&kLayerAir))return;
+            const Vec2 d=v2(tr->pos)-pos;const Real along=d.dot(fwd),side=fxAbs(tl::trafficDetail::cross(d,fwd));
+            const Real dx=fxMax(fxMax(-halfLen-along,along-halfLen-Real::fromRatio(1,4)),Real{}),dy=fxMax(side-halfWid,Real{}),margin=type.radius+Real::fromRatio(1,5);
             if(dx*dx+dy*dy<margin*margin)safe=false;
         });
-        if(safe)want=fxMax(want,Fixed::fromRatio(1,2));
+        if(safe)want=fxMax(want,Real::fromRatio(1,2));
     }}
     c.input = tl::trafficDriverInput(rules_.driver, yaw, v, pos, target, want);
     // a wheeled car steers by its rear axle (pure pursuit): the point `ld` ahead of the rear axle on the route sets
@@ -1678,16 +1678,16 @@ void Traffic::plan(Simulation& sim, TrafficStore& st, TrafficCar& c) {
     const Axles ax = axlesOf(vt, mpc_);
     // (only following its route at speed: pulling round a parked car, to the kerb or out of the way of a siren, at a
     // crawl, it steers straight at its point as before)
-    if (ax.base.raw > 0 && v > Fixed::fromRatio(4, 5) && target == target0 && !(fireResponse && c.ignore.valid() && sim.tick() < c.ignoreUntil)) {
+    if (ax.base > Real{} && v > Real::fromRatio(4, 5) && target == target0 && !(fireResponse && c.ignore.valid() && sim.tick() < c.ignoreUntil)) {
         const Vec2 rearP = pos + fwd * ax.rear;
-        const Fixed ld = fxMax(look - ax.rear, ax.base * Fixed::fromRatio(8, 5));
+        const Real ld = fxMax(look - ax.rear, ax.base * Real::fromRatio(8, 5));
         const Vec2 tgt = tl::trafficPursuit(rearP, pts, ld);
         const Vec2 d = tgt - rearP;
-        if (d.lengthSq().raw > 0) {
-            const Fixed alpha = lib::mechanics::vehicleDetail::wrap(fxAtan2Turns(d.x, d.y) - yaw);
-            const Fixed delta = fxAtan2Turns(ax.base * fxSinTurns(alpha) * 2, d.length());
-            const Fixed lock = steerLock(ax, v);
-            if (lock.raw > 0) c.input.steer = fxClamp(delta / lock, -kUnit, kUnit);
+        if (d.lengthSq() > Real{}) {
+            const Real alpha = lib::mechanics::vehicleDetail::wrap(fxAtan2Turns(d.x, d.y) - yaw);
+            const Real delta = fxAtan2Turns(ax.base * fxSinTurns(alpha) * 2, d.length());
+            const Real lock = steerLock(ax, v);
+            if (lock > Real{}) c.input.steer = fxClamp(delta / lock, -kUnit, kUnit);
         }
     }
 }
@@ -1702,8 +1702,8 @@ void Traffic::passengers(Simulation& sim, TrafficStore& st, const BusStop& stop,
         if (personPinned(w, st, p)) continue;
         if (p.citizen >= 0) { busCitizen(sim, st, stopIndex, &p, bus); continue; }   // citizens take the bus at their own stop only
         if (on <= 0) continue;
-        if (p.panic || p.state != PedState::Pause || !w.alive(p.e) || w.get<Unit>(p.e).hp.raw <= 0) continue;
-        if ((v2(w.get<Transform>(p.e).pos) - stop.kerb).lengthSq() > Fixed::fromInt(4)) continue;
+        if (p.panic || p.state != PedState::Pause || !w.alive(p.e) || w.get<Unit>(p.e).hp <= Real{}) continue;
+        if ((v2(w.get<Transform>(p.e).pos) - stop.kerb).lengthSq() > Real::fromInt(4)) continue;
         silentRemove(sim, p.e);
         --on;
     }
@@ -1720,14 +1720,14 @@ void Traffic::passengers(Simulation& sim, TrafficStore& st, const BusStop& stop,
             }
     if (cell < 0) return;
     for (int i = 0; i < off && int(st.people.size()) < rules_.maxPeople + rules_.passengers; ++i) {
-        const Vec3 pos{Fixed::fromInt(cell % net_.w) + Fixed::fromRatio(int(sim.rng().below(7)) + 2, 10), Fixed{},
-                       Fixed::fromInt(cell / net_.w) + Fixed::fromRatio(int(sim.rng().below(7)) + 2, 10)};
+        const Vec3 pos{Real::fromInt(cell % net_.w) + Real::fromRatio(int(sim.rng().below(7)) + 2, 10), Real{},
+                       Real::fromInt(cell / net_.w) + Real::fromRatio(int(sim.rng().below(7)) + 2, 10)};
         const uint16_t type = pick(sim, rules_.people);
         const Entity e = type == UINT16_MAX ? kNullEntity : m_->spawn(sim, type, rules_.peopleOwner, pos);
         if (!e.valid()) return;
         TrafficPerson p;
         p.e = e; p.hp = w.get<Unit>(e).hp; p.lastPos = pos;
-        p.side = Fixed::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
+        p.side = Real::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
         p.until = sim.tick() + uint32_t(i) * sim.tickRate() / 2;
         insertSorted(st.people, p);
     }
@@ -1774,26 +1774,26 @@ bool Traffic::newWalk(Simulation& sim, TrafficPerson& p, const Vec2* threat, int
     tl::trafficWalkField(lw, lh, mask, (sz - z0) * lw + (sx - x0), dist, parent, rules_.routeMax + 8);
     int goal = -1;
     if (threat) {   // the reachable cell farthest from the threat (ties: the lower cell index)
-        Fixed best{};
+        Real best{};
         for (size_t i = 0; i < dist.size(); ++i) {
             const int gc = global(int(i));
             if (dist[i] < 4 || stripAt(gc) >= 0) continue;
-            const Vec2 c{Fixed::fromInt(gc % W) + kHalf, Fixed::fromInt(gc / W) + kHalf};
-            const Fixed d = (c - *threat).lengthSq();
+            const Vec2 c{Real::fromInt(gc % W) + kHalf, Real::fromInt(gc / W) + kHalf};
+            const Real d = (c - *threat).lengthSq();
             if (goal < 0 || d > best) { best = d; goal = int(i); }
         }
     } else if (goalCell >= 0) {   // toward an address: the reachable cell of the window nearest to it
-        const Vec2 to{Fixed::fromInt(goalCell % W) + kHalf, Fixed::fromInt(goalCell / W) + kHalf};
-        Fixed best{};
+        const Vec2 to{Real::fromInt(goalCell % W) + kHalf, Real::fromInt(goalCell / W) + kHalf};
+        Real best{};
         for (size_t i = 0; i < dist.size(); ++i) {
             const int gc = global(int(i));
             if (dist[i] < 1 || (stripAt(gc) >= 0 && gc != goalCell)) continue;
-            const Vec2 c{Fixed::fromInt(gc % W) + kHalf, Fixed::fromInt(gc / W) + kHalf};
-            const Fixed d = (c - to).lengthSq();
+            const Vec2 c{Real::fromInt(gc % W) + kHalf, Real::fromInt(gc / W) + kHalf};
+            const Real d = (c - to).lengthSq();
             if (goal < 0 || d < best) { best = d; goal = int(i); }
         }
         // no cell of the window is nearer than where he stands: he is as near as the sidewalks get
-        const Vec2 here{Fixed::fromInt(sx) + kHalf, Fixed::fromInt(sz) + kHalf};
+        const Vec2 here{Real::fromInt(sx) + kHalf, Real::fromInt(sz) + kHalf};
         if (goal >= 0 && best >= (here - to).lengthSq()) goal = -1;
     } else {
         uint32_t seen = 0;
@@ -1821,13 +1821,13 @@ void Traffic::startLeg(Simulation& sim, TrafficPerson& p) {
     if (crossing && end < p.path.size()) ++end;
     std::vector<Vec3> pts;
     Vec3 prev = w.get<Transform>(p.e).pos;
-    auto centre = [&](int cell) { return Vec3{Fixed::fromInt(cell % W) + kHalf, Fixed{}, Fixed::fromInt(cell / W) + kHalf}; };
+    auto centre = [&](int cell) { return Vec3{Real::fromInt(cell % W) + kHalf, Real{}, Real::fromInt(cell / W) + kHalf}; };
     for (size_t i = p.idx; i < end; ++i) {
         const Vec3 c = centre(p.path[i]);
         const Vec3 nxt = i + 1 < p.path.size() ? centre(p.path[i + 1]) : c;
         Vec2 d = tl::trafficDetail::normalised(v2(nxt - c));
         const Vec2 din = tl::trafficDetail::normalised(v2(c - prev));
-        if (d.lengthSq().raw == 0) d = din;
+        if (d.lengthSq() == Real{}) d = din;
         // straight on: skip the cell (one waypoint per run)
         if (i + 1 < end && i > p.idx && d == din) { prev = c; continue; }
         const Vec2 r = rightOnScreen(tl::trafficDetail::normalised(d + din)) * (rules_.net.leftHand ? -p.side : p.side);
@@ -1850,8 +1850,8 @@ void Traffic::nextPoint(Simulation& sim, TrafficPerson& p) {
     if (p.legPt >= p.leg.size()) return;
     if (auto* mb = sim.world().tryGet<Mobile>(p.e)) {
         const Vec3 q = p.leg[p.legPt++];
-        mb->path.assign(1, q); mb->pathPos = 0; mb->goal = q; mb->goalRadius = Fixed::fromRatio(1, 10);
-        mb->moving = true; mb->stuck = Fixed{}; mb->flow = false; mb->roadPath.clear();
+        mb->path.assign(1, q); mb->pathPos = 0; mb->goal = q; mb->goalRadius = Real::fromRatio(1, 10);
+        mb->moving = true; mb->stuck = Real{}; mb->flow = false; mb->roadPath.clear();
     }
 }
 
@@ -1861,16 +1861,16 @@ void Traffic::panic(Simulation& sim, TrafficPerson& p, Vec2 threat) {
     if (!newWalk(sim, p, &threat)) return;
     p.panic = true;
     p.until = sim.tick() + ticksOf(rules_.panicSeconds, sim.tickRate());
-    if (!was) if (auto* b = w.tryGet<Buffs>(p.e)) b->list.push_back({Stat::Speed, Fixed{}, rules_.panicSpeed, p.until, kNoType});
+    if (!was) if (auto* b = w.tryGet<Buffs>(p.e)) b->list.push_back({Stat::Speed, Real{}, rules_.panicSpeed, p.until, kNoType});
     startLeg(sim, p);
 }
 
 void Traffic::adoptPeople(Simulation& sim, TrafficStore& st) {
     World& w = sim.world();
     std::vector<Entity> fresh;
-    st.exempt.erase(std::remove_if(st.exempt.begin(), st.exempt.end(), [&](Entity e) { return !w.alive(e) || w.get<Unit>(e).hp.raw <= 0; }), st.exempt.end());
+    st.exempt.erase(std::remove_if(st.exempt.begin(), st.exempt.end(), [&](Entity e) { return !w.alive(e) || w.get<Unit>(e).hp <= Real{}; }), st.exempt.end());
     w.each<Unit, Transform>([&](Entity e, Unit& u, Transform&) {
-        if (u.hp.raw <= 0 || (u.flags & kUnitOffMap) || !isPersonType(u.type) || !w.has<Mobile>(e)) return;
+        if (u.hp <= Real{} || (u.flags & kUnitOffMap) || !isPersonType(u.type) || !w.has<Mobile>(e)) return;
         if (std::binary_search(st.exempt.begin(), st.exempt.end(), e, [](Entity a, Entity b) { return a.index < b.index; })) return;
         if (!byEntity(st.people, e)) fresh.push_back(e);
     });
@@ -1878,13 +1878,13 @@ void Traffic::adoptPeople(Simulation& sim, TrafficStore& st) {
     for (Entity e : fresh) {
         TrafficPerson p;
         p.e = e; p.hp = w.get<Unit>(e).hp; p.lastPos = w.get<Transform>(e).pos;
-        p.side = Fixed::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
+        p.side = Real::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
         p.until = sim.tick() + sim.rng().below(sim.tickRate() * 3 + 1);
         insertSorted(st.people, p);
     }
 }
 
-bool Traffic::spawnPerson(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Fixed minDist) {
+bool Traffic::spawnPerson(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& foci, Real minDist) {
     World& w = sim.world();
     GameState& gs = m_->state(sim);
     const int W = net_.w, R = int(rules_.peopleMax.toInt()) + 1;
@@ -1898,16 +1898,16 @@ bool Traffic::spawnPerson(Simulation& sim, TrafficStore& st, const std::vector<V
         } else { cx = int(sim.rng().below(uint32_t(W))); cz = int(sim.rng().below(uint32_t(net_.h))); }
         if (cx < 0 || cz < 0 || cx >= W || cz >= net_.h || !side_[size_t(cz * W + cx)]) continue;
         const int cell = cz * W + cx;
-        const Vec2 pos{Fixed::fromInt(cell % W) + Fixed::fromRatio(int(sim.rng().below(9)) + 1, 10),
-                       Fixed::fromInt(cell / W) + Fixed::fromRatio(int(sim.rng().below(9)) + 1, 10)};
+        const Vec2 pos{Real::fromInt(cell % W) + Real::fromRatio(int(sim.rng().below(9)) + 1, 10),
+                       Real::fromInt(cell / W) + Real::fromRatio(int(sim.rng().below(9)) + 1, 10)};
         if (!foci.empty()) {
-            const Fixed d2 = nearestSq(foci, pos);
+            const Real d2 = nearestSq(foci, pos);
             if (d2 < minDist * minDist || d2 > rules_.peopleMax * rules_.peopleMax) continue;
         }
         bool clear = true;
-        gs.hash.query(v3(pos), Fixed::fromRatio(1, 2), [&](Entity o) {
+        gs.hash.query(v3(pos), Real::fromRatio(1, 2), [&](Entity o) {
             auto* ou = w.tryGet<Unit>(o);
-            if (ou && ou->hp.raw > 0 && !(ou->flags & kUnitOffMap) && (flat(w.get<Transform>(o).pos) - v3(pos)).length() < Fixed::fromRatio(1, 2)) clear = false;
+            if (ou && ou->hp > Real{} && !(ou->flags & kUnitOffMap) && (flat(w.get<Transform>(o).pos) - v3(pos)).length() < Real::fromRatio(1, 2)) clear = false;
         });
         if (!clear) continue;
         const uint16_t type = pick(sim, rules_.people);
@@ -1916,7 +1916,7 @@ bool Traffic::spawnPerson(Simulation& sim, TrafficStore& st, const std::vector<V
         if (!e.valid()) return false;
         TrafficPerson p;
         p.e = e; p.hp = w.get<Unit>(e).hp; p.lastPos = v3(pos);
-        p.side = Fixed::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
+        p.side = Real::fromRatio(int(sim.rng().below(21)) - 10, 10) * rules_.side;
         p.until = sim.tick();
         insertSorted(st.people, p);
         return true;
@@ -1933,7 +1933,7 @@ void Traffic::people(Simulation& sim, TrafficStore& st, const std::vector<Vec2>&
     if (sim.tick() >= st.nextAdopt) { adoptPeople(sim, st); st.nextAdopt = sim.tick() + sim.tickRate(); }
     for (size_t i = 0; i < st.people.size();) {
         const Entity e = st.people[i].e;
-        if (w.alive(e) && w.get<Unit>(e).hp.raw > 0 && (!(w.get<Unit>(e).flags & kUnitOffMap) || claimed(e))) { ++i; continue; }
+        if (w.alive(e) && w.get<Unit>(e).hp > Real{} && (!(w.get<Unit>(e).flags & kUnitOffMap) || claimed(e))) { ++i; continue; }
         st.people.erase(st.people.begin() + long(i));
     }
     for(auto& p:st.people) {
@@ -1975,10 +1975,10 @@ void Traffic::people(Simulation& sim, TrafficStore& st, const std::vector<Vec2>&
                 silentRemove(sim, p.e);
             }
     for (size_t i = 0; i < st.people.size();) {
-        if (w.get<Unit>(st.people[i].e).hp.raw <= 0) { st.people.erase(st.people.begin() + long(i)); continue; }
+        if (w.get<Unit>(st.people[i].e).hp <= Real{}) { st.people.erase(st.people.begin() + long(i)); continue; }
         ++i;
     }
-    const Fixed minDist = st.placed ? rules_.peopleMin : Fixed::fromInt(3);
+    const Real minDist = st.placed ? rules_.peopleMin : Real::fromInt(3);
     int budget = st.placed ? (base_ ? std::max(1, (rules_.maxPeople - int(st.people.size())) / 10) : 1) : rules_.maxPeople * 3;   // the first tick fills the streets (a failed try is just a bad spot)
     if (!st.placed || sim.tick() % 4 == 0)
         while (budget-- > 0 && int(st.people.size()) < rules_.maxPeople) spawnPerson(sim, st, foci, minDist);
@@ -1988,22 +1988,22 @@ void Traffic::people(Simulation& sim, TrafficStore& st, const std::vector<Vec2>&
     for (const TrafficEvent& ev : st.happened) threats.push_back(v2(ev.pos));
     // fast: driven by a hero (people run from them); coming: anything that rolls (people in its way jump aside)
     struct Fast { Vec2 p, v; };
-    struct Coming { Vec2 p, dir; Fixed speed, half; };
+    struct Coming { Vec2 p, dir; Real speed, half; };
     std::vector<Fast> fast;
     std::vector<Coming> coming;
     if (Driving* drv = m_->driving(); drv && drv->active())
         for (const Entity ce : vehicles::vehicleEntities(w)) {
                 const auto& c = *vehicles::driveOf(w, ce);
                 const Vec2 cp{c.controller.position.x / mpc_, c.controller.position.z / mpc_}, cv{c.controller.velocity.x / mpc_, c.controller.velocity.z / mpc_};
-                if (c.driver.valid() && fxAbs(tl::vehicleForwardSpeed(c.controller)) > Fixed::fromInt(6)) fast.push_back({cp, cv});
-                const Fixed sp = cv.length();
-                if (sp * mpc_ < Fixed::fromInt(3) || !w.alive(ce)) continue;
-                Fixed half = Fixed::fromRatio(1, 4);
+                if (c.driver.valid() && fxAbs(tl::vehicleForwardSpeed(c.controller)) > Real::fromInt(6)) fast.push_back({cp, cv});
+                const Real sp = cv.length();
+                if (sp * mpc_ < Real::fromInt(3) || !w.alive(ce)) continue;
+                Real half = Real::fromRatio(1, 4);
                 for (auto& t : drv->rules().vehicles) if (t.type == w.get<Unit>(ce).type) half = t.width / 2;
                 coming.push_back({cp, cv / sp, sp, half});
             }
 
-    const Fixed r2 = rules_.panicRadius * rules_.panicRadius;
+    const Real r2 = rules_.panicRadius * rules_.panicRadius;
     for (auto& p : st.people) {
         const Unit& u = w.get<Unit>(p.e);
         const Vec3 pos3 = w.get<Transform>(p.e).pos;
@@ -2011,36 +2011,36 @@ void Traffic::people(Simulation& sim, TrafficStore& st, const std::vector<Vec2>&
         if(claimed(p.e)) {p.hp=u.hp;if(u.flags&kUnitInCargo)continue;}
         // panic triggers
         const Vec2* threat = nullptr;
-        Vec2 hurtAt = pos - Vec2{Fixed::fromRatio(1, 10), Fixed{}};
+        Vec2 hurtAt = pos - Vec2{Real::fromRatio(1, 10), Real{}};
         const bool hurt = u.hp < p.hp;
         if (hurt) threat = &hurtAt;
         for (auto& t : threats) if (!threat && (t - pos).lengthSq() <= r2) threat = &t;
         for (auto& f : fast) {
             if (threat) break;
             const Vec2 rel = pos - f.p;
-            if (rel.lengthSq() < Fixed::fromInt(9) && rel.dot(f.v).raw > 0) threat = &f.p;
+            if (rel.lengthSq() < Real::fromInt(9) && rel.dot(f.v) > Real{}) threat = &f.p;
         }
         p.hp = u.hp;
         // a car about to hit him: a jump to the side, out of its way (wherever that is; back to the sidewalk afterwards)
         const bool dodging = p.state == PedState::Walk && p.path.empty();
-        if (!claimed(p.e) && !dodging && u.hp.raw > 0)
+        if (!claimed(p.e) && !dodging && u.hp > Real{})
             for (auto& cm : coming) {
                 const Vec2 rel = pos - cm.p;
-                const Fixed ahead = rel.dot(cm.dir), lat = tl::trafficDetail::cross(cm.dir, rel);
-                if (ahead.raw <= 0 || ahead > cm.speed * Fixed::fromRatio(6, 5) + kUnit || fxAbs(lat) > cm.half + Fixed::fromRatio(2, 5)) continue;
+                const Real ahead = rel.dot(cm.dir), lat = tl::trafficDetail::cross(cm.dir, rel);
+                if (ahead <= Real{} || ahead > cm.speed * Real::fromRatio(6, 5) + kUnit || fxAbs(lat) > cm.half + Real::fromRatio(2, 5)) continue;
                 // to the side he is already on (dead centre: by his entity index), as far as there is room
-                const bool neg = lat.raw != 0 ? lat.raw < 0 : (p.e.index & 1) != 0;
+                const bool neg = lat != Real{} ? lat < Real{} : (p.e.index & 1) != 0;
                 Vec2 perp{-cm.dir.y, cm.dir.x};   // cross(dir, perp) > 0
                 if (neg) perp = perp * -kUnit;
                 static const int kStep[4] = {12, 8, -12, -8};   // tenths of a cell: his side first, then the other
                 for (int stp : kStep) {
-                    const Vec3 to = v3(pos + perp * Fixed::fromRatio(stp, 10));
+                    const Vec3 to = v3(pos + perp * Real::fromRatio(stp, 10));
                     if (!m_->state(sim).grid.passableAt(to, kLayerGround)) continue;
                     if (auto* o = w.tryGet<Orders>(p.e)) o->queue.clear();
                     p.path.clear(); p.idx = 0; p.legEnd = 0;
                     p.leg.assign(1, to); p.legPt = 0;
                     p.state = PedState::Walk; p.moved = sim.tick(); p.lastPos = pos3;
-                    if (!p.panic) if (auto* b = w.tryGet<Buffs>(p.e)) b->list.push_back({Stat::Speed, Fixed{}, rules_.panicSpeed * 2, sim.tick() + sim.tickRate(), kNoType});
+                    if (!p.panic) if (auto* b = w.tryGet<Buffs>(p.e)) b->list.push_back({Stat::Speed, Real{}, rules_.panicSpeed * 2, sim.tick() + sim.tickRate(), kNoType});
                     nextPoint(sim, p);
                     break;
                 }
@@ -2071,7 +2071,7 @@ void Traffic::people(Simulation& sim, TrafficStore& st, const std::vector<Vec2>&
         case PedState::Walk: {
             // someone else gave it orders (a script, the computer player): the walk is over
             if (ord && !ord->queue.empty()) { p.state = PedState::Pause; p.until = sim.tick() + sim.tickRate() * 5; break; }
-            if ((pos3 - p.lastPos).lengthSq() > Fixed::fromRatio(1, 400)) { p.moved = sim.tick(); p.lastPos = pos3; }
+            if ((pos3 - p.lastPos).lengthSq() > Real::fromRatio(1, 400)) { p.moved = sim.tick(); p.lastPos = pos3; }
             if (mb->moving && sim.tick() - p.moved < sim.tickRate() * 4) break;
             if (mb->moving) { m_->stopMoving(sim, p.e); p.state = PedState::Pause; p.until = sim.tick() + sim.tickRate(); break; }   // stuck
             if (p.legPt < p.leg.size()) { nextPoint(sim, p); break; }
@@ -2107,13 +2107,13 @@ int Traffic::busDrivers(TrafficStore& st) const {
 
 const Traffic::BusLine::Step* Traffic::depotStep(int line) const {
     if (!rules_.busDepot || line < 0 || size_t(line) >= lines_.size()) return nullptr;
-    const BusLine::Step* best = nullptr; Fixed bestD{};
+    const BusLine::Step* best = nullptr; Real bestD{};
     for (const auto& s : lines_[size_t(line)].path) {
         const auto& P = net_.pieces[size_t(s.piece)];
         if (P.length() < 3) continue;
-        const Vec2 mid = tl::trafficLanePoint(net_, P, s.dir, 0, (Fixed::fromInt(P.along0) + Fixed::fromInt(P.along1)) / 2);
-        Fixed d{};bool first = true;
-        for (const Vec2& dp : rules_.busDepots) { const Fixed q = (mid - dp).lengthSq(); if (first || q < d) { d = q; first = false; } }
+        const Vec2 mid = tl::trafficLanePoint(net_, P, s.dir, 0, (Real::fromInt(P.along0) + Real::fromInt(P.along1)) / 2);
+        Real d{};bool first = true;
+        for (const Vec2& dp : rules_.busDepots) { const Real q = (mid - dp).lengthSq(); if (first || q < d) { d = q; first = false; } }
         if (!best || d < bestD) { best = &s; bestD = d; }
     }
     return best;

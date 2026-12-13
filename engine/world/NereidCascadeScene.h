@@ -66,8 +66,8 @@ inline bool sameNereidCascadeSource(const NereidCascadeSource& a,
 // surface at the body's current elevation. No changes to ECS source points.
 inline lib::nereid::WaterCascadeComponent connectedNereidCascade(
         const NereidCascadeSource& source,
-        std::optional<Fixed> inletLevel,
-        std::optional<Fixed> outletLevel) {
+        std::optional<Real> inletLevel,
+        std::optional<Real> outletLevel) {
     auto result=source.cascade;
     if(result.points.size()<2 || result.points.size()>126 ||
        !std::isfinite(source.joinLength) ||
@@ -77,16 +77,16 @@ inline lib::nereid::WaterCascadeComponent connectedNereidCascade(
         const auto& a=result.points[i].position;
         const auto& b=result.points[j].position;
         Vec2 d{b.x-a.x,b.z-a.z};
-        const Fixed len=d.length();
-        if(len>Fixed{})return d/len;
+        const Real len=d.length();
+        if(len>Real{})return d/len;
         // Purely vertical drop: pick the forward direction perpendicular
         // to the cascade's authored horizontal ribbon-width axis.
         d={-result.widthAxis.y,result.widthAxis.x};
-        const Fixed fallback=d.length();
-        return fallback>Fixed{} ? d/fallback : Vec2{1_fx,0_fx};
+        const Real fallback=d.length();
+        return fallback>Real{} ? d/fallback : Vec2{1_fx,0_fx};
     };
-    const Fixed extension=Fixed::fromRaw(
-        int64_t(std::llround(double(source.joinLength)*Fixed::kOne)));
+    const Real extension=fromQ16(
+        int64_t(std::llround(double(source.joinLength)*kQ16One)));
     // Compute directions before changing the source-point indices.
     const Vec2 firstDir=dir(0,1);
     const Vec2 lastDir=dir(result.points.size()-2,result.points.size()-1);
@@ -152,16 +152,16 @@ inline lib::nereid::WaterCascadeComponent connectedNereidCascade(
         const Vec3 from=result.points[a].position;
         const Vec3 to=result.points[b].position;
         Vec2 d{to.x-from.x,to.z-from.z};
-        if(d.length()<=Fixed{})d={
+        if(d.length()<=Real{})d={
             -result.widthAxis.y,result.widthAxis.x};
-        const Fixed len=d.length();
-        return len>Fixed{}?d/len:Vec2{1_fx,0_fx};
+        const Real len=d.length();
+        return len>Real{}?d/len:Vec2{1_fx,0_fx};
     };
     const Vec2 startDir=direction(0,1);
     const Vec2 endDir=direction(result.points.size()-2,result.points.size()-1);
     const Vec2 widthAxis=result.widthAxis/result.widthAxis.length();
-    const Fixed extension=Fixed::fromRaw(int64_t(std::llround(
-        double(source.joinLength)*Fixed::kOne)));
+    const Real extension=fromQ16(int64_t(std::llround(
+        double(source.joinLength)*kQ16One)));
     const auto fitJoin=[&](const NereidSceneSurface& water,
                            lib::nereid::WaterCascadePoint p) -> std::optional<
                            lib::nereid::WaterCascadePoint> {
@@ -178,13 +178,13 @@ inline lib::nereid::WaterCascadeComponent connectedNereidCascade(
                              double(source.joinWidthBlend);
         const double width=std::clamp(blended,0.10,1000.0);
         auto asFixed=[](double v) {
-            return Fixed::fromRaw(int64_t(std::llround(v*Fixed::kOne)));
+            return fromQ16(int64_t(std::llround(v*kQ16One)));
         };
         if(!source.requireFootprint) {
             p.halfWidth=asFixed(width);
             return p;
         }
-        const auto fits=[&](Fixed half) {
+        const auto fits=[&](Real half) {
             const Vec3 left{
                 p.position.x-widthAxis.x*half,
                 p.position.y,
@@ -195,18 +195,18 @@ inline lib::nereid::WaterCascadeComponent connectedNereidCascade(
                 p.position.z+widthAxis.y*half};
             return covers(left)&&covers(right);
         };
-        Fixed upper=asFixed(width),lower=Fixed{};
+        Real upper=asFixed(width),lower=Real{};
         if(!fits(upper)) {
             // Fixed-point binary search; connected strip cannot protrude
             // outside the bank at the exterior join cross-section.
             for(int i=0;i<18;++i) {
-                const Fixed mid=Fixed::fromRaw(lower.raw+
-                    (upper.raw-lower.raw)/2);
+                const Real mid=fromQ16(q16(lower)+
+                    (q16(upper)-q16(lower))/2);
                 if(fits(mid))lower=mid;else upper=mid;
             }
             upper=lower;
         }
-        if(upper<Fixed::fromRatio(1,10))return std::nullopt;
+        if(upper<Real::fromRatio(1,10))return std::nullopt;
         p.halfWidth=upper;
         return p;
     };
@@ -260,7 +260,7 @@ class NereidCascadeScene final {
         std::unique_ptr<render::Mesh> mesh=std::make_unique<render::Mesh>();
         bool resident=false;
         bool dirty=true;
-        std::optional<Fixed> inletLevel,outletLevel;
+        std::optional<Real> inletLevel,outletLevel;
         uint64_t inletRevision=0,outletRevision=0;
         double originX=0,originY=0,originZ=0;
     };
@@ -350,7 +350,7 @@ public:
             const bool inlet=stableWaterId==source.inletWaterId &&
                              source.inletWaterId!=0 && !outlet;
             if(!outlet && !inlet)continue;
-            Fixed upstreamSpeed{};
+            Real upstreamSpeed{};
             if(outlet) {
                 if(const auto* upper=water.surfaceForId(source.inletWaterId)) {
                     const auto& body=upper->body;
@@ -365,7 +365,7 @@ public:
             const auto contribution=lib::nereid::waterCascadeMouthContribution(
                 id,source.cascade,source.flowPolicy,outlet,position,
                 upstreamSpeed);
-            if(contribution.weight>Fixed{} && count<entries.size())
+            if(contribution.weight>Real{} && count<entries.size())
                 entries[count++]=contribution;
         }
         return lib::nereid::blendWaterCascadeContributions(base,entries,count);
@@ -395,10 +395,10 @@ public:
                 water->surfaceForId(slot.source.inletWaterId):nullptr;
             const auto* outletSource=water && slot.source.outletWaterId?
                 water->surfaceForId(slot.source.outletWaterId):nullptr;
-            const std::optional<Fixed> inlet=inletSource?
-                std::optional<Fixed>(inletSource->body.surfaceY):std::nullopt;
-            const std::optional<Fixed> outlet=outletSource?
-                std::optional<Fixed>(outletSource->body.surfaceY):std::nullopt;
+            const std::optional<Real> inlet=inletSource?
+                std::optional<Real>(inletSource->body.surfaceY):std::nullopt;
+            const std::optional<Real> outlet=outletSource?
+                std::optional<Real>(outletSource->body.surfaceY):std::nullopt;
             const uint64_t inletRevision=water && inletSource?
                 water->surfaceRevision(slot.source.inletWaterId):0;
             const uint64_t outletRevision=water && outletSource?

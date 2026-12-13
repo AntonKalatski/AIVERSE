@@ -60,9 +60,9 @@ inline bool nereidBodyTouchesNutrientCell(
             if(x<=-edge || x>=edge || z<=-edge || z>=edge)
                 continue;
             const Vec3 point{
-                Fixed::fromRatio(x,100),
-                Fixed::fromRatio(terrain.sampleHeightCm(x,z),100),
-                Fixed::fromRatio(z,100)};
+                Real::fromRatio(x,100),
+                Real::fromRatio(terrain.sampleHeightCm(x,z),100),
+                Real::fromRatio(z,100)};
             if(!lib::nereid::coversWaterBody(*body,shape,point))
                 continue;
             // Water footprint is NOT enough after erosion/landslides.
@@ -83,8 +83,8 @@ nereidNutrientCandidates(
         NereidNutrientJunctionSettings settings) {
     std::vector<NereidNutrientCandidate> out;
     const int64_t cm=ForestDeadwoodResource::kNutrientCellCm;
-    const int64_t wx=anchor.x.raw*100/Fixed::kOne;
-    const int64_t wz=anchor.z.raw*100/Fixed::kOne;
+    const int64_t wx=q16(anchor.x)*100/kQ16One;
+    const int64_t wz=q16(anchor.z)*100/kQ16One;
     if(wx<=-kWorldLimitCm+cm*4 || wx>=kWorldLimitCm-cm*4 ||
        wz<=-kWorldLimitCm+cm*4 || wz>=kWorldLimitCm-cm*4)
         return out;

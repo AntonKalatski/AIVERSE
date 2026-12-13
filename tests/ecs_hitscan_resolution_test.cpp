@@ -52,7 +52,7 @@ public:
             intent.delta={0_fx,0_fx,10_fx};
             intent.shotId=id;
             intent.requested=id!=5;
-            if(id==2)intent.maximumFraction=Fixed::fromRatio(1,5); // wall
+            if(id==2)intent.maximumFraction=Real::fromRatio(1,5); // wall
             if(id==3)intent.delta={}; // invalid request
             w.add<lg::HitscanIntentComponent>(shooter,intent);
         }
@@ -69,7 +69,7 @@ public:
                 require(log!=nullptr,"missing hit log");
                 // Slab collision uses truncated Fixed division; the
                 // resulting contact position inherits that same fraction.
-                const Fixed expectedFraction=3_fx/10_fx;
+                const Real expectedFraction=3_fx/10_fx;
                 require(hit.fraction==expectedFraction,
                         "wrong closest hit fraction");
                 require(hit.point.z==10_fx*expectedFraction,

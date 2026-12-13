@@ -18,16 +18,16 @@ inline WaterInteractionOutputComponent evaluateSphereWaterInteraction(const Sphe
     WaterInteractionOutputComponent output;
     output.tick = tick;
     const bool wet = water.found && water.submerged;
-    if (!config.enabled || config.strength <= Fixed{} || config.strength > 16_fx ||
-        config.wakeSpacing <= Fixed{} || config.wakeSpacing > 1000_fx ||
-        config.surfaceWakeDepth <= Fixed{} || config.surfaceWakeDepth > 1000_fx ||
-        config.wakeRadius <= Fixed{} || config.wakeRadius > 1000_fx ||
-        config.splashRadius <= Fixed{} || config.splashRadius > 1000_fx) {
+    if (!config.enabled || config.strength <= Real{} || config.strength > 16_fx ||
+        config.wakeSpacing <= Real{} || config.wakeSpacing > 1000_fx ||
+        config.surfaceWakeDepth <= Real{} || config.surfaceWakeDepth > 1000_fx ||
+        config.wakeRadius <= Real{} || config.wakeRadius > 1000_fx ||
+        config.splashRadius <= Real{} || config.splashRadius > 1000_fx) {
         state.initialized = false;
         state.previouslySubmerged = false;
         return output;
     }
-    auto emit = [&](WaterInteractionKind kind, Entity body, Vec3 at, Fixed radius) {
+    auto emit = [&](WaterInteractionKind kind, Entity body, Vec3 at, Real radius) {
         output.kind = kind; output.water = body; output.position = at;
         output.radius = radius; output.strength = config.strength;
         state.wakeAnchor = probe;
@@ -48,7 +48,7 @@ inline WaterInteractionOutputComponent evaluateSphereWaterInteraction(const Sphe
     if (!wet || !state.previouslySubmerged) { if (output.kind == WaterInteractionKind::None) state.wakeAnchor = probe; }
     state.previouslySubmerged = wet;
     state.previousBody = wet ? water.body : kNullEntity;
-    state.previousSurfaceY = wet ? water.surfaceRadius : Fixed{};
+    state.previousSurfaceY = wet ? water.surfaceRadius : Real{};
     state.previousPosition = probe;
     return output;
 }

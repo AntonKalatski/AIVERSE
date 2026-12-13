@@ -21,7 +21,7 @@
 #endif
 namespace aiverse::lib::mechanics {
 enum class ObjectiveZoneKind:uint8_t{Capture,Hill,Extraction,BombSite};
-struct ObjectiveZone{int64_t id=0;ObjectiveZoneKind kind=ObjectiveZoneKind::Capture;Vec3 center;Fixed radius,height;};
+struct ObjectiveZone{int64_t id=0;ObjectiveZoneKind kind=ObjectiveZoneKind::Capture;Vec3 center;Real radius,height;};
 struct ObjectiveLayout{std::vector<ObjectiveZone> zones;std::optional<PayloadTrack> payload;std::vector<RouteGate> gates;};
 // Vertical cylinder centred on the zone centre; touching the boundary counts as inside.
 inline bool insideZone(const ObjectiveZone& z,Vec3 p){auto d=p-z.center;return fxAbs(d.y)*2<=z.height&&d.x*d.x+d.z*d.z<=z.radius*z.radius;}
@@ -43,7 +43,7 @@ inline const Json& layoutArray(const Json& j,const std::string& path,std::size_t
 }
 inline Vec3 layoutVector(const Json& j,const std::string& path){
     if(!j.isArray()||j.size()!=3)throw JsonError(path+": expected [x,y,z] in milli-metres");
-    auto c=[&](std::size_t i){return Fixed::fromRatio(layoutInteger(j[i],path+"["+std::to_string(i)+"]",-100000000,100000000),1000);};
+    auto c=[&](std::size_t i){return Real::fromRatio(layoutInteger(j[i],path+"["+std::to_string(i)+"]",-100000000,100000000),1000);};
     return {c(0),c(1),c(2)};
 }
 }
@@ -62,8 +62,8 @@ inline ObjectiveLayout readObjectiveLayout(const Json& j){
             else if(kind=="extraction")zone.kind=ObjectiveZoneKind::Extraction;else if(kind=="bombSite")zone.kind=ObjectiveZoneKind::BombSite;
             else throw JsonError(path+".kind: expected \"capture\", \"hill\", \"extraction\" or \"bombSite\"");
             zone.center=layoutVector(z["center"],path+".center");
-            zone.radius=Fixed::fromRatio(layoutInteger(z["radiusMilli"],path+".radiusMilli",1,1000000000),1000);
-            zone.height=Fixed::fromRatio(z.has("heightMilli")?layoutInteger(z["heightMilli"],path+".heightMilli",1,1000000000):1000000000,1000);
+            zone.radius=Real::fromRatio(layoutInteger(z["radiusMilli"],path+".radiusMilli",1,1000000000),1000);
+            zone.height=Real::fromRatio(z.has("heightMilli")?layoutInteger(z["heightMilli"],path+".heightMilli",1,1000000000):1000000000,1000);
             out.zones.push_back(zone);
         }
     }
@@ -76,10 +76,10 @@ inline ObjectiveLayout readObjectiveLayout(const Json& j){
             if(!points.empty()&&points.back()==v)throw JsonError(path+": repeats the previous point");
             points.push_back(v);
         }
-        std::vector<Fixed> checkpoints;
+        std::vector<Real> checkpoints;
         if(p.has("checkpointsMilli")){
             const auto& cps=layoutArray(p["checkpointsMilli"],"objectives.payload.checkpointsMilli",256);
-            for(std::size_t i=0;i<cps.size();++i)checkpoints.push_back(Fixed::fromRatio(layoutInteger(cps[i],"objectives.payload.checkpointsMilli["+std::to_string(i)+"]",1,1000000000000),1000));
+            for(std::size_t i=0;i<cps.size();++i)checkpoints.push_back(Real::fromRatio(layoutInteger(cps[i],"objectives.payload.checkpointsMilli["+std::to_string(i)+"]",1,1000000000000),1000));
         }
         out.payload=makePayloadTrack(points,checkpoints);
         if(!out.payload)throw JsonError("objectives.payload.checkpointsMilli: checkpoints must ascend strictly inside the path length");
@@ -92,9 +92,9 @@ inline ObjectiveLayout readObjectiveLayout(const Json& j){
             RouteGate gate;gate.id=layoutInteger(g["id"],path+".id",1,INT64_MAX);
             if(!out.gates.empty()&&gate.id<=out.gates.back().id)throw JsonError(path+".id: gate ids must ascend");
             gate.center=layoutVector(g["center"],path+".center");auto normal=layoutVector(g["normal"],path+".normal");
-            if(normal.lengthSq()<Fixed::fromRatio(1,100))throw JsonError(path+".normal: needs a length of at least 100 milli-units");
+            if(normal.lengthSq()<Real::fromRatio(1,100))throw JsonError(path+".normal: needs a length of at least 100 milli-units");
             gate.normal=fxNormalize(normal);
-            gate.radius=Fixed::fromRatio(layoutInteger(g["radiusMilli"],path+".radiusMilli",1,1000000000),1000);out.gates.push_back(gate);
+            gate.radius=Real::fromRatio(layoutInteger(g["radiusMilli"],path+".radiusMilli",1,1000000000),1000);out.gates.push_back(gate);
         }
     }
     return out;

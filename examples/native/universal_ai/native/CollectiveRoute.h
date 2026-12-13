@@ -46,7 +46,7 @@ inline std::optional<std::uint64_t> observerDistance(const World& w,Entity actor
     const auto* a=w.tryGetConst<Transform>(actor);
     const auto* b=w.tryGetConst<Transform>(observer);
     if(!a||!b)return {};
-    const auto d=[](Fixed a,Fixed b){
+    const auto d=[](Real a,Real b){
         const auto x=a.floorInt(),y=b.floorInt();
         return x>=y?std::uint64_t(x)-std::uint64_t(y):std::uint64_t(y)-std::uint64_t(x);
     };

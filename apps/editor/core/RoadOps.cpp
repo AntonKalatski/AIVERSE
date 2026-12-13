@@ -11,14 +11,14 @@ using namespace aiverse::roads;   // spline roads (engine/roads)
 namespace roads {
 
 namespace {
-const Fixed kOne = Fixed::fromInt(1);
-Vec2 lerp(Vec2 a, Vec2 b, Fixed t) { return a + (b - a) * t; }
-Fixed lerpF(Fixed a, Fixed b, Fixed t) { return a + (b - a) * t; }
+const Real kOne = Real::fromInt(1);
+Vec2 lerp(Vec2 a, Vec2 b, Real t) { return a + (b - a) * t; }
+Real lerpF(Real a, Real b, Real t) { return a + (b - a) * t; }
 void ends(const RoadNetwork& n, const RoadEdge& e, Vec2& A, Vec2& c1, Vec2& c2, Vec2& B) {
     A = n.nodes[size_t(n.nodeIndex(e.a))].p;
     B = n.nodes[size_t(n.nodeIndex(e.b))].p;
-    c1 = e.curved ? e.c1 : lerp(A, B, Fixed::fromRatio(1, 3));
-    c2 = e.curved ? e.c2 : lerp(A, B, Fixed::fromRatio(2, 3));
+    c1 = e.curved ? e.c1 : lerp(A, B, Real::fromRatio(1, 3));
+    c2 = e.curved ? e.c2 : lerp(A, B, Real::fromRatio(2, 3));
 }
 } // namespace
 
@@ -36,42 +36,42 @@ void write(MapDoc& doc, const RoadNetwork& n) {
     doc.data.extra.set("roadNetwork", roadNetworkToJson(n));
 }
 
-Fixed nearestT(const RoadNetwork& n, int ei, Vec2 p) {
+Real nearestT(const RoadNetwork& n, int ei, Vec2 p) {
     Vec2 A, c1, c2, B;
     ends(n, n.edges[size_t(ei)], A, c1, c2, B);
-    Fixed best{}, bt{};
+    Real best{}, bt{};
     bool have = false;
     for (int i = 0; i <= 64; ++i) {   // coarse, then refine around the best sample
-        const Fixed t = Fixed::fromRatio(i, 64);
-        const Fixed d = (roadBezier(A, c1, c2, B, t) - p).lengthSq();
+        const Real t = Real::fromRatio(i, 64);
+        const Real d = (roadBezier(A, c1, c2, B, t) - p).lengthSq();
         if (!have || d < best) { have = true; best = d; bt = t; }
     }
-    Fixed lo = fxMax(bt - Fixed::fromRatio(1, 64), Fixed{}), hi = fxMin(bt + Fixed::fromRatio(1, 64), kOne);
+    Real lo = fxMax(bt - Real::fromRatio(1, 64), Real{}), hi = fxMin(bt + Real::fromRatio(1, 64), kOne);
     for (int it = 0; it < 20; ++it) {
-        const Fixed m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+        const Real m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
         if ((roadBezier(A, c1, c2, B, m1) - p).lengthSq() < (roadBezier(A, c1, c2, B, m2) - p).lengthSq()) hi = m2; else lo = m1;
     }
     return (lo + hi) / 2;
 }
 
-Snap snap(const RoadNetwork& n, const RoadGeometry& g, Vec2 p, Fixed radius) {
+Snap snap(const RoadNetwork& n, const RoadGeometry& g, Vec2 p, Real radius) {
     Snap s;
     s.p = p;
-    Fixed best = radius * radius;
+    Real best = radius * radius;
     for (auto& d : n.nodes) {
-        const Fixed q = (d.p - p).lengthSq();
+        const Real q = (d.p - p).lengthSq();
         if (q <= best) { best = q; s.kind = Snap::Node; s.node = d.id; s.p = d.p; }
     }
     if (s.kind == Snap::Node) return s;
     // on an edge: anywhere over its carriageway (lane picking) counts
-    Fixed bestEdge{};
+    Real bestEdge{};
     bool have = false;
     for (size_t i = 0; i < n.edges.size() && i < g.edges.size(); ++i) {
-        Fixed along, lat;
+        Real along, lat;
         roadProject(g.edges[i], p, along, lat);
-        if (along <= Fixed{} || along >= g.edges[i].length) continue;
-        const Fixed a = fxAbs(lat);
-        if (a > radius + Fixed::fromInt(4)) continue;
+        if (along <= Real{} || along >= g.edges[i].length) continue;
+        const Real a = fxAbs(lat);
+        if (a > radius + Real::fromInt(4)) continue;
         if (!have || a < bestEdge) {
             have = true; bestEdge = a;
             s.kind = Snap::Edge; s.edge = int(i); s.s = along; s.lateral = lat;
@@ -83,22 +83,22 @@ Snap snap(const RoadNetwork& n, const RoadGeometry& g, Vec2 p, Fixed radius) {
     return s;
 }
 
-bool laneAt(const RoadTypeDef& t, const RoadEdge& e, Fixed lateral, int& dir, int& lane) {
+bool laneAt(const RoadTypeDef& t, const RoadEdge& e, Real lateral, int& dir, int& lane) {
     const int fs = e.reversed ? -1 : 1;
     for (int d : {1, -1}) {
         const auto& v = t.lanesOf(d);
-        Fixed off = t.median / 2;
+        Real off = t.median / 2;
         for (size_t k = 0; k < v.size(); ++k) {
-            const Fixed lo = off, hi = off + v[k].width;
+            const Real lo = off, hi = off + v[k].width;
             off = hi;
-            const Fixed side = lateral * (d * fs);   // positive when on that direction's side
+            const Real side = lateral * (d * fs);   // positive when on that direction's side
             if (side >= lo && side < hi) { dir = d * fs; lane = int(k); return true; }
         }
     }
     return false;
 }
 
-int32_t splitEdge(RoadNetwork& n, int ei, Fixed t) {
+int32_t splitEdge(RoadNetwork& n, int ei, Real t) {
     RoadEdge e = n.edges[size_t(ei)];
     Vec2 A, c1, c2, B;
     ends(n, e, A, c1, c2, B);
@@ -107,8 +107,8 @@ int32_t splitEdge(RoadNetwork& n, int ei, Fixed t) {
     // de Casteljau in x, z and height
     const Vec2 p01 = lerp(A, c1, t), p12 = lerp(c1, c2, t), p23 = lerp(c2, B, t);
     const Vec2 p012 = lerp(p01, p12, t), p123 = lerp(p12, p23, t), P = lerp(p012, p123, t);
-    const Fixed h01 = lerpF(NA.y, e.y1, t), h12 = lerpF(e.y1, e.y2, t), h23 = lerpF(e.y2, NB.y, t);
-    const Fixed h012 = lerpF(h01, h12, t), h123 = lerpF(h12, h23, t), H = lerpF(h012, h123, t);
+    const Real h01 = lerpF(NA.y, e.y1, t), h12 = lerpF(e.y1, e.y2, t), h23 = lerpF(e.y2, NB.y, t);
+    const Real h012 = lerpF(h01, h12, t), h123 = lerpF(h12, h23, t), H = lerpF(h012, h123, t);
     RoadNode mid;
     mid.id = n.nextNodeId();
     mid.p = P;
@@ -139,11 +139,11 @@ int32_t splitEdge(RoadNetwork& n, int ei, Fixed t) {
     return mid.id;
 }
 
-int32_t nodeFor(RoadNetwork& n, const Snap& s, Fixed y) {
+int32_t nodeFor(RoadNetwork& n, const Snap& s, Real y) {
     if (s.kind == Snap::Node) return s.node;
     if (s.kind == Snap::Edge) {
-        if (s.t <= Fixed::fromRatio(1, 50)) return n.edges[size_t(s.edge)].a;
-        if (s.t >= Fixed::fromRatio(49, 50)) return n.edges[size_t(s.edge)].b;
+        if (s.t <= Real::fromRatio(1, 50)) return n.edges[size_t(s.edge)].a;
+        if (s.t >= Real::fromRatio(49, 50)) return n.edges[size_t(s.edge)].b;
         return splitEdge(n, s.edge, s.t);
     }
     RoadNode d;
@@ -155,8 +155,8 @@ int32_t nodeFor(RoadNetwork& n, const Snap& s, Fixed y) {
 }
 
 void quadraticToCubic(Vec2 a, Vec2 q, Vec2 b, Vec2& c1, Vec2& c2) {
-    c1 = a + (q - a) * Fixed::fromRatio(2, 3);
-    c2 = b + (q - b) * Fixed::fromRatio(2, 3);
+    c1 = a + (q - a) * Real::fromRatio(2, 3);
+    c2 = b + (q - b) * Real::fromRatio(2, 3);
 }
 
 int32_t addEdge(RoadNetwork& n, const std::vector<RoadTypeDef>& types, const AddSpec& spec) {
@@ -170,7 +170,7 @@ int32_t addEdge(RoadNetwork& n, const std::vector<RoadTypeDef>& types, const Add
     // the first split may have moved the edge the second end snaps to: find it again by position
     if (sb.kind == Snap::Edge && spec.a.kind == Snap::Edge && spec.a.edge == sb.edge) {
         const RoadGeometry g = buildRoadGeometry(n, types);
-        sb = snap(n, g, sb.p, Fixed::fromRatio(1, 2));
+        sb = snap(n, g, sb.p, Real::fromRatio(1, 2));
     }
     const int32_t b = nodeFor(n, sb, spec.yb);
     if (a == b) throw std::runtime_error("both ends of the road are at the same point");
@@ -179,7 +179,7 @@ int32_t addEdge(RoadNetwork& n, const std::vector<RoadTypeDef>& types, const Add
             if (!spec.curved && !e.curved) throw std::runtime_error("these two points are already joined by a road");
     const RoadNode& NA = n.nodes[size_t(n.nodeIndex(a))];
     const RoadNode& NB = n.nodes[size_t(n.nodeIndex(b))];
-    if ((NA.p - NB.p).length() < Fixed::fromRatio(1, 2)) throw std::runtime_error("the road is too short");
+    if ((NA.p - NB.p).length() < Real::fromRatio(1, 2)) throw std::runtime_error("the road is too short");
     RoadEdge e;
     e.id = n.nextEdgeId();
     e.a = a; e.b = b;
@@ -187,8 +187,8 @@ int32_t addEdge(RoadNetwork& n, const std::vector<RoadTypeDef>& types, const Add
     e.typeIndex = ti;
     e.curved = spec.curved;
     e.c1 = spec.c1; e.c2 = spec.c2;
-    e.y1 = spec.heights ? spec.y1 : lerpF(NA.y, NB.y, Fixed::fromRatio(1, 3));
-    e.y2 = spec.heights ? spec.y2 : lerpF(NA.y, NB.y, Fixed::fromRatio(2, 3));
+    e.y1 = spec.heights ? spec.y1 : lerpF(NA.y, NB.y, Real::fromRatio(1, 3));
+    e.y2 = spec.heights ? spec.y2 : lerpF(NA.y, NB.y, Real::fromRatio(2, 3));
     e.reversed = spec.reversed;
     auto attach = [&](const RoadAttach& in, int32_t parentId, int32_t node) {
         RoadAttach at = in;
@@ -230,7 +230,7 @@ std::function<bool(Vec2)> waterOf(const MapDoc& doc) {
 }
 
 int bridgeWater(RoadNetwork& n, const std::vector<RoadTypeDef>& types, int32_t id, const std::function<bool(Vec2)>& water,
-                Fixed cellMetres, Fixed approachMetres) {
+                Real cellMetres, Real approachMetres) {
     const int bi = findRoadType(types, "rural_bridge");
     if (bi < 0 || !water) return 0;
     int made = 0;
@@ -242,39 +242,39 @@ int bridgeWater(RoadNetwork& n, const std::vector<RoadTypeDef>& types, int32_t i
         Vec2 A, c1, c2, B;
         ends(n, e, A, c1, c2, B);
         constexpr int N = 128;
-        std::vector<Fixed> len(N + 1);
+        std::vector<Real> len(N + 1);
         int w0 = -1, w1 = -1;
         Vec2 prev = A;
         for (int i = 0; i <= N; ++i) {
-            const Vec2 p = roadBezier(A, c1, c2, B, Fixed::fromRatio(i, N));
-            len[size_t(i)] = i ? len[size_t(i - 1)] + (p - prev).length() : Fixed{};
+            const Vec2 p = roadBezier(A, c1, c2, B, Real::fromRatio(i, N));
+            len[size_t(i)] = i ? len[size_t(i - 1)] + (p - prev).length() : Real{};
             prev = p;
             if (water(p)) { if (w0 < 0) w0 = i; w1 = i; }
             else if (w0 >= 0) break;   // the first crossing; the rest of the edge is looked at after the split
         }
         if (w0 < 0) break;
-        const Fixed total = len[N], m = approachMetres / cellMetres, minPiece = Fixed::fromInt(1);
-        auto tAt = [&](Fixed L) {
-            if (L <= Fixed{}) return Fixed{};
+        const Real total = len[N], m = approachMetres / cellMetres, minPiece = Real::fromInt(1);
+        auto tAt = [&](Real L) {
+            if (L <= Real{}) return Real{};
             if (L >= total) return kOne;
             for (int i = 1; i <= N; ++i)
                 if (len[size_t(i)] >= L) {
-                    const Fixed seg = len[size_t(i)] - len[size_t(i - 1)];
-                    const Fixed k = seg > Fixed{} ? (L - len[size_t(i - 1)]) / seg : Fixed{};
-                    return (Fixed::fromInt(i - 1) + k) / Fixed::fromInt(N);
+                    const Real seg = len[size_t(i)] - len[size_t(i - 1)];
+                    const Real k = seg > Real{} ? (L - len[size_t(i - 1)]) / seg : Real{};
+                    return (Real::fromInt(i - 1) + k) / Real::fromInt(N);
                 }
             return kOne;
         };
-        Fixed La = len[size_t(w0)] - m, Lb = len[size_t(w1)] + m;
-        if (La < minPiece) La = Fixed{};                 // no dirt stub shorter than a cell
+        Real La = len[size_t(w0)] - m, Lb = len[size_t(w1)] + m;
+        if (La < minPiece) La = Real{};                 // no dirt stub shorter than a cell
         if (total - Lb < minPiece) Lb = total;
-        const Fixed ta = tAt(La), tb = tAt(Lb);
+        const Real ta = tAt(La), tb = tAt(Lb);
         int32_t bridge = id, rest = -1;
         if (tb < kOne) { splitEdge(n, ei, tb); rest = n.edges.back().id; }
-        if (ta > Fixed{}) { splitEdge(n, n.edgeIndex(id), tb < kOne ? ta / tb : ta); bridge = n.edges.back().id; }
+        if (ta > Real{}) { splitEdge(n, n.edgeIndex(id), tb < kOne ? ta / tb : ta); bridge = n.edges.back().id; }
         RoadEdge& br = n.edges[size_t(n.edgeIndex(bridge))];
         br.type = "rural_bridge"; br.typeIndex = bi;
-        br.y1 = br.y2 = Fixed::fromRatio(22, 10);   // an arch over the water, on the ground at both ends
+        br.y1 = br.y2 = Real::fromRatio(22, 10);   // an arch over the water, on the ground at both ends
         br.reversed = false;
         ++made;
         if (rest < 0) break;
@@ -303,12 +303,12 @@ void deleteNode(RoadNetwork& n, int32_t id) {
     if (k >= 0) n.nodes.erase(n.nodes.begin() + k);
 }
 
-void moveNode(RoadNetwork& n, int32_t id, Vec2 p, Fixed y) {
+void moveNode(RoadNetwork& n, int32_t id, Vec2 p, Real y) {
     const int k = n.nodeIndex(id);
     if (k < 0) throw std::runtime_error("no road node " + std::to_string(id));
     RoadNode& d = n.nodes[size_t(k)];
     const Vec2 delta = p - d.p;
-    const Fixed dy = y - d.y;
+    const Real dy = y - d.y;
     d.p = p; d.y = y;
     for (auto& e : n.edges) {
         if (e.a == id) { if (e.curved) e.c1 = e.c1 + delta; e.y1 += dy; }
@@ -322,7 +322,7 @@ void moveNode(RoadNetwork& n, int32_t id, Vec2 p, Fixed y) {
 
 namespace {
 void needProject(const Workspace& ws) { if (ws.project.dir.empty()) throw std::runtime_error("no game is open: call open_game first"); }
-Fixed num(const Json& v, const char* what) {
+Real num(const Json& v, const char* what) {
     if (!v.isNumber()) throw std::runtime_error(std::string(what) + ": a number");
     return v.fx();
 }
@@ -360,7 +360,7 @@ Json summary(const RoadNetwork& n, const std::vector<RoadTypeDef>& T, const Road
     j.set("issues", is);
     return j;
 }
-roads::Snap snapJson(const Json& v, const RoadNetwork& n, const RoadGeometry& g, Fixed radius, const char* what) {
+roads::Snap snapJson(const Json& v, const RoadNetwork& n, const RoadGeometry& g, Real radius, const char* what) {
     roads::Snap s;
     if (v.isNumber()) {   // a node id
         const int32_t id = int32_t(v.integer());
@@ -445,11 +445,11 @@ void registerRoadOps(Workspace& ws) {
             const Json& pts = p["points"];
             if (!pts.isArray() || pts.size() < 2) throw std::runtime_error("points: at least two");
             const std::string curve = p.getStr("curve", "straight");
-            const Fixed radius = p.has("snap") ? p.getFx("snap") : Fixed::fromRatio(3, 2);
+            const Real radius = p.has("snap") ? p.getFx("snap") : Real::fromRatio(3, 2);
             const std::string type = p.getStr("type");
             if (findRoadType(T, type) < 0) throw std::runtime_error("unknown road type '" + type + "' (road_types)");
             w->map.beginEdit();
-            auto height = [&](const Json& v) { return v.isArray() && v.size() > 2 ? num(v[size_t(2)], "height") : Fixed{}; };
+            auto height = [&](const Json& v) { return v.isArray() && v.size() > 2 ? num(v[size_t(2)], "height") : Real{}; };
             auto lanes = [&](const Json& j, RoadAttach& at) {
                 if (!j.isObject()) return;
                 const int ei = n.edgeIndex(int32_t(j.getInt("edge", -1)));
@@ -461,7 +461,7 @@ void registerRoadOps(Workspace& ws) {
                 at.lane1 = int8_t(l.isArray() && l.size() > 1 ? l[size_t(1)].integer() : at.lane0);
             };
             std::vector<int32_t> made;
-            auto addOne = [&](const Json& A, const Json& B, bool curved, Vec2 c1, Vec2 c2, Fixed y1, Fixed y2, bool first, bool last) {
+            auto addOne = [&](const Json& A, const Json& B, bool curved, Vec2 c1, Vec2 c2, Real y1, Real y2, bool first, bool last) {
                 const RoadGeometry g = buildRoadGeometry(n, T);
                 roads::AddSpec s;
                 s.type = type;
@@ -483,15 +483,15 @@ void registerRoadOps(Workspace& ws) {
                 addOne(pts[size_t(0)], pts[size_t(3)], true, pt(pts[size_t(1)], "c1"), pt(pts[size_t(2)], "c2"), height(pts[size_t(1)]), height(pts[size_t(2)]), true, true);
             } else if (curve == "smooth") {   // Catmull-Rom through the points, one edge per span
                 std::vector<Vec2> P;
-                std::vector<Fixed> H;
+                std::vector<Real> H;
                 for (auto& v : pts.items()) {
                     if (v.isNumber()) { const int k = n.nodeIndex(int32_t(v.integer())); if (k < 0) throw std::runtime_error("points: no node"); P.push_back(n.nodes[size_t(k)].p); H.push_back(n.nodes[size_t(k)].y); }
                     else { P.push_back(pt(v, "points")); H.push_back(height(v)); }
                 }
                 for (size_t i = 0; i + 1 < P.size(); ++i) {
                     const Vec2 p0 = P[i ? i - 1 : 0], p1 = P[i], p2 = P[i + 1], p3 = P[std::min(i + 2, P.size() - 1)];
-                    const Vec2 c1 = p1 + (p2 - p0) / Fixed::fromInt(6), c2 = p2 - (p3 - p1) / Fixed::fromInt(6);
-                    const Fixed y1 = H[i] + (H[i + 1] - H[i ? i - 1 : 0]) / 6, y2 = H[i + 1] - (H[std::min(i + 2, H.size() - 1)] - H[i]) / 6;
+                    const Vec2 c1 = p1 + (p2 - p0) / Real::fromInt(6), c2 = p2 - (p3 - p1) / Real::fromInt(6);
+                    const Real y1 = H[i] + (H[i + 1] - H[i ? i - 1 : 0]) / 6, y2 = H[i + 1] - (H[std::min(i + 2, H.size() - 1)] - H[i]) / 6;
                     addOne(pts[i], pts[i + 1], true, c1, c2, y1, y2, i == 0, i + 2 == P.size());
                 }
             } else if (curve == "straight") {
@@ -545,7 +545,7 @@ void registerRoadOps(Workspace& ws) {
             if (p.has("c1") || p.has("c2")) {
                 Vec2 A, c1, c2, B;
                 A = n.nodes[size_t(n.nodeIndex(e.a))].p; B = n.nodes[size_t(n.nodeIndex(e.b))].p;
-                c1 = e.curved ? e.c1 : A + (B - A) / Fixed::fromInt(3); c2 = e.curved ? e.c2 : A + (B - A) * Fixed::fromRatio(2, 3);
+                c1 = e.curved ? e.c1 : A + (B - A) / Real::fromInt(3); c2 = e.curved ? e.c2 : A + (B - A) * Real::fromRatio(2, 3);
                 if (p.has("c1")) { c1 = pt(p["c1"], "c1"); if (p["c1"].size() > 2) e.y1 = p["c1"][size_t(2)].fx(); }
                 if (p.has("c2")) { c2 = pt(p["c2"], "c2"); if (p["c2"].size() > 2) e.y2 = p["c2"][size_t(2)].fx(); }
                 e.curved = true; e.c1 = c1; e.c2 = c2;
@@ -561,8 +561,8 @@ void registerRoadOps(Workspace& ws) {
                     if (br.has("scheme")) e.bridge.scheme = br.getStr("scheme");
                     if (br.has("material")) e.bridge.material = br.getStr("material", "steel");
                     if (br.has("spans")) e.bridge.spans = uint32_t(std::clamp<int64_t>(br.getInt("spans", 0), 0, 12));
-                    if (br.has("open")) e.bridge.openFraction = fxClamp(br.getFx("open"), Fixed{}, Fixed::fromInt(1));
-                    if (br.has("waterLevel")) e.bridge.waterLevel = fxMax(Fixed{}, br.getFx("waterLevel"));
+                    if (br.has("open")) e.bridge.openFraction = fxClamp(br.getFx("open"), Real{}, Real::fromInt(1));
+                    if (br.has("waterLevel")) e.bridge.waterLevel = fxMax(Real{}, br.getFx("waterLevel"));
                 } else {
                     throw std::runtime_error("bridge must be an object or null");
                 }
@@ -588,13 +588,13 @@ void registerRoadOps(Workspace& ws) {
             const int ei = n.edgeIndex(int32_t(p.getInt("edge", -1)));
             if (ei < 0) throw std::runtime_error("no road edge " + std::to_string(p.getInt("edge", -1)));
             const RoadGeometry g = buildRoadGeometry(n, T);
-            Fixed at = p.getFx("at", Fixed::fromRatio(1, 2));
+            Real at = p.getFx("at", Real::fromRatio(1, 2));
             int side = int(p.getInt("side", 1));
             if (p.has("point")) {
-                Fixed along, lat;
+                Real along, lat;
                 roadProject(g.edges[size_t(ei)], pt(p["point"], "point"), along, lat);
-                at = g.edges[size_t(ei)].length.raw > 0 ? along / g.edges[size_t(ei)].length : Fixed::fromRatio(1, 2);
-                if (!p.has("side")) side = lat < Fixed{} ? -1 : 1;
+                at = g.edges[size_t(ei)].length > Real{} ? along / g.edges[size_t(ei)].length : Real::fromRatio(1, 2);
+                if (!p.has("side")) side = lat < Real{} ? -1 : 1;
             }
             w->map.beginEdit();
             RoadEdge& e = n.edges[size_t(ei)];
@@ -609,17 +609,17 @@ void registerRoadOps(Workspace& ws) {
             } else if (parking) {
                 RoadBay b;
                 b.parking = true; b.shelter = false;
-                b.at = fxClamp(at, Fixed{}, Fixed::fromInt(1));
+                b.at = fxClamp(at, Real{}, Real::fromInt(1));
                 b.side = int8_t(side < 0 ? -1 : 1);
-                b.length = p.getFx("length", Fixed::fromInt(24));
-                b.taper = p.getFx("taper", Fixed::fromInt(5));
-                b.width = p.getFx("width", Fixed::fromRatio(5, 2));
-                b.stall = p.getFx("stall", Fixed::fromInt(6));
+                b.length = p.getFx("length", Real::fromInt(24));
+                b.taper = p.getFx("taper", Real::fromInt(5));
+                b.width = p.getFx("width", Real::fromRatio(5, 2));
+                b.stall = p.getFx("stall", Real::fromInt(6));
                 e.bays.push_back(b);
                 commit(n, T, "Парковочная зона");
             } else {
                 RoadBay b;
-                b.at = fxClamp(at, Fixed{}, Fixed::fromInt(1));
+                b.at = fxClamp(at, Real{}, Real::fromInt(1));
                 b.side = int8_t(side < 0 ? -1 : 1);
                 if (p.has("length")) b.length = p.getFx("length");
                 if (p.has("taper")) b.taper = p.getFx("taper");
@@ -644,13 +644,13 @@ void registerRoadOps(Workspace& ws) {
             const int ei = n.edgeIndex(int32_t(p.getInt("edge", -1)));
             if (ei < 0) throw std::runtime_error("no road edge " + std::to_string(p.getInt("edge", -1)));
             const RoadGeometry g = buildRoadGeometry(n, T);
-            Fixed at = p.getFx("at", Fixed::fromRatio(1, 2));
+            Real at = p.getFx("at", Real::fromRatio(1, 2));
             int side = int(p.getInt("side", 1));
             if (p.has("point")) {
-                Fixed along, lat;
+                Real along, lat;
                 roadProject(g.edges[size_t(ei)], pt(p["point"], "point"), along, lat);
-                at = g.edges[size_t(ei)].length.raw > 0 ? along / g.edges[size_t(ei)].length : Fixed::fromRatio(1, 2);
-                if (!p.has("side")) side = lat < Fixed{} ? -1 : 1;
+                at = g.edges[size_t(ei)].length > Real{} ? along / g.edges[size_t(ei)].length : Real::fromRatio(1, 2);
+                if (!p.has("side")) side = lat < Real{} ? -1 : 1;
             }
             w->map.beginEdit();
             RoadEdge& e = n.edges[size_t(ei)];
@@ -663,7 +663,7 @@ void registerRoadOps(Workspace& ws) {
                 commit(n, T, "Заезд удалён");
             } else {
                 RoadDriveway d;
-                d.at = fxClamp(at, Fixed{}, Fixed::fromInt(1));
+                d.at = fxClamp(at, Real{}, Real::fromInt(1));
                 d.side = int8_t(side < 0 ? -1 : 1);
                 d.width = p.getFx("width", d.width);
                 d.depth = p.getFx("depth", d.depth);
@@ -681,8 +681,8 @@ void registerRoadOps(Workspace& ws) {
             RoadNetwork n = roads::read(w->map, T);
             const int ei = n.edgeIndex(int32_t(p.getInt("edge", -1)));
             if (ei < 0) throw std::runtime_error("no road edge");
-            const Fixed t = p.has("at") ? roads::nearestT(n, ei, pt(p["at"], "at")) : p.getFx("t", Fixed::fromRatio(1, 2));
-            if (t <= Fixed::fromRatio(1, 100) || t >= Fixed::fromRatio(99, 100)) throw std::runtime_error("too close to an end");
+            const Real t = p.has("at") ? roads::nearestT(n, ei, pt(p["at"], "at")) : p.getFx("t", Real::fromRatio(1, 2));
+            if (t <= Real::fromRatio(1, 100) || t >= Real::fromRatio(99, 100)) throw std::runtime_error("too close to an end");
             w->map.beginEdit();
             const int32_t node = roads::splitEdge(n, ei, t);
             commit(n, T, "Дорога разделена");

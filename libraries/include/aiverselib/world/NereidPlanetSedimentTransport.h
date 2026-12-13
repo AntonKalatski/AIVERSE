@@ -38,7 +38,7 @@ inline constexpr size_t kMaxPlanetSedimentBanks=4096;
 // bodies are impermeable boundaries, including across planetary seams.
 inline std::optional<PlanetSedimentReceipt> transportPlanetSediment(
         World& world,const game::Surface& surface,uint32_t tick,uint32_t dtMs,
-        Fixed seconds,PlanetSedimentSettings settings={}){
+        Real seconds,PlanetSedimentSettings settings={}){
     if(!surface.tab||tick==UINT32_MAX||!dtMs||dtMs>1000||
        settings.maxTransferCm3PerTick>kPlanetSedimentCapacityCm3||
        world.countExisting<PlanetBankSedimentTransportComponent>()>kMaxPlanetSedimentBanks)return {};
@@ -95,27 +95,27 @@ inline std::optional<PlanetSedimentReceipt> transportPlanetSediment(
         const auto flow=source.shore.water.flow;
         // Select the downstream cardinal edge geometrically. At a face
         // seam, the target's local axes can rotate, so never reuse its X/Z.
-        int targetCell=-1;Fixed bestSpeed{};
+        int targetCell=-1;Real bestSpeed{};
         const auto radius=surface.bodies[size_t(source.body)].radius;
-        Fixed distance{};
+        Real distance{};
         for(int k=0;k<4;++k){
             const int cell=surface.neighbor(source.soil.surfaceCell,k);
             if(cell<0)continue;
             const auto next=surface.cellDir(cell);
             const auto chord=next-radial;
             const auto tangent=chord-radial*chord.dot(radial);
-            if(tangent.lengthSq().raw<=0)continue;
+            if(tangent.lengthSq() <= Real{})continue;
             const auto speed=flow.dot(fxNormalize(tangent));
-            if(speed>bestSpeed||(speed==bestSpeed&&speed>Fixed{}&&cell<targetCell)){
+            if(speed>bestSpeed||(speed==bestSpeed&&speed>Real{}&&cell<targetCell)){
                 bestSpeed=speed;targetCell=cell;distance=chord.length()*radius;
             }
         }
-        if(targetCell<0||distance<=Fixed{})continue;
+        if(targetCell<0||distance<=Real{})continue;
         const auto found=index.find({source.body,targetCell});
         if(found==index.end())continue;
         auto& target=banks[found->second];
         if(!wet(target)||target.soil.waterBody!=source.soil.waterBody)continue;
-        const auto distanceCm=uint32_t(std::max<int64_t>(1,(distance.raw*100+Fixed::kOne/2)/Fixed::kOne));
+        const auto distanceCm=uint32_t(std::max<int64_t>(1,(q16(distance)*100+kQ16One/2)/kQ16One));
         const auto fraction=sediment_detail::transferFractionMicro(bestSpeed,distanceCm,dtMs);
         const auto desired=std::min(settings.maxTransferCm3PerTick,
             sediment_detail::fractionalTransfer(source.soil.suspendedCm3,fraction,source.transport.carryMicroCm3));
@@ -141,7 +141,7 @@ inline std::optional<PlanetSedimentReceipt> transportPlanetSediment(
 }
 inline std::optional<PlanetSedimentReceipt> transportGameCorePlanetSediment(
         World& world,uint64_t expectedTerrainRevision,uint32_t tick,uint32_t dtMs,
-        Fixed seconds,PlanetSedimentSettings settings={}){
+        Real seconds,PlanetSedimentSettings settings={}){
     const auto* gs=world.resourceConst<game::GameState>();
     if(!gs||!gs->surface||gs->planetTerrainRevision!=expectedTerrainRevision)return {};
     const auto surface=gs->surface;

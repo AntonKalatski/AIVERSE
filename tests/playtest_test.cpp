@@ -20,8 +20,8 @@ struct Probe : GameModule {
         auto& w = sim.world();
         auto make = [&](uint8_t owner, int x, int z) {
             Entity e = w.create();
-            const Vec3 p{Fixed::fromInt(x), Fixed{}, Fixed::fromInt(z)};
-            w.add<Transform>(e, Transform{p, p, Fixed{}});
+            const Vec3 p{Real::fromInt(x), Real{}, Real::fromInt(z)};
+            w.add<Transform>(e, Transform{p, p, Real{}});
             w.add<Owner>(e, Owner{owner});
             return e;
         };
@@ -29,7 +29,7 @@ struct Probe : GameModule {
         sim.addSystem("probe.move", [this](Simulation& s) {
             auto& t = s.world().get<Transform>(b);
             t.prevPos = t.pos;
-            if (s.tick() < 30 * s.tickRate()) t.pos.x = t.pos.x + Fixed::fromRatio(1, 20);
+            if (s.tick() < 30 * s.tickRate()) t.pos.x = t.pos.x + Real::fromRatio(1, 20);
             auto& ta = s.world().get<Transform>(a);
             ta.prevPos = ta.pos;
             auto& tc = s.world().get<Transform>(c);

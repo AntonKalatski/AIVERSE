@@ -20,23 +20,23 @@ using namespace detail;
 namespace tl = lib::mechanics;
 
 namespace {
-Vec3 v3(Vec2 p) { return {p.x, Fixed{}, p.y}; }
+Vec3 v3(Vec2 p) { return {p.x, Real{}, p.y}; }
 Vec2 v2(Vec3 p) { return {p.x, p.z}; }
-uint32_t ticksOf(Fixed seconds, uint32_t rate) { return uint32_t(std::max<int64_t>(0, (seconds * int64_t(rate)).toInt())); }
-bool living(World& w, Entity e) { return e.valid() && w.alive(e) && w.get<Unit>(e).hp.raw > 0; }
+uint32_t ticksOf(Real seconds, uint32_t rate) { return uint32_t(std::max<int64_t>(0, (seconds * int64_t(rate)).toInt())); }
+bool living(World& w, Entity e) { return e.valid() && w.alive(e) && w.get<Unit>(e).hp > Real{}; }
 void silentRemove(Simulation& sim, Entity e) {
     World& w = sim.world();
     if (!e.valid() || !w.alive(e)) return;
     Unit& u = w.get<Unit>(e);
     u.flags |= kUnitSilent;
-    u.hp = Fixed{};
+    u.hp = Real{};
 }
 template <class T> void insertSorted(std::vector<T>& v, T x) {
     auto it = std::lower_bound(v.begin(), v.end(), x.e.index, [](const T& a, uint32_t i) { return a.e.index < i; });
     v.insert(it, std::move(x));
 }
-Fixed nearestSq(const std::vector<Vec2>& foci, Vec2 p) {
-    Fixed best = Fixed::fromInt(1 << 20);
+Real nearestSq(const std::vector<Vec2>& foci, Vec2 p) {
+    Real best = Real::fromInt(1 << 20);
     for (auto& f : foci) best = fxMin(best, (f - p).lengthSq());
     return best;
 }
@@ -65,10 +65,10 @@ void Traffic::setupCommute() {
     for (size_t i = 0; i < stops_.size(); ++i) stopCell_[i] = sidewalkNear(stops_[i].kerb, 3, true);
     const TrafficPopulationRules& pr = rules_.population;
     for (auto& pl : places_) {
-        Fixed best = pr.stopRange * pr.stopRange;
+        Real best = pr.stopRange * pr.stopRange;
         for (size_t i = 0; i < stops_.size(); ++i) {
             if (stopCell_[i] < 0) continue;
-            const Fixed d = (stops_[i].kerb - pl.pos).lengthSq();
+            const Real d = (stops_[i].kerb - pl.pos).lengthSq();
             if (d < best) { best = d; pl.stop = int32_t(i); }
         }
         if (!roadSpot(pl.pos, 8, pl.piece, pl.along)) { pl.piece = -1; continue; }
@@ -91,20 +91,20 @@ Vec2 Traffic::legTarget(const TrafficCitizen& c) const {
 bool Traffic::travelAt(TrafficCitizen& c, uint8_t leg, Vec2 from,
                        uint32_t start, uint32_t rate) const {
     const TrafficPopulationRules& pr = rules_.population;
-    const Fixed speed = leg == kLegDrive ? pr.drive : leg == kLegRide ? pr.ride : pr.walk;
-    if (!rate || speed.raw <= 0 || start == UINT32_MAX) return false;
+    const Real speed = leg == kLegDrive ? pr.drive : leg == kLegRide ? pr.ride : pr.walk;
+    if (!rate || speed <= Real{} || start == UINT32_MAX) return false;
     TrafficCitizen next = c;
     next.leg = leg; next.from = from; next.left = start;
-    const Fixed distance = (legTarget(next) - from).length();
-    if (distance.raw < 0) return false;
+    const Real distance = (legTarget(next) - from).length();
+    if (distance < Real{}) return false;
     // Fixed division uses q*65536 + (r*65536)/speed.raw.
     // Bound both intermediate products before using the canonical arithmetic.
-    const int64_t q = distance.raw / speed.raw, r = distance.raw % speed.raw;
+    const int64_t q = q16(distance) / q16(speed), r = q16(distance) % q16(speed);
     if (uint64_t(q) > UINT32_MAX ||
-        r > std::numeric_limits<int64_t>::max() / Fixed::kOne) return false;
-    const Fixed seconds = distance / speed;
-    if (seconds.raw < 0 ||
-        uint64_t(seconds.raw) > uint64_t(std::numeric_limits<int64_t>::max()) / rate) return false;
+        r > std::numeric_limits<int64_t>::max() / kQ16One) return false;
+    const Real seconds = distance / speed;
+    if (seconds < Real{} ||
+        uint64_t(q16(seconds)) > uint64_t(std::numeric_limits<int64_t>::max()) / rate) return false;
     const uint64_t duration = uint64_t((seconds * int64_t(rate)).toInt()) + 1;
     if (duration > uint64_t(UINT32_MAX) - start) return false;
     next.eta = start + uint32_t(duration);
@@ -166,11 +166,11 @@ bool Traffic::advanceVirtualTrip(TrafficCitizen& citizen, uint32_t now, uint32_t
 uint32_t Traffic::tripTicks(const TrafficCitizen& c, int from, int to, uint32_t rate) const {
     const TrafficPopulationRules& pr = rules_.population;
     const Place& a = places_[size_t(from)], & b = places_[size_t(to)];
-    const Fixed d = (b.pos - a.pos).length();
+    const Real d = (b.pos - a.pos).length();
     if (c.commute == kCommuteCar) return ticksOf(d / pr.drive, rate);
     if (c.commute == kCommuteBus && a.stop >= 0 && b.stop >= 0 && a.stop != b.stop) {
         const Vec2 ka = stops_[size_t(a.stop)].kerb, kb = stops_[size_t(b.stop)].kerb;
-        const Fixed onFoot = (ka - a.pos).length() + (b.pos - kb).length();
+        const Real onFoot = (ka - a.pos).length() + (b.pos - kb).length();
         if (onFoot < d) return ticksOf(onFoot / pr.walk + (kb - ka).length() / pr.ride, rate);
     }
     return ticksOf(d / pr.walk, rate);
@@ -200,7 +200,7 @@ void Traffic::depart(Simulation& sim, TrafficStore& st, int32_t id, uint8_t stat
         if (living(w, car)) {
             const vehicles::VehicleDrive* dc = m_->driving() ? m_->driving()->car(sim, car) : nullptr;
             const Vec2 cp = v2(w.get<Transform>(car).pos);
-            const bool moved = (cp - a.pos).lengthSq() > Fixed::fromInt(16 * 16);
+            const bool moved = (cp - a.pos).lengthSq() > Real::fromInt(16 * 16);
             if (dc && (dc->driver.valid() || moved)) {   // his car is gone: he tells the police, and is on foot from now on
                 report(sim, kIncidentCrime, a.pos, car, dc->driver, true);
                 c.commute = kCommuteWalk;
@@ -215,21 +215,21 @@ void Traffic::depart(Simulation& sim, TrafficStore& st, int32_t id, uint8_t stat
     c.line = -1;
     if (c.commute == kCommuteBus) {
         // the line whose stops are nearest to both doors (no changes); without lines any bus between the nearest stops
-        const Fixed range2 = rules_.population.stopRange * rules_.population.stopRange;
+        const Real range2 = rules_.population.stopRange * rules_.population.stopRange;
         int sa = lines_.empty() ? a.stop : -1, sb = lines_.empty() ? b.stop : -1;
-        Fixed best = (b.pos - a.pos).length();   // the walk he saves must be worth it
+        Real best = (b.pos - a.pos).length();   // the walk he saves must be worth it
         if (lines_.empty()) { if (sa < 0 || sb < 0 || sa == sb || (stops_[size_t(sa)].kerb - a.pos).length() + (b.pos - stops_[size_t(sb)].kerb).length() >= best) sa = sb = -1; }
         for (size_t li = 0; li < lines_.size(); ++li) {
             int na = -1, nb = -1;
-            Fixed da = range2, db = range2;
+            Real da = range2, db = range2;
             for (int32_t si : lines_[li].stops) {
                 if (stopCell_[size_t(si)] < 0) continue;
-                const Fixed qa = (stops_[size_t(si)].kerb - a.pos).lengthSq(), qb = (stops_[size_t(si)].kerb - b.pos).lengthSq();
+                const Real qa = (stops_[size_t(si)].kerb - a.pos).lengthSq(), qb = (stops_[size_t(si)].kerb - b.pos).lengthSq();
                 if (qa < da) { da = qa; na = si; }
                 if (qb < db) { db = qb; nb = si; }
             }
             if (na < 0 || nb < 0 || na == nb) continue;
-            const Fixed onFoot = (stops_[size_t(na)].kerb - a.pos).length() + (b.pos - stops_[size_t(nb)].kerb).length();
+            const Real onFoot = (stops_[size_t(na)].kerb - a.pos).length() + (b.pos - stops_[size_t(nb)].kerb).length();
             if (onFoot < best) { best = onFoot; sa = na; sb = nb; c.line = int16_t(li); }
         }
         if (sa >= 0 && sb >= 0) {
@@ -253,7 +253,7 @@ Entity Traffic::citizenPerson(Simulation& sim, TrafficStore& st, int32_t id, Vec
     p.e = e; p.hp = w.get<Unit>(e).hp; p.lastPos = spot; p.until = sim.tick();
     // a grace before an unreachable walk makes him go on unseen (a script may take him over first)
     p.until += rules_.peopleGrace;   // traffic.pedestrians.grace
-    p.side = Fixed::fromRatio(int(id % 21) - 10, 10) * rules_.side;
+    p.side = Real::fromRatio(int(id % 21) - 10, 10) * rules_.side;
     p.citizen = id;
     p.goal = goalCell;
     insertSorted(st.people, std::move(p));
@@ -302,24 +302,24 @@ bool Traffic::citizenStep(Simulation& sim, TrafficStore& st, TrafficPerson& p, V
         else onFoot();
         return false;
     }
-    const Vec2 goal{Fixed::fromInt(p.goal % net_.w) + kHalf, Fixed::fromInt(p.goal / net_.w) + kHalf};
-    const Fixed d2 = p.goal >= 0 ? (pos - goal).lengthSq() : Fixed{};
+    const Vec2 goal{Real::fromInt(p.goal % net_.w) + kHalf, Real::fromInt(p.goal / net_.w) + kHalf};
+    const Real d2 = p.goal >= 0 ? (pos - goal).lengthSq() : Real{};
     // the whole way when the sidewalks connect; else as near as they get (then the rest unseen)
-    if (d2 > Fixed::fromRatio(9, 4) && (walkTo(sim, p, p.goal) || newWalk(sim, p, nullptr, p.goal))) return true;
+    if (d2 > Real::fromRatio(9, 4) && (walkTo(sim, p, p.goal) || newWalk(sim, p, nullptr, p.goal))) return true;
     if (c.leg == kLegToStop) {
-        if (d2 <= Fixed::fromInt(16)) { c.leg = kLegAtStop; c.eta = sim.tick() + rate * 120; p.until = sim.tick() + rate; }
+        if (d2 <= Real::fromInt(16)) { c.leg = kLegAtStop; c.eta = sim.tick() + rate * 120; p.until = sim.tick() + rate; }
         else onFoot();   // no way to the stop
         return false;
     }
     // there: through the door. Or the sidewalks lead no nearer (an island of them): the rest of the way unseen
-    if (d2 <= Fixed::fromInt(16) && c.via) {   // at the school door: the child goes in (comes out), he goes on
+    if (d2 <= Real::fromInt(16) && c.via) {   // at the school door: the child goes in (comes out), he goes on
         c.via = 0;
         const int next = destOf(c);
         p.goal = next >= 0 ? places_[size_t(next)].cell : -1;
         p.until = sim.tick() + rate * 3;
         return false;
     }
-    if (d2 <= Fixed::fromInt(16)) arrive(c);
+    if (d2 <= Real::fromInt(16)) arrive(c);
     else { c.e = kNullEntity; travel(sim, c, kLegWalk, pos); }
     p.citizen = -1;
     silentRemove(sim, p.e);
@@ -349,7 +349,7 @@ bool Traffic::busCitizen(Simulation& sim, TrafficStore& st, int stop, TrafficPer
         TrafficCitizen& c = st.citizens[size_t(p->citizen)];
         if (c.leg != kLegAtStop || c.stopA != stop || p->panic || !living(w, p->e)) return false;
         if (c.line >= 0 && c.line != bus.line) return false;   // not his line
-        if ((v2(w.get<Transform>(p->e).pos) - bs.kerb).lengthSq() > Fixed::fromInt(36)) return false;
+        if ((v2(w.get<Transform>(p->e).pos) - bs.kerb).lengthSq() > Real::fromInt(36)) return false;
         travel(sim, c, kLegRide, bs.kerb);
         c.e = bus.line >= 0 ? bus.e : kNullEntity;   // a bus of a line takes him to his stop; one that roams only out of sight
         p->citizen = -1;
@@ -367,7 +367,7 @@ bool Traffic::busCitizen(Simulation& sim, TrafficStore& st, int stop, TrafficPer
             if (uint64_t(sim.tick() - c.left) * 2 < uint64_t(c.eta - c.left)) continue;
         }
         const int to = destOf(c);
-        const Vec3 spot{Fixed::fromInt(cell % net_.w) + Fixed::fromRatio(int(id % 7) + 2, 10), Fixed{}, Fixed::fromInt(cell / net_.w) + Fixed::fromRatio(int(id / 7 % 7) + 2, 10)};
+        const Vec3 spot{Real::fromInt(cell % net_.w) + Real::fromRatio(int(id % 7) + 2, 10), Real{}, Real::fromInt(cell / net_.w) + Real::fromRatio(int(id / 7 % 7) + 2, 10)};
         c.e = kNullEntity;
         if (!citizenPerson(sim, st, int32_t(id), spot, places_[size_t(to)].cell).valid()) { travel(sim, c, kLegWalk, bs.kerb); continue; }
         c.leg = kLegWalk;
@@ -396,12 +396,12 @@ void Traffic::setupLines() {
     if (!rules_.lineDefs.empty()) {
         for (auto& d : rules_.lineDefs) {
             BusLine L; L.id = d.id;
-            for (Vec2 q : d.via) { int32_t piece; Fixed along; if (roadSpot(q, 12, piece, along) && (L.via.empty() || L.via.back() != piece)) L.via.push_back(piece); }
+            for (Vec2 q : d.via) { int32_t piece; Real along; if (roadSpot(q, 12, piece, along) && (L.via.empty() || L.via.back() != piece)) L.via.push_back(piece); }
             if (L.via.size() >= 2) lines_.push_back(std::move(L));
         }
     } else if (rules_.autoLines > 0) {
         int x0 = INT32_MAX, z0 = INT32_MAX, x1 = -1, z1 = -1;
-        auto mid = [&](const tl::TrafficPiece& P) { return tl::trafficDetail::at(P, Fixed::fromRatio(P.along0 + P.along1 + 1, 2), P.centre()); };
+        auto mid = [&](const tl::TrafficPiece& P) { return tl::trafficDetail::at(P, Real::fromRatio(P.along0 + P.along1 + 1, 2), P.centre()); };
         for (auto& P : net_.pieces) {
             if (!driven(P)) continue;
             const Vec2 m = mid(P);
@@ -411,12 +411,12 @@ void Traffic::setupLines() {
         if (x1 < 0) return;
         int32_t anchor[9];
         for (int g = 0; g < 9; ++g) {
-            const Vec2 at{Fixed::fromInt(x0) + Fixed::fromInt(x1 - x0) * Fixed::fromRatio(g % 3, 2), Fixed::fromInt(z0) + Fixed::fromInt(z1 - z0) * Fixed::fromRatio(g / 3, 2)};
+            const Vec2 at{Real::fromInt(x0) + Real::fromInt(x1 - x0) * Real::fromRatio(g % 3, 2), Real::fromInt(z0) + Real::fromInt(z1 - z0) * Real::fromRatio(g / 3, 2)};
             anchor[g] = -1;
-            Fixed best{};
+            Real best{};
             for (size_t pi = 0; pi < net_.pieces.size(); ++pi) {
                 if (!driven(net_.pieces[pi])) continue;
-                const Fixed d = (mid(net_.pieces[pi]) - at).lengthSq();
+                const Real d = (mid(net_.pieces[pi]) - at).lengthSq();
                 if (anchor[g] < 0 || d < best) { best = d; anchor[g] = int32_t(pi); }
             }
         }
@@ -463,10 +463,10 @@ void Traffic::setupLines() {
 
 // Is the parking lane of side `dir` free at `a` (nothing but `self` within a car's length of it)? Nobody parks
 // within about a car's length of a junction: the crossing is there, and a turning car cuts the corner through the kerb lane.
-bool Traffic::kerbFree(Simulation& sim, int32_t piece, int dir, Fixed a, Entity self) const {
+bool Traffic::kerbFree(Simulation& sim, int32_t piece, int dir, Real a, Entity self) const {
     const auto& P = net_.pieces[size_t(piece)];
-    const Fixed lo = Fixed::fromInt(P.along0) + (P.junction[0] >= 0 ? Fixed::fromInt(2) : kOne);
-    const Fixed hi = Fixed::fromInt(P.along1) - (P.junction[1] >= 0 ? kOne : Fixed{});
+    const Real lo = Real::fromInt(P.along0) + (P.junction[0] >= 0 ? Real::fromInt(2) : kOne);
+    const Real hi = Real::fromInt(P.along1) - (P.junction[1] >= 0 ? kOne : Real{});
     if (P.lanes <= 0 || a < lo || a > hi) return false;
     World& w = sim.world();
     GameState& gs = m_->state(sim);
@@ -477,20 +477,20 @@ bool Traffic::kerbFree(Simulation& sim, int32_t piece, int dir, Fixed a, Entity 
     bool clear = true;
     w.each<Unit, Transform>([&](Entity o, const Unit&, const Transform&) { // current-tick occupancy
         auto* ou = w.tryGet<Unit>(o);
-        if (o == self || !ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
+        if (o == self || !ou || ou->hp <= Real{} || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
         const Vec2 rel = v2(w.get<Transform>(o).pos) - pt;
-        if (fxAbs(tl::trafficDetail::cross(along, rel)) < Fixed::fromRatio(7, 10) && fxAbs(rel.dot(along)) < Fixed::fromRatio(7, 5)) clear = false;
+        if (fxAbs(tl::trafficDetail::cross(along, rel)) < Real::fromRatio(7, 10) && fxAbs(rel.dot(along)) < Real::fromRatio(7, 5)) clear = false;
     });
     return clear;
 }
 
 // A free spot of the parking lane next to the place (side `dir` of its road), nearest to the door first.
 // `from`, `ahead`: only spots at least that far ahead of a car at `from` driving `dir`.
-bool Traffic::kerbSpot(Simulation& sim, const Place& pl, int dir, Fixed& along, Entity self, const Fixed* from, Fixed ahead) const {
+bool Traffic::kerbSpot(Simulation& sim, const Place& pl, int dir, Real& along, Entity self, const Real* from, Real ahead) const {
     if (pl.piece < 0 || rules_.net.parkingLanes <= 0) return false;
     static const int kTry[9] = {0, 3, -3, 6, -6, 9, -9, 12, -12};   // halves of a cell along the kerb
     for (int off : kTry) {
-        const Fixed a = pl.along + Fixed::fromRatio(off, 2);
+        const Real a = pl.along + Real::fromRatio(off, 2);
         if (from && (a - *from) * dir < ahead) continue;
         if (kerbFree(sim, pl.piece, dir, a, self)) { along = a; return true; }
     }
@@ -517,11 +517,11 @@ void Traffic::keepCar(Simulation& sim, TrafficStore& st, TrafficCitizen& c, cons
     }
     if ((c.state != kCitizenHome && c.state != kCitizenWork) || parked >= pr.parked || foci.empty() || c.carType == UINT16_MAX) return;
     const Place& pl = places_[size_t(c.state == kCitizenHome ? c.home : c.work)];
-    const Fixed d2 = nearestSq(foci, pl.pos);
+    const Real d2 = nearestSq(foci, pl.pos);
     const bool first = sim.tick() <= sim.tickRate() * 2 + 1;   // the first look at everybody fills the streets
     if (d2 > rules_.spawnMax * rules_.spawnMax || (!first && d2 < rules_.spawnMin * rules_.spawnMin)) return;
-    Fixed along;
-    if (!kerbSpot(sim, pl, pl.dir, along, kNullEntity, nullptr, Fixed{})) return;
+    Real along;
+    if (!kerbSpot(sim, pl, pl.dir, along, kNullEntity, nullptr, Real{})) return;
     const auto& P = net_.pieces[size_t(pl.piece)];
     const Entity e = m_->spawn(sim, c.carType, rules_.carOwner, v3(tl::trafficLanePoint(net_, P, pl.dir, tl::trafficLanes(P, pl.dir), along)));
     if (!e.valid()) return;
@@ -546,7 +546,7 @@ bool Traffic::startTrip(Simulation& sim, TrafficStore& st, int32_t id, Entity ca
     t.cruise = rules_.speedMin + (rules_.speedMax - rules_.speedMin) * sim.rng().unit();
     const Vec3 f = w.get<Unit>(car).facing;
     if (!reroute(sim, t, v2(w.get<Transform>(car).pos), Vec2{f.x, f.z})) return false;
-    if (!drv->adopt(sim, car, Fixed{})) return false;
+    if (!drv->adopt(sim, car, Real{})) return false;
     insertSorted(st.cars, std::move(t));
     return true;
 }
@@ -558,22 +558,22 @@ bool Traffic::spawnTrip(Simulation& sim, TrafficStore& st, int32_t id, Vec2 at) 
     TrafficCitizen& c = st.citizens[size_t(id)];
     const int to = destOf(c);
     Driving* drv = m_->driving();
-    int32_t pi; Fixed along;
+    int32_t pi; Real along;
     if (to < 0 || places_[size_t(to)].piece < 0 || c.carType == UINT16_MAX || !drv || !drv->active() || !roadSpot(at, 6, pi, along)) return false;
     const Place& pl = places_[size_t(to)];
     const auto& P = net_.pieces[size_t(pi)];
     const Vec2 here = tl::trafficLanePoint(net_, P, 1, 0, along);
-    const Fixed toward = pi == pl.piece ? pl.along - along : tl::trafficDir(P, along, 1).dot(pl.pos - here);
-    const int s = toward.raw >= 0 ? 1 : -1, k = int(uint32_t(id) % uint32_t(std::max(1, tl::trafficLanes(P, toward.raw >= 0 ? 1 : -1))));
+    const Real toward = pi == pl.piece ? pl.along - along : tl::trafficDir(P, along, 1).dot(pl.pos - here);
+    const int s = toward >= Real{} ? 1 : -1, k = int(uint32_t(id) % uint32_t(std::max(1, tl::trafficLanes(P, toward >= Real{} ? 1 : -1))));
     const Vec2 pos = tl::trafficLanePoint(net_, P, s, k, along), dir = tl::trafficDir(P, along, s);
     if (!gs.grid.passableAt(v3(pos), kLayerGround)) return false;
-    const Fixed body = m_->rules().types[c.carType].radius;
+    const Real body = m_->rules().types[c.carType].radius;
     bool clear = true;
     w.each<Unit, Transform>([&](Entity o, const Unit&, const Transform&) { // current-tick occupancy
         auto* ou = w.tryGet<Unit>(o);
-        if (!ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
+        if (!ou || ou->hp <= Real{} || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
         const Vec2 rel = v2(w.get<Transform>(o).pos) - pos;
-        if (fxAbs(tl::trafficDetail::cross(dir, rel)) < Fixed::fromRatio(7, 10) && fxAbs(rel.dot(dir)) < Fixed::fromInt(3) + body + m_->rules().types[ou->type].radius) clear = false;
+        if (fxAbs(tl::trafficDetail::cross(dir, rel)) < Real::fromRatio(7, 10) && fxAbs(rel.dot(dir)) < Real::fromInt(3) + body + m_->rules().types[ou->type].radius) clear = false;
     });
     if (!clear) return false;
     const Entity e = m_->spawn(sim, c.carType, rules_.carOwner, v3(pos));
@@ -590,7 +590,7 @@ bool Traffic::spawnTrip(Simulation& sim, TrafficStore& st, int32_t id, Vec2 at) 
     for (const Vec2& q : tl::trafficLaneCurve(net_, P, s, k, along)) t.route.push_back({q, -1, 0, 0});
     t.route.push_back({tl::trafficLanePoint(net_, P, s, k, tl::trafficPieceEnd(P, s)), int32_t(P.junction[s > 0 ? 1 : 0]), uint8_t(tl::trafficApproachAxis(P, s > 0 ? 1 : 0)), 0});
     t.wp = 1;
-    drv->adopt(sim, e, t.cruise * Fixed::fromRatio(3, 4));
+    drv->adopt(sim, e, t.cruise * Real::fromRatio(3, 4));
     insertSorted(st.cars, std::move(t));
     c.e = e;
     return true;
@@ -598,18 +598,18 @@ bool Traffic::spawnTrip(Simulation& sim, TrafficStore& st, int32_t id, Vec2 at) 
 
 // Approaching the address: how far to the kerb side of its lane the car steers (into the parking lane, when the
 // spot is free).
-Fixed Traffic::tripShift(Simulation& sim, const TrafficCar& c, Vec2 pos, Vec2 fwd, Vec2 target) const {
-    if (c.task != kTaskTrip || c.destPiece < 0 || rules_.net.parkingLanes <= 0) return Fixed{};
-    if (const auto* stq = store(sim); stq && c.citizen >= 0 && size_t(c.citizen) < stq->citizens.size() && stq->citizens[size_t(c.citizen)].via) return Fixed{};   // only a stop at the school
+Real Traffic::tripShift(Simulation& sim, const TrafficCar& c, Vec2 pos, Vec2 fwd, Vec2 target) const {
+    if (c.task != kTaskTrip || c.destPiece < 0 || rules_.net.parkingLanes <= 0) return Real{};
+    if (const auto* stq = store(sim); stq && c.citizen >= 0 && size_t(c.citizen) < stq->citizens.size() && stq->citizens[size_t(c.citizen)].via) return Real{};   // only a stop at the school
     GameState& gs = m_->state(sim);
     const int cell = gs.grid.cellOf(v3(pos));
-    if (cell < 0 || size_t(cell) >= net_.pieceAt.size() || net_.pieceAt[size_t(cell)] != c.destPiece) return Fixed{};
+    if (cell < 0 || size_t(cell) >= net_.pieceAt.size() || net_.pieceAt[size_t(cell)] != c.destPiece) return Real{};
     const auto& P = net_.pieces[size_t(c.destPiece)];
-    const int s = tl::trafficDir(P, tl::trafficAlongOf(P, pos), 1).dot(fwd).raw >= 0 ? 1 : -1;
-    const Fixed d = (c.destAlong - tl::trafficAlongOf(P, pos)) * s;
-    if (d > Fixed::fromInt(5) || d < -kOne) return Fixed{};
+    const int s = tl::trafficDir(P, tl::trafficAlongOf(P, pos), 1).dot(fwd) >= Real{} ? 1 : -1;
+    const Real d = (c.destAlong - tl::trafficAlongOf(P, pos)) * s;
+    if (d > Real::fromInt(5) || d < -kOne) return Real{};
     const bool taken = !kerbFree(sim, c.destPiece, s, c.destAlong, c.e);
-    return taken ? Fixed{} : fxAbs(tl::trafficLaneAcross(net_, P, s, tl::trafficLanes(P, s)) - tl::trafficAcrossOf(P, target));
+    return taken ? Real{} : fxAbs(tl::trafficLaneAcross(net_, P, s, tl::trafficLanes(P, s)) - tl::trafficAcrossOf(P, target));
 }
 
 // The cars on a trip: at the address the driver gets out on the kerb side and walks to the door. The car stays at
@@ -632,20 +632,20 @@ void Traffic::trips(Simulation& sim, TrafficStore& st) {
         if (!here) { c.dwellUntil = 0; continue; }
         const auto& P = net_.pieces[size_t(c.destPiece)];
         const Vec3 f = w.get<Unit>(c.e).facing;
-        const int s = tl::trafficDir(P, tl::trafficAlongOf(P, pos), 1).dot(Vec2{f.x, f.z}).raw >= 0 ? 1 : -1;
+        const int s = tl::trafficDir(P, tl::trafficAlongOf(P, pos), 1).dot(Vec2{f.x, f.z}) >= Real{} ? 1 : -1;
         if (sim.tick() % 10 == 0) {   // on his street: the free spot of the kerb nearest to the door that is still ahead
             const TrafficCitizen& who = st.citizens[size_t(id)];
             const int dest = destOf(who);
-            const Fixed at = tl::trafficAlongOf(P, pos);
-            Fixed spotAlong;
-            if (dest >= 0 && places_[size_t(dest)].piece == c.destPiece && (c.destAlong - at) * s > Fixed::fromInt(5) &&
-                kerbSpot(sim, places_[size_t(dest)], s, spotAlong, c.e, &at, Fixed::fromInt(5))) c.destAlong = spotAlong;
+            const Real at = tl::trafficAlongOf(P, pos);
+            Real spotAlong;
+            if (dest >= 0 && places_[size_t(dest)].piece == c.destPiece && (c.destAlong - at) * s > Real::fromInt(5) &&
+                kerbSpot(sim, places_[size_t(dest)], s, spotAlong, c.e, &at, Real::fromInt(5))) c.destAlong = spotAlong;
         }
-        if (fxAbs(drv->speed(sim, c.e)) >= Fixed::fromRatio(3, 5)) { c.dwellUntil = 0; continue; }
-        const Fixed d = fxAbs(c.destAlong - tl::trafficAlongOf(P, pos));
-        if (d > Fixed::fromInt(4)) { c.dwellUntil = 0; continue; }
+        if (fxAbs(drv->speed(sim, c.e)) >= Real::fromRatio(3, 5)) { c.dwellUntil = 0; continue; }
+        const Real d = fxAbs(c.destAlong - tl::trafficAlongOf(P, pos));
+        if (d > Real::fromInt(4)) { c.dwellUntil = 0; continue; }
         if (c.dwellUntil == 0) c.dwellUntil = std::max<uint32_t>(sim.tick(), 1);   // slow near the address since
-        if (d > Fixed::fromRatio(7, 10) && sim.tick() - c.dwellUntil < sim.tickRate() * 2) continue;
+        if (d > Real::fromRatio(7, 10) && sim.tick() - c.dwellUntil < sim.tickRate() * 2) continue;
         // there
         if (st.citizens[size_t(id)].via) {   // the school: the child gets out (in), the car goes on to his own address
             TrafficCitizen& parent = st.citizens[size_t(id)];
@@ -654,14 +654,14 @@ void Traffic::trips(Simulation& sim, TrafficStore& st) {
             c.dwellUntil = 0;
             if (next >= 0 && places_[size_t(next)].piece >= 0) { c.destPiece = places_[size_t(next)].piece; c.destAlong = places_[size_t(next)].along; continue; }
         }
-        const Fixed kerbAcross = tl::trafficLaneAcross(net_, P, s, tl::trafficLanes(P, s));
+        const Real kerbAcross = tl::trafficLaneAcross(net_, P, s, tl::trafficLanes(P, s));
         // beside the car, clear of its body
-        const Fixed out = (kerbAcross >= P.centre() ? kOne : -kOne) * (m_->rules().types[w.get<Unit>(c.e).type].radius + Fixed::fromRatio(1, 4));
+        const Real out = (kerbAcross >= P.centre() ? kOne : -kOne) * (m_->rules().types[w.get<Unit>(c.e).type].radius + Real::fromRatio(1, 4));
         Vec3 spot = v3(tl::trafficDetail::at(P, tl::trafficAlongOf(P, pos), tl::trafficAcrossOf(P, pos) + out));
         if (!gs.grid.passableAt(spot, kLayerGround)) spot = v3(tl::trafficDetail::at(P, tl::trafficAlongOf(P, pos), tl::trafficAcrossOf(P, pos) - out));
         TrafficCitizen& ct = st.citizens[size_t(id)];
         const int to = destOf(ct);
-        const bool atKerb = rules_.net.parkingLanes > 0 && fxAbs(tl::trafficAcrossOf(P, pos) - kerbAcross) < Fixed::fromRatio(9, 20);
+        const bool atKerb = rules_.net.parkingLanes > 0 && fxAbs(tl::trafficAcrossOf(P, pos) - kerbAcross) < Real::fromRatio(9, 20);
         const Entity car = c.e;   // citizenPerson grows st.people only; `c` stays valid
         ct.e = kNullEntity;
         if (to < 0 || !gs.grid.passableAt(spot, kLayerGround) || !citizenPerson(sim, st, id, spot, places_[size_t(to)].cell).valid()) arrive(ct);

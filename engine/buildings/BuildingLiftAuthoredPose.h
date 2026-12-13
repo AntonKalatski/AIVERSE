@@ -129,12 +129,12 @@ public:
     // Exact imported platform footprint in fixed-point coordinates.
     // These are support bounds, not a claim about overhead/door clearance.
     bool supportsPassenger(const Controller& controller,Vec3 minimum,Vec3 maximum,
-                           Fixed feetTolerance)const{
+                           Real feetTolerance)const{
         const auto& state=controller.snapshot();
         if(!controller.readyAt(state.currentFloor)||!project(controller)||
            minimum.x>=maximum.x||minimum.y>=maximum.y||minimum.z>=maximum.z||
-           feetTolerance<Fixed::fromInt(0)||feetTolerance>Fixed::fromRatio(100,1000))return false;
-        const auto mm=[](int64_t n){return Fixed::fromRatio(n,1000);};
+           feetTolerance<Real::fromInt(0)||feetTolerance>Real::fromRatio(100,1000))return false;
+        const auto mm=[](int64_t n){return Real::fromRatio(n,1000);};
         const auto top=mm(state.platformYmm+floorThicknessMm_);
         return minimum.x>=mm(platformBoundsMm_[0])&&maximum.x<=mm(platformBoundsMm_[2])&&
                minimum.z>=mm(platformBoundsMm_[1])&&maximum.z<=mm(platformBoundsMm_[3])&&
@@ -188,12 +188,12 @@ public:
             const bool moves=n.group==Group::Cabin||n.group==Group::CabinDoor;
             const int64_t fraction=(n.mask&(1u<<s.currentFloor))?opened:0;
             pose.openFraction=float(fraction)/float(duration);
-            std::array<Fixed,3> fixed;
+            std::array<Real,3> fixed;
             for(size_t i=0;i<3;++i){
                 const int64_t base=n.closed[i]+(moves&&i==1?s.platformYmm-reference_:0);
                 const int64_t numerator=base*duration+n.slide[i]*fraction;
                 pose.translationM[i]=double(numerator)/double(duration*1000);
-                fixed[i]=Fixed::fromRatio(numerator,duration*1000);
+                fixed[i]=Real::fromRatio(numerator,duration*1000);
             }
             pose.translationFixed={fixed[0],fixed[1],fixed[2]};
             frame.nodes.push_back(std::move(pose));

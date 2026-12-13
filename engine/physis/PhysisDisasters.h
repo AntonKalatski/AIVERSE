@@ -8,10 +8,10 @@
 namespace aiverse::physis {
 
 struct HazardCell {
-    Fixed fuel = Fixed::fromInt(1); // remaining flammable fuel, normalized
-    Fixed fire{};                   // local fire intensity, normalized
-    Fixed waterDepth{};             // metres above terrain (shallow approximation)
-    Fixed quake{};                  // instantaneous normalized ground-shaking intensity
+    Real fuel = Real::fromInt(1); // remaining flammable fuel, normalized
+    Real fire{};                   // local fire intensity, normalized
+    Real waterDepth{};             // metres above terrain (shallow approximation)
+    Real quake{};                  // instantaneous normalized ground-shaking intensity
 };
 
 // Select exactly one water authority per world. When NEREID (or any external
@@ -20,14 +20,14 @@ struct HazardCell {
 enum class FloodMode : std::uint8_t { LocalShallow = 0, ExternalAuthority = 1 };
 
 struct DisasterConfig {
-    Fixed fireSpreadRate = Fixed::fromRatio(1, 16);
-    Fixed fireGrowthRate = Fixed::fromRatio(1, 64);
-    Fixed fuelConsumptionRate = Fixed::fromRatio(1, 128);
-    Fixed rainSuppressionRate = Fixed::fromRatio(1, 8);
-    Fixed wetnessSuppressionRate = Fixed::fromRatio(1, 64);
-    Fixed rainInflowRate = Fixed::fromRatio(1, 64); // metres per normalized rain tick
-    Fixed waterFlowFraction = Fixed::fromRatio(1, 4);
-    Fixed evaporationRate{}; // metres / tick; explicit zero by default
+    Real fireSpreadRate = Real::fromRatio(1, 16);
+    Real fireGrowthRate = Real::fromRatio(1, 64);
+    Real fuelConsumptionRate = Real::fromRatio(1, 128);
+    Real rainSuppressionRate = Real::fromRatio(1, 8);
+    Real wetnessSuppressionRate = Real::fromRatio(1, 64);
+    Real rainInflowRate = Real::fromRatio(1, 64); // metres per normalized rain tick
+    Real waterFlowFraction = Real::fromRatio(1, 4);
+    Real evaporationRate{}; // metres / tick; explicit zero by default
 };
 
 // Disasters own their fixed-tick guard in a world resource for rollback.
@@ -41,8 +41,8 @@ struct DisasterState {
 struct QuakeEvent {
     std::int32_t centerX = 0;
     std::int32_t centerZ = 0;
-    Fixed radiusCells = Fixed::fromInt(8);
-    Fixed magnitude = Fixed::fromInt(1);
+    Real radiusCells = Real::fromInt(8);
+    Real magnitude = Real::fromInt(1);
     std::uint64_t startTick = 1;
     std::uint32_t durationTicks = 30;
 };
@@ -52,12 +52,12 @@ inline void initializeDisasters(World& world, DisasterConfig config = {}) {
     if (!state) throw std::logic_error("PHYSIS required before disasters");
     if (world.resourceConst<DisasterState>())
         throw std::logic_error("PHYSIS disasters already initialized");
-    if (config.fireSpreadRate < Fixed{} || config.fireGrowthRate < Fixed{} ||
-        config.fuelConsumptionRate < Fixed{} || config.rainSuppressionRate < Fixed{} ||
-        config.wetnessSuppressionRate < Fixed{} || config.rainInflowRate < Fixed{} ||
-        config.waterFlowFraction < Fixed{} ||
-        config.waterFlowFraction > Fixed::fromInt(1) ||
-        config.evaporationRate < Fixed{})
+    if (config.fireSpreadRate < Real{} || config.fireGrowthRate < Real{} ||
+        config.fuelConsumptionRate < Real{} || config.rainSuppressionRate < Real{} ||
+        config.wetnessSuppressionRate < Real{} || config.rainInflowRate < Real{} ||
+        config.waterFlowFraction < Real{} ||
+        config.waterFlowFraction > Real::fromInt(1) ||
+        config.evaporationRate < Real{})
         throw std::invalid_argument("negative/invalid PHYSIS disaster coefficients");
     for (Entity entity : state->cells)
         if (world.alive(entity) && !world.has<HazardCell>(entity))
@@ -66,11 +66,11 @@ inline void initializeDisasters(World& world, DisasterConfig config = {}) {
 }
 
 inline bool ignite(World& world, std::int32_t x, std::int32_t z,
-                   Fixed strength = Fixed::fromInt(1)) {
+                   Real strength = Real::fromInt(1)) {
     if (!world.resourceConst<DisasterState>()) return false;
     auto* hazard = world.tryGet<HazardCell>(cellAt(world, x, z));
-    if (!hazard || hazard->fuel <= Fixed{}) return false;
-    hazard->fire = fxClamp(fxMax(hazard->fire, strength), Fixed{}, Fixed::fromInt(1));
+    if (!hazard || hazard->fuel <= Real{}) return false;
+    hazard->fire = fxClamp(fxMax(hazard->fire, strength), Real{}, Real::fromInt(1));
     return true;
 }
 
@@ -133,7 +133,7 @@ inline void advanceDisasters(World& world,
             const auto z = std::int32_t(i / std::size_t(width));
             const auto& prior = old[i];
             auto& result = next[i];
-            Fixed neighborFire{};
+            Real neighborFire{};
             const auto head = positions[i].elevation + prior.waterDepth;
             std::array<std::size_t, 4> drainDirections{};
             std::array<std::int64_t, 4> gradients{};
@@ -153,12 +153,12 @@ inline void advanceDisasters(World& world,
                 const auto along = direction < 2
                     ? (dx[direction] > 0 ? -sourceWind.x : sourceWind.x)
                     : (dz[direction] > 0 ? -sourceWind.y : sourceWind.y);
-                const auto windGain = fxClamp(along / 20, -Fixed::fromRatio(3, 4),
-                                              Fixed::fromInt(1));
-                neighborFire += old[j].fire * (Fixed::fromInt(1) + windGain);
+                const auto windGain = fxClamp(along / 20, -Real::fromRatio(3, 4),
+                                              Real::fromInt(1));
+                neighborFire += old[j].fire * (Real::fromInt(1) + windGain);
                 if (floodMode == FloodMode::LocalShallow && cellSimulated(mask, width, j)) {
                     const auto neighborHead = positions[j].elevation + old[j].waterDepth;
-                    const auto gradient = (head - neighborHead).raw;
+                    const auto gradient = q16((head - neighborHead));
                     if (gradient > 0) {
                         drainDirections[drainCount] = direction;
                         gradients[drainCount] = gradient;
@@ -169,27 +169,27 @@ inline void advanceDisasters(World& world,
             }
             const auto rainSuppression = air[i].rain * config.rainSuppressionRate;
             const auto wetSuppression = surfaces[i].wetness * config.wetnessSuppressionRate;
-            const auto seededVariation = Fixed::fromRatio(
+            const auto seededVariation = Real::fromRatio(
                 std::int64_t(mix64(cellKey(climate->settings.seed,
                     positions[i].x, positions[i].z) ^ climate->tick) & 255ull), 1024);
             result.fire = fxClamp(prior.fire +
                 neighborFire * config.fireSpreadRate *
-                (Fixed::fromInt(1) + seededVariation) +
+                (Real::fromInt(1) + seededVariation) +
                 prior.fire * config.fireGrowthRate -
-                rainSuppression - wetSuppression, Fixed{}, Fixed::fromInt(1));
+                rainSuppression - wetSuppression, Real{}, Real::fromInt(1));
             result.fuel = fxClamp(prior.fuel - prior.fire * config.fuelConsumptionRate,
-                                  Fixed{}, Fixed::fromInt(1));
-            if (result.fuel <= Fixed{}) result.fire = Fixed{};
+                                  Real{}, Real::fromInt(1));
+            if (result.fuel <= Real{}) result.fire = Real{};
 
             // Each source has a bounded per-tick outflow. Opposite signed
             // integer-raw shares leave the source and reach the destination
             // for exact conservation in the absence of rain, evaporation and
             // depth clamping.
             if (floodMode == FloodMode::LocalShallow &&
-                drainCount > 0 && prior.waterDepth > Fixed{} && totalGradient > 0) {
-                std::int64_t outgoing = (prior.waterDepth *
-                    config.waterFlowFraction).raw;
-                outgoing = std::min(outgoing, prior.waterDepth.raw);
+                drainCount > 0 && prior.waterDepth > Real{} && totalGradient > 0) {
+                std::int64_t outgoing = q16((prior.waterDepth *
+                    config.waterFlowFraction));
+                outgoing = std::min(outgoing, q16(prior.waterDepth));
                 std::int64_t remainder = outgoing;
                 for (std::size_t k = 0; k < drainCount; ++k) {
                     const std::int64_t share = (k + 1 == drainCount)
@@ -198,19 +198,19 @@ inline void advanceDisasters(World& world,
                     remainder -= share;
                 }
             }
-            result.quake = Fixed{};
+            result.quake = Real{};
             view.eachExistingConst<QuakeEvent>([&](Entity, const QuakeEvent& event) {
-                if (event.radiusCells <= Fixed{} ||
+                if (event.radiusCells <= Real{} ||
                     climate->tick < event.startTick ||
                     climate->tick - event.startTick >= event.durationTicks)
                     return;
                 const auto distance =
-                    fxAbs(Fixed::fromInt(positions[i].x) - Fixed::fromInt(event.centerX)) +
-                    fxAbs(Fixed::fromInt(positions[i].z) - Fixed::fromInt(event.centerZ));
-                const auto falloff = fxClamp(Fixed::fromInt(1) -
-                    distance / event.radiusCells, Fixed{}, Fixed::fromInt(1));
+                    fxAbs(Real::fromInt(positions[i].x) - Real::fromInt(event.centerX)) +
+                    fxAbs(Real::fromInt(positions[i].z) - Real::fromInt(event.centerZ));
+                const auto falloff = fxClamp(Real::fromInt(1) -
+                    distance / event.radiusCells, Real{}, Real::fromInt(1));
                 result.quake = fxMax(result.quake,
-                    fxClamp(event.magnitude * falloff, Fixed{}, Fixed::fromInt(1)));
+                    fxClamp(event.magnitude * falloff, Real{}, Real::fromInt(1)));
             });
         }
     });
@@ -238,9 +238,9 @@ inline void advanceDisasters(World& world,
             // ExternalAuthority explicitly clears the legacy local flood cache.
             // NEREID owns water level/depth via its own ECS; never mirror it here.
             next[i].waterDepth = floodMode == FloodMode::LocalShallow ? fxClamp(
-                old[i].waterDepth + Fixed::fromRaw(waterDelta) +
+                old[i].waterDepth + fromQ16(waterDelta) +
                 air[i].rain * config.rainInflowRate - config.evaporationRate,
-                Fixed{}, Fixed::fromInt(100)) : Fixed{};
+                Real{}, Real::fromInt(100)) : Real{};
             *hazard = next[i];
         }
     });

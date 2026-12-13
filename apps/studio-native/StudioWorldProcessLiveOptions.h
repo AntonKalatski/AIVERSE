@@ -40,7 +40,7 @@ struct StudioWorldProcessLiveOptions {
         if(params.has("granularCellCm")){
             const auto& v=params["granularCellCm"];
             const auto n=v.integer(-1);
-            if(!v.isNumber()||n<0||n>10000||(n>0&&n<10)||v.fx()!=Fixed::fromInt(n))
+            if(!v.isNumber()||n<0||n>10000||(n>0&&n<10)||v.fx()!=Real::fromInt(n))
                 throw std::runtime_error("GRANULAR diagnostic cell size must be 0 or integer 10..10000 cm");
             next.granularCellCm=int32_t(n);
         }

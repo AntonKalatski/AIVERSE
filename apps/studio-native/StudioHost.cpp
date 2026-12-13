@@ -2468,8 +2468,8 @@ void StudioHost::tickScene(bool preloadOnly) {
             if(natureLayers_.physisOutlines){
                 if(const auto* world=game_->localPhysisWorld()){
                     auto rings=std::make_shared<StudioScene::FieldOutlines>();
-                    editor::eachPhysisOverlayVolume(*world,world->resourceConst<physis::State>()->tick,[&](Vec3 center,Fixed radius,physis::DebugColor color){
-                        if(rings->size()<32 && radius>Fixed{})rings->push_back({center,radius,color});
+                    editor::eachPhysisOverlayVolume(*world,world->resourceConst<physis::State>()->tick,[&](Vec3 center,Real radius,physis::DebugColor color){
+                        if(rings->size()<32 && radius>Real{})rings->push_back({center,radius,color});
                     });
                     outlines_=std::move(rings);
                 }
@@ -5981,7 +5981,7 @@ bool StudioHost::handleHostMethod(const Json& req,StudioPreviewWebOwners::View s
     if(method=="studio.worldProcessDiagnostics")return answer([&]{
         const auto cap=params.has("budget")?params["budget"].integer(-1):64;
         if(cap<0||cap>512||(params.has("budget")&&(!params["budget"].isNumber()||
-            params["budget"].fx()!=Fixed::fromInt(cap))))
+            params["budget"].fx()!=Real::fromInt(cap))))
             throw std::invalid_argument("Diagnostic budget must be an integer 0..512");
         if(params.has("focus")&&params["focus"].type()!=Json::Type::String)
             throw std::invalid_argument("Diagnostic focus must be an entity reference string");
@@ -6034,11 +6034,11 @@ bool StudioHost::handleHostMethod(const Json& req,StudioPreviewWebOwners::View s
             const auto action=params.getStr("action","plant");
             if(action!="plant"&&action!="pick"&&action!="move")throw std::runtime_error("Invalid forest Scene action");
             if(action!="pick"&&(!params["species"].isNumber()||params["species"].integer()<1||params["species"].integer()>1000000||
-               params["species"].fx()!=Fixed::fromInt(params["species"].integer())))throw std::runtime_error("Invalid forest species");
+               params["species"].fx()!=Real::fromInt(params["species"].integer())))throw std::runtime_error("Invalid forest species");
             if(action=="plant"&&params.getStr("habit")!="tree"&&params.getStr("habit")!="shrub")
                 throw std::runtime_error("Invalid planting habit");
             if(action=="move"&&(!params["key"].isNumber()||params["key"].integer()<1||params["key"].integer()>1000000000||
-               params["key"].fx()!=Fixed::fromInt(params["key"].integer())))throw std::runtime_error("Invalid plant key");
+               params["key"].fx()!=Real::fromInt(params["key"].integer())))throw std::runtime_error("Invalid plant key");
             if(wpLiveOptions_.live&&wpLiveOptions_.forest)throw std::runtime_error("Disable live forest before authoring");
             if(mouse_.active||wpDrag_.active)throw std::runtime_error("Finish the active Scene gesture first");
             const auto sceneBody=worldProcessSceneBody();if(sceneBody.empty())throw std::runtime_error("Wait for a current planetary Scene");

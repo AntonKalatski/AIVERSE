@@ -2,7 +2,7 @@ void systems() {
     auto rules=Json::parse(R"({"actor":{"tickRate":20,"mode":"deathmatch","weapons":[{"damage":25,"magazine":30,"intervalTicks":1},{"damage":20,"price":500}],"mechanics":{"enabled":true,"healTicks":3,"reviveTicks":3,"grenadeFuse":3,"smokeTicks":20,"flashTicks":10,"freezeTicks":2,"plantTicks":3,"defuseTicks":3,"bombTicks":10,"roundsToWin":2}}})");
     auto map=Json::parse(R"({"players":[{"team":1},{"team":2},{"team":2}],"spawns":[[0,0.01,0],[0,0.01,10],[2,0.01,10]],"colliders":[{"id":1,"min":[-100,-2,-100],"max":[100,0,100]}],"loot":[{"pos":[1,0.01,0],"type":6}],"vehicles":[{"pos":[-3,0.01,0]}],"ladders":[{"min":[-1,0,-1],"max":[1,5,1]}]})");
     auto sim=simulation(rules,map);
-    auto step=[&](int slot,uint32_t buttons=actor::Buttons(0),actor::Action action=actor::Action::None,uint32_t arg=0,Fixed pitch=Fixed{},int32_t forward=0) {
+    auto step=[&](int slot,uint32_t buttons=actor::Buttons(0),actor::Action action=actor::Action::None,uint32_t arg=0,Real pitch=Real{},int32_t forward=0) {
         actor::Input i;i.sequence=sim->tick()+1;i.viewTick=sim->tick();i.buttons=buttons;i.action=action;i.argument=arg;i.pitch=pitch;i.forward=forward;
         auto c=actor::command(uint8_t(slot),i);c.tick=sim->tick();sim->inject(c);sim->step();
     };
@@ -17,11 +17,11 @@ void systems() {
     CHECK(character(*sim,1).health==80);
     step(1,0,actor::Action::Heal);step(1,0,actor::Action::None,0,{},1000);CHECK(character(*sim,1).activeAction==actor::Action::None);
     // Vehicle admission/exit is exclusive and the authoritative position follows driving.
-    character(*sim,1).pos={-3_fx,Fixed::fromRatio(1,100),{}};step(1,0,actor::Action::Interact);CHECK(character(*sim,1).vehicle!=0);
+    character(*sim,1).pos={-3_fx,Real::fromRatio(1,100),{}};step(1,0,actor::Action::Interact);CHECK(character(*sim,1).vehicle!=0);
     auto before=vehiclesOf(*sim)[0].pos;step(1,0,actor::Action::None,0,{},1000);CHECK(vehiclesOf(*sim)[0].pos.z>before.z);
     step(1,0,actor::Action::Interact);CHECK(!character(*sim,1).vehicle);
     // Ladder movement and prone height are server-state, not camera-only tricks.
-    character(*sim,1).pos={{},Fixed::fromRatio(1,100),{}};for(const Entity e:fpsModule(*sim).vehicleEntities(*sim))sim->world().destroy(e);step(1,0,actor::Action::Interact);CHECK(character(*sim,1).climbing);
+    character(*sim,1).pos={{},Real::fromRatio(1,100),{}};for(const Entity e:fpsModule(*sim).vehicleEntities(*sim))sim->world().destroy(e);step(1,0,actor::Action::Interact);CHECK(character(*sim,1).climbing);
     before=character(*sim,1).pos;step(1,0,actor::Action::None,0,{},1000);CHECK(character(*sim,1).pos.y>before.y);
     step(1,0,actor::Action::Interact);step(1,actor::Prone);CHECK(character(*sim,1).prone);
     // Grenades create bounded persistent objects; smoke becomes a timed cloud.
@@ -31,7 +31,7 @@ void systems() {
     step(1,0,actor::Action::Flash);auto& flash=projectileAt(*sim,projectilesOf(*sim).size()-1);flash.pos=character(*sim,2).pos+Vec3{{},1_fx,1_fx};flash.expires=sim->tick();step(1);CHECK(character(*sim,2).blindUntil>sim->tick());
     step(1,0,actor::Action::Frag);auto& frag=projectileAt(*sim,projectilesOf(*sim).size()-1);frag.pos=character(*sim,2).pos+Vec3{{},1_fx,{}};frag.expires=sim->tick();step(1);CHECK(character(*sim,2).health<100);
     // Body armor and head hit multipliers use the hit position.
-    sim=simulation(rules,map);character(*sim,2).armor=50;step(1,actor::Fire,actor::Action::None,0,Fixed::fromRatio(-1,100));CHECK(character(*sim,2).armor<50);CHECK(character(*sim,2).health>75);
+    sim=simulation(rules,map);character(*sim,2).armor=50;step(1,actor::Fire,actor::Action::None,0,Real::fromRatio(-1,100));CHECK(character(*sim,2).armor<50);CHECK(character(*sim,2).health>75);
     sim=simulation(rules,map);character(*sim,2).armor=50;step(1,actor::Fire);CHECK(character(*sim,2).health==50);CHECK(character(*sim,2).armor==50);
     // Ballistic bullets travel on later ticks; rewind is only used for hitscan.
     auto ballistic=rules;ballistic.member("actor").member("weapons").at(0).set("bulletSpeed",Json::number(int64_t(200)));

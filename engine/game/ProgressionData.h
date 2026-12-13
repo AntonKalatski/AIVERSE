@@ -35,7 +35,7 @@ constexpr int64_t kProgBearerHero = 1, kProgBearerAlly = 2;
 struct ProgPerkExt {
     std::vector<projectile::ProjectileModifier> bullets;   // "bullet": {"modifiers": [...]} split / ricochet / flyThrough / damage / speed / radius
     int16_t onHit = -1;                                    // "onHit": effects payload applied to targets the bearer hits
-    Fixed onHitChance = Fixed::fromInt(1);
+    Real onHitChance = Real::fromInt(1);
     uint32_t everyNth = 0;                                 // "everyNth": bullet / onHit only on every Nth shot of the bearer (0: every shot)
 };
 
@@ -66,9 +66,9 @@ struct ProgressionRules {
     bool orbsForKiller = false;                // "orbOwner": "killer" (else anyone may collect)
     bool autoOpen = true;                      // offers open as soon as a level is banked
     bool offerAtCircles = false;               // "offerAt": "summonPoints": offers open only while the hero stands in a circle (stations)
-    Fixed allyFollow = Fixed::fromInt(5);      // "squad.follow": idle allies walk back when farther from the hero
+    Real allyFollow = Real::fromInt(5);      // "squad.follow": idle allies walk back when farther from the hero
     uint32_t allyLifetime = 0;                 // "squad.lifetime" (ticks at load: seconds * tick rate later)
-    Fixed allyLifetimeSeconds{};
+    Real allyLifetimeSeconds{};
     int64_t critDamageMilli = 2000;            // base crit multiplier (critDamage stat base)
     std::vector<int64_t> bulletPerks;          // perks with bullet modifiers (ascending id), at most 6
     std::map<int64_t, ProgPerkExt> ext;        // engine keys by perk id

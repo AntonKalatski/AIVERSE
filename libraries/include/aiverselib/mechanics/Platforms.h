@@ -10,11 +10,11 @@
 namespace aiverse::lib::mechanics {
 enum class PlatformMode:uint8_t {Loop,PingPong,Once};
 // waits: one entry for every waypoint, or a single entry used for all.
-struct PlatformDef {int64_t id=0;uint32_t collider=0;Vec3 half{1_fx,Fixed::fromRatio(1,4),1_fx};std::vector<Vec3> waypoints;PlatformMode mode=PlatformMode::PingPong;
-    Fixed speed=2_fx;std::vector<uint32_t> waits{0};bool startActive=true;};
+struct PlatformDef {int64_t id=0;uint32_t collider=0;Vec3 half{1_fx,Real::fromRatio(1,4),1_fx};std::vector<Vec3> waypoints;PlatformMode mode=PlatformMode::PingPong;
+    Real speed=2_fx;std::vector<uint32_t> waits{0};bool startActive=true;};
 using PlatformDefs=std::map<int64_t,PlatformDef>;
 inline bool valid(const PlatformDef& d){
-    if(d.id<=0||!physHalf(d.half)||d.waypoints.size()<2||d.waypoints.size()>kPhysMaxWaypoints||uint8_t(d.mode)>2||d.speed<=Fixed{}||d.speed>100_fx)return false;
+    if(d.id<=0||!physHalf(d.half)||d.waypoints.size()<2||d.waypoints.size()>kPhysMaxWaypoints||uint8_t(d.mode)>2||d.speed<=Real{}||d.speed>100_fx)return false;
     if(d.waits.size()!=1&&d.waits.size()!=d.waypoints.size())return false;
     for(auto w:d.waits)if(w>kPhysMaxTicks)return false;
     for(std::size_t i=0;i<d.waypoints.size();++i)if(!physBounded(d.waypoints[i])||(i&&d.waypoints[i]==d.waypoints[i-1]))return false;
@@ -42,7 +42,7 @@ inline bool valid(const PlatformState& s,const PlatformDefs& defs){
 }
 
 // One tick: commands, then platforms in ascending id, then riders in ascending id.
-inline std::optional<PlatformReport> stepPlatforms(const InteractionConfig& c,const PlatformDefs& defs,PlatformState& state,uint32_t tick,Fixed dt,
+inline std::optional<PlatformReport> stepPlatforms(const InteractionConfig& c,const PlatformDefs& defs,PlatformState& state,uint32_t tick,Real dt,
     std::span<const PlatformCommand> commands,std::span<const RiderContact> contacts){
     using K=InteractionEventKind;
     if(!valid(c)||!physDtOk(dt)||!physTickOk(state.initialized,state.lastTick,tick)||!valid(defs)||!valid(state,defs))return std::nullopt;

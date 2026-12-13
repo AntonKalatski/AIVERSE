@@ -22,25 +22,25 @@ namespace aiverse::game {
 // ---------------------------------------------------------------- per-player state
 
 struct PlayerEconomy {
-    std::vector<Fixed> stock, cap, income;
-    std::vector<Fixed> capProvided, capUsed;  // Capacity resources
+    std::vector<Real> stock, cap, income;
+    std::vector<Real> capProvided, capUsed;  // Capacity resources
     uint64_t disabledTags = 0;                 // from capacity deficits
-    Fixed productionMult = Fixed::fromInt(1);
-    Fixed supplyUsed{}, supplyCap{};
+    Real productionMult = Real::fromInt(1);
+    Real supplyUsed{}, supplyCap{};
     std::vector<int> typeCount;                // completed
     std::vector<int> typeCountAll;             // incl. constructing and queued (unique)
     std::vector<uint8_t> researched, researching;
     std::vector<TypeMods> mods;                // per type
-    Fixed gatherMult = Fixed::fromInt(1);      // upkeep
+    Real gatherMult = Real::fromInt(1);      // upkeep
     int regions = 0;
     std::string faction;
     std::vector<uint8_t> typeDisabled;         // per type: switched off by triggers
     std::vector<StatusInst> statuses;          // player statuses (silence, freeze regen, passives, wind)
     uint32_t statusFlags = 0;
     // fidelity mechanics (Originals.cpp)
-    std::vector<Fixed> gatherMultRes;          // upkeep per resource (empty: gatherMult for all)
+    std::vector<Real> gatherMultRes;          // upkeep per resource (empty: gatherMult for all)
     int heroesMade = 0;                        // heroes trained so far (free first hero)
-    struct DeadHero { uint16_t type; int level; Fixed xp; uint8_t skill[8]; };
+    struct DeadHero { uint16_t type; int level; Real xp; uint8_t skill[8]; };
     std::vector<DeadHero> deadHeroes;          // revive keeps the level and skills
     std::vector<uint8_t> fieldCells;           // derived: cells covered by own power fields (needsField)
     Vec3 point2{};                             // second point of the last pointPair player ability (Fidelity.cpp)
@@ -51,9 +51,9 @@ struct WaveDef {
     uint8_t player = 0;
     std::vector<std::pair<uint16_t, int>> spawn;
     Vec3 at{};
-    Fixed spread = Fixed::fromInt(3);
+    Real spread = Real::fromInt(3);
     uint32_t every = 0;
-    Fixed growth = Fixed::fromInt(1);
+    Real growth = Real::fromInt(1);
     int repeats = 0;
     int done = 0;
     std::vector<Vec3> route;   // agent-mech: waypoints (map areas / points) the wave walks before its objective
@@ -61,7 +61,7 @@ struct WaveDef {
 
 struct RoomZone { uint16_t type = 0; uint8_t owner = 0; std::vector<int32_t> cells; Vec3 center{}; };
 struct PlayerAbilityState {
-    uint32_t readyAt = 0; int charges = 0; Fixed rearm{};
+    uint32_t readyAt = 0; int charges = 0; Real rearm{};
     bool owned = true;                 // in the loadout (or stolen)
     uint8_t level = 1;
     uint32_t stolenUntil = 0;          // > 0: a stolen skill, lost at this tick
@@ -78,12 +78,12 @@ struct EffectCtx {
     uint16_t sourceType = 0xFFFF;
     Entity target = kNullEntity;
     Vec3 point{}, origin{};
-    Fixed scale = Fixed::fromInt(1);   // chain / splash falloff
+    Real scale = Real::fromInt(1);   // chain / splash falloff
     int depth = 0;
     uint32_t group = 0;
     Entity budgetEnt = kNullEntity;    // the area / status holder whose `budget` counter effects use
     int16_t budgetDef = -1;            // status def (-1: an area)
-    Fixed areaRadius{};                // radius of the area the payload runs in
+    Real areaRadius{};                // radius of the area the payload runs in
 };
 
 struct GameState {
@@ -108,13 +108,13 @@ struct GameState {
     std::vector<Vec3> regionCenter;
     // victory
     VictoryRules victory;
-    std::vector<Fixed> tickets;          // per team (index = team id)
+    std::vector<Real> tickets;          // per team (index = team id)
     std::vector<uint8_t> wavePlayers;    // slots controlled by scripted waves (excluded from defeat)
     std::vector<WaveDef> waves;
     bool fieldsDirty = true;             // presentation: resource fields changed
     // lane battler
     uint32_t nextWaveTick = 0;
-    std::vector<Fixed> score;            // per team
+    std::vector<Real> score;            // per team
     std::vector<int> autoBuilt;          // per player
     int winnerTeam = -1;                 // set by timed modes / triggers
     TriggerState trig;

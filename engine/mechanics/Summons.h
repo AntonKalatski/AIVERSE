@@ -15,11 +15,11 @@
 #include <vector>
 namespace aiverse::lib::mechanics {
 inline constexpr std::size_t kSummonMaxPoints=4096,kSummonMaxAllies=65536,kSummonMaxPlayers=64;
-inline constexpr Fixed kSummonCoordLimit=Fixed::fromInt(100000);
+inline constexpr Real kSummonCoordLimit=Real::fromInt(100000);
 inline constexpr uint32_t kSummonMaxTicks=10000000;
 
 enum class SummonAction:uint8_t {Restore,Recruit,RestoreOrRecruit};
-struct SummonPointDef {int64_t id=0,team=0;Vec3 position{};Fixed radius=3_fx;uint32_t progressTicks=0,cooldownTicks=0;bool singleUse=true;SummonAction action=SummonAction::Restore;}; // 0 ticks = config default, team 0 = anyone
+struct SummonPointDef {int64_t id=0,team=0;Vec3 position{};Real radius=3_fx;uint32_t progressTicks=0,cooldownTicks=0;bool singleUse=true;SummonAction action=SummonAction::Restore;}; // 0 ticks = config default, team 0 = anyone
 struct SummonConfig {
     uint32_t progressTicks=180,cooldownTicks=0,maxAllies=15,charges=0,chargeRecharge=0; // charges 0 = points need no charge
     bool resetOnExit=true;
@@ -30,9 +30,9 @@ inline std::string summonConfigError(const SummonConfig& c){
     return {};
 }
 inline std::string summonPointError(const SummonPointDef& p){
-    auto b=[](Fixed v){return v>= -kSummonCoordLimit&&v<=kSummonCoordLimit;};
+    auto b=[](Real v){return v>= -kSummonCoordLimit&&v<=kSummonCoordLimit;};
     if(p.id<=0||p.team<0)return "summon point: id must be positive, team >= 0";
-    if(!b(p.position.x)||!b(p.position.y)||!b(p.position.z)||p.radius<=Fixed{}||p.radius>Fixed::fromInt(1000))return "summon point "+std::to_string(p.id)+": position/radius out of range";
+    if(!b(p.position.x)||!b(p.position.y)||!b(p.position.z)||p.radius<=Real{}||p.radius>Real::fromInt(1000))return "summon point "+std::to_string(p.id)+": position/radius out of range";
     if(p.progressTicks>kSummonMaxTicks||p.cooldownTicks>kSummonMaxTicks||uint8_t(p.action)>2)return "summon point "+std::to_string(p.id)+": ticks/action out of range";
     return {};
 }

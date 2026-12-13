@@ -10,7 +10,7 @@
 inline void city(){
     CityConfig c;c.ticksPerDay=10;CityData d;d.services[1]={1,100,{},50_fx,1000,500};d.factions[1]={1,600,{{100,1000}},500};d.factions[2]={2,400,{},2000};
     d.policies[1]={1,100,{{1,200}},{0,300,0,0,0},0};CityState s;
-    std::vector<CityCommand> zone;for(int64_t i=1;i<=6;++i)zone.push_back({CityCommand::Zone,i,i<=3?ZoneType::Residential:ZoneType::Industrial,0,{Fixed::fromInt(i),{},{}}});
+    std::vector<CityCommand> zone;for(int64_t i=1;i<=6;++i)zone.push_back({CityCommand::Zone,i,i<=3?ZoneType::Residential:ZoneType::Industrial,0,{Real::fromInt(i),{},{}}});
     CHECK(stepCity(c,d,s,1,zone));int grew=0;
     for(uint32_t t=2;t<=200;++t){auto r=stepCity(c,d,s,t,{});CHECK(r);for(auto& e:r->events)grew+=e.kind==CityEventKind::LotGrew;}
     CHECK(grew>0);int64_t res=0;for(auto& [id,l]:s.lots)res+=residentsOf(c,l);CHECK(res>0&&s.coverage[100]>0&&s.balance!=0);

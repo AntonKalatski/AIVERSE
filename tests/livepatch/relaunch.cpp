@@ -100,8 +100,8 @@ int main() {
     bool pulseEqual = false, amountDiffers = false;
     for (const auto& p : report["equalProbes"].items()) if (p.str() == "native:pulse/pulse") pulseEqual = true;
     for (const auto& d : report["differences"].items())
-        if (d.getStr("probe") == "native:pulse/cfg.amount" && d.getInt("preview") == Fixed::fromInt(4).raw &&
-            d.getInt("build") == Fixed::fromInt(2).raw) amountDiffers = true;
+        if (d.getStr("probe") == "native:pulse/cfg.amount" && d.getInt("preview") == q16(Real::fromInt(4)) &&
+            d.getInt("build") == q16(Real::fromInt(2))) amountDiffers = true;
     check(pulseEqual, "C++ pulse logic equals the data preview over 30 ticks");
     check(amountDiffers && report["differences"].size() == 1, "only the preview parameter differs");
     check(!report.getBool("equal") && !report.getBool("stateEqual"), "report is honest: state hash differs by the preview config");

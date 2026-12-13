@@ -18,7 +18,7 @@ struct BuildingDestructionPublication {
     std::map<uint32_t,world::Bounds> shapes;
     std::vector<BuildingDestructionDebrisView> debris; // local poses; visual only
 };
-inline world::Bounds destructionWorldBounds(const world::Bounds& local,Fixed w,Fixed d,Vec3 origin,uint32_t yaw){
+inline world::Bounds destructionWorldBounds(const world::Bounds& local,Real w,Real d,Vec3 origin,uint32_t yaw){
     auto turn=[&](Vec3 p){
         switch(yaw){
             case 1:return origin+Vec3{d-p.z,p.y,p.x};
@@ -146,7 +146,7 @@ public:
         navigation_=std::move(nav);attached_=true;
         if(error)error->clear();return true;
     }
-    bool advance(world::SpatialWorld& spatial,BuildingGraphChangeRouter& router,uint32_t tick,Fixed dt,
+    bool advance(world::SpatialWorld& spatial,BuildingGraphChangeRouter& router,uint32_t tick,Real dt,
                  std::span<const lib::mechanics::StructureDamage> hits,std::string* error=nullptr){
         if(!attached_||pending_)return fail(error,"Destruction owner unavailable or graph acknowledgment pending");
         if(!verify(spatial))return fail(error,"Destruction collider ownership lost");

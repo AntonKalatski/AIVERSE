@@ -37,7 +37,7 @@ inline NereidUnderwaterView sampleNereidUnderwaterFrom(
     each([&](const NereidSceneSurface& s,size_t i) {
         const auto body=lib::nereid::gradedWaterBody(s.body,s.mesh.useGrade?&s.mesh.grade:nullptr,camera);
         if(!body.enabled || body.surfaceY<=body.bottomY ||
-           camera.y>body.surfaceY+Fixed::fromRatio(2,5) ||
+           camera.y>body.surfaceY+Real::fromRatio(2,5) ||
            camera.y<body.bottomY)return;
         const auto* geometry=s.useGeometry?&s.geometry:nullptr;
         if(!lib::nereid::coversWaterBody(body,geometry,camera))return;

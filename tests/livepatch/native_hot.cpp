@@ -55,7 +55,7 @@ int main() {
     check(!core(*a).native().offerCode("pulse", "xyz", v2->instance), "hash form checked");
     check(a->liveDataOwner("code:pulse") && core(*a).native().activeCode("pulse") == "static", "code target");
     for (int i = 0; i < 15; ++i) { a->step(); b->step(); nolib->step(); }
-    const int64_t two = Fixed::fromInt(2).raw;
+    const int64_t two = q16(Real::fromInt(2));
     check(pulse(*a) == 2 * two, "static code: ticks 0 and 10");
     const uint64_t h0 = a->checksum();
     check(a->applyLiveData("code:pulse", R"({"code":")" + std::string(64, 'a') + R"("})") == LiveEditResult::Refused &&

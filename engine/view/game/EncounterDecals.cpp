@@ -44,7 +44,7 @@ void appendEncounterDecals(Simulation& sim, GameCore& m, const GameView& view, u
     for (auto& c : st->casts) {
         const lib::mechanics::TelegraphView v = enc->view(c, tick);
         if (!v.live || (c.attack < enc->rules().attacks.size() && !enc->rules().attacks[c.attack].decal)) continue;   // "decal": false
-        const Vec3 o{v.pose.origin.x, Fixed{}, v.pose.origin.y};
+        const Vec3 o{v.pose.origin.x, Real{}, v.pose.origin.y};
         if (viewer && !m.isVisible(sim, viewer, o)) continue;
         const bool own = viewer && c.owner && m.teamOf(sim, c.owner) == viewerTeam;
         const float x = float(o.x.toDouble()), z = float(o.z.toDouble());
@@ -52,7 +52,7 @@ void appendEncounterDecals(Simulation& sim, GameCore& m, const GameView& view, u
         for (auto& dv : lib::mechanics::telegraphDecal(v, y, own)) b.verts.push_back(toGround(dv));
     }
     w.each<Statuses, Unit, Transform>([&](Entity, Statuses& s, Unit& u, Transform& t) {
-        if (s.list.empty() || u.hp.raw <= 0 || (u.flags & kUnitOffMap)) return;
+        if (s.list.empty() || u.hp <= Real{} || (u.flags & kUnitOffMap)) return;
         if (viewer && !m.isVisible(sim, viewer, t.pos)) return;
         float r = float(m.rules().types[u.type].radius.toDouble()) + 0.12f;
         const float x = float(t.pos.x.toDouble()), z = float(t.pos.z.toDouble());

@@ -5,7 +5,7 @@
 using namespace aiverse;
 using namespace aiverse::world;
 void check(bool v,const char* why){if(!v)throw std::runtime_error(why);}
-Bounds at(int x,int y=0){return {{Fixed::fromInt(x),Fixed::fromInt(y),0_fx},{Fixed::fromInt(x+1),Fixed::fromInt(y+1),1_fx}};}
+Bounds at(int x,int y=0){return {{Real::fromInt(x),Real::fromInt(y),0_fx},{Real::fromInt(x+1),Real::fromInt(y+1),1_fx}};}
 bool has(const SpatialWorld& w,uint32_t id,Bounds b){auto v=w.query(b);return std::find(v.begin(),v.end(),id)!=v.end();}
 int main(){
     SpatialWorld w(2);

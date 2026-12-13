@@ -31,9 +31,9 @@ inline void keys(const Json& j,const std::string& path,std::initializer_list<std
 inline void require(const Json& j,const std::string& path,std::initializer_list<const char*> names){for(auto n:names)if(!j.has(n))throw JsonError(path+"."+n+": required");}
 inline void array(const Json& j,const std::string& path,std::size_t limit){if(!j.isArray()||j.size()>limit)throw JsonError(path+": expected an array of at most "+std::to_string(limit)+" entries");}
 inline std::string at(const std::string& path,std::size_t i){return path+"["+std::to_string(i)+"]";}
-inline Fixed milli(const Json& j,const std::string& path,int64_t low,int64_t high){return Fixed::fromRatio(integer(j,path,low,high),1000);}
-inline void opt(const Json& j,const std::string& path,const char* key,Fixed& out,int64_t low,int64_t high){if(j.has(key))out=milli(j[key],path+"."+key,low,high);}
-inline void optInt(const Json& j,const std::string& path,const char* key,Fixed& out,int64_t low,int64_t high){if(j.has(key))out=Fixed::fromInt(integer(j[key],path+"."+key,low,high));}
+inline Real milli(const Json& j,const std::string& path,int64_t low,int64_t high){return Real::fromRatio(integer(j,path,low,high),1000);}
+inline void opt(const Json& j,const std::string& path,const char* key,Real& out,int64_t low,int64_t high){if(j.has(key))out=milli(j[key],path+"."+key,low,high);}
+inline void optInt(const Json& j,const std::string& path,const char* key,Real& out,int64_t low,int64_t high){if(j.has(key))out=Real::fromInt(integer(j[key],path+"."+key,low,high));}
 inline void optTicks(const Json& j,const std::string& path,const char* key,uint32_t& out,int64_t high){if(j.has(key))out=uint32_t(integer(j[key],path+"."+key,0,high));}
 inline void optBool(const Json& j,const std::string& path,const char* key,bool& out){if(j.has(key)){if(j[key].type()!=Json::Type::Bool)throw JsonError(path+"."+key+": expected boolean");out=j[key].boolean();}}
 inline Vec3 vec(const Json& j,const std::string& path,int64_t limit=100000000){
@@ -45,7 +45,7 @@ inline VehicleCurve curve(const Json& j,const std::string& path,int64_t xScale,i
     array(j,path,kVehicleMaxCurve);if(!j.size())throw JsonError(path+": expected at least one point");VehicleCurve out;
     for(std::size_t i=0;i<j.size();++i){
         auto p=at(path,i);if(!j[i].isArray()||j[i].size()!=2)throw JsonError(p+": expected [x, y]");
-        VehicleCurvePoint pt{Fixed::fromRatio(integer(j[i][0],p+"[0]",-100000000,100000000),xScale),Fixed::fromRatio(integer(j[i][1],p+"[1]",-100000000,100000000),yScale)};
+        VehicleCurvePoint pt{Real::fromRatio(integer(j[i][0],p+"[0]",-100000000,100000000),xScale),Real::fromRatio(integer(j[i][1],p+"[1]",-100000000,100000000),yScale)};
         if(!out.empty()&&!(out.back().x<pt.x))throw JsonError(p+"[0]: x must be strictly ascending");out.push_back(pt);
     }
     return out;
@@ -132,7 +132,7 @@ inline VehicleDefinition vehicle(const Json& j,const std::string& path){
             auto zp=at(path+".zones",i);keys(zs[i],zp,{"id","centerMilli","halfMilli","health","armorMilli","critical","penalties"});require(zs[i],zp,{"id","halfMilli"});
             VehicleZoneDef z;z.id=integer(zs[i]["id"],zp+".id",1,INT64_MAX);if(!d.damage.zones.empty()&&z.id<=d.damage.zones.back().id)throw JsonError(zp+".id: zone ids must be strictly ascending");
             if(zs[i].has("centerMilli"))z.center=vec(zs[i]["centerMilli"],zp+".centerMilli",1000000);z.half=vec(zs[i]["halfMilli"],zp+".halfMilli",1000000);
-            if(z.half.x<=Fixed{}||z.half.y<=Fixed{}||z.half.z<=Fixed{})throw JsonError(zp+".halfMilli: half extents must be positive");
+            if(z.half.x<=Real{}||z.half.y<=Real{}||z.half.z<=Real{})throw JsonError(zp+".halfMilli: half extents must be positive");
             if(zs[i].has("health"))z.health=integer(zs[i]["health"],zp+".health",1,kVehicleMaxHealth);opt(zs[i],zp,"armorMilli",z.armor,0,100000);optBool(zs[i],zp,"critical",z.critical);
             if(zs[i].has("penalties")){const auto& ps=zs[i]["penalties"];array(ps,zp+".penalties",kVehicleMaxPenalties);
                 for(std::size_t m=0;m<ps.size();++m){auto pp=at(zp+".penalties",m);keys(ps[m],pp,{"stat","atZeroMilli"});require(ps[m],pp,{"stat","atZeroMilli"});

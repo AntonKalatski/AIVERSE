@@ -280,7 +280,7 @@ void GameView::animate(EntityAnim& st, const SceneObject& o, float dt, const Map
         return !(flag && std::strcmp(flag, "0") == 0);
     }();
     if (staticFastPath && ch.model &&
-        (L.structure || rules_->types[o.modelType()].speed <= Fixed{}) &&
+        (L.structure || rules_->types[o.modelType()].speed <= Real{}) &&
         !st.dead && !o.moving && o.build >= 1.0f &&
         ch.staticAnimateEligible && !st.graph.graph() &&
         st.anim.clip(0) < 0 &&

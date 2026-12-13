@@ -42,7 +42,7 @@ TrigPlayer parsePlayer(const Json& j, uint8_t defRel = 0) {
     return p;
 }
 
-bool parseCmp(const Json& j, TrigCmp& cmp, Fixed& v) {
+bool parseCmp(const Json& j, TrigCmp& cmp, Real& v) {
     static const std::pair<const char*, TrigCmp> ops[] = {{">=", TrigCmp::Ge}, {">", TrigCmp::Gt}, {"<=", TrigCmp::Le}, {"<", TrigCmp::Lt}, {"==", TrigCmp::Eq}, {"!=", TrigCmp::Ne}};
     for (auto& [k, c] : ops) if (j.has(k)) { cmp = c; v = j[k].fx(); return true; }
     if (j.has("value")) { cmp = TrigCmp::Ge; v = j.getFx("value"); return true; }
@@ -77,7 +77,7 @@ struct Parser {
             if (i < 0) fail(where, "unknown area '" + a.str() + "'");
             return i;
         }
-        TrigArea ar{a[0].fx(), a[1].fx(), a[2].fx(Fixed::fromInt(1)), a[3].fx(Fixed::fromInt(1))};
+        TrigArea ar{a[0].fx(), a[1].fx(), a[2].fx(Real::fromInt(1)), a[3].fx(Real::fromInt(1))};
         set.areas.push_back(ar);
         set.areaNames.push_back("");
         return int(set.areas.size() - 1);
@@ -105,7 +105,7 @@ struct Parser {
         else if (t == "resource") { o.kind = TrigCondition::Resource; o.index = resource(c.getStr("resource")); }
         else if (t == "variable") { o.kind = TrigCondition::Variable; o.name = c.getStr("name"); }
         else if (t == "researched") { o.kind = TrigCondition::Researched; o.index = tech(c.getStr("tech")); }
-        else if (t == "random") { o.kind = TrigCondition::Random; o.value = c.getFx("chance", Fixed::fromRatio(1, 2)); }
+        else if (t == "random") { o.kind = TrigCondition::Random; o.value = c.getFx("chance", Real::fromRatio(1, 2)); }
         else if (t == "time") o.kind = TrigCondition::Time;
         else if (t == "alive") o.kind = TrigCondition::Alive;
         else if (t == "regions") o.kind = TrigCondition::RegionsOwned;
@@ -144,12 +144,12 @@ struct Parser {
         o.count = int(a.getInt("count", 1));
         o.amount = a.getFx("amount", a.getFx("value", a.getFx("coefficient", a.getFx("scale"))));
         if (t == "setResource" && !a.has("resource")) fail(where, "setResource needs 'resource'");
-        if ((t == "setProduction" || t == "timeScale") && o.amount.raw < 0) fail(where, t + ": must be >= 0");
+        if ((t == "setProduction" || t == "timeScale") && o.amount < Real{}) fail(where, t + ": must be >= 0");
         o.duration = a.getFx("duration");
         o.text = a.getStr("text");
         o.name = a.getStr("name", a.getStr("trigger", a.getStr("region")));
         o.attackMove = a.getBool("attackMove", false);
-        if (a.has("at")) { o.at = {a["at"][0].fx(), Fixed{}, a["at"][1].fx()}; o.hasAt = true; }
+        if (a.has("at")) { o.at = {a["at"][0].fx(), Real{}, a["at"][1].fx()}; o.hasAt = true; }
         if (a.has("resource")) o.index = resource(a.getStr("resource"));
         if (a.has("tech")) o.index = tech(a.getStr("tech"));
         if (o.kind == TrigAction::Script) {
@@ -181,7 +181,7 @@ struct Parser {
             o.mod.stat = parseStat(a.getStr("stat", "damage"), &ok);
             if (!ok) fail(where, "unknown stat '" + a.getStr("stat") + "'");
             o.mod.add = a.getFx("add");
-            o.mod.mul = a.getFx("mul", Fixed::fromInt(1));
+            o.mod.mul = a.getFx("mul", Real::fromInt(1));
         }
         return o;
     }
@@ -217,7 +217,7 @@ struct Parser {
         } else {
             d.player.rel = 1;
         }
-        if ((d.event == TrigEvent::Time || d.event == TrigEvent::Every) && d.seconds.raw <= 0 && d.event == TrigEvent::Every) fail(where, "'every' needs seconds > 0");
+        if ((d.event == TrigEvent::Time || d.event == TrigEvent::Every) && d.seconds <= Real{} && d.event == TrigEvent::Every) fail(where, "'every' needs seconds > 0");
         if ((d.event == TrigEvent::EnterArea || d.event == TrigEvent::LeaveArea) && d.area < 0) fail(where, "area event needs an area");
         // repeating events default to repeatable triggers
         if (!j.has("once") && (d.event == TrigEvent::Every || d.event == TrigEvent::UnitDied || d.event == TrigEvent::Trained ||
@@ -233,7 +233,7 @@ void loadTriggers(const Rules& rules, const Json& rulesJson, const Json& mapJson
     out = {};
     for (auto& [name, a] : mapJson["areas"].members()) {
         out.areaNames.push_back(name);
-        out.areas.push_back({a[0].fx(), a[1].fx(), a[2].fx(Fixed::fromInt(1)), a[3].fx(Fixed::fromInt(1))});
+        out.areas.push_back({a[0].fx(), a[1].fx(), a[2].fx(Real::fromInt(1)), a[3].fx(Real::fromInt(1))});
     }
     Parser p{rules, out, ""};
     size_t n = 0;

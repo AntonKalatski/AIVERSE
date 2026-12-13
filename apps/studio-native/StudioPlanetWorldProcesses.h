@@ -20,7 +20,7 @@ inline std::optional<wp::SurfaceFrame> locate(const World& ecs,const game::Surfa
 inline world::SimulationLodDecision decision(const game::Surface& surface,
     const world::SimulationLodConfig& cfg,const std::optional<wp::SurfaceFrame>& focus,
     const std::optional<wp::SurfaceFrame>& target,uint64_t id,uint32_t tick,
-    Fixed extent={}){
+    Real extent={}){
     if(!focus||!target)return {};
     if(focus->body!=target->body)
         return world::simulationLodDecisionForDistance(cfg,UINT64_MAX,id,tick);
@@ -28,7 +28,7 @@ inline world::SimulationLodDecision decision(const game::Surface& surface,
     if(!chord)return {};
     // Chord is a conservative distance on a sphere. Subtract a bound
     // on the region's maximum arc radius; large areas fail toward HOT.
-    const auto nearest=fxMax(Fixed{},*chord-extent);
+    const auto nearest=fxMax(Real{},*chord-extent);
     return world::simulationLodDecisionForDistance(cfg,uint64_t((nearest/32).floorInt()),id,tick);
 }
 inline Json focusInfo(const World& ecs,const game::Surface& surface,
@@ -55,14 +55,14 @@ inline Json sample(StudioWorldProcessDiagnostics& owner,const World& ecs,
         focusInfo(ecs,surface,focus),
         [&](Entity id,const auto& value,const world::SimulationLodConfig& cfg){
             std::optional<wp::SurfaceFrame> target;
-            Fixed extent{};
+            Real extent{};
             if constexpr(std::is_same_v<std::decay_t<decltype(value)>,evolve::Region>){
                 const auto* area=ecs.tryGetConst<evolve::SurfaceArea>(id);
                 if(!area||!evolve::valid(*area)||!area->local.enabled)return world::SimulationLodDecision{};
                 target=wp::surfaceFrame(&surface,area->origin);
                 if(!target||target->body!=area->body)return world::SimulationLodDecision{};
                 const auto& a=area->local;
-                extent=Fixed::fromRatio(std::abs(a.centerXcm)+std::abs(a.centerZcm)+a.halfWidthCm+a.halfDepthCm,100);
+                extent=Real::fromRatio(std::abs(a.centerXcm)+std::abs(a.centerZcm)+a.halfWidthCm+a.halfDepthCm,100);
             }else target=locate(ecs,surface,id);
             return decision(surface,cfg,focus,target,id.packed(),tick,extent);
         });

@@ -16,7 +16,7 @@ inline PerkConfig perkConfig(const gameplay::GameplaySettings& settings){
     return c;
 }
 inline PickupConfig pickupConfig(const gameplay::GameplaySettings& settings){
-    const auto& p=settings.perks;auto m=[](int64_t v){return Fixed::fromRatio(v,1000);};PickupConfig c;
+    const auto& p=settings.perks;auto m=[](int64_t v){return Real::fromRatio(v,1000);};PickupConfig c;
     c.collectRadius=m(p.pickupRadiusMilli);c.magnetRadius=m(p.pickupMagnetRadiusMilli);c.grabRadius=m(p.pickupGrabRadiusMilli);
     c.attractSpeed=m(p.pickupAttractSpeedMilli);c.attractAccel=m(p.pickupAttractAccelMilli);c.maxSpeed=m(p.pickupMaxSpeedMilli);
     c.lifetime=uint32_t(p.pickupLifetimeTicks);c.landing=uint32_t(p.pickupLandingTicks);c.maxOrbs=uint32_t(p.pickupMaxOrbs);

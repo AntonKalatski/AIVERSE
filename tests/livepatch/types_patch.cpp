@@ -72,7 +72,7 @@ int main() {
     // Spawn the new type as a recorded live edit and keep stepping.
     if (b->liveEditCanSpawn()) {
         LiveEdit e; e.op = LiveEditOp::Spawn; e.component = "newbie"; e.value = {1};
-        e.point = Vec3{Fixed::fromInt(core.state(*b).grid.w / 2), Fixed{}, Fixed::fromInt(core.state(*b).grid.h / 2)};
+        e.point = Vec3{Real::fromInt(core.state(*b).grid.w / 2), Real{}, Real::fromInt(core.state(*b).grid.h / 2)};
         Entity made = kNullEntity;
         b->applyLiveEdit(e, &made);
         check(made != kNullEntity, "new type spawned");

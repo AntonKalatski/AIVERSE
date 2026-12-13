@@ -20,7 +20,18 @@
     "tests/tests.cpp",
     "tools/numeric/check_numeric_mode.py",
     "tools/numeric/migrate_to_real.py",
-    "tools/numeric/numeric_mode_debt.json"
+    "tools/numeric/numeric_mode_debt.json",
+    "tools/aiversebuild/main.cpp",
+    "tests/NumericCheck.h",
+    "engine/mechanics/AttackTiming.h",
+    "engine/core/TimeSeries.h",
+    "engine/buildings/BuildingLiftAuthoredCollision.h",
+    "engine/game/Planets.cpp",
+    "engine/spatial/CubeSphere.cpp",
+    "engine/fluid/LiquaGpuStep.h",
+    "docs/lockstep.md",
+    "docs/devlog/systems.json",
+    "docs/devlog/entries/2026-12-13-float-engine.json"
   ],
   "traits": {
     "editable": false,
@@ -30,12 +41,12 @@
   },
   "checks": {
     "implementation": {
-      "status": "not_run",
-      "note": "Stage 1 of a staged migration: engine/core Real/FloatReal/BasicVec2/3, float overloads of core math, CMake AIVERSE_NUMERIC_MODE, debt guard. Protocols, areas, Studio/MCP and aiversebuild plumbing are later stages; the feature is not complete.",
+      "status": "pass",
+      "note": "4.1.0: the whole engine builds and passes its tests in both numeric modes (Fixed renamed to Real everywhere, Q16 bridge for integer algorithms, aiversebuild --numeric-mode). Mac/Windows/web not run.",
       "evidence": [
-        "engine/core/Fixed.h",
-        "engine/core/NumericMode.h",
-        "docs/numeric-mode.md"
+        "docs/numeric-mode.md",
+        "docs/evidence/numeric-mode-4-1-float-ctest.json",
+        "docs/evidence/numeric-mode-4-1-det-ctest.json"
       ]
     },
     "architecture": {
@@ -61,7 +72,7 @@
     },
     "mcp": {
       "status": "not_run",
-      "note": "Planned stage 7: project numeric mode get/set and build_start numericMode.",
+      "note": "lockstep_project_get / lockstep_project_set (lockstep module) show and set simulation.numericMode; no numeric-mode-specific MCP tool registered in the manifest integrations yet.",
       "evidence": []
     },
     "studio": {
@@ -103,9 +114,11 @@
       "evidence": []
     },
     "headless": {
-      "status": "not_run",
-      "note": "Headless runner unaffected in the deterministic default; float headless after area migration.",
-      "evidence": []
+      "status": "pass",
+      "note": "Headless runner and every CTest suite run in a float tree, except lockstep/rollback/match-server suites that refuse float by design.",
+      "evidence": [
+        "docs/evidence/numeric-mode-4-1-float-ctest.json"
+      ]
     },
     "examples": {
       "status": "not_run",
@@ -114,12 +127,10 @@
     },
     "tests": {
       "status": "pass",
-      "note": "Stage 1 at eb811853: both-mode test (GCC det+float with -Werror, Clang portable-mul det), debt guard, and the full aiverse_tests suite in the deterministic build (279625 checks, 0 failed; replays and golden determinism tests unchanged). Linux only; Mac quick gate not run.",
+      "note": "Linux x64 full CTest after merging main: deterministic 970/973, float 963/965; remaining failures are environment-only (no Vulkan; UDP packet-loss test). Integer GPU twins checked by stated tolerance in float. Mac quick gate not run. The full-run logs exit non-zero only because of those environment failures, so they are listed as evidence, not as clean test reports.",
       "evidence": [
-        "docs/evidence/numeric-mode-stage1-linux.json",
-        "docs/evidence/numeric-mode-stage1-unit-tests.json",
-        "docs/evidence/numeric-mode-stage1-linux-merged.json",
-        "docs/evidence/numeric-mode-stage2b-unit-tests.json"
+        "docs/evidence/numeric-mode-4-1-det-ctest.json",
+        "docs/evidence/numeric-mode-4-1-float-ctest.json"
       ]
     },
     "handoff": {

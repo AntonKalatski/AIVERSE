@@ -7,7 +7,7 @@ int main(){
     aiverse::terraweave::TerrainPatch patch;
     patch.cell={0,0,0};patch.resolution=2;patch.cellSizeMetres=20;
     const auto p=[](int x,int z){
-        return Vec3{Fixed::fromInt(x),Fixed::fromInt(0),Fixed::fromInt(z)};
+        return Vec3{Real::fromInt(x),Real::fromInt(0),Real::fromInt(z)};
     };
     patch.collision={{p(0,0),p(20,20),p(20,0)},
                      {p(0,0),p(0,20),p(20,20)}};

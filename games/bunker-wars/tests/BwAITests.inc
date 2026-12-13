@@ -67,8 +67,8 @@ TEST(bwai_config) {
     // the built-in profiles carry the BW asset values
     auto sim = bwaiSim(bwaiRules(), bwaiMap(), 1);
     const auto& cfg = *std::dynamic_pointer_cast<const game::BwAIConfig>(mod(*sim).aiConfig());
-    CHECK(cfg.profiles.at("easy").maxDelay == Fixed::fromInt(12) && cfg.profiles.at("expert").structuredAttacks);
-    CHECK(cfg.profiles.at("hard").attackDistanceSafety == Fixed::fromRatio(3, 4) && cfg.profileFor(2).name == "normal");
+    CHECK(cfg.profiles.at("easy").maxDelay == Real::fromInt(12) && cfg.profiles.at("expert").structuredAttacks);
+    CHECK(cfg.profiles.at("hard").attackDistanceSafety == Real::fromRatio(3, 4) && cfg.profileFor(2).name == "normal");
 }
 
 TEST(bwai_send_exact_count) {
@@ -191,16 +191,16 @@ TEST(bwai_trigger_actions) {
     auto sim = bwaiSim(rules, bwaiMap(), 1);
     const int ability = mod(*sim).rules().findPlayerAbility("explosive_shells");   // a status: the village stays a village
     const Entity village = findType(*sim, "village3", 1);
-    mod(*sim).state(*sim).players[1].stock[size_t(mod(*sim).rules().findResource("energy"))] = Fixed::fromInt(500);
+    mod(*sim).state(*sim).players[1].stock[size_t(mod(*sim).rules().findResource("energy"))] = Real::fromInt(500);
     Command cast; cast.player = 1; cast.type = game::kCmdPlayerAbility; cast.param = ability;
     cast.target = village; cast.point = sim->world().get<Transform>(cast.target).pos;
     sim->submit(cast);
     for (int i = 0; i < 10; ++i) sim->step();
     auto& st = mod(*sim).state(*sim).playerAbilities[1][size_t(ability)];
     const bool cooling = st.readyAt > sim->tick();
-    CHECK(mod(*sim).state(*sim).players[1].stock[size_t(mod(*sim).rules().findResource("morale"))] >= Fixed::fromInt(2));
-    CHECK(village.valid() && mod(*sim).stat(*sim, village, game::Stat::ProductionSpeed) == Fixed::fromInt(2));
-    CHECK(mod(*sim).state(*sim).modes.speed == Fixed::fromInt(2));
+    CHECK(mod(*sim).state(*sim).players[1].stock[size_t(mod(*sim).rules().findResource("morale"))] >= Real::fromInt(2));
+    CHECK(village.valid() && mod(*sim).stat(*sim, village, game::Stat::ProductionSpeed) == Real::fromInt(2));
+    CHECK(mod(*sim).state(*sim).modes.speed == Real::fromInt(2));
     for (int i = 0; i < 20 * 3; ++i) sim->step();
     CHECK(cooling);
     CHECK(mod(*sim).state(*sim).playerAbilities[1][size_t(ability)].readyAt <= sim->tick());

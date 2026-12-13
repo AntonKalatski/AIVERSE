@@ -45,10 +45,10 @@ TEST(modes_king_of_the_hill_countdown) {
     CHECK(sim->world().get<game::Unit>(hill).type == uint16_t(m.rules().findType("tower")));   // became the mode type
     CHECK(sim->world().get<game::Garrison>(hill).count == 9);
     run(*sim, 1.0);
-    CHECK(fxAbs(gs.modes.kohScore[1] - Fixed::fromInt(2)) < Fixed::fromRatio(1, 5) && gs.modes.kohScore[2] == Fixed::fromInt(4));
+    CHECK(fxAbs(gs.modes.kohScore[1] - Real::fromInt(2)) < Real::fromRatio(1, 5) && gs.modes.kohScore[2] == Real::fromInt(4));
     CHECK(sim->result() == 0);
     run(*sim, 1.2);
-    CHECK(sim->result() == 1 && !alive(*sim, 2) && gs.modes.kohScore[1].raw == 0);
+    CHECK(sim->result() == 1 && !alive(*sim, 2) && gs.modes.kohScore[1] == Real{});
 }
 
 TEST(modes_time_limit_speed_steps_and_points) {
@@ -100,9 +100,9 @@ TEST(modes_sudden_death_phases) {
     bool has = false;
     for (auto& in : m.state(*sim).players[2].statuses) has = has || in.def == boost;
     CHECK(has);
-    const Fixed mana0 = stockOf(*sim, 1, "mana");
+    const Real mana0 = stockOf(*sim, 1, "mana");
     run(*sim, 1.0);
-    CHECK(stockOf(*sim, 1, "mana") - mana0 > Fixed::fromRatio(19, 10));   // factor 2 on income
+    CHECK(stockOf(*sim, 1, "mana") - mana0 > Real::fromRatio(19, 10));   // factor 2 on income
     CHECK(sim->result() == 0);
     run(*sim, 1.1);
     CHECK(ms.sdPhase == 3 && sim->result() == 1 && m.state(*sim).modes.outcome[2] == 2);
@@ -129,10 +129,10 @@ TEST(modes_zones_shrink_and_neutralize) {
     auto sim = makeSimJson(r, map({1, 2}, ent("village", 1, 5, 5) + "," + ent("village", 1, 13, 5) + "," + ent("village", 2, 30, 15)));
     auto& m = mod(*sim);
     game::ModeRect z;
-    CHECK(m.modeZone(*sim, 1, z) && z.w == Fixed::fromInt(20));
-    CHECK(m.modeZone(*sim, 2, z) && z.x == Fixed::fromInt(20));
+    CHECK(m.modeZone(*sim, 1, z) && z.w == Real::fromInt(20));
+    CHECK(m.modeZone(*sim, 2, z) && z.x == Real::fromInt(20));
     run(*sim, 2.0);                                           // halfway through the move: width 15
-    CHECK(m.modeZone(*sim, 1, z) && fxAbs(z.w - Fixed::fromInt(15)) < Fixed::fromRatio(1, 10));
+    CHECK(m.modeZone(*sim, 1, z) && fxAbs(z.w - Real::fromInt(15)) < Real::fromRatio(1, 10));
     CHECK(sim->world().get<Owner>(at(*sim, 13, 5)).player == 1);
     run(*sim, 1.2);                                           // the village at x = 13 is outside the zone now
     Entity v = at(*sim, 13, 5);
@@ -155,15 +155,15 @@ TEST(modes_timed_rules_and_levels) {
     Entity s1 = at(*sim, 6, 9);
     run(*sim, 0.5);
     CHECK(!has(1) && m.stat(*sim, s1, game::Stat::Damage) == m.stat(*sim, at(*sim, 30, 9), game::Stat::Damage));
-    m.addResource(*sim, 1, uint16_t(m.rules().findResource("morale")), Fixed::fromInt(120));
+    m.addResource(*sim, 1, uint16_t(m.rules().findResource("morale")), Real::fromInt(120));
     run(*sim, 0.1);
-    CHECK(m.modeLevel(*sim, 1, 0) == 1 && m.stat(*sim, s1, game::Stat::Damage) == m.stat(*sim, at(*sim, 30, 9), game::Stat::Damage) * Fixed::fromInt(2));
+    CHECK(m.modeLevel(*sim, 1, 0) == 1 && m.stat(*sim, s1, game::Stat::Damage) == m.stat(*sim, at(*sim, 30, 9), game::Stat::Damage) * Real::fromInt(2));
     CHECK(has(2) && !has(1));                                  // player 2 is one level behind
     run(*sim, 0.8);
     CHECK(has(1));                                            // time slot [1, 2]
-    CHECK(stockOf(*sim, 1, "morale") == Fixed::fromInt(120)); // quiet for less than `after`
+    CHECK(stockOf(*sim, 1, "morale") == Real::fromInt(120)); // quiet for less than `after`
     run(*sim, 1.0);
-    CHECK(stockOf(*sim, 1, "morale") < Fixed::fromInt(120));  // decays after the quiet period
+    CHECK(stockOf(*sim, 1, "morale") < Real::fromInt(120));  // decays after the quiet period
     run(*sim, 1.5);
     CHECK(!has(1) && m.modeLevel(*sim, 1, 0) == 0 && !has(2));   // out of the slot, back on level 0, nobody behind
     CHECK(m.matchStat(*sim, 1, game::kMsLevelUps) == 1 && m.matchStat(*sim, 1, game::kMsLevelDowns) == 1 && m.matchStat(*sim, 1, game::kMsMaxLevel) == 1);
@@ -191,7 +191,7 @@ TEST(modes_presets_stats_save_and_errors) {
     run(*sim, 4.0); run(*copy, 4.0);
     CHECK(copy->checksum() == sim->checksum());
     CHECK(m.matchStat(*sim, 1, game::kMsCapturedNeutral) == 1 && m.matchStat(*sim, 1, game::kMsPoints) == 2);
-    CHECK(sim->result() == 0 && m.state(*sim).modes.kohScore[1] < Fixed::fromInt(26));
+    CHECK(sim->result() == 0 && m.state(*sim).modes.kohScore[1] < Real::fromInt(26));
     // readable errors
     auto err = [&](const std::string& extra) {
         try { makeSimJson(rules(extra), map({1, 2}, ent("village", 1, 5, 5))); } catch (const std::exception& e) { return std::string(e.what()); }
@@ -228,7 +228,7 @@ TEST(modes_king_of_the_hill_trigger_vars) {
     run(*sim, 1.0);
     auto& vars = mod(*sim).state(*sim).trig.vars;
     CHECK(vars.count("koth_1") && vars.count("koth_2") && vars.count("koth_max"));
-    CHECK(vars["koth_2"] == Fixed::fromInt(10) && vars["koth_1"] < Fixed::fromInt(10) && vars["koth_max"] == Fixed::fromInt(10));
+    CHECK(vars["koth_2"] == Real::fromInt(10) && vars["koth_1"] < Real::fromInt(10) && vars["koth_max"] == Real::fromInt(10));
 }
 
 TEST(modes_team_conquest_rule_sets_and_hud_vars) {
@@ -245,8 +245,8 @@ TEST(modes_team_conquest_rule_sets_and_hud_vars) {
     for (auto& in : m.state(*sim).players[3].statuses) has = has || in.def == rush;
     CHECK(has);
     auto& V = m.state(*sim).trig.vars;
-    CHECK(fxAbs(V["mode_time_left"] - Fixed::fromInt(49)) < Fixed::fromRatio(1, 10));
-    CHECK(V["mode_sd_phase"].raw == 0 && fxAbs(V["mode_sd_left"] - Fixed::fromInt(9)) < Fixed::fromRatio(1, 10));
+    CHECK(fxAbs(V["mode_time_left"] - Real::fromInt(49)) < Real::fromRatio(1, 10));
+    CHECK(V["mode_sd_phase"] == Real{} && fxAbs(V["mode_sd_left"] - Real::fromInt(9)) < Real::fromRatio(1, 10));
     // without team conquest player 2 is out
     auto sim2 = makeSimJson(rules(R"("victory": "noEntities")"), map({1, 1, 2}, ent("village", 1, 5, 5) + "," + ent("village", 3, 30, 15)));
     run(*sim2, 1.0);
@@ -274,13 +274,13 @@ public:
         if (c.param == 100) c.param = -2;   // changed: exactly two units
         return true;
     }
-    void garrisonGrowth(game::GameCore&, Simulation&, game::NativeState&, Entity, uint8_t owner, Fixed& rate, int& cap) const override {
-        if (owner == 0) { rate = Fixed::fromRatio(1, 2); cap = 7; }
-        else if (owner == 2) rate = rate * Fixed::fromInt(2);
+    void garrisonGrowth(game::GameCore&, Simulation&, game::NativeState&, Entity, uint8_t owner, Real& rate, int& cap) const override {
+        if (owner == 0) { rate = Real::fromRatio(1, 2); cap = 7; }
+        else if (owner == 2) rate = rate * Real::fromInt(2);
     }
-    bool upgradeOrder(game::GameCore& g, Simulation&, game::NativeState&, Entity, uint8_t player, uint16_t& type, Fixed& cost, Fixed& time) const override {
+    bool upgradeOrder(game::GameCore& g, Simulation&, game::NativeState&, Entity, uint8_t player, uint16_t& type, Real& cost, Real& time) const override {
         if (player == 2) return false;
-        if (g.rules().types[type].id == "tower") { cost = Fixed{}; time = Fixed::fromInt(2); }
+        if (g.rules().types[type].id == "tower") { cost = Real{}; time = Real::fromInt(2); }
         return true;
     }
     void tick(game::GameCore&, Simulation& sim, game::NativeState& s) const override {
@@ -305,7 +305,7 @@ std::unique_ptr<Simulation> sim(const std::string& entities, bool withModule = t
 int garrison(Simulation& s, int x, int z) {
     int count = -1;
     s.world().each<game::Garrison, Transform>([&](Entity, game::Garrison& g, Transform& t) {
-        if (dist2DTest(t.pos, Vec3{Fixed::fromInt(x), Fixed{}, Fixed::fromInt(z)}) < Fixed::fromInt(2)) count = g.count;
+        if (dist2DTest(t.pos, Vec3{Real::fromInt(x), Real{}, Real::fromInt(z)}) < Real::fromInt(2)) count = g.count;
     });
     return count;
 }
@@ -356,7 +356,7 @@ TEST(native_hooks_command_garrison_upgrade_cast) {
     const Vec3 op = sim->world().get<Transform>(own).pos;
     CHECK(m.castPlayerAbilityFree(*sim, 1, m.rules().findPlayerAbility("gift"), op, own));
     CHECK(m.castPlayerAbilityFree(*sim, 1, m.rules().findPlayerAbility("gift"), op, own));   // no cooldown, no mana needed
-    CHECK(hooks_t::garrison(*sim, 5, 12) == g0 + 10 && stockOf(*sim, 1, "mana").raw == 0 && !m.castPlayerAbilityFree(*sim, 1, 99, op, own));
+    CHECK(hooks_t::garrison(*sim, 5, 12) == g0 + 10 && stockOf(*sim, 1, "mana") == Real{} && !m.castPlayerAbilityFree(*sim, 1, 99, op, own));
     // without the module nothing changes: neutral garrisons do not grow
     auto plain = hooks_t::sim(ents, false);
     run(*plain, 4.05);

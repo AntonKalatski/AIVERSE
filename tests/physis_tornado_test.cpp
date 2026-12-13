@@ -18,7 +18,7 @@ int failures = 0;
 Settings grid(std::int32_t w = 16, std::int32_t h = 12, std::int32_t cell = 4) {
     Settings s;
     s.width = w; s.height = h; s.cellSizeMeters = cell; s.seed = 5;
-    s.baseTemperature = Fixed::fromInt(24); s.baseHumidity = Fixed::fromRatio(3, 10);
+    s.baseTemperature = Real::fromInt(24); s.baseHumidity = Real::fromRatio(3, 10);
     return s;
 }
 
@@ -26,23 +26,23 @@ StormEvent vortex(Vec3 at) {
     StormEvent e;
     e.kind = StormKind::Tornado;
     e.center = at;
-    e.eyeRadiusMeters = Fixed::fromInt(3);
-    e.outerRadiusMeters = Fixed::fromInt(14);
-    e.heightMeters = Fixed::fromInt(60);
-    e.tangentialWind = Fixed::fromInt(45);
-    e.updraft = Fixed::fromInt(18);
-    e.radialInflow = Fixed::fromInt(5);
+    e.eyeRadiusMeters = Real::fromInt(3);
+    e.outerRadiusMeters = Real::fromInt(14);
+    e.heightMeters = Real::fromInt(60);
+    e.tangentialWind = Real::fromInt(45);
+    e.updraft = Real::fromInt(18);
+    e.radialInflow = Real::fromInt(5);
     return e;
 }
 
 TornadoTrack wander(std::uint64_t seed) {
     TornadoTrack t;
     t.mode = TornadoPathMode::Wander;
-    t.speedPerTick = Fixed::fromRatio(1, 10);       // 2 m/s at 20 Hz
-    t.turnPerTick = Fixed::fromRatio(1, 200);
+    t.speedPerTick = Real::fromRatio(1, 10);       // 2 m/s at 20 Hz
+    t.turnPerTick = Real::fromRatio(1, 200);
     t.rng = seed;
-    t.boundsMin = {Fixed::fromInt(4), Fixed{}, Fixed::fromInt(4)};
-    t.boundsMax = {Fixed::fromInt(60), Fixed{}, Fixed::fromInt(44)};
+    t.boundsMin = {Real::fromInt(4), Real{}, Real::fromInt(4)};
+    t.boundsMax = {Real::fromInt(60), Real{}, Real::fromInt(44)};
     return t;
 }
 
@@ -61,9 +61,9 @@ Vec3 centerOf(const World& w) {
 void wanderPath() {
     World a, b, other;
     for (World* w : {&a, &b, &other}) { initialize(*w, grid()); initializeDisasters(*w); }
-    (void)spawnTornado(a, vortex({Fixed::fromInt(32), Fixed{}, Fixed::fromInt(24)}), wander(7));
-    (void)spawnTornado(b, vortex({Fixed::fromInt(32), Fixed{}, Fixed::fromInt(24)}), wander(7));
-    (void)spawnTornado(other, vortex({Fixed::fromInt(32), Fixed{}, Fixed::fromInt(24)}), wander(8));
+    (void)spawnTornado(a, vortex({Real::fromInt(32), Real{}, Real::fromInt(24)}), wander(7));
+    (void)spawnTornado(b, vortex({Real::fromInt(32), Real{}, Real::fromInt(24)}), wander(7));
+    (void)spawnTornado(other, vortex({Real::fromInt(32), Real{}, Real::fromInt(24)}), wander(8));
     bool differs = false, inside = true;
     World snapshot;
     for (int i = 0; i < 600; ++i) {
@@ -72,13 +72,13 @@ void wanderPath() {
         const Vec3 ca = centerOf(a), cb = centerOf(b), co = centerOf(other);
         CHECK(ca == cb);
         if (!(ca == co)) differs = true;
-        if (ca.x < Fixed::fromInt(4) || ca.x > Fixed::fromInt(60) ||
-            ca.z < Fixed::fromInt(4) || ca.z > Fixed::fromInt(44)) inside = false;
+        if (ca.x < Real::fromInt(4) || ca.x > Real::fromInt(60) ||
+            ca.z < Real::fromInt(4) || ca.z > Real::fromInt(44)) inside = false;
     }
     CHECK(differs);                 // the seed matters
     CHECK(inside);                  // wander reflects off the bounds
     const Vec3 end = centerOf(a);
-    CHECK(!(end == Vec3{Fixed::fromInt(32), Fixed{}, Fixed::fromInt(24)}));
+    CHECK(!(end == Vec3{Real::fromInt(32), Real{}, Real::fromInt(24)}));
     // Rewind / replay from a World copy: identical continuation.
     for (int i = 300; i < 600; ++i) step(snapshot);
     CHECK(centerOf(snapshot) == end);
@@ -88,29 +88,29 @@ void waypointPath() {
     World w; initialize(w, grid());
     TornadoTrack t;
     t.mode = TornadoPathMode::Waypoints;
-    t.speedPerTick = Fixed::fromInt(1);
-    t.waypoints = {{Fixed::fromInt(20), Fixed{}, Fixed::fromInt(10)},
-                   {Fixed::fromInt(20), Fixed{}, Fixed::fromInt(30)}};
+    t.speedPerTick = Real::fromInt(1);
+    t.waypoints = {{Real::fromInt(20), Real{}, Real::fromInt(10)},
+                   {Real::fromInt(20), Real{}, Real::fromInt(30)}};
     t.loop = true;
-    StormEvent e = vortex({Fixed::fromInt(10), Fixed{}, Fixed::fromInt(10)});
-    e.driftPerTick = {Fixed::fromInt(5), Fixed{}, Fixed{}};   // ignored for paths
+    StormEvent e = vortex({Real::fromInt(10), Real{}, Real::fromInt(10)});
+    e.driftPerTick = {Real::fromInt(5), Real{}, Real{}};   // ignored for paths
     (void)spawnTornado(w, e, t);
     for (int i = 0; i < 10; ++i) step(w);
-    CHECK(centerOf(w).x == Fixed::fromInt(20) && centerOf(w).z == Fixed::fromInt(10));
+    CHECK(centerOf(w).x == Real::fromInt(20) && centerOf(w).z == Real::fromInt(10));
     for (int i = 0; i < 20; ++i) step(w);
-    CHECK(centerOf(w).x == Fixed::fromInt(20) && centerOf(w).z == Fixed::fromInt(30));
+    CHECK(centerOf(w).x == Real::fromInt(20) && centerOf(w).z == Real::fromInt(30));
     for (int i = 0; i < 20; ++i) step(w);                     // loops back
-    CHECK(centerOf(w).z == Fixed::fromInt(10));
+    CHECK(centerOf(w).z == Real::fromInt(10));
 }
 
 void envelopeAndWind() {
     World w; initialize(w, grid());
-    StormEvent e = vortex({Fixed::fromInt(32), Fixed{}, Fixed::fromInt(24)});
+    StormEvent e = vortex({Real::fromInt(32), Real{}, Real::fromInt(24)});
     e.startTick = 10; e.durationTicks = 100;
     TornadoTrack t; t.rampTicks = 20;
     const Entity id = spawnTornado(w, e, t);
-    const Vec3 ring{Fixed::fromInt(35), Fixed::fromInt(2), Fixed::fromInt(24)};
-    Fixed peak{}, early{};
+    const Vec3 ring{Real::fromInt(35), Real::fromInt(2), Real::fromInt(24)};
+    Real peak{}, early{};
     for (int i = 0; i < 130; ++i) {
         step(w);
         const auto* tr = w.tryGetConst<TornadoTrack>(id);
@@ -119,29 +119,29 @@ void envelopeAndWind() {
         peak = fxMax(peak, tr->intensity);
         if (tick == 60) {
             const Vec3 v = windWithStormsAt(w, ring);
-            CHECK(v.z > windAt(w, ring).z + Fixed::fromInt(30));   // swirl (+Z on the +X side, CCW)
-            CHECK(windWithStormsAt(w, {Fixed::fromInt(32), Fixed::fromInt(2), Fixed::fromInt(24)}).y >
-                  Fixed::fromInt(10));                              // updraft in the core
-            const Vec3 far{Fixed::fromInt(60), Fixed::fromInt(2), Fixed::fromInt(5)};
+            CHECK(v.z > windAt(w, ring).z + Real::fromInt(30));   // swirl (+Z on the +X side, CCW)
+            CHECK(windWithStormsAt(w, {Real::fromInt(32), Real::fromInt(2), Real::fromInt(24)}).y >
+                  Real::fromInt(10));                              // updraft in the core
+            const Vec3 far{Real::fromInt(60), Real::fromInt(2), Real::fromInt(5)};
             CHECK(windWithStormsAt(w, far) == windAt(w, far));      // outside the ring: untouched
         }
     }
-    CHECK(early > Fixed{} && early < Fixed::fromRatio(1, 4));  // spin-up
-    CHECK(peak == Fixed::fromInt(1));
-    CHECK(w.tryGetConst<TornadoTrack>(id)->intensity == Fixed{}); // over
+    CHECK(early > Real{} && early < Real::fromRatio(1, 4));  // spin-up
+    CHECK(peak == Real::fromInt(1));
+    CHECK(w.tryGetConst<TornadoTrack>(id)->intensity == Real{}); // over
     CHECK(windWithStormsAt(w, ring) == windAt(w, ring));
 }
 
 void fireRules() {
     auto burning = [](bool withTornado) {
         World w; initialize(w, grid()); initializeDisasters(w);
-        CHECK(ignite(w, 8, 6, Fixed::fromRatio(1, 5)));
-        CHECK(ignite(w, 10, 6, Fixed::fromRatio(1, 5)));
+        CHECK(ignite(w, 8, 6, Real::fromRatio(1, 5)));
+        CHECK(ignite(w, 10, 6, Real::fromRatio(1, 5)));
         if (withTornado) {
             TornadoTrack t;
-            t.fireSuppression = Fixed::fromRatio(1, 5);
-            t.fireFanning = Fixed::fromRatio(1, 10);
-            (void)spawnTornado(w, vortex({Fixed::fromInt(34), Fixed{}, Fixed::fromInt(26)}), t);
+            t.fireSuppression = Real::fromRatio(1, 5);
+            t.fireFanning = Real::fromRatio(1, 10);
+            (void)spawnTornado(w, vortex({Real::fromInt(34), Real{}, Real::fromInt(26)}), t);
         }
         for (int i = 0; i < 4; ++i) step(w);
         HazardCell core{}, ring{};
@@ -159,16 +159,16 @@ void debrisAndCarry() {
     World w; initialize(w, grid());
     TornadoTrack t = wander(3);
     t.maxDebris = 24;
-    t.debrisPerTick = Fixed::fromRatio(1, 2);
-    (void)spawnTornado(w, vortex({Fixed::fromInt(32), Fixed{}, Fixed::fromInt(24)}), t);
+    t.debrisPerTick = Real::fromRatio(1, 2);
+    (void)spawnTornado(w, vortex({Real::fromInt(32), Real{}, Real::fromInt(24)}), t);
     const Entity crate = w.create();
-    w.add<Transform>(crate, Transform{{Fixed::fromInt(34), Fixed{}, Fixed::fromInt(24)}, {}, Fixed{}});
-    NatureCarriable c; c.massKg = Fixed::fromInt(2); c.liftWindSpeed = Fixed::fromInt(15);
+    w.add<Transform>(crate, Transform{{Real::fromInt(34), Real{}, Real::fromInt(24)}, {}, Real{}});
+    NatureCarriable c; c.massKg = Real::fromInt(2); c.liftWindSpeed = Real::fromInt(15);
     w.add<NatureCarriable>(crate, c);
     const Entity rock = w.create();                // far away: stays put
-    w.add<Transform>(rock, Transform{{Fixed::fromInt(2), Fixed{}, Fixed::fromInt(2)}, {}, Fixed{}});
+    w.add<Transform>(rock, Transform{{Real::fromInt(2), Real{}, Real::fromInt(2)}, {}, Real{}});
     w.add<NatureCarriable>(rock, c);
-    Fixed highest{};
+    Real highest{};
     std::uint32_t most = 0;
     bool lifted = false;
     for (int i = 0; i < 200; ++i) {
@@ -179,18 +179,18 @@ void debrisAndCarry() {
         if (w.tryGetConst<NatureCarriable>(crate)->airborne) lifted = true;
     }
     CHECK(most > 0 && most <= 24);
-    CHECK(highest > Fixed::fromInt(2));            // torn up and lifted
+    CHECK(highest > Real::fromInt(2));            // torn up and lifted
     CHECK(lifted);
     const Vec3 moved = w.tryGetConst<Transform>(crate)->pos;
-    CHECK(!(moved == Vec3{Fixed::fromInt(34), Fixed{}, Fixed::fromInt(24)}));
-    CHECK(w.tryGetConst<Transform>(rock)->pos == (Vec3{Fixed::fromInt(2), Fixed{}, Fixed::fromInt(2)}));
-    CHECK(moved.y >= Fixed{});                     // never below its ground
+    CHECK(!(moved == Vec3{Real::fromInt(34), Real{}, Real::fromInt(24)}));
+    CHECK(w.tryGetConst<Transform>(rock)->pos == (Vec3{Real::fromInt(2), Real{}, Real::fromInt(2)}));
+    CHECK(moved.y >= Real{});                     // never below its ground
     // Tornado force on a generic drag receiver (vegetation stress reads it).
-    ForceReceiver r; r.position = centerOf(w) + Vec3{Fixed::fromInt(3), Fixed::fromInt(2), Fixed{}};
+    ForceReceiver r; r.position = centerOf(w) + Vec3{Real::fromInt(3), Real::fromInt(2), Real{}};
     World calm; initialize(calm, grid());
-    const Fixed loaded = fxAbs(evaluateForces(w, r).aerodynamicForce.z) + fxAbs(evaluateForces(w, r).aerodynamicForce.x);
-    const Fixed quiet = fxAbs(evaluateForces(calm, r).aerodynamicForce.z) + fxAbs(evaluateForces(calm, r).aerodynamicForce.x);
-    CHECK(loaded > quiet + Fixed::fromInt(100));   // ~0.5*rho*Cd*A*v^2, v ~ 40 m/s
+    const Real loaded = fxAbs(evaluateForces(w, r).aerodynamicForce.z) + fxAbs(evaluateForces(w, r).aerodynamicForce.x);
+    const Real quiet = fxAbs(evaluateForces(calm, r).aerodynamicForce.z) + fxAbs(evaluateForces(calm, r).aerodynamicForce.x);
+    CHECK(loaded > quiet + Real::fromInt(100));   // ~0.5*rho*Cd*A*v^2, v ~ 40 m/s
 }
 
 // Any genre: records environmental damage like a game would apply it.
@@ -201,20 +201,20 @@ public:
         World& w = sim.world();
         for (int i = 0; i < 6; ++i) {
             const Entity e = w.create();
-            w.add<Transform>(e, Transform{{Fixed::fromInt(10 + 9 * i), Fixed{}, Fixed::fromInt(24)}, {}, Fixed{}});
+            w.add<Transform>(e, Transform{{Real::fromInt(10 + 9 * i), Real{}, Real::fromInt(24)}, {}, Real{}});
             ids.push_back(e);
         }
     }
     void applyCommand(Simulation&, const Command&) override {}
     void hashState(Simulation&, Hasher& h) override {
-        for (const auto& [k, v] : damage) { h.u64(k); h.u64(std::uint64_t(v.raw)); }
+        for (const auto& [k, v] : damage) { h.u64(k); h.u64(std::uint64_t(q16(v))); }
     }
     int result(Simulation&) override { return 0; }
     bool serializeState(Simulation&, Archive& a) override { a(damage); return a.ok(); }
-    void environmentDamage(Simulation&, Entity target, Fixed amount, Entity) override {
+    void environmentDamage(Simulation&, Entity target, Real amount, Entity) override {
         damage[target.packed()] += amount;
     }
-    std::map<std::uint64_t, Fixed> damage;
+    std::map<std::uint64_t, Real> damage;
     std::vector<Entity> ids;
 };
 
@@ -259,13 +259,13 @@ void mapInstallDamageAndSaves() {
     // Every host on the straight path (z = 24) was hit, damage grows with time.
     const auto& host = static_cast<const HostModule&>(a->module());
     std::size_t hit = 0;
-    for (const auto& [k, v] : host.damage) if (v > Fixed{}) ++hit;
+    for (const auto& [k, v] : host.damage) if (v > Real{}) ++hit;
     CHECK(hit >= 5);
     // The tornado reached its last waypoint and expired after 20 s (+5 ticks).
     const Vec3 end = centerOf(a->world());
-    CHECK(end.x == Fixed::fromInt(60));
+    CHECK(end.x == Real::fromInt(60));
     a->world().eachExistingConst<TornadoTrack>([&](Entity, const TornadoTrack& t) {
-        CHECK(t.intensity == Fixed{});
+        CHECK(t.intensity == Real{});
     });
     // Same map without tornadoes keeps the old system list and schema.
     std::string plain = kMap;
@@ -292,7 +292,7 @@ void parseErrors() {
         {"id":"b","center":[1,0,2],"durationSeconds":2,"path":{"mode":"wander","speed":4}}]})"), 20);
     CHECK(ok.size() == 2 && ok[0].id == "b");        // sorted by id
     CHECK(ok[0].storm.durationTicks == 40);
-    CHECK(ok[0].track.speedPerTick == Fixed::fromRatio(1, 5));
+    CHECK(ok[0].track.speedPerTick == Real::fromRatio(1, 5));
     CHECK(ok[0].track.rampTicks == 60);              // default 3 s
 }
 } // namespace

@@ -90,12 +90,12 @@ static inline std::unique_ptr<Simulation> makeSimJson(const std::string& rules, 
 static inline int countType(Simulation& sim, const std::string& type, uint8_t owner, bool completeOnly = true) {
     int t = mod(sim).rules().findType(type), n = 0;
     sim.world().each<game::Unit, Owner>([&](Entity, game::Unit& u, Owner& o) {
-        if (u.type == t && o.player == owner && u.hp.raw > 0 && (!completeOnly || !(u.flags & game::kUnitUnderConstruction))) ++n;
+        if (u.type == t && o.player == owner && u.hp > Real{} && (!completeOnly || !(u.flags & game::kUnitUnderConstruction))) ++n;
     });
     return n;
 }
 static inline void run(Simulation& sim, double seconds) { for (int i = 0; i < int(seconds * sim.tickRate()); ++i) sim.step(); }
-static inline Fixed stockOf(Simulation& sim, uint8_t p, const std::string& res) { return mod(sim).state(sim).players[p].stock[size_t(mod(sim).rules().findResource(res))]; }
+static inline Real stockOf(Simulation& sim, uint8_t p, const std::string& res) { return mod(sim).state(sim).players[p].stock[size_t(mod(sim).rules().findResource(res))]; }
 static inline std::string flatMap(int w, int h, const std::string& extra, const std::string& players = R"([{"name":"A","team":1},{"name":"B","team":2}])") {
     std::string rows;
     for (int y = 0; y < h; ++y) rows += std::string(y ? "," : "") + "\"" + std::string(size_t(w), '.') + "\"";
@@ -140,7 +140,7 @@ static inline std::string dungeonMap(const std::string& entities) {
 }
 static inline Command rectCmd(uint8_t player, uint16_t type, int x, int y, int w, int h, int extra) {
     Command c; c.player = player; c.type = type;
-    c.point = {Fixed::fromInt(x) + Fixed::fromRatio(1, 2), Fixed{}, Fixed::fromInt(y) + Fixed::fromRatio(1, 2)};
+    c.point = {Real::fromInt(x) + Real::fromRatio(1, 2), Real{}, Real::fromInt(y) + Real::fromRatio(1, 2)};
     c.param = game::rectParam(w, h, extra);
     return c;
 }
@@ -173,21 +173,21 @@ static const char* const kFxRules = R"({
     "dummy": {"move": {"speed": 2}, "health": {"max": 1000}}
   }})";
 
-static inline Fixed dist2DTest(Vec3 a, Vec3 b) { return (a - b).xz().length(); }
-static inline Entity unitAt(Simulation& sim, Fixed x, Fixed z) {
-    Entity best; Fixed bd{};
+static inline Real dist2DTest(Vec3 a, Vec3 b) { return (a - b).xz().length(); }
+static inline Entity unitAt(Simulation& sim, Real x, Real z) {
+    Entity best; Real bd{};
     sim.world().each<game::Unit, Transform>([&](Entity e, game::Unit&, Transform& t) {
-        Fixed d = (t.pos - Vec3{x, Fixed{}, z}).xz().length();
+        Real d = (t.pos - Vec3{x, Real{}, z}).xz().length();
         if (!best.valid() || d < bd) { best = e; bd = d; }
     });
     return best;
 }
-static inline Fixed hpAt(Simulation& sim, int x, int z) { return sim.world().get<game::Unit>(unitAt(sim, Fixed::fromInt(x), Fixed::fromInt(z))).hp; }
+static inline Real hpAt(Simulation& sim, int x, int z) { return sim.world().get<game::Unit>(unitAt(sim, Real::fromInt(x), Real::fromInt(z))).hp; }
 static inline void castAbility(Simulation& sim, Entity caster, int idx, Entity target, Vec3 point) {
     Command c; c.player = sim.world().get<Owner>(caster).player; c.type = game::kCmdAbility; c.units = {caster}; c.param = idx; c.target = target; c.point = point;
     sim.submit(c);
 }
-static inline Vec3 P(double x, double z) { return {Fixed::fromRaw(int64_t(x * 65536)), Fixed{}, Fixed::fromRaw(int64_t(z * 65536))}; }
+static inline Vec3 P(double x, double z) { return {fromQ16(int64_t(x * 65536)), Real{}, fromQ16(int64_t(z * 65536))}; }
 static inline std::unique_ptr<Simulation> fxSim(const char* rules, const std::string& dummies, uint64_t seed = 1) {
     return makeSimJson(rules, flatMap(40, 20, ",\"entities\":[{\"type\":\"mage\",\"owner\":1,\"pos\":[5,10]}" + dummies + "]"), seed);
 }
@@ -344,7 +344,7 @@ static inline std::string bwMap(const std::string& extra = "", const std::string
       {"type":"hut","owner":2,"pos":[36,8],"garrison":20},{"type":"hut","owner":2,"pos":[30,13],"garrison":10},
       {"type":"hut","owner":0,"pos":[20,8],"garrison":3})" + extra + "]", players);
 }
-static inline Entity hutAt(Simulation& sim, int x, int z) { return unitAt(sim, Fixed::fromInt(x), Fixed::fromInt(z)); }
+static inline Entity hutAt(Simulation& sim, int x, int z) { return unitAt(sim, Real::fromInt(x), Real::fromInt(z)); }
 static inline int garrisonOf(Simulation& sim, Entity e) { return sim.world().get<game::Garrison>(e).count; }
 static inline void send(Simulation& sim, uint8_t player, Entity from, Entity to, int pct) {
     Command c; c.player = player; c.type = game::kCmdSend; c.units = {from}; c.target = to; c.param = pct; sim.submit(c);
@@ -368,7 +368,7 @@ static inline void send(Simulation& sim, uint8_t player, Entity from, Entity to,
 #define GEN_GOLD_PLANET 0x88818babb637e26full
 static const std::string kPlanets = std::string(AIVERSE_TEMPLATES_DIR) + "/planets";
 static inline Entity spawnAt(Simulation& sim, const std::string& type, uint8_t owner, double x, double z) {
-    return mod(sim).spawn(sim, uint16_t(mod(sim).rules().findType(type)), owner, Vec3{Fixed::fromRatio(int64_t(x * 100), 100), Fixed{}, Fixed::fromRatio(int64_t(z * 100), 100)});
+    return mod(sim).spawn(sim, uint16_t(mod(sim).rules().findType(type)), owner, Vec3{Real::fromRatio(int64_t(x * 100), 100), Real{}, Real::fromRatio(int64_t(z * 100), 100)});
 }
 static inline std::unique_ptr<Simulation> scriptSim(const std::vector<std::pair<std::string, std::string>>& files, uint64_t seed = 1, Json* rulesOut = nullptr) {
     Json rules = Json::parseFile(kSkirmish + "/rules.json");
@@ -388,7 +388,7 @@ static inline bool scriptLogHas(Simulation& sim, const std::string& text, bool e
     for (auto& e : se->log()) if (e.error == error && e.text.find(text) != std::string::npos) return true;
     return false;
 }
-static inline Fixed gold(Simulation& sim, uint8_t p) { return mod(sim).state(sim).players[p].stock[size_t(mod(sim).rules().findResource("gold"))]; }
+static inline Real gold(Simulation& sim, uint8_t p) { return mod(sim).state(sim).players[p].stock[size_t(mod(sim).rules().findResource("gold"))]; }
 // from tests/tests_modes.inc
 namespace modes_t {
 inline const char* kTypes = R"("types": {
@@ -413,7 +413,7 @@ inline std::string ent(const char* type, int owner, int x, int z, const char* ex
 inline Entity at(Simulation& sim, int x, int z) {
     Entity found;
     sim.world().each<game::Unit, Transform>([&](Entity e, game::Unit&, Transform& t) {
-        if (dist2DTest(t.pos, Vec3{Fixed::fromInt(x), Fixed{}, Fixed::fromInt(z)}) < Fixed::fromInt(2)) found = e;
+        if (dist2DTest(t.pos, Vec3{Real::fromInt(x), Real{}, Real::fromInt(z)}) < Real::fromInt(2)) found = e;
     });
     return found;
 }

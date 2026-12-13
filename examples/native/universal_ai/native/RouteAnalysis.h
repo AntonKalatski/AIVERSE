@@ -15,7 +15,7 @@ inline constexpr std::int32_t routeSuccessReward=1000,routeFailureReward=-500;
 inline bool routeOutcomeReached(const World& world,Entity actor,const Binding& lane,std::uint32_t action){
     const auto* tr=world.tryGetConst<Transform>(actor);
     return tr&&action>=1&&action<=2&&
-        (tr->pos-lane.points[action-1]).xz().length()<=Fixed::fromRatio(3,4);
+        (tr->pos-lane.points[action-1]).xz().length()<=Real::fromRatio(3,4);
 }
 inline bool verifyRouteOutcome(g::GameCore& game,Simulation& sim,const World& world,
     const Binding& b,const Binding& lane,Entity actor,std::uint32_t action,std::uint32_t acceptedTick,

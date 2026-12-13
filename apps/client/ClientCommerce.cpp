@@ -16,7 +16,7 @@ std::string fmt(const char* f, auto... args) {
     std::snprintf(buf, sizeof buf, f, args...);
     return buf;
 }
-long long whole(Fixed v) { return (long long)v.toInt(); }
+long long whole(Real v) { return (long long)v.toInt(); }
 bool has(const std::vector<std::string>& v, const std::string& s) { return v.empty() || std::find(v.begin(), v.end(), s) != v.end(); }
 }
 
@@ -27,14 +27,14 @@ int GameClient::commerceDoor() {
     const Entity hero = mod().directControl()->heroOf(*sim_, human_);
     if (!hero.valid() || !sim_->world().alive(hero)) return -1;
     const Vec3 hp = sim_->world().get<Transform>(hero).pos;
-    const Fixed range = c->rules().range.raw > 0 ? c->rules().range : Fixed::fromInt(3);
+    const Real range = c->rules().range > Real{} ? c->rules().range : Real::fromInt(3);
     const auto& ps = c->store(*sim_)->premises;
     int best = -1;
-    Fixed bestD = range;
+    Real bestD = range;
     for (size_t i = 0; i < ps.size(); ++i) {
         Vec3 d = hp - ps[i].at;
-        d.y = Fixed{};
-        const Fixed dist = d.length();
+        d.y = Real{};
+        const Real dist = d.length();
         if (dist <= bestD) { bestD = dist; best = int(i); }
     }
     return best;
@@ -65,7 +65,7 @@ std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise,
             title = fmt("Bank: debt %lld of %lld", whole(acc.debt), whole(c->creditLimit(*sim_, human_)));
             out.push_back({"Borrow 500", CommerceOp::Borrow, premise, 500});
             out.push_back({"Borrow 2000", CommerceOp::Borrow, premise, 2000});
-            if (acc.debt.raw > 0) {
+            if (acc.debt > Real{}) {
                 out.push_back({"Repay 500", CommerceOp::Repay, premise, 500});
                 out.push_back({fmt("Repay all (%lld)", whole(acc.debt) + 1), CommerceOp::Repay, premise, whole(acc.debt) + 1});
             }
@@ -87,7 +87,7 @@ std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise,
     if (home) {
         title = fmt("Home: %lld in the stash", whole(p.stashCash));
         out.push_back({"Put 500 in the stash", CommerceOp::Stash, premise, 500});
-        if (p.stashCash.raw > 0) out.push_back({"Take 500 from the stash", CommerceOp::Unstash, premise, 500});
+        if (p.stashCash > Real{}) out.push_back({"Take 500 from the stash", CommerceOp::Unstash, premise, 500});
         if (mod().arsenal() && mod().arsenal()->active()) {
             out.push_back({"Put weapons away", CommerceOp::StashWeapons, premise, 0});
             out.push_back({"Take weapons", CommerceOp::TakeWeapons, premise, 0});
@@ -100,7 +100,7 @@ std::vector<GameClient::CommerceChoice> GameClient::commerceChoices(int premise,
     } else {
         const game::BusinessType& b = R.businesses[size_t(p.business)];
         title = fmt("%s: %+lld yesterday, staff %d of %d%s", b.name.c_str(), whole(p.lastNet), int(p.staff), b.staff, p.manager ? ", manager" : "");
-        if (b.staff > 0 && p.attendance < Fixed::fromInt(1)) title += fmt(", at work %d%%", int((p.attendance * 100).toInt()));
+        if (b.staff > 0 && p.attendance < Real::fromInt(1)) title += fmt(", at work %d%%", int((p.attendance * 100).toInt()));
         if (p.staff < b.staff) out.push_back({fmt("Hire (%lld a week)", whole(b.wageWeek)), CommerceOp::Hire, premise, 0});
         if (p.staff > 0) out.push_back({"Fire one", CommerceOp::Fire, premise, 0});
         out.push_back({p.manager ? std::string("Dismiss the manager") : fmt("Hire a manager (%lld a week)", whole(R.managerWageWeek)), CommerceOp::Manager, premise, 0});
@@ -157,7 +157,7 @@ void GameClient::commerceTop(std::vector<UiItem>& top) {
     if (!mineAcc) return;
     const game::CommerceAccount& acc = *mineAcc;
     top.push_back({fmt("Day %u", unsigned(c->day(*sim_) + 1)), "", "", false});
-    if (acc.debt.raw > 0) top.push_back({fmt("Debt: %lld", whole(acc.debt)), "", "", acc.missed > 0});
+    if (acc.debt > Real{}) top.push_back({fmt("Debt: %lld", whole(acc.debt)), "", "", acc.missed > 0});
     if (game::Career* cr = mod().career(); cr && cr->active())   // the ranks on the paths the player follows
         for (size_t k = 0; k < cr->rules().careers.size(); ++k)
             if (const int r = cr->rank(*sim_, human_, int(k)); r >= 0)

@@ -32,7 +32,7 @@ inline NereidVisualWind normalizeNereidWind(NereidVisualWind in) {
 // produces a deterministic Fixed Vec3 wind and gust. Rendering converts
 // to float only after the host's ECS read barrier.
 inline NereidVisualWind nereidVisualWindFromSample(
-        Vec3 worldWind,Fixed gust,Fixed coupling=1_fx) {
+        Vec3 worldWind,Real gust,Real coupling=1_fx) {
     return normalizeNereidWind({
         float(worldWind.x.toDouble()),
         float(worldWind.z.toDouble()),

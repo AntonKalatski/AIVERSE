@@ -37,7 +37,7 @@ uint64_t tagsOf(const Rules& r, const std::string& where, const Json& j) {
 VeterancyTable vetTable(const std::string& where, const Json& v) {
     VeterancyTable t;
     t.set = true;
-    Fixed prev{};
+    Real prev{};
     for (auto& x : v["xp"].items()) {
         if (x.fx() <= prev) fail(where + ".xp", "must increase");
         prev = x.fx();
@@ -64,7 +64,7 @@ StanceMode stanceOf(const std::string& where, const std::string& s) {
 }
 } // namespace
 
-static Fixed kOneFx() { return Fixed::fromInt(1); }
+static Real kOneFx() { return Real::fromInt(1); }
 
 static std::vector<Amount> amountsOf(const Rules& r, const std::string& where, const Json& j) {
     std::vector<Amount> out;
@@ -123,7 +123,7 @@ static void loadMechStage2(Rules& r, const Json& j) {
     if (const Json& mk = j["market"]; mk.isObject()) {
         m.currency = int16_t(r.findResource(mk.getStr("currency", "gold")));
         if (m.currency < 0) fail("market.currency", "unknown resource '" + mk.getStr("currency", "gold") + "'");
-        m.basePrice.assign(r.resources.size(), Fixed{});
+        m.basePrice.assign(r.resources.size(), Real{});
         for (auto& [res, v] : mk["prices"].members()) {
             int ri = r.findResource(res);
             if (ri < 0) fail("market.prices", "unknown resource '" + res + "'");
@@ -141,13 +141,13 @@ static void loadMechStage2(Rules& r, const Json& j) {
         c.id = cj.getStr("id", "cycle" + std::to_string(m.cycles.size()));
         c.length = cj.getFx("length", c.length);
         c.offset = cj.getFx("offset");
-        if (c.length.raw <= 0) fail("cycles." + c.id + ".length", "must be > 0");
-        Fixed prev{};
+        if (c.length <= Real{}) fail("cycles." + c.id + ".length", "must be > 0");
+        Real prev{};
         for (auto& pj : cj["phases"].items()) {
             CyclePhase p;
             p.id = pj.getStr("id");
-            p.until = pj.getFx("until", Fixed::fromInt(1));
-            if (p.until <= prev || p.until > Fixed::fromInt(1)) fail("cycles." + c.id + " phase '" + p.id + "'", "until must grow up to 1");
+            p.until = pj.getFx("until", Real::fromInt(1));
+            if (p.until <= prev || p.until > Real::fromInt(1)) fail("cycles." + c.id + " phase '" + p.id + "'", "until must grow up to 1");
             prev = p.until;
             p.status = statusRef(r, "cycles." + c.id + " phase '" + p.id + "' status", pj["status"]);
             c.phases.push_back(p);
@@ -212,7 +212,7 @@ static void loadMechStage2(Rules& r, const Json& j) {
             m.any = m.merge = true;
         }
         mt.market = tj.getBool("market", false);
-        if (const Json& tr = tj["trader"]; !tr.isNull()) { mt.tradeRate = tr.isObject() ? tr.getFx("rate", Fixed::fromRatio(1, 2)) : tr.fx(); m.any = m.traders = true; }
+        if (const Json& tr = tj["trader"]; !tr.isNull()) { mt.tradeRate = tr.isObject() ? tr.getFx("rate", Real::fromRatio(1, 2)) : tr.fx(); m.any = m.traders = true; }
         if (const Json& inv = tj["inventory"]; !inv.isNull()) { mt.inventorySlots = int(inv.isObject() ? inv.getInt("slots", 6) : inv.integer(6)); m.any = true; }
         if (const Json& sh = tj["shop"]; sh.isObject()) {
             for (auto& it : sh["sells"].items()) {
@@ -225,7 +225,7 @@ static void loadMechStage2(Rules& r, const Json& j) {
         for (auto& dj : tj["drops"].items()) {
             int ii = m.findItem(dj.getStr("item"));
             if (ii < 0) fail(where + " drops", "unknown item '" + dj.getStr("item") + "'");
-            mt.drops.push_back({uint16_t(ii), dj.getFx("chance", Fixed::fromInt(1))});
+            mt.drops.push_back({uint16_t(ii), dj.getFx("chance", Real::fromInt(1))});
         }
     }
 }
@@ -235,7 +235,7 @@ static void loadMechStage2(Rules& r, const Json& j) {
 static void loadMechStage3(Rules& r, const Json& j) {
     MechRules& m = r.mech;
     if (const Json& cv = j["cover"]; cv.isObject()) {
-        m.coverLevels.assign(10, Fixed::fromInt(1));
+        m.coverLevels.assign(10, Real::fromInt(1));
         for (auto& [lv, mul] : cv["levels"].members()) {
             int l = std::atoi(lv.c_str());
             if (l < 1 || l > 9) fail("cover.levels", "levels are 1..9");
@@ -273,24 +273,24 @@ static void loadMechStage3(Rules& r, const Json& j) {
         if (const Json& ar = tj["armorArcs"]; ar.isObject()) { mt.arcs = true; mt.arcSide = ar.getFx("side", kOneFx()); mt.arcRear = ar.getFx("rear", kOneFx()); m.any = m.combat3 = true; }
         const Json& ws = tj["weapons"];
         const size_t nw = ws.size();
-        auto perWeapon = [&](const char* key, std::vector<Fixed>& out) {
+        auto perWeapon = [&](const char* key, std::vector<Real>& out) {
             for (size_t wi = 0; wi < nw; ++wi) if (ws[wi].has(key)) { out.resize(nw); out[wi] = ws[wi].getFx(key); m.any = true; }
         };
         perWeapon("suppress", mt.suppress);
-        for (size_t wi = 0; wi < nw; ++wi) if (ws[wi].has("turret")) { mt.turretRate.resize(nw); mt.turretRate[wi] = ws[wi]["turret"].getFx("turnRate", Fixed::fromInt(180)); m.any = m.combat3 = true; }
+        for (size_t wi = 0; wi < nw; ++wi) if (ws[wi].has("turret")) { mt.turretRate.resize(nw); mt.turretRate[wi] = ws[wi]["turret"].getFx("turnRate", Real::fromInt(180)); m.any = m.combat3 = true; }
         for (size_t wi = 0; wi < nw; ++wi) if (ws[wi].has("crater")) { mt.crater.resize(nw); mt.crater[wi] = ws[wi]["crater"].isObject() ? ws[wi]["crater"].getFx("radius", kOneFx()) : ws[wi].getFx("crater"); m.any = m.combat3 = true; }
         for (size_t wi = 0; wi < nw; ++wi) if (ws[wi].has("infect")) { mt.infect.resize(nw, 0xFFFF); mt.infect[wi] = typeRef(r, where + " weapon infect", ws[wi].getStr("infect")); m.any = m.infection = m.combat3 = true; }
         if (tj.has("ruins")) { mt.ruins = typeRef(r, where + " ruins", tj.getStr("ruins")); m.any = m.ruinsAny = true; }
-        if (const Json& cr = tj["crush"]; cr.isObject()) { mt.crushDamage = cr.getFx("damage", Fixed::fromInt(1000)); mt.crushTags = tagsOf(r, where + " crush.tags", cr["tags"]); m.any = m.combat3 = true; }
+        if (const Json& cr = tj["crush"]; cr.isObject()) { mt.crushDamage = cr.getFx("damage", Real::fromInt(1000)); mt.crushTags = tagsOf(r, where + " crush.tags", cr["tags"]); m.any = m.combat3 = true; }
         if (const Json& st = tj["staff"]; st.isObject()) {
             mt.staff = int(st.getInt("count", 1));
-            if (mt.transport.slots == 0) { mt.transport.slots = mt.staff; mt.transport.killOnDeath = Fixed{}; mt.transport.killOnDeathSet = true; }
+            if (mt.transport.slots == 0) { mt.transport.slots = mt.staff; mt.transport.killOnDeath = Real{}; mt.transport.killOnDeathSet = true; }
             mt.transport.acceptTags = tagsOf(r, where + " staff.accepts", st["accepts"]);
             m.any = m.staffing = m.transports = true;
         }
         if (const Json& gr = tj["grows"]; gr.isObject()) {
             mt.growUnit = typeRef(r, where + " grows.unit", gr.getStr("unit"));
-            mt.growInterval = gr.getFx("interval", Fixed::fromInt(30));
+            mt.growInterval = gr.getFx("interval", Real::fromInt(30));
             mt.growCost = amountsOf(r, where + " grows.cost", gr["cost"]);
             m.any = m.growth = true;
         }
@@ -350,7 +350,7 @@ void loadMechRules(Rules& r, const Json& j) {
         }
         if (const Json& dj = tj["detects"]; !dj.isNull()) {
             mt.detects = dj.isObject() ? dj.getFx("radius") : dj.fx();
-            if (mt.detects.raw <= 0) fail(where + " detects", "expected a radius > 0");
+            if (mt.detects <= Real{}) fail(where + " detects", "expected a radius > 0");
             m.any = m.detection = true;
             if (mt.detects > m.maxDetect) m.maxDetect = mt.detects;
         }
@@ -382,7 +382,7 @@ void loadMechRules(Rules& r, const Json& j) {
         else { for (auto& a : t.cost) t.mech.killXp += a.value; t.mech.killXp = t.mech.killXp * m.vetFromCost; }
     }
     for (auto& t : r.types)
-        if (t.mech.transport.slots > 0 && !t.mech.transport.killOnDeathSet) t.mech.transport.killOnDeath = t.structure ? Fixed{} : Fixed::fromInt(1);
+        if (t.mech.transport.slots > 0 && !t.mech.transport.killOnDeathSet) t.mech.transport.killOnDeath = t.structure ? Real{} : Real::fromInt(1);
 }
 
 // ================================================================= UD: unit designs (chassis + parts)
@@ -406,7 +406,7 @@ void addAt(Json& t, const std::string& path, const Json& v, const std::string& w
         if (d == std::string::npos) {
             Json* n = cur->find(k);
             if (n && !n->isNumber() && !n->isNull()) fail(where, "'" + path + "' is not a number");
-            const Fixed base = n ? n->fx() : Fixed{};
+            const Real base = n ? n->fx() : Real{};
             cur->set(k, Json::number(base + v.fx()));
             return;
         }

@@ -24,7 +24,7 @@ double msSince(std::chrono::steady_clock::time_point t0) { return std::chrono::d
 // Dense grid with brick structure: per 8^3 brick free, solid or mixed (random voxels).
 VolumeGrid randomGrid(Rng& r, int nx, int ny, int nz, uint32_t freePct, uint32_t solidPct, uint32_t density) {
     VolumeGrid g;
-    g.nx = nx; g.ny = ny; g.nz = nz; g.cell = Fixed::fromInt(1);
+    g.nx = nx; g.ny = ny; g.nz = nz; g.cell = Real::fromInt(1);
     g.blocked.assign(std::size_t(nx) * ny * nz, 0);
     for (int bz = 0; bz * 8 < nz; ++bz) for (int by = 0; by * 8 < ny; ++by) for (int bx = 0; bx * 8 < nx; ++bx) {
         const uint32_t k = r.next() % 100;
@@ -204,7 +204,7 @@ void links() {
         }
     }
     // a cheap teleport in open space is used and kept as an edge (never replaced by a line of sight)
-    VolumeGrid g; g.nx = 40; g.ny = 8; g.nz = 8; g.cell = Fixed::fromInt(1); g.blocked.assign(std::size_t(40) * 64, 0);
+    VolumeGrid g; g.nx = 40; g.ny = 8; g.nz = 8; g.cell = Real::fromInt(1); g.blocked.assign(std::size_t(40) * 64, 0);
     const SparseNavVolume v = sparseNavFromGrid(g);
     GridLink l; l.from = 0; l.to = 1; l.cost = 5;
     const SparseVolumeLinks SL = makeSparseVolumeLinks(v, {{3, 4, 4}, {36, 4, 4}}, {l});
@@ -255,7 +255,7 @@ void budgetAndPull() {
         }
     }
     // unreachable goal: enclosed voxel
-    VolumeGrid g; g.nx = 12; g.ny = 12; g.nz = 12; g.cell = Fixed::fromInt(1); g.blocked.assign(1728, 0);
+    VolumeGrid g; g.nx = 12; g.ny = 12; g.nz = 12; g.cell = Real::fromInt(1); g.blocked.assign(1728, 0);
     for (int z = 5; z <= 7; ++z) for (int y = 5; y <= 7; ++y) for (int x = 5; x <= 7; ++x) if (x != 6 || y != 6 || z != 6) g.blocked[g.index(x, y, z)] = 1;
     const SparseNavVolume v = sparseNavFromGrid(g);
     const auto p = sparseThetaStar(v, {0, 0, 0}, {6, 6, 6});

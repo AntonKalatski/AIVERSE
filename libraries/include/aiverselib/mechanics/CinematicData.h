@@ -62,7 +62,7 @@ inline std::vector<int64_t> ids(const Json& j,const std::string& path){
 }
 inline Vec3 position(const Json& j,const std::string& path){
     if(!j.isArray()||j.size()!=3)throw JsonError(path+": expected [x,y,z] in milli-metres");
-    auto c=[&](std::size_t i){return Fixed::fromRatio(integer(j[i],path+"["+std::to_string(i)+"]",-100000000,100000000),1000);};return {c(0),c(1),c(2)};
+    auto c=[&](std::size_t i){return Real::fromRatio(integer(j[i],path+"["+std::to_string(i)+"]",-100000000,100000000),1000);};return {c(0),c(1),c(2)};
 }
 inline constexpr std::array<std::pair<std::string_view,CueKind>,9> kCueKinds{{{"dialogue",CueKind::Dialogue},{"animation",CueKind::Animation},
     {"camera",CueKind::Camera},{"sound",CueKind::Sound},{"event",CueKind::Event},{"timeScale",CueKind::TimeScale},{"move",CueKind::Move},
@@ -135,7 +135,7 @@ inline SceneDef readScene(const Json& j,const std::string& p){
     for(std::size_t i=0;i<marks.size();++i){
         auto mp=p+".marks["+std::to_string(i)+"]";keys(marks[i],mp,{"id","position","toleranceMilli"});MarkDef m;
         m.id=integer(marks[i]["id"],mp+".id",1,INT64_MAX);m.position=position(marks[i]["position"],mp+".position");
-        m.tolerance=Fixed::fromRatio(optInteger(marks[i],"toleranceMilli",mp,1,1000000,500),1000);
+        m.tolerance=Real::fromRatio(optInteger(marks[i],"toleranceMilli",mp,1,1000000,500),1000);
         if(!d.marks.emplace(m.id,m).second)throw JsonError(mp+".id: duplicate mark "+std::to_string(m.id));
     }
     const auto& actors=array(j,"participants",p,kSceneMaxActors);

@@ -37,11 +37,11 @@ void deterministicTicksAndSampling() {
     CHECK(!cellAt(left, -3, 0).valid());
     CHECK(!cellAt(left, 0, 3).valid());
     CHECK(cellAt(left, -2, -1).valid());
-    CHECK(cellAtPosition(left, {Fixed::fromInt(-1), {}, Fixed::fromInt(-1)}) ==
+    CHECK(cellAtPosition(left, {Real::fromInt(-1), {}, Real::fromInt(-1)}) ==
           cellAt(left, -1, -1));
-    CHECK(cellAtPosition(left, {Fixed::fromInt(-64), {}, Fixed::fromInt(-64)}) ==
+    CHECK(cellAtPosition(left, {Real::fromInt(-64), {}, Real::fromInt(-64)}) ==
           cellAt(left, -1, -1));
-    CHECK(!cellAtPosition(left, {Fixed::fromInt(9000), {}, {}}).valid());
+    CHECK(!cellAtPosition(left, {Real::fromInt(9000), {}, {}}).valid());
     for (int tick = 0; tick < 400; ++tick) {
         advance(left);
         advance(right);
@@ -53,8 +53,8 @@ void deterministicTicksAndSampling() {
             CHECK(sample(left, x, z, a));
             CHECK(sample(right, x, z, b));
             CHECK(same(a, b));
-            CHECK(a.atmosphere.humidity >= Fixed{} &&
-                  a.atmosphere.humidity <= Fixed::fromInt(1));
+            CHECK(a.atmosphere.humidity >= Real{} &&
+                  a.atmosphere.humidity <= Real::fromInt(1));
         }
     }
     World checkpoint = left; // World snapshots own both components and resource grid indices.
@@ -81,8 +81,8 @@ void configurableGenreNeutralEcsAndCow() {
     Settings config;
     config.width = 1;
     config.height = 1;
-    config.baseTemperature = Fixed::fromInt(-7);
-    config.baseHumidity = Fixed::fromInt(1);
+    config.baseTemperature = Real::fromInt(-7);
+    config.baseHumidity = Real::fromInt(1);
     initialize(world, config);
     const auto actor = world.create();
     world.add<CustomGameComponent>(actor, CustomGameComponent{});
@@ -95,9 +95,9 @@ void configurableGenreNeutralEcsAndCow() {
     Sample before{}, after{};
     CHECK(sample(snapshot, 0, 0, before));
     CHECK(sample(world, 0, 0, after));
-    CHECK(before.atmosphere.snow == Fixed{});
-    CHECK(after.atmosphere.rain == Fixed{});
-    CHECK(after.atmosphere.snow >= Fixed{});
+    CHECK(before.atmosphere.snow == Real{});
+    CHECK(after.atmosphere.rain == Real{});
+    CHECK(after.atmosphere.snow >= Real{});
     world = snapshot;
     CHECK(world.resourceConst<State>()->tick == 0);
     CHECK(sample(world, 0, 0, after));

@@ -12,7 +12,7 @@ using namespace detail;
 bool GameCore::applyMechCommand3(Simulation& sim, const Command& cmd) {
     World& w = sim.world();
     GameState& gs = state(sim);
-    auto own = [&](Entity e) { return w.alive(e) && w.has<Unit>(e) && w.get<Owner>(e).player == cmd.player && w.get<Unit>(e).hp.raw > 0; };
+    auto own = [&](Entity e) { return w.alive(e) && w.has<Unit>(e) && w.get<Owner>(e).player == cmd.player && w.get<Unit>(e).hp > Real{}; };
     switch (cmd.type) {
     case kCmdFormation: {
         std::vector<Entity> us;
@@ -21,9 +21,9 @@ bool GameCore::applyMechCommand3(Simulation& sim, const Command& cmd) {
         if (us.size() < 2) return true;
         gs.mechActive = true;
         std::sort(us.begin(), us.end(), [](Entity a, Entity b) { return a.index < b.index; });
-        Fixed maxR{};
+        Real maxR{};
         for (Entity e : us) maxR = fxMax(maxR, rules_.types[w.get<Unit>(e).type].radius);
-        const auto offs = nav::formationOffsets(int(std::clamp<int64_t>(cmd.param, 0, 3)), int(us.size()), maxR * 2 + Fixed::fromRatio(2, 5));
+        const auto offs = nav::formationOffsets(int(std::clamp<int64_t>(cmd.param, 0, 3)), int(us.size()), maxR * 2 + Real::fromRatio(2, 5));
         const uint32_t group = gs.mech.nextGroup++;
         for (size_t i = 0; i < us.size(); ++i) {
             if (!w.has<Formation>(us[i])) w.add<Formation>(us[i], Formation{});
@@ -44,7 +44,7 @@ bool GameCore::applyMechCommand3(Simulation& sim, const Command& cmd) {
             group = f->group;
             c += w.get<Transform>(e).pos;
         }
-        c = c / Fixed::fromInt(int64_t(cmd.units.size()));
+        c = c / Real::fromInt(int64_t(cmd.units.size()));
         const nav::FormationFrame frame = nav::formationMarchFrame(flat(cmd.point - c));   // NAV (Formations.h)
         for (Entity e : cmd.units) {
             const Vec3 off = w.get<Formation>(e).offset;
@@ -59,8 +59,8 @@ bool GameCore::applyMechCommand3(Simulation& sim, const Command& cmd) {
     }
     case kCmdBuildLine: {
         const int type = int(cmd.param & 0xFFFF);
-        if (type < 0 || size_t(type) >= rules_.types.size() || !(rules_.types[size_t(type)].mech.wall || rules_.types[size_t(type)].mech.beltSpeed.raw > 0)) return true;
-        const bool belt = rules_.types[size_t(type)].mech.beltSpeed.raw > 0;
+        if (type < 0 || size_t(type) >= rules_.types.size() || !(rules_.types[size_t(type)].mech.wall || rules_.types[size_t(type)].mech.beltSpeed > Real{})) return true;
+        const bool belt = rules_.types[size_t(type)].mech.beltSpeed > Real{};
         const UnitType& t = rules_.types[size_t(type)];
         int x0 = gs.grid.cellX(cmd.point.x), y0 = gs.grid.cellY(cmd.point.z);
         int x1 = int((cmd.param >> 16) & 0xFFFF), y1 = int((cmd.param >> 32) & 0xFFFF);
@@ -115,12 +115,12 @@ bool GameCore::applyMechCommand3(Simulation& sim, const Command& cmd) {
         for (size_t i = 0; i < us.size(); ++i) {
             if (used[i]) continue;
             const MechType& a = rules_.types[w.get<Unit>(us[i]).type].mech;
-            size_t best = us.size(); Fixed bd{};
+            size_t best = us.size(); Real bd{};
             for (size_t j = i + 1; j < us.size(); ++j) {
                 if (used[j]) continue;
                 const uint16_t tj = w.get<Unit>(us[j]).type;
                 if (a.mergeWith != tj) continue;
-                Fixed d = dist2D(w.get<Transform>(us[i]).pos, w.get<Transform>(us[j]).pos);
+                Real d = dist2D(w.get<Transform>(us[i]).pos, w.get<Transform>(us[j]).pos);
                 if (best == us.size() || d < bd) { best = j; bd = d; }
             }
             if (best == us.size()) continue;
@@ -144,10 +144,10 @@ bool GameCore::applyMechCommand3(Simulation& sim, const Command& cmd) {
             const Vec3 p = w.get<Transform>(e).pos;
             for (int k = 0; k < mt.splitCount; ++k) {
                 static const int dx[8] = {1, -1, 0, 0, 1, -1, 1, -1}, dz[8] = {0, 0, 1, -1, 1, -1, -1, 1};
-                spawn(sim, mt.splitType, cmd.player, p + Vec3{Fixed::fromRatio(dx[k % 8], 2), Fixed{}, Fixed::fromRatio(dz[k % 8], 2)});
+                spawn(sim, mt.splitType, cmd.player, p + Vec3{Real::fromRatio(dx[k % 8], 2), Real{}, Real::fromRatio(dz[k % 8], 2)});
             }
             Unit& u = w.get<Unit>(e);
-            u.hp = Fixed{};
+            u.hp = Real{};
             u.flags |= kUnitSilent;
         }
         return true;
@@ -158,19 +158,19 @@ bool GameCore::applyMechCommand3(Simulation& sim, const Command& cmd) {
 
 bool GameCore::runMerge(Simulation& sim, Entity e, Order& o) {
     World& w = sim.world();
-    if (!w.alive(o.target) || !w.has<Unit>(o.target) || w.get<Unit>(o.target).hp.raw <= 0) { if (w.has<Merging>(e)) w.remove<Merging>(e); return true; }
-    if (contactDistance(sim, e, o.target) > Fixed::fromRatio(1, 2)) {
+    if (!w.alive(o.target) || !w.has<Unit>(o.target) || w.get<Unit>(o.target).hp <= Real{}) { if (w.has<Merging>(e)) w.remove<Merging>(e); return true; }
+    if (contactDistance(sim, e, o.target) > Real::fromRatio(1, 2)) {
         auto* m = w.tryGet<Mobile>(e);
         if (!m) return true;
         const Vec3 tp = w.get<Transform>(o.target).pos;
-        if (!m->moving || dist2D(m->goal, tp) > kHalf || (sim.tick() + e.index) % 10 == 0) moveTo(sim, e, tp, Fixed::fromRatio(1, 4));
+        if (!m->moving || dist2D(m->goal, tp) > kHalf || (sim.tick() + e.index) % 10 == 0) moveTo(sim, e, tp, Real::fromRatio(1, 4));
         return false;
     }
     if (o.target.index < e.index) return false;   // the lower index performs the merge
     const uint16_t result = rules_.types[w.get<Unit>(e).type].mech.mergeResult;
     const uint8_t owner = w.get<Owner>(e).player;
-    const Vec3 mid = (w.get<Transform>(e).pos + w.get<Transform>(o.target).pos) * Fixed::fromRatio(1, 2);
-    for (Entity x : {e, o.target}) { Unit& u = w.get<Unit>(x); u.hp = Fixed{}; u.flags |= kUnitSilent; }
+    const Vec3 mid = (w.get<Transform>(e).pos + w.get<Transform>(o.target).pos) * Real::fromRatio(1, 2);
+    for (Entity x : {e, o.target}) { Unit& u = w.get<Unit>(x); u.hp = Real{}; u.flags |= kUnitSilent; }
     Entity n = spawn(sim, result, owner, flat(mid));
     sim.emit({kEvMerged, owner, n, kNullEntity, result, mid});
     return true;
@@ -181,7 +181,7 @@ void GameCore::mechTickGroups(Simulation& sim) {
     auto& gsp = state(sim).mech.groupSpeed;
     gsp.clear();
     w.each<Formation, Unit>([&](Entity, Formation& f, Unit& u) {
-        const Fixed sp = rules_.types[u.type].speed;
+        const Real sp = rules_.types[u.type].speed;
         for (auto& [g, s] : gsp) if (g == f.group) { s = fxMin(s, sp); return; }
         gsp.push_back({f.group, sp});
     });

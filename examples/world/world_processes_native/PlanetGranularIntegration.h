@@ -56,14 +56,14 @@ inline GranularPreparedFrame preparePlanetGranularFrame(
         mix(tile.field.packed());mix(uint64_t(location->body));mix(terrainRevision);
         mix(p->second.rgba);mix(tile.firstX);mix(tile.firstRow);mix(patch.columns);mix(patch.rows);
         mix(uint64_t(p->second.cellSizeCm));mix(uint64_t(p->second.depthCm));mix(uint64_t(p->second.bottomClearanceCm));
-        for(auto v:{location->publicationOffset.x,location->publicationOffset.y,location->publicationOffset.z})mix(uint64_t(v.raw));
-        for(auto v:{origin.x,origin.y,origin.z})mix(uint64_t(v.raw));
+        for(auto v:{location->publicationOffset.x,location->publicationOffset.y,location->publicationOffset.z})mix(uint64_t(q16(v)));
+        for(auto v:{origin.x,origin.y,origin.z})mix(uint64_t(q16(v)));
         for(const auto& q:*quads){
             const auto n=int32_t(patch.collisionVertices.size());
             mix(q.column);mix(q.row);
-            for(auto v:{q.normal.x,q.normal.y,q.normal.z})mix(uint64_t(v.raw));
+            for(auto v:{q.normal.x,q.normal.y,q.normal.z})mix(uint64_t(q16(v)));
             for(const auto& point:q.vertices){
-                for(auto v:{point.x,point.y,point.z})mix(uint64_t(v.raw));
+                for(auto v:{point.x,point.y,point.z})mix(uint64_t(q16(v)));
                 const auto local=f3(point-origin);
                 patch.visual.addVertex(local,f3(q.normal),p->second.rgba);
                 patch.collisionVertices.push_back({local.x,local.y,local.z});

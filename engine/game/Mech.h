@@ -17,7 +17,7 @@ struct Transport { std::vector<Entity> cargo; int used = 0; Vec3 unloadAt{}; boo
 // A passenger inside a transport (flag kUnitInCargo): off the map, moves with it.
 struct Boarded { Entity carrier = kNullEntity; bool fires = false; };
 // Veterancy of an ordinary unit: rank (1 = recruit) from kills of the last unit that hit the victim.
-struct Veteran { int level = 1; Fixed xp{}; Entity lastHit = kNullEntity; };
+struct Veteran { int level = 1; Real xp{}; Entity lastHit = kNullEntity; };
 // Extra rally waypoints of a producer (Shift + rally): new units walk them in order after the rally point.
 struct RallyPath { std::vector<Vec3> points; };
 
@@ -31,16 +31,16 @@ struct ItemBag { std::vector<int16_t> items, charges; };                        
 struct GroundItem { Vec3 pos{}; uint16_t item = 0; int charges = 0; };
 
 // ---- stage 3
-struct Suppression { Fixed value{}; };                    // 0..100: suppressed / pinned thresholds in rules
+struct Suppression { Real value{}; };                    // 0..100: suppressed / pinned thresholds in rules
 struct Turret { Vec3 dir[4] = {}; bool init = false; };   // per weapon aim direction (turnRate)
-struct GrowState { Fixed timer{}; };
-struct Bounty { Vec3 pos{}; Entity target = kNullEntity; uint8_t player = 0; int16_t res = -1; Fixed reward{}; };
+struct GrowState { Real timer{}; };
+struct Bounty { Vec3 pos{}; Entity target = kNullEntity; uint8_t player = 0; int16_t res = -1; Real reward{}; };
 struct RoundUnit { uint8_t owner = 0; uint16_t type = 0; Vec3 pos{}; };
 
 // ---- stage 4: battle state of a soldier: morale, fatigue, charge run-up, supply
 enum class MoraleMode : uint8_t { Steady = 0, Wavering = 1, Routing = 2 };
 struct Morale {
-    Fixed value{}, fatigue{}, run{};
+    Real value{}, fatigue{}, run{};
     Vec3 lastPos{};
     uint32_t chargeTick = 0, lastCharge = 0, lastFire = 0;
     uint8_t state = 0;                 // MoraleMode
@@ -48,15 +48,15 @@ struct Morale {
 };
 // Logistics: a conveyor piece's direction (1 east +x, 2 south +z, 3 west, 4 north) and a producer / crafter.
 struct Belt { uint8_t dir = 1; };
-struct Crafter { std::vector<Fixed> in, out; Fixed timer{}, outTimer{}; };
+struct Crafter { std::vector<Real> in, out; Real timer{}, outTimer{}; };
 // Turn-based mode: what a unit may still do this turn.
-struct TurnBudget { Fixed move{}; int shots = 0; Vec3 lastPos{}; uint32_t turn = 0; };
+struct TurnBudget { Real move{}; int shots = 0; Vec3 lastPos{}; uint32_t turn = 0; };
 // Free 3D flight: the altitude the unit climbs / dives to.
-struct Altitude { Fixed target{}, y{}; };
+struct Altitude { Real target{}, y{}; };
 
 // Global mech state (inside GameState; hashed when used).
 struct MechState {
-    std::vector<Fixed> prices;                     // market price per resource (in the currency), shared
+    std::vector<Real> prices;                     // market price per resource (in the currency), shared
     std::vector<GroundItem> groundItems;
     std::vector<std::vector<int>> decks;           // per player slot: player ability indices, hand = first N
     std::vector<std::vector<uint8_t>> allyRequest; // [a][b]: a asked b for an alliance
@@ -64,7 +64,7 @@ struct MechState {
     uint32_t nextGroup = 1;                        // formation groups
     // campaigns (trigger actions objective / dialog / endMission)
     struct Objective { std::string id, text; uint8_t state = 0, player = 0; bool primary = true; };   // state 0 active, 1 done, 2 failed
-    struct Dialog { std::string speaker, portrait, voice, text; Fixed duration{}; };
+    struct Dialog { std::string speaker, portrait, voice, text; Real duration{}; };
     std::vector<Objective> objectives;
     std::vector<Dialog> dialogs;                   // every dialog line shown so far (kEvDialog value = index)
     std::string nextMission;                       // endMission "next"
@@ -76,10 +76,10 @@ struct MechState {
     int roundIndex = 0;
     uint32_t phaseEnd = 0;
     std::vector<RoundUnit> roundSnapshot;
-    std::vector<std::pair<uint32_t, Fixed>> groupSpeed;   // derived each tick (not hashed)
+    std::vector<std::pair<uint32_t, Real>> groupSpeed;   // derived each tick (not hashed)
     // stage 4 logistics: one packet per belt cell
     std::vector<int16_t> beltRes;                  // per cell: resource of the packet (-1 none)
-    std::vector<Fixed> beltAmt, beltProg;          // amount, progress along the cell 0..1
+    std::vector<Real> beltAmt, beltProg;          // amount, progress along the cell 0..1
     std::vector<std::pair<int32_t, uint8_t>> beltPlan;   // cell -> direction for belts ordered by build_line
     // turn-based mode
     uint8_t turnPlayer = 0;                        // whose turn (0 before the first)

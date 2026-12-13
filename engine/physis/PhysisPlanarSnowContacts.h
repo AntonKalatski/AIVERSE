@@ -35,11 +35,11 @@ inline bool readPlanarSnowContactColumn(const World& world,Entity entity,uint64_
     const bool active=cellSimulated(world.resourceConst<ActiveChunks>(),climate->settings.width,i);
     if(active&&layer->lastTick!=tick)return false;
     SnowContactColumnInput value;
-    value.bulk={area,uint64_t(layer->depth.raw)*area,
-        uint64_t(snowDepthFor(soil->snowpack,snow->config.packedDensityPermille).raw)*area};
+    value.bulk={area,uint64_t(q16(layer->depth))*area,
+        uint64_t(q16(snowDepthFor(soil->snowpack,snow->config.packedDensityPermille)))*area};
     value.active=active;
-    value.freshDepthRaw=active?uint32_t(snowDepthFor(layer->snowfallAccepted,
-                                             snow->config.freshDensityPermille).raw):0;
+    value.freshDepthRaw=active?uint32_t(q16(snowDepthFor(layer->snowfallAccepted,
+                                             snow->config.freshDensityPermille))):0;
     out=value;return true;
 }
 
@@ -53,9 +53,9 @@ inline std::optional<SnowContactSite> locatePlanarSnowContact(const World& world
        !validSnowContactConfig(state->config)||!planarSnowContactArea(*climate)||
        climate->settings.width<=0||climate->settings.height<=0||
        uint64_t(climate->settings.width)*climate->settings.height!=climate->cells.size())return {};
-    const int64_t step=int64_t(climate->settings.cellSizeMeters)*Fixed::kOne;
-    const auto index=[&](Fixed p){
-        int64_t r=p.raw%step;if(r<0)r+=step;
+    const int64_t step=int64_t(climate->settings.cellSizeMeters)*kQ16One;
+    const auto index=[&](Real p){
+        int64_t r=q16(p)%step;if(r<0)r+=step;
         return uint16_t(r*state->config.subdivisions/step);
     };
     const auto e=cellAtPosition(world,point);
@@ -83,7 +83,7 @@ inline bool advancePlanarSnowContacts(World& world,uint64_t tick){
     if(!plan)return false;
     World staged=world;
     for(const auto& change:plan->columns){
-        const auto depth=Fixed::fromRaw(int64_t(change.bulk/change.area+(change.bulk%change.area!=0)));
+        const auto depth=fromQ16(int64_t(change.bulk/change.area+(change.bulk%change.area!=0)));
         const auto* old=world.tryGetConst<SnowpackLayer>(change.column);
         const auto* surface=world.tryGetConst<Surface>(change.column);
         if(!old||!surface)return false;

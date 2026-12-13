@@ -32,7 +32,7 @@ TEST(tools_trigger_fired_event) {
             if (ev.type == game::kEvTriggerFired && ev.value == 0 && ev.player <= 2) fired[ev.player]++;
     }
     CHECK(fired[1] == 3 && fired[2] == 3 && fired[0] == 0);
-    CHECK(stockOf(*sim, 1, "gold") == Fixed::fromInt(3));
+    CHECK(stockOf(*sim, 1, "gold") == Real::fromInt(3));
 }
 
 // Save, load into a fresh simulation set up from the same data, and run both: they must stay identical.
@@ -50,9 +50,9 @@ static bool mechRoundTrip(Simulation& a, const std::string& rules, const std::st
 
 // ---------------------------------------------------------------- ST: stances and retreat
 static Entity unitNear(Simulation& sim, int x, int z) {
-    Entity best; Fixed bd{};
+    Entity best; Real bd{};
     sim.world().each<game::Unit, Transform>([&](Entity e, game::Unit&, Transform& t) {
-        Fixed d = dist2DTest(t.pos, at(x, z));
+        Real d = dist2DTest(t.pos, at(x, z));
         if (!best.valid() || d < bd) { best = e; bd = d; }
     });
     return best;
@@ -70,15 +70,15 @@ TEST(mech_stances) {
     sim->submit(mechCmd(1, game::kCmdStance, {hold}, kNullEntity, {}, 2));
     sim->submit(mechCmd(1, game::kCmdStance, {def}, kNullEntity, {}, 1));
     run(*sim, 6);
-    CHECK(dist2DTest(posOf(*sim, pas), at(5, 5)) < Fixed::fromRatio(1, 2));   // passive: did not go to fight
-    CHECK(dist2DTest(posOf(*sim, hold), at(5, 8)) < Fixed::fromRatio(1, 2));  // hold: did not move
-    CHECK(dist2DTest(posOf(*sim, def), dummy.valid() ? posOf(*sim, dummy) : at(9, 5)) < Fixed::fromInt(2));   // defensive: fights nearby
-    CHECK(hpOf(*sim, dummy) < Fixed::fromInt(5000));
+    CHECK(dist2DTest(posOf(*sim, pas), at(5, 5)) < Real::fromRatio(1, 2));   // passive: did not go to fight
+    CHECK(dist2DTest(posOf(*sim, hold), at(5, 8)) < Real::fromRatio(1, 2));  // hold: did not move
+    CHECK(dist2DTest(posOf(*sim, def), dummy.valid() ? posOf(*sim, dummy) : at(9, 5)) < Real::fromInt(2));   // defensive: fights nearby
+    CHECK(hpOf(*sim, dummy) < Real::fromInt(5000));
     // the enemy runs far away: the defensive guard gives up and returns home
     sim->submit(mechCmd(2, game::kCmdMove, {dummy}, kNullEntity, at(38, 5)));
     run(*sim, 14);
-    CHECK(dist2DTest(posOf(*sim, def), at(5, 2)) < Fixed::fromInt(2));
-    CHECK(dist2DTest(posOf(*sim, dummy), at(38, 5)) < Fixed::fromInt(2));
+    CHECK(dist2DTest(posOf(*sim, def), at(5, 2)) < Real::fromInt(2));
+    CHECK(dist2DTest(posOf(*sim, dummy), at(38, 5)) < Real::fromInt(2));
 }
 
 TEST(mech_retreat) {
@@ -89,16 +89,16 @@ TEST(mech_retreat) {
       }})";
     auto sim = makeSimJson(rules, flatMap(40, 10, R"(,"entities":[{"type":"hq","owner":1,"pos":[3,5]},{"type":"rifle","owner":1,"pos":[30,5]},{"type":"hq","owner":2,"pos":[37,5]}])"));
     Entity r = findType(*sim, "rifle", 1);
-    Fixed speed0 = mod(*sim).stat(*sim, r, game::Stat::Speed);
+    Real speed0 = mod(*sim).stat(*sim, r, game::Stat::Speed);
     sim->submit(mechCmd(1, game::kCmdRetreat, {r}));
     run(*sim, 0.5);
     CHECK(sim->world().has<game::Retreating>(r));
-    CHECK(mod(*sim).stat(*sim, r, game::Stat::Speed) == speed0 * Fixed::fromRatio(3, 2));
-    Fixed before = hpOf(*sim, r);
-    mod(*sim).dealDamage(*sim, r, Fixed::fromInt(20), 0, kNullEntity, 2);
-    CHECK(before - hpOf(*sim, r) == Fixed::fromInt(10));
+    CHECK(mod(*sim).stat(*sim, r, game::Stat::Speed) == speed0 * Real::fromRatio(3, 2));
+    Real before = hpOf(*sim, r);
+    mod(*sim).dealDamage(*sim, r, Real::fromInt(20), 0, kNullEntity, 2);
+    CHECK(before - hpOf(*sim, r) == Real::fromInt(10));
     run(*sim, 15);
-    CHECK(dist2DTest(posOf(*sim, r), at(3, 5)) < Fixed::fromInt(3));   // arrived at the HQ
+    CHECK(dist2DTest(posOf(*sim, r), at(3, 5)) < Real::fromInt(3));   // arrived at the HQ
     CHECK(!sim->world().has<game::Retreating>(r));                  // back to normal
 }
 
@@ -126,14 +126,14 @@ TEST(mech_transport_apc) {
     run(*sim, 12);
     CHECK(w.get<game::Transport>(apc).cargo.empty());
     CHECK(!(w.get<game::Unit>(rifles[1]).flags & game::kUnitInCargo));
-    CHECK(dist2DTest(posOf(*sim, rifles[0]), at(30, 6)) < Fixed::fromInt(3));
+    CHECK(dist2DTest(posOf(*sim, rifles[0]), at(30, 6)) < Real::fromInt(3));
     // board again and get destroyed: passengers die with it (units: killOnDeath 1)
     sim->submit(mechCmd(1, game::kCmdSmart, {rifles[0]}, apc));
     run(*sim, 3);
     CHECK(w.get<game::Transport>(apc).cargo.size() == 1);
-    w.get<game::Unit>(apc).hp = Fixed{};
+    w.get<game::Unit>(apc).hp = Real{};
     run(*sim, 0.5);
-    CHECK(!w.alive(rifles[0]) || w.get<game::Unit>(rifles[0]).hp.raw <= 0);
+    CHECK(!w.alive(rifles[0]) || w.get<game::Unit>(rifles[0]).hp <= Real{});
     CHECK(w.alive(rifles[1]));
     (void)tank;
 }
@@ -158,22 +158,22 @@ TEST(mech_transport_bunker) {
     CHECK(w.has<game::Transport>(bunker) && w.has<game::Transport>(tc));
     if (!w.has<game::Transport>(bunker) || !w.has<game::Transport>(tc)) return;
     CHECK(w.get<game::Transport>(bunker).cargo.size() == 2 && w.get<game::Transport>(tc).cargo.size() == 1);
-    CHECK(mod(*sim).stat(*sim, tc, game::Stat::Damage) == Fixed::fromRatio(3, 2));   // +50% per passenger
+    CHECK(mod(*sim).stat(*sim, tc, game::Stat::Damage) == Real::fromRatio(3, 2));   // +50% per passenger
     // an enemy walks up: the marines shoot from inside, it can only hit the bunker
     Entity z = mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("zergling")), 2, at(16, 6));
     run(*sim, 6);
-    CHECK(hpOf(*sim, z) < Fixed::fromInt(2000 - 30));   // two marines, several volleys
-    CHECK(hpOf(*sim, m[0]) == Fixed::fromInt(40) && hpOf(*sim, m[1]) == Fixed::fromInt(40));
-    CHECK(hpOf(*sim, bunker) < Fixed::fromInt(600));
+    CHECK(hpOf(*sim, z) < Real::fromInt(2000 - 30));   // two marines, several volleys
+    CHECK(hpOf(*sim, m[0]) == Real::fromInt(40) && hpOf(*sim, m[1]) == Real::fromInt(40));
+    CHECK(hpOf(*sim, bunker) < Real::fromInt(600));
     // the bunker falls: structures drop their passengers alive (killOnDeath 0)
-    w.get<game::Unit>(bunker).hp = Fixed{};
+    w.get<game::Unit>(bunker).hp = Real{};
     run(*sim, 0.2);
     CHECK(w.alive(m[0]) && !(w.get<game::Unit>(m[0]).flags & game::kUnitInCargo));
     // unload from the town centre
     CHECK(mechRoundTrip(*sim, rules, flatMap(40, 12, R"(,"entities":[{"type":"bunker","owner":1,"pos":[10,6]},{"type":"marine","owner":1,"pos":[7,5]},{"type":"marine","owner":1,"pos":[7,7]},{"type":"tc","owner":1,"pos":[30,6]},{"type":"marine","owner":1,"pos":[26,6]}])"), 40));
     sim->submit(mechCmd(1, game::kCmdUnload, {tc}));
     run(*sim, 1);
-    CHECK(!(w.get<game::Unit>(m[2]).flags & game::kUnitInCargo) && dist2DTest(posOf(*sim, m[2]), at(30, 6)) < Fixed::fromInt(4));
+    CHECK(!(w.get<game::Unit>(m[2]).flags & game::kUnitInCargo) && dist2DTest(posOf(*sim, m[2]), at(30, 6)) < Real::fromInt(4));
 }
 
 // ---------------------------------------------------------------- D: detection, toggled cloak / burrow
@@ -192,16 +192,16 @@ TEST(mech_detection_and_cloak) {
     sim->submit(mechCmd(2, game::kCmdAbility, {ghost}, kNullEntity, {}, 0));   // cloak on
     run(*sim, 3);
     CHECK(mod(*sim).statusFlags(*sim, ghost) & game::kStInvisible);
-    CHECK(hpOf(*sim, ghost) > Fixed::fromInt(170));                          // the turret can't see it (one shot at most before cloaking)
+    CHECK(hpOf(*sim, ghost) > Real::fromInt(170));                          // the turret can't see it (one shot at most before cloaking)
     CHECK(!mod(*sim).canSee(*sim, ghost, 1) && mod(*sim).canSee(*sim, ghost, 2));
-    CHECK(w.get<game::Unit>(ghost).energy < Fixed::fromInt(80));             // drains
-    Fixed hpCloaked = hpOf(*sim, ghost);
+    CHECK(w.get<game::Unit>(ghost).energy < Real::fromInt(80));             // drains
+    Real hpCloaked = hpOf(*sim, ghost);
     Entity obs = mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("observer")), 1, at(7, 5));
     run(*sim, 3);
     CHECK(mod(*sim).canSee(*sim, ghost, 1));
     CHECK(hpOf(*sim, ghost) < hpCloaked);                                     // detected: shot
     // energy runs out: the cloak drops by itself
-    w.get<game::Unit>(obs).hp = Fixed{};
+    w.get<game::Unit>(obs).hp = Real{};
     run(*sim, 8);
     CHECK(!(mod(*sim).statusFlags(*sim, ghost) & game::kStInvisible));
 }
@@ -220,7 +220,7 @@ TEST(mech_veterancy) {
     Entity tank = findType(*sim, "tank", 1);
     run(*sim, 3);
     CHECK(w.has<game::Veteran>(tank) && w.get<game::Veteran>(tank).level == 2);   // 120 xp from a 120-gold kill
-    CHECK(mod(*sim).stat(*sim, tank, game::Stat::Damage) == Fixed::fromRatio(5, 4));
+    CHECK(mod(*sim).stat(*sim, tank, game::Stat::Damage) == Real::fromRatio(5, 4));
 }
 
 // ---------------------------------------------------------------- Q: guard / follow, rally waypoints, wave routes
@@ -239,8 +239,8 @@ TEST(mech_guard_follow_rally_route) {
     sim->submit(mechCmd(1, game::kCmdGuard, {knight}, medic));
     sim->submit(mechCmd(1, game::kCmdMove, {medic}, kNullEntity, at(14, 5)));
     run(*sim, 8);
-    CHECK(hpOf(*sim, raider) < Fixed::fromInt(60));                           // the guard attacked what came near the medic
-    CHECK(dist2DTest(posOf(*sim, knight), posOf(*sim, medic)) < Fixed::fromInt(6));
+    CHECK(hpOf(*sim, raider) < Real::fromInt(60));                           // the guard attacked what came near the medic
+    CHECK(dist2DTest(posOf(*sim, knight), posOf(*sim, medic)) < Real::fromInt(6));
     // rally point + a Shift waypoint
     sim->submit(mechCmd(1, game::kCmdRally, {rax}, kNullEntity, at(10, 12)));
     Command wp = mechCmd(1, game::kCmdRally, {rax}, kNullEntity, at(20, 18)); wp.flags = kCmdQueue;
@@ -249,7 +249,7 @@ TEST(mech_guard_follow_rally_route) {
     run(*sim, 25);
     CHECK(countType(*sim, "medic", 1) == 2);
     Entity fresh = unitNear(*sim, 20, 18);
-    CHECK(w.get<game::Unit>(fresh).type == mod(*sim).rules().findType("medic") && dist2DTest(posOf(*sim, fresh), at(20, 18)) < Fixed::fromInt(2));
+    CHECK(w.get<game::Unit>(fresh).type == mod(*sim).rules().findType("medic") && dist2DTest(posOf(*sim, fresh), at(20, 18)) < Real::fromInt(2));
     // the wave raider walked through the gate area (it is attack-moving onward or fighting)
     bool sawGate = false;
     (void)sawGate;
@@ -263,12 +263,12 @@ TEST(mech_armor_models) {
       "types": {"grunt": {"move": {"speed": 2}, "health": {"max": 700, "armor": 5}}, "peon": {"move": {"speed": 2}, "health": {"max": 250, "armor": -2}}}})",
       flatMap(20, 10, R"(,"entities":[{"type":"grunt","owner":1,"pos":[3,3]},{"type":"peon","owner":1,"pos":[6,3]}])"));
     Entity g = findType(*pct, "grunt", 1), p = findType(*pct, "peon", 1);
-    mod(*pct).dealDamage(*pct, g, Fixed::fromInt(100), 0, kNullEntity, 2);
-    Fixed took = Fixed::fromInt(700) - hpOf(*pct, g);
-    CHECK(took > Fixed::fromInt(76) && took < Fixed::fromInt(78));
-    mod(*pct).dealDamage(*pct, p, Fixed::fromInt(100), 0, kNullEntity, 2);
-    Fixed took2 = Fixed::fromInt(250) - hpOf(*pct, p);
-    CHECK(took2 > Fixed::fromInt(111) && took2 < Fixed::fromInt(113));   // 2 - 0.94^2 = 1.1164
+    mod(*pct).dealDamage(*pct, g, Real::fromInt(100), 0, kNullEntity, 2);
+    Real took = Real::fromInt(700) - hpOf(*pct, g);
+    CHECK(took > Real::fromInt(76) && took < Real::fromInt(78));
+    mod(*pct).dealDamage(*pct, p, Real::fromInt(100), 0, kNullEntity, 2);
+    Real took2 = Real::fromInt(250) - hpOf(*pct, p);
+    CHECK(took2 > Real::fromInt(111) && took2 < Real::fromInt(113));   // 2 - 0.94^2 = 1.1164
     // Age of Empires II classes: spearman 3 melee + 15 vs cavalry; knight 2 melee armor -> 16; vs archer (0 melee, no cavalry) -> 3
     auto aoe = makeSimJson(R"({"resources": {"gold": {}}, "armorModel": {"type": "classes", "base": ["melee", "pierce"]}, "victory": {"mode": "score", "seconds": 10000, "keyLoses": false},
       "types": {
@@ -277,9 +277,9 @@ TEST(mech_armor_models) {
         "archer": {"move": {"speed": 0}, "health": {"max": 1000}, "armors": {"melee": 0, "pierce": 0, "archer": 0}}
       }})", flatMap(20, 10, R"(,"entities":[{"type":"spear","owner":1,"pos":[3,3]},{"type":"knight","owner":2,"pos":[4,3]},{"type":"spear","owner":1,"pos":[12,3]},{"type":"archer","owner":2,"pos":[13,3]}])"));
     run(*aoe, 1.6);
-    Fixed kn = Fixed::fromInt(1000) - hpOf(*aoe, findType(*aoe, "knight", 2));
-    Fixed ar = Fixed::fromInt(1000) - hpOf(*aoe, findType(*aoe, "archer", 2));
-    CHECK(kn.raw > 0 && ar.raw > 0);
+    Real kn = Real::fromInt(1000) - hpOf(*aoe, findType(*aoe, "knight", 2));
+    Real ar = Real::fromInt(1000) - hpOf(*aoe, findType(*aoe, "archer", 2));
+    CHECK(kn > Real{} && ar > Real{});
     CHECK(kn * 3 == ar * 16);   // per hit 16 vs 3
 }
 
@@ -297,13 +297,13 @@ TEST(mech_shields_upkeep_workers) {
     World& w = sim->world();
     run(*sim, 0.2);
     Entity z = findType(*sim, "zealot", 1);
-    CHECK(w.has<game::Shield>(z) && w.get<game::Shield>(z).value == Fixed::fromInt(50));
-    mod(*sim).dealDamage(*sim, z, Fixed::fromInt(30), 0, kNullEntity, 2);
-    CHECK(hpOf(*sim, z) == Fixed::fromInt(100) && w.get<game::Shield>(z).value == Fixed::fromInt(20));
-    mod(*sim).dealDamage(*sim, z, Fixed::fromInt(30), 0, kNullEntity, 2);   // 20 shield, 10 left - 1 armor = 9 to hp
-    CHECK(w.get<game::Shield>(z).value.raw == 0 && hpOf(*sim, z) == Fixed::fromInt(91));
+    CHECK(w.has<game::Shield>(z) && w.get<game::Shield>(z).value == Real::fromInt(50));
+    mod(*sim).dealDamage(*sim, z, Real::fromInt(30), 0, kNullEntity, 2);
+    CHECK(hpOf(*sim, z) == Real::fromInt(100) && w.get<game::Shield>(z).value == Real::fromInt(20));
+    mod(*sim).dealDamage(*sim, z, Real::fromInt(30), 0, kNullEntity, 2);   // 20 shield, 10 left - 1 armor = 9 to hp
+    CHECK(w.get<game::Shield>(z).value == Real{} && hpOf(*sim, z) == Real::fromInt(91));
     run(*sim, 4);
-    CHECK(w.get<game::Shield>(z).value > Fixed::fromInt(10));   // regenerates after the delay
+    CHECK(w.get<game::Shield>(z).value > Real::fromInt(10));   // regenerates after the delay
     // two peons on a mine with room for one: only one gathers at a time; upkeep halves gold, not wood
     std::vector<Entity> peons;
     w.each<game::Unit, Owner>([&](Entity e, game::Unit& u, Owner& o) { if (o.player == 1 && mod(*sim).rules().types[u.type].id == "peon") peons.push_back(e); });
@@ -317,9 +317,9 @@ TEST(mech_shields_upkeep_workers) {
         maxAtOnce = std::max(maxAtOnce, n);
     }
     CHECK(maxAtOnce == 1);
-    CHECK(stockOf(*sim, 1, "gold").raw > 0);
-    CHECK(mod(*sim).gatherMultFor(*sim, 1, mod(*sim).rules().findResource("wood")) == Fixed::fromInt(1));
-    CHECK(mod(*sim).gatherMultFor(*sim, 1, mod(*sim).rules().findResource("gold")) == Fixed::fromRatio(1, 2));
+    CHECK(stockOf(*sim, 1, "gold") > Real{});
+    CHECK(mod(*sim).gatherMultFor(*sim, 1, mod(*sim).rules().findResource("wood")) == Real::fromInt(1));
+    CHECK(mod(*sim).gatherMultFor(*sim, 1, mod(*sim).rules().findResource("gold")) == Real::fromRatio(1, 2));
 }
 
 // ================================================================ stage 2
@@ -344,12 +344,12 @@ TEST(mech_formation) {
     sim->submit(mechCmd(1, game::kCmdMove, us, kNullEntity, at(30, 5)));
     run(*sim, 5);
     // marching at the pace of the slow one: the fast ones did not run ahead
-    Fixed spread{};
+    Real spread{};
     for (Entity a : us) for (Entity b : us) spread = fxMax(spread, (posOf(*sim, a) - posOf(*sim, b)).xz().length());
-    CHECK(spread < Fixed::fromInt(3));
+    CHECK(spread < Real::fromInt(3));
     run(*sim, 20);
     // a 2 x 2 box around the target, facing +x: two ranks along x, two files along z
-    for (Entity a : us) CHECK(dist2DTest(posOf(*sim, a), at(30, 5)) < Fixed::fromRatio(5, 2));
+    for (Entity a : us) CHECK(dist2DTest(posOf(*sim, a), at(30, 5)) < Real::fromRatio(5, 2));
 }
 
 TEST(mech_walls_gates_bridges) {
@@ -374,9 +374,9 @@ TEST(mech_walls_gates_bridges) {
     g->submit(mechCmd(1, game::kCmdMove, {mine}, kNullEntity, at(25, 3)));
     g->submit(mechCmd(2, game::kCmdMove, {foe}, kNullEntity, at(3, 9)));
     run(*g, 12);
-    CHECK(posOf(*g, mine).x > Fixed::fromInt(20));   // through its own gate
-    CHECK(posOf(*g, foe).x > Fixed::fromInt(14));    // the enemy did not pass...
-    CHECK(hpOf(*g, gate) < Fixed::fromInt(600));      // ...and attacks the gate
+    CHECK(posOf(*g, mine).x > Real::fromInt(20));   // through its own gate
+    CHECK(posOf(*g, foe).x > Real::fromInt(14));    // the enemy did not pass...
+    CHECK(hpOf(*g, gate) < Real::fromInt(600));      // ...and attacks the gate
     // bridge over a river: walk across; when it is destroyed, whoever stands on it drowns
     std::vector<std::string> river(10, std::string(30, '.'));
     for (int y = 0; y < 10; ++y) { river[size_t(y)][14] = '~'; river[size_t(y)][15] = '~'; }
@@ -384,12 +384,12 @@ TEST(mech_walls_gates_bridges) {
     Entity walker = findType(*b, "peon", 1), br = findType(*b, "bridge", 0);
     b->submit(mechCmd(1, game::kCmdMove, {walker}, kNullEntity, at(25, 5)));
     run(*b, 10);
-    CHECK(posOf(*b, walker).x > Fixed::fromInt(22));
+    CHECK(posOf(*b, walker).x > Real::fromInt(22));
     b->submit(mechCmd(1, game::kCmdMove, {walker}, kNullEntity, at(14.5 > 0 ? 15 : 15, 5)));
     run(*b, 4);
-    b->world().get<game::Unit>(br).hp = Fixed{};
+    b->world().get<game::Unit>(br).hp = Real{};
     run(*b, 0.5);
-    CHECK(!b->world().alive(walker) || hpOf(*b, walker).raw <= 0);
+    CHECK(!b->world().alive(walker) || hpOf(*b, walker) <= Real{});
     CHECK(mechRoundTrip(*g, rules, mapRows(30, 12, rows, R"(,"entities":[{"type":"gate","owner":1,"pos":[15.5,6]},{"type":"grunt","owner":1,"pos":[10,3]},{"type":"grunt","owner":2,"pos":[20,9]}])")));
 }
 
@@ -405,22 +405,22 @@ TEST(mech_market_trade_tribute_diplomacy) {
     const int wood = mod(*sim).rules().findResource("wood");
     sim->submit(mechCmd(1, game::kCmdTrade, {m1}, kNullEntity, {}, wood | 256));   // sell 100 wood
     run(*sim, 0.2);
-    CHECK(stockOf(*sim, 1, "wood") == Fixed::fromInt(400) && near(stockOf(*sim, 1, "gold"), Fixed::fromInt(570)));
-    CHECK(mod(*sim).marketPrice(*sim, wood) == Fixed::fromInt(95));
+    CHECK(stockOf(*sim, 1, "wood") == Real::fromInt(400) && near(stockOf(*sim, 1, "gold"), Real::fromInt(570)));
+    CHECK(mod(*sim).marketPrice(*sim, wood) == Real::fromInt(95));
     sim->submit(mechCmd(1, game::kCmdTrade, {m1}, kNullEntity, {}, wood));         // buy 100 wood for 95 * 1.3
     run(*sim, 0.2);
-    CHECK(stockOf(*sim, 1, "wood") == Fixed::fromInt(500));
-    CHECK(mod(*sim).marketPrice(*sim, wood) == Fixed::fromInt(100));
+    CHECK(stockOf(*sim, 1, "wood") == Real::fromInt(500));
+    CHECK(mod(*sim).marketPrice(*sim, wood) == Real::fromInt(100));
     // trade cart between the two markets: ~40 cells per round trip leg -> about 40 gold per trip
-    Fixed g0 = stockOf(*sim, 1, "gold");
+    Real g0 = stockOf(*sim, 1, "gold");
     sim->submit(mechCmd(1, game::kCmdTradeRoute, {cart}, m2));
     run(*sim, 30);
-    CHECK(stockOf(*sim, 1, "gold") >= g0 + Fixed::fromInt(39));
+    CHECK(stockOf(*sim, 1, "gold") >= g0 + Real::fromInt(39));
     // tribute 100 gold to player 2 with a 20% fee
-    Fixed a0 = stockOf(*sim, 1, "gold"), b0 = stockOf(*sim, 2, "gold");
+    Real a0 = stockOf(*sim, 1, "gold"), b0 = stockOf(*sim, 2, "gold");
     sim->submit(mechCmd(1, game::kCmdTribute, {}, kNullEntity, {}, mod(*sim).rules().findResource("gold") | (2 << 8) | (int64_t(100) << 16)));
     run(*sim, 0.2);
-    CHECK(stockOf(*sim, 1, "gold") == a0 - Fixed::fromInt(100) && near(stockOf(*sim, 2, "gold"), b0 + Fixed::fromInt(80)));
+    CHECK(stockOf(*sim, 1, "gold") == a0 - Real::fromInt(100) && near(stockOf(*sim, 2, "gold"), b0 + Real::fromInt(80)));
     // alliance needs both sides; war splits again
     sim->submit(mechCmd(1, game::kCmdDiplomacy, {}, kNullEntity, {}, 3 | 256));
     run(*sim, 0.2);
@@ -450,31 +450,31 @@ TEST(mech_items_cycles_hazards) {
     Entity hero = findType(*sim, "hero", 1), shop = findType(*sim, "shop", 0), kob = findType(*sim, "kobold", 2);
     run(*sim, 0.2);
     CHECK(w.has<game::ItemBag>(hero));
-    Fixed speed0 = mod(*sim).stat(*sim, hero, game::Stat::Speed);
+    Real speed0 = mod(*sim).stat(*sim, hero, game::Stat::Speed);
     sim->submit(mechCmd(1, game::kCmdBuyItem, {hero}, shop, {}, mod(*sim).rules().mech.findItem("boots")));
     sim->submit(mechCmd(1, game::kCmdBuyItem, {hero}, shop, {}, mod(*sim).rules().mech.findItem("potion")));
     run(*sim, 0.2);
-    CHECK(stockOf(*sim, 1, "gold") == Fixed::fromInt(350));
-    CHECK(mod(*sim).stat(*sim, hero, game::Stat::Speed) == speed0 + Fixed::fromInt(1));
-    w.get<game::Unit>(hero).hp = Fixed::fromInt(100);
+    CHECK(stockOf(*sim, 1, "gold") == Real::fromInt(350));
+    CHECK(mod(*sim).stat(*sim, hero, game::Stat::Speed) == speed0 + Real::fromInt(1));
+    w.get<game::Unit>(hero).hp = Real::fromInt(100);
     sim->submit(mechCmd(1, game::kCmdUseItem, {hero}, kNullEntity, {}, 1));
     run(*sim, 0.2);
-    CHECK(hpOf(*sim, hero) == Fixed::fromInt(300) && w.get<game::ItemBag>(hero).items[1] == -1);
+    CHECK(hpOf(*sim, hero) == Real::fromInt(300) && w.get<game::ItemBag>(hero).items[1] == -1);
     // a kobold drops a gem; the hero picks it up
-    w.get<game::Unit>(kob).hp = Fixed{};
+    w.get<game::Unit>(kob).hp = Real{};
     run(*sim, 0.2);
     CHECK(mod(*sim).state(*sim).mech.groundItems.size() == 1);
     sim->submit(mechCmd(1, game::kCmdPickItem, {hero}, kNullEntity, at(20, 5)));
     run(*sim, 6);
-    CHECK(mod(*sim).state(*sim).mech.groundItems.empty() && mod(*sim).stat(*sim, hero, game::Stat::Armor) == Fixed::fromInt(2));
+    CHECK(mod(*sim).state(*sim).mech.groundItems.empty() && mod(*sim).stat(*sim, hero, game::Stat::Armor) == Real::fromInt(2));
     // night halves sight (second half of the 20 s cycle)
     run(*sim, 12 - 6.6);
-    CHECK(mod(*sim).stat(*sim, hero, game::Stat::Sight) == Fixed::fromInt(5));
-    CHECK(mod(*sim).state(*sim).trig.vars["cycle.day"] == Fixed::fromInt(1));
+    CHECK(mod(*sim).stat(*sim, hero, game::Stat::Sight) == Real::fromInt(5));
+    CHECK(mod(*sim).state(*sim).trig.vars["cycle.day"] == Real::fromInt(1));
     // standing on the ore field hurts bio units
     CHECK(mechRoundTrip(*sim, rules, flatMap(40, 12, R"(,"fields":[{"resource":"ore","center":[30,8],"radius":2,"amount":50}],"entities":[{"type":"hero","owner":1,"pos":[5,5]},{"type":"shop","owner":0,"pos":[8,5]},{"type":"kobold","owner":2,"pos":[20,5]}])"), 60));
     sim->submit(mechCmd(1, game::kCmdMove, {hero}, kNullEntity, at(30, 8)));
-    Fixed h0 = hpOf(*sim, hero);
+    Real h0 = hpOf(*sim, hero);
     run(*sim, 8);
     CHECK(hpOf(*sim, hero) < h0);
 }
@@ -507,9 +507,9 @@ TEST(mech_ammo_merge_deck_tunnel_amphibious) {
         auto& od = w.get<game::Orders>(harrier);
         if (!od.queue.empty() && od.queue.front().type == game::OrderType::Rearm) { rearmed = true; break; }
     }
-    CHECK(rearmed && hpOf(*sim, tgt) == Fixed::fromInt(5000 - 60));   // two shots, then it flies to the airfield
+    CHECK(rearmed && hpOf(*sim, tgt) == Real::fromInt(5000 - 60));   // two shots, then it flies to the airfield
     run(*sim, 10);
-    CHECK(hpOf(*sim, tgt) < Fixed::fromInt(4940));                    // back in action after rearming
+    CHECK(hpOf(*sim, tgt) < Real::fromInt(4940));                    // back in action after rearming
     // two templars merge into an archon, which splits again
     std::vector<Entity> tp;
     w.each<game::Unit, Owner>([&](Entity e, game::Unit& u, Owner& o) { if (o.player == 1 && mod(*sim).rules().types[u.type].id == "templar") tp.push_back(e); });
@@ -534,12 +534,12 @@ TEST(mech_ammo_merge_deck_tunnel_amphibious) {
     run(*sim, 3);
     sim->submit(mechCmd(1, game::kCmdUnload, {n2}));
     run(*sim, 1);
-    CHECK(dist2DTest(posOf(*sim, ling), at(45, 12)) < Fixed::fromInt(4));
+    CHECK(dist2DTest(posOf(*sim, ling), at(45, 12)) < Real::fromInt(4));
     // hovercraft crosses the water strip
     Entity hover = findType(*sim, "hover", 1);
     sim->submit(mechCmd(1, game::kCmdMove, {hover}, kNullEntity, at(40, 8)));
     run(*sim, 8);
-    CHECK(dist2DTest(posOf(*sim, hover), at(40, 8)) < Fixed::fromInt(2));
+    CHECK(dist2DTest(posOf(*sim, hover), at(40, 8)) < Real::fromInt(2));
 }
 
 // ================================================================ stage 3: save states (Simulation::serialize)
@@ -637,7 +637,7 @@ TEST(mech_campaign) {
     game::restoreCarry(*sim2, carry, 1);
     Entity hero = findType(*sim2, "hero", 1);
     CHECK(hero.valid() && sim2->world().has<game::Veteran>(hero) && sim2->world().get<game::Veteran>(hero).level == 2);
-    CHECK(stockOf(*sim2, 1, "gold") == Fixed::fromInt(200));   // map start 100 + carried 100
+    CHECK(stockOf(*sim2, 1, "gold") == Real::fromInt(200));   // map start 100 + carried 100
 }
 
 // ---------------------------------------------------------------- C, P: cover, suppression, arcs, turrets, crews, infection, ruins, crush
@@ -666,17 +666,17 @@ TEST(mech_tactics) {
     Entity rifle = unitNear(*sim, 2, 5), covered = unitNear(*sim, 30, 3), tank = unitNear(*sim, 20, 15), mg = unitNear(*sim, 8, 5);
     run(*sim, 0.2);
     // cover: level 1 on the map cell (0.75), level 2 next to sandbags (0.5)
-    CHECK(mod(*sim).mechDamageTaken(*sim, rifle, kNullEntity) == Fixed::fromRatio(3, 4));
-    CHECK(mod(*sim).mechDamageTaken(*sim, covered, kNullEntity) == Fixed::fromRatio(1, 2));
+    CHECK(mod(*sim).mechDamageTaken(*sim, rifle, kNullEntity) == Real::fromRatio(3, 4));
+    CHECK(mod(*sim).mechDamageTaken(*sim, covered, kNullEntity) == Real::fromRatio(1, 2));
     // armor arcs by facing: tank faces +x; a hit from behind does half
-    w.get<game::Unit>(tank).facing = {Fixed::fromInt(1), Fixed{}, Fixed{}};
-    CHECK(mod(*sim).mechDamageTaken(*sim, tank, mg).raw > 0);
+    w.get<game::Unit>(tank).facing = {Real::fromInt(1), Real{}, Real{}};
+    CHECK(mod(*sim).mechDamageTaken(*sim, tank, mg) > Real{});
     Entity behind = mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("peasant")), 2, at(15, 15));
-    CHECK(mod(*sim).mechDamageTaken(*sim, tank, behind) == Fixed::fromRatio(1, 2));
+    CHECK(mod(*sim).mechDamageTaken(*sim, tank, behind) == Real::fromRatio(1, 2));
     // the machine gun pins the rifleman: he can't move
     run(*sim, 2);
-    CHECK(w.has<game::Suppression>(rifle) && w.get<game::Suppression>(rifle).value >= Fixed::fromInt(80));
-    CHECK(mod(*sim).stat(*sim, rifle, game::Stat::Speed).raw == 0);
+    CHECK(w.has<game::Suppression>(rifle) && w.get<game::Suppression>(rifle).value >= Real::fromInt(80));
+    CHECK(mod(*sim).stat(*sim, rifle, game::Stat::Speed) == Real{});
     // the sniper kills the tank crew: it turns neutral; a rifleman re-crews it
     run(*sim, 3);
     CHECK(w.get<Owner>(tank).player == 0 && mod(*sim).canCrew(*sim, covered, tank));   // empty: the rifleman may man it
@@ -689,7 +689,7 @@ TEST(mech_tactics) {
     Entity victim = mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("rifle")), 1, at(30, 9));
     sim->submit(mechCmd(2, game::kCmdMove, {apc}, kNullEntity, at(35, 9)));
     run(*sim, 4);
-    CHECK(!w.alive(victim) || hpOf(*sim, victim) < Fixed::fromInt(1000));
+    CHECK(!w.alive(victim) || hpOf(*sim, victim) < Real::fromInt(1000));
     CHECK(mechRoundTrip(*sim, rules, map, 60));
     // zombies: the peasant they kill rises as a zombie; the house they wreck spawns two and leaves rubble
     std::string zmap = flatMap(40, 10, R"(,"entities":[{"type":"house","owner":1,"pos":[36,2]},{"type":"zombie","owner":2,"pos":[20,5]},{"type":"peasant","owner":1,"pos":[3,5]}])");
@@ -735,14 +735,14 @@ TEST(mech_society) {
     CHECK(!mod(*sim).canPlace(*sim, 1, uint16_t(mod(*sim).rules().findType("gateway")), at(45, 15)));
     // staff: the mill makes nothing until villagers work inside it
     Entity mill = unitNear(*sim, 10, 4);
-    Fixed g0 = stockOf(*sim, 1, "gold");
+    Real g0 = stockOf(*sim, 1, "gold");
     run(*sim, 1);
-    CHECK(stockOf(*sim, 1, "gold") - g0 < Fixed::fromInt(3));   // only the powered gateway
+    CHECK(stockOf(*sim, 1, "gold") - g0 < Real::fromInt(3));   // only the powered gateway
     sim->submit(mechCmd(1, game::kCmdLoad, {unitNear(*sim, 12, 7), unitNear(*sim, 13, 7)}, mill));
     run(*sim, 3);
-    CHECK(mod(*sim).staffFraction(*sim, mill) == Fixed::fromInt(1));
+    CHECK(mod(*sim).staffFraction(*sim, mill) == Real::fromInt(1));
     // growth: the house turns food into villagers
-    CHECK(countType(*sim, "villager", 1) >= 3 && stockOf(*sim, 1, "food") < Fixed::fromInt(500));
+    CHECK(countType(*sim, "villager", 1) >= 3 && stockOf(*sim, 1, "food") < Real::fromInt(500));
     // bounty on the rat: the autonomous hero goes for it, the reward is paid
     sim->submit(mechCmd(1, game::kCmdBounty, {}, unitNear(*sim, 30, 15), {}, mod(*sim).rules().findResource("gold") | (100 << 8)));
     run(*sim, 15);
@@ -765,7 +765,7 @@ TEST(mech_ai_staffing) {
     game::ComputerPlayer bot(2, 7);
     for (int i = 0; i < 20 * 10; ++i) { bot.update(*sim); sim->step(); }
     Entity mill = findType(*sim, "mill", 2);
-    CHECK(mod(*sim).staffFraction(*sim, mill) == Fixed::fromInt(1));
+    CHECK(mod(*sim).staffFraction(*sim, mill) == Real::fromInt(1));
 }
 
 TEST(mech_rounds) {
@@ -777,11 +777,11 @@ TEST(mech_rounds) {
         {"type":"knight","owner":1,"pos":[8,5]},{"type":"knight","owner":1,"pos":[8,6]},{"type":"knight","owner":2,"pos":[30,5]}])");
     auto sim = makeSimJson(rules, map);
     run(*sim, 1.5);
-    CHECK(countType(*sim, "knight", 1) == 2 && dist2DTest(posOf(*sim, unitNear(*sim, 8, 5)), at(8, 5)) < Fixed::fromRatio(1, 2));   // still preparing
+    CHECK(countType(*sim, "knight", 1) == 2 && dist2DTest(posOf(*sim, unitNear(*sim, 8, 5)), at(8, 5)) < Real::fromRatio(1, 2));   // still preparing
     run(*sim, 12);   // round 1: 2 vs 1, one or two survivors hurt player 2, then the armies reset
-    CHECK(stockOf(*sim, 2, "lives") < Fixed::fromInt(3) && stockOf(*sim, 1, "lives") == Fixed::fromInt(3));
+    CHECK(stockOf(*sim, 2, "lives") < Real::fromInt(3) && stockOf(*sim, 1, "lives") == Real::fromInt(3));
     CHECK(countType(*sim, "knight", 1) == 2 && countType(*sim, "knight", 2) == 1);   // reset
-    CHECK(stockOf(*sim, 1, "gold") == Fixed::fromInt(5));
+    CHECK(stockOf(*sim, 1, "gold") == Real::fromInt(5));
     run(*sim, 14);
     CHECK(mod(*sim).state(*sim).mech.roundPhase == 2 && sim->result() == 1);
 }
@@ -816,8 +816,8 @@ TEST(mech_designs) {
       }})";
     auto sim = makeSimJson(rules, flatMap(20, 20, R"(,"entities":[{"type":"scout","owner":1,"pos":[5,5]}])"));
     const auto& t = mod(*sim).rules().types[size_t(mod(*sim).rules().findType("scout"))];
-    CHECK(t.weapons.size() == 2 && t.maxHp == Fixed::fromInt(160) && t.speed == Fixed::fromInt(3) && t.sight == Fixed::fromInt(8));
-    CHECK(t.cost.size() == 1 && t.cost[0].value == Fixed::fromInt(120) && t.armor == Fixed::fromInt(2));
+    CHECK(t.weapons.size() == 2 && t.maxHp == Real::fromInt(160) && t.speed == Real::fromInt(3) && t.sight == Real::fromInt(8));
+    CHECK(t.cost.size() == 1 && t.cost[0].value == Real::fromInt(120) && t.armor == Real::fromInt(2));
     // too many parts for the slots is a readable load error
     std::string bad = rules;
     bad.replace(bad.find(R"(["laser", "laser", "plating"])"), 29, R"(["laser", "laser", "laser"] )");
@@ -857,53 +857,53 @@ TEST(mech_battle) {
     World& w = sim->world();
     Entity flanked = unitNear(*sim, 10, 10), faced = unitNear(*sim, 10, 20), a1 = unitNear(*sim, 6, 10), a2 = unitNear(*sim, 14, 20);
     // both spearmen face +x: the first is shot in the back, the second in the face
-    w.get<game::Unit>(flanked).facing = {Fixed::fromInt(1), Fixed{}, Fixed{}};
-    w.get<game::Unit>(faced).facing = {Fixed::fromInt(1), Fixed{}, Fixed{}};
+    w.get<game::Unit>(flanked).facing = {Real::fromInt(1), Real{}, Real{}};
+    w.get<game::Unit>(faced).facing = {Real::fromInt(1), Real{}, Real{}};
     run(*sim, 2.6);
     CHECK(w.has<game::Morale>(flanked) && w.get<game::Morale>(flanked).value < w.get<game::Morale>(faced).value);
     run(*sim, 3);
     // the flanked spearman routs and runs away from the archer; the other one only wavers
     CHECK(w.get<game::Morale>(flanked).state == uint8_t(game::MoraleMode::Routing));
-    CHECK(posOf(*sim, flanked).x > Fixed::fromInt(11));
+    CHECK(posOf(*sim, flanked).x > Real::fromInt(11));
     CHECK(w.get<game::Morale>(faced).state != uint8_t(game::MoraleMode::Routing));
     // with the archers gone the routed unit rallies
-    mod(*sim).dealDamage(*sim, a1, Fixed::fromInt(100000), game::kDamagePure, kNullEntity, 0);
-    mod(*sim).dealDamage(*sim, a2, Fixed::fromInt(100000), game::kDamagePure, kNullEntity, 0);
+    mod(*sim).dealDamage(*sim, a1, Real::fromInt(100000), game::kDamagePure, kNullEntity, 0);
+    mod(*sim).dealDamage(*sim, a2, Real::fromInt(100000), game::kDamagePure, kNullEntity, 0);
     run(*sim, 30);
     CHECK(w.get<game::Morale>(flanked).state == uint8_t(game::MoraleMode::Steady));
     // fatigue: a long march tires and slows; supply: far from the depot units lose hp and are slower
     Entity marcher = unitNear(*sim, 10, 20);
-    Fixed fresh = mod(*sim).stat(*sim, marcher, game::Stat::Speed);
+    Real fresh = mod(*sim).stat(*sim, marcher, game::Stat::Speed);
     sim->submit(mechCmd(1, game::kCmdMove, {marcher}, kNullEntity, at(50, 25)));
     run(*sim, 7);
-    CHECK(w.get<game::Morale>(marcher).fatigue >= Fixed::fromInt(50));
+    CHECK(w.get<game::Morale>(marcher).fatigue >= Real::fromInt(50));
     CHECK(w.get<game::Morale>(marcher).outOfSupply);
-    CHECK(mod(*sim).stat(*sim, marcher, game::Stat::Speed) < fresh * Fixed::fromRatio(85, 100));
-    Fixed hp0 = hpOf(*sim, marcher);
+    CHECK(mod(*sim).stat(*sim, marcher, game::Stat::Speed) < fresh * Real::fromRatio(85, 100));
+    Real hp0 = hpOf(*sim, marcher);
     run(*sim, 3);
     CHECK(hpOf(*sim, marcher) < hp0);
     // a death next to a soldier shakes him; a general nearby makes him recover faster
     Entity s1 = mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("spear")), 1, at(5, 26));
     Entity s2 = mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("spear")), 1, at(6, 26));
     run(*sim, 0.2);
-    Fixed m1 = w.get<game::Morale>(s1).value;
-    mod(*sim).dealDamage(*sim, s2, Fixed::fromInt(100000), game::kDamagePure, kNullEntity, 0);
+    Real m1 = w.get<game::Morale>(s1).value;
+    mod(*sim).dealDamage(*sim, s2, Real::fromInt(100000), game::kDamagePure, kNullEntity, 0);
     run(*sim, 0.2);
-    CHECK(w.get<game::Morale>(s1).value <= m1 - Fixed::fromInt(9));
-    Fixed low = w.get<game::Morale>(s1).value;
+    CHECK(w.get<game::Morale>(s1).value <= m1 - Real::fromInt(9));
+    Real low = w.get<game::Morale>(s1).value;
     mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("captain")), 1, at(7, 27));
     run(*sim, 0.5);
-    CHECK(w.get<game::Morale>(s1).value >= low + Fixed::fromInt(5));
+    CHECK(w.get<game::Morale>(s1).value >= low + Real::fromInt(5));
     // charge: the first blow after a run-up deals bonus damage
     Entity dummy = mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("dummy")), 2, at(40, 10));
     Entity knight = mod(*sim).spawn(*sim, uint16_t(mod(*sim).rules().findType("knight")), 1, at(28, 10));
     sim->submit(mechCmd(1, game::kCmdAttack, {knight}, dummy));
-    Fixed first{};
-    for (int i = 0; i < 20 * 8 && first.raw == 0; ++i) { sim->step(); if (hpOf(*sim, dummy) < Fixed::fromInt(1000)) first = Fixed::fromInt(1000) - hpOf(*sim, dummy); }
-    CHECK(first == Fixed::fromInt(30));
-    const Fixed after = hpOf(*sim, dummy);
+    Real first{};
+    for (int i = 0; i < 20 * 8 && first == Real{}; ++i) { sim->step(); if (hpOf(*sim, dummy) < Real::fromInt(1000)) first = Real::fromInt(1000) - hpOf(*sim, dummy); }
+    CHECK(first == Real::fromInt(30));
+    const Real after = hpOf(*sim, dummy);
     for (int i = 0; i < 20 * 3 && hpOf(*sim, dummy) == after; ++i) sim->step();
-    CHECK(after - hpOf(*sim, dummy) == Fixed::fromInt(10));   // the next blow is plain
+    CHECK(after - hpOf(*sim, dummy) == Real::fromInt(10));   // the next blow is plain
     CHECK(mechRoundTrip(*sim, rules, map, 60));
 }
 
@@ -938,7 +938,7 @@ TEST(mech_flow_fields) {
         run(*sim, 39);
         ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         arrived = 0;
-        for (Entity e : army) if (posOf(*sim, e).x > Fixed::fromInt(49)) ++arrived;
+        for (Entity e : army) if (posOf(*sim, e).x > Real::fromInt(49)) ++arrived;
         if (flow) {
             auto& g = mod(*sim).state(*sim).grid;
             CHECK(g.flowCount() >= 1 && g.flowCount() <= 3);   // one field (goal area) for the whole army
@@ -960,7 +960,8 @@ TEST(mech_flow_fields) {
         }
         int diverged = -1;
         for (int i = 0; i < 20 * 25 && diverged < 0; ++i) { fast->step(); slow->step(); if (fast->checksum() != slow->checksum()) diverged = i; }
-        CHECK(diverged < 0);
+        // bit-identical only in the deterministic mode; float sums in another order
+        if (aiverse::kDeterministicSimulation) CHECK(diverged < 0);
     }
     std::printf("  flow fields: 400 units through a gap, 40 s of play %.0f ms (A*: %.0f ms), arrived %d (A*: %d)\n", msF, msA, arrF, arrA);
     CHECK(arrF >= arrA * 9 / 10 && arrF > 200);
@@ -1027,13 +1028,13 @@ TEST(mech_logistics) {
     CHECK(w.has<game::Belt>(b4) && w.get<game::Belt>(b4).dir == 1);
     run(*sim, 20);
     // ore flows into the smelter, plates reach the core
-    CHECK(stockOf(*sim, 1, "plate") >= Fixed::fromInt(5));
-    CHECK(stockOf(*sim, 1, "ore") == Fixed{});
+    CHECK(stockOf(*sim, 1, "plate") >= Real::fromInt(5));
+    CHECK(stockOf(*sim, 1, "ore") == Real{});
     // turning the last belt north breaks the line: no more plates
     Entity b17 = unitNear(*sim, 17, 5);
     sim->submit(mechCmd(1, game::kCmdRotate, {b17}, kNullEntity, {}, 4));
     run(*sim, 2);
-    Fixed p0 = stockOf(*sim, 1, "plate");
+    Real p0 = stockOf(*sim, 1, "plate");
     run(*sim, 6);
     CHECK(stockOf(*sim, 1, "plate") == p0);
     sim->submit(mechCmd(1, game::kCmdRotate, {b17}, kNullEntity, {}, 1));
@@ -1066,23 +1067,23 @@ TEST(mech_gate_lock) {
     g->submit(mechCmd(1, game::kCmdLock, {gate}, kNullEntity, {}, 1));
     g->submit(mechCmd(1, game::kCmdMove, {mine}, kNullEntity, at(22, 3)));
     run(*g, 10);
-    CHECK(posOf(*g, mine).x < Fixed::fromInt(15));   // locked: even the owner stays inside
-    CHECK(hpOf(*g, gate) == Fixed::fromInt(600));    // and does not attack its own door
+    CHECK(posOf(*g, mine).x < Real::fromInt(15));   // locked: even the owner stays inside
+    CHECK(hpOf(*g, gate) == Real::fromInt(600));    // and does not attack its own door
     g->submit(mechCmd(1, game::kCmdLock, {gate}, kNullEntity, {}, 2));
     g->submit(mechCmd(1, game::kCmdMove, {mine}, kNullEntity, at(22, 3)));
     run(*g, 10);
-    CHECK(posOf(*g, mine).x > Fixed::fromInt(18));
+    CHECK(posOf(*g, mine).x > Real::fromInt(18));
     CHECK(mechRoundTrip(*g, rules, map, 40));
     // a destroyed gate leaves the gap walkable (the footprint is unblocked exactly once)
     g->submit(mechCmd(1, game::kCmdLock, {gate}, kNullEntity, {}, 1));
     run(*g, 0.2);
-    w.get<game::Unit>(gate).hp = Fixed{};
+    w.get<game::Unit>(gate).hp = Real{};
     run(*g, 0.5);
     auto& grid = mod(*g).state(*g).grid;
     CHECK(grid.passable(15, 5, 1) && grid.passable(15, 6, 1));
     g->submit(mechCmd(1, game::kCmdMove, {mine}, kNullEntity, at(5, 6)));
     run(*g, 10);
-    CHECK(posOf(*g, mine).x < Fixed::fromInt(10));
+    CHECK(posOf(*g, mine).x < Real::fromInt(10));
 }
 
 // ---------------------------------------------------------------- TB: turn-based mode (Heroes / XCOM battles)
@@ -1100,23 +1101,23 @@ TEST(mech_turns) {
     sim->submit(mechCmd(2, game::kCmdMove, {foe}, kNullEntity, at(20, 6)));
     sim->submit(mechCmd(1, game::kCmdMove, {mine}, kNullEntity, at(25, 6)));
     run(*sim, 6);
-    CHECK(posOf(*sim, foe).x > Fixed::fromInt(25));
-    CHECK(posOf(*sim, mine).x > Fixed::fromRatio(135, 10) && posOf(*sim, mine).x < Fixed::fromRatio(145, 10));
+    CHECK(posOf(*sim, foe).x > Real::fromInt(25));
+    CHECK(posOf(*sim, mine).x > Real::fromRatio(135, 10) && posOf(*sim, mine).x < Real::fromRatio(145, 10));
     sim->submit(mechCmd(1, game::kCmdEndTurn, {}));
     run(*sim, 0.3);
     CHECK(mod(*sim).turnPlayer(*sim) == 2);
     // player 2 walks into range: its rifles shoot once each this turn; player 1 does not shoot back
     sim->submit(mechCmd(2, game::kCmdAttack, {foe, unitNear(*sim, 26, 8)}, mine));
     run(*sim, 5);
-    CHECK(hpOf(*sim, mine) == Fixed::fromInt(80));
-    CHECK(hpOf(*sim, foe) == Fixed::fromInt(100));
+    CHECK(hpOf(*sim, mine) == Real::fromInt(80));
+    CHECK(hpOf(*sim, foe) == Real::fromInt(100));
     sim->submit(mechCmd(2, game::kCmdEndTurn, {}));
     run(*sim, 0.3);
     // player 1's turn: one shot (at whichever rifle it aims first)
     Entity foe2 = unitNear(*sim, 21, 8);
     sim->submit(mechCmd(1, game::kCmdAttack, {mine}, foe));
     run(*sim, 3);
-    CHECK(hpOf(*sim, foe) + hpOf(*sim, foe2) == Fixed::fromInt(190));
+    CHECK(hpOf(*sim, foe) + hpOf(*sim, foe2) == Real::fromInt(190));
     CHECK(mechRoundTrip(*sim, rules, map, 60));
     // bots take turns and finish the match
     auto ai = makeSimJson(rules, map);
@@ -1152,10 +1153,10 @@ TEST(mech_strategic) {
     CHECK(g.move(1, 1, g.findProvince("b"), &err));
     CHECK(g.provinces()[size_t(g.findProvince("b"))].owner == 1);
     CHECK(!g.move(1, 1, g.findProvince("c"), &err));   // one move per turn
-    CHECK(g.recruit(1, g.findProvince("a"), "spear", 5, &err) && g.treasury(1, 0) == Fixed::fromInt(0));
+    CHECK(g.recruit(1, g.findProvince("a"), "spear", 5, &err) && g.treasury(1, 0) == Real::fromInt(0));
     CHECK(!g.recruit(1, g.findProvince("a"), "spear", 1, &err));   // no gold left
-    CHECK(g.endTurn(1, &err) && g.current() == 2 && g.treasury(2, 0) == Fixed::fromInt(140));
-    CHECK(g.endTurn(2, &err) && g.current() == 1 && g.turn() == 2 && g.treasury(1, 0) == Fixed::fromInt(50));
+    CHECK(g.endTurn(1, &err) && g.current() == 2 && g.treasury(2, 0) == Real::fromInt(140));
+    CHECK(g.endTurn(2, &err) && g.current() == 1 && g.turn() == 2 && g.treasury(1, 0) == Real::fromInt(50));
     // a save round trip keeps everything
     auto g2 = strategic::StrategicGame::fromJson(g.toJson(), rules);
     CHECK(g2.checksum() == g.checksum());
@@ -1190,19 +1191,19 @@ TEST(mech_space_flight) {
     auto sim = makeSimJson(rules, map);
     Entity f = unitNear(*sim, 5, 10), fr = unitNear(*sim, 8, 10);
     run(*sim, 0.2);
-    CHECK(posOf(*sim, fr).y == Fixed::fromInt(20) && posOf(*sim, f).y == Fixed::fromInt(2));
+    CHECK(posOf(*sim, fr).y == Real::fromInt(20) && posOf(*sim, f).y == Real::fromInt(2));
     // 3 cells apart on the map but 18 apart in height: out of range
-    CHECK(mod(*sim).contactDistance(*sim, f, fr) > Fixed::fromInt(15));
+    CHECK(mod(*sim).contactDistance(*sim, f, fr) > Real::fromInt(15));
     sim->submit(mechCmd(1, game::kCmdHold, {f}));
     run(*sim, 2);
-    CHECK(hpOf(*sim, fr) == Fixed::fromInt(500));
+    CHECK(hpOf(*sim, fr) == Real::fromInt(500));
     // climbing to the frigate's altitude brings it in range
-    Command up = mechCmd(1, game::kCmdMove, {f}, kNullEntity, Vec3{Fixed::fromInt(6), Fixed::fromInt(20), Fixed::fromInt(10)});
+    Command up = mechCmd(1, game::kCmdMove, {f}, kNullEntity, Vec3{Real::fromInt(6), Real::fromInt(20), Real::fromInt(10)});
     sim->submit(up);
     run(*sim, 5);
-    CHECK(posOf(*sim, f).y == Fixed::fromInt(20));
+    CHECK(posOf(*sim, f).y == Real::fromInt(20));
     sim->submit(mechCmd(1, game::kCmdAttack, {f}, fr));
     run(*sim, 3);
-    CHECK(hpOf(*sim, fr) < Fixed::fromInt(500));
+    CHECK(hpOf(*sim, fr) < Real::fromInt(500));
     CHECK(mechRoundTrip(*sim, rules, map, 40));
 }

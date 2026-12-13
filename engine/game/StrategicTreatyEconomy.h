@@ -16,7 +16,7 @@ struct TreatyPayment {
     std::string resource;
     int64_t amount{},perRound{};
 };
-using TreatyWallet=std::vector<std::vector<Fixed>>;
+using TreatyWallet=std::vector<std::vector<Real>>;
 struct TreatyContract {
     int64_t from{},to{};
     uint32_t remaining{}; // ordinary installments still due; zero for tribute
@@ -52,18 +52,18 @@ inline bool settleTreatyPayments(TreatyWallet& money,const std::vector<std::stri
     using Key=std::pair<int64_t,size_t>;
     std::map<Key,int64_t> debit,credit;
     for(const auto& item:items){
-        const auto n=Fixed::fromInt(item.perRound+(signing?item.amount:0)).raw;
+        const auto n=q16(Real::fromInt(item.perRound+(signing?item.amount:0)));
         const auto idx=size_t(std::find(resources.begin(),resources.end(),item.resource)-resources.begin());
         debit[{item.giver,idx}]+=n;credit[{item.giver==a?b:a,idx}]+=n;
     }
     for(const auto& [key,value]:debit)
-        if(money[size_t(key.first)][key.second].raw<value)return false;
+        if(q16(money[size_t(key.first)][key.second])<value)return false;
     auto next=money;
-    for(const auto& [key,value]:debit)next[size_t(key.first)][key.second].raw-=value;
+    for(const auto& [key,value]:debit){auto& stock=next[size_t(key.first)][key.second];stock=fromQ16(q16(stock)-value);}
     for(const auto& [key,value]:credit){
         auto& stock=next[size_t(key.first)][key.second];
-        if(stock.raw>INT64_MAX-value)return false;
-        stock.raw+=value;
+        if(q16(stock)>INT64_MAX-value)return false;
+        stock=fromQ16(q16(stock)+value);
     }
     money=std::move(next);return true;
 }

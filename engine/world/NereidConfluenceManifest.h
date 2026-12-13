@@ -18,9 +18,9 @@ namespace nereid_confluence_manifest_detail {
 inline uint64_t waterId(const Json& value) {
     if(!value.isNumber())
         throw JsonError("nereidConfluences: water ID must be an integer");
-    const Fixed number=value.fx();
-    if(number<1_fx || number>Fixed::fromInt(2147483647) ||
-       number.raw % Fixed::kOne!=0)
+    const Real number=value.fx();
+    if(number<1_fx || number>Real::fromInt(2147483647) ||
+       q16(number) % kQ16One!=0)
         throw JsonError("nereidConfluences: water ID out of range");
     return uint64_t(number.toInt());
 }
@@ -107,7 +107,7 @@ inline NereidConfluenceManifest parseNereidConfluenceManifest(
             flow.speedLimit=nereid_manifest_detail::positive(
                 item["speedLimit"],"confluence.speedLimit",1000_fx);
         if(flow.inletCount<2 || flow.inletCount>lib::nereid::kMaxWaterConfluenceInlets ||
-           flow.radius<Fixed::fromRatio(1,10) || flow.radius>1000_fx ||
+           flow.radius<Real::fromRatio(1,10) || flow.radius>1000_fx ||
            flow.blend<0_fx || flow.blend>1_fx ||
            flow.speedLimit<=0_fx || flow.speedLimit>1000_fx)
             throw JsonError("nereidConfluences: invalid flow policy");

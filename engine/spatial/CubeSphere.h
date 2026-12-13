@@ -30,11 +30,11 @@ extern const SphereFace kSphereFaces[6];
 struct SphereCell { int face = 0, x = 0, y = 0; };
 
 // Angle helpers on unit vectors (turns).
-inline const Fixed kFxTwoPi = Fixed::fromRaw(411775);         // 2*pi in Q16 (a fixed integer constant)
-Fixed sphereArcTurns(Vec3 a, Vec3 b);                          // angle between two directions, [0, 0.5]
+inline const Real kFxTwoPi = fromQ16(411775);         // 2*pi in Q16 (a fixed integer constant)
+Real sphereArcTurns(Vec3 a, Vec3 b);                          // angle between two directions, [0, 0.5]
 // Rotate unit direction `from` toward `to` along the great circle by at most `maxTurns`; returns the new
 // direction (unit). `reached` set when `to` is within maxTurns.
-Vec3 sphereRotateToward(Vec3 from, Vec3 to, Fixed maxTurns, bool* reached = nullptr);
+Vec3 sphereRotateToward(Vec3 from, Vec3 to, Real maxTurns, bool* reached = nullptr);
 // Unit tangent at `dir` pointing toward `to` (zero if parallel/antiparallel).
 Vec3 sphereTangentToward(Vec3 dir, Vec3 to);
 
@@ -50,12 +50,12 @@ public:
     bool validCell(int face, int x, int y) const { return face >= 0 && face < 6 && x >= 0 && y >= 0 && x < n_ && y < n_; }
 
     // (face, a, b) in cell units -> unit direction from the body centre.
-    Vec3 dirFromFace(int face, Fixed a, Fixed b) const;
+    Vec3 dirFromFace(int face, Real a, Real b) const;
     Vec3 cellCenterDir(int id) const;
     // Unit direction -> face and face coordinates (a, b in [0, N]). Ties between faces resolve to the lowest
     // axis (X, then Y, then Z), so the result is unique. Any non-zero vector works (no need to normalize);
     // zero vector -> face 0 centre.
-    void faceFromDir(Vec3 dir, int& face, Fixed& a, Fixed& b) const;
+    void faceFromDir(Vec3 dir, int& face, Real& a, Real& b) const;
     int cellFromDir(Vec3 dir) const;
 
     // 8-connected neighbours across face seams. Returns -1 where no cell exists (the diagonal through a cube
@@ -71,17 +71,17 @@ public:
     // All ids of the corner (face, i, j) incl. itself, ascending; returns count (1, 2 or 3).
     int cornerDuplicates(int face, int i, int j, int out[3]) const;
     int canonicalCorner(int face, int i, int j) const { int o[3]; cornerDuplicates(face, i, j, o); return o[0]; }
-    Vec3 cornerDir(int face, int i, int j) const { return dirFromFace(face, Fixed::fromInt(i), Fixed::fromInt(j)); }
+    Vec3 cornerDir(int face, int i, int j) const { return dirFromFace(face, Real::fromInt(i), Real::fromInt(j)); }
 
     // Unit tangents of the face grid at a direction: east = +a, south = +b (projected onto the tangent plane).
     static void faceTangents(int face, Vec3 dir, Vec3& east, Vec3& south);
 
     // Warped face coordinate s' = tan(s / 8 turn) at integer cell coordinate k (0..N): cell edges.
-    Fixed edgeWarp(int k) const { return warp_[size_t(k < 0 ? 0 : k > n_ ? n_ : k)]; }
+    Real edgeWarp(int k) const { return warp_[size_t(k < 0 ? 0 : k > n_ ? n_ : k)]; }
 
 private:
     int n_;
-    std::vector<Fixed> warp_;   // N + 1 cell-edge values, strictly increasing; inverse warp by binary search
+    std::vector<Real> warp_;   // N + 1 cell-edge values, strictly increasing; inverse warp by binary search
 };
 
 // Cells within a k x k offset window of cell c (continued across seams; past a cube corner the walk in the other

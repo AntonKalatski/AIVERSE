@@ -129,7 +129,7 @@ static sc::SceneLoadCoordinator::SpawnPrefab initializer(
         [](World& world,Entity entity,const sc::SceneObjectAsset& obj,
            std::string&) {
             LocalTransform local{};
-            local.position.x=Fixed::fromInt(obj.properties.getInt("x",0));
+            local.position.x=Real::fromInt(obj.properties.getInt("x",0));
             world.add<LocalTransform>(entity,local);
             return true;
         });

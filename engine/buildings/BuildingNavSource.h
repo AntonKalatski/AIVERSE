@@ -14,9 +14,9 @@
 namespace aiverse::building {
 
 struct BuildingNavSourceOptions {
-    Fixed cell=Fixed::fromRatio(1,2);
-    Fixed actorHeight=Fixed::fromRatio(9,5);
-    Fixed stepHeight=Fixed::fromRatio(1,5);
+    Real cell=Real::fromRatio(1,2);
+    Real actorHeight=Real::fromRatio(9,5);
+    Real stepHeight=Real::fromRatio(1,5);
     int32_t maxColumns=1024*1024;
     uint16_t floorArea=1;
 };
@@ -32,17 +32,17 @@ public:
             return false;
         };
         if(!graph||yaw>3||!std::isfinite(width)||!std::isfinite(depth)||
-           width<=0||depth<=0||options.cell.raw<=0||
-           options.actorHeight.raw<=0||options.stepHeight.raw<0||
+           width<=0||depth<=0||options.cell <= Real{}||
+           options.actorHeight <= Real{}||options.stepHeight < Real{}||
            options.maxColumns<=0||options.floorArea==0)
             return fail("Invalid building source graph, transform or options");
         const auto fixed=[](float value) {
-            return Fixed::fromRatio(int64_t(std::llround(double(value)*1000)),1000);
+            return Real::fromRatio(int64_t(std::llround(double(value)*1000)),1000);
         };
-        const Fixed w=fixed(width),d=fixed(depth);
-        const Fixed extentX=(yaw%2)?d:w,extentZ=(yaw%2)?w:d;
-        const int64_t nx=(extentX.raw+options.cell.raw-1)/options.cell.raw;
-        const int64_t nz=(extentZ.raw+options.cell.raw-1)/options.cell.raw;
+        const Real w=fixed(width),d=fixed(depth);
+        const Real extentX=(yaw%2)?d:w,extentZ=(yaw%2)?w:d;
+        const int64_t nx=(q16(extentX)+q16(options.cell)-1)/q16(options.cell);
+        const int64_t nz=(q16(extentZ)+q16(options.cell)-1)/q16(options.cell);
         if(nx<=0||nz<=0||nx>INT32_MAX||nz>INT32_MAX||
            nx*nz>options.maxColumns)return fail("Building nav raster budget exceeded");
         // Stage all spans first: a failed initialization must not publish
@@ -81,7 +81,7 @@ public:
     }
 
     const nav::Config& config()const noexcept{return config_;}
-    Fixed standingHeight()const noexcept{return options_.actorHeight;}
+    Real standingHeight()const noexcept{return options_.actorHeight;}
     void spans(int32_t x,int32_t z,std::vector<nav::Span>& out)const override {
         if(!inside(x,z))return;
         const auto& col=columns_[size_t(z)*size_t(config_.width)+size_t(x)];
@@ -95,13 +95,13 @@ public:
         const auto& b=columns_[size_t(z1)*size_t(config_.width)+size_t(x1)];
         if(i>=a.size()||j>=b.size()||
            fxAbs(a[i].y-b[j].y)>options_.stepHeight)return false;
-        const Fixed y=fxMax(a[i].y,b[j].y);
-        const Fixed wx=config_.originX+
+        const Real y=fxMax(a[i].y,b[j].y);
+        const Real wx=config_.originX+
             config_.cell*int64_t(x0+x1+1)/2;
-        const Fixed wz=config_.originZ+
+        const Real wz=config_.originZ+
             config_.cell*int64_t(z0+z1+1)/2;
         const auto [lx,lz]=local(wx,wz);
-        if(lx<Fixed{}||lz<Fixed{}||lx>=width_||lz>=depth_)return false;
+        if(lx<Real{}||lz<Real{}||lx>=width_||lz>=depth_)return false;
         // Sweep the boundary midpoint against structural walls/partitions
         // including door leaf collision. We don't create a fake portal
         // across a closed partition or a wall.
@@ -110,13 +110,13 @@ public:
 private:
     struct Solid {
         BuildingGraphPart part;
-        Fixed x0,y0,z0,x1,y1,z1;
+        Real x0,y0,z0,x1,y1,z1;
     };
     bool inside(int32_t x,int32_t z)const noexcept{
         return x>=0&&z>=0&&x<config_.width&&z<config_.depth;
     }
-    std::pair<Fixed,Fixed> local(Fixed wx,Fixed wz)const {
-        const Fixed x=wx-origin_.x,z=wz-origin_.z;
+    std::pair<Real,Real> local(Real wx,Real wz)const {
+        const Real x=wx-origin_.x,z=wz-origin_.z;
         switch(yaw_) {
             case 1:return {z,depth_-x};
             case 2:return {width_-x,depth_-z};
@@ -129,8 +129,8 @@ private:
         // static mesh. StairTreads are handled by explicit stair paths.
         return part==BuildingGraphPart::Floor;
     }
-    bool blocked(Fixed x,Fixed z,Fixed y)const {
-        const Fixed skin=Fixed::fromRatio(1,100);
+    bool blocked(Real x,Real z,Real y)const {
+        const Real skin=Real::fromRatio(1,100);
         for(const auto& s:solids_) {
             // Movable leaves/panels are exclusively owned by the runtime
             // aperture collider layer, never by the static nav source.
@@ -148,14 +148,14 @@ private:
     }
     void sampleColumn(int32_t x,int32_t z,
                       std::vector<nav::Span>& out)const {
-        const Fixed wx=config_.originX+config_.cell*int64_t(2*x+1)/2;
-        const Fixed wz=config_.originZ+config_.cell*int64_t(2*z+1)/2;
+        const Real wx=config_.originX+config_.cell*int64_t(2*x+1)/2;
+        const Real wz=config_.originZ+config_.cell*int64_t(2*z+1)/2;
         const auto [lx,lz]=local(wx,wz);
-        if(lx<Fixed{}||lz<Fixed{}||lx>=width_||lz>=depth_)return;
+        if(lx<Real{}||lz<Real{}||lx>=width_||lz>=depth_)return;
         for(const auto& s:solids_) {
             if(!supports(s.part)||lx<s.x0||lx>=s.x1||
                lz<s.z0||lz>=s.z1)continue;
-            const Fixed y=origin_.y+s.y1;
+            const Real y=origin_.y+s.y1;
             if(!blocked(lx,lz,s.y1))
                 out.push_back({y,options_.floorArea});
         }
@@ -170,7 +170,7 @@ private:
     nav::Config config_{};
     BuildingNavSourceOptions options_{};
     Vec3 origin_{};
-    Fixed width_{},depth_{};
+    Real width_{},depth_{};
     uint32_t yaw_=0;
     std::vector<Solid> solids_;
     std::vector<std::vector<nav::Span>> columns_;

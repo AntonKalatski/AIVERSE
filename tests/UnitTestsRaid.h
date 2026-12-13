@@ -55,5 +55,5 @@ inline Command raidCmd(uint8_t player, uint16_t type, std::vector<Entity> units 
     Command c; c.player = player; c.type = type; c.units = std::move(units); c.point = p; c.param = param;
     return c;
 }
-inline Vec3 cellAt(double x, double z) { return {Fixed::fromRaw(int64_t(x * 65536)), Fixed{}, Fixed::fromRaw(int64_t(z * 65536))}; }
+inline Vec3 cellAt(double x, double z) { return {fromQ16(int64_t(x * 65536)), Real{}, fromQ16(int64_t(z * 65536))}; }
 } // namespace

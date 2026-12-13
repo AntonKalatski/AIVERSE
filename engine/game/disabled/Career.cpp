@@ -32,7 +32,7 @@ int Career::rank(Simulation&, uint8_t, int) const { return -1; }
 bool Career::hasPerk(Simulation&, uint8_t, const std::string&) const { return false; }
 bool Career::join(Simulation&, uint8_t, int) { return false; }
 bool Career::leave(Simulation&, uint8_t, int) { return false; }
-int Career::add(Simulation&, uint8_t, int, Fixed) { return 0; }
+int Career::add(Simulation&, uint8_t, int, Real) { return 0; }
 Json Career::save(Simulation&, uint8_t) const { return Json(); }
 void Career::load(Simulation&, uint8_t, const Json&) {}
 void Career::clear(Simulation&, uint8_t) {}

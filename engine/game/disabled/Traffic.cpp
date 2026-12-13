@@ -35,7 +35,7 @@ void Traffic::io(Simulation&, Archive&) {}
 TrafficStore* Traffic::store(Simulation&) const { return nullptr; }
 bool Traffic::aiInput(Simulation&, Entity, lib::mechanics::VehicleInput&) const { return false; }
 lib::mechanics::TrafficLight Traffic::light(Simulation&, int, lib::mechanics::TrafficAxis) const { return lib::mechanics::TrafficLight::Green; }
-int Traffic::junctionAt(Fixed, Fixed) const { return -1; }
+int Traffic::junctionAt(Real, Real) const { return -1; }
 bool Traffic::walkAllowed(Simulation&, int) const { return true; }
 uint32_t Traffic::report(Simulation&, uint8_t, Vec2, Entity, Entity, bool) { return 0; }
 void Traffic::scaleLimits(int) {}
@@ -46,7 +46,7 @@ int Traffic::kindOf(Simulation&, Entity) const { return -1; }
 bool Traffic::onRoad(Vec2) const { return false; }
 bool Traffic::projectReturnCar(Simulation&, TrafficStore&, int, Entity) { return false; }
 // Referenced by the inline project* helpers of Traffic.h.
-bool Traffic::roadSpot(Vec2, int, int32_t&, Fixed&) const { return false; }
+bool Traffic::roadSpot(Vec2, int, int32_t&, Real&) const { return false; }
 bool Traffic::reroute(Simulation&, TrafficCar&, Vec2, Vec2) { return false; }
 void Traffic::depart(Simulation&, TrafficStore&, int32_t, uint8_t) {}
 bool Traffic::onShift(const TrafficCitizen&, int, int) const { return false; }

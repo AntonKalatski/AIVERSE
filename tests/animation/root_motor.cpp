@@ -8,8 +8,8 @@ static void check(bool ok,const char* message) {
 }
 int main() {
     RootMotionTrack clip;
-    clip.id=7;clip.rate=60;clip.frames={{{1_fx,Fixed{},Fixed{}},Fixed::fromRatio(1,4)},
-                                       {{1_fx,Fixed{},Fixed{}},Fixed{}}};
+    clip.id=7;clip.rate=60;clip.frames={{{1_fx,Real{},Real{}},Real::fromRatio(1,4)},
+                                       {{1_fx,Real{},Real{}},Real{}}};
     RootMotionIntentComponent intent{7,1,true};
     RootMotionStateComponent state;
     Transform x;
@@ -18,7 +18,7 @@ int main() {
     check(a.valid && !a.blocked && state.frame==1 && x.pos.x==1_fx, "root motion regression");
     auto b=consumeRootMotion(clip,intent,state,x,60,1,motor);
     check(b.valid && state.finished, "root motion regression");
-    check(fxAbs(x.pos.z+1_fx)<Fixed::fromRatio(1,100), "root motion regression");
+    check(fxAbs(x.pos.z+1_fx)<Real::fromRatio(1,100), "root motion regression");
     auto idle=consumeRootMotion(clip,intent,state,x,60,2,motor);
     check(!idle.valid, "root motion regression");
     ++intent.sequence;

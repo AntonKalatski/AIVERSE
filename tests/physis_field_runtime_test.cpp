@@ -118,7 +118,7 @@ void formatAndValidation() {
         f.id="large-"+std::to_string(i);
         f.kind=AuthoredFieldKind::Wind;
         WindZone value;
-        value.velocity={Fixed::fromInt(3),Fixed{},Fixed{}};
+        value.velocity={Real::fromInt(3),Real{},Real{}};
         f.data=value;
         huge.desired.push_back(std::move(f));
     }
@@ -143,14 +143,14 @@ void replayIdentityAndRollback() {
     for(auto& source:edit.desired)
         if(source.id=="wind-a") {
             auto wind=std::get<WindZone>(source.data);
-            wind.velocity.x=Fixed::fromInt(19);
+            wind.velocity.x=Real::fromInt(19);
             source.data=wind;
         }
     AuthoredField extra;
     extra.id="wind-new";extra.kind=AuthoredFieldKind::Wind;
     WindZone newZone;
-    newZone.center={Fixed::fromInt(10),Fixed{},Fixed::fromInt(10)};
-    newZone.velocity={Fixed::fromInt(2),Fixed{},Fixed{}};
+    newZone.center={Real::fromInt(10),Real{},Real::fromInt(10)};
+    newZone.velocity={Real::fromInt(2),Real{},Real{}};
     extra.data=newZone;
     edit.desired.push_back(extra);
     std::sort(edit.desired.begin(),edit.desired.end(),
@@ -165,7 +165,7 @@ void replayIdentityAndRollback() {
     CHECK(bound(*a,"wind-a")==windA);
     CHECK(!a->world().alive(windB));
     CHECK(bound(*a,"wind-b")==kNullEntity);
-    CHECK(a->world().get<WindZone>(windA).velocity.x==Fixed::fromInt(19));
+    CHECK(a->world().get<WindZone>(windA).velocity.x==Real::fromInt(19));
     CHECK(bound(*a,"storm-c")==storm);
     CHECK(a->world().alive(bound(*a,"wind-new")));
     const uint64_t after=a->checksum();
@@ -195,7 +195,7 @@ void multiEditRollbackReplay() {
     for(auto& asset:first.desired) {
         if(asset.id=="wind-a") {
             auto zone=std::get<WindZone>(asset.data);
-            zone.velocity.x=Fixed::fromInt(23);
+            zone.velocity.x=Real::fromInt(23);
             asset.data=zone;
         }
     }
@@ -253,8 +253,8 @@ void kindChangeAndSave() {
         source.kind=AuthoredFieldKind::Gravity;
         GravityField g;
         g.mode=GravityMode::Uniform;
-        g.acceleration={Fixed{},Fixed::fromInt(-4),Fixed{}};
-        g.radiusMeters=Fixed::fromInt(30);
+        g.acceleration={Real{},Real::fromInt(-4),Real{}};
+        g.radiusMeters=Real::fromInt(30);
         source.data=g;
     }
     Command change;CHECK(encodeFieldEditCommand(req,kFieldEditCmd,change));
@@ -295,7 +295,7 @@ void submitViaSimulationCommandQueue() {
     while(sim->tick()<=scheduled) sim->step();
     CHECK(registry(*sim).revision==1);
     CHECK(bound(*sim,"wind-a")==old);
-    CHECK(sim->world().get<WindZone>(old).velocity.x==Fixed::fromInt(31));
+    CHECK(sim->world().get<WindZone>(old).velocity.x==Real::fromInt(31));
     const auto revision=registry(*sim).revision;
     Json bad=map;
     config=bad["physis"];

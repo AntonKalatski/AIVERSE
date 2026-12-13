@@ -48,8 +48,8 @@ public:
             for(int j=0;j<=h;++j)for(int i=0;i<=w;++i){
                 const int cx=x+i,cy=y+j;
                 const auto height=surface->corner(body,f,cx,cy);
-                const auto radius=def.radius+Fixed::fromRatio(height,16);
-                if(radius<=Fixed{}||radius>Fixed::fromInt(1500))return false;
+                const auto radius=def.radius+Real::fromRatio(height,16);
+                if(radius<=Real{}||radius>Real::fromInt(1500))return false;
                 if(cx==0||cx==n||cy==0||cy==n){
                     int ids[3];const int count=cube.cornerDuplicates(f,cx,cy,ids);
                     for(int k=0;k<count;++k)
@@ -74,7 +74,7 @@ public:
                     // Original coarse path and indices stay byte-compatible.
                     d.vertices.reserve(e.heights.size());d.indices.reserve(size_t(w)*h*6);
                     for(int j=0;j<=h;++j)for(int i=0;i<=w;++i){
-                        const auto radius=def.radius+Fixed::fromRatio(surface->corner(body,f,x+i,y+j),16);
+                        const auto radius=def.radius+Real::fromRatio(surface->corner(body,f,x+i,y+j),16);
                         d.vertices.push_back(physics::physisB3(cube.cornerDir(f,x+i,y+j)*radius));
                     }
                     for(int j=0;j<h;++j)for(int i=0;i<w;++i){
@@ -104,7 +104,7 @@ public:
                         d.indices.insert(d.indices.end(),{a,b,c});return true;
                     };
                     auto coarse=[&](int i,int j){
-                        const auto r=def.radius+Fixed::fromRatio(surface->corner(body,f,i,j),16);
+                        const auto r=def.radius+Real::fromRatio(surface->corner(body,f,i,j),16);
                         return vertex(terraweave::planetSnowPoint(cube.cornerDir(f,i,j)*r));
                     };
                     for(int j=0;j<h;++j)for(int i=0;i<w;++i){

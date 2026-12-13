@@ -18,7 +18,7 @@ constexpr size_t snowContactMaxFootprintBins=256;
 inline std::optional<std::vector<SnowLoadContact>> rasterizeSnowContactRectangle(
         const SnowContactRectangle& rect,uint64_t parentAreaCm2,uint64_t tick,
         const SnowContactConfig& c){
-    constexpr uint64_t one=Fixed::kOne;
+    constexpr uint64_t one=kQ16One;
     if(!validSnowContactConfig(c)||!rect.column.valid()||rect.u0>=rect.u1||rect.v0>=rect.v1||
        rect.u1>one||rect.v1>one||!rect.normalLoadMilliN||
        rect.normalLoadMilliN>snowContactMaxForceMilliN||

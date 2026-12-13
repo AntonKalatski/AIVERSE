@@ -450,7 +450,7 @@ Image roadSurface(const RoadTypeDef& t, int variant) {
     const float med = float(t.median.toDouble()) * 0.5f;
     const bool both = !t.forward.empty() && !t.backward.empty();
     const float c0 = wl;   // the centre line in texture cells
-    if (both && t.median.raw == 0 && !(variant & 16)) {   // 16: a driveway crosses here, the solid centre line breaks
+    if (both && t.median == Real{} && !(variant & 16)) {   // 16: a driveway crosses here, the solid centre line breaks
         // American style: the line between the two directions is always yellow (dashed: passing allowed; double
         // solid on wider roads); lines between lanes of one direction and the right edges are white
         switch (t.centre) {
@@ -467,7 +467,7 @@ Image roadSurface(const RoadTypeDef& t, int variant) {
             float off = med;
             for (size_t k = 0; k < v.size(); ++k) {
                 // the left edge of a direction (at the median, or of a one-way road) is yellow
-                if (k == 0 && (!both || t.median.raw > 0)) lines.push_back({c0 + float(dir) * (off + 0.1f * perM), hwThin, 1, 0, yellow});
+                if (k == 0 && (!both || t.median > Real{})) lines.push_back({c0 + float(dir) * (off + 0.1f * perM), hwThin, 1, 0, yellow});
                 off += float(v[k].width.toDouble());
                 const bool last = k + 1 == v.size();
                 const bool parkingNext = !last && v[k + 1].use == RoadLaneUse::Parking;
@@ -525,7 +525,7 @@ Image roadSurface(const RoadTypeDef& t, int variant) {
             {   // dust and grime washed against the curbs (and the median's curbs): a brownish band with a ragged edge,
                 // bits of grit and leaves in the gutter
                 float d = std::min(std::fabs(u), std::fabs(u - total));
-                if (!(variant & 4) && t.median.raw > 0 && t.look["median"].getBool("curb", false)) d = std::min(d, std::fabs(std::fabs(u - c0) - med));
+                if (!(variant & 4) && t.median > Real{} && t.look["median"].getBool("curb", false)) d = std::min(d, std::fabs(std::fabs(u - c0) - med));
                 const float dm = d / perM;   // metres from the curb
                 const float rag = 0.25f + 0.2f * fbm(fx * 0.3f, fy, H, 4, 181);
                 const float grime = std::exp(-dm / rag) * (0.55f + 0.7f * fbm(fx, fy, H, 8, 183));

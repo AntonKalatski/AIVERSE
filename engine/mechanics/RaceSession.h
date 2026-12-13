@@ -37,7 +37,7 @@ struct RaceSessionState{
     bool firstFinished=false,inputsInitialized=false,initialized=false;
 };
 // What the host knows about one racer this tick: its vehicle pose and, for players, the pedals they hold.
-struct RaceDriver{int64_t racer=0;Vec3 position{},velocity{};Fixed yaw{};VehicleInput input{};};
+struct RaceDriver{int64_t racer=0;Vec3 position{},velocity{};Real yaw{};VehicleInput input{};};
 struct RaceSessionInput{int64_t racer=0;VehicleInput input{};bool bot=false;bool operator==(const RaceSessionInput& o)const{
     return racer==o.racer&&bot==o.bot&&input.throttle==o.input.throttle&&input.brake==o.input.brake&&input.steer==o.input.steer&&input.handbrake==o.input.handbrake;}};
 enum class RaceSessionEventKind:uint8_t{None,Started,Ended};

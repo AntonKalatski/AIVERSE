@@ -13,9 +13,9 @@ namespace aiverse::game {
 using namespace detail;
 
 namespace {
-Fixed nonNegative(const Json& j, const char* key, Fixed def, const std::string& where) {
-    Fixed v = j.getFx(key, def);
-    if (v.raw < 0) throw std::runtime_error(where + "." + key + ": must not be negative");
+Real nonNegative(const Json& j, const char* key, Real def, const std::string& where) {
+    Real v = j.getFx(key, def);
+    if (v < Real{}) throw std::runtime_error(where + "." + key + ": must not be negative");
     return v;
 }
 int32_t ammoOf(const Json& j, const char* key, int32_t def, const std::string& where) {
@@ -61,8 +61,8 @@ ArsenalRules Arsenal::parse(const Json& j, const std::vector<std::string>& ids, 
             const int64_t pellets = v.getInt("pellets", 1);
             if (pellets < 1 || pellets > 16) throw std::runtime_error(where + ".pellets: 1..16");
             a.pellets = int(pellets);
-            const Fixed spread = nonNegative(v, "spread", Fixed{}, where);
-            if (spread > Fixed::fromInt(180)) throw std::runtime_error(where + ".spread: at most 180 degrees");
+            const Real spread = nonNegative(v, "spread", Real{}, where);
+            if (spread > Real::fromInt(180)) throw std::runtime_error(where + ".spread: at most 180 degrees");
             a.spread = spread / 360;
             a.windup = v.getBool("windup", true);
         }
@@ -76,7 +76,7 @@ ArsenalRules Arsenal::parse(const Json& j, const std::vector<std::string>& ids, 
     r.loseOnDeath = j.getBool("loseOnDeath", true);
     r.hitsNeutral = j.getBool("hitsNeutral", true);
     r.payNeutral = j.getBool("payNeutral", true);
-    r.deathFine = nonNegative(j, "deathFine", Fixed{}, "arsenal");
+    r.deathFine = nonNegative(j, "deathFine", Real{}, "arsenal");
     r.pickupReach = nonNegative(j, "pickupReach", r.pickupReach, "arsenal");
     r.aimWindup = j.getBool("aimWindup", false);
     if (const Json& ps = j["pickups"]; ps.isObject()) for (auto& [id, v] : ps.members()) {
@@ -90,12 +90,12 @@ ArsenalRules Arsenal::parse(const Json& j, const std::vector<std::string>& ids, 
             p.ammo = ammoOf(v, "ammo", 10, where);
             if (p.ammo <= 0) throw std::runtime_error(where + ".ammo: must be positive");
         }
-        p.money = nonNegative(v, "money", Fixed{}, where);
-        p.heal = nonNegative(v, "heal", Fixed{}, where);
-        p.price = nonNegative(v, "price", Fixed{}, where);
+        p.money = nonNegative(v, "money", Real{}, where);
+        p.heal = nonNegative(v, "heal", Real{}, where);
+        p.price = nonNegative(v, "price", Real{}, where);
         p.respawnSeconds = nonNegative(v, "respawn", p.respawnSeconds, where);
-        if ((p.money.raw > 0 || p.price.raw > 0) && r.money < 0) throw std::runtime_error(where + ": money needs the 'money' resource");
-        if (p.weapon < 0 && p.money.raw == 0 && p.heal.raw == 0) throw std::runtime_error(where + ": gives nothing (weapon, money or heal)");
+        if ((p.money > Real{} || p.price > Real{}) && r.money < 0) throw std::runtime_error(where + ": money needs the 'money' resource");
+        if (p.weapon < 0 && p.money == Real{} && p.heal == Real{}) throw std::runtime_error(where + ": gives nothing (weapon, money or heal)");
         r.pickups.push_back(p);
     }
     std::sort(r.pickups.begin(), r.pickups.end(), [](const ArsenalPickupType& a, const ArsenalPickupType& b) { return a.type < b.type; });
@@ -174,7 +174,7 @@ void Arsenal::io(Simulation& sim, Archive& a) {
         if (!a.writing()) { if (k > 32) { a.fail(); return; } hd.ammo.assign(k, 0); }
         for (auto& x : hd.ammo) a(x);
         a(hd.aimActive, hd.aimTrigger, hd.aimPending, hd.aimSlot, hd.aimUntil);
-        if (storedFractional) { a(hd.preciseRemaining); if (hd.preciseRemaining.raw < 0) { a.fail(); return; } }
+        if (storedFractional) { a(hd.preciseRemaining); if (hd.preciseRemaining < Real{}) { a.fail(); return; } }
     }
     n = uint32_t(st->crates.size());
     aiverse::io(a, n);
@@ -202,14 +202,14 @@ void Arsenal::loadout(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t play
         h.current = 0;
         for (size_t i = rules_.weapons.size(); i-- > 0;) if (selectable(h, i)) { h.current = int16_t(i); break; }   // best weapon held
     }
-    if (died && rules_.deathFine.raw > 0 && rules_.money >= 0) {
+    if (died && rules_.deathFine > Real{} && rules_.money >= 0) {
         auto& eco = m_->state(sim).players[player];
-        const Fixed fine = fxMin(rules_.deathFine, fxMax(Fixed{}, eco.stock[size_t(rules_.money)]));
-        if (fine.raw > 0) m_->addResource(sim, player, uint16_t(rules_.money), -fine);
+        const Real fine = fxMin(rules_.deathFine, fxMax(Real{}, eco.stock[size_t(rules_.money)]));
+        if (fine > Real{}) m_->addResource(sim, player, uint16_t(rules_.money), -fine);
     }
     h.hero = hero;
     h.readyAt = sim.tick();
-    h.preciseRemaining = Fixed{};
+    h.preciseRemaining = Real{};
 }
 
 bool Arsenal::command(Simulation& sim, const Command& cmd) {
@@ -249,15 +249,15 @@ void Arsenal::adoptCrates(Simulation& sim, ArsenalStore& st) {
 bool Arsenal::take(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player, const ArsenalPickupType& p) {
     World& w = sim.world();
     Unit& hu = w.get<Unit>(hero);
-    const Fixed maxHp = m_->stat(sim, hero, Stat::MaxHp);
-    bool useful = p.money.raw > 0;
-    if (p.heal.raw > 0 && hu.hp < maxHp) useful = true;
+    const Real maxHp = m_->stat(sim, hero, Stat::MaxHp);
+    bool useful = p.money > Real{};
+    if (p.heal > Real{} && hu.hp < maxHp) useful = true;
     if (p.weapon >= 0) {
         const int32_t have = h.ammo[size_t(p.weapon)];
         if (have >= 0 && have < rules_.weapons[size_t(p.weapon)].max) useful = true;
     }
     if (!useful) return false;   // full: the crate stays for later
-    if (p.price.raw > 0) {
+    if (p.price > Real{}) {
         auto& eco = m_->state(sim).players[player];
         if (eco.stock[size_t(rules_.money)] < p.price) {
             if (sim.tick() % std::max<uint32_t>(1, sim.tickRate()) == 0) sim.emit({kEvNotEnough, player, hero, kNullEntity, rules_.money, w.get<Transform>(hero).pos});
@@ -265,8 +265,8 @@ bool Arsenal::take(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player,
         }
         m_->addResource(sim, player, uint16_t(rules_.money), -p.price);
     }
-    if (p.money.raw > 0) m_->addResource(sim, player, uint16_t(rules_.money), p.money);
-    if (p.heal.raw > 0) hu.hp = fxMin(maxHp, hu.hp + p.heal);
+    if (p.money > Real{}) m_->addResource(sim, player, uint16_t(rules_.money), p.money);
+    if (p.heal > Real{}) hu.hp = fxMin(maxHp, hu.hp + p.heal);
     if (p.weapon >= 0) {
         int32_t& have = h.ammo[size_t(p.weapon)];
         const bool fresh = have == 0;
@@ -281,17 +281,17 @@ void Arsenal::crates(Simulation& sim, ArsenalStore& st) {
     const uint32_t now = sim.tick();
     const auto& types = m_->rules().types;
     // collectors: heroes on foot, heroes at the wheel (the car body collects)
-    struct Taker { uint8_t player; Entity hero; Vec3 pos; Fixed radius; };
+    struct Taker { uint8_t player; Entity hero; Vec3 pos; Real radius; };
     std::vector<Taker> takers;
     DirectControl* td = m_->directControl();
     for (size_t pl = 1; pl < st.hands.size(); ++pl) {
         const Entity hero = td->heroOf(sim, uint8_t(pl));
-        if (!w.alive(hero) || w.get<Unit>(hero).hp.raw <= 0) continue;
+        if (!w.alive(hero) || w.get<Unit>(hero).hp <= Real{}) continue;
         Entity body = hero;
         if (m_->driving() && m_->driving()->active())
             if (const Entity car = m_->driving()->vehicleOf(sim, hero); car.valid()) body = car;
         if (!w.alive(body)) continue;
-        Fixed radius = types[w.get<Unit>(body).type].radius;
+        Real radius = types[w.get<Unit>(body).type].radius;
         if (body != hero)   // a car collects with its whole length
             for (auto& v : m_->driving()->rules().vehicles) if (v.type == w.get<Unit>(body).type) radius = fxMax(radius, v.length / 2);
         takers.push_back({uint8_t(pl), hero, w.get<Transform>(body).pos, radius});
@@ -320,54 +320,54 @@ void Arsenal::crates(Simulation& sim, ArsenalStore& st) {
 
 // ================================================================= firing
 
-Vec3 Arsenal::snap(Simulation& sim, Entity hero, uint8_t player, Vec3 dir, Fixed range) const {
+Vec3 Arsenal::snap(Simulation& sim, Entity hero, uint8_t player, Vec3 dir, Real range) const {
     const DirectControlRules& tr = m_->directControl()->rules();
-    if (!tr.snapOn || tr.snapCos < Fixed::fromInt(-1)) return dir;
+    if (!tr.snapOn || tr.snapCos < Real::fromInt(-1)) return dir;
     World& w = sim.world();
     const Vec3 pos = w.get<Transform>(hero).pos;
-    Entity best; Fixed bestD;
-    m_->state(sim).hash.query(pos, range + Fixed::fromInt(2), [&](Entity c) {
+    Entity best; Real bestD;
+    m_->state(sim).hash.query(pos, range + Real::fromInt(2), [&](Entity c) {
         if (c == hero || !w.alive(c)) return;
         const Unit* cu = w.tryGet<Unit>(c);
         const Owner* co = w.tryGet<Owner>(c);
-        if (!cu || !co || cu->hp.raw <= 0 || (cu->flags & kUnitOffMap)) return;
+        if (!cu || !co || cu->hp <= Real{} || (cu->flags & kUnitOffMap)) return;
         if (m_->rules().types[cu->type].invulnerable || !m_->hostile(sim, player, co->player)) return;
         const Vec3 cp = w.get<Transform>(c).pos;
         if (!m_->isVisible(sim, player, cp)) return;
         Vec3 off = flat(cp - pos);
-        const Fixed l = off.length();
-        if (l.raw <= 0 || l > range || off.dot(dir) < tr.snapCos * l) return;
+        const Real l = off.length();
+        if (l <= Real{} || l > range || off.dot(dir) < tr.snapCos * l) return;
         if (!best.valid() || l < bestD || (l == bestD && c.index < best.index)) { best = c; bestD = l; }
     });
     if (!best.valid()) return dir;
     return fxNormalize(flat(w.get<Transform>(best).pos - pos));
 }
 
-void Arsenal::hitscan(Simulation& sim, Entity hero, uint8_t player, size_t weapon, Vec3 from, Vec3 dir, Fixed damage) {
+void Arsenal::hitscan(Simulation& sim, Entity hero, uint8_t player, size_t weapon, Vec3 from, Vec3 dir, Real damage) {
     World& w = sim.world();
     const MapGrid& g = m_->state(sim).grid;
     const UnitType& ht = m_->rules().types[w.get<Unit>(hero).type];
     const WeaponDef& wd = ht.weapons[weapon];
     // walls: the first cell along the ray no ground unit can enter
-    Fixed reach = wd.range;
-    const Fixed step = Fixed::fromRatio(1, 8);
-    for (Fixed d = step; d <= wd.range; d += step) {
+    Real reach = wd.range;
+    const Real step = Real::fromRatio(1, 8);
+    for (Real d = step; d <= wd.range; d += step) {
         const Vec3 q = from + dir * d;
         if (!g.passable(g.cellX(q.x), g.cellY(q.z), kLayerGround)) { reach = d; break; }
     }
-    Entity best; Fixed bestAlong;
-    m_->state(sim).hash.query(from + dir * (reach / 2), reach / 2 + Fixed::fromInt(2), [&](Entity c) {
+    Entity best; Real bestAlong;
+    m_->state(sim).hash.query(from + dir * (reach / 2), reach / 2 + Real::fromInt(2), [&](Entity c) {
         if (c == hero || !w.alive(c)) return;
         const Unit* cu = w.tryGet<Unit>(c);
         const Owner* co = w.tryGet<Owner>(c);
-        if (!cu || !co || cu->hp.raw <= 0 || (cu->flags & kUnitOffMap)) return;
+        if (!cu || !co || cu->hp <= Real{} || (cu->flags & kUnitOffMap)) return;
         const UnitType& ct = m_->rules().types[cu->type];
         if (ct.invulnerable || !weaponTargetMatches(wd, ct.layer, ct.tags)) return;
         if (!m_->hostile(sim, player, co->player) && !(rules_.hitsNeutral && co->player == 0)) return;
         const Vec3 off = flat(w.get<Transform>(c).pos - from);
-        const Fixed along = off.dot(dir);
-        if (along.raw < 0 || along > reach + ct.radius) return;
-        const Fixed side2 = off.dot(off) - along * along;
+        const Real along = off.dot(dir);
+        if (along < Real{} || along > reach + ct.radius) return;
+        const Real side2 = off.dot(off) - along * along;
         if (side2 > ct.radius * ct.radius) return;
         if (!best.valid() || along < bestAlong || (along == bestAlong && c.index < best.index)) { best = c; bestAlong = along; }
     });
@@ -391,10 +391,10 @@ void Arsenal::fire(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player)
         h.aimTrigger=trigger;h.aimActive=aiming;
         trigger=trigger||h.aimPending;
         if(trigger&&sim.tick()<h.aimUntil)return;
-        if(trigger&&sim.tick()>=h.readyAt&&h.preciseRemaining.raw<=0)h.aimPending=false;
+        if(trigger&&sim.tick()>=h.readyAt&&h.preciseRemaining <= Real{})h.aimPending=false;
     }
     }
-    if (!trigger || sim.tick() < h.readyAt || h.preciseRemaining.raw > 0) return;
+    if (!trigger || sim.tick() < h.readyAt || h.preciseRemaining > Real{}) return;
     if (size_t(h.current) >= h.ammo.size() || h.ammo[size_t(h.current)] == 0) { fallBack(h); return; }
     Unit& u = w.get<Unit>(hero);
     if (u.flags & (kUnitDisabled | kUnitInHand)) return;
@@ -407,11 +407,11 @@ void Arsenal::fire(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player)
     const Vec3 pos = w.get<Transform>(hero).pos;
     Vec3 dir = pilot.input.aim ? dirOf(pilot.input.aimAngle) : u.facing;
     dir = fxNormalize(flat(dir));
-    if (dir.lengthSq().raw == 0) dir = {Fixed{}, Fixed{}, kOne};
-    const Fixed range = wd.range + m_->stat(sim, hero, Stat::Range);
+    if (dir.lengthSq() == Real{}) dir = {Real{}, Real{}, kOne};
+    const Real range = wd.range + m_->stat(sim, hero, Stat::Range);
     dir = snap(sim, hero, player, dir, range);
     u.facing = dir;
-    const Fixed atkSpeed = fxMax(m_->stat(sim, hero, Stat::AttackSpeed), Fixed::fromRatio(1, 10));
+    const Real atkSpeed = fxMax(m_->stat(sim, hero, Stat::AttackSpeed), Real::fromRatio(1, 10));
     const bool precise = wd.preciseCooldown && preciseCadence_;
     const bool held = pilot.input.fire || (pilot.input.aim && td->rules().aimFires);
     const uint32_t budget = precise && held ? lib::mechanics::kMaxCadenceShotsPerTick : 1;
@@ -424,27 +424,27 @@ void Arsenal::fire(Simulation& sim, ArsenalHand& h, Entity hero, uint8_t player)
     } else {
         const int64_t cd = ((wd.cooldown / atkSpeed) * int64_t(sim.tickRate())).toInt();
         h.readyAt = sim.tick() + uint32_t(std::max<int64_t>(1, cd));
-        h.preciseRemaining = Fixed{};
+        h.preciseRemaining = Real{};
     }
     if (h.ammo[slot] > 0) --h.ammo[slot];
-    const Fixed damage = wd.damage * m_->stat(sim, hero, Stat::Damage);
-    sim.emit({kEvAttack, player, hero, kNullEntity, int64_t(wi), pos + dir * (t.radius + Fixed::fromRatio(15, 100))});   // at the muzzle: the flash and the sound
+    const Real damage = wd.damage * m_->stat(sim, hero, Stat::Damage);
+    sim.emit({kEvAttack, player, hero, kNullEntity, int64_t(wi), pos + dir * (t.radius + Real::fromRatio(15, 100))});   // at the muzzle: the flash and the sound
     const int32_t base = DirectControl::angleOf(dir);
     for (int k = 0; k < aw.pellets; ++k) {
         int32_t angle = base;
-        if (aw.pellets > 1) angle += int32_t((aw.spread * (2 * k - (aw.pellets - 1)) / (2 * (aw.pellets - 1))).raw);   // even fan
+        if (aw.pellets > 1) angle += int32_t(q16((aw.spread * (2 * k - (aw.pellets - 1)) / (2 * (aw.pellets - 1)))));   // even fan
         const Vec3 d = dirOf(angle);
-        if (wd.projectileSpeed.raw <= 0) { hitscan(sim, hero, player, size_t(wi), pos, d, damage); continue; }
+        if (wd.projectileSpeed <= Real{}) { hitscan(sim, hero, player, size_t(wi), pos, d, damage); continue; }
         Projectile pr;
         pr.source = hero; pr.owner = player; pr.speed = wd.projectileSpeed;
         pr.damage = damage; pr.splash = wd.splash; pr.damageType = wd.damageType;
         pr.layers = uint8_t(wd.targets | kLayerFreeFire | (rules_.hitsNeutral ? kLayerHitsNeutral : 0));
         pr.sourceType = u.type; pr.weapon = int8_t(wi);
-        const Vec3 start = m_->lift(sim, pos, Fixed::fromRatio(6, 10));
-        pr.aim = wd.flight.enabled ? start + d * range : m_->lift(sim, pos + d * range, Fixed::fromRatio(4, 10));   // no program: lands at full range (grenade)
+        const Vec3 start = m_->lift(sim, pos, Real::fromRatio(6, 10));
+        pr.aim = wd.flight.enabled ? start + d * range : m_->lift(sim, pos + d * range, Real::fromRatio(4, 10));   // no program: lands at full range (grenade)
         m_->initProjectileProgram(sim, pr, start);
         Entity p = w.create();
-        w.add<Transform>(p, Transform{start, start, Fixed{}});
+        w.add<Transform>(p, Transform{start, start, Real{}});
         w.add<Projectile>(p, pr);
         w.add<Owner>(p, Owner{player});
     }
@@ -463,17 +463,17 @@ void Arsenal::tick(Simulation& sim) {
     for (size_t pl = 1; pl < st->hands.size(); ++pl) {
         ArsenalHand& h = st->hands[pl];
         const Entity hero = td->heroOf(sim, uint8_t(pl));
-        if (!w.alive(hero) || w.get<Unit>(hero).hp.raw <= 0) continue;
+        if (!w.alive(hero) || w.get<Unit>(hero).hp <= Real{}) continue;
         if (hero != h.hero || h.ammo.empty()) loadout(sim, h, hero, uint8_t(pl), h.hero.valid());   // a new hero: respawned
     }
     crates(sim, *st);
     for (size_t pl = 1; pl < st->hands.size(); ++pl) {
         ArsenalHand& h = st->hands[pl];
         const Entity hero = h.hero;
-        if (!w.alive(hero) || w.get<Unit>(hero).hp.raw <= 0 || hero != td->heroOf(sim, uint8_t(pl))) continue;
+        if (!w.alive(hero) || w.get<Unit>(hero).hp <= Real{} || hero != td->heroOf(sim, uint8_t(pl))) continue;
         if (auto* c = w.tryGet<Combat>(hero)) { c->target = kNullEntity; c->autoTarget = false; }   // the hand fires, not the unit's weapon system
         if (preciseCadence_) {
-            const Fixed speed = fxMax(m_->stat(sim, hero, Stat::AttackSpeed), Fixed::fromRatio(1, 10));
+            const Real speed = fxMax(m_->stat(sim, hero, Stat::AttackSpeed), Real::fromRatio(1, 10));
             h.preciseRemaining = lib::mechanics::advanceWeaponCadence(h.preciseRemaining, sim.dt() * speed, true);
         }
         if (!m_->driving() || !m_->driving()->isDriving(sim, hero))

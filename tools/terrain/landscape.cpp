@@ -40,7 +40,7 @@ int main(int argc,char** argv){try{
     const auto bankWidthCm=doc.getInt("bankWidthCm",600),grassSandLimit=doc.getInt("grassSandLimitPermille",50),grassMaxElevation=doc.getInt("grassMaxElevationCm",2500);
     if(bankWidthCm<100||bankWidthCm>10000||grassSandLimit<0||grassSandLimit>1000||grassMaxElevation< -1000000||grassMaxElevation>1000000)throw std::runtime_error("invalid native shore/grass recipe");
     EarthworksLayer earth(50,[&](int64_t x,int64_t z){auto h=alpineHeightCm(settings,peaks,x,z,int32_t(doc.getInt("valleyHalfWidthCm",0)),int32_t(doc.getInt("valleyBlendCm",10000)));
-        if(doc.getBool("alignRiverGrade",false)&&!water.surfaces.empty()&&water.surfaces[0].mesh.useGrade)h+=int32_t((lib::nereid::waterGradeOffset(water.surfaces[0].mesh.grade,{Fixed::fromRatio(x,100),{},Fixed::fromRatio(z,100)})*100_fx).floorInt());return h;});
+        if(doc.getBool("alignRiverGrade",false)&&!water.surfaces.empty()&&water.surfaces[0].mesh.useGrade)h+=int32_t((lib::nereid::waterGradeOffset(water.surfaces[0].mesh.grade,{Real::fromRatio(x,100),{},Real::fromRatio(z,100)})*100_fx).floorInt());return h;});
     if(doc["brushes"].size()>64)throw std::runtime_error("too many terrain brushes");
     for(const auto& b:doc["brushes"].items())earth.sculpt({b.getInt("xCm"),b.getInt("zCm"),int32_t(b.getInt("radiusCm")),int32_t(b.getInt("depthCm")),b.getStr("mode","fill")=="dig"?EarthworkMode::Dig:EarthworkMode::Fill});
     const auto& bounds=doc["tiles"];const int64_t x0=bounds.getInt("minX"),z0=bounds.getInt("minZ"),x1=bounds.getInt("maxX"),z1=bounds.getInt("maxZ");
@@ -68,14 +68,14 @@ int main(int argc,char** argv){try{
     const int64_t minX=x0*6400,minZ=z0*6400,nx=(x1-x0)*64+1,nz=(z1-z0)*64+1;
     for(int64_t j=0;j<nz;++j)for(int64_t i=0;i<nx;++i){
         const int64_t x=minX+i*100,z=minZ+j*100;const auto h=earth.sampleHeightCm(x,z);
-        const Vec2 point{Fixed::fromRatio(x,100),Fixed::fromRatio(z,100)};
+        const Vec2 point{Real::fromRatio(x,100),Real::fromRatio(z,100)};
         ShoreCover mask;int64_t legacyWater=0;bool first=true;
         for(const auto& w:water.surfaces) {
             const auto local=lib::nereid::gradedWaterBody(w.body,w.mesh.useGrade?&w.mesh.grade:nullptr,{point.x,{},point.y});
             if(first){legacyWater=(local.surfaceY*100_fx).floorInt();first=false;}
             const auto distance=lib::nereid::waterFootprintDistance(w.body,w.useGeometry?&w.geometry:nullptr,point);
             if(!distance)continue;
-            const auto candidate=shoreCover(*distance,Fixed::fromRatio(h,100)-local.surfaceY,Fixed::fromRatio(bankWidthCm,100));
+            const auto candidate=shoreCover(*distance,Real::fromRatio(h,100)-local.surfaceY,Real::fromRatio(bankWidthCm,100));
             mask.sandPermille=std::max(mask.sandPermille,candidate.sandPermille);
             mask.wetPermille=std::max(mask.wetPermille,candidate.wetPermille);
         }
@@ -94,8 +94,8 @@ int main(int argc,char** argv){try{
     FoliageSpecies species;species.id=1;species.biomeMask=0xffffffffu;species.scaleMinPermille=650;species.scaleMaxPermille=1250;
     ScatterSettings scatterSettings;scatterSettings.seed=settings.seed;scatterSettings.spacingCm=550;scatterSettings.densityPermille=760;
     const auto wetAt=[&](int64_t x,int64_t z,int32_t margin){
-        for(const auto& w:water.surfaces){auto g=w.geometry;for(auto& p:g.points)p.halfWidth+=Fixed::fromRatio(margin,100);
-            if(lib::nereid::coversWaterBody(w.body,w.useGeometry?&g:nullptr,{Fixed::fromRatio(x,100),{},Fixed::fromRatio(z,100)}))return true;}return false;
+        for(const auto& w:water.surfaces){auto g=w.geometry;for(auto& p:g.points)p.halfWidth+=Real::fromRatio(margin,100);
+            if(lib::nereid::coversWaterBody(w.body,w.useGeometry?&g:nullptr,{Real::fromRatio(x,100),{},Real::fromRatio(z,100)}))return true;}return false;
     };
     for(const auto& at:scatter(settings,{},scatterSettings,region,{species})){
         const auto h=earth.sampleHeightCm(at.xCm,at.zCm);

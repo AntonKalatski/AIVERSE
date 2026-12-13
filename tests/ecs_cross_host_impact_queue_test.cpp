@@ -47,7 +47,7 @@ public:
             projectile,shooter,primary,Vec3{},10_fx,2_fx
         })==1,"first impact sequence mismatch");
         check(lg::enqueueOrderedImpact(world,{
-            projectile,shooter,secondary,Vec3{},10_fx,Fixed{}
+            projectile,shooter,secondary,Vec3{},10_fx,Real{}
         })==2,"second impact sequence mismatch");
 
         lg::addOrderedImpactResolutionSystem(sim,"shared-ordered-impacts",
@@ -68,12 +68,12 @@ public:
                     // barrier, even though it was enqueued inside this one.
                     check(target==primary,"unexpected first direct target");
                     check(lg::enqueueOrderedImpact(current.world(),{
-                        projectile,shooter,primary,Vec3{},3_fx,Fixed{}
+                        projectile,shooter,primary,Vec3{},3_fx,Real{}
                     })==3,"nested impact sequence mismatch");
                 }
             },
             [this](Simulation& current,const lg::QueuedProjectileImpact& request,
-                   Vec3 point,Fixed radius,auto&& visit) {
+                   Vec3 point,Real radius,auto&& visit) {
                 check(request.sequence==1 && point==Vec3{} &&
                       radius==2_fx,"unexpected splash query");
                 current.world().resource<HitTrace>()->stages.push_back(30);

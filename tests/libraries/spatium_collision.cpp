@@ -6,7 +6,7 @@
 using namespace aiverse;
 using namespace aiverse::world;
 static void check(bool ok){if(!ok){std::cerr<<"SPATIUM collision parity failure\n";std::exit(1);}}
-static Vec3 point(int x,int y,int z){return {Fixed::fromInt(x),Fixed::fromInt(y),Fixed::fromInt(z)};}
+static Vec3 point(int x,int y,int z){return {Real::fromInt(x),Real::fromInt(y),Real::fromInt(z)};}
 static Bounds box(int x,int y,int z,int extent){return {point(x,y,z),point(x+extent,y+extent,z+extent)};}
 static std::vector<uint32_t> scan(const SpatialWorld& world,Bounds b){
     std::vector<uint32_t> out;
@@ -89,15 +89,15 @@ int main(){
             sameHit(actual,scanCast(world,p,d,half));++casts;
             if(actual.hit)++hits;else ++misses;
             bool blocked=false;
-            const auto center=(b.min+b.max)*Fixed::fromRatio(1,2);
-            const auto extent=(b.max-b.min)*Fixed::fromRatio(1,2);
+            const auto center=(b.min+b.max)*Real::fromRatio(1,2);
+            const auto extent=(b.max-b.min)*Real::fromRatio(1,2);
             for(auto id:scan(world,b)){
                 if(id!=701||world.castCollider(id,center,{},extent).hit){blocked=true;break;}
             }
             check(world.blocked(b)==blocked);blockedCount+=blocked;
         }
-        const Fixed low=Fixed::fromRaw(std::numeric_limits<int64_t>::min());
-        const Fixed high=Fixed::fromRaw(std::numeric_limits<int64_t>::max());
+        const Real low=fromQ16(std::numeric_limits<int64_t>::min());
+        const Real high=fromQ16(std::numeric_limits<int64_t>::max());
         check(world.query({{low,low,low},{high,high,high}})==scan(world,{{low,low,low},{high,high,high}}));
         check(!world.add({999,{{low,0_fx,0_fx},{1_fx,1_fx,1_fx}}}));
         const auto before=world.mutationVersion();
@@ -119,27 +119,27 @@ int main(){
     SpatialWorld tie(4);
     check(tie.add({9,box(0,0,0,2)}));check(tie.add({2,box(0,0,0,2)}));
     auto hit=tie.cast(point(-2,1,1),point(4,0,0));
-    check(hit.hit&&hit.id==2&&hit.fraction==Fixed::fromRatio(1,2)&&hit.normal==point(-1,0,0));
+    check(hit.hit&&hit.id==2&&hit.fraction==Real::fromRatio(1,2)&&hit.normal==point(-1,0,0));
     const auto swept=tie.cast(point(-2,1,1),point(4,0,0),point(1,1,1));
-    check(swept.hit&&swept.id==2&&swept.fraction==Fixed::fromRatio(1,4));
+    check(swept.hit&&swept.id==2&&swept.fraction==Real::fromRatio(1,4));
     check(tie.removeIfGeneration(2,tie.colliderGeneration(2)));
     check(tie.cast(point(-2,1,1),point(4,0,0)).id==9);
     tie.clear();
     check(tie.addTriangle(4,{point(-4,0,-4),point(4,0,-4),point(0,0,4)}));
     hit=tie.cast(point(0,3,0),point(0,-6,0));
-    check(hit.hit&&hit.id==4&&hit.fraction==Fixed::fromRatio(1,2));
+    check(hit.hit&&hit.id==4&&hit.fraction==Real::fromRatio(1,2));
     sameHit(hit,scanCast(tie,point(0,3,0),point(0,-6,0),{}));
     check(tie.add({4,box(20,20,20,2)}));
     check(!tie.cast(point(0,3,0),point(0,-6,0)).hit);
-    check(tie.cell({Fixed::fromRaw(-1),-4_fx,-5_fx})==Cell({-1,-1,-2}));
+    check(tie.cell({fromQ16(-1),-4_fx,-5_fx})==Cell({-1,-1,-2}));
     tie.clear();
-    const auto eps=Fixed::fromRaw(1);
+    const auto eps=fromQ16(1);
     check(tie.add({1,{point(-4,-1,-1),point(0,1,1)}}));
     check(tie.add({2,{point(0,-1,-1),point(4,1,1)}}));
     check(tie.query({{}, {}})==std::vector<uint32_t>({1,2}));
     check(tie.query({{-eps,0_fx,0_fx},{-eps,0_fx,0_fx}})==std::vector<uint32_t>{1});
     check(tie.query({{eps,0_fx,0_fx},{eps,0_fx,0_fx}})==std::vector<uint32_t>{2});
-    const Fixed far=Fixed::fromInt(int64_t(1)<<35);
+    const Real far=Real::fromInt(int64_t(1)<<35);
     const Bounds huge{{-far,0_fx,0_fx},{far,0_fx,0_fx}};
     check(tie.query(huge)==std::vector<uint32_t>({1,2}));
     std::cout<<"SPATIUM collision parity PASS queries="<<queries<<" casts="<<casts

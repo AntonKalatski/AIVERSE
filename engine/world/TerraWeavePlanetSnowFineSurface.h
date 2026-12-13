@@ -6,7 +6,7 @@
 #include "TerraWeavePlanetSnowTrackField.h"
 
 namespace aiverse::terraweave {
-static_assert(planetSnowMeshOne==Fixed::kOne);
+static_assert(planetSnowMeshOne==kQ16One);
 struct PlanetSnowFineConfig {
     // Explicit physical resolution. A 128x grid can resolve the centres
     // of 64 power-of-two contact bins. Smaller settings may miss traces.
@@ -65,8 +65,8 @@ inline std::shared_ptr<const PlanetSnowSurfaceSnapshot> freezePlanetSnowFineSurf
                 const auto original=substrate->corner(b,key.face,i,j);
                 const auto height=coarse->geometry->corner(b,key.face,i,j);
                 const auto depth=int32_t(height)-original;
-                const auto radius=def.radius+Fixed::fromRatio(height,16);
-                if(depth<0||depth>3200||radius<=Fixed{}||radius>Fixed::fromInt(1500))return {};
+                const auto radius=def.radius+Real::fromRatio(height,16);
+                if(depth<0||depth>3200||radius<=Real{}||radius>Real::fromInt(1500))return {};
                 // Match existing coarse collision points exactly.
                 chord.top[size_t(k)]=planetSnowPoint(cube.cornerDir(key.face,i,j)*radius);
                 chord.depthRaw[size_t(k)]=uint32_t(depth)*(planetSnowMeshOne/16);
@@ -75,8 +75,8 @@ inline std::shared_ptr<const PlanetSnowSurfaceSnapshot> freezePlanetSnowFineSurf
                 [&](uint32_t u,uint32_t v)->std::optional<PlanetSnowMeshVertex>{
                     const auto a=int64_t(key.x)*planetSnowMeshOne+u,bb=int64_t(key.y)*planetSnowMeshOne+v;
                     const auto [f,ca,cb]=canonicalPlanetSnowChart(n,key.face,a,bb);
-                    const auto up=planetSnowPoint(cube.dirFromFace(f,Fixed::fromRaw(ca),Fixed::fromRaw(cb)));
-                    const auto residual=field->residualRaw(id,f,Fixed::fromRaw(ca),Fixed::fromRaw(cb));
+                    const auto up=planetSnowPoint(cube.dirFromFace(f,fromQ16(ca),fromQ16(cb)));
+                    const auto residual=field->residualRaw(id,f,fromQ16(ca),fromQ16(cb));
                     auto point=chord.sample(u,v,up,residual);if(!point)return {};
                     const auto& p=point->position;
                     const double radiusSquared=double(p[0])*p[0]+double(p[1])*p[1]+double(p[2])*p[2];

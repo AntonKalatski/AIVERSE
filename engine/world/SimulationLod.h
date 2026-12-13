@@ -34,7 +34,7 @@ inline SimulationLodConfig readSimulationLod(const Json& j){
     auto read=[&](const char* key,uint32_t fallback,uint32_t max){
         if(!j.has(key))return fallback;
         auto n=j[key].integer(-1);
-        if(!j[key].isNumber()||n<0||uint64_t(n)>max||j[key].fx()!=Fixed::fromInt(n))
+        if(!j[key].isNumber()||n<0||uint64_t(n)>max||j[key].fx()!=Real::fromInt(n))
             throw JsonError(std::string("simulationLod.")+key+": invalid integer");
         return uint32_t(n);
     };

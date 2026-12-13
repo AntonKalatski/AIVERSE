@@ -56,12 +56,12 @@ inline ShorePatchClimate sampleShorePatchClimate(
             throw std::out_of_range("TerraWeave ecology sample outside world");
         const int32_t heightCm=soil.sampleHeightCm(x,z);
         const Vec3 sampleAt{
-            Fixed::fromRatio(x,100),
-            Fixed::fromRatio(heightCm,100),
-            Fixed::fromRatio(z,100)};
+            Real::fromRatio(x,100),
+            Real::fromRatio(heightCm,100),
+            Real::fromRatio(z,100)};
         const auto resolved=water.sample(sampleAt);
         if(!resolved.found || !resolved.submerged)continue;
-        const int64_t surface=resolved.surfaceY.raw*100/Fixed::kOne;
+        const int64_t surface=q16(resolved.surfaceY)*100/kQ16One;
         const int64_t depth=surface-heightCm;
         if(depth>=2){
             ++flooded;

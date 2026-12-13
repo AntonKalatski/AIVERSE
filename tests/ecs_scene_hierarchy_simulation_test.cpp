@@ -8,7 +8,7 @@
 using namespace aiverse;
 static LocalTransform at(int x){
     LocalTransform value;
-    value.position.x=Fixed::fromInt(x);
+    value.position.x=Real::fromInt(x);
     return value;
 }
 class HierarchyModule : public GameModule {
@@ -41,7 +41,7 @@ int main(){
     AIVERSE_TEST_CHECK(game->hierarchy->lastUpdated()==2);
     auto check=[&](int x) {
         const auto* world=sim.world().tryGetConst<WorldTransform>(game->child);
-        AIVERSE_TEST_CHECK(world && world->position.x==Fixed::fromInt(x));
+        AIVERSE_TEST_CHECK(world && world->position.x==Real::fromInt(x));
         auto matrix=render::hierarchyMatrix(*world);
         AIVERSE_TEST_CHECK(matrix.at(0,3)==float(x));
     };

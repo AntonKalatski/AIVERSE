@@ -41,10 +41,10 @@ TEST(colliders_are_static_circles_not_units) {
         {"type":"post","owner":0,"pos":[6.5,3.5]},{"type":"rock","owner":0,"pos":[20.5,3.5]})", false));
     const auto& c = mod(*sim).state(*sim).colliders;
     CHECK(unitsOfType(*sim, "post") == 0 && unitsOfType(*sim, "rock") == 1 && unitsOfType(*sim, "walker") == 1);
-    const Vec2 first{Fixed::fromRatio(13, 2), Fixed::fromRatio(17, 2)};
-    CHECK(c.items.size() == 2 && c.items[0].p == first && c.items[0].r == Fixed::fromRatio(2, 5));
+    const Vec2 first{Real::fromRatio(13, 2), Real::fromRatio(17, 2)};
+    CHECK(c.items.size() == 2 && c.items[0].p == first && c.items[0].r == Real::fromRatio(2, 5));
     int n = 0;
-    c.query({Fixed::fromInt(6), Fixed::fromInt(8)}, Fixed::fromInt(1), game::kLayerGround, [&](size_t i, const auto&) { CHECK(i == 0); ++n; });
+    c.query({Real::fromInt(6), Real::fromInt(8)}, Real::fromInt(1), game::kLayerGround, [&](size_t i, const auto&) { CHECK(i == 0); ++n; });
     CHECK(n == 1);
     // a collider needs a radius and no structure block
     bool threw = false;
@@ -57,19 +57,19 @@ TEST(colliders_walkers_go_round_and_never_step_in) {
     auto sim = makeSimJson(kColliderRules, directControlMap(R"({"type":"walker","owner":1,"pos":[2.5,8.5]},{"type":"post","owner":0,"pos":[6.5,8.5]},
         {"type":"post","owner":0,"pos":[9.5,8.6]})", false));
     Entity w = findType(*sim, "walker", 1);
-    Command c; c.player = 1; c.type = game::kCmdMove; c.units = {w}; c.point = {Fixed::fromRatio(29, 2), Fixed{}, Fixed::fromRatio(17, 2)};
+    Command c; c.player = 1; c.type = game::kCmdMove; c.units = {w}; c.point = {Real::fromRatio(29, 2), Real{}, Real::fromRatio(17, 2)};
     sim->submit(c);
     const auto& cs = mod(*sim).state(*sim).colliders;
-    Fixed closest = Fixed::fromInt(100);
+    Real closest = Real::fromInt(100);
     for (int t = 0; t < 20 * 12; ++t) {
         sim->step();
         const Vec2 p = sim->world().get<Transform>(w).pos.xz();
-        for (const auto& it : cs.items) closest = fxMin(closest, (p - it.p).length() - it.r - Fixed::fromRatio(3, 10));
+        for (const auto& it : cs.items) closest = fxMin(closest, (p - it.p).length() - it.r - Real::fromRatio(3, 10));
     }
     const Vec3 end = sim->world().get<Transform>(w).pos;
-    CHECK(closest > -Fixed::fromRatio(1, 50));   // never inside a post (a hair of the separation dead zone)
-    const Vec2 goal{Fixed::fromRatio(29, 2), Fixed::fromRatio(17, 2)};
-    CHECK((end.xz() - goal).length() < Fixed::fromInt(1));   // arrived (a move order stops within its arrival radius)
+    CHECK(closest > -Real::fromRatio(1, 50));   // never inside a post (a hair of the separation dead zone)
+    const Vec2 goal{Real::fromRatio(29, 2), Real::fromRatio(17, 2)};
+    CHECK((end.xz() - goal).length() < Real::fromInt(1));   // arrived (a move order stops within its arrival radius)
 }
 
 TEST(colliders_stop_heroes_and_cars) {
@@ -78,7 +78,7 @@ TEST(colliders_stop_heroes_and_cars) {
     Entity hero = mod(*sim).directControl()->heroOf(*sim, 1);
     steer(*sim, 1, kEast);
     run(*sim, 2.0);
-    CHECK(tdPos(*sim, hero).x < Fixed::fromRatio(75, 10) - Fixed::fromRatio(69, 100) && tdPos(*sim, hero).x > Fixed::fromInt(6));
+    CHECK(tdPos(*sim, hero).x < Real::fromRatio(75, 10) - Real::fromRatio(69, 100) && tdPos(*sim, hero).x > Real::fromInt(6));
     // a car driven into one stops against it, as against any body that never moves
     auto car = makeSimJson(kColliderDriving, directControlMap(R"({"type":"guy","owner":1,"pos":[4.5,7.4]},{"type":"sedan","owner":0,"pos":[4.5,8.5]},
         {"type":"post","owner":0,"pos":[10.5,8.5]})", false));
@@ -87,14 +87,14 @@ TEST(colliders_stop_heroes_and_cars) {
     run(*car, 0.3);
     steer(*car, 1, kNorth);
     run(*car, 6.0);
-    CHECK(tdPos(*car, sedan).x < Fixed::fromRatio(105, 10) - Fixed::fromRatio(9, 10) && tdPos(*car, sedan).x > Fixed::fromInt(8));
-    CHECK(car->world().get<game::Unit>(sedan).hp < Fixed::fromInt(400));
+    CHECK(tdPos(*car, sedan).x < Real::fromRatio(105, 10) - Real::fromRatio(9, 10) && tdPos(*car, sedan).x > Real::fromInt(8));
+    CHECK(car->world().get<game::Unit>(sedan).hp < Real::fromInt(400));
 }
 
 TEST(colliders_save_and_load) {
     auto sim = makeSimJson(kColliderRules, directControlMap(R"({"type":"walker","owner":1,"pos":[2.5,8.5]},{"type":"post","owner":0,"pos":[6.5,8.5]})", false));
     Entity w = findType(*sim, "walker", 1);
-    Command c; c.player = 1; c.type = game::kCmdMove; c.units = {w}; c.point = {Fixed::fromRatio(29, 2), Fixed{}, Fixed::fromRatio(17, 2)};
+    Command c; c.player = 1; c.type = game::kCmdMove; c.units = {w}; c.point = {Real::fromRatio(29, 2), Real{}, Real::fromRatio(17, 2)};
     sim->submit(c);
     run(*sim, 1.5);
     const std::string save = sim->serialize();

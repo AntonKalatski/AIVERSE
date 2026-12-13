@@ -33,7 +33,7 @@ inline void considerWaterCandidate(WaterSample& sample,Entity entity,
     sample.bottomY=body.bottomY;
     sample.flow=waterCurrentWithVortices(body,geometry,field,vortices,position);
     sample.priority=body.priority;
-    sample.depth=fxClamp(body.surfaceY-position.y,Fixed{},body.surfaceY-body.bottomY);
+    sample.depth=fxClamp(body.surfaceY-position.y,Real{},body.surfaceY-body.bottomY);
     sample.found=true;
     sample.submerged=position.y<body.surfaceY && position.y>=body.bottomY;
 }

@@ -33,7 +33,7 @@ int dCarOf(lua_State* L, Vm& vm) {
 int dSpeed(lua_State* L, Vm& vm) {
     Driving* d = drivingOf(vm);
     Entity e;
-    if (!d || !unitArg(L, vm, 1, e)) { pushFx(L, Fixed{}); return 1; }
+    if (!d || !unitArg(L, vm, 1, e)) { pushFx(L, Real{}); return 1; }
     pushFx(L, d->speed(*vm.sim, e));
     return 1;
 }

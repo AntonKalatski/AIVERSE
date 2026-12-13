@@ -49,10 +49,10 @@ struct GenTriangle { Vec3 a, b, c; uint8_t area = 1; };   // area 0: solid only 
 struct GenBox { Vec3 min, max; uint8_t area = kGenNullArea; };
 
 struct GenConfig {
-    Fixed originX, originY, originZ;               // corner of column (0, 0), height 0
+    Real originX, originY, originZ;               // corner of column (0, 0), height 0
     int32_t width = 0, depth = 0;                  // columns
-    Fixed cell = Fixed::fromRatio(1, 2);           // column size
-    Fixed cellHeight = Fixed::fromRatio(1, 4);     // voxel height
+    Real cell = Real::fromRatio(1, 2);           // column size
+    Real cellHeight = Real::fromRatio(1, 4);     // voxel height
     int32_t sub = 4;                               // lattice steps per column (even, 2..16)
     int32_t height = 4096;                         // voxels above originY (<= 8191)
     int32_t agentHeight = 8, agentClimb = 2;       // voxels
@@ -233,7 +233,7 @@ inline bool validGenConfig(const GenConfig& c, std::string* err = nullptr) {
     if (c.width <= 0 || c.depth <= 0 || c.sub < 2 || c.sub > 16 || (c.sub & 1) || int64_t(c.width) * c.sub > kGenLattice ||
         int64_t(c.depth) * c.sub > kGenLattice)
         return fail("navgen: grid exceeds the exact lattice (width * sub <= 8192, sub even 2..16)");
-    if (c.cell.raw <= 0 || c.cellHeight.raw <= 0 || c.height < 1 || c.height > kGenLattice - 1) return fail("navgen: invalid cell or height");
+    if (c.cell <= Real{} || c.cellHeight <= Real{} || c.height < 1 || c.height > kGenLattice - 1) return fail("navgen: invalid cell or height");
     if (c.agentHeight < 1 || c.agentClimb < 0 || c.agentRadius < 0 || c.agentRadius > 64 || c.slopeRise < 0 || c.slopeRun < 1 ||
         c.slopeRise > 4096 || c.slopeRun > 4096)
         return fail("navgen: invalid agent");
@@ -250,10 +250,10 @@ inline bool snapGeometry(const GenConfig& c, const std::vector<GenTriangle>& tri
                          std::string* err = nullptr) {
     using namespace gen_detail;
     out = {};
-    auto lx = [&](Fixed v, Fixed o) { return roundDiv((v.raw - o.raw) * c.sub, c.cell.raw); };
-    auto ly = [&](Fixed v) { return roundDiv(v.raw - c.originY.raw, c.cellHeight.raw); };
+    auto lx = [&](Real v, Real o) { return roundDiv((q16(v) - q16(o)) * c.sub, q16(c.cell)); };
+    auto ly = [&](Real v) { return roundDiv(q16(v) - q16(c.originY), q16(c.cellHeight)); };
     // ratio of vertical to horizontal lattice units, reduced: hy / hx = p / q
-    int64_t p = c.cellHeight.raw * c.sub, q = c.cell.raw;
+    int64_t p = q16(c.cellHeight) * c.sub, q = q16(c.cell);
     { int64_t a = p, b = q; while (b) { const int64_t t = a % b; a = b; b = t; } p /= a; q /= a; }
     const uint64_t left = uint64_t(p) * uint64_t(p), right = uint64_t(q) * uint64_t(q);
     if (p > (int64_t(1) << 20) || q > (int64_t(1) << 20)) { if (err) *err = "navgen: cell / cellHeight ratio too fine"; return false; }
@@ -808,7 +808,7 @@ public:
     }
 private:
     void dirtyBox(const GenBox& b) {
-        const auto cx = [&](Fixed v, Fixed o) { return int32_t(gen_detail::floorDiv(v.raw - o.raw, cfg_.cell.raw)); };
+        const auto cx = [&](Real v, Real o) { return int32_t(gen_detail::floorDiv(q16(v) - q16(o), q16(cfg_.cell))); };
         GenWindow r{cx(b.min.x, cfg_.originX) - 1, cx(b.min.z, cfg_.originZ) - 1, cx(b.max.x, cfg_.originX) + 1, cx(b.max.z, cfg_.originZ) + 1};
         r = r.grow(0, cfg_.width, cfg_.depth);
         r.x0 = std::max(r.x0, 0); r.z0 = std::max(r.z0, 0);

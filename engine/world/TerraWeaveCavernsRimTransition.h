@@ -12,20 +12,20 @@
 
 namespace aiverse::terraweave::caverns {
 inline Vec3 rimPoint(const SurfaceVertexKey& k){
-    return {Fixed::fromRaw(k[0]),Fixed::fromRaw(k[1]),Fixed::fromRaw(k[2])};
+    return {fromQ16(k[0]),fromQ16(k[1]),fromQ16(k[2])};
 }
 // Trim an exclusively owned isolated shaft section at an exact horizontal
 // plane. Owner replaces this whole source, not arbitrary intersecting cave
 // chunks. Adjacent owners must use identical clipping or be absent.
 inline std::vector<world::Triangle> trimOwnedSdfShaft(
-        std::span<const world::Triangle> source,Fixed plane){
+        std::span<const world::Triangle> source,Real plane){
     if(source.empty()||source.size()>32767)throw std::invalid_argument("Caverns shaft trim budget");
     std::vector<world::Triangle> out;
     const auto intersection=[&](Vec3 a,Vec3 b){
         if(surfaceVertexKey(b)<surfaceVertexKey(a))std::swap(a,b);
-        const double t=double(plane.raw-a.y.raw)/double(b.y.raw-a.y.raw);
-        const auto interpolate=[&](Fixed x,Fixed y){return Fixed::fromRaw(x.raw+
-            int64_t(std::llround(double(y.raw-x.raw)*t)));};
+        const double t=double(q16(plane)-q16(a.y))/double(q16(b.y)-q16(a.y));
+        const auto interpolate=[&](Real x,Real y){return fromQ16(q16(x)+
+            int64_t(std::llround(double(q16(y)-q16(x))*t)));};
         return Vec3{interpolate(a.x,b.x),plane,interpolate(a.z,b.z)};
     };
     for(const auto& tri:source){
@@ -54,7 +54,7 @@ inline std::vector<world::Triangle> trimOwnedSdfShaft(
 }
 using DirectedRimEdges=std::map<SurfaceEdgeKey,std::pair<SurfaceVertexKey,SurfaceVertexKey>>;
 inline DirectedRimEdges retainedSdfPlaneBoundary(
-        std::span<const world::Triangle> retained,Fixed plane){
+        std::span<const world::Triangle> retained,Real plane){
     if(retained.empty()||retained.size()>65534)throw std::invalid_argument("Caverns retained shaft budget");
     struct Incidence {unsigned count=0;SurfaceVertexKey from{},to{};};
     std::map<SurfaceEdgeKey,Incidence> edges;
@@ -118,7 +118,7 @@ inline std::vector<SurfaceVertexKey> orderShaftRing(
 }
 inline CaveRimTransition buildCaveRimTransition(const CaveSurfaceRim& terrain,
         const Entrance& entrance,std::span<const world::Triangle> retained,
-        Fixed lowerPlane,uint64_t surfaceEpoch,uint64_t authorityRevision){
+        Real lowerPlane,uint64_t surfaceEpoch,uint64_t authorityRevision){
     if(terrain.entranceId!=entrance.id||!surfaceEpoch||!authorityRevision||
        entrance.radiusCm<=0||terrain.ring.size()<3||terrain.ring.size()>8192)
         throw std::invalid_argument("Caverns collar identity");
@@ -187,8 +187,8 @@ inline CaveSurfaceGroupPlan refineSurfaceGroupForRimGrid(CaveSurfaceGroupPlan pl
     if(!resolution||resolution>64||spacingCm<=0||spacingCm>10000||
        plan.patches.size()>64)throw std::invalid_argument("Caverns rim grid refinement budget");
     const int64_t spanCm=int64_t(resolution)*spacingCm;
-    if((spanCm*Fixed::kOne)%100)throw std::invalid_argument("Caverns rim grid Q16 span");
-    const int64_t grid=Fixed::fromRatio(spanCm,100).raw;
+    if((spanCm*kQ16One)%100)throw std::invalid_argument("Caverns rim grid Q16 span");
+    const int64_t grid=q16(Real::fromRatio(spanCm,100));
     std::map<SurfaceEdgeKey,std::vector<SurfaceVertexKey>> splits;
     size_t splitCount=0;
     for(auto& rim:plan.rims){
@@ -271,7 +271,7 @@ inline CaveSurfaceGroupPlan refineSurfaceGroupForRimGrid(CaveSurfaceGroupPlan pl
     for(const auto& [cell,patch]:plan.patches)for(const unsigned axis:{0u,2u}){
         auto neighbor=cell;if(axis==0)++neighbor.x;else ++neighbor.z;
         const auto it=plan.patches.find(neighbor);if(it==plan.patches.end())continue;
-        const auto plane=Fixed::fromInt(int64_t(axis==0?neighbor.x:neighbor.z)*plan.tileMetres).raw;
+        const auto plane=q16(Real::fromInt(int64_t(axis==0?neighbor.x:neighbor.z)*plan.tileMetres));
         if(surfaceTileEdge(patch,axis,plane)!=surfaceTileEdge(it->second,axis,plane))
             throw std::invalid_argument("Caverns refined terrain seam mismatch");
     }

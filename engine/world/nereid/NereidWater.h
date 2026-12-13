@@ -16,10 +16,10 @@ struct WaterBodyComponent {
     WaterKind kind=WaterKind::Lake;
     WaterFootprint footprint=WaterFootprint::Box;
     Vec3 center{};
-    Fixed surfaceY=1_fx;
-    Fixed bottomY{};
+    Real surfaceY=1_fx;
+    Real bottomY{};
     Vec2 halfExtents{1_fx,1_fx};  // X/Z when footprint==Box
-    Fixed radius=1_fx;           // horizontal when footprint==Disc
+    Real radius=1_fx;           // horizontal when footprint==Disc
     Vec3 flow{};                 // metres/second, deterministic baseline
     int32_t priority=0;          // larger overrides smaller at overlaps
     bool enabled=true;
@@ -33,9 +33,9 @@ struct WaterProbeComponent { Vec3 position{}; };
 struct WaterSample {
     Entity body=kNullEntity;
     WaterKind kind=WaterKind::Lake;
-    Fixed surfaceY{};
-    Fixed bottomY{};
-    Fixed depth{};
+    Real surfaceY{};
+    Real bottomY{};
+    Real depth{};
     Vec3 flow{};
     int32_t priority=0;
     bool found=false;
@@ -50,8 +50,8 @@ inline bool validWaterBody(const WaterBodyComponent& b) {
     if(!b.enabled || b.surfaceY<=b.bottomY)return false;
     switch(b.footprint) {
         case WaterFootprint::Infinite:return true;
-        case WaterFootprint::Box:return b.halfExtents.x>Fixed{} && b.halfExtents.y>Fixed{};
-        case WaterFootprint::Disc:return b.radius>Fixed{};
+        case WaterFootprint::Box:return b.halfExtents.x>Real{} && b.halfExtents.y>Real{};
+        case WaterFootprint::Disc:return b.radius>Real{};
         default:return false;
     }
 }

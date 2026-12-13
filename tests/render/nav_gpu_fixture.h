@@ -26,31 +26,31 @@
 
 namespace aiverse::nav::test {
 inline int run(gfx::Device& d){
-    try{
-        runNavigation(d);
-        runGraphSearch(d);
-        runPathQueryTwins(d);
-        runOrca(d);
-        runFunnel(d);
-        runLinks(d);
-        runGeneration(d);
-        runCorridor(d);
-        runCircles(d);
-        runComposite(d);
-        runGroups(d);
-        runScheduler(d);
-        runVolume(d);
-        runCells(d);
-        runSparseHierarchy(d);
-        runSparseFlow(d);
-        runSparseAnyAngle(d);
-        runSphere(d);
-        runSphereLod(d);
-        runSphereRoutes(d);
-        return 0;
-    }catch(const std::exception& e){
-        std::cerr<<"NAV GPU FAIL: "<<e.what()<<'\n';
-        return 1;
-    }
+    // Every fixture runs even after one fails, so a report lists all differing twins.
+    int failed=0;
+    auto one=[&](const char* name,void(*f)(gfx::Device&)){
+        try{f(d);}catch(const std::exception& e){std::cerr<<"NAV GPU FAIL ("<<name<<"): "<<e.what()<<'\n';++failed;}
+    };
+    one("runNavigation",runNavigation);
+    one("runGraphSearch",runGraphSearch);
+    one("runPathQueryTwins",runPathQueryTwins);
+    one("runOrca",runOrca);
+    one("runFunnel",runFunnel);
+    one("runLinks",runLinks);
+    one("runGeneration",runGeneration);
+    one("runCorridor",runCorridor);
+    one("runCircles",runCircles);
+    one("runComposite",runComposite);
+    one("runGroups",runGroups);
+    one("runScheduler",runScheduler);
+    one("runVolume",runVolume);
+    one("runCells",runCells);
+    one("runSparseHierarchy",runSparseHierarchy);
+    one("runSparseFlow",runSparseFlow);
+    one("runSparseAnyAngle",runSparseAnyAngle);
+    one("runSphere",runSphere);
+    one("runSphereLod",runSphereLod);
+    one("runSphereRoutes",runSphereRoutes);
+    return failed?1:0;
 }
 } // namespace aiverse::nav::test

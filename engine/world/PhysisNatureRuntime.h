@@ -124,8 +124,8 @@ public:
         if (config_.audio && t.audio)
             audio_.update(*t.audio, *frame_, v.focusX, v.focusY, v.focusZ, std::max(0.f, v.dt));
         if (config_.sky && t.prisma && authoredSky_.enabled) {
-            const Vec3 at{Fixed::fromInt(std::int64_t(std::lround(frameX_))), Fixed{},
-                          Fixed::fromInt(std::int64_t(std::lround(frameZ_)))};
+            const Vec3 at{Real::fromInt(std::int64_t(std::lround(frameX_))), Real{},
+                          Real::fromInt(std::int64_t(std::lround(frameZ_)))};
             applyPhysisSkyFrame(*t.prisma,
                 sky_.update(world, at, v.sourceToken, v.secondsPerTick, authoredSky_));
         }
@@ -196,15 +196,15 @@ private:
         }
         if (config_.waterWind) {
             physis::NatureFieldSample sample;
-            const Vec3 at{Fixed::fromInt(std::int64_t(std::lround(v.focusX))), Fixed{},
-                          Fixed::fromInt(std::int64_t(std::lround(v.focusZ)))};
+            const Vec3 at{Real::fromInt(std::int64_t(std::lround(v.focusX))), Real{},
+                          Real::fromInt(std::int64_t(std::lround(v.focusZ)))};
             if (physis::sampleNatureField(world, at, sample)) {
                 // A tornado near the view roughens the water even when the
                 // camera focus is outside its ring (one uniform water wind).
                 tornadoWaterWind(f, v, sample.windVelocity);
                 const float speed = float(std::hypot(sample.windVelocity.x.toDouble(),
                                                      sample.windVelocity.z.toDouble()));
-                const Fixed gust = Fixed::fromRatio(
+                const Real gust = Real::fromRatio(
                     std::int64_t(nature_runtime_detail::gustPermille(speed)), 1000);
                 applyNereidPhysisWindSample(*t.scene, sample.windVelocity, gust);
                 haveWater_ = true;
@@ -223,7 +223,7 @@ private:
             // Tangent of the swirl at the focus (counter-clockwise around +Y).
             double tx = d > 1e-3 ? -dz / d : 1.0, tz = d > 1e-3 ? dx / d : 0.0;
             if (t.clockwise) { tx = -tx; tz = -tz; }
-            const auto fx = [](double m) { return Fixed::fromRaw(std::int64_t(std::llround(m * double(Fixed::kOne)))); };
+            const auto fx = [](double m) { return fromQ16(std::int64_t(std::llround(m * double(kQ16One)))); };
             wind = {fx(tx * speed), wind.y, fx(tz * speed)};
             best = speed;
         }

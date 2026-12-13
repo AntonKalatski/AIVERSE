@@ -21,13 +21,13 @@ inline bool valid(const CrowdNavOptions& options){
            options.arrivalRadiusCm>=0&&
            options.arrivalRadiusCm<=crowd::kMaxRadius;
 }
-inline bool centimetres(Fixed f,std::int64_t& cm){
+inline bool centimetres(Real f,std::int64_t& cm){
     // Fixed raw is quantized, and CROWD stores integer centimetres. The
     // conversion occurs only at the route-install barrier, never per frame.
-    const std::int64_t base=f.raw/Fixed::kOne;
-    const std::int64_t residue=f.raw%Fixed::kOne;
+    const std::int64_t base=q16(f)/kQ16One;
+    const std::int64_t residue=q16(f)%kQ16One;
     if(base< -crowd::kCoord/100||base>crowd::kCoord/100)return false;
-    cm=base*100+(residue*100)/Fixed::kOne;
+    cm=base*100+(residue*100)/kQ16One;
     return cm>=-crowd::kCoord&&cm<=crowd::kCoord;
 }
 inline bool planCrowdNavRoute(
@@ -44,14 +44,14 @@ inline bool planCrowdNavRoute(
     const auto* a=static_cast<const World&>(ecs).tryGetConst<crowd::Agent>(agent);
     if(!a||!a->enabled||!crowd::valid(*a))return fail("missing CROWD agent");
     const auto start=Vec3{
-        Fixed::fromRatio(a->x,100),
-        Fixed::fromRatio(ground.sampleHeightCm(a->x,a->z),100),
-        Fixed::fromRatio(a->z,100)
+        Real::fromRatio(a->x,100),
+        Real::fromRatio(ground.sampleHeightCm(a->x,a->z),100),
+        Real::fromRatio(a->z,100)
     };
     const auto goal=Vec3{
-        Fixed::fromRatio(targetXcm,100),
-        Fixed::fromRatio(ground.sampleHeightCm(targetXcm,targetZcm),100),
-        Fixed::fromRatio(targetZcm,100)
+        Real::fromRatio(targetXcm,100),
+        Real::fromRatio(ground.sampleHeightCm(targetXcm,targetZcm),100),
+        Real::fromRatio(targetZcm,100)
     };
     nav::Query query;
     query.maxVisits=options.maxVisits;

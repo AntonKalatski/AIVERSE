@@ -46,5 +46,5 @@ Json entityJson(const SimRefs& refs, Entity e);
 // The map as the game loads it: tile layers baked into terrain (2D tile games). gameDir resolves tilesets.
 Json mapForSim(Json map, const std::string& gameDir);
 
-Fixed toFixed(double v);
+Real toFixed(double v);
 } // namespace aiverse::editor

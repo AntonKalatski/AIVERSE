@@ -200,7 +200,7 @@ struct NaturePresentationFrame {
 };
 
 namespace nature_detail {
-inline float toF(Fixed v) { return float(v.toDouble()); }
+inline float toF(Real v) { return float(v.toDouble()); }
 inline float clamp01(float v) { return std::isfinite(v) ? std::clamp(v, 0.f, 1.f) : 0.f; }
 inline std::uint64_t key2(std::uint64_t salt, std::int64_t a, std::int64_t b) {
     std::uint64_t k = physis::mix64(salt ^ (std::uint64_t(a) * 0x9e3779b97f4a7c15ull) ^
@@ -273,11 +273,11 @@ inline NaturePresentationFrame buildNaturePresentation(
             // windWithStormsAt = cell atmosphere wind + WindZones - WindShelters
             // + storm / tornado vortices, at cell centre, 2 m above the PHYSIS
             // elevation (grass height).
-            const Vec3 p{Fixed::fromInt(std::int64_t(gx) * s.cellSizeMeters) +
-                             Fixed::fromRatio(s.cellSizeMeters, 2),
-                         cell->elevation + Fixed::fromInt(2),
-                         Fixed::fromInt(std::int64_t(gz) * s.cellSizeMeters) +
-                             Fixed::fromRatio(s.cellSizeMeters, 2)};
+            const Vec3 p{Real::fromInt(std::int64_t(gx) * s.cellSizeMeters) +
+                             Real::fromRatio(s.cellSizeMeters, 2),
+                         cell->elevation + Real::fromInt(2),
+                         Real::fromInt(std::int64_t(gz) * s.cellSizeMeters) +
+                             Real::fromRatio(s.cellSizeMeters, 2)};
             const Vec3 w = physis::windWithStormsAt(world, p);
             f.windX[i] = toF(w.x);
             f.windZ[i] = toF(w.z);
@@ -297,7 +297,7 @@ inline NaturePresentationFrame buildNaturePresentation(
         const float maxX = minX + float(f.width) * cs, maxZ = minZ + float(f.height) * cs;
         world.eachExistingConst<physis::TornadoTrack>([&](Entity e, const physis::TornadoTrack& t) {
             const auto* st = world.tryGetConst<physis::StormEvent>(e);
-            if (!st || !physis::isTornado(*st) || t.intensity <= Fixed{}) return;
+            if (!st || !physis::isTornado(*st) || t.intensity <= Real{}) return;
             NatureTornado n;
             n.key = e.packed();
             n.x = toF(st->center.x); n.y = toF(st->center.y); n.z = toF(st->center.z);

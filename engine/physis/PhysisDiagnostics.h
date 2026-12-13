@@ -56,7 +56,7 @@ inline std::uint16_t diagnosticNormalized(const DiagnosticRaster& raster,
         numerator >= range ? 65535u : numerator * 65535u / range);
 }
 
-inline Fixed diagnosticValue(const NatureFieldSample& sample,
+inline Real diagnosticValue(const NatureFieldSample& sample,
                              DiagnosticLayer layer) {
     switch (layer) {
         case DiagnosticLayer::TemperatureCelsius:
@@ -77,7 +77,7 @@ inline Fixed diagnosticValue(const NatureFieldSample& sample,
             return sample.environment.ice;
         case DiagnosticLayer::WindSpeedMetersPerSecond: {
             const Vec3 v = sample.windVelocity;
-            const Fixed cap = Fixed::fromInt(200);
+            const Real cap = Real::fromInt(200);
             const Vec3 bounded{fxClamp(v.x, -cap, cap),
                                fxClamp(v.y, -cap, cap), fxClamp(v.z, -cap, cap)};
             return fxSqrt(bounded.lengthSq());
@@ -86,7 +86,7 @@ inline Fixed diagnosticValue(const NatureFieldSample& sample,
             return sample.windVelocity.y;
         case DiagnosticLayer::GravityMagnitude: {
             const Vec3 a = sample.gravityAcceleration;
-            const Fixed cap = Fixed::fromInt(200);
+            const Real cap = Real::fromInt(200);
             const Vec3 bounded{fxClamp(a.x, -cap, cap),
                                fxClamp(a.y, -cap, cap), fxClamp(a.z, -cap, cap)};
             return fxSqrt(bounded.lengthSq());
@@ -102,7 +102,7 @@ inline Fixed diagnosticValue(const NatureFieldSample& sample,
 // Atmospheric/surface layers are direct ECS reads. They do not need to
 // evaluate every WindZone, GravityField and StormEvent at each pixel.
 inline bool diagnosticCellValue(const World& world, Entity cell,
-                                DiagnosticLayer layer, Fixed& result) {
+                                DiagnosticLayer layer, Real& result) {
     const auto* air = world.tryGetConst<Atmosphere>(cell);
     const auto* surface = world.tryGetConst<Surface>(cell);
     if (!air || !surface) return false;
@@ -179,19 +179,19 @@ inline bool sampleDiagnosticRasterWithFieldSampler(const World& world,
             if (entity == kNullEntity) continue;
             const auto* coord = world.tryGetConst<Cell>(entity);
             if (!coord) continue;
-            Fixed value{};
+            Real value{};
             if (diagnosticNeeds3DField(request.layer)) {
                 const auto meters = std::int64_t(state->settings.cellSizeMeters);
                 const auto xMeters = std::int64_t(cellX) * meters + meters / 2;
                 const auto zMeters = std::int64_t(cellZ) * meters + meters / 2;
                 const auto maxMetres = std::numeric_limits<std::int64_t>::max() /
-                                       Fixed::kOne / 2;
+                                       kQ16One / 2;
                 if (xMeters < -maxMetres || xMeters > maxMetres ||
                     zMeters < -maxMetres || zMeters > maxMetres)
                     continue;
                 NatureFieldSample sampleValue;
-                const Vec3 query{Fixed::fromInt(xMeters),
-                                 coord->elevation, Fixed::fromInt(zMeters)};
+                const Vec3 query{Real::fromInt(xMeters),
+                                 coord->elevation, Real::fromInt(zMeters)};
                 if (!sampleField(query, sampleValue) ||
                     !sampleValue.hasAtmosphere)
                     continue;
@@ -201,7 +201,7 @@ inline bool sampleDiagnosticRasterWithFieldSampler(const World& world,
                     continue;
             }
             const std::size_t index = static_cast<std::size_t>(row * w + col);
-            const auto raw = value.raw;
+            const auto raw = q16(value);
             next.rawValues[index] = raw;
             next.valid[index] = 1;
             if (!next.sampleCount) {

@@ -86,13 +86,13 @@ TEST(city_server_tells_a_client_what_is_near) {
     CHECK(a.submit(c));
     const uint64_t before = rig.server.stats().snapshotBytes;
     rig.run(40);
-    CHECK(tdPos(sim, heroA).x > Fixed::fromInt(8) && tdPos(sim, heroB).x == Fixed::fromRatio(57, 2));
+    CHECK(tdPos(sim, heroA).x > Real::fromInt(8) && tdPos(sim, heroB).x == Real::fromRatio(57, 2));
     CHECK(a.entities().at(heroA.index).state.x > 8 * 64 && !a.entities().at(heroA.index).fixed);
     CHECK(rig.server.stats().commands == 1 && rig.server.stats().rejected == 0 && rig.server.stats().snapshotBytes > before);
     // far from the start now: the things there are gone from his view, a standing one by the server's word
     in.moveMag = 1000;
     rig.run(60);
-    CHECK(tdPos(sim, heroA).x > Fixed::fromInt(16));
+    CHECK(tdPos(sim, heroA).x > Real::fromInt(16));
     bool sawStartDummy = false;
     for (auto& [id, e] : a.entities()) if (e.state.x == 5 * 64 + 32 && e.state.z == 6 * 64 + 32) sawStartDummy = true;
     CHECK(!sawStartDummy);
@@ -104,9 +104,9 @@ TEST(city_server_tells_a_client_what_is_near) {
     rig.clients.erase(rig.clients.begin());   // a leaves: the connection closes
     rig.run(5);
     CHECK(rig.server.clients() == was - 1 && rig.server.freeSeat() == 1);
-    const Fixed stopped = tdPos(sim, heroA).x;
+    const Real stopped = tdPos(sim, heroA).x;
     rig.run(30);
-    CHECK(fxAbs(tdPos(sim, heroA).x - stopped) < Fixed::fromInt(2));
+    CHECK(fxAbs(tdPos(sim, heroA).x - stopped) < Real::fromInt(2));
     cn::Client& stranger = rig.join(1, "", 12345);
     rig.run(5);
     CHECK(!stranger.ready() && rig.server.stats().rejected == 1 && rig.server.clients() == was - 1);
@@ -123,22 +123,22 @@ TEST(city_server_keeps_accounts_between_sessions) {
         cn::Client& ann = rig.join(1, "ann");
         CHECK(!rig.server.attach(2, net::makeLoopbackPair().first, "ann"));   // she is in already
         rig.run(25);
-        CHECK(ann.ready() && ann.account().cash == Fixed::fromInt(0).raw);   // an outside account starts empty
+        CHECK(ann.ready() && ann.account().cash == q16(Real::fromInt(0)));   // an outside account starts empty
         game::Commerce& c = *rig.server.module().commerce();
         Simulation& sim = rig.server.simulation();
-        mod(sim).state(sim).players[1].stock[0] = Fixed::fromInt(1000);
+        mod(sim).state(sim).players[1].stock[0] = Real::fromInt(1000);
         CHECK(ann.submit(cityDeal(Op::Buy, 0)));
         rig.run(25);
-        CHECK(c.store(sim)->premises[0].owner != 0 && ann.account().cash == Fixed::fromInt(500).raw);
+        CHECK(c.store(sim)->premises[0].owner != 0 && ann.account().cash == q16(Real::fromInt(500)));
         CHECK(ann.submit(cityDeal(Op::Open, 0, c.findBusiness("kiosk"))));
         rig.run(25);
-        CHECK(c.store(sim)->premises[0].business >= 0 && ann.account().cash == Fixed::fromInt(400).raw);
+        CHECK(c.store(sim)->premises[0].business >= 0 && ann.account().cash == q16(Real::fromInt(400)));
         clock = 2000;
         ann.close();
         rig.clients.clear();   // she leaves
         rig.run(3);
-        CHECK(rig.server.clients() == 0 && c.cash(sim, 1).raw == 0 && c.store(sim)->premises[0].owner != 0);
-        CHECK(store.data()["ann"]["account"]["commerce"].getInt("wallet") >= Fixed::fromInt(400).raw && !store.data()["ann"].getBool("online"));
+        CHECK(rig.server.clients() == 0 && c.cash(sim, 1) == Real{} && c.store(sim)->premises[0].owner != 0);
+        CHECK(store.data()["ann"]["account"]["commerce"].getInt("wallet") >= q16(Real::fromInt(400)) && !store.data()["ann"].getBool("online"));
         CHECK(store.absent(500).empty());
     }
     {   // the server starts again: her shop is hers before she comes, nobody else can buy it
@@ -148,13 +148,13 @@ TEST(city_server_keeps_accounts_between_sessions) {
         CHECK(c.store(sim)->premises[0].owner != 0 && c.store(sim)->premises[0].business == c.findBusiness("kiosk") && c.accountById(sim, cn::accountId("ann")));
         cn::Client& bob = rig.join(1, "bob");
         rig.run(25);
-        mod(sim).state(sim).players[1].stock[0] = Fixed::fromInt(1000);
+        mod(sim).state(sim).players[1].stock[0] = Real::fromInt(1000);
         CHECK(bob.submit(cityDeal(Op::Buy, 0)));
         rig.run(25);
-        CHECK(bob.account().cash == Fixed::fromInt(1000).raw && c.slotOf(sim, c.store(sim)->premises[0].owner) == 0);
+        CHECK(bob.account().cash == q16(Real::fromInt(1000)) && c.slotOf(sim, c.store(sim)->premises[0].owner) == 0);
         cn::Client& ann = rig.join(2, "ann");   // another seat: the account is the player, not the seat
         rig.run(25);
-        CHECK(ann.ready() && ann.account().cash >= Fixed::fromInt(400).raw && c.slotOf(sim, c.store(sim)->premises[0].owner) == 2);
+        CHECK(ann.ready() && ann.account().cash >= q16(Real::fromInt(400)) && c.slotOf(sim, c.store(sim)->premises[0].owner) == 2);
         CHECK(!rig.server.sellOut("ann") && !rig.server.sellOut("nobody"));   // she is here
         ann.close();
         rig.clients.pop_back();
@@ -164,7 +164,7 @@ TEST(city_server_keeps_accounts_between_sessions) {
         const int64_t walletBefore = store.data()["ann"]["account"]["commerce"].getInt("wallet");
         CHECK(rig.server.sellOut("ann"));
         CHECK(c.store(sim)->premises[0].owner == 0 && c.store(sim)->premises[0].business == -1);
-        CHECK(std::llabs(store.data()["ann"]["account"]["commerce"].getInt("wallet") - walletBefore - Fixed::fromInt(400).raw) < 700);   // 80% of 500 (0.8 is not exact)
+        CHECK(std::llabs(store.data()["ann"]["account"]["commerce"].getInt("wallet") - walletBefore - q16(Real::fromInt(400))) < 700);   // 80% of 500 (0.8 is not exact)
         CHECK(store.data()["ann"]["account"]["commerce"]["premises"].size() == 0 && store.absent(604800).empty());
     }
 }
@@ -221,20 +221,20 @@ TEST(city_mirror_shows_the_server_world_in_a_local_simulation) {
         // the stick goes to the server through the local simulation; the local one never steps
         steer(local, 1, kEast);
         frames(40);
-        CHECK(local.tick() == 0 && rig.server.stats().commands == 1 && tdPos(server, heroS).x > Fixed::fromInt(8));
+        CHECK(local.tick() == 0 && rig.server.stats().commands == 1 && tdPos(server, heroS).x > Real::fromInt(8));
         const Vec3 shown = tdPos(local, mirror.hero());
-        CHECK(fxAbs(shown.x - tdPos(server, heroS).x) < Fixed::fromInt(1) && fxAbs(shown.z - tdPos(server, heroS).z) < Fixed::fromRatio(1, 10));
+        CHECK(fxAbs(shown.x - tdPos(server, heroS).x) < Real::fromInt(1) && fxAbs(shown.z - tdPos(server, heroS).z) < Real::fromRatio(1, 10));
         CHECK(mirror.alpha() > 0 && mirror.alpha() <= 1);
-        CHECK(local.world().get<game::Unit>(mirror.hero()).facing.x > Fixed::fromRatio(9, 10));   // he looks east
+        CHECK(local.world().get<game::Unit>(mirror.hero()).facing.x > Real::fromRatio(9, 10));   // he looks east
         // something new appears on the server next to him: it is created here under another local id
         steer(local, 1, kEast, 0);
         frames(10);
-        const Vec3 at = tdPos(server, heroS) + Vec3{Fixed{}, Fixed{}, Fixed::fromInt(2)};
+        const Vec3 at = tdPos(server, heroS) + Vec3{Real{}, Real{}, Real::fromInt(2)};
         const Entity born = mod(server).spawn(server, uint16_t(mod(server).rules().findType("mover")), 2, at);
         frames(10);
         const Entity here = mirror.localOf(born.index);
         CHECK(here.valid() && local.world().alive(here) && local.world().get<game::Unit>(here).type == uint16_t(mod(server).rules().findType("mover")));
-        CHECK(fxAbs(tdPos(local, here).x - tdPos(server, born).x) < Fixed::fromInt(1));
+        CHECK(fxAbs(tdPos(local, here).x - tdPos(server, born).x) < Real::fromInt(1));
         // it dies there: it goes here
         server.world().destroy(born);
         frames(70);
@@ -271,27 +271,27 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     cn::Client& ann = rig.knock("ann", cn::ticket(o.key, "ann", 5000));
     rig.run(30);
     CHECK(ann.ready() && ann.slot() == 1 && rig.server.clients() == 1 && td.heroOf(sim, 1).valid() && !td.heroOf(sim, 2).valid());
-    CHECK(tdPos(sim, td.heroOf(sim, 1)).x == Fixed::fromRatio(9, 2) && ann.entities().count(ann.hero()) && ann.hero() == td.heroOf(sim, 1).index);
+    CHECK(tdPos(sim, td.heroOf(sim, 1)).x == Real::fromRatio(9, 2) && ann.entities().count(ann.hero()) && ann.hero() == td.heroOf(sim, 1).index);
     CHECK(c.account(sim, 1) && c.account(sim, 1)->id == cn::accountId("ann"));
     cn::Client& bob = rig.knock("bob", cn::ticket(o.key, "bob", 5000));
     rig.run(30);
     CHECK(bob.ready() && bob.slot() == 2 && td.heroOf(sim, 2).valid());
     // premises: she buys the kiosk and opens it; she sees it as hers with its books, he sees somebody else's
-    mod(sim).state(sim).players[1].stock[0] = Fixed::fromInt(1000);
+    mod(sim).state(sim).players[1].stock[0] = Real::fromInt(1000);
     CHECK(ann.submit(cityDeal(Op::Buy, 0)) && ann.submit(cityDeal(Op::Open, 0, c.findBusiness("kiosk"))));
     rig.run(45);
     CHECK(ann.premises().size() == 2 && ann.premises()[0].owner == 1 && ann.premises()[0].tenant == 0 && ann.premises()[0].business == c.findBusiness("kiosk"));
     CHECK(bob.premises().size() == 2 && bob.premises()[0].owner == 2 && bob.premises()[0].business == c.findBusiness("kiosk") && bob.premises()[1].owner == 0);
-    c.store(sim)->premises[0].total = Fixed::fromInt(77);
+    c.store(sim)->premises[0].total = Real::fromInt(77);
     rig.run(25);
-    CHECK(ann.premises()[0].total == Fixed::fromInt(77).raw && bob.premises()[0].total == 0);
+    CHECK(ann.premises()[0].total == q16(Real::fromInt(77)) && bob.premises()[0].total == 0);
     // events of the simulation: the one next to her reaches her, the one about him reaches him
     const Entity heroA = td.heroOf(sim, 1);
     bool emit = true;
     sim.addSystem("test.emit", [&](Simulation& s) {
         if (!emit) return;
         emit = false;
-        SimEvent near; near.type = 901; near.a = heroA; near.value = -5; near.pos = Vec3{Fixed::fromInt(5), Fixed{}, Fixed::fromInt(5)};
+        SimEvent near; near.type = 901; near.a = heroA; near.value = -5; near.pos = Vec3{Real::fromInt(5), Real{}, Real::fromInt(5)};
         near.flags = 1; near.resource = 2; near.subjectType = 3; near.subjectOwner = 1; near.subjectKey = heroA.packed();
         SimEvent his; his.type = 902; his.player = 2;
         s.emit(near); s.emit(his);
@@ -307,14 +307,14 @@ TEST(city_server_tickets_empty_seats_events_and_premises) {
     in.moveAngle = game::DirectControl::angleOf(kEast); in.moveMag = 1000;
     CHECK(ann.submit(net::heroInputCommand(1, in)));
     rig.run(30);
-    const Fixed left = tdPos(sim, td.heroOf(sim, 1)).x;
-    CHECK(left > Fixed::fromInt(8));
+    const Real left = tdPos(sim, td.heroOf(sim, 1)).x;
+    CHECK(left > Real::fromInt(8));
     ann.close();
     rig.run(30);
     CHECK(rig.server.clients() == 1 && !td.heroOf(sim, 1).valid() && !sim.world().alive(heroA) && c.store(sim)->premises[0].owner != 0);
     cn::Client& again = rig.knock("ann", cn::ticket(o.key, "ann", 5000));
     rig.run(30);
-    CHECK(again.ready() && again.slot() == 1 && td.heroOf(sim, 1).valid() && fxAbs(tdPos(sim, td.heroOf(sim, 1)).x - left) < Fixed::fromInt(1));
+    CHECK(again.ready() && again.slot() == 1 && td.heroOf(sim, 1).valid() && fxAbs(tdPos(sim, td.heroOf(sim, 1)).x - left) < Real::fromInt(1));
     CHECK(again.premises().size() == 2 && again.premises()[0].owner == 1);
 }
 
@@ -322,7 +322,7 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
     using Op = game::CommerceOp;
     cn::Options o;
     o.radius = 8;
-    auto shownAfterPush = [&](bool predict, Fixed& serverX, Fixed& serverLater, Fixed& restGap) {
+    auto shownAfterPush = [&](bool predict, Real& serverX, Real& serverLater, Real& restGap) {
         CityNetRig rig(o, nullptr, true);
         cn::Client& a = rig.knock("ann", {}, 100);   // a tenth of a second each way
         Simulation local(SimConfig{}, std::make_unique<game::GameCore>());
@@ -335,7 +335,7 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
         CHECK(a.ready() && mirror.hero().valid() && mirror.latency() > 0.15);
         steer(local, a.slot(), kSouth);
         frames(8);   // 0.4 s: the command is barely there and back
-        const Fixed shown = tdPos(local, mirror.hero()).z;
+        const Real shown = tdPos(local, mirror.hero()).z;
         serverX = tdPos(server, rig.server.module().directControl()->heroOf(server, a.slot())).z;
         frames(6);   // he keeps pushing: where the server has him once the stick's last word arrived
         serverLater = tdPos(server, rig.server.module().directControl()->heroOf(server, a.slot())).z;
@@ -344,12 +344,12 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
         restGap = fxAbs(tdPos(local, mirror.hero()).z - tdPos(server, rig.server.module().directControl()->heroOf(server, a.slot())).z);
         return shown;
     };
-    Fixed serverPlain, serverLead, laterPlain, laterLead, gapPlain, gapLead;
-    const Fixed plain = shownAfterPush(false, serverPlain, laterPlain, gapPlain), lead = shownAfterPush(true, serverLead, laterLead, gapLead);
+    Real serverPlain, serverLead, laterPlain, laterLead, gapPlain, gapLead;
+    const Real plain = shownAfterPush(false, serverPlain, laterPlain, gapPlain), lead = shownAfterPush(true, serverLead, laterLead, gapLead);
     CHECK(serverPlain == serverLead);                                  // the server does the same either way
-    CHECK(lead > plain + Fixed::fromRatio(3, 4) && lead > serverLead && lead <= laterLead + Fixed::fromRatio(3, 4));   // drawn ahead: about where the server will have him when it has heard the stick
+    CHECK(lead > plain + Real::fromRatio(3, 4) && lead > serverLead && lead <= laterLead + Real::fromRatio(3, 4));   // drawn ahead: about where the server will have him when it has heard the stick
     CHECK(plain < serverPlain);                                        // without it the picture is behind
-    CHECK(gapPlain < Fixed::fromRatio(1, 10) && gapLead < Fixed::fromRatio(1, 10));   // at rest both stand where the server says
+    CHECK(gapPlain < Real::fromRatio(1, 10) && gapLead < Real::fromRatio(1, 10));   // at rest both stand where the server says
 
     // events and premises reach the local simulation
     CityNetRig rig(o, nullptr, true);
@@ -366,23 +366,23 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
     Simulation& server = rig.server.simulation();
     const Entity heroS = rig.server.module().directControl()->heroOf(server, 1);
     bool emit = true;
-    server.addSystem("test.emit", [&](Simulation& s) { if (emit) { emit = false; SimEvent e; e.type = 903; e.a = heroS; e.pos = Vec3{Fixed::fromInt(5), Fixed{}, Fixed::fromInt(5)}; s.emit(e); } });
+    server.addSystem("test.emit", [&](Simulation& s) { if (emit) { emit = false; SimEvent e; e.type = 903; e.a = heroS; e.pos = Vec3{Real::fromInt(5), Real{}, Real::fromInt(5)}; s.emit(e); } });
     frames(10);
     size_t got = 0;
-    for (auto& e : heard) got += e.type == 903 && e.a == mirror.hero() && e.pos.x == Fixed::fromInt(5);
+    for (auto& e : heard) got += e.type == 903 && e.a == mirror.hero() && e.pos.x == Real::fromInt(5);
     CHECK(got == 1 && stepped == 0);   // told once to the collectors; nothing else ran
     {   // a projectile in flight on the server is one here, with its shooter
         const Entity pe = server.world().create();
-        const Vec3 from = tdPos(server, heroS) + Vec3{Fixed{}, Fixed::fromInt(1), Fixed::fromInt(-2)};
-        server.world().add<Transform>(pe, Transform{from, from, Fixed{}});
+        const Vec3 from = tdPos(server, heroS) + Vec3{Real{}, Real::fromInt(1), Real::fromInt(-2)};
+        server.world().add<Transform>(pe, Transform{from, from, Real{}});
         game::Projectile pr;
-        pr.source = heroS; pr.owner = 1; pr.speed = Fixed::fromRatio(1, 2); pr.aim = from + Vec3{Fixed{}, Fixed{}, Fixed::fromInt(-2)}; pr.start = from; pr.total = Fixed::fromInt(2);
+        pr.source = heroS; pr.owner = 1; pr.speed = Real::fromRatio(1, 2); pr.aim = from + Vec3{Real{}, Real{}, Real::fromInt(-2)}; pr.start = from; pr.total = Real::fromInt(2);
         server.world().add<game::Projectile>(pe, pr);
         size_t seenFlying = 0, withShooter = 0;
         for (int i = 0; i < 6; ++i) {
             frames(1);
             local.world().each<game::Projectile, Transform>([&](Entity, game::Projectile& lp, Transform& lt) {
-                ++seenFlying; withShooter += lp.source == mirror.hero() && fxAbs(lt.pos.y - Fixed::fromInt(1)) < Fixed::fromRatio(1, 4);
+                ++seenFlying; withShooter += lp.source == mirror.hero() && fxAbs(lt.pos.y - Real::fromInt(1)) < Real::fromRatio(1, 4);
             });
         }
         CHECK(seenFlying >= 2 && withShooter == seenFlying);
@@ -394,11 +394,11 @@ TEST(city_mirror_predicts_the_hero_and_shows_events_and_premises) {
     }
     game::Commerce& cs = *rig.server.module().commerce();
     game::Commerce& cl = *mod(local).commerce();
-    mod(server).state(server).players[1].stock[0] = Fixed::fromInt(1000);
+    mod(server).state(server).players[1].stock[0] = Real::fromInt(1000);
     local.submit(cityDeal(Op::Buy, 0));   // through the local simulation's sink
     frames(45);
     CHECK(cs.store(server)->premises[0].owner != 0 && cl.account(local, 1) && cl.store(local)->premises[0].owner == cl.store(local)->slotRec[1]);
-    CHECK(cl.cash(local, 1) == Fixed::fromInt(500) && std::string(cl.refusal(local, 1, Op::Buy, 0, 0)) != "");   // hers already: the menu knows
+    CHECK(cl.cash(local, 1) == Real::fromInt(500) && std::string(cl.refusal(local, 1, Op::Buy, 0, 0)) != "");   // hers already: the menu knows
     cs.store(server)->premises[1].owner = 65000 < cs.store(server)->accounts.size() ? 0 : uint16_t(cs.store(server)->accounts.size());   // somebody else (a record she is not)
     cs.store(server)->accounts.emplace_back();
     frames(45);

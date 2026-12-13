@@ -15,23 +15,23 @@ using namespace detail;
 namespace tl = lib::mechanics;
 
 namespace {
-Vec3 v3(Vec2 p) { return {p.x, Fixed{}, p.y}; }
+Vec3 v3(Vec2 p) { return {p.x, Real{}, p.y}; }
 Vec2 v2(Vec3 p) { return {p.x, p.z}; }
-uint32_t ticksOf(Fixed seconds, uint32_t rate) { return uint32_t(std::max<int64_t>(0, (seconds * int64_t(rate)).toInt())); }
-bool living(World& w, Entity e) { return e.valid() && w.alive(e) && w.get<Unit>(e).hp.raw > 0; }
+uint32_t ticksOf(Real seconds, uint32_t rate) { return uint32_t(std::max<int64_t>(0, (seconds * int64_t(rate)).toInt())); }
+bool living(World& w, Entity e) { return e.valid() && w.alive(e) && w.get<Unit>(e).hp > Real{}; }
 void silentRemove(Simulation& sim, Entity e) {
     World& w = sim.world();
     if (!e.valid() || !w.alive(e)) return;
     Unit& u = w.get<Unit>(e);
     u.flags |= kUnitSilent;
-    u.hp = Fixed{};
+    u.hp = Real{};
 }
 TrafficCar* carOf(TrafficStore& st, Entity e) {
     auto it = std::lower_bound(st.cars.begin(), st.cars.end(), e.index, [](const TrafficCar& c, uint32_t i) { return c.e.index < i; });
     return it != st.cars.end() && it->e == e ? &*it : nullptr;
 }
-Fixed nearestSq(const std::vector<Vec2>& foci, Vec2 p) {
-    Fixed best = Fixed::fromInt(1 << 20);
+Real nearestSq(const std::vector<Vec2>& foci, Vec2 p) {
+    Real best = Real::fromInt(1 << 20);
     for (auto& f : foci) best = fxMin(best, (f - p).lengthSq());
     return best;
 }
@@ -42,9 +42,9 @@ void Traffic::parseGangs(const Json& j, TrafficRules& r, const std::vector<std::
     if (!g.isObject()) return;
     TrafficGangRules& gr = r.gangs;
     const std::string where = "traffic.gangs";
-    auto seconds = [&](const char* key, Fixed def) {
-        const Fixed v = g.getFx(key, def);
-        if (v.raw < 0) throw std::runtime_error(where + "." + key + ": seconds, not negative");
+    auto seconds = [&](const char* key, Real def) {
+        const Real v = g.getFx(key, def);
+        if (v < Real{}) throw std::runtime_error(where + "." + key + ": seconds, not negative");
         return ticksOf(v, rate);
     };
     if (const Json& ev = g["every"]; ev.isArray() && ev.size() == 2) { gr.everyMin = ticksOf(ev[0].fx(), rate); gr.everyMax = ticksOf(ev[1].fx(), rate); }
@@ -53,8 +53,8 @@ void Traffic::parseGangs(const Json& j, TrafficRules& r, const std::vector<std::
     if (gr.everyMax < gr.everyMin || gr.everyMin == 0) throw std::runtime_error(where + ".every: [from, to] seconds, positive");
     if (const Json& sz = g["size"]; sz.isArray() && sz.size() == 2) { gr.sizeMin = int(sz[0].integer(2)); gr.sizeMax = int(sz[1].integer(4)); }
     if (gr.sizeMin < 1 || gr.sizeMax < gr.sizeMin || gr.sizeMax > 8) throw std::runtime_error(where + ".size: [from, to] people, 1..8");
-    gr.robTicks = seconds("rob", Fixed::fromInt(8));
-    gr.jailTicks = seconds("jail", Fixed::fromInt(240));
+    gr.robTicks = seconds("rob", Real::fromInt(8));
+    gr.jailTicks = seconds("jail", Real::fromInt(240));
     gr.catchChance = int(std::clamp<int64_t>(g.getInt("caughtUnseen", 40), 0, 100));
     gr.owner = uint8_t(std::clamp<int64_t>(g.getInt("owner", r.peopleOwner), 0, 255));
     if (g.has("crew")) {
@@ -91,7 +91,7 @@ void Traffic::gangEnd(Simulation& sim, TrafficStore& st, uint8_t state, bool pai
     if (TrafficCar* c = carOf(st, g.car); c && c->task == kTaskGang) {   // the car stays where it is, nobody's
         const Entity e = c->e;
         st.cars.erase(st.cars.begin() + (c - st.cars.data()));
-        if (Driving* drv = m_->driving()) drv->adopt(sim, e, Fixed{});
+        if (Driving* drv = m_->driving()) drv->adopt(sim, e, Real{});
     }
     // (with a prisoner taken the call stays with whoever holds him)
     if (g.call && !g.held) st.incidents.erase(std::remove_if(st.incidents.begin(), st.incidents.end(), [&](const TrafficIncident& i) { return i.id == g.call; }), st.incidents.end());
@@ -127,21 +127,21 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
         g.leader = crew[0]; g.members = crew; g.target = target.first; g.loot = target.second;
         for (int32_t id : crew) { st.citizens[size_t(id)].state = kCitizenGang; st.citizens[size_t(id)].e = kNullEntity; }
         // somebody around to see it? Then a car is taken: a parked one by the house, else one from round the corner
-        const Fixed sight = rules_.spawnMax * rules_.spawnMax;
+        const Real sight = rules_.spawnMax * rules_.spawnMax;
         Entity car = kNullEntity;
         if (!foci.empty() && drv && drv->active() && shop.piece >= 0 && (nearestSq(foci, home.pos) <= sight || nearestSq(foci, shop.pos) <= sight)) {
-            Fixed best = Fixed::fromInt(12 * 12);
-            gs.hash.query(v3(home.pos), Fixed::fromInt(12), [&](Entity o) {
+            Real best = Real::fromInt(12 * 12);
+            gs.hash.query(v3(home.pos), Real::fromInt(12), [&](Entity o) {
                 const vehicles::VehicleDrive* dc = drv->car(sim, o);
                 if (!dc || dc->driver.valid() || !living(w, o) || carOf(st, o)) return;
                 bool cruiser = false;   // not a patrol car, a bus, an ambulance
                 for (auto& sv : rules_.services) for (auto& t : sv.types) cruiser = cruiser || t.type == w.get<Unit>(o).type;
                 for (auto& t : rules_.buses) cruiser = cruiser || t.type == w.get<Unit>(o).type;
-                const Fixed d = (v2(w.get<Transform>(o).pos) - home.pos).lengthSq();
+                const Real d = (v2(w.get<Transform>(o).pos) - home.pos).lengthSq();
                 if (!cruiser && (d < best || (d == best && o.index < car.index))) { best = d; car = o; }
             });
-            Fixed along;
-            if (!car.valid() && !rules_.cars.empty() && kerbSpot(sim, home, home.dir, along, kNullEntity, nullptr, Fixed{})) {
+            Real along;
+            if (!car.valid() && !rules_.cars.empty() && kerbSpot(sim, home, home.dir, along, kNullEntity, nullptr, Real{})) {
                 const auto& P = net_.pieces[size_t(home.piece)];
                 car = m_->spawn(sim, pick(sim, rules_.cars), rules_.carOwner, v3(tl::trafficLanePoint(net_, P, home.dir, tl::trafficLanes(P, home.dir), along)));
                 if (car.valid()) w.get<Unit>(car).facing = v3(tl::trafficDir(P, along, home.dir));
@@ -153,7 +153,7 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
             t.destPiece = shop.piece; t.destAlong = shop.along;
             t.cruise = rules_.speedMax;
             const Vec3 f = w.get<Unit>(car).facing;
-            if (reroute(sim, t, v2(w.get<Transform>(car).pos), Vec2{f.x, f.z}) && drv->adopt(sim, car, Fixed{})) {
+            if (reroute(sim, t, v2(w.get<Transform>(car).pos), Vec2{f.x, f.z}) && drv->adopt(sim, car, Real{})) {
                 auto it = std::lower_bound(st.cars.begin(), st.cars.end(), car.index, [](const TrafficCar& c, uint32_t i) { return c.e.index < i; });
                 st.cars.insert(it, std::move(t));
                 g.car = car; g.state = kGangDrive; g.until = sim.tick() + rate * 180;
@@ -161,7 +161,7 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
             }
         }
         // unseen: there, the robbery, back
-        const Fixed way = (shop.pos - home.pos).length() / rules_.population.drive;
+        const Real way = (shop.pos - home.pos).length() / rules_.population.drive;
         g.state = kGangUnseen;
         g.until = sim.tick() + ticksOf(way * 2, rate) + gr.robTicks + 1;
         return;
@@ -179,26 +179,26 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
     const Vec3 pos3 = w.get<Transform>(g.car).pos;
     const Vec2 pos = v2(pos3);
     const Place& shop = places_[size_t(g.target)];
-    const bool slow = fxAbs(drv->speed(sim, g.car)) < Fixed::fromRatio(3, 5);
-    const Vec2 door{Fixed::fromInt(shop.cell % net_.w) + kHalf, Fixed::fromInt(shop.cell / net_.w) + kHalf};
+    const bool slow = fxAbs(drv->speed(sim, g.car)) < Real::fromRatio(3, 5);
+    const Vec2 door{Real::fromInt(shop.cell % net_.w) + kHalf, Real::fromInt(shop.cell / net_.w) + kHalf};
     g.crew.erase(std::remove_if(g.crew.begin(), g.crew.end(), [&](Entity m) { return !living(w, m); }), g.crew.end());
     // a robber somebody has taken hold of (disabled, or loaded into a vehicle: the game's own arrest) is theirs now
     for (size_t i = g.crew.size(); i-- > 0;)
         if (w.get<Unit>(g.crew[i]).flags & (kUnitDisabled | kUnitInCargo)) { g.crew.erase(g.crew.begin() + long(i)); ++g.held; }
     if (g.crew.empty() && g.held && g.state != kGangDrive && g.state != kGangFlee) { gangEnd(sim, st, kCitizenJail, false); return; }
-    auto onPiece = [&](int32_t piece, Fixed along, Fixed within) {
+    auto onPiece = [&](int32_t piece, Real along, Real within) {
         const int cell = gs.grid.cellOf(pos3);
         return cell >= 0 && piece >= 0 && net_.pieceAt[size_t(cell)] == piece && fxAbs(along - tl::trafficAlongOf(net_.pieces[size_t(piece)], pos)) < within;
     };
     switch (g.state) {
     case kGangDrive: {
         if (sim.tick() >= g.until) { gangEnd(sim, st, kCitizenHome, false); break; }   // never got there
-        if (!slow || !onPiece(car->destPiece, car->destAlong, Fixed::fromRatio(3, 2))) break;
+        if (!slow || !onPiece(car->destPiece, car->destAlong, Real::fromRatio(3, 2))) break;
         const Vec3 f = w.get<Unit>(g.car).facing;
-        const Vec3 right{-f.z, Fixed{}, f.x};
+        const Vec3 right{-f.z, Real{}, f.x};
         for (size_t i = 0; i < g.members.size(); ++i) {
-            Vec3 spot = pos3 + right * Fixed::fromRatio(3, 5) + f * Fixed::fromRatio(int(i) * 2 - int(g.members.size() - 1), 5);
-            if (!gs.grid.passableAt(spot, kLayerGround)) spot = pos3 - right * Fixed::fromRatio(3, 5);
+            Vec3 spot = pos3 + right * Real::fromRatio(3, 5) + f * Real::fromRatio(int(i) * 2 - int(g.members.size() - 1), 5);
+            if (!gs.grid.passableAt(spot, kLayerGround)) spot = pos3 - right * Real::fromRatio(3, 5);
             if (!gs.grid.passableAt(spot, kLayerGround)) continue;
             const uint16_t type = gr.crew != UINT16_MAX ? gr.crew : st.citizens[size_t(g.members[i])].type;
             const Entity m = m_->spawn(sim, type, gr.owner, spot);
@@ -215,7 +215,7 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
     case kGangOut: {
         if (g.crew.empty()) { gangEnd(sim, st, kCitizenHospital, false); break; }
         bool there = sim.tick() >= g.until;
-        for (Entity m : g.crew) there = there || (v2(w.get<Transform>(m).pos) - door).lengthSq() < Fixed::fromRatio(9, 4);
+        for (Entity m : g.crew) there = there || (v2(w.get<Transform>(m).pos) - door).lengthSq() < Real::fromRatio(9, 4);
         if (!there) break;
         g.call = report(sim, kIncidentCrime, shop.pos, g.car, g.crew[0], true);   // the alarm
         g.state = kGangRob; g.until = sim.tick() + gr.robTicks;
@@ -232,7 +232,7 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
     case kGangBack: {
         if (g.crew.empty()) { gangEnd(sim, st, kCitizenHospital, false); break; }
         bool back = sim.tick() >= g.until;
-        if (!back) { back = true; for (Entity m : g.crew) back = back && (v2(w.get<Transform>(m).pos) - pos).lengthSq() < Fixed::fromRatio(36, 25); }
+        if (!back) { back = true; for (Entity m : g.crew) back = back && (v2(w.get<Transform>(m).pos) - pos).lengthSq() < Real::fromRatio(36, 25); }
         if (!back) break;
         for (Entity m : g.crew) silentRemove(sim, m);
         g.crew.clear();
@@ -253,10 +253,10 @@ void Traffic::gangs(Simulation& sim, TrafficStore& st, const std::vector<Vec2>& 
         for (auto& o : st.cars) {
             if (o.service < 0 || o.call != g.call || g.call == 0 || g.held || !living(w, o.e)) continue;
             if (piece >= 0 && o.task == kTaskGoing && sim.tick() % 20 == 0) { o.destPiece = piece; o.destAlong = tl::trafficAlongOf(net_.pieces[size_t(piece)], pos); }
-            caught = caught || (v2(w.get<Transform>(o.e).pos) - pos).lengthSq() < Fixed::fromRatio(49, 4);
+            caught = caught || (v2(w.get<Transform>(o.e).pos) - pos).lengthSq() < Real::fromRatio(49, 4);
         }
         if (caught) { gangEnd(sim, st, kCitizenJail, false); break; }
-        if ((slow && onPiece(car->destPiece, car->destAlong, Fixed::fromInt(2))) || sim.tick() >= g.until) gangEnd(sim, st, kCitizenHome, true);   // got away
+        if ((slow && onPiece(car->destPiece, car->destAlong, Real::fromInt(2))) || sim.tick() >= g.until) gangEnd(sim, st, kCitizenHome, true);   // got away
         break;
     }
     default: break;

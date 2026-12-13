@@ -32,7 +32,7 @@ inline physics::BodyDesc makeTerrainBox3DBody(
         throw std::out_of_range("TerraWeave Box3D terrain outside physics scene");
     body.position={float(x),0,float(z)};
     const Vec3 origin{
-        Fixed::fromInt(x),{},Fixed::fromInt(z)
+        Real::fromInt(x),{},Real::fromInt(z)
     };
     std::map<std::tuple<int64_t,int64_t,int64_t>,int32_t> indices;
     body.vertices.reserve(size_t(patch.resolution)*patch.resolution);
@@ -41,7 +41,7 @@ inline physics::BodyDesc makeTerrainBox3DBody(
         for(const auto& p:{triangle.a,triangle.b,triangle.c}) {
             const Vec3 local=p-origin;
             const auto key=std::make_tuple(
-                local.x.raw,local.y.raw,local.z.raw);
+                q16(local.x),q16(local.y),q16(local.z));
             const auto it=indices.find(key);
             int32_t vertex=0;
             if(it==indices.end()) {

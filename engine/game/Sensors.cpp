@@ -7,10 +7,10 @@ namespace aiverse::game {
 using namespace detail;
 
 namespace {
-Fixed radius(const Json& j, const std::string& where) {
-    if (j.isNull()) return Fixed{};
-    const Fixed r = j.isObject() ? j.getFx("radius") : j.fx();
-    if (r.raw <= 0) throw std::runtime_error(where + ": expected a radius > 0");
+Real radius(const Json& j, const std::string& where) {
+    if (j.isNull()) return Real{};
+    const Real r = j.isObject() ? j.getFx("radius") : j.fx();
+    if (r <= Real{}) throw std::runtime_error(where + ": expected a radius > 0");
     return r;
 }
 } // namespace
@@ -34,7 +34,7 @@ void Sensors::setup(Simulation&, GameHost& m, const Json& rulesJson) {
         const Json& wj = tj["weapons"];
         for (size_t i = 0; i < wj.size() && i < 8; ++i)
             if (wj[i].isObject() && wj[i].getBool("underwater", false)) d.underwaterWeapons |= uint8_t(1u << i);
-        any = any || d.radar.raw > 0 || d.sonar.raw > 0 || d.jammer.raw > 0 || d.stealth || d.underwater || d.underwaterWeapons;
+        any = any || d.radar > Real{} || d.sonar > Real{} || d.jammer > Real{} || d.stealth || d.underwater || d.underwaterWeapons;
     }
     const Json& rj = rulesJson["radar"];
     if (!rj.isNull() && !rj.isObject()) throw std::runtime_error("rules radar: expected an object {\"targeting\": true}");
@@ -46,12 +46,12 @@ void Sensors::collect(Simulation& sim) {
     radars_.clear(); sonars_.clear(); jammers_.clear();
     World& w = sim.world();
     w.each<Unit, Owner, Transform>([&](Entity, Unit& u, Owner& o, Transform& tr) {
-        if (o.player == 0 || u.hp.raw <= 0 || u.type >= types_.size()) return;
+        if (o.player == 0 || u.hp <= Real{} || u.type >= types_.size()) return;
         if (u.flags & (kUnitUnderConstruction | kUnitDisabled | kUnitInCargo | kUnitOffMap)) return;   // unpowered radars go dark
         const SensorTypeDef& d = types_[u.type];
-        if (d.radar.raw > 0) radars_.push_back({tr.pos, d.radar, o.player});
-        if (d.sonar.raw > 0) sonars_.push_back({tr.pos, d.sonar, o.player});
-        if (d.jammer.raw > 0) jammers_.push_back({tr.pos, d.jammer, o.player});
+        if (d.radar > Real{}) radars_.push_back({tr.pos, d.radar, o.player});
+        if (d.sonar > Real{}) sonars_.push_back({tr.pos, d.sonar, o.player});
+        if (d.jammer > Real{}) jammers_.push_back({tr.pos, d.jammer, o.player});
     });
 }
 
@@ -67,7 +67,7 @@ bool Sensors::contact(Simulation& sim, Entity e, uint8_t viewer) const {
     World& w = sim.world();
     const auto* u = w.tryGet<Unit>(e);
     const auto* o = w.tryGet<Owner>(e);
-    if (!u || !o || viewer == 0 || u->hp.raw <= 0 || u->type >= types_.size()) return false;
+    if (!u || !o || viewer == 0 || u->hp <= Real{} || u->type >= types_.size()) return false;
     if (o->player == 0 || !m_->hostile(sim, viewer, o->player)) return false;
     if (u->flags & (kUnitInCargo | kUnitOffMap)) return false;
     const SensorTypeDef& d = types_[u->type];

@@ -6,7 +6,7 @@ namespace aiverse::terraweave::caverns {
 struct CavePlanetAnchor {
     std::string bodyId;
     int32_t face=0;
-    Fixed a{},b{};
+    Real a{},b{};
     int32_t halfExtentCm=800;
 };
 struct CavePlanetRegionResource {
@@ -16,7 +16,7 @@ struct CavePlanetRegionResource {
 inline void validateCavePlanetBounds(const CavePlanetAnchor& anchor,const CaveVolumeSnapshot& snapshot){
     const int64_t cap=anchor.halfExtentCm;
     if(anchor.bodyId.empty()||anchor.bodyId.size()>128||anchor.face<0||anchor.face>=6||
-       anchor.a<Fixed{}||anchor.b<Fixed{}||cap<1||cap>100000||
+       anchor.a<Real{}||anchor.b<Real{}||cap<1||cap>100000||
        snapshot.settings.minYcm< -cap||snapshot.settings.maxYcm>cap)
         throw std::invalid_argument("Caverns planetary chart/vertical recipe extent");
     const auto inside=[&](PointCm p,int64_t r){

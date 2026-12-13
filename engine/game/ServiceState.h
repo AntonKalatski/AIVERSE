@@ -27,7 +27,7 @@ struct CustodyCar {
     uint32_t since = 0;                      // tick the phase began
     bool wasDisabled = false, wasPossessed = false;
     bool doorOpen = false;                   // presentation: the rear door is open
-    Fixed doorX{}, doorZ{}, entryX{}, entryZ{};
+    Real doorX{}, doorZ{}, entryX{}, entryZ{};
     std::vector<std::pair<Entity, uint8_t>> crewHeld;   // crew it froze: 1 = was free, 2 = was already disabled
     friend void io(Archive& a, CustodyCar& c) {
         using aiverse::io;
@@ -56,7 +56,7 @@ struct ServicePassenger {
     bool aboard = false;
     bool seen = false;                       // the pedestrian system saw him claimed last tick
     int32_t walkRequest = 0, walkResult = 0, walkDone = 0;
-    Fixed walkX{}, walkZ{};
+    Real walkX{}, walkZ{};
     friend void io(Archive& a, ServicePassenger& p) {
         using aiverse::io;
         io(a, p.claim); io(a, p.aboard); io(a, p.seen); io(a, p.walkRequest); io(a, p.walkResult); io(a, p.walkDone);
@@ -72,8 +72,8 @@ struct CarryCar {
     bool owned = false;                      // the patient is this vehicle's until delivered
     uint8_t phase = kCarryNone;
     uint32_t since = 0;
-    Fixed carriedX{}, carriedZ{}, facingX{}, facingZ{};   // presentation: where the stretcher is, which way it faces
-    Fixed entranceX{}, entranceZ{}, destinationX{}, destinationZ{};
+    Real carriedX{}, carriedZ{}, facingX{}, facingZ{};   // presentation: where the stretcher is, which way it faces
+    Real entranceX{}, entranceZ{}, destinationX{}, destinationZ{};
     bool wardFound = false;                  // a ward (traffic.services.<id>.wards) was found to drive to
     friend void io(Archive& a, CarryCar& c) {
         using aiverse::io;
@@ -86,7 +86,7 @@ struct CarryCar {
 struct CarryResult {
     Entity car = kNullEntity, patient = kNullEntity;
     bool delivered = false;                  // false: given up (patient lost, crew short); exit = where he lies
-    Fixed exitX{}, exitZ{};
+    Real exitX{}, exitZ{};
     uint32_t tick = 0;
     friend void io(Archive& a, CarryResult& r) {
         using aiverse::io; io(a, r.car); io(a, r.patient); io(a, r.delivered); io(a, r.exitX); io(a, r.exitZ); io(a, r.tick);

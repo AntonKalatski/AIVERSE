@@ -61,3 +61,38 @@ Owner decision 2026-12-12 11:44: 4.0.0 ships the core and saves; the whole engin
 - 4.0.0 scope (owner decision) is complete with this stage: core scalar and build option, save/hash codecs and the
   save mode tag; Replay v2 and match compatibility are in the lockstep module. NOT RUN: Mac quick gate, float build
   of the whole engine (4.1.0, roadmap ecs/fixed-point-float-engine).
+
+## 4.1.0: the whole engine in float mode (branch `claude/project-thread-65qiqf`)
+
+Stage commits: `f71b7e9f` (rename Fixed -> Real everywhere with `tools/numeric/migrate_to_real.py`, Q16 bridge,
+aiversebuild `--numeric-mode`), `87d9868c` (float build compiles: FixedMatrix/Quaternion/Curves/Linear/QR/Numerical on
+Real, `_fx` is Real, guard schema 2 counts the bridge), `21164676` (Lua fx values, Command point via bits(), units,
+cube-sphere seams, mode-aware tests), `ef5f75e4` (remaining float fixes, GPU twins by tolerance).
+
+- Bridge in `engine/core/Fixed.h`: `q16(Real)` / `fromQ16` / `kQ16One` / `kQ16FracBits` (exactly raw in the
+  deterministic mode, rounded and saturating in float), `realFromDouble`, `realFromBits` (inverse of `bits()`),
+  `isWhole`. Representation uses outside engine/core were rewritten to the bridge; the guard counts both kinds per file
+  and only lets them shrink.
+- Fixed by name stays where it must be deterministic in every mode: `engine/compute/GpuReal.h` overloads, the Q16 GPU
+  path of `engine/fluid/LiquaGpuStep.h` (`deterministic = is_same<S, Fixed>`), explicit Fixed unit tests.
+- Engine behaviour changes that only exist in float: attack timers count a remainder under 1 ns as elapsed
+  (`engine/mechanics/AttackTiming.h`); lift rider rigid deltas compared within 1 nm (`BuildingLiftAuthoredCollision.h`
+  `sameDelta`); antipodal `sphereRotateToward` detects rounding-noise tangents; planet ground units moved radially by a
+  terrain edit are pulled a few nanoradians toward their own cell (`Planets.cpp`); time-series samples keep their exact
+  Q16 text (`TimeSeries.h` `exact`). Deterministic bytes unchanged. VFX burst end time keeps 10 us past the last burst
+  (`FxEffect.cpp`, both modes).
+- Tests: `tests/NumericCheck.h` (`realNear`, `vecNear`, `goldenEq`, `TwinTally`). Lockstep, rollback, the lockstep
+  server and voice relay suites are disabled in a float tree (CMakeLists block "Numeric mode"); `lua_port_parity`
+  compares its baseline only in deterministic. Integer GPU twins are checked by stated tolerances in float (see
+  docs/numeric-mode.md "Tests in the float build"); NAV GPU fixtures now run all and list every failing twin.
+- Build: `cmake -DAIVERSE_NUMERIC_MODE=float` (CMake default stays deterministic). Editing Fixed.h rebuilds everything
+  (~70 min on 4 cores); GameClient.cpp needs ~3 GB: build it with -j1 when another build runs.
+- Evidence (Linux x64, GCC, llvmpipe GLES, after merging main): docs/evidence/numeric-mode-4-1-det-ctest.json
+  (970/973; failures are the known environment ones: terraweave_vulkan_forest and studio_vulkan_panel without Vulkan,
+  aiverse_net_tests transport_udp_survives_packet_loss) and docs/evidence/numeric-mode-4-1-float-ctest.json (963/965;
+  the same two Vulkan tests).
+- NOT RUN: Mac quick gate, Windows MSVC, web (emcc), Android, iOS. Vulkan twins not runnable here.
+- Guard baseline rewritten (`--write-baseline`) after merging main: bridge counts rose in engine/nav/SphereRoute.h and
+  GpuSphereRoute.h (they read `bits()` as if it were Q16 raw, wrong in float; now `q16`), engine/spatial/CubeSphere.cpp
+  (float face-edge warp) and engine/core/PhysicalUnits.h (det offset path); fell in Script.cpp, Simulation.cpp,
+  TimeSeries.h and TimeSeriesPreview.h.

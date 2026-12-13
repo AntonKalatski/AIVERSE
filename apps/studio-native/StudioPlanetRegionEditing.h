@@ -7,7 +7,7 @@ enum class PlanetRegionHandle { West, East, North, South, Center };
 struct PlanetRegionChart {
     std::string owner,body;
     Vec3 up{},east{},south{};
-    Fixed radius{};
+    Real radius{};
     evolve::Area area{};
 };
 inline std::optional<PlanetRegionChart> planetRegionChart(
@@ -25,19 +25,19 @@ inline std::optional<PlanetRegionChart> planetRegionChart(
     chart.radius=StudioPlanetPreview::fixed(preview.radius);
     chart.area={a.getInt("offsetXcm",0),a.getInt("offsetZcm",0),
         a.getInt("halfWidthCm",1000),a.getInt("halfDepthCm",1000),true};
-    if(!evolve::valid(chart.area)||chart.radius.raw<=0)return {};
+    if(!evolve::valid(chart.area)||chart.radius <= Real{})return {};
     spatial::CubeSphere cube(body.faceSize);
     chart.up=cube.dirFromFace(int(entity.at.getInt("face")),entity.at["x"].fx(),entity.at["y"].fx());
-    int face;Fixed x,z;cube.faceFromDir(chart.up,face,x,z);
+    int face;Real x,z;cube.faceFromDir(chart.up,face,x,z);
     spatial::CubeSphere::faceTangents(face,chart.up,chart.east,chart.south);
     return chart;
 }
 inline std::optional<Vec2> planetRegionCoordinates(const PlanetRegionChart& chart,Vec3 direction){
     direction=fxNormalize(direction);
-    if(direction.lengthSq().raw<=0)return {};
+    if(direction.lengthSq() <= Real{})return {};
     const auto turns=spatial::sphereArcTurns(chart.up,direction);
-    if(turns>=Fixed::fromRatio(499,1000))return {};
-    if(turns.raw==0)return Vec2{};
+    if(turns>=Real::fromRatio(499,1000))return {};
+    if(turns == Real{})return Vec2{};
     const auto tangent=spatial::sphereTangentToward(chart.up,direction);
     const auto length=turns*spatial::kFxTwoPi*chart.radius;
     return Vec2{tangent.dot(chart.east)*length,tangent.dot(chart.south)*length};
@@ -54,7 +54,7 @@ inline std::pair<int64_t,int64_t> planetRegionHandleCoordinates(
 inline std::optional<render::float3> planetRegionHandlePosition(
         const editor::DocBody& body,const PlanetRegionChart& chart,int64_t x,int64_t z,float lift){
     const auto direction=planet_overlay_detail::regionDirection(chart.up,chart.east,chart.south,
-        chart.radius,Fixed::fromRatio(x,100),Fixed::fromRatio(z,100));
+        chart.radius,Real::fromRatio(x,100),Real::fromRatio(z,100));
     if(!direction)return {};
     const spatial::CubeSphere cube(body.faceSize);
     return planet_overlay_detail::surfacePoint(body,cube,*direction,float(chart.radius.toDouble()),lift);
@@ -64,7 +64,7 @@ inline std::optional<render::float3> planetRegionHandlePosition(
 inline std::optional<evolve::Area> planetRegionDragArea(const PlanetRegionChart& chart,
         PlanetRegionHandle handle,Vec2 coordinates,bool symmetric,bool snap){
     auto next=chart.area;
-    const auto quantize=[&](Fixed v){
+    const auto quantize=[&](Real v){
         const double cm=v.toDouble()*100.;
         return int64_t(std::llround(snap?std::round(cm/100.)*100.:cm));
     };
@@ -89,8 +89,8 @@ inline std::optional<evolve::Area> planetRegionDragArea(const PlanetRegionChart&
     // Entire rectangle must stay in the invertible portion of the chart.
     for(int sx:{-1,1})for(int sz:{-1,1})
         if(!planet_overlay_detail::regionDirection(chart.up,chart.east,chart.south,chart.radius,
-            Fixed::fromRatio(next.centerXcm+sx*next.halfWidthCm,100),
-            Fixed::fromRatio(next.centerZcm+sz*next.halfDepthCm,100)))return {};
+            Real::fromRatio(next.centerXcm+sx*next.halfWidthCm,100),
+            Real::fromRatio(next.centerZcm+sz*next.halfDepthCm,100)))return {};
     return next;
 }
 inline Json planetRegionEditPayload(const PlanetRegionChart& chart,const evolve::Area& next,uint64_t revision){

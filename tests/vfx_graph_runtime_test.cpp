@@ -606,9 +606,9 @@ int main() {
         require(physis::ignite(climate,-1,-1),"PHYSIS fire fixture");
         const auto e=climate.create();
         physis::WindZone zone;
-        zone.center={Fixed::fromInt(-50),Fixed{},Fixed::fromInt(-50)};
-        zone.radiusMeters=Fixed::fromInt(40);
-        zone.velocity={Fixed::fromInt(15),Fixed{},Fixed{}};
+        zone.center={Real::fromInt(-50),Real{},Real::fromInt(-50)};
+        zone.radiusMeters=Real::fromInt(40);
+        zone.velocity={Real::fromInt(15),Real{},Real{}};
         climate.add<physis::WindZone>(e,zone);
         auto snap=world::SpectraPhysisSnapshot::capture(climate,region);
         require(snap && snap->size()==4 && snap->tick()==0,"committed weather region");
@@ -635,7 +635,7 @@ int main() {
         World water;
         lib::nereid::WaterBodyComponent body;
         body.footprint=lib::nereid::WaterFootprint::Infinite;
-        body.surfaceY=Fixed::fromInt(5);body.bottomY=Fixed::fromInt(-5);
+        body.surfaceY=Real::fromInt(5);body.bottomY=Real::fromInt(-5);
         water.add<lib::nereid::WaterBodyComponent>(water.create(),body);
         world::SpectraFieldRegion region;region.origin={2,3,0};region.spacing=1;
         world::SpectraLiveFields live;
@@ -660,20 +660,20 @@ int main() {
         require(registry.sample("nereid","depth",{2,3,0},value)&&value==2,"plane depth");
         require(!registry.sample("nereid","depth",{2,4,0},value),"outside snapshot");
         lib::nereid::WaterSphereComponent sphere;
-        sphere.surfaceRadius=Fixed::fromInt(10);sphere.floorRadius=Fixed::fromInt(5);
+        sphere.surfaceRadius=Real::fromInt(10);sphere.floorRadius=Real::fromInt(5);
         water.add<lib::nereid::WaterSphereComponent>(water.create(),sphere);
         region.origin={8,0,0};
         auto radial=world::SpectraWaterSnapshot::capture(water,region,world::SpectraWaterGeometry::Sphere,8);
         require(radial && world::publishSpectraWater(registry,radial),"sphere publication");
         require(registry.sample("nereid","depth",{8,0,0},value)&&value==2,"radial depth");
         require(registry.sample("nereid","up_x",{8,0,0},value)&&value==1,"radial up");
-        const Vec3 anchor{Fixed::fromInt(8192),Fixed{},Fixed{}};
+        const Vec3 anchor{Real::fromInt(8192),Real{},Real{}};
         sphere.center=anchor;
         water.add<lib::nereid::WaterSphereComponent>(water.create(),sphere);
-        auto other=sphere;other.center={Fixed::fromInt(12288),Fixed{},Fixed{}};
+        auto other=sphere;other.center={Real::fromInt(12288),Real{},Real{}};
         other.priority=100;
         water.add<lib::nereid::WaterSphereComponent>(water.create(),other);
-        auto local=live.publish(water,3,9,region,world::SpectraWaterGeometry::Sphere,Fixed{},anchor,anchor);
+        auto local=live.publish(water,3,9,region,world::SpectraWaterGeometry::Sphere,Real{},anchor,anchor);
         require(local && local->sample("nereid","depth",{8,0,0},value)&&value==2,
                 "body-local depth ignores other high-priority planets");
         require(local->sample("nereid","surface_x",{8,0,0},value)&&value==10,

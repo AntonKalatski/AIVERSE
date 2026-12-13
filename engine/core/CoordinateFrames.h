@@ -35,10 +35,10 @@ public:
             const Vec3 axis = columns[j];
             // Factor out each axis magnitude before inversion. A raw reciprocal
             // of 1000 in Q16 would lose precision on metre / millimetre changes.
-            const Fixed scale = fxMax(fxAbs(axis.x), fxMax(fxAbs(axis.y), fxAbs(axis.z)));
-            if (scale.raw < 16 || !fxLinearBounded(scale)) return {};
+            const Real scale = fxMax(fxAbs(axis.x), fxMax(fxAbs(axis.y), fxAbs(axis.z)));
+            if (q16(scale) < 16 || !fxLinearBounded(scale)) return {};
             frame.scale_[j] = scale;
-            const Fixed values[] = {axis.x, axis.y, axis.z};
+            const Real values[] = {axis.x, axis.y, axis.z};
             for (size_t i = 0; i < 3; ++i) {
                 frame.forward_.at(i, j) = values[i];
                 basis.at(i, j) = values[i] / scale;
@@ -50,8 +50,8 @@ public:
         if (!product) return {};
         for (size_t i = 0; i < 3; ++i) {
             for (size_t j = 0; j < 3; ++j) {
-                const Fixed expected = i == j ? 1_fx : 0_fx;
-                if (fxAbs(product->at(i, j) - expected).raw > 16) return {};
+                const Real expected = i == j ? 1_fx : 0_fx;
+                if (q16(fxAbs(product->at(i, j) - expected)) > 16) return {};
                 frame.reverse_.at(i, j) = inverse->at(i, j);
             }
         }
@@ -63,7 +63,7 @@ public:
             if (!restored) return {};
             const auto error = *restored - localAxes[i];
             for (auto component : {error.x, error.y, error.z})
-                if (fxAbs(component).raw > 32) return {};
+                if (q16(fxAbs(component)) > 32) return {};
         }
         return frame;
     }
@@ -71,7 +71,7 @@ public:
     static std::optional<Frame> aligned(uint32_t world, Vec3 originMm, units::Unit localUnit) {
         auto step = units::convert({1_fx, localUnit}, units::Unit::Millimeter);
         if (!step || !bounded(originMm)) return {};
-        const Fixed s = step->value;
+        const Real s = step->value;
         return calibrate(world, {originMm, originMm + Vec3{s, {}, {}},
                                  originMm + Vec3{{}, s, {}}, originMm + Vec3{{}, {}, s}});
     }
@@ -90,10 +90,10 @@ public:
         if (!v) return {};
         // Check the dividend before Fixed division so even extreme inputs
         // cannot overflow the quotient. The coordinate limit is an integer.
-        constexpr int64_t limit = kMaxRaw / Fixed::kOne;
-        if (fxAbs(v->x).raw > limit * scale_[0].raw ||
-            fxAbs(v->y).raw > limit * scale_[1].raw ||
-            fxAbs(v->z).raw > limit * scale_[2].raw) return {};
+        constexpr int64_t limit = kMaxRaw / kQ16One;
+        if (q16(fxAbs(v->x)) > limit * q16(scale_[0]) ||
+            q16(fxAbs(v->y)) > limit * q16(scale_[1]) ||
+            q16(fxAbs(v->z)) > limit * q16(scale_[2])) return {};
         return Vec3{v->x / scale_[0], v->y / scale_[1], v->z / scale_[2]};
     }
 
@@ -112,12 +112,12 @@ private:
     static constexpr int64_t kMaxRaw = int64_t{1} << 36;
     static bool bounded(Vec3 v) {
         for (auto c : {v.x, v.y, v.z})
-            if (c.raw < -kMaxRaw || c.raw > kMaxRaw) return false;
+            if (q16(c) < -kMaxRaw || q16(c) > kMaxRaw) return false;
         return true;
     }
     uint32_t world_{};
     Landmarks marks_{};
-    std::array<Fixed, 3> scale_{};
+    std::array<Real, 3> scale_{};
     FixedMatrix4 forward_ = FixedMatrix4::identity();
     FixedMatrix4 reverse_ = FixedMatrix4::identity();
 };

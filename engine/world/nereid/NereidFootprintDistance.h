@@ -5,19 +5,19 @@
 #include <optional>
 
 namespace aiverse::lib::nereid {
-inline std::optional<Fixed> waterFootprintDistance(
+inline std::optional<Real> waterFootprintDistance(
         const WaterBodyComponent& body,const WaterGeometryComponent* geometry,Vec2 point) {
     if(!body.enabled||body.surfaceY<=body.bottomY)return std::nullopt;
     if(geometry&&geometry->enabled) {
         if(!validWaterGeometry(*geometry))return std::nullopt;
-        std::optional<Fixed> best;
+        std::optional<Real> best;
         const auto& pts=geometry->points;
         const size_t edges=geometry->kind==WaterGeometryKind::Polygon?pts.size():pts.size()-1;
         for(size_t i=0;i<edges;++i) {
             const auto& a=pts[i];const auto& b=pts[(i+1)%pts.size()];
             const Vec2 origin{a.x,a.z},delta{b.x-a.x,b.z-a.z};
             const auto length=delta.lengthSq();
-            if(length<=Fixed{})continue;
+            if(length<=Real{})continue;
             const auto t=fxClamp((point-origin).dot(delta)/length,0_fx,1_fx);
             auto distance=(point-origin-delta*t).length();
             if(geometry->kind==WaterGeometryKind::RiverSpline)

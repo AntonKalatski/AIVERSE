@@ -5,7 +5,7 @@ namespace aiverse::world {
 inline Json editNereidFlow(const Json& root,const Json& input){
     auto result=root;auto water=result["nereidWater"];
     if(!input["id"].isNumber())throw JsonError("NEREID flow requires id");
-    const auto id=input["id"].integer();if(id<1||id>2147483647||input["id"].fx()!=Fixed::fromInt(id))throw JsonError("NEREID flow requires integer id");
+    const auto id=input["id"].integer();if(id<1||id>2147483647||input["id"].fx()!=Real::fromInt(id))throw JsonError("NEREID flow requires integer id");
     // Edit entity-local canonical data, then validate its translated presentation.
     for(size_t i=0;i<root["entities"].size();++i) {
         const auto& e=root["entities"][i];const auto& component=e["components"]["NereidWater"];

@@ -31,7 +31,7 @@ enum class TrigCmp : uint8_t { Ge, Gt, Le, Lt, Eq, Ne };
 //   "all": every player; "enemies"/"allies": relative to the triggering player; or a slot number.
 struct TrigPlayer { int8_t slot = -1; uint8_t rel = 0; }; // rel: 0 triggering, 1 all, 2 enemies, 3 allies, 4 fixed slot, 5 neutral-hostile
 
-struct TrigArea { Fixed x{}, z{}, w{}, h{}; bool contains(Vec3 p) const { return p.x >= x && p.z >= z && p.x < x + w && p.z < z + h; } };
+struct TrigArea { Real x{}, z{}, w{}, h{}; bool contains(Vec3 p) const { return p.x >= x && p.z >= z && p.x < x + w && p.z < z + h; } };
 
 struct TrigFilter {                // unit filter
     uint16_t type = kNoType;
@@ -49,7 +49,7 @@ struct TrigCondition {
     int16_t index = -1;            // resource / tech
     std::string name;              // variable / script function
     TrigCmp cmp = TrigCmp::Ge;
-    Fixed value{};
+    Real value{};
     bool negate = false;
     Json args;                     // script: the condition's JSON (ctx.args)
 };
@@ -78,8 +78,8 @@ struct TrigAction {
     uint16_t type = kNoType;
     int count = 1;
     int16_t index = -1;            // resource / tech / region
-    Fixed amount{};
-    Fixed duration{};
+    Real amount{};
+    Real duration{};
     StatMod mod;
     Vec3 at{};
     bool hasAt = false;
@@ -96,14 +96,14 @@ struct TriggerDef {
     bool enabled = true;
     bool forEachPlayer = false;    // conditions/actions evaluated per player as "triggering"
     TrigEvent event = TrigEvent::Start;
-    Fixed seconds{};               // Time / Every
+    Real seconds{};               // Time / Every
     int area = -1;
     TrigFilter filter;
     TrigPlayer player;             // event filter (whose units/events)
     int16_t index = -1;            // resource / tech
     std::string name;              // variable
     TrigCmp cmp = TrigCmp::Ge;
-    Fixed value{};
+    Real value{};
     std::vector<TrigCondition> conditions;
     std::vector<TrigAction> actions;
 };
@@ -125,7 +125,7 @@ struct TriggerState {
     std::vector<std::vector<uint8_t>> fired;    // per def per player slot (once-triggers)
     std::vector<std::vector<uint64_t>> inside;  // per def: entities currently inside its area (sorted)
     std::vector<std::vector<uint8_t>> edge;     // per def per player: last condition value for edge events
-    std::map<std::string, Fixed> vars;          // global variables (deterministic ordering)
+    std::map<std::string, Real> vars;          // global variables (deterministic ordering)
     std::vector<std::string> messages;          // text table for kEvMessage (value = index)
     bool started = false;
 };

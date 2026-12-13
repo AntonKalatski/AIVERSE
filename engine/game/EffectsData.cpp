@@ -9,11 +9,11 @@ namespace {
 [[noreturn]] void fail(const std::string& where, const std::string& what) { throw std::runtime_error(where + ": " + what); }
 
 // cos(deg) by a Taylor series in fixed point (deterministic; plenty for cone angles).
-Fixed cosDeg(Fixed deg) {
-    Fixed x = deg * Fixed::fromRaw(1144);  // pi / 180 in 16.16
-    Fixed x2 = x * x, term = Fixed::fromInt(1), sum = term;
+Real cosDeg(Real deg) {
+    Real x = deg * fromQ16(1144);  // pi / 180 in 16.16
+    Real x2 = x * x, term = Real::fromInt(1), sum = term;
     for (int k = 1; k <= 6; ++k) { term = -term * x2 / int64_t((2 * k - 1) * (2 * k)); sum += term; }
-    return fxClamp(sum, Fixed::fromInt(-1), Fixed::fromInt(1));
+    return fxClamp(sum, Real::fromInt(-1), Real::fromInt(1));
 }
 
 // Level overrides: objects merge key by key, arrays of objects merge element-wise, anything else replaces.
@@ -38,7 +38,7 @@ StatMod EffectParser::timedStatMod(const std::string& where, const Json& j) {
     if (!j["stackingGroup"].isString()) fail(where, "stackingGroup must be a nonempty string");
     const auto name = j.getStr("stackingGroup");
     if (name.empty() || name.size() > 128) fail(where, "stackingGroup name must have 1..128 bytes");
-    if (m.lerp.raw || m.floor.raw) fail(where, "stackingGroup supports add/mul, not lerp/floor");
+    if (q16(m.lerp) || q16(m.floor)) fail(where, "stackingGroup supports add/mul, not lerp/floor");
     auto& groups = r.modifierGroups;
     auto it = std::find(groups.begin(), groups.end(), name);
     if (it == groups.end()) {
@@ -93,7 +93,7 @@ void EffectParser::filter(const std::string& where, const Json& j, EffectDef& e)
         for (auto& [n, s] : shapes) if (sh == n) { f.shape = s; ok = true; }
         if (!ok) fail(where, "unknown shape '" + sh + "' (target, circle, line, cone, ring, map, group)");
         f.explicitShape = true;
-    } else if (e.radius.raw > 0 || e.areaRadius) f.shape = Shape::Circle;
+    } else if (e.radius > Real{} || e.areaRadius) f.shape = Shape::Circle;
     f.width = j.getFx("width", f.width);
     if (j.has("angle")) f.angle = cosDeg(j.getFx("angle") / 2);
     f.ring = j.getFx("ring");
@@ -134,7 +134,7 @@ void EffectParser::filter(const std::string& where, const Json& j, EffectDef& e)
     f.ownFirst = j.getBool("ownFirst", false);
     f.area = j.getStr("area", "");
     f.aspect = j.getFx("aspect", f.aspect);
-    if (f.aspect.raw <= 0) fail(where, "aspect must be positive");
+    if (f.aspect <= Real{}) fail(where, "aspect must be positive");
     std::string hd = j.getStr("heading", "");
     if (hd == "to") f.route = 1;
     else if (hd == "from") f.route = 2;
@@ -149,10 +149,10 @@ void EffectParser::delivery(const std::string& where, const Json& j, DeliveryDef
     d.collide = j.getBool("collide", false);
     if (j.has("flight")) {
         d.flight = parseProjectileFlight(j["flight"], where + " flight");
-        if (d.arc && (d.arcHeight < Fixed{} || d.arcHeight > 128_fx)) fail(where, "flight arcHeight must be in [0,128]");
+        if (d.arc && (d.arcHeight < Real{} || d.arcHeight > 128_fx)) fail(where, "flight arcHeight must be in [0,128]");
         if (d.arc && d.flight.arc) fail(where, "delivery.arc and flight.arc are alternative trajectory definitions");
-        if (d.arc && (d.flight.gravity.raw || d.flight.verticalSpeed.raw)) fail(where, "arc and flight gravity/verticalSpeed are alternative trajectory definitions");
-        if (d.speed <= Fixed{} || d.speed > Fixed::fromInt(1024)) fail(where, "flight speed must be in (0,1024]");
+        if (d.arc && (q16(d.flight.gravity) || q16(d.flight.verticalSpeed))) fail(where, "arc and flight gravity/verticalSpeed are alternative trajectory definitions");
+        if (d.speed <= Real{} || d.speed > Real::fromInt(1024)) fail(where, "flight speed must be in (0,1024]");
     }
     d.scatter = j.getFx("scatter");
     d.falloff = j.getFx("falloff");
@@ -162,7 +162,7 @@ void EffectParser::delivery(const std::string& where, const Json& j, DeliveryDef
         if (d.lifetimeMax < d.lifetime) fail(where, "lifetime range must be [min, max]");
     } else d.lifetime = j.getFx("lifetime");
     d.interval = j.getFx("interval", d.interval);
-    if (d.interval.raw <= 0) fail(where, "interval must be positive");
+    if (d.interval <= Real{}) fail(where, "interval must be positive");
     std::string tr = j.getStr("trigger", "");
     if (tr == "periodic") d.trigger = AreaTrigger::Periodic;
     else if (tr == "contact") d.trigger = AreaTrigger::Contact;
@@ -177,7 +177,7 @@ void EffectParser::delivery(const std::string& where, const Json& j, DeliveryDef
     d.maxTriggers = int(j.getInt("maxTriggers", 0));
     d.sight = j.getFx("sight");
     d.blocksVision = j.getFx("blocksVision");
-    if (const Json& tp = j["teleportTo"]; tp.isArray()) { d.teleport = true; d.teleportOffset = {tp[0].fx(), Fixed{}, tp[1].fx()}; }
+    if (const Json& tp = j["teleportTo"]; tp.isArray()) { d.teleport = true; d.teleportOffset = {tp[0].fx(), Real{}, tp[1].fx()}; }
     if (j.has("deathSpawn")) d.deathSpawn = typeRef(where + " deathSpawn", j.getStr("deathSpawn"));
     d.jumps = int(j.getInt("jumps", 0));
     d.jumpRadius = j.getFx("jumpRadius", d.jumpRadius);
@@ -196,7 +196,7 @@ void EffectParser::skillObjects(const std::string& where, const Json& j, Deliver
         o.allies = aff == "allies" || aff == "all" || aff == "any" || aff == "own";
         filter(where + " origins", oj, o);
         if (!oj.has("kind")) o.filter.structures = false;
-        if (!o.filter.explicitShape && o.radius.raw <= 0) o.filter.shape = Shape::Target;
+        if (!o.filter.explicitShape && o.radius <= Real{}) o.filter.shape = Shape::Target;
         r.payloads.push_back({o});
         d.origins = int16_t(r.payloads.size() - 1);
         d.consume = oj.getBool("consume", false);
@@ -264,7 +264,7 @@ void EffectParser::statusBody(const std::string& where, const Json& j, int idx) 
         s.tickAmount = t.getFx("damage") - t.getFx("heal");
         s.tickDamageType = damageIdx(t.getStr("damageType", "normal"));
         s.tickInterval = t.getFx("interval", s.tickInterval);
-        if (s.tickInterval.raw <= 0) fail(where + " tick", "interval must be positive");
+        if (s.tickInterval <= Real{}) fail(where + " tick", "interval must be positive");
         if (t.has("effects")) s.tickPayload = int16_t(payload(where + " tick", t["effects"]));
     }
     s.shield = j.getFx("shield");
@@ -278,7 +278,7 @@ void EffectParser::statusBody(const std::string& where, const Json& j, int idx) 
     for (auto& [res, v] : j["incomeMult"].members()) s.incomeMult.push_back({resRef(where + " incomeMult", res), v.fx()});
     s.garrisonPerSecond = j.getFx("garrisonPerSecond");
     s.sendShare = j.getFx("sendShare", s.sendShare);   // hypnotised
-    if (s.sendShare.raw < 0 || s.sendShare > Fixed::fromInt(1)) fail(where, "sendShare must be 0..1");
+    if (s.sendShare < Real{} || s.sendShare > Real::fromInt(1)) fail(where, "sendShare must be 0..1");
     s.captureSent = j.getBool("captureSent", s.captureSent);
     s.view = j["view"];
     // skill objects (SkillObjects.cpp)
@@ -309,10 +309,10 @@ void EffectParser::statusBody(const std::string& where, const Json& j, int idx) 
         s.transferFill = t.getFx("fill");
         s.transferSpeed = t.getFx("speed", s.transferSpeed);
         s.transferPercent = t.getFx("percent", s.transferPercent);
-        if (s.transferSpeed.raw <= 0) fail(where + " transfer", "speed must be positive");
+        if (s.transferSpeed <= Real{}) fail(where + " transfer", "speed must be positive");
     } else if (!t.isNull()) fail(where, "transfer must be an object");
     if (s.collect) r.anyCollect = true;
-    if (s.hitCap.raw > 0) r.anyHitCap = true;
+    if (s.hitCap > Real{}) r.anyHitCap = true;
     r.statuses[size_t(idx)] = s;
 }
 
@@ -356,15 +356,15 @@ EffectDef EffectParser::effect(const std::string& where, const Json& ej) {
             fail(w, "weaponDamage is only supported for damage or heal");
         if (ej.has("amount") || ej.has("percent"))
             fail(w, "weaponDamage cannot be combined with amount or percent");
-        if (!ej["weaponDamage"].isNumber() || ej["weaponDamage"].fx().raw < 0 ||
-            ej["weaponDamage"].fx() > Fixed::fromInt(1000))
+        if (!ej["weaponDamage"].isNumber() || ej["weaponDamage"].fx() < Real{} ||
+            ej["weaponDamage"].fx() > Real::fromInt(1000))
             fail(w, "weaponDamage must be a factor in [0, 1000]");
         e.useWeaponDamage = true;
         e.weaponDamage = ej["weaponDamage"].fx();
         if (ej.has("weaponIndex")) {
             const auto index = ej.getInt("weaponIndex", -1);
             if (!ej["weaponIndex"].isNumber() || index < 0 || index > 126 ||
-                ej["weaponIndex"].fx() != Fixed::fromInt(index))
+                ej["weaponIndex"].fx() != Real::fromInt(index))
                 fail(w, "weaponIndex must be an integer in [0, 126]");
             e.weaponIndex = uint16_t(index);
         }
@@ -428,7 +428,7 @@ EffectDef EffectParser::effect(const std::string& where, const Json& ej) {
     e.count = int(ej.getInt("count", 1));
     e.limit = int(ej.getInt("limit", 0));
     bool friendly = e.kind == EffectKind::Heal || e.kind == EffectKind::GarrisonAdd || e.kind == EffectKind::Equalize ||
-                    (e.kind == EffectKind::Buff && e.mod.mul >= Fixed::fromInt(1) && e.mod.add.raw >= 0);
+                    (e.kind == EffectKind::Buff && e.mod.mul >= Real::fromInt(1) && e.mod.add >= Real{});
     std::string aff = ej.getStr("affects", friendly ? "allies" : "enemies");
     e.enemies = aff == "enemies" || aff == "all" || aff == "any";
     e.allies = aff == "allies" || aff == "all" || aff == "any" || aff == "own";
@@ -475,11 +475,11 @@ EffectDef EffectParser::effect(const std::string& where, const Json& ej) {
         if (e.tpFrom == 2) fail(w, "origin can't be point2");
         if (e.tpFrom == e.tpTo) fail(w, "origin and destination are the same end");
         e.killTags = tagsOf(ej["killTags"]);
-        if (e.radius.raw <= 0) e.radius = Fixed::fromInt(2);
+        if (e.radius <= Real{}) e.radius = Real::fromInt(2);
         if (!ej.has("affects")) { e.filter.enemies = false; e.filter.allies = true; }
         if (!ej.has("kind")) e.filter.structures = false;
     }
-    if (e.kind == EffectKind::AddCharges && e.amount.raw <= 0) e.amount = Fixed::fromInt(1);
+    if (e.kind == EffectKind::AddCharges && e.amount <= Real{}) e.amount = Real::fromInt(1);
     return e;
 }
 
@@ -522,7 +522,7 @@ int EffectParser::deliveredPayload(const std::string& where, const Json& aj, boo
                 e.filter.shape = type == "line" ? Shape::Line : Shape::Cone;
                 e.filter.width = d.getFx("width", e.filter.width);
                 if (d.has("angle")) e.filter.angle = cosDeg(d.getFx("angle") / 2);
-                if (e.radius.raw <= 0) e.radius = d.getFx("length", aj.getFx("range", Fixed::fromInt(6)));
+                if (e.radius <= Real{}) e.radius = d.getFx("length", aj.getFx("range", Real::fromInt(6)));
                 e.filter.explicitShape = true;
             }
         return inner;
@@ -561,7 +561,7 @@ void EffectParser::ability(const std::string& where, const Json& aj0, AbilityDef
     for (auto& rq : aj["requires"].items()) a.requires_.push_back(requirement(w + " requires", rq.str()));
     a.autocast = aj.getBool("autocast", true);
     a.aura = aj.getBool("aura", false);
-    a.auraRadius = aj.getFx("radius", Fixed::fromInt(6));
+    a.auraRadius = aj.getFx("radius", Real::fromInt(6));
     a.castTime = aj.getFx("castTime");
     a.backswing = aj.getFx("backswing");
     a.chargesMax = int(aj.getInt("charges", 0));
@@ -569,9 +569,9 @@ void EffectParser::ability(const std::string& where, const Json& aj0, AbilityDef
     for (auto& ej : aj["effects"].items()) a.effects.push_back(effect(w, ej)); // kept for auras / inspection
     a.payload = int16_t(deliveredPayload(w, aj, &a.channel));
     if (const Json& d = aj["delivery"]; d.isObject() && a.channel) {
-        a.channelTime = d.getFx("duration", Fixed::fromInt(3));
+        a.channelTime = d.getFx("duration", Real::fromInt(3));
         a.channelInterval = d.getFx("interval", a.channelInterval);
-        if (a.channelInterval.raw <= 0) fail(w + " delivery", "interval must be positive");
+        if (a.channelInterval <= Real{}) fail(w + " delivery", "interval must be positive");
     }
     if (withLevels)
         for (auto& lv : aj["levels"].items()) {

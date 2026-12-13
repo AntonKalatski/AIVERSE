@@ -11,13 +11,13 @@ namespace aiverse::lib::session {
 class LocalTickets {
 public:
     bool read(const Json& data){
-        if(!data.isObject()||!data["version"].isNumber()||data["version"].fx()!=Fixed::fromInt(1)||!data["tickets"].isArray()||data["tickets"].size()>10000)return false;
+        if(!data.isObject()||!data["version"].isNumber()||data["version"].fx()!=Real::fromInt(1)||!data["tickets"].isArray()||data["tickets"].size()>10000)return false;
         std::map<std::string,Record> next;std::set<std::pair<std::string,int64_t>> slots;std::set<std::pair<std::string,std::string>> players;
         for(const auto& row:data["tickets"].items()){
             auto token=row.getStr("token"),player=row.getStr("player"),audience=row.getStr("audience");
             if(!detail::tokenValid(token)||player.empty()||player.size()>128||audience.empty()||audience.size()>128||!row["slot"].isNumber()||!row["expires"].isNumber())return false;
             auto slot=row.getInt("slot"),expires=row.getInt("expires");
-            if(slot<1||slot>200||expires<1||expires>1000000000000LL||row["slot"].fx()!=Fixed::fromInt(slot)||row["expires"].fx()!=Fixed::fromInt(expires))return false;
+            if(slot<1||slot>200||expires<1||expires>1000000000000LL||row["slot"].fx()!=Real::fromInt(slot)||row["expires"].fx()!=Real::fromInt(expires))return false;
             if(!next.emplace(token,Record{player,audience,uint8_t(slot),uint64_t(expires)}).second||!slots.emplace(audience,slot).second||!players.emplace(audience,player).second)return false;
         }
         entries_=std::move(next);return true;

@@ -37,7 +37,7 @@ void lastStanding() {
         sim->step();twin->step();CHECK(sim->checksum()==twin->checksum());
         for(const auto& d:s.lastStanding.divers)landedAny|=d.phase==lib::mechanics::SkydivePhase::Landed;
         if(lootOf(*sim).size()>loot)crate=true;
-        for(const auto& a:fpsModule(*sim).snapshots(*sim))if(!(s.lastStanding.divers[a.slot-1].phase==lib::mechanics::SkydivePhase::Landed))CHECK(a.pos.y>=Fixed{});
+        for(const auto& a:fpsModule(*sim).snapshots(*sim))if(!(s.lastStanding.divers[a.slot-1].phase==lib::mechanics::SkydivePhase::Landed))CHECK(a.pos.y>=Real{});
         if(sim->tick()==restoreAt){
             auto bytes=sim->serialize();auto copy=simulation(rules,map);CHECK(copy->deserialize(bytes)&&copy->checksum()==sim->checksum());
             auto probe=simulation(rules,map);CHECK(probe->deserialize(bytes));

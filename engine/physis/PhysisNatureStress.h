@@ -14,14 +14,14 @@ namespace aiverse::physis {
 // Force limit is shear/uplift Newtons; bending limit is Newton-metres.
 // Rate coefficients apply per committed PHYSIS climate tick, not per second.
 struct NatureStressReceiverComponent {
-    Fixed leverArmMeters = Fixed::fromInt(1);
-    Fixed forceLimitN = Fixed::fromInt(1000);
-    Fixed bendingLimitNm = Fixed::fromInt(2000);
-    Fixed fatigueRate = Fixed::fromRatio(1, 64);
-    Fixed recoveryRate = Fixed::fromRatio(1, 512);
-    Fixed fireDamageRate = Fixed::fromRatio(1, 128);
-    Fixed quakeDamageRate = Fixed::fromRatio(1, 128);
-    Fixed catastrophicLoadRatio = Fixed::fromInt(4);
+    Real leverArmMeters = Real::fromInt(1);
+    Real forceLimitN = Real::fromInt(1000);
+    Real bendingLimitNm = Real::fromInt(2000);
+    Real fatigueRate = Real::fromRatio(1, 64);
+    Real recoveryRate = Real::fromRatio(1, 512);
+    Real fireDamageRate = Real::fromRatio(1, 128);
+    Real quakeDamageRate = Real::fromRatio(1, 128);
+    Real catastrophicLoadRatio = Real::fromInt(4);
     bool enabled = true;
 };
 
@@ -31,10 +31,10 @@ struct NatureStressReceiverComponent {
 // changes this component; PHYSIS itself does not spawn falling rigid bodies.
 struct NatureStressOutputComponent {
     Vec3 aerodynamicForceN{};
-    Fixed windLoadN{};
-    Fixed bendingMomentNm{};
-    Fixed normalizedLoad{};
-    Fixed accumulatedDamage{}; // 0..1
+    Real windLoadN{};
+    Real bendingMomentNm{};
+    Real normalizedLoad{};
+    Real accumulatedDamage{}; // 0..1
     std::uint64_t sampledClimateTick = 0;
     bool fractured = false;
     bool newlyFractured = false;
@@ -53,11 +53,11 @@ inline void io(Archive& archive, NatureStressOutputComponent& v) {
 }
 
 inline bool validNatureStressReceiver(const NatureStressReceiverComponent& v) {
-    return v.enabled && v.leverArmMeters >= Fixed{} &&
-        v.forceLimitN > Fixed{} && v.bendingLimitNm > Fixed{} &&
-        v.fatigueRate >= Fixed{} && v.recoveryRate >= Fixed{} &&
-        v.fireDamageRate >= Fixed{} && v.quakeDamageRate >= Fixed{} &&
-        v.catastrophicLoadRatio > Fixed{};
+    return v.enabled && v.leverArmMeters >= Real{} &&
+        v.forceLimitN > Real{} && v.bendingLimitNm > Real{} &&
+        v.fatigueRate >= Real{} && v.recoveryRate >= Real{} &&
+        v.fireDamageRate >= Real{} && v.quakeDamageRate >= Real{} &&
+        v.catastrophicLoadRatio > Real{};
 }
 
 // Read: ForceReceiver/ForceOutput, NatureProbe/NatureContact and immutable
@@ -70,17 +70,17 @@ inline void advanceNatureStress(World& world) {
     auto* outputs = world.prepareExistingWrite<NatureStressOutputComponent>();
     if (!outputs) return;
     const World& read = world;
-    const Fixed forceCap = Fixed::fromInt(200000); // safe for lengthSq()
-    const Fixed leverCap = Fixed::fromInt(1000);
-    const Fixed strengthCap = Fixed::fromInt(10000000);
-    const Fixed ratioCap = Fixed::fromInt(16);
-    const Fixed one = Fixed::fromInt(1);
+    const Real forceCap = Real::fromInt(200000); // safe for lengthSq()
+    const Real leverCap = Real::fromInt(1000);
+    const Real strengthCap = Real::fromInt(10000000);
+    const Real ratioCap = Real::fromInt(16);
+    const Real one = Real::fromInt(1);
     for (std::size_t i = 0; i < outputs->size(); ++i) {
         const Entity entity = outputs->entityAt(i);
         if (!read.alive(entity)) continue;
         auto& output = outputs->dataAt(i);
-        const Fixed previousDamage =
-            fxClamp(output.accumulatedDamage, Fixed{}, one);
+        const Real previousDamage =
+            fxClamp(output.accumulatedDamage, Real{}, one);
         const bool previouslyFractured = output.fractured;
         // Never advance an already resolved sample twice (fatigue, fire and
         // quake rates must not accidentally double on duplicate scheduling).
@@ -108,37 +108,37 @@ inline void advanceNatureStress(World& world) {
             fxClamp(forces->result.aerodynamicForce.x, -forceCap, forceCap),
             fxClamp(forces->result.aerodynamicForce.y, -forceCap, forceCap),
             fxClamp(forces->result.aerodynamicForce.z, -forceCap, forceCap)};
-        const Fixed forceMagnitude = windForce.length();
-        const Fixed horizontal = Vec2{windForce.x, windForce.z}.length();
-        const Fixed arm = fxClamp(config->leverArmMeters, Fixed{}, leverCap);
-        const Fixed forceLimit = fxClamp(config->forceLimitN, one, strengthCap);
-        const Fixed momentLimit = fxClamp(config->bendingLimitNm, one, strengthCap);
+        const Real forceMagnitude = windForce.length();
+        const Real horizontal = Vec2{windForce.x, windForce.z}.length();
+        const Real arm = fxClamp(config->leverArmMeters, Real{}, leverCap);
+        const Real forceLimit = fxClamp(config->forceLimitN, one, strengthCap);
+        const Real momentLimit = fxClamp(config->bendingLimitNm, one, strengthCap);
         output.aerodynamicForceN = windForce;
         output.windLoadN = forceMagnitude;
         output.bendingMomentNm = horizontal * arm;
         output.normalizedLoad = fxClamp(
             fxMax(forceMagnitude / forceLimit,
                   output.bendingMomentNm / momentLimit),
-            Fixed{}, ratioCap);
+            Real{}, ratioCap);
         output.sampledClimateTick = climate->tick;
         output.valid = true;
 
         if (output.fractured) continue; // preserve latched fracture
-        const Fixed over = fxMax(output.normalizedLoad - one, Fixed{});
-        const Fixed fatigue = fxClamp(config->fatigueRate, Fixed{}, one);
-        const Fixed fireRate = fxClamp(config->fireDamageRate, Fixed{}, one);
-        const Fixed quakeRate = fxClamp(config->quakeDamageRate, Fixed{}, one);
-        const Fixed fire = nature->hasHazards ?
-            fxClamp(nature->fire, Fixed{}, one) : Fixed{};
-        const Fixed quake = nature->hasHazards ?
-            fxClamp(nature->quake, Fixed{}, one) : Fixed{};
-        const Fixed increase = fxClamp(over * fatigue +
-            fire * fireRate + quake * quakeRate, Fixed{}, one);
-        const Fixed recovery = (over == Fixed{} && increase == Fixed{})
-            ? fxClamp(config->recoveryRate, Fixed{}, one) : Fixed{};
+        const Real over = fxMax(output.normalizedLoad - one, Real{});
+        const Real fatigue = fxClamp(config->fatigueRate, Real{}, one);
+        const Real fireRate = fxClamp(config->fireDamageRate, Real{}, one);
+        const Real quakeRate = fxClamp(config->quakeDamageRate, Real{}, one);
+        const Real fire = nature->hasHazards ?
+            fxClamp(nature->fire, Real{}, one) : Real{};
+        const Real quake = nature->hasHazards ?
+            fxClamp(nature->quake, Real{}, one) : Real{};
+        const Real increase = fxClamp(over * fatigue +
+            fire * fireRate + quake * quakeRate, Real{}, one);
+        const Real recovery = (over == Real{} && increase == Real{})
+            ? fxClamp(config->recoveryRate, Real{}, one) : Real{};
         output.accumulatedDamage = fxClamp(
-            previousDamage + increase - recovery, Fixed{}, one);
-        const Fixed snap = fxClamp(config->catastrophicLoadRatio,
+            previousDamage + increase - recovery, Real{}, one);
+        const Real snap = fxClamp(config->catastrophicLoadRatio,
                                    one, ratioCap);
         if (output.normalizedLoad >= snap ||
             output.accumulatedDamage >= one) {

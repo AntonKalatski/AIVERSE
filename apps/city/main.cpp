@@ -313,7 +313,7 @@ int runBots(const Args& a) {
         const Vec3 at = hero.valid() ? local->world().get<Transform>(hero).pos : Vec3{};
         std::printf("{\"mirror\": true, \"shown\": %zu, \"told\": %zu, \"localUnits\": %zu, \"moving\": %zu, \"hero\": [%.1f, %.1f], \"cash\": %.0f, \"localTick\": %u}\n",
                     mirror->shown(), clients[0]->entities().size(), units, moving, at.x.toDouble(), at.z.toDouble(),
-                    Fixed::fromRaw(clients[0]->account().cash).toDouble(), unsigned(local->tick()));
+                    fromQ16(clients[0]->account().cash).toDouble(), unsigned(local->tick()));
         mirror.reset();
     }
     return ready == clients.size() ? 0 : 2;

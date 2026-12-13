@@ -1,9 +1,12 @@
 #pragma once
 #include "nav_gpu_grid_fixture.h"
 #include "engine/nav/GpuNavGroups.h"
+#include "tests/NumericCheck.h"
 
 // NAV stage 2d GPU twins: flocking, formation slots and multi-agent conflict detection must equal flockSteerAll,
 // formationOffset / formationSlot / formationSlot3D and mapfPairConflict bit for bit.
+// Float numeric mode (Q16 kernels vs double CPU): flock accelerations and formation slots within 1e-3 (absolute plus
+// relative) for at least 99% of agents / slots; conflicts are on integer grid paths and stay exact.
 namespace aiverse::nav::test {
 
 inline void runGroups(gfx::Device& d) {
@@ -12,7 +15,7 @@ inline void runGroups(gfx::Device& d) {
     require(g.initialize(d), "compile groups kernels", d);
     Buffers bf(d);
     Rng r(33);
-    auto rf = [&](uint32_t span) { return Fixed::fromRaw(int64_t(r.next() % (span * 65536u)) - int64_t(span) * 32768); };
+    auto rf = [&](uint32_t span) { return fromQ16(int64_t(r.next() % (span * 65536u)) - int64_t(span) * 32768); };
     // --- flocking: a dense flock with coincident pairs, negative ids and pushes
     FlockConfig fc;
     std::vector<FlockAgent> agents;
@@ -21,23 +24,25 @@ inline void runGroups(gfx::Device& d) {
         FlockAgent a{int64_t(i * 37 % 701) - 350, {rf(60), rf(8), rf(60)}, {rf(6), rf(2), rf(6)}};
         if (i % 97 == 5 && !agents.empty()) a.position = agents.back().position;   // coincident
         agents.push_back(a);
-        goals.push_back(i % 50 == 0 ? a.position : Vec3{rf(80), Fixed{}, rf(80)});
-        pushes.push_back(i % 4 ? Vec3{} : Vec3{rf(2), Fixed{}, rf(2)});
+        goals.push_back(i % 50 == 0 ? a.position : Vec3{rf(80), Real{}, rf(80)});
+        pushes.push_back(i % 4 ? Vec3{} : Vec3{rf(2), Real{}, rf(2)});
     }
     std::vector<std::array<uint32_t, 4>> aw;
     for (size_t i = 0; i < agents.size(); ++i) gpuFlockAgent(agents[i], goals[i], pushes[i], aw);
     const auto ab = bf.upload(aw), ob = bf.make(agents.size() * 32);
     uint32_t capped = 0;
+    ::aiverse::test::TwinTally flockTally, slotTally;
     FlockConfig tight;
-    tight.maxAccel = Fixed::fromRatio(3, 2); tight.separationRadius = Fixed::fromInt(5);
+    tight.maxAccel = Real::fromRatio(3, 2); tight.separationRadius = Real::fromInt(5);
     for (const FlockConfig& cfgF : {fc, tight}) {
         const GpuGroupParams fp = gpuFlockParams(uint32_t(agents.size()), cfgF);
         submit(d, [&] { return g.encodeFlock(d, ab, ob, fp); });
         const auto fo = bf.read<std::array<uint32_t, 4>>(ob, agents.size() * 2);
         const auto ref = flockSteerAll(cfgF, agents, goals, pushes);
         for (size_t i = 0; i < agents.size(); ++i) {
-            require(gpuReadVec3(fo[2 * i], fo[2 * i + 1]) == ref[i], "flock agent " + std::to_string(i), d);
-            capped += ref[i].length() + Fixed::fromRatio(1, 100) >= cfgF.maxAccel;
+            if constexpr (!kDeterministicSimulation) flockTally.add(::aiverse::test::vecNear(gpuReadVec3(fo[2 * i], fo[2 * i + 1]), ref[i], 1e-3));
+            else require(gpuReadVec3(fo[2 * i], fo[2 * i + 1]) == ref[i], "flock agent " + std::to_string(i), d);
+            capped += ref[i].length() + Real::fromRatio(1, 100) >= cfgF.maxAccel;
         }
     }
     // --- formation slots
@@ -49,7 +54,7 @@ inline void runGroups(gfx::Device& d) {
                 GpuSlotQuery q;
                 q.shape = shape; q.index = i; q.count = n;
                 q.spacing = i % 5 == 3 ? -rf(4) : rf(4);
-                q.groundDelta = i % 9 == 0 ? Vec3{} : Vec3{rf(100), Fixed{}, rf(100)};
+                q.groundDelta = i % 9 == 0 ? Vec3{} : Vec3{rf(100), Real{}, rf(100)};
                 q.target = {rf(500), rf(20), rf(500)};
                 q.leader = {rf(500), rf(50), rf(500)};
                 q.yawTurns = rf(6); q.pitchTurns = rf(1);
@@ -66,9 +71,19 @@ inline void runGroups(gfx::Device& d) {
         const Vec3 slot = formationSlot(q.target, formationMarchFrame(q.groundDelta), off);
         const Vec3 slot3 = formationSlot3D(q.leader, q.yawTurns, q.pitchTurns, off);
         const std::string at = "slot " + std::to_string(i);
+        if constexpr (!kDeterministicSimulation) {
+            slotTally.add(::aiverse::test::vecNear(gpuReadVec3(so[6 * i], so[6 * i + 1]), off, 1e-3) && ::aiverse::test::vecNear(gpuReadVec3(so[6 * i + 2], so[6 * i + 3]), slot, 1e-3) &&
+                          ::aiverse::test::vecNear(gpuReadVec3(so[6 * i + 4], so[6 * i + 5]), slot3, 1e-3));
+            continue;
+        }
         require(gpuReadVec3(so[6 * i], so[6 * i + 1]) == off, at + " offset", d);
         require(gpuReadVec3(so[6 * i + 2], so[6 * i + 3]) == slot, at + " ground slot", d);
         require(gpuReadVec3(so[6 * i + 4], so[6 * i + 5]) == slot3, at + " 3D slot", d);
+    }
+    if constexpr (!kDeterministicSimulation) {
+        std::cout << "  groups float mode: flock " << flockTally.differ << "/" << flockTally.compared << ", slots " << slotTally.differ << "/"
+                  << slotTally.compared << " differ (tolerance 1e-3, 1%)\n";
+        require(flockTally.ok() && slotTally.ok(), "groups twins within the float tolerance", d);
     }
     // --- multi-agent conflicts: independent shortest paths (many conflicts) and a CBS solution (none)
     NavGrid grid = randomNavGrid(r, 40, 30, 15);

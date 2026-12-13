@@ -150,7 +150,7 @@ void addOrderedImpactResolutionSystem(Simulation& sim,std::string name,
                     request.impact,
                     [&](Entity target){directHit(current,request,target);},
                     [&](Entity target){afterDirect(current,request,target);},
-                    [&](Vec3 point,Fixed radius,auto&& visit) {
+                    [&](Vec3 point,Real radius,auto&& visit) {
                         queryArea(current,request,point,radius,
                                   std::forward<decltype(visit)>(visit));
                     },

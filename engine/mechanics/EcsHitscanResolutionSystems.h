@@ -14,7 +14,7 @@ namespace aiverse::lib::mechanics {
 
 struct HitscanIntentComponent {
     Vec3 origin{}, delta{};
-    Fixed maximumFraction=1_fx; // host can shorten this using world/vehicle occlusion
+    Real maximumFraction=1_fx; // host can shorten this using world/vehicle occlusion
     uint32_t shotId=0;
     bool requested=false;
 };
@@ -23,7 +23,7 @@ struct HitscanResolvedEvent {
     Entity firer=kNullEntity, target=kNullEntity;
     uint32_t shotId=0;
     Vec3 point{};
-    Fixed fraction{};
+    Real fraction{};
 };
 
 // A direct, synchronous policy shared by the ECS system below and game
@@ -44,9 +44,9 @@ auto resolveHitscanIntent(const HitscanIntentComponent& intent,Entity firer,
     using Candidate=std::remove_cv_t<std::remove_reference_t<
         decltype(*std::begin(targets))>>;
     HitscanResolvedCandidate<Candidate> result;
-    if(!intent.requested || intent.maximumFraction<=Fixed{} ||
+    if(!intent.requested || intent.maximumFraction<=Real{} ||
        intent.maximumFraction>1_fx ||
-       intent.delta.lengthSq()<=Fixed{})return result;
+       intent.delta.lengthSq()<=Real{})return result;
     const auto selected=selectClosestHitscanCandidate(
         targets,intent.origin,intent.delta,intent.maximumFraction,
         std::forward<Eligible>(eligible),std::forward<Bounds>(bounds));
@@ -93,9 +93,9 @@ void addHitscanResolutionSystem(Simulation& sim,std::string name,
                 // flag; the pure policy can also run synchronously in the actor host.
                 const HitscanIntentComponent shot=request;
                 request.requested=false;
-                if(shot.maximumFraction<=Fixed{} ||
+                if(shot.maximumFraction<=Real{} ||
                    shot.maximumFraction>1_fx ||
-                   shot.delta.lengthSq()<=Fixed{})continue;
+                   shot.delta.lengthSq()<=Real{})continue;
                 const auto& targets=candidates(current,firer,shot);
                 const auto resolved=resolveHitscanIntent(
                     shot,firer,targets,

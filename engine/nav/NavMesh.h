@@ -26,7 +26,7 @@
 namespace aiverse::nav {
 
 struct Span {
-    Fixed y;               // surface height
+    Real y;               // surface height
     uint16_t area = 0;     // area class: rectangles merge only equal areas; Query::areaCost scales travel cost
 };
 
@@ -42,22 +42,22 @@ public:
 
 struct Config {
     int32_t width = 0, depth = 0;      // columns along x and z
-    Fixed originX, originZ;            // world position of the corner of column (0, 0)
-    Fixed cell = Fixed::fromInt(1);    // column size in world units
+    Real originX, originZ;            // world position of the corner of column (0, 0)
+    Real cell = Real::fromInt(1);    // column size in world units
     int32_t tile = 32;                 // rectangles never cross tile borders (local rebuilds)
     bool flat = true;                  // merge only spans of equal height (false: any linked spans)
     uint32_t maxSpans = 1u << 24;      // build fails beyond this (explicit, never truncated)
     // Tile classification (0: off): a tile whose merge gives more than maxRectRatio rectangles per span is "coarse" -
     // a maze where rectangles shrink to cells and buy nothing. It keeps no rectangles; callers route through it with
     // their own solver (the map grid's composite pathing: grid A*). Pure function of the tile, so classes refresh with the tile.
-    Fixed maxRectRatio;
+    Real maxRectRatio;
 };
 
 struct TileInfo { int32_t x0 = 0, z0 = 0, w = 0, d = 0; uint32_t spans = 0, merged = 0; bool coarse = false; };
 
 struct Rect {
     int32_t x0 = 0, z0 = 0, x1 = 0, z1 = 0;   // inclusive column bounds
-    Fixed y;                                  // height of its first span
+    Real y;                                  // height of its first span
     uint16_t area = 0;
 };
 
@@ -67,15 +67,15 @@ struct Portal {
     uint8_t solid = 0;             // bit 0: wall corner at lo, bit 1: wall corner at hi
     int8_t pushLo = 0, pushHi = 0; // wall beyond that end on one side only: keep off it across the portal too
                                    // (+1: toward the far side, -1: toward the near side)
-    Fixed fixed, lo, hi;           // the portal line: x (sides 0/1) or z (sides 2/3) = fixed, the other axis lo..hi
-    Fixed y;                       // surface height on the far side
+    Real fixed, lo, hi;           // the portal line: x (sides 0/1) or z (sides 2/3) = fixed, the other axis lo..hi
+    Real y;                       // surface height on the far side
 };
 
 struct Query {
-    Fixed margin = Fixed::fromRatio(1, 2);   // distance kept from wall corners (portals shrink, at most to their middle)
-    Fixed yTolerance = Fixed::fromInt(1);    // locating points among stacked spans
+    Real margin = Real::fromRatio(1, 2);   // distance kept from wall corners (portals shrink, at most to their middle)
+    Real yTolerance = Real::fromInt(1);    // locating points among stacked spans
     size_t maxVisits = 8192;                 // rectangles expanded by A* before giving up
-    const std::vector<Fixed>* areaCost = nullptr;   // per area id cost multiplier (missing: 1)
+    const std::vector<Real>* areaCost = nullptr;   // per area id cost multiplier (missing: 1)
     // Corridor search. false (default): A* over rectangles, entering each at the point where the straight line to the
     // goal meets the portal - fast (open areas: ~3x the grid), but now and then a longer corridor (a few % on open
     // maps). true: A* over portal points (both shrunk ends + middle) - the best corridor of those points, paths a few
@@ -90,7 +90,7 @@ struct Query {
 // on the mesh at query time (so links survive refreshes); a link whose end is off the mesh is unused.
 struct MeshLink {
     Vec3 from, to;
-    Fixed cost;                 // added on top of walking to `from`; 0 = straight distance from -> to
+    Real cost;                 // added on top of walking to `from`; 0 = straight distance from -> to
     bool bidirectional = false;
     bool enabled = true;
     uint16_t area = 0;          // filtered by Query::areaMask like rectangles
@@ -109,7 +109,7 @@ struct Route {
     std::vector<uint32_t> corridor;   // rectangles in order (a link jumps between two of them)
     std::vector<uint32_t> via;        // per corridor entry: portal index in the previous rectangle's portals, or
                                       // kRouteViaLink | link (| 1 << 30 when reversed); via[0] = kNone
-    Fixed cost;                       // search cost (walk distances x area cost + link costs)
+    Real cost;                       // search cost (walk distances x area cost + link costs)
 };
 
 struct RefreshTelemetry {
@@ -124,7 +124,7 @@ struct RefreshTelemetry {
 // fixed point; Mesh::funnel runs it on the portal chain and the GPU twin
 // (GpuNavFunnel.h) reproduces it bit for bit.
 struct FunnelGate { Vec2 l, r; };
-inline Fixed funnelCross(Vec2 a, Vec2 b) { return a.x * b.y - a.y * b.x; }
+inline Real funnelCross(Vec2 a, Vec2 b) { return a.x * b.y - a.y * b.x; }
 inline void funnelCorners(const std::vector<FunnelGate>& gates, std::vector<std::pair<uint32_t, uint8_t>>& corners) {
     corners.clear();
     if (gates.empty()) return;
@@ -133,8 +133,8 @@ inline void funnelCorners(const std::vector<FunnelGate>& gates, std::vector<std:
     for (size_t i = 1; i < gates.size(); ++i) {
         const FunnelGate& gt = gates[i];
         // right edge
-        if (funnelCross(R - apex, gt.r - apex) >= Fixed{}) {
-            if (apex == R || funnelCross(L - apex, gt.r - apex) <= Fixed{}) { R = gt.r; ri = i; }
+        if (funnelCross(R - apex, gt.r - apex) >= Real{}) {
+            if (apex == R || funnelCross(L - apex, gt.r - apex) <= Real{}) { R = gt.r; ri = i; }
             else {
                 corners.push_back({uint32_t(li), 0});
                 apex = L; ai = li; R = L; ri = li;
@@ -143,8 +143,8 @@ inline void funnelCorners(const std::vector<FunnelGate>& gates, std::vector<std:
             }
         }
         // left edge
-        if (funnelCross(L - apex, gt.l - apex) <= Fixed{}) {
-            if (apex == L || funnelCross(R - apex, gt.l - apex) >= Fixed{}) { L = gt.l; li = i; }
+        if (funnelCross(L - apex, gt.l - apex) <= Real{}) {
+            if (apex == L || funnelCross(R - apex, gt.l - apex) >= Real{}) { L = gt.l; li = i; }
             else {
                 corners.push_back({uint32_t(ri), 1});
                 apex = R; ai = ri; L = R; li = ri;
@@ -160,7 +160,7 @@ public:
     static constexpr uint32_t kNone = 0xFFFFFFFFu;
 
     bool build(const Source& src, const Config& cfg, std::string* err = nullptr) {
-        if (cfg.width <= 0 || cfg.depth <= 0 || cfg.tile <= 0 || cfg.tile > 1024 || cfg.cell.raw <= 0) {
+        if (cfg.width <= 0 || cfg.depth <= 0 || cfg.tile <= 0 || cfg.tile > 1024 || cfg.cell <= Real{}) {
             if (err) *err = "navmesh: invalid size, tile or cell";
             return false;
         }
@@ -282,22 +282,22 @@ public:
         return out;
     }
     // World corners of a rectangle (x0, z0) - (x1, z1).
-    Fixed worldX(int32_t col) const { return cfg_.originX + cfg_.cell * int64_t(col); }
-    Fixed worldZ(int32_t row) const { return cfg_.originZ + cfg_.cell * int64_t(row); }
+    Real worldX(int32_t col) const { return cfg_.originX + cfg_.cell * int64_t(col); }
+    Real worldZ(int32_t row) const { return cfg_.originZ + cfg_.cell * int64_t(row); }
 
     // Rectangle under a point: its column, the span nearest in height within the tolerance.
-    std::optional<uint32_t> locate(Vec3 p, Fixed yTolerance = Fixed::fromInt(1)) const {
+    std::optional<uint32_t> locate(Vec3 p, Real yTolerance = Real::fromInt(1)) const {
         if (!built_ || anyDirty_ || base_.empty()) return {};
         int32_t cx=0,cz=0;
-        if(!aiverse::spatial::boundedOriginCell(p.x.raw,cfg_.originX.raw,cfg_.cell.raw,cfg_.width,cx)||
-           !aiverse::spatial::boundedOriginCell(p.z.raw,cfg_.originZ.raw,cfg_.cell.raw,cfg_.depth,cz))return {};
+        if(!aiverse::spatial::boundedOriginCell(q16(p.x),q16(cfg_.originX),q16(cfg_.cell),cfg_.width,cx)||
+           !aiverse::spatial::boundedOriginCell(q16(p.z),q16(cfg_.originZ),q16(cfg_.cell),cfg_.depth,cz))return {};
         const uint32_t ti = tileIndex(cx,cz);
         const Tile& t = tiles_[ti];
         const uint32_t col = uint32_t((int32_t(cz) - t.z0) * t.w + (int32_t(cx) - t.x0));
         uint32_t best = kNone;
-        Fixed bestD = yTolerance;
+        Real bestD = yTolerance;
         for (uint32_t s = t.colFirst[col]; s < t.colFirst[col + 1]; ++s) {
-            const Fixed d = fxAbs(t.spans[s].y - p.y);
+            const Real d = fxAbs(t.spans[s].y - p.y);
             if (d <= bestD && (best == kNone || d < bestD)) { best = s; bestD = d; }
         }
         if (best == kNone || t.spanRect[best] == kNone) return {};
@@ -322,17 +322,17 @@ public:
         }
         if (q.bestCorridor) return portalSearch(from, to, *s, *g, q, out, corridor, via);
         const size_t n = rectCount();
-        if (gCost_.size() != n) { gCost_.assign(n, Fixed{}); stamp_.assign(n, 0); parent_.assign(n, kNone); via_.assign(n, kNone); entry_.assign(n, Vec2{}); closed_.assign(n, 0); }
+        if (gCost_.size() != n) { gCost_.assign(n, Real{}); stamp_.assign(n, 0); parent_.assign(n, kNone); via_.assign(n, kNone); entry_.assign(n, Vec2{}); closed_.assign(n, 0); }
         if (++search_ == 0) { std::fill(stamp_.begin(), stamp_.end(), 0u); search_ = 1; }
-        struct Node { Fixed f; uint32_t id; };
+        struct Node { Real f; uint32_t id; };
         struct Worse { bool operator()(const Node& a, const Node& b) const { return a.f != b.f ? a.f > b.f : a.id > b.id; } };
         SearchFrontier<Node, Worse> heap;   // SPATIUM best-first search (BestFirstSearch.h)
         const Vec2 goal = to.xz();
-        auto open = [&](uint32_t id, Fixed gc, Vec2 at, uint32_t par, uint32_t via) {
+        auto open = [&](uint32_t id, Real gc, Vec2 at, uint32_t par, uint32_t via) {
             stamp_[id] = search_; closed_[id] = 0; gCost_[id] = gc; entry_[id] = at; parent_[id] = par; via_[id] = via;
             heap.push({gc + (goal - at).length(), id});
         };
-        open(*s, Fixed{}, from.xz(), kNone, kNone);
+        open(*s, Real{}, from.xz(), kNone, kNone);
         size_t visits = q.maxVisits;
         bool found = false;
         runBestFirstSearch(heap,
@@ -346,7 +346,7 @@ public:
             },
             [&](const Node& cur, auto&) {
                 const Rect& r = rect(cur.id);
-                const Fixed mul = q.areaCost && r.area < q.areaCost->size() ? (*q.areaCost)[r.area] : Fixed::fromInt(1);
+                const Real mul = q.areaCost && r.area < q.areaCost->size() ? (*q.areaCost)[r.area] : Real::fromInt(1);
                 const auto& ps = portals(cur.id);
                 for (uint32_t pi = 0; pi < ps.size(); ++pi) {
                     const Portal& p = ps[pi];
@@ -354,7 +354,7 @@ public:
                     if (stamp_[nb] == search_ && closed_[nb]) continue;
                     if (!areaAllowed(q, rect(nb).area) && nb != *g) continue;
                     const Vec2 at = crossing(p, entry_[cur.id], goal, q.margin);
-                    const Fixed gc = gCost_[cur.id] + (at - entry_[cur.id]).length() * mul;
+                    const Real gc = gCost_[cur.id] + (at - entry_[cur.id]).length() * mul;
                     if (stamp_[nb] == search_ && gc >= gCost_[nb]) continue;
                     open(nb, gc, at, cur.id, pi);
                 }
@@ -380,7 +380,7 @@ public:
     void setLinks(std::vector<MeshLink> links) { links_ = std::move(links); }
     const std::vector<MeshLink>& links() const { return links_; }
     void setLinkEnabled(uint32_t i, bool on) { if (i < links_.size()) links_[i].enabled = on; }
-    static Fixed linkCost(const MeshLink& l) { return l.cost.raw > 0 ? l.cost : (l.to - l.from).length(); }
+    static Real linkCost(const MeshLink& l) { return l.cost > Real{} ? l.cost : (l.to - l.from).length(); }
 
     // Route from -> to over rectangles and off-mesh links: A* over rectangles (entry points as findPath) where a
     // rectangle holding a link's takeoff also reaches the landing rectangle (cost: walk to the takeoff x area cost +
@@ -410,7 +410,7 @@ public:
         std::stable_sort(hops.begin(), hops.end(), [](const Hop& a, const Hop& b) { return a.rect < b.rect; });
         // relaxed bound: W[h] = cost of hop h + bound from its landing
         const Vec2 goal = to.xz();
-        std::vector<Fixed> W(hops.size());
+        std::vector<Real> W(hops.size());
         {
             std::vector<uint8_t> done(hops.size(), 0);
             for (size_t i = 0; i < hops.size(); ++i) W[i] = linkCost(links_[hops[i].link]) + (goal - hops[i].dest.xz()).length();
@@ -420,30 +420,30 @@ public:
                 if (u == hops.size()) break;
                 done[u] = 1;
                 for (size_t f = 0; f < hops.size(); ++f) if (!done[f]) {
-                    const Fixed c = linkCost(links_[hops[f].link]) + (hops[u].at.xz() - hops[f].dest.xz()).length() + W[u];
+                    const Real c = linkCost(links_[hops[f].link]) + (hops[u].at.xz() - hops[f].dest.xz()).length() + W[u];
                     if (c < W[f]) W[f] = c;
                 }
             }
         }
         auto bound = [&](Vec2 p) {
-            Fixed h = (goal - p).length();
+            Real h = (goal - p).length();
             for (size_t i = 0; i < hops.size(); ++i) h = fxMin(h, (hops[i].at.xz() - p).length() + W[i]);
             return h;
         };
         const size_t n = rectCount();
-        std::vector<Fixed> gc(n);
+        std::vector<Real> gc(n);
         std::vector<uint32_t> par(n, kNone), via(n, kNone), stamp(n, 0);
         std::vector<Vec2> entry(n);
-        std::vector<Fixed> entryY(n);
+        std::vector<Real> entryY(n);
         std::vector<uint8_t> closed(n, 0);
-        struct Node { Fixed f; uint32_t id; };
+        struct Node { Real f; uint32_t id; };
         struct Worse { bool operator()(const Node& a, const Node& b) const { return a.f != b.f ? a.f > b.f : a.id > b.id; } };
         SearchFrontier<Node, Worse> heap;
-        auto open = [&](uint32_t id, Fixed c, Vec2 at, Fixed y, uint32_t p, uint32_t v) {
+        auto open = [&](uint32_t id, Real c, Vec2 at, Real y, uint32_t p, uint32_t v) {
             stamp[id] = 1; closed[id] = 0; gc[id] = c; entry[id] = at; entryY[id] = y; par[id] = p; via[id] = v;
             heap.push({c + bound(at), id});
         };
-        open(*s, Fixed{}, from.xz(), from.y, kNone, kNone);
+        open(*s, Real{}, from.xz(), from.y, kNone, kNone);
         size_t visits = q.maxVisits;
         bool found = false;
         constexpr uint32_t kHop = 0x80000000u;
@@ -458,7 +458,7 @@ public:
             },
             [&](const Node& cur, auto&) {
                 const Rect& r = rect(cur.id);
-                const Fixed mul = q.areaCost && r.area < q.areaCost->size() ? (*q.areaCost)[r.area] : Fixed::fromInt(1);
+                const Real mul = q.areaCost && r.area < q.areaCost->size() ? (*q.areaCost)[r.area] : Real::fromInt(1);
                 const auto& ps = portals(cur.id);
                 for (uint32_t pi = 0; pi < ps.size(); ++pi) {
                     const Portal& p = ps[pi];
@@ -466,7 +466,7 @@ public:
                     if (stamp[nb] && closed[nb]) continue;
                     if (!areaAllowed(q, rect(nb).area) && nb != *g) continue;
                     const Vec2 at = crossing(p, entry[cur.id], goal, q.margin);
-                    const Fixed c = gc[cur.id] + (at - entry[cur.id]).length() * mul;
+                    const Real c = gc[cur.id] + (at - entry[cur.id]).length() * mul;
                     if (stamp[nb] && c >= gc[nb]) continue;
                     open(nb, c, at, p.y, cur.id, pi);
                 }
@@ -474,7 +474,7 @@ public:
                 for (; it != hops.end() && it->rect == cur.id; ++it) {
                     const uint32_t nb = it->land;
                     if (stamp[nb] && closed[nb]) continue;
-                    const Fixed c = gc[cur.id] + (it->at.xz() - entry[cur.id]).length() * mul + linkCost(links_[it->link]);
+                    const Real c = gc[cur.id] + (it->at.xz() - entry[cur.id]).length() * mul + linkCost(links_[it->link]);
                     if (stamp[nb] && c >= gc[nb]) continue;
                     open(nb, c, it->dest.xz(), it->dest.y, cur.id, kHop | uint32_t(it - hops.begin()));
                 }
@@ -522,18 +522,18 @@ public:
 
     // ---- Corridor helpers (NAV stage 2c, PathCorridor.h) ----
     // Closed world bounds of a rectangle: min x, min z, max x, max z.
-    std::array<Fixed, 4> rectBounds(uint32_t id) const {
+    std::array<Real, 4> rectBounds(uint32_t id) const {
         const Rect& r = rect(id);
         return {worldX(r.x0), worldZ(r.z0), worldX(r.x1 + 1), worldZ(r.z1 + 1)};
     }
     // Surface height of rectangle `id` at p (its span in p's column; rectangle height when p is outside it).
-    Fixed surfaceY(uint32_t id, Vec2 p) const {
+    Real surfaceY(uint32_t id, Vec2 p) const {
         auto [ti, local] = split(id);
         const Tile& t = tiles_[ti];
         const Rect& r = t.rects[local];
         int32_t cx = 0, cz = 0;
-        if (!aiverse::spatial::boundedOriginCell(p.x.raw, cfg_.originX.raw, cfg_.cell.raw, cfg_.width, cx) ||
-            !aiverse::spatial::boundedOriginCell(p.y.raw, cfg_.originZ.raw, cfg_.cell.raw, cfg_.depth, cz))
+        if (!aiverse::spatial::boundedOriginCell(q16(p.x), q16(cfg_.originX), q16(cfg_.cell), cfg_.width, cx) ||
+            !aiverse::spatial::boundedOriginCell(q16(p.y), q16(cfg_.originZ), q16(cfg_.cell), cfg_.depth, cz))
             return r.y;
         cx = std::clamp(cx, r.x0, r.x1); cz = std::clamp(cz, r.z0, r.z1);
         const uint32_t col = uint32_t((cz - t.z0) * t.w + (cx - t.x0));
@@ -544,24 +544,24 @@ public:
     // Straight walk over the surface from `from` (inside rectangle `start`) toward `to`, crossing portals.
     // reached: no wall on the way; else t = fraction where the walk leaves the last rectangle (wall).
     // visited / via: rectangles entered (start first) and the portal index used to enter each (via[0] = kNone).
-    struct RayHit { bool reached = false; Fixed t; uint32_t rect = kNone; uint8_t side = 0; };
+    struct RayHit { bool reached = false; Real t; uint32_t rect = kNone; uint8_t side = 0; };
     RayHit raycast(uint32_t start, Vec2 from, Vec2 to, std::vector<uint32_t>* visited = nullptr, std::vector<uint32_t>* via = nullptr,
                    uint32_t maxSteps = 256) const {
         RayHit hit;
         if (visited) visited->assign(1, start);
         if (via) via->assign(1, kNone);
         const Vec2 d = to - from;
-        const Fixed one = Fixed::fromInt(1);
+        const Real one = Real::fromInt(1);
         uint32_t cur = start;
         for (uint32_t step = 0; step < maxSteps; ++step) {
             const auto b = rectBounds(cur);
-            Fixed tx = one, tz = one;
+            Real tx = one, tz = one;
             uint8_t sx = 0, sz = 2;
-            if (d.x.raw > 0) { tx = (b[2] - from.x) / d.x; sx = 1; } else if (d.x.raw < 0) { tx = (b[0] - from.x) / d.x; sx = 0; }
-            if (d.y.raw > 0) { tz = (b[3] - from.y) / d.y; sz = 3; } else if (d.y.raw < 0) { tz = (b[1] - from.y) / d.y; sz = 2; }
-            if (d.x.raw == 0) tx = one + one;
-            if (d.y.raw == 0) tz = one + one;
-            const Fixed te = fxMax(Fixed{}, fxMin(tx, tz));
+            if (d.x > Real{}) { tx = (b[2] - from.x) / d.x; sx = 1; } else if (d.x < Real{}) { tx = (b[0] - from.x) / d.x; sx = 0; }
+            if (d.y > Real{}) { tz = (b[3] - from.y) / d.y; sz = 3; } else if (d.y < Real{}) { tz = (b[1] - from.y) / d.y; sz = 2; }
+            if (d.x == Real{}) tx = one + one;
+            if (d.y == Real{}) tz = one + one;
+            const Real te = fxMax(Real{}, fxMin(tx, tz));
             hit.rect = cur;
             if (te >= one) { hit.reached = true; hit.t = one; return hit; }
             const Vec2 e{from.x + d.x * te, from.y + d.y * te};
@@ -571,7 +571,7 @@ public:
                 if (pass == 1 && tx != tz) break;   // only a corner exit tries the other side
                 const uint8_t side = useX ? sx : sz;
                 // the exit point is rounded; the true one lies on this side, so clamp it to the side's extent
-                const Fixed along = side < 2 ? fxMin(b[3], fxMax(b[1], e.y)) : fxMin(b[2], fxMax(b[0], e.x));
+                const Real along = side < 2 ? fxMin(b[3], fxMax(b[1], e.y)) : fxMin(b[2], fxMax(b[0], e.x));
                 const auto& ps = portals(cur);
                 for (uint32_t k = 0; k < ps.size(); ++k)
                     if (ps[k].side == side && ps[k].lo <= along && along <= ps[k].hi) { next = idOf(ps[k].tile, ps[k].rect); pi = k; hit.side = side; break; }
@@ -582,7 +582,7 @@ public:
             if (visited) visited->push_back(cur);
             if (via) via->push_back(pi);
         }
-        hit.t = Fixed{};
+        hit.t = Real{};
         return hit;
     }
     // Detour-style moveAlongSurface: the reachable point nearest to `to` along the walk (slides along the wall
@@ -597,7 +597,7 @@ public:
     }
     // Funnel over a corridor stretch: ids[0..n) with via[i] the portal index of ids[i - 1] (findPath's corridor and
     // via, or a PathCorridor leg). Same points as findPath over that corridor.
-    void corridorPoints(Vec3 from, Vec3 to, const uint32_t* ids, const uint32_t* via, size_t n, Fixed margin, std::vector<Vec3>& out) const {
+    void corridorPoints(Vec3 from, Vec3 to, const uint32_t* ids, const uint32_t* via, size_t n, Real margin, std::vector<Vec3>& out) const {
         std::vector<const Portal*> chain;
         for (size_t i = 1; i < n; ++i) chain.push_back(&portals(ids[i - 1])[via[i]]);
         std::vector<uint32_t> rev(ids, ids + n);
@@ -653,7 +653,7 @@ private:
     std::vector<uint16_t> rectArea_;
     std::vector<MeshLink> links_;
     static bool areaAllowed(const Query& q, uint16_t area) { return area >= 64 || ((q.areaMask >> area) & 1u); }
-    mutable std::vector<Fixed> pg_;
+    mutable std::vector<Real> pg_;
     mutable std::vector<uint32_t> pstamp_, pparent_;
     mutable std::vector<uint8_t> pclosed_;
     mutable uint32_t psearch_ = 0;
@@ -664,28 +664,28 @@ private:
     bool portalSearch(Vec3 from, Vec3 to, uint32_t s, uint32_t g, const Query& q, std::vector<Vec3>& out, std::vector<uint32_t>* corridor,
                       std::vector<uint32_t>* via = nullptr) const {
         const size_t nodes = size_t(slotOwner_.size()) * 3, T = nodes;
-        if (pg_.size() != nodes + 1) { pg_.assign(nodes + 1, Fixed{}); pstamp_.assign(nodes + 1, 0); pparent_.assign(nodes + 1, kNone); pclosed_.assign(nodes + 1, 0); }
+        if (pg_.size() != nodes + 1) { pg_.assign(nodes + 1, Real{}); pstamp_.assign(nodes + 1, 0); pparent_.assign(nodes + 1, kNone); pclosed_.assign(nodes + 1, 0); }
         if (++psearch_ == 0) { std::fill(pstamp_.begin(), pstamp_.end(), 0u); psearch_ = 1; }
         const Vec2 goal = to.xz();
         auto point = [&](uint32_t slot, int k) {
             const Portal& p = *slotPortal_[slot];
-            Fixed lo, hi;
+            Real lo, hi;
             interval(p, q.margin, lo, hi);
-            const Fixed v = k == 0 ? lo : k == 1 ? (lo + hi) / 2 : hi;
+            const Real v = k == 0 ? lo : k == 1 ? (lo + hi) / 2 : hi;
             return p.side < 2 ? Vec2{p.fixed, v} : Vec2{v, p.fixed};
         };
-        auto mulOf = [&](uint32_t rid) { const uint16_t a = rectArea_[rid]; return q.areaCost && a < q.areaCost->size() ? (*q.areaCost)[a] : Fixed::fromInt(1); };
-        struct Node { Fixed f; uint32_t id; };
+        auto mulOf = [&](uint32_t rid) { const uint16_t a = rectArea_[rid]; return q.areaCost && a < q.areaCost->size() ? (*q.areaCost)[a] : Real::fromInt(1); };
+        struct Node { Real f; uint32_t id; };
         struct Worse { bool operator()(const Node& a, const Node& b) const { return a.f != b.f ? a.f > b.f : a.id > b.id; } };
         SearchFrontier<Node, Worse> heap;   // SPATIUM best-first search (BestFirstSearch.h)
-        auto relax = [&](uint32_t node, Fixed gc, Fixed h, uint32_t par) {
+        auto relax = [&](uint32_t node, Real gc, Real h, uint32_t par) {
             if (pstamp_[node] == psearch_ && (pclosed_[node] || gc >= pg_[node])) return;
             pstamp_[node] = psearch_; pclosed_[node] = 0; pg_[node] = gc; pparent_[node] = par;
             heap.push({gc + h, uint32_t(node)});
         };
         uint32_t prevRect = kNone;
-        auto expand = [&](uint32_t rid, Vec2 at, Fixed gc, uint32_t par) {   // from a point inside rectangle rid
-            const Fixed mul = mulOf(rid);
+        auto expand = [&](uint32_t rid, Vec2 at, Real gc, uint32_t par) {   // from a point inside rectangle rid
+            const Real mul = mulOf(rid);
             for (uint32_t slot = slotBase_[rid]; slot < slotBase_[rid + 1]; ++slot) {
                 if (slotTarget_[slot] == prevRect) continue;   // never straight back through the portal just crossed
                 if (!areaAllowed(q, rectArea_[slotTarget_[slot]]) && slotTarget_[slot] != g) continue;
@@ -697,9 +697,9 @@ private:
                     relax(slot * 3 + uint32_t(kk), gc + (pt - at).length() * mul, (goal - pt).length(), par);
                 }
             }
-            if (rid == g) relax(uint32_t(T), gc + (goal - at).length() * mul, Fixed{}, par);
+            if (rid == g) relax(uint32_t(T), gc + (goal - at).length() * mul, Real{}, par);
         };
-        expand(s, from.xz(), Fixed{}, kNone);
+        expand(s, from.xz(), Real{}, kNone);
         size_t visits = q.maxVisits * 3;
         bool found = false;
         runBestFirstSearch(heap,
@@ -733,7 +733,7 @@ private:
         return true;
     }
     // search scratch (derived, never part of the result)
-    mutable std::vector<Fixed> gCost_;
+    mutable std::vector<Real> gCost_;
     mutable std::vector<uint32_t> stamp_, parent_, via_;
     mutable std::vector<Vec2> entry_;
     mutable std::vector<uint8_t> closed_;
@@ -819,8 +819,8 @@ private:
                 }
             }
         t.merged = uint32_t(t.rects.size());
-        t.coarse = cfg_.maxRectRatio.raw > 0 && !t.spans.empty() &&
-                   int64_t(t.rects.size()) * Fixed::kOne > cfg_.maxRectRatio.raw * int64_t(t.spans.size());
+        t.coarse = cfg_.maxRectRatio > Real{} && !t.spans.empty() &&
+                   int64_t(t.rects.size()) * kQ16One > q16(cfg_.maxRectRatio) * int64_t(t.spans.size());
         if (t.coarse) { t.rects.clear(); std::fill(t.spanRect.begin(), t.spanRect.end(), kNone); }
         t.portals.assign(t.rects.size(), {});
     }
@@ -862,7 +862,7 @@ private:
                     z = alongZ ? k : (side == 2 ? r.z0 : r.z1);
                 };
                 const int32_t ox = side == 0 ? -1 : side == 1 ? 1 : 0, oz = side == 2 ? -1 : side == 3 ? 1 : 0;
-                struct Hit { uint32_t tile = kNone, rect = kNone, ni = kNone, fi = kNone; Fixed y; };
+                struct Hit { uint32_t tile = kNone, rect = kNone, ni = kNone, fi = kNone; Real y; };
                 std::vector<Hit> hits(size_t(k1 - k0 + 1));
                 for (int32_t k = k0; k <= k1; ++k) {
                     int32_t x, z;
@@ -871,13 +871,13 @@ private:
                     if (!fc.t) continue;
                     const uint32_t ni = spanOf(nc, ri);
                     if (ni == kNone) continue;
-                    const Fixed ny = nc.t->spans[nc.first + ni].y;
+                    const Real ny = nc.t->spans[nc.first + ni].y;
                     Hit best;
-                    Fixed bestD;
+                    Real bestD;
                     for (uint32_t j = 0; j < fc.count; ++j) {
                         const uint32_t fr = fc.t->spanRect[fc.first + j];
                         if (fr == kNone || !src.link(x, z, ni, x + ox, z + oz, j)) continue;
-                        const Fixed d = fxAbs(fc.t->spans[fc.first + j].y - ny);
+                        const Real d = fxAbs(fc.t->spans[fc.first + j].y - ny);
                         if (best.rect == kNone || d < bestD) { best = {fc.tile, fr, ni, j, fc.t->spans[fc.first + j].y}; bestD = d; }
                     }
                     hits[size_t(k - k0)] = best;
@@ -905,22 +905,22 @@ private:
     }
 
     // Shrunk portal interval (wall corners keep `margin`, never past the middle).
-    static void interval(const Portal& p, Fixed margin, Fixed& lo, Fixed& hi) {
-        const Fixed m = fxMin(margin, (p.hi - p.lo) / 2);
-        lo = p.lo + ((p.solid & 1) ? m : Fixed{});
-        hi = p.hi - ((p.solid & 2) ? m : Fixed{});
+    static void interval(const Portal& p, Real margin, Real& lo, Real& hi) {
+        const Real m = fxMin(margin, (p.hi - p.lo) / 2);
+        lo = p.lo + ((p.solid & 1) ? m : Real{});
+        hi = p.hi - ((p.solid & 2) ? m : Real{});
         if (lo > hi) lo = hi = (lo + hi) / 2;
     }
     // Where to cross the portal coming from `at` toward `goal`: the straight line's crossing, clamped.
-    static Vec2 crossing(const Portal& p, Vec2 at, Vec2 goal, Fixed margin) {
-        Fixed lo, hi;
+    static Vec2 crossing(const Portal& p, Vec2 at, Vec2 goal, Real margin) {
+        Real lo, hi;
         interval(p, margin, lo, hi);
         const bool alongZ = p.side < 2;
-        const Fixed a = alongZ ? at.x : at.y, ga = alongZ ? goal.x : goal.y;   // across the portal
-        const Fixed b = alongZ ? at.y : at.x, gb = alongZ ? goal.y : goal.x;   // along it
-        Fixed v = b;
-        const Fixed da = ga - a;
-        if (da.raw != 0 && ((a <= p.fixed && ga >= p.fixed) || (a >= p.fixed && ga <= p.fixed)))
+        const Real a = alongZ ? at.x : at.y, ga = alongZ ? goal.x : goal.y;   // across the portal
+        const Real b = alongZ ? at.y : at.x, gb = alongZ ? goal.y : goal.x;   // along it
+        Real v = b;
+        const Real da = ga - a;
+        if (da != Real{} && ((a <= p.fixed && ga >= p.fixed) || (a >= p.fixed && ga <= p.fixed)))
             v = b + (gb - b) * ((p.fixed - a) / da);
         v = fxClamp(v, lo, hi);
         return alongZ ? Vec2{p.fixed, v} : Vec2{v, p.fixed};
@@ -934,21 +934,21 @@ private:
     bool covered(Vec2 a, Vec2 b, const std::vector<uint32_t>& ids) const {
         std::vector<std::pair<int64_t, int64_t>> spans;
         const Vec2 d = b - a;
-        const int64_t one = Fixed::kOne;
+        const int64_t one = kQ16One;
         for (uint32_t id : ids) {
             const Rect& r = rect(id);
-            const Fixed lo[2] = {worldX(r.x0), worldZ(r.z0)}, hi[2] = {worldX(r.x1 + 1), worldZ(r.z1 + 1)};
-            const Fixed p[2] = {a.x, a.y}, v[2] = {d.x, d.y};
-            Fixed t0{}, t1 = Fixed::fromInt(1);
+            const Real lo[2] = {worldX(r.x0), worldZ(r.z0)}, hi[2] = {worldX(r.x1 + 1), worldZ(r.z1 + 1)};
+            const Real p[2] = {a.x, a.y}, v[2] = {d.x, d.y};
+            Real t0{}, t1 = Real::fromInt(1);
             bool ok = true;
             for (int k = 0; k < 2 && ok; ++k) {
-                if (v[k].raw == 0) { ok = p[k] >= lo[k] && p[k] <= hi[k]; continue; }
-                Fixed ta = (lo[k] - p[k]) / v[k], tb = (hi[k] - p[k]) / v[k];
+                if (v[k] == Real{}) { ok = p[k] >= lo[k] && p[k] <= hi[k]; continue; }
+                Real ta = (lo[k] - p[k]) / v[k], tb = (hi[k] - p[k]) / v[k];
                 if (ta > tb) std::swap(ta, tb);
                 t0 = fxMax(t0, ta); t1 = fxMin(t1, tb);
                 ok = t0 <= t1;
             }
-            if (ok) spans.push_back({t0.raw, t1.raw});
+            if (ok) spans.push_back({q16(t0), q16(t1)});
         }
         std::sort(spans.begin(), spans.end());
         int64_t reach = 0;
@@ -956,20 +956,20 @@ private:
         return reach >= one - 4;
     }
 
-    void funnel(Vec3 from, Vec3 to, const std::vector<const Portal*>& chain, const std::vector<uint32_t>& ids, Fixed margin, std::vector<Vec3>& out) const {
-        const Fixed across = fxMin(margin, cfg_.cell / 2);
-        struct Gate { Vec2 l, r, lOff, rOff; Fixed y; };
+    void funnel(Vec3 from, Vec3 to, const std::vector<const Portal*>& chain, const std::vector<uint32_t>& ids, Real margin, std::vector<Vec3>& out) const {
+        const Real across = fxMin(margin, cfg_.cell / 2);
+        struct Gate { Vec2 l, r, lOff, rOff; Real y; };
         std::vector<Gate> gates;
         gates.reserve(chain.size() + 2);
         gates.push_back({from.xz(), from.xz(), {}, {}, from.y});
         for (const Portal* p : chain) {
-            Fixed lo, hi;
+            Real lo, hi;
             interval(*p, margin, lo, hi);
             const bool alongZ = p->side < 2;
-            const Fixed farSign = (p->side & 1) ? across : -across;   // offset toward the far side
+            const Real farSign = (p->side & 1) ? across : -across;   // offset toward the far side
             const Vec2 a = alongZ ? Vec2{p->fixed, lo} : Vec2{lo, p->fixed};
             const Vec2 b = alongZ ? Vec2{p->fixed, hi} : Vec2{hi, p->fixed};
-            const Fixed pa = farSign * int64_t(p->pushLo), pb = farSign * int64_t(p->pushHi);
+            const Real pa = farSign * int64_t(p->pushLo), pb = farSign * int64_t(p->pushHi);
             const Vec2 oa = alongZ ? Vec2{pa, {}} : Vec2{{}, pa}, ob = alongZ ? Vec2{pb, {}} : Vec2{{}, pb};
             // walking -x or +z: lo is on the left; walking +x or -z: hi is
             const bool loLeft = p->side == 0 || p->side == 3;
@@ -1001,7 +1001,7 @@ private:
         res.push_back(out[0]);
         for (size_t k = 1; k < out.size(); ++k) {
             const Vec2 o = offs[k];
-            const bool onX = o.x.raw != 0, onZ = o.y.raw != 0;   // portal line x = const / z = const
+            const bool onX = o.x != Real{}, onZ = o.y != Real{};   // portal line x = const / z = const
             const bool prevAlong = (onX && out[k - 1].x == out[k].x) || (onZ && out[k - 1].z == out[k].z);
             const bool nextAlong = k + 1 < out.size() && ((onX && out[k + 1].x == out[k].x) || (onZ && out[k + 1].z == out[k].z));
             if (k + 1 >= out.size() || !(prevAlong || nextAlong)) { res.push_back(out[k]); continue; }

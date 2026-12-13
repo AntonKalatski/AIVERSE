@@ -36,17 +36,17 @@ std::string costText(const Rules& r, const std::vector<Amount>& cost) {
     std::string c;
     for (auto& x : cost) {
         if (x.res >= r.resources.size()) continue;
-        const Fixed v = x.value;
+        const Real v = x.value;
         char b[48];
         // per-cell prices are often fractional (road: 0.2 stone)
-        if (v.raw % Fixed::fromInt(1).raw == 0) std::snprintf(b, sizeof b, "%lld", (long long)v.toInt());
+        if (q16(v) % q16(Real::fromInt(1)) == 0) std::snprintf(b, sizeof b, "%lld", (long long)v.toInt());
         else std::snprintf(b, sizeof b, "%.1f", v.toDouble());
         c += (c.empty() ? "" : "  ") + std::string(b) + " " + r.resources[x.res].name;
     }
     return c;
 }
 
-Fixed fx(float v) { return Fixed::fromRatio(int64_t(std::lround(v * 256.0f)), 256); }
+Real fx(float v) { return Real::fromRatio(int64_t(std::lround(v * 256.0f)), 256); }
 
 bool instantTarget(TargetKind k) { return k == TargetKind::None || k == TargetKind::Self || k == TargetKind::Player; }
 
@@ -86,7 +86,7 @@ void GameClient::buildTools(UiState& s) {
             if (game::scriptHudAbility(manifest_, rules_.playerAbilities[i].id)) continue;
             const PlayerAbilityState& st = mine[i];
             const PlayerAbilityDef& a = rules_.advancedEffects ? mod().playerAbilityFor(*sim_, human_, int(i)) : rules_.playerAbilities[i];
-            if (!st.owned || a.passive || a.autoEvery.raw > 0) continue;
+            if (!st.owned || a.passive || a.autoEvery > Real{}) continue;
             UiAction b;
             b.label = rules_.playerAbilities[i].name;   // display copy: localized name (levels share it)
             b.cost = costText(rules_, a.cost);
@@ -193,8 +193,8 @@ bool GameClient::toolMouseDown(const Event& e) {
         }
         if (pair && groundAt(e.x, e.y, g)) {
             Command c; c.type = kCmdPlayerAbility;
-            c.param = abilityIndex_ | GameCore::packPoint2({fx(g.x), Fixed{}, fx(g.z)});
-            c.point = {fx(pairX_), Fixed{}, fx(pairZ_)};
+            c.param = abilityIndex_ | GameCore::packPoint2({fx(g.x), Real{}, fx(g.z)});
+            c.point = {fx(pairX_), Real{}, fx(pairZ_)};
             issue(c);
             pairFirst_ = false;
             mode_ = Mode::Normal;
@@ -202,7 +202,7 @@ bool GameClient::toolMouseDown(const Event& e) {
         }
         if (!pair && groundAt(e.x, e.y, g)) {
             Command c; c.type = kCmdPlayerAbility; c.param = abilityIndex_;
-            c.point = {fx(g.x), Fixed{}, fx(g.z)};
+            c.point = {fx(g.x), Real{}, fx(g.z)};
             if (planet()) c.point = simPoint(g);
             c.target = pick(e.x, e.y);
             issue(c);
@@ -213,7 +213,7 @@ bool GameClient::toolMouseDown(const Event& e) {
     if (mode_ == Mode::Drop) {
         float3 g;
         if (groundAt(e.x, e.y, g)) {
-            Command c; c.type = kCmdDrop; c.point = {fx(g.x), Fixed{}, fx(g.z)};
+            Command c; c.type = kCmdDrop; c.point = {fx(g.x), Real{}, fx(g.z)};
             if (planet()) c.point = simPoint(g);
             c.param = (e.mods & platform::kModShift) ? rules_.hand.max : 1;   // shift: the whole hand
             issue(c);
@@ -241,7 +241,7 @@ bool GameClient::toolMouseUp(const Event& e) {
     const int x0 = std::min(ax, bx), y0 = std::min(ay, by);
     const int w = std::min(64, std::abs(bx - ax) + 1), h = std::min(64, std::abs(by - ay) + 1);
     Command c;
-    c.point = {Fixed::fromInt(x0) + Fixed::fromRatio(1, 2), Fixed{}, Fixed::fromInt(y0) + Fixed::fromRatio(1, 2)};
+    c.point = {Real::fromInt(x0) + Real::fromRatio(1, 2), Real{}, Real::fromInt(y0) + Real::fromRatio(1, 2)};
     switch (mode_) {
     case Mode::Dig: c.type = kCmdDig; c.param = rectParam(w, h, 0); break;
     case Mode::Undig: c.type = kCmdDig; c.param = rectParam(w, h, 1); break;
@@ -325,7 +325,7 @@ void GameClient::steerPossessed() {
     steerYaw_ = encounterLook_.yaw;
     steerCrouching_ = crouching;
     lastSteerTick_ = sim_->tick();
-    Command c; c.type = kCmdDirect; c.point = {fx(dx), Fixed{}, fx(dz)}; c.param = fire ? 1 : 0; c.target = target;
+    Command c; c.type = kCmdDirect; c.point = {fx(dx), Real{}, fx(dz)}; c.param = fire ? 1 : 0; c.target = target;
     if (rules_.possession.firstPerson) {
         c.point.y = fx(steerYaw_);
         if (crouching) c.param |= 2;

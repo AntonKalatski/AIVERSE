@@ -44,13 +44,13 @@ inline std::optional<PlanetSnowContactLocation> locatePlanetSnowContact(
     const int body=surface.findBody(bodyId);
     if(body<0)return {};
     const auto anchor=game::Surface::anchor(body);
-    const auto limit=Fixed::fromInt(game::Surface::kBodySpacing/2);
+    const auto limit=Real::fromInt(game::Surface::kBodySpacing/2);
     if(point.x<anchor.x-limit||point.x>=anchor.x+limit||
        point.y< -limit||point.y>limit||point.z< -limit||point.z>limit||
        point==anchor||!game::Surface::onSphere(point)||surface.bodyAt(point)!=body)return {};
     const auto& def=surface.bodies[size_t(body)];
     if(!def.hasSurface()||(def.kind!=game::BodyKind::Planet&&def.kind!=game::BodyKind::Moon))return {};
-    int face=-1;Fixed a{},b{};
+    int face=-1;Real a{},b{};
     surface.cubeOf(body).faceFromDir(point-anchor,face,a,b);
     const int x=int(std::clamp<int64_t>(a.floorInt(),0,def.faceSize-1));
     const int y=int(std::clamp<int64_t>(b.floorInt(),0,def.faceSize-1));
@@ -65,11 +65,11 @@ inline std::optional<PlanetSnowContactLocation> locatePlanetSnowContact(
     });
     SnowContactColumnInput column;
     if(duplicate||!target.valid()||!readPlanetSnowContactColumn(world,surface,target,state->lastTick,column))return {};
-    const auto local=[](Fixed p,int i){return uint32_t(std::clamp<int64_t>(
-        p.raw-int64_t(i)*Fixed::kOne,0,Fixed::kOne));};
+    const auto local=[](Real p,int i){return uint32_t(std::clamp<int64_t>(
+        q16(p)-int64_t(i)*kQ16One,0,kQ16One));};
     const uint32_t u=local(a,x),v=local(b,y),n=contacts->config.subdivisions;
-    return PlanetSnowContactLocation{{target,uint16_t(std::min(n-1,uint32_t(uint64_t(u)*n/Fixed::kOne))),
-                                           uint16_t(std::min(n-1,uint32_t(uint64_t(v)*n/Fixed::kOne)))},u,v};
+    return PlanetSnowContactLocation{{target,uint16_t(std::min(n-1,uint32_t(uint64_t(u)*n/kQ16One))),
+                                           uint16_t(std::min(n-1,uint32_t(uint64_t(v)*n/kQ16One)))},u,v};
 }
 inline bool initializePlanetSnowContacts(World& world,const game::Surface& surface,SnowContactConfig config){
     const auto* snow=world.resourceConst<PlanetSnowpackState>();
@@ -122,13 +122,13 @@ inline void installPlanetSnowContacts(Simulation& sim,PlanetSnowSurfaceProvider 
 // goes to zero at every parent edge, including spatial::CubeSphere seams. This is
 // continuous but does NOT yet propagate a footprint across a seam or alter
 // the coarse planet collision mesh. Use in a future fine material/mesh owner.
-inline Fixed samplePlanetSnowTrackRelief(const World& world,const game::Surface& surface,
+inline Real samplePlanetSnowTrackRelief(const World& world,const game::Surface& surface,
                                          const std::string& body,Vec3 point){
     const auto location=locatePlanetSnowContact(world,surface,body,point);
     const auto* state=world.resourceConst<SnowContactState>();
     const auto* snow=world.resourceConst<PlanetSnowpackState>();
     if(!location||!state||!snow||state->lastTick!=snow->lastTick)return {};
-    const int64_t one=Fixed::kOne,n=state->config.subdivisions;
+    const int64_t one=kQ16One,n=state->config.subdivisions;
     const int64_t gu=int64_t(location->uRaw)*n,gv=int64_t(location->vRaw)*n;
     const auto floor=[](int64_t x,int64_t d){return x/d-(x%d<0?1:0);};
     const int64_t x=floor(gu-one/2,one),y=floor(gv-one/2,one);
@@ -141,6 +141,6 @@ inline Fixed samplePlanetSnowTrackRelief(const World& world,const game::Surface&
     const int64_t b=at(x,y+1)*(one-u)+at(x+1,y+1)*u;
     const int64_t depth=(a*(one-v)+b*v+one*one/2)/(one*one);
     const int64_t taper=std::min({one,2*gu,2*gv,2*(n*one-gu),2*(n*one-gv)});
-    return Fixed::fromRaw(depth*taper/one);
+    return fromQ16(depth*taper/one);
 }
 } // namespace aiverse::physis

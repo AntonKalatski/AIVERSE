@@ -14,7 +14,7 @@ inline bool activeResponse(aiverse::game::GameHost& m,aiverse::Simulation& sim,a
  return false;
 }
 inline bool beaconEnabled(aiverse::game::GameHost& m,aiverse::Simulation& sim,aiverse::Entity e){
- if(!sim.world().alive(e)||sim.world().get<aiverse::game::Unit>(e).hp.raw<=0)return false;
+ if(!sim.world().alive(e)||sim.world().get<aiverse::game::Unit>(e).hp <= Real{})return false;
  if(const auto*sig=sim.world().tryGet<aiverse::game::VehicleSignals>(e);sig&&sig->beacon)return sig->beacon>0;
  return activeResponse(m,sim,e);
 }

@@ -51,7 +51,7 @@ inline Vec3 buildingLocalToWorld(float x,float y,float z,
       case 3:X=z;Z=width-x;break;
       default:break;
     }
-    auto fx=[](float value){return Fixed::fromRatio(
+    auto fx=[](float value){return Real::fromRatio(
         int64_t(std::llround(double(value)*1000.)),1000);};
     return {origin.x+fx(X),origin.y+fx(y),origin.z+fx(Z)};
 }
@@ -62,7 +62,7 @@ inline Vec3 buildingLocalToWorld(float x,float y,float z,
 inline std::optional<std::pair<uint32_t,Vec3>> buildingRoomNavLanding(
     const nav::Mesh& mesh,const BuildingGraphRoom& room,
     float W,float D,Vec3 origin,uint32_t yaw,
-    Fixed tolerance=Fixed::fromRatio(2,5)){
+    Real tolerance=Real::fromRatio(2,5)){
     if(!mesh.built()||mesh.dirty()||yaw>3)return {};
     constexpr std::array<std::array<float,2>,9> samples{{
         {{0.5f,0.5f}},{{0.25f,0.25f}},{{0.75f,0.25f}},
@@ -85,7 +85,7 @@ inline std::optional<std::pair<uint32_t,Vec3>> buildingRoomNavLanding(
 inline BuildingNavLinkBatch resolveBuildingOffMeshLinks(
     const BuildingStructureGraph& graph,const nav::Mesh& mesh,
     float width,float depth,Vec3 origin={},uint32_t yaw=0,
-    Fixed tolerance=Fixed::fromRatio(2,5)){
+    Real tolerance=Real::fromRatio(2,5)){
     BuildingNavLinkBatch out;
     if(!graph||yaw>3||!std::isfinite(width)||!std::isfinite(depth)||
        width<=0||depth<=0){
@@ -175,7 +175,7 @@ inline BuildingNavRoute planBuildingNavRoute(
                 return result;
             }
             nav::Query query;
-            query.yTolerance=Fixed::fromRatio(2,5);
+            query.yTolerance=Real::fromRatio(2,5);
             if(!mesh.findPath(from->point,to->point,query,output.corridor)){
                 result.steps.clear();
                 result.error="Native navmesh cannot traverse passage: "+step.edgeId;

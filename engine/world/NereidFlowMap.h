@@ -98,7 +98,7 @@ inline Vec3 nereidSurfaceCurrentAt(const NereidFlowMapSource& src,Vec3 point) {
     using namespace lib::nereid;
     const auto local=gradedWaterBody(src.body,src.grade,point,src.geometry);
     // Sample the local SURFACE layer, including an inclined river's height.
-    point.y=local.surfaceY-Fixed::fromRatio(1,10);
+    point.y=local.surfaceY-Real::fromRatio(1,10);
     const auto ordinary=waterCurrentWithVortices(local,src.geometry,src.currents,src.vortices,point);
     return src.resolve?src.resolve(point,ordinary):ordinary;
 }
@@ -127,8 +127,8 @@ inline NereidFlowMap buildNereidFlowMap(const NereidFlowMapSource& src,
     }
     out.texels.reserve(size_t(out.width)*out.height);
     for(uint32_t z=0;z<out.height;++z)for(uint32_t x=0;x<out.width;++x) {
-        const auto fixed=[](double value){return Fixed::fromRaw(
-            int64_t(std::llround(value*Fixed::kOne)));};
+        const auto fixed=[](double value){return fromQ16(
+            int64_t(std::llround(value*kQ16One)));};
         Vec3 point{fixed(out.minX+(x+.5)*out.cellMetres),{},
             fixed(out.minZ+(z+.5)*out.cellMetres)};
         const auto flow=nereidSurfaceCurrentAt(src,point);

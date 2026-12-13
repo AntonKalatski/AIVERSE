@@ -10,8 +10,8 @@ namespace aiverse::lib::mechanics {
 // Preserve the exact Fixed arithmetic order used by existing unit Unit
 // health/energy regeneration: current + (rate * dt), clamped to maximum.
 // In particular negative rates and negative current are not silently changed.
-inline Fixed stepFixedResourceRegeneration(Fixed current,Fixed maximum,
-                                            Fixed ratePerSecond,Fixed dt) {
+inline Real stepFixedResourceRegeneration(Real current,Real maximum,
+                                            Real ratePerSecond,Real dt) {
     return fxMin(maximum,current+ratePerSecond*dt);
 }
 

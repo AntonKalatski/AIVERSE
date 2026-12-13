@@ -1,0 +1,32 @@
+{
+  "id": "2026-12-13-float-engine",
+  "date": "2026-12-13",
+  "system": "ecs",
+  "title": "Весь движок собирается и работает во float-режиме",
+  "summary": "Float-режим больше не ограничен ядром: навигация, пространственные структуры, физика, мир, геймплей и инструменты собираются во float-сборке и проходят её тесты. Fixed point остаётся только там, где проект выбрал детерминированный режим.",
+  "body": [
+    "Во всём коде движка тип Fixed заменён на общий скаляр Real: в детерминированной сборке это по-прежнему Q47.16 и байты не меняются, во float-сборке это double. Целочисленные алгоритмы (сварка вершин, сетки, GPU-буферы, сетевое квантование) читают значение через явный мост q16/fromQ16, и счётчик следит, чтобы таких мест не становилось больше. aiversebuild получил ключ --numeric-mode, а по умолчанию берёт режим из game.json проекта.",
+    "Во float-сборке нашлись и исправлены настоящие ошибки: значения Lua-скриптов, координаты команд в реплеях, таймеры атак на границе тика, вспышки VFX в конце эффекта, антипод на сфере, выход из лифта, дрейф корабля и правка рельефа на границе клеток планеты. Целочисленные GPU-двойники во float-сборке сверяются с CPU по заявленному допуску (NAV, SPATIUM, ORCA, LIQUA), а битовые эталоны проверяются только в детерминированной сборке. Наборы тестов lockstep, отката и сетевого матч-сервера во float-сборке отключены, потому что эти режимы требуют детерминизма."
+  ],
+  "status": "done",
+  "verified": "Linux x64 (GCC, GLES на llvmpipe): полный CTest детерминированной сборки 970 из 973 и float-сборки 963 из 965; оставшиеся падения из-за окружения (нет Vulkan, UDP-тест с потерями пакетов).",
+  "limits": "Mac, Windows, web, Android и iOS в этой сборке не проверялись; Vulkan-двойники здесь не запускались. Голосовой чат пока ходит через lockstep-сервер и во float-режиме не работает.",
+  "branch": "claude/project-thread-65qiqf",
+  "commit": "",
+  "media": [],
+  "links": [
+    {
+      "title": "Числовой режим",
+      "href": "docs/numeric-mode.md"
+    }
+  ],
+  "author": "core",
+  "titleEn": "The whole engine builds and runs in float mode",
+  "summaryEn": "Float mode is no longer limited to the core: navigation, spatial structures, physics, world, gameplay and tools build in a float build and pass its tests. Fixed point stays only where a project chose the deterministic mode.",
+  "bodyEn": [
+    "Across the engine the Fixed type became the shared scalar Real: still Q47.16 in a deterministic build with unchanged bytes, a double in a float build. Integer algorithms (vertex welding, grids, GPU buffers, network quantization) read a value through an explicit q16/fromQ16 bridge, and a counter keeps those places from growing. aiversebuild gained --numeric-mode and defaults to the project's game.json choice.",
+    "The float build surfaced real bugs that are now fixed: Lua script values, command coordinates in replays, attack timers on a tick boundary, VFX bursts at the end of an effect, the antipode on a sphere, leaving a lift, ship drift and terrain edits on a planet cell border. Integer GPU twins are checked against the CPU by a stated tolerance in the float build (NAV, SPATIUM, ORCA, LIQUA), and bit-exact goldens only in the deterministic build. Lockstep, rollback and match-server suites are disabled in a float build because those modes need determinism."
+  ],
+  "verifiedEn": "Linux x64 (GCC, GLES on llvmpipe): full CTest of the deterministic build 970 of 973 and of the float build 963 of 965; the remaining failures come from the environment (no Vulkan, a UDP packet-loss test).",
+  "limitsEn": "Mac, Windows, web, Android and iOS were not checked for this build; Vulkan twins did not run here. Voice chat still goes through the lockstep server and does not work in float mode."
+}

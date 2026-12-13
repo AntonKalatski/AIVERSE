@@ -181,10 +181,10 @@ int main(int argc,char** argv){
             for(uint32_t i=0;i<street;++i){
                 uint32_t row=i%2;
                 for(int attempt=0;attempt<20;++attempt){
-                    BuildingDef d;d.floors=1+g.below(5);d.width=Fixed::fromInt(int64_t(11+g.below(12)));d.depth=Fixed::fromInt(int64_t(10+g.below(7)));d.partition=g.below(3)!=0;applyBuildingStyle(d,st);
+                    BuildingDef d;d.floors=1+g.below(5);d.width=Real::fromInt(int64_t(11+g.below(12)));d.depth=Real::fromInt(int64_t(10+g.below(7)));d.partition=g.below(3)!=0;applyBuildingStyle(d,st);
                     auto w=float(d.width.toDouble()),dd=float(d.depth.toDouble());uint32_t turn=g.below(2)*2;   // facades along the street: 0 or 2 quarter turns
                     float x=cursor[row],z=row?6.f:-6.f-dd;
-                    auto m=dressBuilding(d,st,seed*1000+i,{Fixed::fromRatio(int64_t(std::lround(x*100)),100),Fixed{},Fixed::fromRatio(int64_t(std::lround(z*100)),100)},turn);
+                    auto m=dressBuilding(d,st,seed*1000+i,{Real::fromRatio(int64_t(std::lround(x*100)),100),Real{},Real::fromRatio(int64_t(std::lround(z*100)),100)},turn);
                     if(m.vertices.empty())continue;
                     tris+=m.triangles();glb.add(m,"building"+std::to_string(i));cursor[row]+=w+2.5f;break;
                 }

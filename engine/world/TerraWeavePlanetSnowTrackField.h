@@ -8,7 +8,7 @@
 #include <memory>
 
 namespace aiverse::terraweave {
-static_assert(planetTrackOne==Fixed::kOne);
+static_assert(planetTrackOne==kQ16One);
 inline PlanetTrackBasis planetSnowTrackBasis(){
     PlanetTrackBasis result{};
     const auto axis=[](spatial::IVec3 a){return PlanetTrackAxis{a.x,a.y,a.z};};
@@ -41,18 +41,18 @@ struct PlanetSnowTrackField {
     // Raw metres (Q16), sampled from exact chart coordinates. A positive
     // residual adds the approximate area-weighted mean already absorbed
     // by bulk compaction; the fine depression subtracts local relief.
-    int64_t residualRaw(const std::string& body,int face,Fixed a,Fixed b)const{
+    int64_t residualRaw(const std::string& body,int face,Real a,Real b)const{
         const auto it=bodies.find(body);if(it==bodies.end())return 0;
         const auto& t=it->second;
-        return int64_t(chart.sample(t.meanCorrections,t.faceSize,1,face,a.raw,b.raw))-
-               chart.sample(t.depressions,t.faceSize,t.subdivisions,face,a.raw,b.raw);
+        return int64_t(chart.sample(t.meanCorrections,t.faceSize,1,face,q16(a),q16(b)))-
+               chart.sample(t.depressions,t.faceSize,t.subdivisions,face,q16(a),q16(b));
     }
-    Fixed snowDepth(const std::string& body,int face,Fixed a,Fixed b,Fixed coarseDepth)const{
+    Real snowDepth(const std::string& body,int face,Real a,Real b,Real coarseDepth)const{
         // Bound positive mean correction by available coarse depth:
         // no snow on a bare surface, and no discontinuity at zero depth.
-        const auto base=std::clamp<int64_t>(coarseDepth.raw,0,planetTrackMaxRaw);
+        const auto base=std::clamp<int64_t>(q16(coarseDepth),0,planetTrackMaxRaw);
         const auto residual=std::clamp<int64_t>(residualRaw(body,face,a,b),-base,base);
-        return Fixed::fromRaw(std::min<int64_t>(base+residual,planetTrackMaxRaw));
+        return fromQ16(std::min<int64_t>(base+residual,planetTrackMaxRaw));
     }
 };
 // Freeze only after both climate and contact systems committed the same

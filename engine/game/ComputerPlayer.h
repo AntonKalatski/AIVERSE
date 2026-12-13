@@ -19,7 +19,7 @@ struct AIConfig {
     int firstAttackArmy = 8;
     int armyGrowth = 4;           // each wave needs this many more units
     int maxAttackArmy = 16;       // ...up to this many (supply caps would otherwise stall the attacks)
-    Fixed aggression = Fixed::fromInt(1);
+    Real aggression = Real::fromInt(1);
     // agent-ai-terrain knobs (rules "ai" block overrides the fields it names, see docs/game-format.md)
     bool terrain = true;          // terrain analysis: high-ground rally / siege spots, routes, watch posts, chokepoint towers
     int climbWeight = 24;         // route cost per level climbed (x10 = one cell)
@@ -71,7 +71,7 @@ private:
     void watchBuilders(Simulation& sim, GameCore& m);
     bool buildTowers(Simulation& sim, GameCore& m);
     int pickUnit(Simulation& sim, GameCore& m, const std::vector<uint16_t>& opts);
-    static Fixed structureDps(const Rules& R, const UnitType& u, const UnitType& s);
+    static Real structureDps(const Rules& R, const UnitType& u, const UnitType& s);
     int materialProducer(Simulation& sim, GameCore& m, const std::vector<int>& count, int mode);
     bool waitForArmyProducer(Simulation& sim, GameCore& m, const std::vector<int>& count, int workers);
     struct SiegeGoal { int kind = 0, index = -1; };   // 1: build structure type, 2: research tech
@@ -129,7 +129,7 @@ private:
     int escalation_ = 0, failedWaves_ = 0;
     uint32_t lastKillTick_ = 0, lastEscalateTick_ = 0, scoutTick_ = 0;
     int enemyStructsSeen_ = -1;
-    struct StuckBuild { uint64_t entity = 0; uint32_t since = 0; Vec3 point{}; Fixed progress{}; };
+    struct StuckBuild { uint64_t entity = 0; uint32_t since = 0; Vec3 point{}; Real progress{}; };
     std::vector<StuckBuild> buildWatch_;
     std::vector<std::pair<int, uint32_t>> badSpots_;   // (cell, until tick)
     std::vector<std::pair<int, uint32_t>> noSpot_;     // (structure type, until tick): found no spot (save state v3)

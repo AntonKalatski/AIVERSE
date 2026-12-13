@@ -97,14 +97,14 @@ public:
     std::vector<uint8_t> outcomeBlob(Simulation& sim) const;
     double speedScale(Simulation& sim) override;   // match modes: time limit speed steps, sudden death preview (Modes.cpp)
     // Shared engine hazards (PHYSIS tornadoes): pure damage to on-map units / buildings (Combat.cpp).
-    void environmentDamage(Simulation& sim, Entity target, Fixed amount, Entity source) override;
-    Fixed environmentWaterDepth(Simulation& sim, Fixed x, Fixed z) override;
+    void environmentDamage(Simulation& sim, Entity target, Real amount, Entity source) override;
+    Real environmentWaterDepth(Simulation& sim, Real x, Real z) override;
     // ---- match modes (Modes.cpp): the effective modes of this match (rules + matchMode preset + map)
     const ModesRules& modes() const { return modes_; }
     bool modeZone(Simulation& sim, uint8_t player, ModeRect& out) const;   // battle-royal zone of a player (false: none)
     int64_t matchStat(Simulation& sim, uint8_t player, MatchStat key) const;
     int modeLevel(Simulation& sim, uint8_t player, int16_t res) const;     // level index of a resource with levels (-1)
-    Fixed modesLevelStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Fixed& mul) const;
+    Real modesLevelStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Real& mul) const;
 
     const Rules& rules() const override { return rules_; }
     // map players[i].ai of slot p (preset / knobs for ComputerPlayer), nullptr when out of range
@@ -143,7 +143,7 @@ public:
     bool requirementsMet(Simulation& sim, uint8_t player, const std::vector<Requirement>& req) const;
     bool canTrain(Simulation& sim, uint8_t player, uint16_t type) const; // requirements + unique
     bool canAffordBuildStart(Simulation& sim, uint8_t player, uint16_t type, int* missing = nullptr) const;
-    bool canAfford(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Fixed supply = {}, int* missing = nullptr) const;
+    bool canAfford(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real supply = {}, int* missing = nullptr) const;
     bool isVisible(Simulation& sim, uint8_t player, Vec3 p) const override;
     // Tests / tools: run the brute-force reference vision instead of the cached one (results are identical;
     // AIVERSE_VISION=ref does the same, AIVERSE_VISION=check runs both and aborts on a difference).
@@ -153,24 +153,24 @@ public:
     // garrisons with an open route (canSend); routeLength = length of line 0, -1 when there is none.
     bool routesAuthored() const { return !routeDefs_.empty(); }
     bool canSend(Simulation& sim, Entity from, Entity to) const;
-    Fixed routeLength(Simulation& sim, Entity from, Entity to) const;
-    Fixed routeAiLength(Simulation& sim, Entity from, Entity to) const;   // slowdown zones count longer; -1: none
+    Real routeLength(Simulation& sim, Entity from, Entity to) const;
+    Real routeAiLength(Simulation& sim, Entity from, Entity to) const;   // slowdown zones count longer; -1: none
     // Flying sends: a garrison with a `flying` status sends along a straight flying route (made on
     // first use) even without a ground route; rows flyRowSpacing apart (lanes.groups flyAll / flySingle).
     bool sendsFlying(Simulation& sim, Entity from) const;
     // Route length within `range` of tower point `tower` (map towersCoverage), 0 when
     // the map has none; and the AI estimates built on it (TowerModule.GetUnitsDamageForSpline / GetDamageBySpline).
-    Fixed towerCoverage(Simulation& sim, Entity from, Entity to, Entity tower, Fixed range) const;
-    int towerUnitsDamage(Simulation& sim, Entity from, Entity to, Entity tower, Fixed range, Fixed firePerSecond, int count, Fixed rowDistance, Fixed unitSpeed) const;
-    int towerDamageBySpline(Simulation& sim, Entity from, Entity to, Entity tower, Fixed range, Fixed firePerSecond, Fixed waveLength, Fixed unitSpeed) const;
+    Real towerCoverage(Simulation& sim, Entity from, Entity to, Entity tower, Real range) const;
+    int towerUnitsDamage(Simulation& sim, Entity from, Entity to, Entity tower, Real range, Real firePerSecond, int count, Real rowDistance, Real unitSpeed) const;
+    int towerDamageBySpline(Simulation& sim, Entity from, Entity to, Entity tower, Real range, Real firePerSecond, Real waveLength, Real unitSpeed) const;
     // Alpha of a route walker at the route ends: the view fades it.
-    Fixed routeAlpha(Simulation& sim, Entity unit) const;
+    Real routeAlpha(Simulation& sim, Entity unit) const;
     // Walkers are ordinary unit entities (LaneWalker + Enter order + GroupTag); they never acquire targets themselves.
     // routeWalkerTargets: living hostile walkers inside the query ellipse / sector, nearest first (ties: entity index),
     // for skills that let walkers shoot. Kill them with dealDamage / hp = 0 as any unit: groups count
     // only spawned units, nothing else to keep consistent. routeWalkerDistances: walked / left along its own line.
     std::vector<Entity> routeWalkerTargets(Simulation& sim, const WalkerQuery& q) const;
-    bool routeWalkerDistances(Simulation& sim, Entity unit, Fixed& walked, Fixed& left) const;
+    bool routeWalkerDistances(Simulation& sim, Entity unit, Real& walked, Real& left) const;
     const std::vector<RouteDef>& routeDefs() const { return routeDefs_; }
     // Multiscreen (map "screen"): the current screen and whether a point is on it (always true
     // without a screen). Garrisons off the screen do not grow. setScreenCenter clamps to the screen bounds.
@@ -179,25 +179,25 @@ public:
     bool screenView(Simulation& sim, Vec3& center, Vec2& size) const;   // current screen (either source); false: none
     Vec3 screenCenter(Simulation& sim) const;
     void setScreenCenter(Simulation& sim, Vec3 c);
-    Fixed stat(Simulation& sim, Entity e, Stat s) const override;          // effective stat with techs/levels/buffs
+    Real stat(Simulation& sim, Entity e, Stat s) const override;          // effective stat with techs/levels/buffs
     // stat of a type for a player without an entity (GameCore::stat without per-entity parts), + moraleDelta perUnit levels
-    Fixed typeStatWithMorale(Simulation& sim, uint8_t player, uint16_t type, Stat s, int moraleDelta) const;
+    Real typeStatWithMorale(Simulation& sim, uint8_t player, uint16_t type, Stat s, int moraleDelta) const;
     // settings of the computer player controller of rules ai.controller (null for builtin / scripted), AIControllers.h
     const std::shared_ptr<const AIControllerConfig>& aiConfig() const { return aiConfig_; }
     const AIControllerKind* aiKind() const { return aiKind_; }
     // slots played by computer controllers in this process (not sim state: controllers may tell them from humans)
     void registerBotSlot(uint8_t slot) const { if (std::find(botSlots_.begin(), botSlots_.end(), slot) == botSlots_.end()) botSlots_.push_back(slot); }
     const std::vector<uint8_t>& botSlots() const { return botSlots_; }
-    Fixed typeStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Fixed base) const;
+    Real typeStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Real base) const;
     int membersAlive(Simulation& sim, Entity e) const;
     int levelAt(Simulation& sim, Vec3 p) const;
     // Heightfield terrain (rules terrain.model "heightfield"): ground height under p (0 otherwise), and the
     // height advantage of a over b in cliff levels - whole levels on cliff maps, fractional on heightfields.
-    Fixed groundHeight(Simulation& sim, Vec3 p) const;
-    Fixed heightAdvantage(Simulation& sim, Vec3 a, Vec3 b) const;
-    Fixed slopeSpeed(Simulation& sim, Vec3 p, Vec2 dir) const;   // uphill / downhill speed factor (1 off heightfields)
+    Real groundHeight(Simulation& sim, Vec3 p) const;
+    Real heightAdvantage(Simulation& sim, Vec3 a, Vec3 b) const;
+    Real slopeSpeed(Simulation& sim, Vec3 p, Vec2 dir) const;   // uphill / downhill speed factor (1 off heightfields)
     // p lifted to `h` above the ground (flat: y = ground height + h; planets: along the local up)
-    Vec3 lift(Simulation& sim, Vec3 p, Fixed h) const override;
+    Vec3 lift(Simulation& sim, Vec3 p, Real h) const override;
     // ---- planets: what the view / editor / AI call (all no-ops / flat answers on flat maps)
     const Surface* surface(Simulation& sim) const;                // null on flat maps
     // Authoritative staged World barrier, heightfield planets only. Caller
@@ -231,9 +231,9 @@ public:
     // command per owner; neutral units get the order directly). A valid target replaces the point.
     void orderUnits(Simulation& sim, std::vector<Entity> units, uint16_t commandType, Vec3 point, Entity target = kNullEntity);
     void declareVictory(Simulation& sim, uint8_t player);                  // game.victory: the player's team wins
-    void setVar(Simulation& sim, const std::string& name, Fixed value);   // game.set_var: trigger variables (HUD {var:NAME})
+    void setVar(Simulation& sim, const std::string& name, Real value);   // game.set_var: trigger variables (HUD {var:NAME})
     // game.buff: a stat modifier on a living unit; seconds 0 = for the rest of the match. False: no Buffs component.
-    bool addBuff(Simulation& sim, Entity unit, Stat stat, Fixed add, Fixed mul, Fixed seconds);
+    bool addBuff(Simulation& sim, Entity unit, Stat stat, Real add, Real mul, Real seconds);
     bool transformUnit(Simulation& sim, Entity unit, uint16_t type);      // game.transform; false: unit <-> structure
     void setUnitOwner(Simulation& sim, Entity unit, uint8_t player);      // game.set_owner (0 = neutral): emits kEvCaptured
     // game.message: kEvMessage to `player` (0 = everyone); seconds < 0 / empty style = MatchMessage defaults.
@@ -242,22 +242,22 @@ public:
 
     // ---- internals (used across implementation files)
     void issue(Simulation& sim, Entity e, const Order& o, bool queue) override;
-    void moveTo(Simulation& sim, Entity e, Vec3 goal, Fixed radius) override;
+    void moveTo(Simulation& sim, Entity e, Vec3 goal, Real radius) override;
     // Shared flow field toward a goal area of `radius` world units (falls back to moveTo when no field applies).
-    void moveToFlow(Simulation& sim, Entity e, Vec3 goal, Fixed radius);
+    void moveToFlow(Simulation& sim, Entity e, Vec3 goal, Real radius);
     void sysFlowFields(Simulation& sim);   // refreshes the waypoints of units following fields (start of movement)
     void stopMoving(Simulation& sim, Entity e) override;
-    void dealDamage(Simulation& sim, Entity target, Fixed dmg, uint16_t dmgType, Entity source, uint8_t sourceOwner, const WeaponDef* wd = nullptr) override;
-    Fixed contactDistance(Simulation& sim, Entity a, Entity b) override;
-    bool pay(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Fixed supply, bool emitFail = true);
-    void refund(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Fixed fraction);
+    void dealDamage(Simulation& sim, Entity target, Real dmg, uint16_t dmgType, Entity source, uint8_t sourceOwner, const WeaponDef* wd = nullptr) override;
+    Real contactDistance(Simulation& sim, Entity a, Entity b) override;
+    bool pay(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real supply, bool emitFail = true);
+    void refund(Simulation& sim, uint8_t player, const std::vector<Amount>& cost, Real fraction);
     // free cell around a structure; with `toward` (a rally point) the free cell of the first ring closest to it
     Vec3 freeSpotNear(Simulation& sim, Entity structure, uint8_t layer, const Vec3* toward = nullptr) override;
     void recomputeMods(Simulation& sim, uint8_t player);
     void castAbility(Simulation& sim, Entity caster, int index, Entity target, Vec3 point) override;
     bool canCast(Simulation& sim, Entity caster, int index) const override;
     Entity placeStructure(Simulation& sim, uint8_t player, uint16_t type, Vec3 centre, Entity builder, bool complete);
-    void addResource(Simulation& sim, uint8_t player, uint16_t res, Fixed amount) override;
+    void addResource(Simulation& sim, uint8_t player, uint16_t res, Real amount) override;
     // Deterministic spot for an auto-placed structure (nearest valid to the player's key/first structure).
     bool findAutoSpot(Simulation& sim, uint8_t player, uint16_t type, Vec3& out);
     std::vector<Amount> autoBuildCost(Simulation& sim, uint8_t player, uint16_t type) const;
@@ -269,15 +269,15 @@ public:
     bool canUsePlayerAbility(Simulation& sim, uint8_t player, int index) const;
     int roomCellsOf(Simulation& sim, uint8_t player, int room) const;
     void applyEffects(Simulation& sim, Entity caster, uint8_t owner, uint16_t sourceType, const std::vector<EffectDef>& effects, Entity target, Vec3 point);
-    void addHeroXp(Simulation& sim, Entity hero, Fixed xp, uint8_t player);
+    void addHeroXp(Simulation& sim, Entity hero, Real xp, uint8_t player);
     // ---- abilities and effects (Effects.cpp, Skills.cpp)
     void applyPayload(Simulation& sim, int payload, const EffectCtx& ctx) override;
     const AbilityDef& abilityFor(Simulation& sim, Entity e, int index) const override;   // level variant of the unit's ability
     const PlayerAbilityDef& playerAbilityFor(Simulation& sim, uint8_t player, int index) const;
     uint32_t statusFlags(Simulation& sim, Entity e) const override;                       // union of active status flags
     bool isStunned(Simulation& sim, Entity e) const;
-    void addStatus(Simulation& sim, Entity target, int def, Fixed duration, const EffectCtx& ctx) override;
-    void addPlayerStatus(Simulation& sim, uint8_t player, int def, Fixed duration, const EffectCtx& ctx);
+    void addStatus(Simulation& sim, Entity target, int def, Real duration, const EffectCtx& ctx) override;
+    void addPlayerStatus(Simulation& sim, uint8_t player, int def, Real duration, const EffectCtx& ctx);
     int dispel(Simulation& sim, Entity target, uint64_t tags, uint8_t from);    // removed count
     bool castPlayerAbility(Simulation& sim, uint8_t player, int index, Vec3 point, Entity target);
     // The payload of a player ability applied for `player` at once: no cost, cooldown, charges or cast time
@@ -285,11 +285,11 @@ public:
     bool castPlayerAbilityFree(Simulation& sim, uint8_t player, int index, Vec3 point, Entity target);
     // The map this match was set up from (after generation): native modules read their own map keys in setup().
     const Json& matchMap() const { return matchMap_; }
-    Fixed playerStat(Simulation& sim, uint8_t player, Stat s, Fixed base) const; // player statuses
+    Real playerStat(Simulation& sim, uint8_t player, Stat s, Real base) const; // player statuses
     std::vector<Entity> groupMembers(Simulation& sim, uint32_t group) const;
     // Where to aim a skill (autocast, auto skills, AI): fills point / target; false when there is nothing worth it.
     bool smartTarget(Simulation& sim, uint8_t player, int payload, TargetKind kind, SmartRule rule, Vec3& point, Entity& target,
-                     Vec3 from = {}, Fixed range = {});
+                     Vec3 from = {}, Real range = {});
     // ---- settlers economy
     bool isGood(uint16_t res) const;       // stored in buildings (rules.storage == "buildings")
     bool roadConnected(Simulation& sim, Entity a, Entity b);
@@ -305,12 +305,12 @@ public:
     // the map the match was set up from; kept only for games with native modules (their setup reads its blocks)
     const Json& mapData() const { return matchMap_; }   // same as matchMap()
     // ---- fidelity mechanics (Originals.cpp)
-    std::vector<Amount> trainCost(Simulation& sim, uint8_t player, uint16_t type, Fixed* timeMult = nullptr) const; // growth, free hero, revive
+    std::vector<Amount> trainCost(Simulation& sim, uint8_t player, uint16_t type, Real* timeMult = nullptr) const; // growth, free hero, revive
     bool heroAllowed(Simulation& sim, uint8_t player, uint16_t type) const;   // limit and tiers
     bool skillLearned(Simulation& sim, Entity e, int index) const;
     bool canLearn(Simulation& sim, Entity e, int index) const;
     bool inField(Simulation& sim, uint8_t player, int16_t field, Vec3 centre, const UnitType& t) const;
-    Fixed gatherMultFor(Simulation& sim, uint8_t player, int res) const;
+    Real gatherMultFor(Simulation& sim, uint8_t player, int res) const;
     int gatherersAt(Simulation& sim, Entity node) const;
     bool canCrew(Simulation& sim, Entity unit, Entity vehicle) const;
 
@@ -319,8 +319,8 @@ public:
     bool applyMechCommand(Simulation& sim, const Command& cmd);   // true: handled (kCmdStance...; smart click on a transport)
     void sysMech(Simulation& sim);                                 // stances, retreat, transports
     void hashMech(Simulation& sim, Hasher& h, Entity e);           // per object, only components that exist
-    void mechStatMod(Simulation& sim, Entity e, Stat s, Fixed& add, Fixed& mul) const;   // retreat speed, cargo arrows, veterancy
-    Fixed mechDamageTaken(Simulation& sim, Entity e, Entity source) const;   // retreat, cover, armor arcs
+    void mechStatMod(Simulation& sim, Entity e, Stat s, Real& add, Real& mul) const;   // retreat speed, cargo arrows, veterancy
+    Real mechDamageTaken(Simulation& sim, Entity e, Entity source) const;   // retreat, cover, armor arcs
     bool mechCanAcquire(Simulation& sim, Entity e) const;          // auto-targeting allowed (passive stance, cargo)
     bool mechMayChase(Simulation& sim, Entity e, Vec3 targetPos);  // defensive stance leash
     bool runBoard(Simulation& sim, Entity e, Order& o);
@@ -333,7 +333,7 @@ public:
     bool detected(Simulation& sim, Entity e, uint8_t viewer) const;      // an allied detector reveals it
     bool canSee(Simulation& sim, Entity e, uint8_t viewer) const override;        // not invisible to viewer (statuses + detectors)
     bool mechToggle(Simulation& sim, Entity caster, int ability);        // true: a toggle ability, handled
-    void mechOnHit(Simulation& sim, Entity target, Entity source, Fixed dmg);       // veterancy: who hit last
+    void mechOnHit(Simulation& sim, Entity target, Entity source, Real dmg);       // veterancy: who hit last
     void mechOnSpawn(Simulation& sim, Entity e, Entity producer);        // rally waypoints
     bool runFollow(Simulation& sim, Entity e, Order& o);
     bool applyMechCommand2(Simulation& sim, const Command& cmd);    // guard, follow, rally waypoints
@@ -356,7 +356,7 @@ public:
     void mechDropItems(Simulation& sim, Entity victim);
     void mechBridgeDied(Simulation& sim, Entity e);
     void hashMechGlobal(Simulation& sim, Hasher& h);
-    Fixed marketPrice(Simulation& sim, int res) const;
+    Real marketPrice(Simulation& sim, int res) const;
     void mechSetup(Simulation& sim, const Json& map);   // decks, prices, alliances (after setupMap)
     void registerLiveEdits(Simulation& sim);
     void registerLiveRules(Simulation& sim);   // also the LivePatch live data owners "rules" and "native:<id>"   // LivePatch object-edit writers for built-in components (LiveEdits.cpp)
@@ -369,18 +369,18 @@ public:
     void mechTickSociety(Simulation& sim);     // growth, autonomy, rounds
     void mechTacticsDeath(Simulation& sim, Entity e);   // ruins, infection
     bool mechSwitchedOff(Simulation& sim, Entity e) const;   // unpowered / unstaffed structures
-    Fixed mechIncomeMult(Simulation& sim, Entity e) const;
+    Real mechIncomeMult(Simulation& sim, Entity e) const;
     bool mechPowered(Simulation& sim, uint8_t player, Vec3 at) const;
-    Fixed staffFraction(Simulation& sim, Entity e) const;
+    Real staffFraction(Simulation& sim, Entity e) const;
     bool applyMechSocietyCommand(Simulation& sim, const Command& cmd);   // bounty, garrison-paid upgrades
     // stage 4 (MechBattle.cpp): morale, rout, fatigue, charge, supply
     void mechTickBattle(Simulation& sim);
-    void mechMoraleHit(Simulation& sim, Entity target, Entity source, Fixed dmg);
+    void mechMoraleHit(Simulation& sim, Entity target, Entity source, Real dmg);
     void mechMoraleDeath(Simulation& sim, Entity victim);
     bool mechBattleFire(Simulation& sim, Entity e);      // false while routing; starts a charge
-    void mechBattleStat(Simulation& sim, Entity e, Stat s, Fixed& mul) const;
+    void mechBattleStat(Simulation& sim, Entity e, Stat s, Real& mul) const;
     bool mechRouting(Simulation& sim, Entity e) const;
-    Fixed moraleMaxOf(uint16_t type) const;
+    Real moraleMaxOf(uint16_t type) const;
     // logistics (MechLogistics.cpp): belts, producers, crafters
     void mechTickLogistics(Simulation& sim);
     bool applyMechLogisticsCommand(Simulation& sim, const Command& cmd);
@@ -390,18 +390,18 @@ public:
     void mechTickTurns(Simulation& sim);
     bool mechTurnCommand(Simulation& sim, const Command& cmd);   // true: swallowed (not your turn) or handled (end turn)
     bool mechTurnFire(Simulation& sim, Entity e);
-    void mechTurnStat(Simulation& sim, Entity e, Stat s, Fixed& mul) const;
+    void mechTurnStat(Simulation& sim, Entity e, Stat s, Real& mul) const;
     uint8_t turnPlayer(Simulation& sim) const;
     // free 3D flight (MechSpace.cpp)
     void mechAltitudeCommand(Simulation& sim, const Command& cmd);
     void mechTickAltitude(Simulation& sim);
-    Fixed mechContact3D(Simulation& sim, Entity a, Entity b);
+    Real mechContact3D(Simulation& sim, Entity a, Entity b);
     bool genericSeparation = false;   // tests: compare the BA separation against the generic loop
     // BA: separation of overlapping units with a per-cell grid and flat arrays (exactly the pushes of sysMovement)
-    void mechSeparation(Simulation& sim, const std::vector<Fixed>& weight, const std::vector<uint8_t>& anchored, Fixed deadZone, size_t,
+    void mechSeparation(Simulation& sim, const std::vector<Real>& weight, const std::vector<uint8_t>& anchored, Real deadZone, size_t,
                         const std::function<void(Entity, Vec3)>& push);
     // BA: a big attack-move group forms a block of rows facing the goal instead of one wide arc (MechBattle.cpp)
-    void mechArmyBlock(Simulation& sim, const std::vector<Entity>& sortedByLateral, Vec3 target, Vec3 dir, Vec3 perp, Fixed spacing,
+    void mechArmyBlock(Simulation& sim, const std::vector<Entity>& sortedByLateral, Vec3 target, Vec3 dir, Vec3 perp, Real spacing,
                        std::vector<std::pair<Entity, Vec3>>& out);
     void mechWaveRoute(Simulation& sim, Entity e, const std::vector<Vec3>& route);
 
@@ -494,7 +494,7 @@ private:
     void spawnArea(Simulation& sim, const EffectDef& e, int list, int index, const EffectCtx& ctx, Vec3 at, Entity source);
     void spawnProjectile(Simulation& sim, const EffectDef& e, int list, int index, const EffectCtx& ctx, Vec3 start, Entity source);
     Entity resolveGoal(Simulation& sim, uint8_t goal, const EffectCtx& ctx, Entity source, Vec3 from);
-    bool areaArrival(Simulation& sim, Entity a, Fixed step);   // goal motion; true when arrived
+    bool areaArrival(Simulation& sim, Entity a, Real step);   // goal motion; true when arrived
     void areaFinished(Simulation& sim, Entity a, bool usedUp);
     void effectPull(Simulation& sim, const EffectDef& e, const EffectCtx& ctx, const std::vector<Entity>& targets);
     bool runPull(Simulation& sim, Entity e, Order& o);          // Enter orders of pulled units; true when inside
@@ -509,8 +509,8 @@ private:
     bool hypnoticSend(Simulation& sim, const Command& cmd);           // sends from a structure the player commands
     bool silencedFor(Simulation& sim, uint8_t player, int index) const;
     void endCaptureStatuses(Simulation& sim, Entity s);
-    Fixed levelOfStock(int16_t res, Fixed stock) const;   // resource levels (morale stars), fractional
-    Fixed stockOfLevel(int16_t res, Fixed level) const;
+    Real levelOfStock(int16_t res, Real stock) const;   // resource levels (morale stars), fractional
+    Real stockOfLevel(int16_t res, Real level) const;
     void tickTransfers(Simulation& sim);
     bool everyDue(Simulation& sim, const EffectDef& e, const EffectCtx& ctx);
     void garrisonSend(Simulation& sim, const EffectDef& e, const EffectCtx& ctx, const std::vector<Entity>& targets);
@@ -518,18 +518,18 @@ private:
     void swapRandom(Simulation& sim, const EffectDef& e, const EffectCtx& ctx, Entity h);
     void closeGroups(Simulation& sim, const std::vector<Entity>& structures);
     void areaOrbit(Simulation& sim, Entity a);
-    void staggerCast(Simulation& sim, int list, int index, const EffectCtx& ctx, Entity target, Fixed delay);
-    void staggerCastAt(Simulation& sim, int list, int index, const EffectCtx& ctx, Vec3 at, Fixed delay);
+    void staggerCast(Simulation& sim, int list, int index, const EffectCtx& ctx, Entity target, Real delay);
+    void staggerCastAt(Simulation& sim, int list, int index, const EffectCtx& ctx, Vec3 at, Real delay);
     void setupSkills(Simulation& sim, const Json& map);
     void hashEffects(Simulation& sim, Hasher& h);
     void enterGarrison(Simulation& sim, Entity unit, Entity structure);   // assault / reinforce with statuses (advanced)
-    Fixed rollAmount(Simulation& sim, const EffectDef& e);
+    Real rollAmount(Simulation& sim, const EffectDef& e);
     void sysSettlers(Simulation& sim);    // Settlers.cpp: workshops, carriers, storehouse stock, roads
     void applySettlersCommand(Simulation& sim, const Command& cmd);
     bool runHaul(Simulation& sim, Entity e, Order& o);
     void recomputeRoads(Simulation& sim);
-    void depositGoods(Simulation& sim, uint8_t player, uint16_t res, Fixed amount);
-    void withdrawGoods(Simulation& sim, uint8_t player, uint16_t res, Fixed amount);
+    void depositGoods(Simulation& sim, uint8_t player, uint16_t res, Real amount);
+    void withdrawGoods(Simulation& sim, uint8_t player, uint16_t res, Real amount);
     void syncStorehouses(Simulation& sim);
     void hashSettlers(Simulation& sim, Hasher& h);
     void sysLanes(Simulation& sim);       // Lanes.cpp
@@ -550,13 +550,13 @@ private:
     std::vector<Vec3> routeAnchors_;                  // 2 per route: the end positions (first / last control point)
     std::vector<std::vector<Entity>> routeBlockers_;  // per route: entities that close it while alive
     ScreenDef screen_;                                // map "screen"
-    std::vector<std::vector<std::pair<Entity, std::array<Fixed, 21>>>> routeCoverage_;   // per route: tower -> covered length per range step
+    std::vector<std::vector<std::pair<Entity, std::array<Real, 21>>>> routeCoverage_;   // per route: tower -> covered length per range step
     std::vector<int> routeLanes(Simulation& sim, Entity from, Entity to, bool flying) const;   // ground lanes of an open route / flying lanes
     std::vector<int> flyingLanes(Simulation& sim, Entity from, Entity to);                   // made on first use
     int routeIndex(Simulation& sim, Entity a, Entity b) const;
     void startRouteWalk(Simulation& sim, Entity unit, int lane);
-    bool attackSlot(Simulation& sim, Entity e, Entity target, Fixed range, Vec3& out); // melee surround
-    void moveToVia(Simulation& sim, Entity e, Vec3 goal, Fixed radius, bool aroundAllies);
+    bool attackSlot(Simulation& sim, Entity e, Entity target, Real range, Vec3& out); // melee surround
+    void moveToVia(Simulation& sim, Entity e, Vec3 goal, Real radius, bool aroundAllies);
     // A unit's path to m.goal (Units.cpp): rules movement.pathRequests "sync" runs findPath now; "async" queues the
     // search (Mobile::pathWait) and servePathWaits runs the waiting searches through the NAV path request scheduler.
     void unitPath(Simulation& sim, Entity e, Mobile& m, const UnitType& t, Vec3 from, int maxNodes, int clearance, bool soft, int8_t priority);
@@ -566,20 +566,20 @@ private:
     void sysOriginals(Simulation& sim);
     void hashOriginals(Simulation& sim, Hasher& h);
     void economyOriginals(Simulation& sim);                         // fields, upkeep per resource, territory income
-    Fixed mitigate(Simulation& sim, Entity target, Fixed raw, const WeaponDef* wd, uint16_t dmgType);   // the damage pipeline
-    void classDamage(Simulation& sim, Entity attacker, size_t weapon, Entity target, Fixed& dmg, uint16_t& dmgType) const;   // classes model
+    Real mitigate(Simulation& sim, Entity target, Real raw, const WeaponDef* wd, uint16_t dmgType);   // the damage pipeline
+    void classDamage(Simulation& sim, Entity attacker, size_t weapon, Entity target, Real& dmg, uint16_t& dmgType) const;   // classes model
     void afterHit(Simulation& sim, Entity target, Entity source, const WeaponDef* wd, bool killed);
     void onDeathOriginals(Simulation& sim, Entity e, uint8_t owner, Vec3 pos, bool silent);
     void onHeroSpawn(Simulation& sim, Entity e, uint8_t owner);
-    void gainOn(Simulation& sim, uint8_t player, Fixed ResourceDef::*field, Fixed count);
+    void gainOn(Simulation& sim, uint8_t player, Real ResourceDef::*field, Real count);
     bool crewEnter(Simulation& sim, Entity unit, Entity vehicle);
     void applyLearn(Simulation& sim, Entity e, int index);
-    Fixed playerModsStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Fixed& mul) const;
+    Real playerModsStat(Simulation& sim, uint8_t player, uint16_t type, Stat s, Real& mul) const;
     bool runOrder(Simulation& sim, Entity e, Order& o);
     bool runGather(Simulation& sim, Entity e, Order& o);
     bool runBuild(Simulation& sim, Entity e, Order& o);
     Entity findNearestDropoff(Simulation& sim, uint8_t owner, Vec3 p, int res);
-    Entity findNearestResource(Simulation& sim, uint8_t owner, Vec3 p, int res, Fixed maxDist);
+    Entity findNearestResource(Simulation& sim, uint8_t owner, Vec3 p, int res, Real maxDist);
     void grantKill(Simulation& sim, Entity victim, uint8_t killer);
 
     Rules rules_;
@@ -637,7 +637,7 @@ public:
     // pointPair player abilities: kCmdPlayerAbility param = index | packPoint2(second point)
     static int64_t packPoint2(Vec3 p);
     bool pairTarget(Simulation& sim, uint8_t player, int payload, Vec3& from, Vec3& to);   // AI: own group -> enemy base
-    Fixed spotScoreFidelity(Simulation& sim, uint8_t player, uint16_t type, int x0, int y0, Vec2 d, Vec2 away);   // findAutoSpot: slabs, pads, traps (>= 1<<19: skip)
+    Real spotScoreFidelity(Simulation& sim, uint8_t player, uint16_t type, int x0, int y0, Vec2 d, Vec2 away);   // findAutoSpot: slabs, pads, traps (>= 1<<19: skip)
     int bareCells(Simulation& sim, uint8_t player, int x0, int y0, int w, int h) const;
 };
 

@@ -17,7 +17,7 @@ bool Raid::isRaider(Simulation& sim, Entity e) const {
 std::vector<Entity> Raid::raidersOf(Simulation& sim, uint8_t player) const {
     std::vector<Entity> out;
     sim.world().each<Unit, Owner>([&](Entity e, Unit& u, Owner& o) {
-        if (o.player == player && u.hp.raw > 0 && !(u.flags & kUnitOffMap) && isRaider(sim, e)) out.push_back(e);
+        if (o.player == player && u.hp > Real{} && !(u.flags & kUnitOffMap) && isRaider(sim, e)) out.push_back(e);
     });
     return out;
 }

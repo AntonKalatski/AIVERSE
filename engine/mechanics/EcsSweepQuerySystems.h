@@ -13,7 +13,7 @@ namespace aiverse::lib::mechanics {
 template<class Candidate>
 struct SweptProjectileContact {
     const Candidate* target=nullptr;
-    Fixed fraction=1_fx;
+    Real fraction=1_fx;
     Vec3 normal{};
     explicit operator bool()const {return target!=nullptr;}
 };
@@ -37,7 +37,7 @@ auto selectSweptProjectileContact(
     for(const auto& candidate:candidates) {
         const world::Bounds b=boundsOf(candidate);
         const world::Bounds expanded{b.min-extent,b.max+extent};
-        Fixed enter{};
+        Real enter{};
         Vec3 normal{};
         if(!world::intersect(origin,displacement,expanded,enter,normal))continue;
         if(!result || enter<result.fraction ||

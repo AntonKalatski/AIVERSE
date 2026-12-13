@@ -88,8 +88,8 @@ struct ScriptArgDef {
 struct ScriptCommandDef {
     std::string id, label, icon, hotkey, tip;
     std::vector<ScriptArgDef> args;
-    std::vector<std::pair<uint16_t, Fixed>> cost;       // resource index, amount: paid when the handler accepts
-    Fixed cooldown{};                                    // seconds per player
+    std::vector<std::pair<uint16_t, Real>> cost;       // resource index, amount: paid when the handler accepts
+    Real cooldown{};                                    // seconds per player
     std::vector<uint16_t> types;                         // "targets": selected unit types it is shown for / accepts
     uint64_t tags = 0;                                   //   ... or tags ("tag:x"); none of both = no units needed
     bool needUnits = false;                              // targets given: at least one matching own unit
@@ -167,13 +167,13 @@ public:
     int findCommand(const std::string& id) const;
     void runCommand(Simulation& sim, const Command& cmd);
     // Seconds (fx) until `player` can use command `index` again (0 = ready).
-    Fixed commandCooldown(Simulation& sim, uint8_t player, int index) const;
+    Real commandCooldown(Simulation& sim, uint8_t player, int index) const;
 
     // Before-hooks (G12): global functions of the game's scripts, looked up at load. The module calls them
     // only when hooks() has the bit, so games without them pay nothing.
     enum Hook : uint8_t { kHookDamage = 1, kHookCommand = 2, kHookBuild = 4, kHookTrain = 8, kHookCast = 16 };
     uint8_t hooks() const { return hooks_; }
-    Fixed beforeDamage(Simulation& sim, Entity target, Entity source, uint8_t sourceOwner, Fixed amount, uint16_t dmgType);
+    Real beforeDamage(Simulation& sim, Entity target, Entity source, uint8_t sourceOwner, Real amount, uint16_t dmgType);
     bool allowCommand(Simulation& sim, const Command& c);                         // before_command(player, cmd)
     bool allowBuild(Simulation& sim, uint8_t player, uint16_t type, Vec3 at, Entity builder);   // can_build
     bool allowTrain(Simulation& sim, uint8_t player, uint16_t type, Entity producer);           // can_train

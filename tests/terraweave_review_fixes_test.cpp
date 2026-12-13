@@ -140,13 +140,13 @@ void snowTerrainPublishesChangedTiles() {
     const auto farGeneration=spatial.colliderGeneration(ids(far));
     const auto bareGeneration=spatial.colliderGeneration(ids(center));
     (void)terrain.takeTerrainDirty();
-    auto step=[&](Fixed temperature,Fixed snowfall){
+    auto step=[&](Real temperature,Real snowfall){
         auto& air=climate.get<physis::Atmosphere>(e);
         air.temperature=temperature;air.snow=snowfall;
         physis::advanceSurface(climate,[](const physis::Cell&){return physis::SurfaceParameters{};});
         ++climate.resource<physis::State>()->tick;
     };
-    step(Fixed::fromInt(-5),1_fx);
+    step(Real::fromInt(-5),1_fx);
     CHECK(snow.reconcile(climate,terrain,proof)&&snow.epoch()==epoch+1);
     CHECK(terrain.pendingTiles()==3&&!snow.ready(terrain));
     exclusive=false;bool rejected=false;
@@ -167,13 +167,13 @@ void snowTerrainPublishesChangedTiles() {
         CHECK(a.heightsCm[row*3+2]==b.heightsCm[row*3]);
         CHECK(b.heightsCm[row*3+2]==c.heightsCm[row*3]);
     }
-    const auto hit=spatial.cast({8_fx,10_fx,8_fx},{Fixed{},Fixed::fromInt(-20),Fixed{}});
-    CHECK(hit.hit&&hit.fraction<Fixed::fromRatio(1,2));
+    const auto hit=spatial.cast({8_fx,10_fx,8_fx},{Real{},Real::fromInt(-20),Real{}});
+    CHECK(hit.hit&&hit.fraction<Real::fromRatio(1,2));
     const auto dirty=terrain.takeTerrainDirty();
     CHECK(dirty.size()==3);
     for(const auto& region:dirty)CHECK(region.surfaceEpoch==snow.epoch()&&region.sourceRevision==soil);
     CHECK(snow.reconcile(climate,terrain,proof)&&terrain.pendingTiles()==0);
-    step(80_fx,Fixed{});
+    step(80_fx,Real{});
     CHECK(snow.reconcile(climate,terrain,proof)&&terrain.pendingTiles()==3);
     CHECK(terrain.publishVisible(device,spatial,pins,8,ids)==3&&snow.ready(terrain));
     CHECK(published.at(center).heightsCm[4]==0&&spatial.colliderGeneration(ids(far))==farGeneration);
@@ -189,7 +189,7 @@ void fineSnowContactRebuildsUnchangedCoarseHeight() {
     World climate;physis::Settings settings;settings.width=settings.height=1;
     settings.cellSizeMeters=16;physis::initialize(climate,settings);
     const auto column=physis::cellAt(climate,0,0);
-    const auto mass=Fixed::fromRatio(1,10);
+    const auto mass=Real::fromRatio(1,10);
     climate.get<physis::Surface>(column).snowpack=mass;
     physis::SnowpackConfig config;config.tickRate=1;
     config.snowfallMmPerHour=100000;
@@ -203,7 +203,7 @@ void fineSnowContactRebuildsUnchangedCoarseHeight() {
     CHECK(snow.reconcile(climate,terrain,proof));
     CHECK(terrain.publishVisible(device,spatial,pins,1,colliderIds)==1&&snow.ready(terrain));
     const auto before=snow.field();const auto epoch=snow.epoch();
-    const auto ray=[&](){return spatial.cast({8_fx,10_fx,8_fx},{Fixed{},Fixed::fromInt(-20),Fixed{}});};
+    const auto ray=[&](){return spatial.cast({8_fx,10_fx,8_fx},{Real{},Real::fromInt(-20),Real{}});};
     const auto bare=ray();CHECK(bare.hit);
     const auto area=physis::planarSnowContactArea(*climate.resourceConst<physis::State>());
     const auto bin=physis::snowContactBinArea(area,contacts.subdivisions,31,31);
@@ -214,7 +214,7 @@ void fineSnowContactRebuildsUnchangedCoarseHeight() {
     std::vector<Entity> slots;
     for(size_t i=0;i<footprint->size();++i){auto e=climate.create();climate.add<physis::SnowLoadContact>(e);slots.push_back(e);}
     CHECK(physis::publishSnowContactSamples(climate,1,slots,*footprint));
-    auto& air=climate.get<physis::Atmosphere>(column);air.temperature=Fixed::fromInt(-5);air.snow={};air.wind={};
+    auto& air=climate.get<physis::Atmosphere>(column);air.temperature=Real::fromInt(-5);air.snow={};air.wind={};
     physis::advanceSurface(climate,[](const physis::Cell&){return physis::SurfaceParameters{};});
     ++climate.resource<physis::State>()->tick;
     CHECK(physis::advancePlanarSnowContacts(climate,1));
@@ -273,7 +273,7 @@ void snowRefinementUsesPhysicalSeamAndReservations() {
     World climate;physis::Settings settings;settings.width=3;settings.height=1;
     settings.cellSizeMeters=16;physis::initialize(climate,settings);
     const auto left=physis::cellAt(climate,0,0),right=physis::cellAt(climate,1,0);
-    const auto mass=Fixed::fromRatio(1,10);
+    const auto mass=Real::fromRatio(1,10);
     for(auto e:climate.resourceConst<physis::State>()->cells)
         climate.get<physis::Surface>(e).snowpack=mass;
     physis::SnowpackConfig config;config.tickRate=1;
@@ -308,7 +308,7 @@ void snowRefinementUsesPhysicalSeamAndReservations() {
     for(auto& e:slots){e=climate.create();climate.add<physis::SnowLoadContact>(e);}
     CHECK(physis::publishSnowContactSamples(climate,1,slots,samples));
     for(auto e:climate.resourceConst<physis::State>()->cells){
-        auto& air=climate.get<physis::Atmosphere>(e);air.temperature=Fixed::fromInt(-5);air.snow={};air.wind={};
+        auto& air=climate.get<physis::Atmosphere>(e);air.temperature=Real::fromInt(-5);air.snow={};air.wind={};
     }
     physis::advanceSurface(climate,[](const physis::Cell&){return physis::SurfaceParameters{};});
     ++climate.resource<physis::State>()->tick;
@@ -334,9 +334,9 @@ void snowRefinementUsesPhysicalSeamAndReservations() {
     CHECK(spatial.colliderGeneration(ids(c))==farGeneration);
     using Vertex=std::array<int64_t,3>;
     using Edge=std::pair<Vertex,Vertex>;
-    const auto seam=[](const TerrainPatch& patch,Fixed x){
+    const auto seam=[](const TerrainPatch& patch,Real x){
         std::set<Edge> out;
-        const auto key=[](Vec3 v){return Vertex{v.x.raw,v.y.raw,v.z.raw};};
+        const auto key=[](Vec3 v){return Vertex{q16(v.x),q16(v.y),q16(v.z)};};
         for(const auto& t:patch.collision){
             for(const auto& e:{std::pair{t.a,t.b},std::pair{t.b,t.c},std::pair{t.c,t.a}}){
                 if(e.first.x!=x||e.second.x!=x)continue;
@@ -393,8 +393,8 @@ void collisionPublishStaysTransactional() {
     EarthworksLayer earth(100,[](int64_t,int64_t){return int32_t(0);});
     TerrainCollisionPublisher publisher;
     world::SpatialWorld spatial;
-    CHECK(spatial.add({7,{{Fixed::fromInt(-1),{},Fixed::fromInt(-1)},
-                          {Fixed::fromInt(1),Fixed::fromInt(1),Fixed::fromInt(1)}}}));
+    CHECK(spatial.add({7,{{Real::fromInt(-1),{},Real::fromInt(-1)},
+                          {Real::fromInt(1),Real::fromInt(1),Real::fromInt(1)}}}));
     TerrainPatch patch=bakeEarthworksTerrainPatch(earth,{0,0,0},kTileMetres,3);
     publisher.publish(spatial,patch,100);
     const auto before=spatial.colliders();

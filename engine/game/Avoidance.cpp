@@ -20,7 +20,7 @@ using namespace detail;
 // ORCA itself (half-planes and RVO2's linear program) lives in SPATIUM: engine/nav/Orca.h.
 namespace {
 using Line = nav::OrcaLine;
-Fixed det(Vec2 a, Vec2 b) { return nav::orcaDet(a, b); }
+Real det(Vec2 a, Vec2 b) { return nav::orcaDet(a, b); }
 Vec2 normalize(Vec2 v) { return nav::orcaNormalize(v); }
 const int kOrcaTwin = compute::computeTwinIndex("nav.orca");
 } // namespace
@@ -39,10 +39,10 @@ void GameCore::moveAgents(Simulation& sim) {
     World& w = sim.world();
     GameState& gs = state(sim);
     MapGrid& g = gs.grid;
-    const Fixed dt = sim.dt();
+    const Real dt = sim.dt();
     const uint32_t tick = sim.tick();
-    const Fixed invTH = kOne / fxMax(rules_.movement.timeHorizon, Fixed::fromRatio(1, 10));
-    const Fixed invDt = kOne / dt;
+    const Real invTH = kOne / fxMax(rules_.movement.timeHorizon, Real::fromRatio(1, 10));
+    const Real invDt = kOne / dt;
     const int K = rules_.movement.neighbors;
     // ORCA solve path ("nav.orca"): the policy picks CPU or the GPU twin; both give bit-identical velocities. On the
     // GPU each moving agent records its neighbour list (agents, then static colliders appended as zero-velocity
@@ -51,11 +51,11 @@ void GameCore::moveAgents(Simulation& sim) {
     bool orcaOnGpu = computeDevice_ && compute_.policy && orcaK > 0 && orcaK <= nav::kGpuOrcaMaxNeighbours;
     std::vector<uint32_t> orcaSolveList;                  // agents solved this tick, in loop order
     std::vector<uint32_t> orcaNb;                         // per solved agent: count + orcaK entries
-    std::vector<std::pair<Vec2, Fixed>> orcaStatics;      // static colliders seen (position, radius)
+    std::vector<std::pair<Vec2, Real>> orcaStatics;      // static colliders seen (position, radius)
     uint64_t orcaCpuNs = 0;
 
     #include "PedestrianVehicles.inc"
-    struct Agent { Entity e; Vec2 p, v, pref, nv; Fixed r, speed; uint8_t layer, owner; bool moving, idle; int32_t goal = -1, arrived = -1; };
+    struct Agent { Entity e; Vec2 p, v, pref, nv; Real r, speed; uint8_t layer, owner; bool moving, idle; int32_t goal = -1, arrived = -1; };
     std::vector<Agent> agents;
     std::vector<int32_t> byIndex;
     w.each<Mobile, Unit, Transform>([&](Entity e, Mobile& m, Unit& u, Transform& tr) {
@@ -65,24 +65,24 @@ void GameCore::moveAgents(Simulation& sim) {
             if (!directControl_ || !directControl_->active() || !directControl_->heroVelocity(sim, e, hv)) return;
             if (byIndex.size() <= e.index) byIndex.resize(e.index + 1, -1);
             byIndex[e.index] = int32_t(agents.size());
-            agents.push_back(Agent{e, tr.pos.xz(), hv.xz(), {}, {}, rules_.types[u.type].radius, Fixed{}, rules_.types[u.type].layer, w.get<Owner>(e).player, false, false});
+            agents.push_back(Agent{e, tr.pos.xz(), hv.xz(), {}, {}, rules_.types[u.type].radius, Real{}, rules_.types[u.type].layer, w.get<Owner>(e).player, false, false});
             return;
         }
         if (rules_.lanes.enabled && w.has<LaneWalker>(e)) return;
         const UnitType& t = rules_.types[u.type];
-        Agent a{e, tr.pos.xz(), m.vel.xz(), {}, {}, t.radius, Fixed{}, t.layer, w.get<Owner>(e).player, false, false};
+        Agent a{e, tr.pos.xz(), m.vel.xz(), {}, {}, t.radius, Real{}, t.layer, w.get<Owner>(e).player, false, false};
         auto* b = w.tryGet<Buffs>(e);
         const bool stunned = (b && b->stunUntil > tick) || (rules_.advancedEffects && (statusFlags(sim, e) & (kStStun | kStRoot)));
         if (m.moving && !stunned && !m.pathWait) {
-            if (m.goalRadius.raw > 0 && dist2D(tr.pos, m.goal) <= m.goalRadius) { m.moving = false; m.path.clear(); }
-            Fixed speed = stat(sim, e, Stat::Speed);
+            if (m.goalRadius > Real{} && dist2D(tr.pos, m.goal) <= m.goalRadius) { m.moving = false; m.path.clear(); }
+            Real speed = stat(sim, e, Stat::Speed);
             int cx, cy; g.cellXY(tr.pos, cx, cy);
             if (rules_.roadNetwork.enabled && g.inside(cx, cy) && (g.flags[size_t(g.index(cx, cy))] & kCellRoad)) speed = speed * rules_.roadNetwork.speed;
             a.speed = speed;
             while (m.moving && m.pathPos < m.path.size()) {
                 Vec2 d = (m.path[m.pathPos] - tr.pos).xz();
-                Fixed len = d.length();
-                if (len > Fixed::fromRatio(1, 20)) {
+                Real len = d.length();
+                if (len > Real::fromRatio(1, 20)) {
                     if (g.hf && (t.layer & kLayerGround)) a.speed = speed = speed * slopeSpeed(sim, tr.pos, d / len); // uphill slower
                     a.pref = d / len * fxMin(speed, len * invDt);
                     break;
@@ -96,7 +96,7 @@ void GameCore::moveAgents(Simulation& sim) {
         if(a.moving && !vehicleBodies.empty()){   // (no vehicles: nothing to walk round)
             const Vec2 goal=m.pathPos<m.path.size()?m.path[m.pathPos].xz():m.goal.xz();
             const Vec2 waypoint=vehicleDetour(e,a.p,goal,a.r);
-            if(waypoint!=goal){auto delta=waypoint-a.p;a.pref=delta.lengthSq().raw?normalize(delta)*fxMin(a.speed,delta.length()*invDt):Vec2{};}
+            if(waypoint!=goal){auto delta=waypoint-a.p;a.pref=q16(delta.lengthSq())?normalize(delta)*fxMin(a.speed,delta.length()*invDt):Vec2{};}
             if(vehicleCrossingWait(e,a.p,a.pref,a.r)){a.pref={};a.speed={};a.v={};}
         }
         if (!a.moving) { m.vel = {}; a.v = {}; }
@@ -110,13 +110,13 @@ void GameCore::moveAgents(Simulation& sim) {
     });
 
     for(const auto&v:vehicleBodies)for(int i=-1;i<=1;++i){
-        const Fixed extent=fxMax(Fixed{},v.length-v.width);
-        agents.push_back(Agent{v.e,v.pos+v.axis*(extent*i),{}, {}, {},v.width+Fixed::fromRatio(4,100),Fixed{},kLayerGround,0,false,false});
+        const Real extent=fxMax(Real{},v.length-v.width);
+        agents.push_back(Agent{v.e,v.pos+v.axis*(extent*i),{}, {}, {},v.width+Real::fromRatio(4,100),Real{},kLayerGround,0,false,false});
     }
-    struct YieldReq { Entity who, mover; Vec2 moverPos, dir; Fixed clear; };
+    struct YieldReq { Entity who, mover; Vec2 moverPos, dir; Real clear; };
     std::vector<YieldReq> yields;
     std::vector<Line> lines;
-    std::vector<std::pair<Fixed, int32_t>> nb;
+    std::vector<std::pair<Real, int32_t>> nb;
     // Neighbour lookup: a one-cell grid over the agents (exactly the spatial-hash candidates within `reach`: the
     // hash query covers at least `reach` around the agent), and the distance order is sorted only as far as it
     // is read (the order is total: ties by entity index).
@@ -130,18 +130,18 @@ void GameCore::moveAgents(Simulation& sim) {
     if (compute_.policy)   // the policy also learns the batch size from this call
         orcaOnGpu = compute_.choose(kOrcaTwin, {uint32_t(agents.size()), false, true}) == compute::ComputePath::Gpu && orcaOnGpu;
     std::vector<uint32_t> orcaRow;   // neighbour entries of the agent being processed (GPU path)
-    auto nearer = [&](const std::pair<Fixed, int32_t>& x, const std::pair<Fixed, int32_t>& y) {
+    auto nearer = [&](const std::pair<Real, int32_t>& x, const std::pair<Real, int32_t>& y) {
         return x.first != y.first ? x.first < y.first : agents[size_t(x.second)].e.index < agents[size_t(y.second)].e.index;
     };
     for (auto& a : agents) {
         a.nv = a.pref;
         if (!a.moving) continue;
         const bool air = a.layer & kLayerAir;
-        Fixed reach = a.speed * rules_.movement.timeHorizon + a.r + Fixed::fromRatio(3, 2);
+        Real reach = a.speed * rules_.movement.timeHorizon + a.r + Real::fromRatio(3, 2);
         nb.clear();
         size_t sorted = 0;
         if (cellGrid) {
-            const Fixed reachSq = reach * reach;
+            const Real reachSq = reach * reach;
             const auto window = cells.clampedRect((a.p.x - reach).floorInt(), (a.p.y - reach).floorInt(),
                                                   (a.p.x + reach).floorInt(), (a.p.y + reach).floorInt());
             cells.visit(window, [&](size_t j) {
@@ -149,19 +149,19 @@ void GameCore::moveAgents(Simulation& sim) {
                 if (b.e == a.e) return;
                 if (!(b.layer & a.layer) && !((b.layer | a.layer) == (kLayerGround | kLayerSandOnly))) return;
                 if (a.goal >= 0 && b.goal == a.goal && b.owner == a.owner) return;   // same flow crowd: skipped below anyway
-                Fixed d2 = (b.p - a.p).lengthSq();
+                Real d2 = (b.p - a.p).lengthSq();
                 if (d2 > reachSq) return;
                 nb.push_back({d2, int32_t(j)});
             });
             sorted = std::min(nb.size(), size_t(2 * K + 8));
             std::partial_sort(nb.begin(), nb.begin() + std::ptrdiff_t(sorted), nb.end(), nearer);
         } else {
-            gs.hash.query({a.p.x, Fixed{}, a.p.y}, reach, [&](Entity o) {
+            gs.hash.query({a.p.x, Real{}, a.p.y}, reach, [&](Entity o) {
                 if (o == a.e || o.index >= byIndex.size() || byIndex[o.index] < 0) return;
                 const Agent& b = agents[size_t(byIndex[o.index])];
                 if (!(b.layer & a.layer) && !((b.layer | a.layer) == (kLayerGround | kLayerSandOnly))) return;
                 if (a.goal >= 0 && b.goal == a.goal && b.owner == a.owner) return;
-                Fixed d2 = (b.p - a.p).lengthSq();
+                Real d2 = (b.p - a.p).lengthSq();
                 if (d2 > reach * reach) return;
                 nb.push_back({d2, byIndex[o.index]});
             });
@@ -190,13 +190,13 @@ void GameCore::moveAgents(Simulation& sim) {
             if (ally && b.idle && !air) {
                 // idle ally in the way: ask it to step aside, push through meanwhile (separation)
                 Vec2 rel = b.p - a.p;
-                Fixed ahead = rel.dot(dir), side = fxAbs(det(dir, rel)), clear = a.r + b.r;
-                if (ahead.raw > 0 && ahead < clear + fxMax(kHalf, a.speed) && side < clear && (tick + a.e.index) % 5 == 0)
+                Real ahead = rel.dot(dir), side = fxAbs(det(dir, rel)), clear = a.r + b.r;
+                if (ahead > Real{} && ahead < clear + fxMax(kHalf, a.speed) && side < clear && (tick + a.e.index) % 5 == 0)
                     yields.push_back({b.e, a.e, a.p, dir, clear});
                 continue;
             }
             ++used;
-            Fixed resp = b.moving ? kHalf : kOne;   // standing units don't dodge: take the whole avoidance
+            Real resp = b.moving ? kHalf : kOne;   // standing units don't dodge: take the whole avoidance
             if (orcaOnGpu) orcaRow.push_back(uint32_t(bi) | (b.moving ? 0x80000000u : 0u));
             else lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, b.p, b.v, b.r, invTH, invDt, resp));
         }
@@ -205,17 +205,17 @@ void GameCore::moveAgents(Simulation& sim) {
         // the circles beside or behind the path; with none on it there is nothing to add.
         if (!gs.colliders.empty() && !air) {
             const Vec2 ray = a.pref * rules_.movement.timeHorizon;
-            const Fixed rayLenSq = ray.lengthSq();
+            const Real rayLenSq = ray.lengthSq();
             int added = 0;
-            Fixed nearestAhead = Fixed::fromInt(-1);
+            Real nearestAhead = Real::fromInt(-1);
             Vec2 aside{};
             gs.colliders.query(a.p, reach, a.layer, [&](size_t, const StaticColliders::Item& c) {
                 if (added >= K) return;
                 const Vec2 rel = c.p - a.p;
-                Fixed along = rayLenSq.raw > 0 ? rel.dot(ray) / rayLenSq : Fixed{};
-                along = fxClamp(along, Fixed{}, kOne);
+                Real along = rayLenSq > Real{} ? rel.dot(ray) / rayLenSq : Real{};
+                along = fxClamp(along, Real{}, kOne);
                 const Vec2 off = rel - ray * along;
-                const Fixed clear = a.r + c.r + Fixed::fromRatio(1, 8);
+                const Real clear = a.r + c.r + Real::fromRatio(1, 8);
                 if (off.lengthSq() > clear * clear) return;
                 if (orcaOnGpu) {   // pseudo agent index resolved after the loop (statics follow the agents)
                     orcaRow.push_back(uint32_t(orcaStatics.size()) | 0x40000000u);
@@ -226,18 +226,18 @@ void GameCore::moveAgents(Simulation& sim) {
                 ++added;
                 // the nearest circle ahead decides the side to pass it on: away from its centre, the right-hand side
                 // when it is dead ahead (ORCA alone only slows a walker aimed at the centre of a static circle)
-                const Fixed ahead = rel.dot(dir);
-                if (ahead.raw <= 0 || (nearestAhead.raw >= 0 && ahead >= nearestAhead)) return;
+                const Real ahead = rel.dot(dir);
+                if (ahead <= Real{} || (nearestAhead >= Real{} && ahead >= nearestAhead)) return;
                 nearestAhead = ahead;
                 const Vec2 lateral = rel - dir * ahead;   // from the path to the centre
-                const Fixed side = lateral.length();
-                const Vec2 away = side > Fixed::fromRatio(1, 64) ? Vec2{} - lateral / side : Vec2{dir.y, Fixed{} - dir.x};
-                aside = away * (a.speed * fxMax(Fixed{}, kOne - side / clear));
+                const Real side = lateral.length();
+                const Vec2 away = side > Real::fromRatio(1, 64) ? Vec2{} - lateral / side : Vec2{dir.y, Real{} - dir.x};
+                aside = away * (a.speed * fxMax(Real{}, kOne - side / clear));
             });
-            if (nearestAhead.raw > 0 && (aside.x.raw != 0 || aside.y.raw != 0)) {
-                const Fixed want = a.pref.length();
+            if (nearestAhead > Real{} && (aside.x != Real{} || aside.y != Real{})) {
+                const Real want = a.pref.length();
                 const Vec2 turned = a.pref + aside;
-                if (turned.lengthSq().raw > 0) a.pref = normalize(turned) * want;
+                if (turned.lengthSq() > Real{}) a.pref = normalize(turned) * want;
                 a.nv = a.pref;
             }
         }
@@ -263,7 +263,7 @@ void GameCore::moveAgents(Simulation& sim) {
         packed.reserve(size_t(S) + N + M);
         for (uint32_t i : orcaSolveList) { const Agent& a = agents[i]; packed.push_back(nav::packGpuOrcaAgent(a.p, a.v, a.r, a.speed, a.pref)); }
         for (const Agent& a : agents) packed.push_back(nav::packGpuOrcaAgent(a.p, a.v, a.r, a.speed, a.pref));
-        for (const auto& [p, r] : orcaStatics) packed.push_back(nav::packGpuOrcaAgent(p, Vec2{}, r, Fixed{}, Vec2{}));
+        for (const auto& [p, r] : orcaStatics) packed.push_back(nav::packGpuOrcaAgent(p, Vec2{}, r, Real{}, Vec2{}));
         std::vector<uint32_t> table(packed.size() * (orcaK + 1), 0u);
         for (uint32_t s = 0; s < S; ++s) {
             const uint32_t* row = orcaNb.data() + size_t(s) * (orcaK + 1);
@@ -284,7 +284,7 @@ void GameCore::moveAgents(Simulation& sim) {
                 lines.clear();
                 for (uint32_t j = 0; j < row[0]; ++j) {
                     const uint32_t e = row[1 + j] & 0x7fffffffu;
-                    const Fixed resp = (row[1 + j] & 0x80000000u) ? kHalf : Fixed::fromInt(1);
+                    const Real resp = (row[1 + j] & 0x80000000u) ? kHalf : Real::fromInt(1);
                     if (e & 0x40000000u) {
                         const auto& [p, r] = orcaStatics[e & 0x3fffffffu];
                         lines.push_back(nav::orcaAgentLine(a.p, a.v, a.r, p, Vec2{}, r, invTH, invDt, resp));
@@ -307,7 +307,7 @@ void GameCore::moveAgents(Simulation& sim) {
         Unit& u = w.get<Unit>(a.e);
         const UnitType& t = rules_.types[u.type];
         const bool ignoreGrid = ((t.layer & kLayerAir) && !g.airSolid) || (gs.roadsOnly && t.entersGarrison);
-        Vec3 step{a.nv.x * dt, Fixed{}, a.nv.y * dt};
+        Vec3 step{a.nv.x * dt, Real{}, a.nv.y * dt};
         auto ok = [&](Vec3 np) {
             // never a step into a static collider; one already overlapping may step out
             if (!gs.colliders.empty() && !ignoreGrid && gs.colliders.overlaps(np.xz(), a.r, a.layer) && !gs.colliders.overlaps(tr.pos.xz(), a.r, a.layer)) return false;
@@ -324,11 +324,11 @@ void GameCore::moveAgents(Simulation& sim) {
         };
         Vec3 np = tr.pos + step;
         if (!ok(np)) {
-            Vec3 sx = tr.pos + Vec3{step.x, Fixed{}, Fixed{}}, sz = tr.pos + Vec3{Fixed{}, Fixed{}, step.z};
+            Vec3 sx = tr.pos + Vec3{step.x, Real{}, Real{}}, sz = tr.pos + Vec3{Real{}, Real{}, step.z};
             np = ok(sx) ? sx : ok(sz) ? sz : tr.pos;
         }
         Vec3 moved = np - tr.pos;
-        if (moved.length().raw > 0) u.facing = moved / moved.length();
+        if (moved.length() > Real{}) u.facing = moved / moved.length();
         tr.pos = np;
         m.vel = moved * invDt;
         // waypoint reached?
@@ -336,16 +336,16 @@ void GameCore::moveAgents(Simulation& sim) {
             Vec2 d = (m.path[m.pathPos] - tr.pos).xz();
             // passed it: against the wish (games without vehicles: unchanged, their checksums are a baseline); among
             // vehicle bodies a person steps round them, so against where he was before the step
-            const bool passed = vehicleBodies.empty() ? d.dot(a.pref).raw < 0 : d.dot(d + moved.xz()).raw < 0;
-            if (d.length() <= fxMax(a.speed * dt, Fixed::fromRatio(1, 10)) || passed) {
+            const bool passed = vehicleBodies.empty() ? d.dot(a.pref) < Real{} : d.dot(d + moved.xz()) < Real{};
+            if (d.length() <= fxMax(a.speed * dt, Real::fromRatio(1, 10)) || passed) {
                 if (++m.pathPos >= m.path.size()) { m.moving = false; m.path.clear(); m.vel = {}; }
             }
         }
         // stuck behind something that doesn't yield: re-path around standing units
         if (moved.length() * invDt < a.pref.length() / 5) m.stuck += dt;
-        else m.stuck = fxMax(Fixed{}, m.stuck - dt);
-        if (m.stuck > Fixed::fromRatio(3, 2) && m.moving) {
-            m.stuck = Fixed{};
+        else m.stuck = fxMax(Real{}, m.stuck - dt);
+        if (m.stuck > Real::fromRatio(3, 2) && m.moving) {
+            m.stuck = Real{};
             // on a flow field: re-sample it (crowds clear by themselves; the field already holds the way around the
             // obstacles). Only a unit stuck over and over (a new wall the field can't see yet) falls back to A*.
             if (m.flow && ++m.flowStuck < 6) { m.path.clear(); m.pathPos = 0; m.path.push_back(m.goal); }
@@ -370,7 +370,7 @@ void GameCore::moveAgents(Simulation& sim) {
         int cx, cy; g.cellXY(p, cx, cy);
         const UnitType& t = rules_.types[w.get<Unit>(y.who).type];
         int best = -1;
-        Fixed bestScore{};
+        Real bestScore{};
         for (int dy = -2; dy <= 2; ++dy)
             for (int dx = -2; dx <= 2; ++dx) {
                 int x = cx + dx, z = cy + dy;
@@ -378,15 +378,15 @@ void GameCore::moveAgents(Simulation& sim) {
                 size_t i = size_t(g.index(x, z));
                 if (g.soft[i]) continue;                                   // someone stands there
                 Vec2 c = g.cellCenter(x, z).xz();
-                Fixed side = fxAbs(det(y.dir, c - y.moverPos));
-                Fixed score = fxMin(side, y.clear + kHalf) * 4 - (c - p.xz()).length() - (y.dir.dot(c - y.moverPos).raw < 0 ? kOne : Fixed{});
+                Real side = fxAbs(det(y.dir, c - y.moverPos));
+                Real score = fxMin(side, y.clear + kHalf) * 4 - (c - p.xz()).length() - (y.dir.dot(c - y.moverPos) < Real{} ? kOne : Real{});
                 if (best < 0 || score > bestScore) { best = int(i); bestScore = score; }
             }
         if (best < 0) continue;
         if (!m.yielded) m.yieldHome = flat(p);
         m.yielded = true;
         m.yieldUntil = tick + 2 * sim.tickRate();
-        moveTo(sim, y.who, g.cellCenter(best % g.w, best / g.w), Fixed::fromRatio(1, 5));
+        moveTo(sim, y.who, g.cellCenter(best % g.w, best / g.w), Real::fromRatio(1, 5));
         if (byIndex.size() > y.who.index && byIndex[y.who.index] >= 0) g.markSoft(best % g.w, best / g.w);
     }
     // walk back to where they stood once the way is clear
@@ -401,7 +401,7 @@ void GameCore::moveAgents(Simulation& sim) {
             for (auto& b : agents) if (b.moving && (b.p - m.yieldHome.xz()).length() < b.r + a.r + kHalf) busy = true;
             if (busy) { m.yieldUntil = tick + sim.tickRate(); continue; }
             m.yielded = false;
-            moveTo(sim, a.e, m.yieldHome, Fixed::fromRatio(1, 5));
+            moveTo(sim, a.e, m.yieldHome, Real::fromRatio(1, 5));
         }
 }
 

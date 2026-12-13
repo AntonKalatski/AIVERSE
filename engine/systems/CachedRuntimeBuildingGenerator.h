@@ -8,7 +8,7 @@ namespace aiverse::lib::systems {
 inline std::string buildingGeometryCacheKey(const RuntimeBuildingRequest& r){
     BuildingCacheKey k;k.text("building-geometry-v1");k.text(r.style);k.text(r.function);k.number(r.seed);
     for(float v:{r.size.width,r.size.height,r.size.depth})k.real(v);
-    k.number(uint64_t(r.origin.x.raw));k.number(uint64_t(r.origin.y.raw));k.number(uint64_t(r.origin.z.raw));k.number(r.yaw);
+    k.number(uint64_t(q16(r.origin.x)));k.number(uint64_t(q16(r.origin.y)));k.number(uint64_t(q16(r.origin.z)));k.number(r.yaw);
     k.number(r.composeFeatures);k.number(r.features.size());
     for(const auto& f:r.features){
         k.number(uint8_t(f.kind));k.number(uint8_t(f.side));k.number(f.count);

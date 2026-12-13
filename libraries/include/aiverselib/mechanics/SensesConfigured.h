@@ -7,7 +7,7 @@
 #include <vector>
 namespace aiverse::lib::mechanics {
 inline SensesConfig sensesConfig(const gameplay::GameplaySettings& settings){
-    const auto& p=settings.senses;auto m=[](int64_t v){return Fixed::fromRatio(v,1000);};SensesConfig c;
+    const auto& p=settings.senses;auto m=[](int64_t v){return Real::fromRatio(v,1000);};SensesConfig c;
     c.sight={m(p.sightNearMilli),m(p.sightRangeMilli),m(p.sightHalfAngleMilli),m(p.peripheralRangeMilli),m(p.peripheralHalfAngleMilli),
         p.sightNearStrengthMilli,p.sightFarStrengthMilli,p.peripheralStrengthMilli,p.sightMinStrengthMilli,uint32_t(p.sightQueryBudget)};
     c.hearing={p.hearingThresholdMilli,uint32_t(p.noiseBudget),uint32_t(p.occlusionBudget),m(p.noiseMaxRadiusMilli)};

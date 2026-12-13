@@ -31,7 +31,7 @@ static void check(const Simulation& sim,bool finished){
     if(finished){
         AIVERSE_TEST_CHECK(delivered==9&&scope->leases.empty()&&book->book.tickets.empty());
         const auto* state=w.resourceConst<g::GameState>();
-        AIVERSE_TEST_CHECK(state&&state->players.at(2).stock.at(0)==Fixed::fromInt(90));
+        AIVERSE_TEST_CHECK(state&&state->players.at(2).stock.at(0)==Real::fromInt(90));
     }
 }
 int main(int argc,char** argv){

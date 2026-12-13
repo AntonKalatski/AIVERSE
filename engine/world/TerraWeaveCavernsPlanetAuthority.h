@@ -27,7 +27,7 @@ inline Json cavePlanetAnchorToJson(const CavePlanetAnchor& anchor){
     out.set("version",Json::number(int64_t(1)));
     out.set("body",Json::string(anchor.bodyId));
     out.set("face",Json::number(int64_t(anchor.face)));
-    out.set("aQ16",Json::number(anchor.a.raw));out.set("bQ16",Json::number(anchor.b.raw));
+    out.set("aQ16",Json::number(q16(anchor.a)));out.set("bQ16",Json::number(q16(anchor.b)));
     out.set("halfExtentCm",Json::number(int64_t(anchor.halfExtentCm)));
     return out;
 }
@@ -39,7 +39,7 @@ inline CavePlanetAnchor cavePlanetAnchorFromJson(const Json& doc){
         throw std::invalid_argument("Caverns planetary chart JSON extent");
     auto body=doc.getStr("body");
     if(body.empty()||body.size()>128)throw std::invalid_argument("Caverns planetary chart body");
-    return {std::move(body),int32_t(f),Fixed::fromRaw(a),Fixed::fromRaw(b),int32_t(extent)};
+    return {std::move(body),int32_t(f),fromQ16(a),fromQ16(b),int32_t(extent)};
 }
 // Register AFTER the ordinary cave authority, before registry seal.
 // The supplied Surface is the actual immutable simulation recipe surface.

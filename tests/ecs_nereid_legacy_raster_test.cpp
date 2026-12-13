@@ -32,7 +32,7 @@ static void testRasterParity(const World& w) {
     const auto wet=oldwater::waterCells(n,g,80,64,4.0f);
     const nw::WaterQueryIndex index(w);
     for(int z=0;z<64;++z)for(int x=0;x<80;++x) {
-        const Vec3 center{Fixed::fromInt(x*4+2),7_fx,Fixed::fromInt(z*4+2)};
+        const Vec3 center{Real::fromInt(x*4+2),7_fx,Real::fromInt(z*4+2)};
         const bool expected=wet[size_t(z)*80+size_t(x)]!=0;
         check(nw::sampleWater(w,center).found==expected,"legacy reference cell mismatch");
         check(index.sample(center).found==expected,"legacy indexed cell mismatch");
@@ -121,7 +121,7 @@ int main() {
         bakedWorld.add<nw::WaterBodyComponent>(e,body);
     }
     for(int z=0;z<2;++z)for(int x=0;x<4;++x) {
-        const Vec3 p{Fixed::fromInt(x*4+2),Fixed{},Fixed::fromInt(z*4+2)};
+        const Vec3 p{Real::fromInt(x*4+2),Real{},Real::fromInt(z*4+2)};
         check(nw::sampleWater(bakedWorld,p).found==(tiles[size_t(z)*4+size_t(x)]=='~'),
               "actual baked water tile parity");
     }

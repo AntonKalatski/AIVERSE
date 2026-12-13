@@ -142,13 +142,13 @@ bool encodeScriptArgs(lua_State* L, Vm& vm, int idx, const ScriptCommandDef& d, 
             c.args.push_back(t == LUA_TNIL ? a.def : lua_toboolean(L, -1) ? 1 : 0);
             break;
         case ScriptArgDef::Point: {
-            Fixed x, z;
+            Real x, z;
             if (t != LUA_TTABLE) { vm.err = d.id + "." + a.name + ": {x =, z =} expected"; lua_settop(L, top); return false; }
             const int pt = lua_gettop(L);
             lua_pushstring(L, "x"); lua_rawget(L, pt);
             lua_pushstring(L, "z"); lua_rawget(L, pt);
             if (!argFx(L, vm, -2, x, "x") || !argFx(L, vm, -1, z, "z")) { lua_settop(L, top); return false; }
-            c.args.push_back(x.raw); c.args.push_back(z.raw);
+            c.args.push_back(q16(x)); c.args.push_back(q16(z));
             break;
         }
         case ScriptArgDef::Unit: case ScriptArgDef::Entity:
@@ -185,13 +185,13 @@ bool validateScriptCommand(GameCore& m, Simulation& sim, const ScriptCommandDef&
         case ScriptArgDef::Bool: if (v != 0 && v != 1) return false; break;
         case ScriptArgDef::Point: {
             int cx, cy;
-            if (!m.state(sim).grid.cellXY(Vec3{Fixed::fromRaw(v), Fixed{}, Fixed::fromRaw(c.args[k + 1])}, cx, cy)) return false;
+            if (!m.state(sim).grid.cellXY(Vec3{fromQ16(v), Real{}, fromQ16(c.args[k + 1])}, cx, cy)) return false;
             break;
         }
         case ScriptArgDef::Unit: case ScriptArgDef::Entity: {
             Entity e = Entity::fromPacked(uint64_t(v));
             if (!w.alive(e) || !w.has<Transform>(e)) return false;
-            if (a.kind == ScriptArgDef::Unit && (!w.has<Unit>(e) || w.get<Unit>(e).hp.raw <= 0)) return false;
+            if (a.kind == ScriptArgDef::Unit && (!w.has<Unit>(e) || w.get<Unit>(e).hp <= Real{})) return false;
             if (a.own && (!w.has<Owner>(e) || w.get<Owner>(e).player != c.player)) return false;
             break;
         }
@@ -200,7 +200,7 @@ bool validateScriptCommand(GameCore& m, Simulation& sim, const ScriptCommandDef&
     }
     std::vector<Entity> keep;
     for (Entity e : c.units) {
-        if (!w.alive(e) || !w.has<Unit>(e) || !w.has<Owner>(e) || w.get<Owner>(e).player != c.player || w.get<Unit>(e).hp.raw <= 0) continue;
+        if (!w.alive(e) || !w.has<Unit>(e) || !w.has<Owner>(e) || w.get<Owner>(e).player != c.player || w.get<Unit>(e).hp <= Real{}) continue;
         if (std::find(keep.begin(), keep.end(), e) != keep.end()) continue;
         const uint16_t t = w.get<Unit>(e).type;
         const bool typeOk = std::find(d.types.begin(), d.types.end(), t) != d.types.end() || (d.tags && (R.types[t].tags & d.tags));
@@ -224,8 +224,8 @@ void pushScriptArgs(lua_State* L, const ScriptCommandDef& d, const Command& c) {
         case ScriptArgDef::Bool: lua_pushboolean(L, v != 0); break;
         case ScriptArgDef::Point:
             lua_createtable(L, 0, 2);
-            pushFx(L, Fixed::fromRaw(v)); lua_setfield(L, -2, "x");
-            pushFx(L, Fixed::fromRaw(c.args[k + 1])); lua_setfield(L, -2, "z");
+            pushFx(L, fromQ16(v)); lua_setfield(L, -2, "x");
+            pushFx(L, fromQ16(c.args[k + 1])); lua_setfield(L, -2, "z");
             break;
         case ScriptArgDef::Unit: case ScriptArgDef::Entity: lua_pushinteger(L, v); break;
         }

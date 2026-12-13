@@ -39,8 +39,8 @@ LumaMixedSceneOwner makeEcsStaticModelLumaOwner(const void* identity,
     owner.current=std::move(current);
     owner.submit=[&world,&resolve,&stableKey](Renderer3D& renderer,
             GeometryClipmapRenderOriginCm origin){
-        const aiverse::Vec3 rebase{Fixed::fromInt(origin.x/100),
-            Fixed::fromInt(origin.y/100),Fixed::fromInt(origin.z/100)};
+        const aiverse::Vec3 rebase{Real::fromInt(origin.x/100),
+            Real::fromInt(origin.y/100),Real::fromInt(origin.z/100)};
         drawEcsStaticModels(world,renderer,resolve,stableKey,rebase);
     };
     return owner;

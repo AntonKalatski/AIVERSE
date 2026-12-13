@@ -11,7 +11,7 @@ inline game::AIConfig commanderConfig(const Json& j) {
     c.firstAttackArmy=int(integer(j,"firstAttackArmy",c.firstAttackArmy,1,1000));
     c.armyGrowth=int(integer(j,"armyGrowth",c.armyGrowth,0,100));
     c.maxAttackArmy=int(integer(j,"maxAttackArmy",c.maxAttackArmy,c.firstAttackArmy,1000));
-    c.aggression=number(j,"aggression",c.aggression,Fixed::fromRatio(1,10),4_fx);
+    c.aggression=number(j,"aggression",c.aggression,Real::fromRatio(1,10),4_fx);
     c.towers=int(integer(j,"towers",c.towers,0,100));c.scouts=int(integer(j,"scouts",c.scouts,0,100));return c;
 }
 // Host/controller object. Never put this mutable object on a NativeModule instance.

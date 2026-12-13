@@ -73,7 +73,7 @@ void BwImpl::triggers(Ctx& c) {
     for (size_t i = 0; i < n; ++i)
         if (W.pts[i].owner != ai.lastOwners_[i]) { ai.prevOwners_[i] = ai.lastOwners_[i]; ai.lastOwners_[i] = W.pts[i].owner; }
     for (auto& [name, t] : ai.trigTimers_)
-        if (t.second == 1) { t.first -= c.dt; if (t.first.raw <= 0) t.second = 2; }
+        if (t.second == 1) { t.first -= c.dt; if (t.first <= Real{}) t.second = 2; }
     if (ai.trigGroupOn_.size() != groups.size()) { ai.trigGroupOn_.clear(); for (auto& g : groups) ai.trigGroupOn_.push_back(g.enabled ? 1 : 0); }
     size_t total = 0;
     for (auto& g : groups) total += g.elements.size();
@@ -90,7 +90,7 @@ void BwImpl::triggers(Ctx& c) {
         switch (k.kind) {
             case 0: return true;
             case 1: { auto it = ai.trigTimers_.find(k.name); return it != ai.trigTimers_.end() && it->second.second == 2; }
-            case 2: { auto it = ai.trigValues_.find(k.name); return bwCompare(k.cmp, it != ai.trigValues_.end() ? it->second : Fixed{}, k.value); }
+            case 2: { auto it = ai.trigValues_.find(k.name); return bwCompare(k.cmp, it != ai.trigValues_.end() ? it->second : Real{}, k.value); }
             case 3: {
                 if (k.point < 0 || size_t(k.point) >= n || ai.prevOwners_[size_t(k.point)] == kNoOwner) return false;
                 const uint8_t was = ai.prevOwners_[size_t(k.point)], now = W.pts[size_t(k.point)].owner;
@@ -102,8 +102,8 @@ void BwImpl::triggers(Ctx& c) {
                     if (k.from >= 0 && g.from >= 0 && g.from != k.from) continue;
                     if (k.to >= 0 && g.to != k.to) continue;
                     if (!who(k.who, g.owner)) continue;
-                    if (k.progress.raw >= 0) {
-                        if (g.routeLen.raw <= 0 || Fixed::fromInt(1) - g.minDist / g.routeLen < k.progress) continue;
+                    if (k.progress >= Real{}) {
+                        if (g.routeLen <= Real{} || Real::fromInt(1) - g.minDist / g.routeLen < k.progress) continue;
                     }
                     return true;
                 }
@@ -128,7 +128,7 @@ void BwImpl::triggers(Ctx& c) {
             ai.trigArrived_[idx] = 1;
             for (auto& a : el.actions) {
                 switch (a.kind) {
-                    case 0: ai.trigTimers_[a.name] = {a.value, uint8_t(a.value.raw > 0 ? 1 : 2)}; break;
+                    case 0: ai.trigTimers_[a.name] = {a.value, uint8_t(a.value > Real{} ? 1 : 2)}; break;
                     case 1: ai.trigValues_[a.name] = a.value; break;
                     case 2:
                         if (a.mask & 1) { ai.objSources_ = a.a; ai.hasObjSources_ = !a.a.empty(); }

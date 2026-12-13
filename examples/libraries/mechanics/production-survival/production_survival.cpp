@@ -46,8 +46,8 @@ struct Owner {
         }
         for(auto [r,n]:std::map<int64_t,int64_t>{{1,60},{2,80}})ecologySetPopulation(d.ecology,w.ecology,r,kDeer,n);
         for(auto [r,n]:std::map<int64_t,int64_t>{{1,5},{2,7}})ecologySetPopulation(d.ecology,w.ecology,r,kWolf,n);
-        for(int64_t i=0;i<6;++i)ecologyAddAnimal(d.animals,w.animals,1001+i,kDeer,1,Vec2{Fixed::fromInt(30+5*i),Fixed::fromInt(40-4*i)});
-        for(int64_t i=0;i<2;++i)ecologyAddAnimal(d.animals,w.animals,2001+i,kWolf,1,Vec2{Fixed::fromInt(70+10*i),60_fx});
+        for(int64_t i=0;i<6;++i)ecologyAddAnimal(d.animals,w.animals,1001+i,kDeer,1,Vec2{Real::fromInt(30+5*i),Real::fromInt(40-4*i)});
+        for(int64_t i=0;i<2;++i)ecologyAddAnimal(d.animals,w.animals,2001+i,kWolf,1,Vec2{Real::fromInt(70+10*i),60_fx});
     }
     SurvivalWeather weather(int64_t tick){
         const auto day=tick/kDay,hour=(tick/kTicksPerHour)%24;
@@ -127,7 +127,7 @@ struct Owner {
             auto sense=[&](int64_t target,Vec2 at){
                 auto dist=(at-a.position).lengthSq();if(dist>3600_fx)return;
                 PerceivedTarget p;p.observer=id;p.target=target;p.level=dist<400_fx?Awareness::Alert:Awareness::Suspicious;p.visibleNow=true;p.sensedNow=true;
-                p.lastKnown={at.x,Fixed{},at.y};ain.perceived.push_back(p);
+                p.lastKnown={at.x,Real{},at.y};ain.perceived.push_back(p);
             };
             for(const auto& [cid,c]:w.colony.colonists)if(outdoors(c)){auto at=colonistPos(c);sense(cid,at);ain.facts[cid]={0,at};}
             for(const auto& [oid,o]:w.animals.animals)if(oid!=id)sense(oid,o.position);
@@ -144,8 +144,8 @@ struct Owner {
         auto res=stepEcologyResources(w.resources,tick,rin);if(!res)return false;
         if(eco->period){
             int64_t deer=0,wolves=0;for(const auto& [id,a]:w.animals.animals){(void)id;(a.species==kDeer?deer:wolves)++;}
-            for(;deer<std::min<int64_t>(6,ecologyCount(w.ecology,1,kDeer)/10);++deer)ecologyAddAnimal(d.animals,w.animals,w.nextAnimal++,kDeer,1,Vec2{Fixed::fromInt(30+rng.range(-10,10)),Fixed::fromInt(40+rng.range(-10,10))});
-            for(;wolves<std::min<int64_t>(2,ecologyCount(w.ecology,1,kWolf));++wolves)ecologyAddAnimal(d.animals,w.animals,w.nextAnimal++,kWolf,1,Vec2{70_fx,Fixed::fromInt(60+rng.range(-10,10))});
+            for(;deer<std::min<int64_t>(6,ecologyCount(w.ecology,1,kDeer)/10);++deer)ecologyAddAnimal(d.animals,w.animals,w.nextAnimal++,kDeer,1,Vec2{Real::fromInt(30+rng.range(-10,10)),Real::fromInt(40+rng.range(-10,10))});
+            for(;wolves<std::min<int64_t>(2,ecologyCount(w.ecology,1,kWolf));++wolves)ecologyAddAnimal(d.animals,w.animals,w.nextAnimal++,kWolf,1,Vec2{70_fx,Real::fromInt(60+rng.range(-10,10))});
         }
         w.rngState=rng.state();w.rngInc=rng.inc();
         return true;

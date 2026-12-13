@@ -12,7 +12,7 @@
 namespace aiverse::terraweave::caverns {
 using SurfaceVertexKey=std::array<int64_t,3>;
 using SurfaceEdgeKey=std::pair<SurfaceVertexKey,SurfaceVertexKey>;
-inline SurfaceVertexKey surfaceVertexKey(Vec3 p){return {p.x.raw,p.y.raw,p.z.raw};}
+inline SurfaceVertexKey surfaceVertexKey(Vec3 p){return {q16(p.x),q16(p.y),q16(p.z)};}
 inline SurfaceEdgeKey surfaceEdgeKey(Vec3 a,Vec3 b){
     auto x=surfaceVertexKey(a),y=surfaceVertexKey(b);
     if(y<x)std::swap(x,y);
@@ -44,7 +44,7 @@ inline CaveSurfaceRim extractCaveSurfaceRimTriangles(
     constexpr unsigned sides=16;
     constexpr double epsilonCm=0.01; // larger than one native Q16 unit
     const auto point=[](const SurfaceVertexKey& v){
-        const auto cm=[](int64_t raw){return double(raw)*100./Fixed::kOne;};
+        const auto cm=[](int64_t raw){return double(raw)*100./kQ16One;};
         return CutVertexCm{cm(v[0]),cm(v[1]),cm(v[2])};
     };
     std::map<SurfaceEdgeKey,unsigned> edges;
@@ -196,7 +196,7 @@ inline CaveSurfaceGroupPlan planCaveSurfaceGroup(const EarthworksLayer& earth,
             auto neighbor=cell;if(axis==0)++neighbor.x;else ++neighbor.z;
             const auto it=plan.patches.find(neighbor);
             if(it==plan.patches.end())continue;
-            const auto plane=Fixed::fromInt(int64_t(axis==0?neighbor.x:neighbor.z)*tileMetres).raw;
+            const auto plane=q16(Real::fromInt(int64_t(axis==0?neighbor.x:neighbor.z)*tileMetres));
             if(surfaceTileEdge(patch,axis,plane)!=surfaceTileEdge(it->second,axis,plane))
                 throw std::invalid_argument("Caverns multi-tile seam not certified");
             ++plan.certifiedEdges;

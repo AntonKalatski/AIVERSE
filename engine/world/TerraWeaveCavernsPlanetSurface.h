@@ -25,7 +25,7 @@ inline world::Triangle projectPlanetSurfaceTriangle(const CavePlanetFrame& frame
         const world::Triangle& bodyLocal){
     world::Triangle t{frame.fromBody(bodyLocal.a),frame.fromBody(bodyLocal.b),frame.fromBody(bodyLocal.c)};
     const auto n=fxCross(t.b-t.a,t.c-t.a);
-    if(n.y<=Fixed{}||!world::SpatialWorld::validTriangle(t))
+    if(n.y<=Real{}||!world::SpatialWorld::validTriangle(t))
         throw std::invalid_argument("Caverns planetary surface is not an upward chart heightfield");
     return t;
 }
@@ -45,13 +45,13 @@ inline CavePlanetSurfacePatch captureCavePlanetSurface(const CavePlanetFrame& fr
            !unique.emplace(cell.face,cell.x,cell.z).second)
             throw std::invalid_argument("Caverns planetary terrain cell");
         const auto point=[&](int dx,int dz){
-            return s.facePoint(body,cell.face,Fixed::fromInt(cell.x+dx),Fixed::fromInt(cell.z+dz));
+            return s.facePoint(body,cell.face,Real::fromInt(cell.x+dx),Real::fromInt(cell.z+dz));
         };
         const auto a=point(0,0),b=point(1,0),c=point(1,1),d=point(0,1);
         // Same diagonal as the cube-sphere surface renderer. Orient
         // outward explicitly (all faces must work, including negative Y).
         const auto append=[&](world::Triangle t){
-            if(fxCross(t.b-t.a,t.c-t.a).dot(t.a)<Fixed{})std::swap(t.b,t.c);
+            if(fxCross(t.b-t.a,t.c-t.a).dot(t.a)<Real{})std::swap(t.b,t.c);
             out.chartTriangles.push_back(projectPlanetSurfaceTriangle(frame,t));
             out.bodyTriangles.push_back(t);
         };
@@ -62,19 +62,19 @@ inline CavePlanetSurfacePatch captureCavePlanetSurface(const CavePlanetFrame& fr
 }
 // Sample the selected actual triangle planes, not Surface::heightAt's
 // bilinear interpolation. Return no value for missing/ambiguous coverage.
-inline std::optional<Fixed> cavePlanetChartHeight(const CavePlanetSurfacePatch& patch,Fixed x,Fixed z){
-    std::optional<Fixed> hit;
+inline std::optional<Real> cavePlanetChartHeight(const CavePlanetSurfacePatch& patch,Real x,Real z){
+    std::optional<Real> hit;
     const Vec3 p{x,{},z};
     const auto cross2=[](Vec3 a,Vec3 b){return a.x*b.z-a.z*b.x;};
     for(const auto& t:patch.chartTriangles){
         const auto u=t.b-t.a,v=t.c-t.a,w=p-t.a;
         const auto det=cross2(u,v);
-        if(det==Fixed{})continue;
+        if(det==Real{})continue;
         const auto un=cross2(w,v),vn=cross2(u,w);
-        if(det<Fixed{}?(un>Fixed{}||vn>Fixed{}||un+vn<det):
-                       (un<Fixed{}||vn<Fixed{}||un+vn>det))continue;
+        if(det<Real{}?(un>Real{}||vn>Real{}||un+vn<det):
+                       (un<Real{}||vn<Real{}||un+vn>det))continue;
         const auto y=t.a.y+u.y*(un/det)+v.y*(vn/det);
-        if(hit&&fxAbs(*hit-y)>Fixed::fromRatio(1,100))return {};
+        if(hit&&fxAbs(*hit-y)>Real::fromRatio(1,100))return {};
         hit=y;
     }
     return hit;
@@ -88,7 +88,7 @@ inline Entrance makeCavePlanetEntrance(const CavePlanetFrame& frame,
         throw std::invalid_argument("Caverns planetary shaft identity");
     const auto local=PointCm{xCm,0,zCm};
     if(!frame.contains(local))throw std::out_of_range("Caverns planetary shaft outside chart");
-    const auto height=cavePlanetChartHeight(patch,Fixed::fromRatio(xCm,100),Fixed::fromRatio(zCm,100));
+    const auto height=cavePlanetChartHeight(patch,Real::fromRatio(xCm,100),Real::fromRatio(zCm,100));
     if(!height)throw std::invalid_argument("Caverns planetary shaft missing actual surface");
     const auto y=CavePlanetFrame::centimetres({{},*height,{}}).y;
     const auto cap=int64_t(frame.anchor().halfExtentCm);

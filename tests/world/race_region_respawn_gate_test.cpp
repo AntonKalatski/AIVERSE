@@ -17,7 +17,7 @@ int main() {
     lm::RaceCheckpoint first;
     first.gate={1,{64_fx,0_fx,0_fx},{0_fx,0_fx,1_fx},4_fx};
     first.respawn={60_fx,1_fx,0_fx};
-    first.respawnYaw=Fixed::fromRatio(1,4);
+    first.respawnYaw=Real::fromRatio(1,4);
     lm::RaceCheckpoint second;
     second.gate={2,{324_fx,0_fx,0_fx},{0_fx,0_fx,1_fx},4_fx};
     second.respawn={320_fx,1_fx,0_fx};
@@ -28,7 +28,7 @@ int main() {
     v::RaceState rs;
     rs.started=true;
     rs.racers.push_back(world.create());
-    rs.grid.push_back({{4_fx,1_fx,0_fx},Fixed{}});
+    rs.grid.push_back({{4_fx,1_fx,0_fx},Real{}});
     const std::array<std::pair<int64_t,int64_t>,1> racers{{{1,1}}};
     lm::RaceCourse course=race.course;
     course.grid=rs.grid;
@@ -63,7 +63,7 @@ int main() {
     controller.type=1;
     lm::VehicleControllerDef definition;
     controller.controller=lm::makeVehicleState(
-        definition,{64_fx,1_fx,-100_fx},Fixed{});
+        definition,{64_fx,1_fx,-100_fx},Real{});
     state=world.resource<v::RaceState>();
     auto& history=state->session.race.racers.at(1);
     history.seen=true;
@@ -80,7 +80,7 @@ int main() {
     state->session.race.racers.at(1).last={64_fx,1_fx,-100_fx};
     AIVERSE_TEST_CHECK(race.imminentRespawnPositions(world,20_fx)==expectedNext);
     // Turning pruning off is the previous full-candidate behavior.
-    AIVERSE_TEST_CHECK(race.imminentRespawnPositions(world,Fixed{})==expectedNext);
+    AIVERSE_TEST_CHECK(race.imminentRespawnPositions(world,Real{})==expectedNext);
 
     // After all checkpoints this lap, there is no extra next-gate point.
     state->session.race.route.racers.at(1).nextGate=2;

@@ -470,9 +470,9 @@ public:
 private:
     static Real real(float v) { return Real::fromRatio(std::llround(double(v) * 65536.0), 65536); }
     static Vec3 vec(float x, float y, float z) { return {real(x), real(y), real(z)}; }
-    static Fixed turns(float t) {
+    static Real turns(float t) {
         t -= std::floor(t);
-        return Fixed::fromRatio(std::llround(double(t) * 65536.0) % 65536, 65536);
+        return Real::fromRatio(std::llround(double(t) * 65536.0) % 65536, 65536);
     }
     static void setTransform(World& world, Entity e, const XrPose& p) {
         auto& t = world.has<Transform>(e) ? world.get<Transform>(e) : world.add<Transform>(e);

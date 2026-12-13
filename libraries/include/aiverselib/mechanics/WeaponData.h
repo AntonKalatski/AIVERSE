@@ -17,7 +17,7 @@
 #pragma GCC diagnostic ignored "-Wdangling-reference"
 #endif
 namespace aiverse::lib::mechanics {
-inline Fixed weaponMilli(int64_t value){return Fixed::fromRatio(value,1000);}
+inline Real weaponMilli(int64_t value){return Real::fromRatio(value,1000);}
 inline PenetrationConfig penetrationConfig(const gameplay::GameplaySettings& s){const auto& p=s.penetration;return {weaponMilli(p.powerMilli),weaponMilli(p.minDamageMilli),weaponMilli(p.minSpeedMilli),uint32_t(p.maxLayers)};}
 inline ExplosionConfig explosionConfig(const gameplay::GameplaySettings& s){const auto& p=s.explosion;return {weaponMilli(p.innerRadiusMilli),weaponMilli(p.outerRadiusMilli),weaponMilli(p.damageMilli),weaponMilli(p.edgeScaleMilli),weaponMilli(p.impulseMilli),uint32_t(p.maxTargets)};}
 // ammoFeed.kind: 0 magazine, 1 belt, 2 perShell, 3 energy.

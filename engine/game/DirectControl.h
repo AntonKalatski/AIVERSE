@@ -37,29 +37,29 @@ enum class RetargetMode : uint8_t { Nearest, Keep };
 struct DirectControlRules {
     bool enabled = false;
     std::vector<uint16_t> heroTypes;      // "heroes": the first own unit of one of these types is the player's hero
-    Fixed respawn{};                      // seconds; 0: a dead hero stays dead
+    Real respawn{};                      // seconds; 0: a dead hero stays dead
     // move
-    Fixed accel = Fixed::fromInt(40), decel = Fixed::fromInt(60);   // units / s^2; 0 = instant
-    Fixed turnRate{};                     // turns / s (data: degrees / s); 0 = instant facing
+    Real accel = Real::fromInt(40), decel = Real::fromInt(60);   // units / s^2; 0 = instant
+    Real turnRate{};                     // turns / s (data: degrees / s); 0 = instant facing
     bool collideUnits = true;
     // input quantization (clients use the same values; the sim re-quantizes every command)
     int sectors = 0, magnitudeSteps = 0;
     int32_t deadzone = 50;                // per mille
     // manual aim
-    Fixed snapCos{};                      // cos(snapCone): aim snaps to the nearest target inside the cone
+    Real snapCos{};                      // cos(snapCone): aim snaps to the nearest target inside the cone
     bool snapOn = true, aimFires = true;
     bool faceTarget = false;   // aim.faceTarget: without manual aim the hero faces its auto-fire target, not the way it walks
-    Fixed aimRange{};                     // 0: weapon range
+    Real aimRange{};                     // 0: weapon range
     // auto-fire
     bool autoFire = true, fireWhileMoving = false, lineOfFire = true, preferArmed = false;
-    Fixed autoCos = Fixed::fromInt(-2);   // cos(cone / 2); < -1: all around
-    Fixed autoRange{};                    // 0: weapon range
+    Real autoCos = Real::fromInt(-2);   // cos(cone / 2); < -1: all around
+    Real autoRange{};                    // 0: weapon range
     RetargetMode retarget = RetargetMode::Nearest;
-    Fixed retargetSeconds{};              // "interval": nearest-target re-evaluation period (0: every tick)
+    Real retargetSeconds{};              // "interval": nearest-target re-evaluation period (0: every tick)
     uint32_t retargetTicks = 0;           // the same in ticks (setup)
-    Fixed switchMargin{};
+    Real switchMargin{};
     std::vector<uint16_t> priority;       // types preferred over everything else in range (first = highest)
-    Fixed movingSpeed = Fixed::fromRatio(1, 10);   // |velocity| above this counts as moving (fireWhileMoving)
+    Real movingSpeed = Real::fromRatio(1, 10);   // |velocity| above this counts as moving (fireWhileMoving)
     // free fire (aim.freeFire): aiming / fire held with no target fires the weapon along the aim; the shot flies the
     // weapon range and stops on the first hostile body or wall. Off: the hero only shoots at targets.
     bool freeFire = false;
@@ -71,32 +71,32 @@ struct DirectControlRules {
         bool enabled = false;
         std::vector<uint16_t> types;
         int size = 0;                     // members per hero (0: every own unit of the types)
-        Fixed radius = Fixed::fromInt(2); // ring radius around the hero
-        Fixed tolerance = Fixed::fromRatio(1, 2);   // closer than this to its slot: a member stops
+        Real radius = Real::fromInt(2); // ring radius around the hero
+        Real tolerance = Real::fromRatio(1, 2);   // closer than this to its slot: a member stops
         bool rotate = true;               // the ring turns with the hero's facing
         bool fireWhileMoving = false;     // members hold fire while the hero moves
         uint32_t repathTicks = 5;         // "repath" seconds -> ticks: slot refresh period per member
-        Fixed repathSeconds = Fixed::fromRatio(1, 4);
+        Real repathSeconds = Real::fromRatio(1, 4);
     } squad;
     // escape ("escape"): the player picks a point within speed * duration (client preview);
     // the sim validates it and moves the hero and its squad there, then the ability cools down
     struct Escape {
         bool enabled = false;
-        Fixed duration = Fixed::fromInt(5);   // seconds of preview movement (the budget = hero speed * duration)
-        Fixed cooldown = Fixed::fromInt(30);
+        Real duration = Real::fromInt(5);   // seconds of preview movement (the budget = hero speed * duration)
+        Real cooldown = Real::fromInt(30);
         bool pause = true;                // client: a single-player match pauses while the point is chosen
     } escape;
     bool botProgression = false;          // "bot": {"progression": true}: skirmish bots walk to xp orbs / summon circles
                                           // first (raid bots always do)
     // computer pilot tuning ("bot", docs/direct-control.md § Bots); the defaults are the original fixed values
-    struct BotPickup { uint16_t type = 0xFFFF; int64_t hurtBelowMilli = 1000; Fixed range = Fixed::fromInt(20); };
+    struct BotPickup { uint16_t type = 0xFFFF; int64_t hurtBelowMilli = 1000; Real range = Real::fromInt(20); };
     struct Bot {
-        Fixed orbRange = Fixed::fromInt(14);   // "orbRange": xp orbs this close are collected first ("weapon": the hero's weapon range)
+        Real orbRange = Real::fromInt(14);   // "orbRange": xp orbs this close are collected first ("weapon": the hero's weapon range)
         bool orbWeapon = false;
         int64_t swarmHealthMilli = 600;        // "kite.swarmHealth": below this health share a crowd is a threat too
         int swarmCount = 6;                    // "kite.swarmCount": armed foes in reach that make a crowd
         int64_t hitShareMilli = 50;            // "kite.hitShare": one hit of this share of max health is a threat at any health
-        Fixed margin = Fixed::fromRatio(5, 2); // "kite.margin": a foe inside its weapon range + margin is about to reach the hero
+        Real margin = Real::fromRatio(5, 2); // "kite.margin": a foe inside its weapon range + margin is about to reach the hero
         std::vector<BotPickup> pickups;        // "pickups": units (any owner) to walk over when hurt (heal / magnet pickups)
         bool pathCheck = false;                // "pathCheck": walk straight only when the body fits, skip unreachable goals
     } bot;
@@ -152,21 +152,21 @@ public:
     // Computer pilot toward a goal (raid bot, any AI that would give the hero a move order): walk the path to `goal`
     // until within `stand` (then stop, so channels / interactions work), and give ground to armed foes that come
     // closer than `kite` (0: 35% of the weapon range) on the way. false: the input would not change.
-    bool steerCommand(Simulation& sim, uint8_t player, Vec3 goal, Fixed stand, Command& out, Fixed kite = Fixed{});
+    bool steerCommand(Simulation& sim, uint8_t player, Vec3 goal, Real stand, Command& out, Real kite = Real{});
     // Bot helpers ("bot" block): how far the hero collects xp orbs; the nearest reachable pickup to walk over now
     // (hurt below its threshold); whether the hero can walk to a point (always true without "pathCheck").
-    Fixed botOrbRange(Simulation& sim, uint8_t player) const;
-    bool botPickupGoal(Simulation& sim, uint8_t player, Vec3& goal, Fixed& stand) const;
+    Real botOrbRange(Simulation& sim, uint8_t player) const;
+    bool botPickupGoal(Simulation& sim, uint8_t player, Vec3& goal, Real& stand) const;
     bool reachable(Simulation& sim, Entity hero, Vec3 to) const;
     // squad followers of a player's hero (alive, slot order); isFollower: a squad member of anyone
     std::vector<Entity> squadOf(Simulation& sim, uint8_t player) const;
     bool isFollower(Simulation& sim, Entity e) const;
     // escape: the furthest a player may go now (0: not available) and whether `to` is a valid destination
-    Fixed escapeBudget(Simulation& sim, uint8_t player) const;
+    Real escapeBudget(Simulation& sim, uint8_t player) const;
     bool escapeAllowed(Simulation& sim, uint8_t player, Vec3 to, std::string* why = nullptr) const;
     uint32_t escapeReadyAt(Simulation& sim, uint8_t player) const;
     // ring slot of member i of n around `centre` (facing `facingAngle`), pulled in front of walls (the view previews it)
-    Vec3 squadSlot(Simulation& sim, Vec3 centre, int32_t facingAngle, int i, int n, Fixed memberRadius) const;
+    Vec3 squadSlot(Simulation& sim, Vec3 centre, int32_t facingAngle, int i, int n, Real memberRadius) const;
     // what the sim makes of raw input (clients use it to avoid sending commands that change nothing)
     direct_control::Input requantize(direct_control::Input in) const { return requantize(rules_, in); }
     static direct_control::Input requantize(const DirectControlRules& r, direct_control::Input in);
@@ -175,8 +175,8 @@ public:
     // Read-only (client aim assist, docs/direct-control.md): what the hero of `player` could shoot now by the manual-aim
     // rules (hostile, alive, visible, a layer its weapons hit, line of fire) within `range` (0: aim range, else the
     // weapon range), sorted by handle. Empty without a hero on the map (dead, at the wheel).
-    struct AimCandidate { Entity e; Vec3 pos; Fixed dist; };
-    std::vector<AimCandidate> aimCandidates(Simulation& sim, uint8_t player, Fixed range = {}) const;
+    struct AimCandidate { Entity e; Vec3 pos; Real dist; };
+    std::vector<AimCandidate> aimCandidates(Simulation& sim, uint8_t player, Real range = {}) const;
 
     // rules "topDown" with type names resolved against `typeIds` (throws readable errors)
     static DirectControlRules parse(const Json& j, const std::vector<std::string>& typeIds);
@@ -193,13 +193,13 @@ private:
     void doEscape(Simulation& sim, DirectControlPilot& p, uint8_t player, Vec3 to);
     void freeFire(Simulation& sim, DirectControlPilot& p, uint8_t owner);
     Vec3 walkDir(Simulation& sim, Entity hero, Vec3 to) const;   // straight when walkable, else the next path waypoint
-    bool bodyLine(Simulation& sim, Vec3 from, Vec3 to, Fixed radius, uint8_t layer) const;   // the centre line and both body edges walkable
+    bool bodyLine(Simulation& sim, Vec3 from, Vec3 to, Real radius, uint8_t layer) const;   // the centre line and both body edges walkable
     bool holds(Simulation& sim, Entity hero, int index) const;   // a hold ability (repeats while pressed)
-    bool walkable(Simulation& sim, Vec3 from, Vec3 to, Fixed radius, uint8_t layer, Vec3* stop) const;   // straight walk; stop: before the first block
+    bool walkable(Simulation& sim, Vec3 from, Vec3 to, Real radius, uint8_t layer, Vec3* stop) const;   // straight walk; stop: before the first block
     void aimHero(Simulation& sim, DirectControlPilot& p, uint8_t player);
-    bool validTarget(Simulation& sim, Entity hero, uint8_t owner, Entity cand, Fixed range, Vec3 coneDir, Fixed coneCos, Fixed* dist) const;
+    bool validTarget(Simulation& sim, Entity hero, uint8_t owner, Entity cand, Real range, Vec3 coneDir, Real coneCos, Real* dist) const;
     bool lineOfFire(Simulation& sim, Vec3 from, Entity target) const;
-    Fixed weaponRange(Simulation& sim, Entity hero) const;
+    Real weaponRange(Simulation& sim, Entity hero) const;
     GameHost* m_ = nullptr;
     DirectControlRules rules_;
 };

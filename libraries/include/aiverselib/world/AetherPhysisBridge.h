@@ -51,12 +51,12 @@ inline bool applyPhysisFire(World& world){
         const auto* gas=read.tryGetConst<GasCell>(e);
         const auto* fire=read.tryGetConst<physis::HazardCell>(e);
         if(!gas||!gas->enabled||!valid(*gas)||!fire)return;
-        const auto strength=fxClamp(fire->fire,Fixed{},Fixed::fromInt(1)).raw;
+        const auto strength=q16(fxClamp(fire->fire,Real{},Real::fromInt(1)));
         // Rates <= 10m; Q16 intermediate <= 6.55e11, cannot overflow int64.
         const Mass oxygen=std::min(gas->oxygen,
-            coupling.oxygenConsumedAtFullFire*strength/Fixed::kOne);
+            coupling.oxygenConsumedAtFullFire*strength/kQ16One);
         const Mass smoke=std::min(kMaxCellMass-gas->smoke,
-            coupling.smokeProducedAtFullFire*strength/Fixed::kOne);
+            coupling.smokeProducedAtFullFire*strength/kQ16One);
         planned.push_back({e,oxygen,smoke});
     });
     if(invalid)return false;

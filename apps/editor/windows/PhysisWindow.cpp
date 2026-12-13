@@ -187,8 +187,8 @@ public:
         ImGui::TextDisabled("Tick %llu · доступно %u/%zu · диапазон %.3f .. %.3f",
                             static_cast<unsigned long long>(raster_.tick),
                             raster_.sampleCount, raster_.valid.size(),
-                            Fixed::fromRaw(raster_.minRaw).toDouble(),
-                            Fixed::fromRaw(raster_.maxRaw).toDouble());
+                            fromQ16(raster_.minRaw).toDouble(),
+                            fromQ16(raster_.maxRaw).toDouble());
         drawMap(*world);
         if (raster_.sampleCount == 0)
             ui::hint("В выбранной области нет ячеек PHYSIS.");
@@ -200,7 +200,7 @@ public:
             const auto z = raster_.originZ + row * raster_.stride;
             ImGui::Separator();
             ImGui::Text("Ячейка X %d · Z %d", x, z);
-            ImGui::Text("Значение: %s", Fixed::fromRaw(
+            ImGui::Text("Значение: %s", fromQ16(
                 raster_.rawValues[std::size_t(selected_)]).toString().c_str());
             NatureFieldSample detail;
             if (samplePhysisCell(*world,x,z,detail)) {
@@ -424,9 +424,9 @@ private:
             if (state) {
                 const double metresPerPixelCell = double(state->settings.cellSizeMeters) *
                                                   double(raster_.stride);
-                const auto showCircle = [&](Vec3 center, Fixed radius, ImU32 color,
+                const auto showCircle = [&](Vec3 center, Real radius, ImU32 color,
                                             const char* mark) {
-                    if (radius <= Fixed{} || metresPerPixelCell <= 0) return;
+                    if (radius <= Real{} || metresPerPixelCell <= 0) return;
                     const double cx = (center.x.toDouble() /
                                        double(state->settings.cellSizeMeters) -
                                        double(raster_.originX)) / double(raster_.stride);

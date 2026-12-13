@@ -18,20 +18,20 @@ inline void runFunnel(gfx::Device& d){
     std::vector<std::array<uint32_t,4>> gates,queries;
     std::vector<std::vector<std::pair<uint32_t,uint8_t>>> want(Q);
     uint32_t slots=0,cornersTotal=0;
-    auto fx=[&](int lo,int hi){return Fixed::fromRaw(int64_t(lo)*Fixed::kOne+int64_t(r.next()%uint32_t(int64_t(hi-lo)*Fixed::kOne)));};
+    auto fx=[&](int lo,int hi){return fromQ16(int64_t(lo)*kQ16One+int64_t(r.next()%uint32_t(int64_t(hi-lo)*kQ16One)));};
     for(uint32_t q=0;q<Q;++q){
         const uint32_t n=2+r.next()%60;
         std::vector<FunnelGate> g;
-        Fixed x=fx(-50,50),c=fx(-50,50);
+        Real x=fx(-50,50),c=fx(-50,50);
         g.push_back({{x,c},{x,c}});
         for(uint32_t k=1;k+1<n;++k){
             x=x+fx(1,4);
             c=c+fx(-3,3);
-            const Fixed w=q%5==0?Fixed::fromRatio(1,8):fx(0,3)+Fixed::fromRatio(1,4);
+            const Real w=q%5==0?Real::fromRatio(1,8):fx(0,3)+Real::fromRatio(1,4);
             g.push_back({{x,c+w},{x,c-w}});
         }
         x=x+fx(1,4);
-        const Fixed goal=c+fx(-2,2);
+        const Real goal=c+fx(-2,2);
         g.push_back({{x,goal},{x,goal}});
         funnelCorners(g,want[q]);
         queries.push_back({uint32_t(gates.size()/2),uint32_t(g.size()),slots,uint32_t(g.size())});

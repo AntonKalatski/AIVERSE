@@ -143,14 +143,14 @@ void pickups(){
     r=stepPickups(c,s,4,{{},{{1,{1_fx,{},{}}},{2,{2_fx,{},{}}}}});CHECK(r&&r->collected.size()==1&&r->collected[0]==std::make_pair(int64_t(2),int64_t(4)));
     r=stepPickups(c,s,5,{{},{{1,{},{},true}}});CHECK(r&&r->collected[0]==std::make_pair(int64_t(1),int64_t(3))&&s.orbs.empty()); // magnet
     // Budget: the fourth spawn merges into the nearest orb of the same owner.
-    in={};for(int i=0;i<4;++i)in.spawns.push_back({0,1,{Fixed::fromInt(50+i),{},{}}});
+    in={};for(int i=0;i<4;++i)in.spawns.push_back({0,1,{Real::fromInt(50+i),{},{}}});
     r=stepPickups(c,s,6,in);CHECK(r&&s.orbs.size()==3&&s.orbs[2].value==2&&r->events.back().kind==PickupEventKind::Merged);
     r=stepPickups(c,s,106,{});CHECK(r&&s.orbs.empty()&&r->events.size()==3&&r->events[0].kind==PickupEventKind::Expired);
     // Homing attraction: grabbed at the pickup radius, flies with acceleration, collected at grabRadius.
-    PickupConfig h;h.attractSpeed=Fixed::fromRatio(1,2);h.attractAccel=Fixed::fromRatio(1,4);h.maxSpeed=1_fx;PickupState hs;
+    PickupConfig h;h.attractSpeed=Real::fromRatio(1,2);h.attractAccel=Real::fromRatio(1,4);h.maxSpeed=1_fx;PickupState hs;
     CHECK(stepPickups(h,hs,1,{{{0,7,{2_fx,{},{}}}},{}}));
-    r=stepPickups(h,hs,2,{{},{{1,{},{}}}});CHECK(r&&r->events[0].kind==PickupEventKind::Attracted&&hs.orbs[0].position.x==Fixed::fromRatio(3,2));
-    r=stepPickups(h,hs,3,{{},{{1,{},{}}}});CHECK(r&&hs.orbs[0].position.x==Fixed::fromRatio(3,4));
+    r=stepPickups(h,hs,2,{{},{{1,{},{}}}});CHECK(r&&r->events[0].kind==PickupEventKind::Attracted&&hs.orbs[0].position.x==Real::fromRatio(3,2));
+    r=stepPickups(h,hs,3,{{},{{1,{},{}}}});CHECK(r&&hs.orbs[0].position.x==Real::fromRatio(3,4));
     r=stepPickups(h,hs,4,{{},{}});CHECK(r&&r->events[0].kind==PickupEventKind::Released&&hs.orbs[0].target==0);
     r=stepPickups(h,hs,5,{{},{{1,{},{}}}});CHECK(r&&r->collected.size()==1&&hs.orbs.empty());
     roundtrip(s);PickupState rs;CHECK(stepPickups(c,rs,1,{{{0,3,{}}},{}}));roundtrip(rs);
@@ -201,7 +201,7 @@ void summons(){
 void settings(){
     auto parsed=aiverse::lib::gameplay::readGameplaySettings(file("perks-settings.json"));CHECK(parsed.value&&perkSettingsErrors(*parsed.value).empty());
     auto p=perkConfig(*parsed.value);auto x=pickupConfig(*parsed.value);auto s=summonConfig(*parsed.value);
-    CHECK(p.rerolls==1&&p.maxSquad==15&&x.collectRadius==Fixed::fromRatio(5,2)&&x.magnetRadius==30_fx&&x.landing==10&&s.progressTicks==90);
+    CHECK(p.rerolls==1&&p.maxSquad==15&&x.collectRadius==Real::fromRatio(5,2)&&x.magnetRadius==30_fx&&x.landing==10&&s.progressTicks==90);
     CHECK(perkConfigError(p).empty()&&pickupConfigError(x).empty()&&summonConfigError(s).empty());
     auto read=[](const char* text){return aiverse::lib::gameplay::readGameplaySettings(Json::parse(text));};
     auto r=read(R"({"schemaVersion":1,"perks":{"offerChoices":9}})");CHECK(!r.value&&r.errors.at(0)=="perks.offerChoices: integer out of range");

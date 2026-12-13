@@ -35,7 +35,7 @@ StatMod statMod(const std::string& where, const Json& e) {
     m.stat = parseStat(e.getStr("stat", "damage"), &ok);
     if (!ok) fail(where, "unknown stat '" + e.getStr("stat") + "'");
     m.add = e.getFx("add");
-    m.mul = e.getFx("mul", Fixed::fromInt(1));
+    m.mul = e.getFx("mul", Real::fromInt(1));
     return m;
 }
 ModTarget modTarget(const Rules& r, const std::string& where, const Json& e) {
@@ -71,8 +71,8 @@ void loadOriginals(Rules& r, const Json& j, EffectParser& ep) {
         else fail(where, "expected 'subtract', 'percent' or 'classes', got '" + model + "'");
         const bool cls = ar.model == ArmorModel::Classes;
         ar.perPoint = aj.getFx(alias ? "factor" : "perPoint", ar.perPoint);
-        ar.minDamage = aj.getFx(alias ? "min" : "minDamage", cls ? Fixed::fromInt(1) : ar.minDamage);
-        ar.minShare = aj.getFx(alias ? "minFraction" : "minShare", cls ? Fixed{} : ar.minShare);
+        ar.minDamage = aj.getFx(alias ? "min" : "minDamage", cls ? Real::fromInt(1) : ar.minDamage);
+        ar.minShare = aj.getFx(alias ? "minFraction" : "minShare", cls ? Real{} : ar.minShare);
         const std::string neg = aj.getStr("negative", alias ? "exponential" : "linear");
         if (neg != "linear" && neg != "exponential") fail(std::string(where) + " negative", "expected 'linear' or 'exponential', got '" + neg + "'");
         ar.negativeExp = neg == "exponential";
@@ -179,15 +179,15 @@ void loadOriginals(Rules& r, const Json& j, EffectParser& ep) {
             } else t.armor2 = t.armor;
             if (h.has("pierceArmor")) t.armor2 = h.getFx("pierceArmor");
             t.shieldMax = h.getFx("shields");
-            t.shieldRegen = h.getFx("shieldRegen", Fixed::fromRatio(2, 1));
+            t.shieldRegen = h.getFx("shieldRegen", Real::fromRatio(2, 1));
             t.shieldDelay = h.getFx("shieldDelay", t.shieldDelay);
             t.shieldArmor = h.getFx("shieldArmor");
-            if (t.shieldMax.raw > 0) any = true;
+            if (t.shieldMax > Real{}) any = true;
         }
         if (const Json& sh = tj["shields"]; sh.isObject()) {   // alias (agent-mech): {"max", "regen", "delay", "armor"}
             t.shieldMax = sh.getFx("max");
-            if (t.shieldMax.raw <= 0) fail(where + " shields.max", "must be > 0");
-            t.shieldRegen = sh.getFx("regen", Fixed::fromInt(2));
+            if (t.shieldMax <= Real{}) fail(where + " shields.max", "must be > 0");
+            t.shieldRegen = sh.getFx("regen", Real::fromInt(2));
             t.shieldDelay = sh.getFx("delay", t.shieldDelay);
             t.shieldArmor = sh.getFx("armor");
             any = true;
@@ -212,7 +212,7 @@ void loadOriginals(Rules& r, const Json& j, EffectParser& ep) {
         if (const Json& pf = tj["powerField"]; pf.isObject()) {
             any = true;
             t.fieldId = int16_t(pf.getInt("id", 0));
-            t.fieldRadius = pf.getFx("radius", Fixed::fromInt(6));
+            t.fieldRadius = pf.getFx("radius", Real::fromInt(6));
         }
         if (const Json& s = tj["structure"]; s.isObject() && s.has("needsField")) { any = true; t.needsField = int16_t(s.getInt("needsField", 0)); }
         t.queueSlots = std::max<int>(1, int(tj.getInt("queueSlots", 1)));
@@ -245,7 +245,7 @@ void loadOriginals(Rules& r, const Json& j, EffectParser& ep) {
         if (const Json& c = tj["cost"]; c.isObject()) {
             t.upgradeGarrison = int(c.getInt("garrison", t.upgradeGarrison));
             t.costGrowth = c.getFx("growth");
-            if (t.upgradeGarrison > 0 || t.costGrowth.raw != 0) any = true;
+            if (t.upgradeGarrison > 0 || t.costGrowth != Real{}) any = true;
         }
         if (const Json& g = tj["garrison"]; g.isObject()) {
             if (g.has("onCapture")) t.captureAs = typeId(r, where + " garrison.onCapture", g.getStr("onCapture"));
@@ -279,7 +279,7 @@ void loadOriginals(Rules& r, const Json& j, EffectParser& ep) {
             if (pm.isObject()) t.playerModsMax = int(pm.getInt("max", 0));
             for (auto& m : list.items()) {
                 t.playerMods.push_back({modTarget(r, where + " playerMods", m), statMod(where + " playerMods", m)});
-                std::vector<Fixed> table;   // the multiplier for 1, 2, ... owned, not mul^n
+                std::vector<Real> table;   // the multiplier for 1, 2, ... owned, not mul^n
                 for (auto& x : m["byCount"].items()) table.push_back(x.fx());
                 t.playerModsByCount.push_back(std::move(table));
             }
@@ -305,11 +305,11 @@ void loadOriginals(Rules& r, const Json& j, EffectParser& ep) {
     for (size_t k = 0; k < r.resources.size(); ++k) if (!r.resources[k].perUnitMods.empty()) r.perUnitResources.push_back(uint16_t(k));
     for (auto& t : r.types) {
         if (t.armor2 != t.armor) any = true;
-        for (auto& w : t.weapons) if (!w.bonus.empty() || w.armorClass || w.killsCrew.raw > 0) any = true;
+        for (auto& w : t.weapons) if (!w.bonus.empty() || w.armorClass || w.killsCrew > Real{}) any = true;
     }
-    if (r.armor.minDamage.raw > 0 || r.armor.minShare != Fixed::fromRatio(1, 5)) any = true;
+    if (r.armor.minDamage > Real{} || r.armor.minShare != Real::fromRatio(1, 5)) any = true;
     r.originals = any || r.armor.model == ArmorModel::Percent || !r.territory.incomePerCell.empty() || r.regions.requireExplored;
-    for (auto& u : r.upkeep) if (u.resMask != 0xFFFFFFFFu || u.incomeMult != Fixed::fromInt(1)) r.originals = true;
+    for (auto& u : r.upkeep) if (u.resMask != 0xFFFFFFFFu || u.incomeMult != Real::fromInt(1)) r.originals = true;
 }
 
 } // namespace aiverse::game

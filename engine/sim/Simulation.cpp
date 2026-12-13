@@ -21,7 +21,9 @@ void writeCommand(ByteWriter& w, const Command& c) {
     w.u32(uint32_t(c.units.size()));
     for (auto& e : c.units) w.u64(e.packed());
     w.u64(c.target.packed());
-    w.i64(c.point.x.raw); w.i64(c.point.y.raw); w.i64(c.point.z.raw);
+    // Value bits of the build's mode (Q16 raw in the deterministic mode, IEEE double in float): replays and the
+    // wire carry the exact point the simulation applied.
+    w.i64(int64_t(c.point.x.bits())); w.i64(int64_t(c.point.y.bits())); w.i64(int64_t(c.point.z.bits()));
     w.i64(c.param);
     if (!c.args.empty()) {
         w.u32(uint32_t(c.args.size()));
@@ -37,7 +39,7 @@ Command readCommand(ByteReader& r) {
     c.units.reserve(n);
     for (uint32_t i = 0; i < n && r.ok(); ++i) c.units.push_back(Entity::fromPacked(r.u64()));
     c.target = Entity::fromPacked(r.u64());
-    c.point.x = Fixed::fromRaw(r.i64()); c.point.y = Fixed::fromRaw(r.i64()); c.point.z = Fixed::fromRaw(r.i64());
+    c.point.x = realFromBits(uint64_t(r.i64())); c.point.y = realFromBits(uint64_t(r.i64())); c.point.z = realFromBits(uint64_t(r.i64()));
     c.param = r.i64();
     if (c.flags & kCmdHasArgs) {
         uint32_t na = r.u32();
@@ -50,7 +52,7 @@ Command readCommand(ByteReader& r) {
 
 Simulation::Simulation(SimConfig cfg, std::unique_ptr<GameModule> module)
     : cfg_(cfg), module_(std::move(module)), rng_(cfg.seed), tickRate_(cfg.tickRate ? cfg.tickRate : 20),
-      dt_(Fixed::fromRatio(1, tickRate_)) {}
+      dt_(Real::fromRatio(1, tickRate_)) {}
 
 void Simulation::setup(const Json& rules, const Json& map) {
     ++stateRestoreSerial_;diagnosticPauseRequested_=false;

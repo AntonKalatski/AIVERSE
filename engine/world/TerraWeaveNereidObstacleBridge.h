@@ -86,20 +86,20 @@ captureNereidFlowObstructions(
         const int64_t top=y+(heightCm+1)/2;
         if(bottom<-10000000 || top>10000000)return;
         const Vec3 sampleAt{
-            Fixed::fromRatio(x,100),Fixed::fromRatio(y,100),
-            Fixed::fromRatio(z,100)};
+            Real::fromRatio(x,100),Real::fromRatio(y,100),
+            Real::fromRatio(z,100)};
         // The existing NEREID sample chooses the authoritative WaterBody
         // polygon/spline/priority. Obstruction does not create water itself.
         const auto water=lib::nereid::sampleWater(waterWorld,sampleAt);
-        if(!water.found || Fixed::fromRatio(top,100)<=water.bottomY ||
-           Fixed::fromRatio(bottom,100)>=water.surfaceY)
+        if(!water.found || Real::fromRatio(top,100)<=water.bottomY ||
+           Real::fromRatio(bottom,100)>=water.surfaceY)
             return;
         Obstacle obstacle;
         obstacle.waterBody=water.body;
         obstacle.center={sampleAt.x,sampleAt.z};
-        obstacle.radius=Fixed::fromRatio(radius,100);
-        obstacle.bottomY=Fixed::fromRatio(bottom,100);
-        obstacle.topY=Fixed::fromRatio(top,100);
+        obstacle.radius=Real::fromRatio(radius,100);
+        obstacle.bottomY=Real::fromRatio(bottom,100);
+        obstacle.topY=Real::fromRatio(top,100);
         obstacle.sourceKey=key;
         obstacle.permeabilityPermille=permeability;
         obstacle.deflectionPermille=policy.deflectionPermille;

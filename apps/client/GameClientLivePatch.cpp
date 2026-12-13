@@ -886,7 +886,7 @@ std::unique_ptr<livepatch::PreparedPatch> GameClient::prepareLivePatchTypes(cons
             }
             for(const auto& s:c.spawn) {
                 LiveEdit e;e.op=LiveEditOp::Spawn;e.component=s.type;e.value={int64_t(s.owner)};
-                e.point=Vec3{Fixed::fromRatio(int64_t(std::llround(s.x*256.0)),256),Fixed{},Fixed::fromRatio(int64_t(std::llround(s.z*256.0)),256)};
+                e.point=Vec3{Real::fromRatio(int64_t(std::llround(s.x*256.0)),256),Real{},Real::fromRatio(int64_t(std::llround(s.z*256.0)),256)};
                 Entity made=kNullEntity;
                 const auto r=sim_->applyLiveEdit(e,&made);
                 if(made==kNullEntity)std::fprintf(stderr,"[livepatch] types: spawn of %s refused (%d)\n",s.type.c_str(),int(r));

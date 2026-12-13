@@ -10,13 +10,13 @@
 #include <map>
 namespace aiverse::lib::mechanics {
 inline constexpr std::size_t kRaceMaxCheckpoints=1024,kRaceMaxRacers=256;
-struct RaceCheckpoint{RouteGate gate{};Vec3 respawn{};Fixed respawnYaw{};};
-struct RaceGridSlot{Vec3 position{};Fixed yaw{};};
+struct RaceCheckpoint{RouteGate gate{};Vec3 respawn{};Real respawnYaw{};};
+struct RaceGridSlot{Vec3 position{};Real yaw{};};
 struct RaceCourse{std::vector<RaceCheckpoint> checkpoints;uint32_t laps=3;std::vector<RaceGridSlot> grid;};
 struct RaceConfig{
-    uint32_t wrongWayTicks=45;Fixed wrongWaySpeed=Fixed::fromInt(2);   // backwards along the course faster than this for that long
+    uint32_t wrongWayTicks=45;Real wrongWaySpeed=Real::fromInt(2);   // backwards along the course faster than this for that long
     uint32_t respawnWrongWayTicks=240;                                  // auto respawn after driving the wrong way this long (0 = never)
-    Fixed stuckSpeed=Fixed::fromRatio(1,2);uint32_t stuckTicks=0;       // auto respawn when slower than stuckSpeed this long (0 = never)
+    Real stuckSpeed=Real::fromRatio(1,2);uint32_t stuckTicks=0;       // auto respawn when slower than stuckSpeed this long (0 = never)
 };
 enum class RaceEventKind:uint8_t{None,CheckpointPassed,LapCompleted,Finished,WrongWay,WrongWayCleared,RespawnRequested};
 // value: checkpoint index, lap, place, ticks, checkpoint index of the respawn.
@@ -24,15 +24,15 @@ struct RaceEvent{RaceEventKind kind=RaceEventKind::None;int64_t racer=0,value=0;
 struct RaceRacerState{Vec3 last{};uint32_t wrongWayFor=0,slowFor=0,respawns=0,finishTick=0;bool wrongWay=false,seen=false;};
 struct RaceState{RouteState route;std::map<int64_t,RaceRacerState> racers;uint32_t lastTick=0;bool initialized=false;};
 struct RaceSample{int64_t racer=0;Vec3 position{},velocity{};};
-struct RaceRespawn{int64_t racer=0;Vec3 position{};Fixed yaw{};uint32_t checkpoint=0;bool operator==(const RaceRespawn&)const=default;};
-struct RaceStanding{int64_t racer=0;uint32_t place=0,lap=0,nextCheckpoint=0;Fixed distanceToNext{};bool finished=false,wrongWay=false;bool operator==(const RaceStanding&)const=default;};
+struct RaceRespawn{int64_t racer=0;Vec3 position{};Real yaw{};uint32_t checkpoint=0;bool operator==(const RaceRespawn&)const=default;};
+struct RaceStanding{int64_t racer=0;uint32_t place=0,lap=0,nextCheckpoint=0;Real distanceToNext{};bool finished=false,wrongWay=false;bool operator==(const RaceStanding&)const=default;};
 struct RaceReport{std::vector<RaceEvent> events;std::vector<RaceStanding> standings;std::vector<RaceRespawn> respawns;};
 
 inline bool valid(const RaceCourse& c){
     if(c.checkpoints.empty()||c.checkpoints.size()>kRaceMaxCheckpoints||c.laps<1||c.laps>1000||c.grid.size()>kRaceMaxRacers)return false;
     for(const auto& cp:c.checkpoints){
         auto n=cp.gate.normal;if(!vehicleDetail::vehicleBounded(cp.gate.center,kVehicleCoordLimit)||!vehicleDetail::vehicleBounded(cp.respawn,kVehicleCoordLimit)||!vehicleDetail::vehiclePositive(cp.gate.radius,kVehicleMaxExtent)
-            ||n.lengthSq()<Fixed::fromRatio(81,100)||n.lengthSq()>Fixed::fromRatio(121,100)||fxAbs(cp.respawnYaw)>1_fx)return false;
+            ||n.lengthSq()<Real::fromRatio(81,100)||n.lengthSq()>Real::fromRatio(121,100)||fxAbs(cp.respawnYaw)>1_fx)return false;
     }
     for(const auto& g:c.grid)if(!vehicleDetail::vehicleBounded(g.position,kVehicleCoordLimit)||fxAbs(g.yaw)>1_fx)return false;
     return true;
@@ -55,7 +55,7 @@ inline std::vector<RaceStanding> raceStandings(const RaceCourse& c,const RaceSta
     struct Row{RaceStanding st;uint32_t lastGate;};std::vector<Row> rows;
     for(const auto& [id,p]:s.route.racers){
         const auto& r=s.racers.at(id);auto gate=c.checkpoints[std::min<std::size_t>(p.nextGate,c.checkpoints.size()-1)].gate.center;
-        auto distance=p.finished?Fixed{}:Vec2{r.last.x-gate.x,r.last.z-gate.z}.length();
+        auto distance=p.finished?Real{}:Vec2{r.last.x-gate.x,r.last.z-gate.z}.length();
         rows.push_back({{id,0,p.lap,p.nextGate,distance,p.finished,r.wrongWay},p.lastGateTick});
     }
     std::sort(rows.begin(),rows.end(),[&](const Row& a,const Row& b){
@@ -106,8 +106,8 @@ inline std::optional<RaceReport> stepRace(const RaceCourse& c,const RaceConfig& 
         auto& r=next.racers.at(x->racer);const auto& p=next.route.racers.at(x->racer);if(p.finished){r.wrongWay=false;r.wrongWayFor=0;continue;}
         auto ahead=c.checkpoints[p.nextGate].gate.center,behind=c.checkpoints[p.nextGate?p.nextGate-1:n-1].gate.center;
         Vec2 dir{ahead.x-behind.x,ahead.z-behind.z};auto len=dir.length();
-        auto along=len>Fixed{}?Vec2{x->velocity.x,x->velocity.z}.dot(dir)/len:Fixed{};
-        if(along< -cfg.wrongWaySpeed)++r.wrongWayFor;else if(along>Fixed{})r.wrongWayFor=0;
+        auto along=len>Real{}?Vec2{x->velocity.x,x->velocity.z}.dot(dir)/len:Real{};
+        if(along< -cfg.wrongWaySpeed)++r.wrongWayFor;else if(along>Real{})r.wrongWayFor=0;
         if(!r.wrongWay&&r.wrongWayFor>=cfg.wrongWayTicks){r.wrongWay=true;report.events.push_back({K::WrongWay,x->racer,int64_t(r.wrongWayFor)});}
         else if(r.wrongWay&&r.wrongWayFor==0){r.wrongWay=false;report.events.push_back({K::WrongWayCleared,x->racer,0});}
         if(Vec2{x->velocity.x,x->velocity.z}.length()<cfg.stuckSpeed)++r.slowFor;else r.slowFor=0;

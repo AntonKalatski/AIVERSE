@@ -4,7 +4,7 @@
 #include <vector>
 
 namespace aiverse::nav::genscene {
-inline Fixed q(int64_t quarters) { return Fixed::fromRatio(quarters, 4); }   // world units in quarters
+inline Real q(int64_t quarters) { return Real::fromRatio(quarters, 4); }   // world units in quarters
 inline void quad(std::vector<GenTriangle>& t, Vec3 a, Vec3 b, Vec3 c, Vec3 d, uint8_t area = 1) {
     t.push_back({a, b, c, area});
     t.push_back({a, c, d, area});
@@ -33,8 +33,8 @@ struct Courtyard {
 inline Courtyard courtyard(uint64_t seed = 1, int32_t radius = 1) {
     Courtyard s;
     auto& c = s.cfg;
-    c.originX = Fixed{}; c.originZ = Fixed{}; c.originY = Fixed::fromInt(-1);
-    c.width = 80; c.depth = 80; c.cell = Fixed::fromRatio(1, 2); c.cellHeight = Fixed::fromRatio(1, 4); c.sub = 4; c.height = 64;
+    c.originX = Real{}; c.originZ = Real{}; c.originY = Real::fromInt(-1);
+    c.width = 80; c.depth = 80; c.cell = Real::fromRatio(1, 2); c.cellHeight = Real::fromRatio(1, 4); c.sub = 4; c.height = 64;
     c.agentHeight = 8; c.agentClimb = 2; c.agentRadius = radius; c.tile = 16; c.maxSpans = 8;
     std::vector<GenTriangle> building;
     box(building, 40, 0, 40, 64, 12, 80);                                  // building 10..16 x 10..20, 3 high

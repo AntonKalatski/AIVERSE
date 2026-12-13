@@ -122,7 +122,7 @@ void buildScene() {
     panel = world.create();
     auto& pt = world.add<Transform>(panel);
     pt.pos = {xr::xrReal(-0.62f), xr::xrReal(1.25f), xr::xrReal(-0.95f)};
-    pt.yaw = Fixed::fromRatio(1, 8);
+    pt.yaw = Real::fromRatio(1, 8);
     auto& spec = world.add<xr::XrWorldPanel>(panel);
     spec.width = xr::xrReal(0.5f); spec.height = xr::xrReal(0.4f);
     spec.pitch = Real::fromRatio(1, 48);

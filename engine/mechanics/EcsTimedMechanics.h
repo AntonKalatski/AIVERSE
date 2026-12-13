@@ -95,8 +95,8 @@ inline void addReloadFireGateSystem(Simulation& sim,std::string systemName) {
 // Health uses the SAME HitPointsComponent as the generic impact/damage system.
 // Fractional fixed-point remainder is persistent and included in snapshots.
 struct HealthRegenerationComponent {
-    Fixed pointsPerSecond{};
-    Fixed remainder{};
+    Real pointsPerSecond{};
+    Real remainder{};
     bool enabled=true;
 };
 inline void addHealthRegenerationSystem(Simulation& sim,std::string systemName) {
@@ -109,35 +109,35 @@ inline void addHealthRegenerationSystem(Simulation& sim,std::string systemName) 
             const Entity entity=healths->entityAt(i);
             if(!world.alive(entity))continue;
             auto* regen=regens->tryGet(entity.index);
-            if(!regen || !regen->enabled || regen->pointsPerSecond<=Fixed{} ||
+            if(!regen || !regen->enabled || regen->pointsPerSecond<=Real{} ||
                regen->pointsPerSecond>1000000_fx)continue;
             auto& health=healths->dataAt(i);
             if(health.maximum<=0 || health.current<=0)continue; // no implicit resurrection
-            if(health.current>=health.maximum){regen->remainder=Fixed{};continue;}
-            const Fixed generated=regen->remainder+regen->pointsPerSecond*current.dt();
+            if(health.current>=health.maximum){regen->remainder=Real{};continue;}
+            const Real generated=regen->remainder+regen->pointsPerSecond*current.dt();
             const int64_t points=std::max<int64_t>(0,generated.toInt());
             const int64_t applied=std::min<int64_t>(points,int64_t(health.maximum)-health.current);
             health.current+=int32_t(applied);
-            regen->remainder=health.current==health.maximum?Fixed{}:
-                generated-Fixed::fromInt(points);
+            regen->remainder=health.current==health.maximum?Real{}:
+                generated-Real::fromInt(points);
         }
     });
 }
 
 struct EnergyRegenerationComponent {
-    Fixed current{};
-    Fixed maximum=100_fx;
-    Fixed perSecond{};
+    Real current{};
+    Real maximum=100_fx;
+    Real perSecond{};
     bool enabled=true;
 };
 inline void addEnergyRegenerationSystem(Simulation& sim,std::string systemName) {
     sim.addSystem(std::move(systemName),[](Simulation& current) {
         eachEcsMechanic<EnergyRegenerationComponent>(current.world(),
             [&](Entity,EnergyRegenerationComponent& energy) {
-                if(!energy.enabled || energy.maximum<=Fixed{} ||
-                   energy.perSecond<=Fixed{} || energy.perSecond>1000000_fx)return;
+                if(!energy.enabled || energy.maximum<=Real{} ||
+                   energy.perSecond<=Real{} || energy.perSecond>1000000_fx)return;
                 energy.current=stepFixedResourceRegeneration(
-                    fxMax(Fixed{},energy.current),energy.maximum,
+                    fxMax(Real{},energy.current),energy.maximum,
                     energy.perSecond,current.dt());
             });
     });

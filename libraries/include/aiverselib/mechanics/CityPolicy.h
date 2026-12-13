@@ -15,7 +15,7 @@ namespace aiverse::lib::mechanics {
 enum class ZoneType:uint8_t {None,Residential,Commercial,Industrial,Office};
 inline constexpr int kZoneTypes=5,kIncomeClasses=3;
 struct Lot {int64_t id=0;ZoneType zone=ZoneType::None;int32_t level=0,maxLevel=3;Vec3 position{};int64_t landValue=500;};   // landValue milli
-struct ServiceBuilding {int64_t id=0,service=0;Vec3 position{};Fixed radius=30_fx;int64_t capacity=1000,upkeep=10000;};    // capacity: residents served
+struct ServiceBuilding {int64_t id=0,service=0;Vec3 position{};Real radius=30_fx;int64_t capacity=1000,upkeep=10000;};    // capacity: residents served
 struct Policy {int64_t id=0,upkeep=0;std::map<int64_t,int64_t> factionDelta;int64_t demandDelta[kZoneTypes]{};int64_t crimeDelta=0;};   // per-faction approval change (milli)
 struct Faction {int64_t id=0;int64_t weight=1000;std::map<int64_t,int64_t> serviceWeight;int64_t taxSensitivity=500;};   // weight: share of voters (milli)
 struct CityConfig {int64_t residentsPerLevel=20,jobsPerLevel=15,taxBaseCents=500;uint32_t ticksPerDay=1440,reviewDays=1,electionDays=365;int64_t interestMilliPerDay=1;
@@ -29,7 +29,7 @@ struct CityCommand {enum Kind:uint8_t {Zone,SetTax,EnablePolicy,DisablePolicy,Ta
 struct CityReport {std::vector<CityEvent> events;int64_t residents=0,jobs=0,income=0,expenses=0;int64_t demand[kZoneTypes]{};};
 
 inline bool valid(const CityConfig& c){return c.residentsPerLevel>0&&c.jobsPerLevel>0&&c.ticksPerDay>0&&c.reviewDays>0&&c.electionDays>0&&c.interestMilliPerDay>=0&&c.growThreshold>c.shrinkThreshold;}
-inline bool valid(const CityData& d){for(auto& [id,s]:d.services)if(id!=s.id||id<=0||s.service<=0||s.radius<=Fixed{}||s.capacity<=0||s.upkeep<0)return false;
+inline bool valid(const CityData& d){for(auto& [id,s]:d.services)if(id!=s.id||id<=0||s.service<=0||s.radius<=Real{}||s.capacity<=0||s.upkeep<0)return false;
     for(auto& [id,p]:d.policies)if(id!=p.id||id<=0)return false;for(auto& [id,f]:d.factions)if(id!=f.id||id<=0||f.weight<0)return false;return true;}
 inline int64_t residentsOf(const CityConfig& c,const Lot& l){return l.zone==ZoneType::Residential?l.level*c.residentsPerLevel:0;}
 inline int64_t jobsOf(const CityConfig& c,const Lot& l){return l.zone==ZoneType::Residential||l.zone==ZoneType::None?0:l.level*c.jobsPerLevel;}

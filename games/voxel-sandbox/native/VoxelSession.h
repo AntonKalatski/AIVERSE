@@ -10,8 +10,8 @@
 namespace aiverse::voxelgame {
 constexpr uint32_t kProtocol=1;
 uint64_t contentId(const Json& rules,const Json& map);
-struct RemotePlayer{uint8_t slot=0;Vec3 pos{};Fixed yaw{},pitch{};int32_t health=0;BlockId holding=0;};
-struct RemoteMob{uint32_t id=0;Vec3 pos{};Fixed yaw{};int32_t health=0;uint32_t hurtAt=0;};
+struct RemotePlayer{uint8_t slot=0;Vec3 pos{};Real yaw{},pitch{};int32_t health=0;BlockId holding=0;};
+struct RemoteMob{uint32_t id=0;Vec3 pos{};Real yaw{};int32_t health=0;uint32_t hurtAt=0;};
 struct Snapshot{uint32_t tick=0,ack=0;uint64_t time=0;Player own;std::vector<RemotePlayer> players;std::vector<RemoteMob> mobs;};
 net::Bytes encodeSnapshot(const Snapshot&);
 bool decodeSnapshot(const net::Bytes&,Snapshot&);

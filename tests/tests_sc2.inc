@@ -23,28 +23,28 @@ TEST(sc2_magic_box) {
         run(*sim, 15);
         // how far each unit ended from (goal + its starting offset from the group centre (5.5, 5.5))
         // how far the arrived shape is from the starting one (offsets from the first unit), and that it is at the goal
-        Fixed worst{};
+        Real worst{};
         Vec3 c{};
         for (size_t i = 0; i < us.size(); ++i) {
             c += posOf(*sim, us[i]);
             worst = fxMax(worst, dist2DTest(posOf(*sim, us[i]) - posOf(*sim, us[0]), start[i] - start[0]));
         }
-        c = c / Fixed::fromInt(int64_t(us.size()));
-        if (dist2DTest(c, goal) > Fixed::fromInt(2)) worst = Fixed::fromInt(99);
+        c = c / Real::fromInt(int64_t(us.size()));
+        if (dist2DTest(c, goal) > Real::fromInt(2)) worst = Real::fromInt(99);
         return worst;
     };
     // on: the 3 x 3 square arrives as a 3 x 3 square
-    CHECK(spreadAfterMove(rulesWith("true"), at(36, 12)) < Fixed::fromRatio(1, 2));
+    CHECK(spreadAfterMove(rulesWith("true"), at(36, 12)) < Real::fromRatio(1, 2));
     // off (default) and a group wider than the radius: they converge on the point instead
-    CHECK(spreadAfterMove(rulesWith("false"), at(36, 12)) > Fixed::fromInt(1));
-    CHECK(spreadAfterMove(rulesWith("1"), at(36, 12)) > Fixed::fromInt(1));
+    CHECK(spreadAfterMove(rulesWith("false"), at(36, 12)) > Real::fromInt(1));
+    CHECK(spreadAfterMove(rulesWith("1"), at(36, 12)) > Real::fromInt(1));
     // a goal inside the group: no box (units gather at the point)
     {
         auto sim = makeSimJson(rulesWith("true"), map);
         auto us = ownUnits(*sim, 1);
         sim->submit(mechCmd(1, game::kCmdMove, us, kNullEntity, at(5, 5)));
         run(*sim, 6);
-        for (Entity e : us) CHECK(dist2DTest(posOf(*sim, e), at(5, 5)) < Fixed::fromRatio(3, 2));
+        for (Entity e : us) CHECK(dist2DTest(posOf(*sim, e), at(5, 5)) < Real::fromRatio(3, 2));
     }
     // save / load stays identical mid-move
     {
@@ -154,18 +154,18 @@ TEST(sc2_warp_in) {
     auto warp = [&](Vec3 p) { Command c = mechCmd(1, game::kCmdTrain, {gate}, kNullEntity, p, mod(*sim).rules().findType("zealot")); c.flags = kCmdAtPoint; sim->submit(c); };
     warp(at(40, 20));   // outside the field: ignored, nothing paid
     run(*sim, 0.2);
-    CHECK(countType(*sim, "zealot", 1, false) == 0 && stockOf(*sim, 1, "gold") == Fixed::fromInt(500));
+    CHECK(countType(*sim, "zealot", 1, false) == 0 && stockOf(*sim, 1, "gold") == Real::fromInt(500));
     warp(at(33, 13));   // inside: the zealot appears there at once, warping
     run(*sim, 0.2);
     Entity z = findType(*sim, "zealot", 1);
-    CHECK(z.valid() && dist2DTest(posOf(*sim, z), at(33, 13)) < Fixed::fromRatio(1, 2));
+    CHECK(z.valid() && dist2DTest(posOf(*sim, z), at(33, 13)) < Real::fromRatio(1, 2));
     CHECK(z.valid() && (w.get<game::Unit>(z).flags & game::kUnitUnderConstruction));
-    CHECK(stockOf(*sim, 1, "gold") == Fixed::fromInt(400));
+    CHECK(stockOf(*sim, 1, "gold") == Real::fromInt(400));
     warp(at(32, 12));   // the charge is spent: a second warp waits for the cooldown
     run(*sim, 0.2);
     CHECK(countType(*sim, "zealot", 1, false) == 1);
     run(*sim, 4.2);     // warpIn.time, not the 27 s build time
-    CHECK(z.valid() && !(w.get<game::Unit>(z).flags & game::kUnitUnderConstruction) && hpOf(*sim, z) >= Fixed::fromInt(99));
+    CHECK(z.valid() && !(w.get<game::Unit>(z).flags & game::kUnitUnderConstruction) && hpOf(*sim, z) >= Real::fromInt(99));
     // a plain train order (no kCmdAtPoint) still queues at the gate
     CHECK(mechRoundTrip(*sim, rules, map));
     // bad block: readable error

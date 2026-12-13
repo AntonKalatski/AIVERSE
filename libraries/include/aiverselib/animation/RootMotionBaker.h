@@ -12,10 +12,10 @@
 #include <stdexcept>
 #include <set>
 namespace aiverse::lib::animation {
-inline Fixed quantizeRootValue(double number) {
+inline Real quantizeRootValue(double number) {
     if (!std::isfinite(number) || std::abs(number)>1000.0)
         throw std::invalid_argument("root bake: nonfinite or excessive movement");
-    return Fixed::fromRaw(int64_t(std::llround(number*double(Fixed::kOne))));
+    return fromQ16(int64_t(std::llround(number*double(kQ16One))));
 }
 inline RootMotionTrack bakeRootMotion(const render::Model& model,
         const render::AnimClip& clip,int root,uint32_t id,
@@ -60,7 +60,7 @@ inline Json encodeRootMotionTracks(const RootMotionTracksResource& library) {
         Json frames=Json::array();
         for(const auto& f:track.frames) {
             Json row=Json::array();
-            for(auto raw:{f.local.x.raw,f.local.y.raw,f.local.z.raw,f.yawTurns.raw})
+            for(auto raw:{q16(f.local.x),q16(f.local.y),q16(f.local.z),q16(f.yawTurns)})
                 row.push(Json::number(int64_t(raw)));
             frames.push(row);
         }
@@ -88,10 +88,10 @@ inline RootMotionTracksResource decodeRootMotionTracks(const Json& root) {
             for(const auto& n:row.items())
                 if(!n.isNumber())throw std::invalid_argument("root bake: row not integer");
             out.frames.push_back({{
-                Fixed::fromRaw(row[0].integer()),
-                Fixed::fromRaw(row[1].integer()),
-                Fixed::fromRaw(row[2].integer())},
-                Fixed::fromRaw(row[3].integer())});
+                fromQ16(row[0].integer()),
+                fromQ16(row[1].integer()),
+                fromQ16(row[2].integer())},
+                fromQ16(row[3].integer())});
         }
         if(!validRootTrack(out,out.rate))
             throw std::invalid_argument("root bake: invalid fixed frame values");

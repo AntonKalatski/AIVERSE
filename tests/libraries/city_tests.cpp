@@ -193,8 +193,8 @@ void vehicleFx() {
     CHECK(p.x == -1 && p.z == 2 && wheelContact({0, 0, 0}, 0, 1, 1, 2, 3, 0).x == 1);
 }
 
-Fixed f(int n) { return Fixed::fromInt(n); }
-Fixed q(int a, int b) { return Fixed::fromRatio(a, b); }
+Real f(int n) { return Real::fromInt(n); }
+Real q(int a, int b) { return Real::fromRatio(a, b); }
 
 void swept() {
     // pedestrian 5 cells ahead of a car moving +x at 2 cells/s: relative velocity -2
@@ -207,7 +207,7 @@ void swept() {
 
     std::vector<AxisBox> boxes{inflate(axisBoxMilli(2000, 0, 1000, 4000), q(1, 10))};   // wall x 1.5..2.5, z -2..2
     CHECK(boxes[0].minX == q(14, 10) && boxes[0].maxZ == q(21, 10));
-    Fixed tx = f(3), tz = f(1);
+    Real tx = f(3), tz = f(1);
     slideMove(f(1), {}, tx, tz, boxes);
     CHECK(tx == q(14, 10) && tz == f(1));   // stopped at the face, slides along z
     tx = f(1); tz = f(3);

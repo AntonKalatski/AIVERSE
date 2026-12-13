@@ -114,22 +114,22 @@ void parkingAndSave(){
 void queries(){
     auto r=blocks();auto w=flat(r,1);
     // Ray straight down from above hits the stone top at y=7 through its +Y face, placement cell y=8.
-    auto hit=voxelRaycastSolid(w,r,{Fixed::fromRatio(1,2),20_fx,Fixed::fromRatio(1,2)},{Fixed{},-30_fx,Fixed{}});
+    auto hit=voxelRaycastSolid(w,r,{Real::fromRatio(1,2),20_fx,Real::fromRatio(1,2)},{Real{},-30_fx,Real{}});
     CHECK(hit.hit&&(hit.block==BlockPos{0,7,0})&&(hit.before==BlockPos{0,8,0})&&hit.face==3);
     auto miss=voxelRaycastSolid(w,r,{0_fx,20_fx,0_fx},{5_fx,0_fx,0_fx});CHECK(!miss.hit&&!miss.unloaded);
     auto far=voxelRaycastSolid(w,r,{0_fx,20_fx,0_fx},{200_fx,0_fx,0_fx});CHECK(far.unloaded&&!far.hit);
-    auto diag=voxelRaycastSolid(w,r,{Fixed::fromRatio(1,2),9_fx,Fixed::fromRatio(1,2)},{4_fx,-4_fx,3_fx});CHECK(diag.hit&&diag.block.y==7);
+    auto diag=voxelRaycastSolid(w,r,{Real::fromRatio(1,2),9_fx,Real::fromRatio(1,2)},{4_fx,-4_fx,3_fx});CHECK(diag.hit&&diag.block.y==7);
     // A 0.6 x 1.8 box falls onto the ground and stops exactly on y = 8.
-    VoxelBox box{{Fixed::fromRatio(2,10),10_fx,Fixed::fromRatio(2,10)},{Fixed::fromRatio(8,10),Fixed::fromRatio(118,10),Fixed::fromRatio(8,10)}};
-    auto fall=voxelMoveBox(w,r,box,{Fixed{},-5_fx,Fixed{}});CHECK(fall.grounded&&fall.delta.y==-2_fx);
-    box.min.y=8_fx;box.max.y=Fixed::fromRatio(98,10);CHECK(voxelGrounded(w,r,box));CHECK(!voxelOverlapsSolid(w,r,box));
+    VoxelBox box{{Real::fromRatio(2,10),10_fx,Real::fromRatio(2,10)},{Real::fromRatio(8,10),Real::fromRatio(118,10),Real::fromRatio(8,10)}};
+    auto fall=voxelMoveBox(w,r,box,{Real{},-5_fx,Real{}});CHECK(fall.grounded&&fall.delta.y==-2_fx);
+    box.min.y=8_fx;box.max.y=Real::fromRatio(98,10);CHECK(voxelGrounded(w,r,box));CHECK(!voxelOverlapsSolid(w,r,box));
     // Walking into a wall stops at its face; the other axis keeps moving.
     w.set({2,8,0},id(r,"stone"),0,r);
-    auto walk=voxelMoveBox(w,r,box,{3_fx,Fixed{},Fixed::fromRatio(1,10)});CHECK(walk.hit[0]&&walk.delta.x==Fixed::fromRatio(12,10)&&walk.delta.z==Fixed::fromRatio(1,10));
-    CHECK(voxelMoveBox(w,r,box,{20_fx,Fixed{},Fixed{}}).tooFar);
+    auto walk=voxelMoveBox(w,r,box,{3_fx,Real{},Real::fromRatio(1,10)});CHECK(walk.hit[0]&&walk.delta.x==Real::fromRatio(12,10)&&walk.delta.z==Real::fromRatio(1,10));
+    CHECK(voxelMoveBox(w,r,box,{20_fx,Real{},Real{}}).tooFar);
     // A box inside a block can leave it.
-    VoxelBox stuck{{Fixed::fromRatio(21,10),Fixed::fromRatio(81,10),Fixed::fromRatio(1,10)},{Fixed::fromRatio(29,10),9_fx,Fixed::fromRatio(9,10)}};
-    CHECK(voxelMoveBox(w,r,stuck,{1_fx,Fixed{},Fixed{}}).delta.x==1_fx);
+    VoxelBox stuck{{Real::fromRatio(21,10),Real::fromRatio(81,10),Real::fromRatio(1,10)},{Real::fromRatio(29,10),9_fx,Real::fromRatio(9,10)}};
+    CHECK(voxelMoveBox(w,r,stuck,{1_fx,Real{},Real{}}).delta.x==1_fx);
 }
 void light(){
     auto r=blocks();auto w=flat(r,1);

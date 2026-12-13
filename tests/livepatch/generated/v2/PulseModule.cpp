@@ -35,7 +35,7 @@ bool readParams(const GameCore& game, const Json& config, NativeState& out, std:
     }
     {   // period: int, default 20, min 1
         const Json& v = config["period"];
-        if (!v.isNull() && (!v.isNumber() || v.fx().raw % Fixed::kOne != 0)) return fail(why, "period: integer expected");
+        if (!v.isNull() && (!v.isNumber() || q16(v.fx()) % kQ16One != 0)) return fail(why, "period: integer expected");
         const int64_t x = v.isNull() ? int64_t(20) : v.fx().toInt();
         if (x < int64_t(1)) return fail(why, "period: below 1");
         out.values["cfg.period"] = x;
@@ -43,9 +43,9 @@ bool readParams(const GameCore& game, const Json& config, NativeState& out, std:
     {   // amount: fixed, default 1.5, min 0
         const Json& v = config["amount"];
         if (!v.isNull() && !v.isNumber()) return fail(why, "amount: number expected");
-        const Fixed x = v.isNull() ? Json::numberText("1.5").fx() : v.fx();
+        const Real x = v.isNull() ? Json::numberText("1.5").fx() : v.fx();
         if (x < Json::numberText("0").fx()) return fail(why, "amount: below 0");
-        out.values["cfg.amount"] = x.raw;
+        out.values["cfg.amount"] = q16(x);
     }
     {   // unit: type, default mushroom
         const Json& v = config["unit"];

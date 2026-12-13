@@ -144,7 +144,7 @@ int aiverseMain(int argc, char** argv) {
                 if(target&&f.read&&f.read(*sim,entity,raw)&&raw.size()==aiverse::liveEditArity(f.kind)) {
                     std::array<double,3> value{};
                     for(std::size_t i=0;i<raw.size();++i)
-                        value[i]=f.kind==aiverse::LiveEditValue::Integer?double(raw[i]):aiverse::Fixed::fromRaw(raw[i]).toDouble();
+                        value[i]=f.kind==aiverse::LiveEditValue::Integer?double(raw[i]):aiverse::fromQ16(raw[i]).toDouble();
                     field.current=aiverse::markup::checkedFieldValue(field.kind,std::span<const double>(value.data(),raw.size()));
                 }
                 schema.fields.push_back(std::move(field));

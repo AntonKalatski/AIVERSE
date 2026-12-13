@@ -102,7 +102,7 @@ struct BuildingExteriorContext {
         }
         if (collider && x1 > x0 && y1 > y0 && z1 > z0) {
             auto toFixed = [](float value) {
-                return Fixed::fromRatio(static_cast<int64_t>(std::llround(double(value) * 1000.0)), 1000);
+                return Real::fromRatio(static_cast<int64_t>(std::llround(double(value) * 1000.0)), 1000);
             };
             collisionBoxes.push_back({
                 {toFixed(x0), toFixed(y0), toFixed(z0)},

@@ -43,7 +43,7 @@ void triangleQueries() {
     SpatialWorld world;
     CHECK(world.addTriangle(1,{{0_fx,0_fx,0_fx},{16_fx,2_fx,16_fx},{16_fx,2_fx,0_fx}}));
     CHECK(world.addTriangle(2,{{0_fx,0_fx,0_fx},{0_fx,0_fx,16_fx},{16_fx,2_fx,16_fx}}));
-    auto hit=world.cast({8_fx,10_fx,8_fx},{0_fx,-20_fx,0_fx});CHECK(hit.hit);CHECK(fxAbs(hit.fraction-Fixed::fromRatio(9,20))<Fixed::fromRatio(1,1000));CHECK(hit.normal.y>Fixed::fromRatio(9,10));
+    auto hit=world.cast({8_fx,10_fx,8_fx},{0_fx,-20_fx,0_fx});CHECK(hit.hit);CHECK(fxAbs(hit.fraction-Real::fromRatio(9,20))<Real::fromRatio(1,1000));CHECK(hit.normal.y>Real::fromRatio(9,10));
     CHECK(!world.cast({20_fx,10_fx,8_fx},{0_fx,-20_fx,0_fx}).hit);
     CHECK(!world.blocked({{1_fx,3_fx,1_fx},{2_fx,4_fx,2_fx}}));
     CHECK(world.blocked({{7_fx,0_fx,7_fx},{9_fx,2_fx,9_fx}}));
@@ -53,19 +53,19 @@ void triangleQueries() {
     CHECK(world.addTriangle(1,{{0_fx,0_fx,0_fx},{16_fx,0_fx,0_fx},{0_fx,0_fx,16_fx}}));
     CHECK(!world.cast({15_fx,5_fx,15_fx},{0_fx,-10_fx,0_fx}).hit);
     CHECK(world.cast({2_fx,5_fx,2_fx},{0_fx,-10_fx,0_fx}).hit);
-    CHECK(!world.cast({2_fx,1_fx,2_fx},{1_fx,0_fx,0_fx},{Fixed::fromRatio(3,10),1_fx,Fixed::fromRatio(3,10)}).hit);
+    CHECK(!world.cast({2_fx,1_fx,2_fx},{1_fx,0_fx,0_fx},{Real::fromRatio(3,10),1_fx,Real::fromRatio(3,10)}).hit);
 }
 void terrainCollision() {
     std::map<std::string,std::string> files={{"a.json",R"({"terrain":{"resolution":2,"heights":[0,2,0,2]}})"},{"b.json",R"({"terrain":{"resolution":2,"heights":[2,4,2,4]}})"}};
     auto m=manifest(files);SpatialWorld world;CollisionStream stream(m,[&](const auto& file,auto& text){text=files.at(file);return true;},world);
     Bounds region{{0_fx,-10_fx,0_fx},{32_fx,10_fx,16_fx}};
     CHECK(!stream.covers(region));spin([&]{return stream.prepareRegions({&region,1});});CHECK(stream.covers(region));CHECK(world.colliders().size()==4);
-    auto hit=world.cast({24_fx,10_fx,8_fx},{0_fx,-20_fx,0_fx});CHECK(hit.hit&&fxAbs(hit.fraction-Fixed::fromRatio(7,20))<Fixed::fromRatio(1,1000));
+    auto hit=world.cast({24_fx,10_fx,8_fx},{0_fx,-20_fx,0_fx});CHECK(hit.hit&&fxAbs(hit.fraction-Real::fromRatio(7,20))<Real::fromRatio(1,1000));
     actor::CharacterSnapshot actor;actor.health=100;actor.pos={8_fx,3_fx,8_fx};actor::MotorConfig motor;
-    for(int i=0;i<120;++i)actor::moveActor(actor,{},motor,world,Fixed::fromRatio(1,60),1000_fx);
+    for(int i=0;i<120;++i)actor::moveActor(actor,{},motor,world,Real::fromRatio(1,60),1000_fx);
     CHECK(actor.grounded);CHECK(actor.pos.y>0_fx&&actor.pos.y<2_fx);
-    actor::Input input;input.yaw=Fixed::fromRatio(1,4);input.forward=1000;
-    auto before=actor.pos;for(int i=0;i<60;++i)actor::moveActor(actor,input,motor,world,Fixed::fromRatio(1,60),1000_fx);
+    actor::Input input;input.yaw=Real::fromRatio(1,4);input.forward=1000;
+    auto before=actor.pos;for(int i=0;i<60;++i)actor::moveActor(actor,input,motor,world,Real::fromRatio(1,60),1000_fx);
     CHECK(actor.pos.x>before.x+3_fx&&actor.pos.y>before.y);
     stream.prepareRegions({});CHECK(world.colliders().empty());
 }
@@ -112,7 +112,7 @@ void simulationGate() {
     std::atomic<bool> allow=false;
     auto read=[&](const std::string& f,std::string& s){if(!allow)return false;s=files.at(f);return true;};
     actor::host(*a).setContentReader(read);actor::host(*b).setContentReader(read);
-    actor::Input input;input.sequence=1;input.forward=1000;input.yaw=Fixed::fromRatio(1,4);
+    actor::Input input;input.sequence=1;input.forward=1000;input.yaw=Real::fromRatio(1,4);
     auto command=actor::command(1,input);command.tick=0;a->inject(command);b->inject(command);
     a->step();CHECK(a->tick()==0&&a->executedCommands().empty());allow=true;
     auto step=[](Simulation& sim){auto before=sim.tick();spin([&]{sim.step();return sim.tick()!=before;});};

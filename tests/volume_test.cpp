@@ -18,7 +18,7 @@ Field fixture(Scalar scalar) {
     l.scalar=scalar;
     l.channels=2;
     l.frames=3;
-    l.axes.x={Fixed::fromRaw(32768),{},{}};
+    l.axes.x={fromQ16(32768),{},{}};
     l.axes.z={{},{},2_fx};
     l.scale=0.25;
     l.offset=-42;
@@ -81,7 +81,7 @@ void roundTrip(Scalar type) {
                     for (uint32_t x=0;x<s.x;++x)
                         for (uint32_t c=0;c<2;++c)
                             AIVERSE_TEST_CHECK(frame.sample(x,y,z,c)==f.sample(x<<level,y<<level,z<<level,c,t));
-            AIVERSE_TEST_CHECK(frame.layout.axes.z.z==Fixed::fromInt(2<<level));
+            AIVERSE_TEST_CHECK(frame.layout.axes.z.z==Real::fromInt(2<<level));
         }
         for (uint32_t x:{0,15,16,31,32})
             for (uint32_t c:{0,1})

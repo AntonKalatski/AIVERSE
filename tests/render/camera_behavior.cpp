@@ -145,12 +145,12 @@ int main() {
     auto car = world.create(), view = world.create();
     LocalTransform at{}; at.position = {10_fx, 0_fx, 5_fx};
     const float s = std::sin(3.14159265f / 4);   // facing +X: a quarter turn about Y
-    at.rotation = {0_fx, Fixed::fromRaw(int64_t(s * 65536)), 0_fx, Fixed::fromRaw(int64_t(s * 65536))};
+    at.rotation = {0_fx, fromQ16(int64_t(s * 65536)), 0_fx, fromQ16(int64_t(s * 65536))};
     world.add<WorldTransform>(car, hierarchy_detail::root(at));
     world.add<WorldTransform>(view, hierarchy_detail::root({}));
     world.add<CameraComponent>(view, CameraComponent{});
     CameraRigComponent rig; rig.mode = CameraRigMode::Chase; rig.target = car; rig.smoothing = 0_fx;
-    rig.distance = 11_fx; rig.pitch = Fixed::fromRatio(26, 100); rig.offset = {0_fx, Fixed::fromRatio(14, 10), Fixed::fromRatio(5, 2)};
+    rig.distance = 11_fx; rig.pitch = Real::fromRatio(26, 100); rig.offset = {0_fx, Real::fromRatio(14, 10), Real::fromRatio(5, 2)};
     world.add<CameraRigComponent>(view, rig);
     render::EcsCameraView snap;
     check(render::resolveEcsCamera(world, view, snap), "ecs camera");
@@ -159,13 +159,13 @@ int main() {
     const auto want = render::chaseCamera({10, 0, 5}, 0.25f);
     check(near(snap.camera.eye(), want.eye(), 0.02f), "ecs chase = view chase");
     auto& r = world.get<CameraRigComponent>(view);
-    r.mode = CameraRigMode::FirstPerson; r.offset = {0_fx, Fixed::fromRatio(17, 10), 0_fx}; r.yaw = 0_fx; r.pitch = 0_fx;
+    r.mode = CameraRigMode::FirstPerson; r.offset = {0_fx, Real::fromRatio(17, 10), 0_fx}; r.yaw = 0_fx; r.pitch = 0_fx;
     rigs.reset();
     check(rigs.apply(world, snap, 0, 0.016f), "first-person rig");
     check(near(snap.camera.eye(), {10, 1.7f, 5}, 0.02f), "eye at the target");
     check(near(snap.camera.rotation.rotate({0, 0, -1}), {1, 0, 0}, 0.02f), "looks along the target's heading");
     r.mode=CameraRigMode::Shoulder;
-    r.offset.x=Fixed::fromRatio(-1,2);
+    r.offset.x=Real::fromRatio(-1,2);
     rigs.reset();
     check(rigs.apply(world,snap,0,.016f) && snap.camera.eye().x<9.f,"shoulder behind moving target");
     rigs.shoulderSweep=[](auto,auto,float,float){return .01f;};
@@ -203,7 +203,7 @@ int main() {
         check(near(fv.camera.eye().x, 50, 0.05f) && near(fv.camera.eye().z, 40, 0.05f) && fv.camera.eye().y > 10, "straight down over the hero");
         // running east: the camera leads the motion
         for (int i = 1; i <= 90; ++i) {
-            w.get<WorldTransform>(hero) = hierarchy_detail::root(LocalTransform{{Fixed::fromInt(50 + i / 3), 0_fx, 40_fx}, {}, {1_fx, 1_fx, 1_fx}});
+            w.get<WorldTransform>(hero) = hierarchy_detail::root(LocalTransform{{Real::fromInt(50 + i / 3), 0_fx, 40_fx}, {}, {1_fx, 1_fx, 1_fx}});
             check(fe.apply(w, fv, i / 60.0, 1.f / 60), "follow step");
         }
         check(fv.camera.eye().x > 80.5f, "velocity lead ahead of the hero");

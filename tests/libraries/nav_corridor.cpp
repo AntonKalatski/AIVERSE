@@ -16,12 +16,14 @@ static int failures = 0;
 #define CHECK(cond) do{if(!(cond)){++failures;std::fprintf(stderr,"FAIL %s:%d %s\n",__FILE__,__LINE__,#cond);if(failures>30)std::exit(1);}}while(0)
 
 namespace {
-Fixed fx(int num, int den = 1) { return Fixed::fromRatio(num, den); }
+Real fx(int num, int den = 1) { return Real::fromRatio(num, den); }
 Vec3 at(int x4, int y4, int z4) { return {q(x4), q(y4), q(z4)}; }   // quarters
 
 bool insideRect(const Mesh& m, uint32_t id, Vec2 p) {
     const auto b = m.rectBounds(id);
-    return p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3];
+    // float build: a sample on a shared rectangle edge may round to either side of it
+    const Real e = kDeterministicSimulation ? Real{} : realFromDouble(1e-9);
+    return p.x >= b[0] - e && p.x <= b[2] + e && p.y >= b[1] - e && p.y <= b[3] + e;
 }
 bool corridorConsistent(const Mesh& m, const PathCorridor& c) {
     const auto& r = c.rects();
@@ -61,7 +63,7 @@ bool follow(const Mesh& m, PathCorridor& c, uint32_t maxTicks, uint32_t* ticksOu
         a.corners = uint32_t(std::min<size_t>(anticipate ? 2 : 1, cs.size()));
         for (uint32_t k = 0; k < a.corners; ++k) a.corner[k] = cs[k].pos.xz();
         a.lastIsEnd = (cs[a.corners - 1].flags & kCornerEnd) != 0;
-        a.p.slowRadius = (cs[a.corners - 1].flags & kCornerEnd) ? fx(1) : Fixed{};
+        a.p.slowRadius = (cs[a.corners - 1].flags & kCornerEnd) ? fx(1) : Real{};
         steerIntegrate(a, steerDesired(a), fx(1));
         if (!c.movePosition(m, {a.pos.x, c.position().y, a.pos.y})) return false;
         if (!corridorConsistent(m, c)) return false;
@@ -82,7 +84,7 @@ void corridorBasics(NavMeshBuilder& b) {
     CHECK(m.findPath(a, goal, qy, path, &cor));
     CHECK(cor == c.rects());
     std::vector<CorridorCorner> cs;
-    c.corners(m, qy.margin, cs, 64, Fixed{});
+    c.corners(m, qy.margin, cs, 64, Real{});
     CHECK(cs.size() + 1 == path.size());
     for (size_t i = 0; i < cs.size() && i + 1 < path.size(); ++i) CHECK(cs[i].pos == path[i + 1]);
     CHECK(!cs.empty() && (cs.back().flags & kCornerEnd));
@@ -152,9 +154,9 @@ void raycasts(const Mesh& m) {
         std::vector<uint32_t> vis, via;
         const auto h = m.raycast(*s, a.xz(), bpt, &vis, &via);
         // every sample up to the hit lies in a visited rectangle; visited rectangles chain through portals
-        const Fixed tEnd = h.reached ? fx(1) : h.t;
+        const Real tEnd = h.reached ? fx(1) : h.t;
         for (int k = 0; k <= 32; ++k) {
-            const Fixed t = tEnd * fx(k, 32);
+            const Real t = tEnd * fx(k, 32);
             const Vec2 p{a.x + (bpt.x - a.x) * t, a.z + (bpt.y - a.z) * t};
             bool in = false;
             for (uint32_t id : vis) in = in || insideRect(m, id, p);
@@ -173,7 +175,7 @@ void raycasts(const Mesh& m) {
             CHECK(sm.front() == a.xz() && sm.back() == c);
             uint32_t rect = *s;
             for (size_t i = 1; i < sm.size(); ++i) { const auto hh = m.raycast(rect, sm[i - 1], sm[i]); CHECK(hh.reached); rect = hh.rect; }
-            Fixed l0 = (mid - a.xz()).length() + (c - mid).length(), l1;
+            Real l0 = (mid - a.xz()).length() + (c - mid).length(), l1;
             for (size_t i = 1; i < sm.size(); ++i) l1 = l1 + (sm[i] - sm[i - 1]).length();
             CHECK(l1 <= l0 + fx(1, 100));
         }
@@ -196,11 +198,11 @@ void steering() {
     const Vec2 d = steerDesired(s);
     CHECK(d.x == fx(2) * (fx(1) / fx(4)));
     steerIntegrate(s, d, fx(1, 10));
-    CHECK(s.vel.length() <= fx(1, 10) + Fixed::fromRaw(2));
+    CHECK(s.vel.length() <= fx(1, 10) + fromQ16(2));
     // two corners bend the direction toward the second
     SteerAgent t; t.corners = 2; t.corner[0] = {fx(2), fx(0)}; t.corner[1] = {fx(2), fx(2)};
     const Vec2 dir = steerCornerDirection(t);
-    CHECK(dir.x > Fixed{} && dir.y < Fixed{});    // Detour: dir0 - dir1 * len0 / 2 swings outward before the turn
+    CHECK(dir.x > Real{} && dir.y < Real{});    // Detour: dir0 - dir1 * len0 / 2 swings outward before the turn
     std::printf("steering PASS\n");
 }
 } // namespace

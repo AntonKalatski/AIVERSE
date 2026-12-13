@@ -347,7 +347,7 @@ static void mixedRegionSaveAndWake() {
         const w::Cell next{current.x+1,current.y,current.z};
         AIVERSE_TEST_CHECK(w::RegionEcsBridge::transferGroup(world,*world.resource<w::RegionEntityLedger>(),
                                                              members,current,next));
-        for(Entity e:members)world.get<Transform>(e).pos.x+=Fixed::fromInt(32);
+        for(Entity e:members)world.get<Transform>(e).pos.x+=Real::fromInt(32);
         if(i==0)AIVERSE_TEST_CHECK(w::RegionLifecycleRuntime::cancel(*game,current));
         current=next;
         AIVERSE_TEST_CHECK(w::RegionLifecycleRuntime::request(*game,current,false));

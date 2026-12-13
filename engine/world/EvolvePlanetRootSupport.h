@@ -156,23 +156,23 @@ inline std::optional<terraweave::RootState> evaluatePlanetRootSupport(
     const auto frame=lib::worldprocess::surfaceFrame(&surface,binding.plantedPosition);
     if(!frame||surface.bodies[size_t(frame->body)].id!=binding.bodyId)return {};
     const auto radius=surface.bodies[size_t(frame->body)].radius;
-    if(radius<=Fixed{}||Fixed::fromRatio(plant.anchor.roots.radiusCm,100)>=radius*spatial::kFxTwoPi/4)return {};
+    if(radius<=Real{}||Real::fromRatio(plant.anchor.roots.radiusCm,100)>=radius*spatial::kFxTwoPi/4)return {};
     // Preserve the historic planting level, not current height. Use a
     // tangent-local chart only for the existing 8-point root support policy.
     auto local=plant.anchor;local.xCm=local.zCm=0;
     const auto historic=surface.altitude(binding.plantedPosition);
-    const auto heightCm=[](Fixed height)->int32_t{
-        const auto raw=height.raw*100;
-        return int32_t(raw>=0?(raw+Fixed::kOne/2)/Fixed::kOne:-((-raw+Fixed::kOne/2)/Fixed::kOne));
+    const auto heightCm=[](Real height)->int32_t{
+        const auto raw=q16(height)*100;
+        return int32_t(raw>=0?(raw+kQ16One/2)/kQ16One:-((-raw+kQ16One/2)/kQ16One));
     };
     if(heightCm(historic)!=local.plantedHeightCm)return {};
     const auto origin=game::Surface::anchor(frame->body);
     return evaluateRootSupport(local,[&](int64_t x,int64_t z)->std::optional<int32_t>{
-        const auto tangent=frame->east*Fixed::fromRatio(x,100)+frame->south*Fixed::fromRatio(z,100);
+        const auto tangent=frame->east*Real::fromRatio(x,100)+frame->south*Real::fromRatio(z,100);
         const auto distance=tangent.length();
         const auto turns=distance/(radius*spatial::kFxTwoPi);
-        if(turns>=Fixed::fromRatio(1,4))return {};
-        const auto dir=distance.raw>0?fxNormalize(frame->up*fxCosTurns(turns)+
+        if(turns>=Real::fromRatio(1,4))return {};
+        const auto dir=distance > Real{}?fxNormalize(frame->up*fxCosTurns(turns)+
             (tangent/distance)*fxSinTurns(turns)):frame->up;
         const auto sample=origin+dir*radius;
         const auto resolved=lib::worldprocess::surfaceFrame(&surface,sample);
@@ -214,8 +214,8 @@ inline std::optional<PlanetRootSupportOutcome> reconcilePlanetRoots(
         const auto& binding=mapped.at(event.id);
         const auto frame=lib::worldprocess::surfaceFrame(&surface,binding.plantedPosition);
         if(!frame)return {};
-        const auto tangent=fxNormalize(frame->east*Fixed::fromRatio(event.fallDirectionXPermille,1000)+
-            frame->south*Fixed::fromRatio(event.fallDirectionZPermille,1000));
+        const auto tangent=fxNormalize(frame->east*Real::fromRatio(event.fallDirectionXPermille,1000)+
+            frame->south*Real::fromRatio(event.fallDirectionZPermille,1000));
         result.falls.push_back({event,binding.bodyId,binding.plantedPosition,tangent,
             physis::gravityAt(world,binding.plantedPosition)});
     }

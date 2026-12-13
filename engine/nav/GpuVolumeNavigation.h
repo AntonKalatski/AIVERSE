@@ -232,7 +232,7 @@ inline std::vector<uint32_t> gpuVolumeWords(const VolumeGrid& g, const GridLinks
 inline GpuVolumeParams gpuVolumeParams(const VolumeGrid& g, uint32_t queries, uint32_t links, uint32_t stride, uint32_t heapCap, uint32_t pathCap) {
     GpuVolumeParams p;
     const uint32_t N = uint32_t(g.blocked.size());
-    auto w = [](Fixed f) { const uint64_t r = uint64_t(f.raw); return std::array<uint32_t, 2>{uint32_t(r), uint32_t(r >> 32)}; };
+    auto w = [](Real f) { const uint64_t r = uint64_t(q16(f)); return std::array<uint32_t, 2>{uint32_t(r), uint32_t(r >> 32)}; };
     const auto ox = w(g.origin.x), oy = w(g.origin.y), oz = w(g.origin.z), c = w(g.cell);
     p.dims = {uint32_t(g.nx), uint32_t(g.ny), uint32_t(g.nz), N};
     p.info = {queries, links, stride, heapCap};

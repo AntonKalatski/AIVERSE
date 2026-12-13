@@ -31,7 +31,7 @@ public:
         sampleColumn(x,z,walk);
         for(const auto& point:walk) {
             const auto info=provider_->sample(point,agent_);
-            output.push_back({Fixed::fromRatio(point.y,100),info.area});
+            output.push_back({Real::fromRatio(point.y,100),info.area});
         }
     }
     bool link(int32_t x0,int32_t z0,uint32_t a,

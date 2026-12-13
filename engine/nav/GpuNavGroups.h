@@ -20,19 +20,19 @@ namespace aiverse::nav {
 //               CPU; their heuristic fields are GpuGridNavigation's integration fields.
 // A Vec3 is two uvec4: (x lo, x hi, y lo, y hi), (z lo, z hi, 0, 0).
 inline void gpuPushVec3(Vec3 v, std::vector<std::array<uint32_t, 4>>& out) {
-    const uint64_t x = uint64_t(v.x.raw), y = uint64_t(v.y.raw), z = uint64_t(v.z.raw);
+    const uint64_t x = uint64_t(q16(v.x)), y = uint64_t(q16(v.y)), z = uint64_t(q16(v.z));
     out.push_back({uint32_t(x), uint32_t(x >> 32), uint32_t(y), uint32_t(y >> 32)});
     out.push_back({uint32_t(z), uint32_t(z >> 32), 0, 0});
 }
 inline Vec3 gpuReadVec3(const std::array<uint32_t, 4>& a, const std::array<uint32_t, 4>& b) {
-    auto f = [](uint32_t lo, uint32_t hi) { return Fixed::fromRaw(int64_t(uint64_t(lo) | (uint64_t(hi) << 32))); };
+    auto f = [](uint32_t lo, uint32_t hi) { return fromQ16(int64_t(uint64_t(lo) | (uint64_t(hi) << 32))); };
     return {f(a[0], a[1]), f(a[2], a[3]), f(b[0], b[1])};
 }
-inline std::array<uint32_t, 2> gpuGroupWords(Fixed v) { const uint64_t r = uint64_t(v.raw); return {uint32_t(r), uint32_t(r >> 32)}; }
+inline std::array<uint32_t, 2> gpuGroupWords(Real v) { const uint64_t r = uint64_t(q16(v)); return {uint32_t(r), uint32_t(r >> 32)}; }
 // fxSinTurns' quarter-wave table (1025 Q16 entries), read back through fxSinTurns itself.
 inline std::vector<uint32_t> gpuSinTable() {
     std::vector<uint32_t> t;
-    for (int i = 0; i <= 1024; ++i) t.push_back(uint32_t(fxSinTurns(Fixed::fromRaw(int64_t(i) * 16)).raw));
+    for (int i = 0; i <= 1024; ++i) t.push_back(uint32_t(q16(fxSinTurns(fromQ16(int64_t(i) * 16)))));
     return t;
 }
 
@@ -199,16 +199,16 @@ inline void gpuFlockAgent(const FlockAgent& a, Vec3 goal, Vec3 push, std::vector
 }
 inline GpuGroupParams gpuFlockParams(uint32_t agents, const FlockConfig& c) {
     GpuGroupParams p;
-    auto two = [](Fixed a, Fixed b) {
+    auto two = [](Real a, Real b) {
         const auto x = gpuGroupWords(a), y = gpuGroupWords(b);
         return std::array<uint32_t, 4>{x[0], x[1], y[0], y[1]};
     };
     p.info = {agents, 0, 0, 0};
     p.c0 = two(c.neighbourRadius, c.separationRadius); p.c1 = two(c.separation, c.alignment);
-    p.c2 = two(c.cohesion, c.seek); p.c3 = two(c.obstacle, c.maxAccel); p.c4 = two(Fixed::fromRatio(1, 4), Fixed::fromInt(-1));
+    p.c2 = two(c.cohesion, c.seek); p.c3 = two(c.obstacle, c.maxAccel); p.c4 = two(Real::fromRatio(1, 4), Real::fromInt(-1));
     return p;
 }
-struct GpuSlotQuery { int shape = 0, index = 0, count = 1; Fixed spacing; Vec3 groundDelta, target, leader; Fixed yawTurns, pitchTurns; };
+struct GpuSlotQuery { int shape = 0, index = 0, count = 1; Real spacing; Vec3 groundDelta, target, leader; Real yawTurns, pitchTurns; };
 inline void gpuSlotQuery(const GpuSlotQuery& s, std::vector<std::array<uint32_t, 4>>& out) {
     const auto sp = gpuGroupWords(s.spacing), yw = gpuGroupWords(s.yawTurns), pt = gpuGroupWords(s.pitchTurns);
     out.push_back({uint32_t(s.shape), uint32_t(s.index), uint32_t(s.count), 0});

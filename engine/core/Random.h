@@ -36,7 +36,7 @@ public:
         return lo + static_cast<int32_t>(below(static_cast<uint32_t>(hiInclusive - lo + 1)));
     }
     // Uniform Fixed in [0, 1)
-    Fixed unit() { return Fixed::fromRaw(static_cast<int64_t>(next() >> (32 - Fixed::kFracBits))); }
+    Real unit() { return fromQ16(static_cast<int64_t>(next() >> (32 - kQ16FracBits))); }
 
     uint64_t state() const { return state_; }
     uint64_t inc() const { return inc_; }

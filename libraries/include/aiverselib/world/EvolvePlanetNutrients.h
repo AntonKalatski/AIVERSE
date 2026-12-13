@@ -71,7 +71,7 @@ inline std::optional<terraweave::ForestNutrientCycleOutcome> advancePlanetNutrie
         result.climate.rainfallPermille=met.rainfallPermille;
         result.climate.soilMoisturePermille=met.soilMoisturePermille;
         if(const auto d=demands.find(cell);d!=demands.end())result.climate.demandUnits=d->second;
-        const auto shore=game::samplePlanetShore(world,surface,result.ground,Fixed{});
+        const auto shore=game::samplePlanetShore(world,surface,result.ground,Real{});
         if(!shore)throw std::invalid_argument("planet nutrient shore");
         if(shore->water.submerged){
             const auto it=seas.find(b);
@@ -89,16 +89,16 @@ inline std::optional<terraweave::ForestNutrientCycleOutcome> advancePlanetNutrie
         const auto& source=sample(x,z);
         if(!c.submergedPermille||!c.waterBodyKey)return {};
         const auto radial=surface.cellDir(source.cell);
-        int best=-1;Fixed speed{};
+        int best=-1;Real speed{};
         for(int k=0;k<4;++k){
             const int cell=surface.neighbor(source.cell,k);
             int b=-1,f=-1,i=-1,j=-1;
             if(cell<0||!surface.cellFace(cell,b,f,i,j)||b!=source.body)continue;
             const auto delta=surface.cellDir(cell)-radial;
             const auto tangent=delta-radial*delta.dot(radial);
-            if(tangent.lengthSq().raw<=0)continue;
+            if(tangent.lengthSq() <= Real{})continue;
             const auto along=source.flow.dot(fxNormalize(tangent));
-            if(along>speed||(along==speed&&along>Fixed{}&&cell<best)){
+            if(along>speed||(along==speed&&along>Real{}&&cell<best)){
                 speed=along;best=cell;
             }
         }

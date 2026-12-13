@@ -50,7 +50,7 @@ inline std::set<SurfaceEdgeKey> planetaryOpenEdges(std::span<const world::Triang
 inline Vec3 planetCutPoint(CutVertexCm p){
     const auto f=[](double x){
         if(!std::isfinite(x)||std::abs(x)>100000.)throw std::out_of_range("Caverns planetary cut extent");
-        return Fixed::fromRaw(int64_t(std::llround(x*double(Fixed::kOne)/100.)));
+        return fromQ16(int64_t(std::llround(x*double(kQ16One)/100.)));
     };
     return {f(p.x),f(p.y),f(p.z)};
 }
@@ -116,8 +116,8 @@ inline CavePlanetCutPlan planCavePlanetCut(const CavePlanetFrame& frame,
         if(std::abs(covered-target)>std::max(.01,target*1e-7))safe=false;
         for(const auto& edge:outer){
             if(++work>maxWork)throw std::length_error("Caverns planetary boundary work budget");
-            const auto a=toCutVertex({Fixed::fromRaw(edge.first[0]),Fixed::fromRaw(edge.first[1]),Fixed::fromRaw(edge.first[2])});
-            const auto b=toCutVertex({Fixed::fromRaw(edge.second[0]),Fixed::fromRaw(edge.second[1]),Fixed::fromRaw(edge.second[2])});
+            const auto a=toCutVertex({fromQ16(edge.first[0]),fromQ16(edge.first[1]),fromQ16(edge.first[2])});
+            const auto b=toCutVertex({fromQ16(edge.second[0]),fromQ16(edge.second[1]),fromQ16(edge.second[2])});
             if(std::max(a.x,b.x)>=bounds.minX&&std::min(a.x,b.x)<bounds.maxX&&
                std::max(a.z,b.z)>=bounds.minZ&&std::min(a.z,b.z)<bounds.maxZ){safe=false;break;}
         }
@@ -161,7 +161,7 @@ inline CavePlanetCutPlan planCavePlanetCut(const CavePlanetFrame& frame,
         auto rim=extractCaveSurfaceRimTriangles(finalChart,*e,work,maxWork);
         for(size_t i=0;i<rim.ring.size();++i){
             const auto a=rim.ring[i],b=rim.ring[(i+1)%rim.ring.size()];
-            const auto v=[](const SurfaceVertexKey& k){return Vec3{Fixed::fromRaw(k[0]),Fixed::fromRaw(k[1]),Fixed::fromRaw(k[2])};};
+            const auto v=[](const SurfaceVertexKey& k){return Vec3{fromQ16(k[0]),fromQ16(k[1]),fromQ16(k[2])};};
             const auto pa=frame.toBody(v(a)),pb=frame.toBody(v(b));
             // An original vertex on a new rim must round-trip exactly,
             // otherwise the volume and surface use different body points.

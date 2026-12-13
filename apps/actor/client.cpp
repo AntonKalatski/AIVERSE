@@ -67,7 +67,7 @@ struct App {
 #ifndef __EMSCRIPTEN__
     net::UdpListener udp;net::WsListener ws;
 #endif
-    struct RotatedBox{Vec3 center{},half{};Fixed yaw{};};
+    struct RotatedBox{Vec3 center{},half{};Real yaw{};};
     std::vector<RotatedBox> rotatedBoxes;   // map colliders with "yaw": drawn as oriented boxes (collision holds their triangles)
     world::SpatialWorld geometry;world::ChunkScene chunks;std::unique_ptr<world::WorldScene> streamedScene;std::string projectRoot;
     terraweave::HorizonFrameTimingBridge horizonFrameTiming; // optional, native stream QoS
@@ -95,7 +95,7 @@ struct App {
         auto& fxe=fxScene.entities();
         if(!fxe.enabled())return;
         const auto at=[&](Vec3 p){return visual(world::relativeTo(p,origin,32));};
-        const auto heading=[](Fixed yaw){const float a=float(yaw.toDouble())*6.28318530718f;return render::float3{std::sin(a),0,std::cos(a)};};
+        const auto heading=[](Real yaw){const float a=float(yaw.toDouble())*6.28318530718f;return render::float3{std::sin(a),0,std::cos(a)};};
         fxe.beginFrame(dt);
         const auto& snap=client->snapshot();
         for(const auto& snapshotCharacter:snap.characters) {
@@ -1014,7 +1014,7 @@ struct App {
                     if(dist>0.5f&&dist<best){best=dist;look.yaw=std::atan2(d.x,d.z)/6.28318530718f;if(look.yaw<0)look.yaw+=1;look.pitch=-0.01f;}
                 }
             }
-            input.yaw=Fixed::fromRaw(int64_t(look.yaw*65536));input.pitch=Fixed::fromRaw(int64_t(look.pitch*65536));
+            input.yaw=fromQ16(int64_t(look.yaw*65536));input.pitch=fromQ16(int64_t(look.pitch*65536));
             if(client->submit(input)){
                 fireQueued=jumpQueued=false;
                 input.action=actor::Action::None;
@@ -1078,7 +1078,7 @@ struct App {
         // If a reset could not safely run outside a GPU encoder, do not
         // enqueue or render VFX in mismatched floating-origin coordinates.
         // The next frame retries the reset before accepting new FX.
-        Vec3 eye=actor.pos+Vec3{{},actor::stanceHeight(actor,config.motor)-Fixed::fromRatio(1,10),{}};
+        Vec3 eye=actor.pos+Vec3{{},actor::stanceHeight(actor,config.motor)-Real::fromRatio(1,10),{}};
         auto localEye=visual(world::relativeTo(eye,origin,32));
         auto cameraLook=look;cameraLook.pitch+=float(actor.recoil.toDouble());
         auto cam=cameraLook.camera(localEye);
@@ -1089,7 +1089,7 @@ struct App {
             namespace boom=lib::gameplay::camera;
             const auto translation=Vec3{}-world::relativeTo(Vec3{},origin,32);
             const auto probe=[&](boom::V3 start,boom::V3 direction,float distance,float radius) {
-                const auto fixed=[](float n){return Fixed::fromRaw(int64_t(std::llround(double(n)*Fixed::kOne)));};
+                const auto fixed=[](float n){return fromQ16(int64_t(std::llround(double(n)*kQ16One)));};
                 const Vec3 p{fixed(start.x),fixed(start.y),fixed(start.z)};
                 const Vec3 d{fixed(direction.x*distance),fixed(direction.y*distance),fixed(direction.z*distance)};
                 const auto r=fixed(radius);

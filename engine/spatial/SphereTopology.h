@@ -80,7 +80,7 @@ public:
             const SphereCell c = cs_.cell(id);
             auto corner = [&](int i, int j) {
                 const Vec3 d = cs_.cornerDir(c.face, c.x + i, c.y + j);
-                return std::array<int32_t, 3>{int32_t(d.x.raw), int32_t(d.y.raw), int32_t(d.z.raw)};
+                return std::array<int32_t, 3>{int32_t(q16(d.x)), int32_t(q16(d.y)), int32_t(q16(d.z))};
             };
             const auto p00 = corner(0, 0), p10 = corner(1, 0), p11 = corner(1, 1), p01 = corner(0, 1);
             area_[size_t(id)] = int64_t((sphereTriangleArea2(p00, p10, p11) + sphereTriangleArea2(p00, p11, p01)) / 2);
@@ -92,7 +92,7 @@ public:
     int cellFromDir(Vec3 dir) const override { return cs_.cellFromDir(dir); }
     std::array<int32_t, 3> cellCentre(int cell) const override {
         const Vec3 d = cs_.cellCenterDir(cell);
-        return {int32_t(d.x.raw), int32_t(d.y.raw), int32_t(d.z.raw)};
+        return {int32_t(q16(d.x)), int32_t(q16(d.y)), int32_t(q16(d.z))};
     }
     int neighbors(int cell, int out[8]) const override { return cs_.neighbors8(cell, out); }
     int64_t cellArea(int cell) const override { return area_[size_t(cell)]; }
@@ -200,7 +200,7 @@ public:
     int64_t cellArea(int cell) const override { return area_[size_t(cell)]; }
     // Direction reduced so every component is below 2^24 (exact dots); the GPU twin does the same.
     static std::array<int64_t, 3> reduceDir(Vec3 d) {
-        std::array<int64_t, 3> r{d.x.raw, d.y.raw, d.z.raw};
+        std::array<int64_t, 3> r{q16(d.x), q16(d.y), q16(d.z)};
         auto big = [&] { for (auto x : r) if (x >= (int64_t(1) << 24) || x <= -(int64_t(1) << 24)) return true; return false; };
         while (big()) for (auto& x : r) x >>= 1;                   // arithmetic shift (floor), as on the GPU
         return r;

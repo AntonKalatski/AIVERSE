@@ -29,7 +29,7 @@ struct Rng {
 
 int64_t lonSector(Vec3 d, int n) {             // which of n longitude sectors (rotation images) the direction is in
     if (n <= 1) return 0;
-    int64_t a = fxAtan2Turns(d.z, d.x).raw;     // (-0.5, 0.5]
+    int64_t a = q16(fxAtan2Turns(d.z, d.x));     // (-0.5, 0.5]
     if (a < 0) a += kOne;
     int64_t k = a * n / kOne;
     return std::clamp<int64_t>(k, 0, n - 1);
@@ -41,15 +41,15 @@ Vec3 stepDir(const spatial::CubeSphere& S, int face, Vec3 d, int64_t dxQ, int64_
     Vec3 e, s;
     spatial::CubeSphere::faceTangents(face, d, e, s);
     const int64_t N = S.faceSize();
-    Vec3 v = e * Fixed::fromRaw(dxQ) + s * Fixed::fromRaw(dyQ);          // in cells
-    const Fixed len = v.length();
-    if (len.raw == 0) return d;
-    const Fixed turns = Fixed::fromRaw(len.raw / (4 * N));                 // a cell is 1/(4N) turn
+    Vec3 v = e * fromQ16(dxQ) + s * fromQ16(dyQ);          // in cells
+    const Real len = v.length();
+    if (len == Real{}) return d;
+    const Real turns = fromQ16(q16(len) / (4 * N));                 // a cell is 1/(4N) turn
     return fxNormalize(d * fxCosTurns(turns) + (v / len) * fxSinTurns(turns));
 }
 
 int64_t arcCells(const spatial::CubeSphere& S, Vec3 a, Vec3 b) {          // Q16 cells along the great circle
-    return spatial::sphereArcTurns(a, b).raw * 4 * S.faceSize();
+    return q16(spatial::sphereArcTurns(a, b)) * 4 * S.faceSize();
 }
 
 struct Body {
@@ -78,10 +78,10 @@ struct World {
     // ---- geometry
     Vec3 image(Vec3 d, int k) const { return rotY(d, k, symN); }
     void cornerImage(const PlanetGen& pg, int f, int i, int j, int k, int& f2, int& i2, int& j2) const {
-        Fixed a, b;
+        Real a, b;
         pg.S.faceFromDir(rotY(pg.dirs[size_t(pg.cid(f, i, j))], k, symN), f2, a, b);
-        i2 = std::clamp(int((a.raw + 32768) >> 16), 0, pg.N);
-        j2 = std::clamp(int((b.raw + 32768) >> 16), 0, pg.N);
+        i2 = std::clamp(int((q16(a) + 32768) >> 16), 0, pg.N);
+        j2 = std::clamp(int((q16(b) + 32768) >> 16), 0, pg.N);
     }
     // exact rotational symmetry of the heights (n = 2, 4: quarter turns map corners onto corners)
     void symmetrizeHeights(Body& B) {
@@ -118,7 +118,7 @@ struct World {
     }
 
     // ---- placement
-    struct Spot { int face = 0, x0 = 0, y0 = 0; Fixed a, b; };
+    struct Spot { int face = 0, x0 = 0, y0 = 0; Real a, b; };
     bool fits(const Body& B, int ti, int face, int x0, int y0, bool allowCore, bool ring) const {
         const game::UnitType& t = c.R.types[size_t(ti)];
         const int N = B.pg.N, fw = t.structure ? t.footprintW : 1, fh = t.structure ? t.footprintH : 1;
@@ -145,10 +145,10 @@ struct World {
     // footprint origin of a structure centred on direction d (as the simulation snaps it), nudged up to `nudge` cells
     bool find(const Body& B, int ti, Vec3 d, bool allowCore, bool ring, int nudge, Spot& out) const {
         const game::UnitType& t = c.R.types[size_t(ti)];
-        int face; Fixed a, b;
+        int face; Real a, b;
         B.pg.S.faceFromDir(d, face, a, b);
         const int fw = t.structure ? t.footprintW : 1, fh = t.structure ? t.footprintH : 1;
-        const int bx = int(((a.raw - (int64_t(fw) << 15)) + 32768) >> 16), by = int(((b.raw - (int64_t(fh) << 15)) + 32768) >> 16);
+        const int bx = int(((q16(a) - (int64_t(fw) << 15)) + 32768) >> 16), by = int(((q16(b) - (int64_t(fh) << 15)) + 32768) >> 16);
         for (int r = 0; r <= nudge; ++r)
             for (int dy = -r; dy <= r; ++dy)
                 for (int dx = -r; dx <= r; ++dx) {
@@ -156,9 +156,9 @@ struct World {
                     const int x0 = t.structure ? bx + dx : int(a.floorInt()) + dx, y0 = t.structure ? by + dy : int(b.floorInt()) + dy;
                     if (!fits(B, ti, face, x0, y0, allowCore, ring)) continue;
                     out.face = face; out.x0 = x0; out.y0 = y0;
-                    if (t.structure) { out.a = Fixed::fromInt(x0) + Fixed::fromInt(fw) / 2; out.b = Fixed::fromInt(y0) + Fixed::fromInt(fh) / 2; }
+                    if (t.structure) { out.a = Real::fromInt(x0) + Real::fromInt(fw) / 2; out.b = Real::fromInt(y0) + Real::fromInt(fh) / 2; }
                     else if (r == 0) { out.a = a; out.b = b; }
-                    else { out.a = Fixed::fromInt(x0) + Fixed::fromRatio(1, 2); out.b = Fixed::fromInt(y0) + Fixed::fromRatio(1, 2); }
+                    else { out.a = Real::fromInt(x0) + Real::fromRatio(1, 2); out.b = Real::fromInt(y0) + Real::fromRatio(1, 2); }
                     return true;
                 }
         return false;
@@ -176,8 +176,8 @@ struct World {
         Json at = Json::object();
         at.set("body", Json::string(B.id));
         at.set("face", Json::number(int64_t(s.face)));
-        at.set("x", Json::numberText(fmtQ16(s.a.raw)));
-        at.set("y", Json::numberText(fmtQ16(s.b.raw)));
+        at.set("x", Json::numberText(fmtQ16(q16(s.a))));
+        at.set("y", Json::numberText(fmtQ16(q16(s.b))));
         e.set("at", at);
         for (auto& [k, v] : extra.members()) e.set(k, v);
         entities.push(e);
@@ -202,8 +202,8 @@ struct World {
 struct TPos { bool planet = false; std::string body; int face = 0; int64_t x = 0, y = 0; bool ok = false; };
 TPos tpos(const Json& p) {
     TPos t;
-    if (p.isObject()) { t.planet = true; t.body = p.getStr("body"); t.face = int(p.getInt("face", 0)); t.x = p.getFx("x").raw; t.y = p.getFx("y").raw; t.ok = true; }
-    else if (p.isArray() && p.size() >= 2) { t.x = p[size_t(0)].fx().raw; t.y = p[size_t(p.size() >= 3 ? 2 : 1)].fx().raw; t.ok = true; }
+    if (p.isObject()) { t.planet = true; t.body = p.getStr("body"); t.face = int(p.getInt("face", 0)); t.x = q16(p.getFx("x")); t.y = q16(p.getFx("y")); t.ok = true; }
+    else if (p.isArray() && p.size() >= 2) { t.x = q16(p[size_t(0)].fx()); t.y = q16(p[size_t(p.size() >= 3 ? 2 : 1)].fx()); t.ok = true; }
     return t;
 }
 
@@ -294,11 +294,11 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
             if (N < 4 || N > 256) { if (err) *err = "body '" + B.id + "': faceSize must be 4..256 for generation"; return false; }
             B.pg.init(N);
             B.occ.assign(size_t(B.pg.S.cellCount()), 0);
-            const Fixed radius = B.def.getFx("radius", Fixed::fromInt(std::max(4, N * 2 / 3)));
-            B.cellSizeRaw = (radius * spatial::kFxTwoPi / (4 * N)).raw;
+            const Real radius = B.def.getFx("radius", Real::fromInt(std::max(4, N * 2 / 3)));
+            B.cellSizeRaw = q16((radius * spatial::kFxTwoPi / (4 * N)));
             if (c.model == game::TerrainModel::Heightfield) {   // rise per cell edge in kHU, with a margin under the rules' limits
-                B.buildRise = int32_t((((c.R.terrain.buildSlope.raw * B.cellSizeRaw) >> 16) * kHU >> 16) * 7 / 10);
-                B.walkRise = int32_t((((c.R.terrain.maxSlopeGround.raw * B.cellSizeRaw) >> 16) * kHU >> 16) * 7 / 10);
+                B.buildRise = int32_t((((q16(c.R.terrain.buildSlope) * B.cellSizeRaw) >> 16) * kHU >> 16) * 7 / 10);
+                B.walkRise = int32_t((((q16(c.R.terrain.maxSlopeGround) * B.cellSizeRaw) >> 16) * kHU >> 16) * 7 / 10);
             }
         }
         W.bodies.push_back(std::move(B));
@@ -335,7 +335,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
         for (int id = 0; id < cells; ++id) {
             const Vec3 d = B.pg.S.cellCenterDir(id);
             if (W.symN > 1 && lonSector(d, W.symN) != 0) continue;
-            const int64_t lat = d.y.raw < 0 ? -d.y.raw : d.y.raw;
+            const int64_t lat = d.y < Real{} ? -q16(d.y) : q16(d.y);
             if (lat > Q(35, 100)) continue;
             int64_t score = -lat * 2 - int64_t(rng.below(kOne / 2));
             {   // rough ground costs: the height range over the base area (flattening can't fix a crater rim)
@@ -362,7 +362,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
                 score += int64_t(land) * kOne / 4;
             }
             if (W.symN > 1) {    // middle of the sector: as far from the neighbours as possible
-                int64_t a = fxAtan2Turns(d.z, d.x).raw; if (a < 0) a += kOne;
+                int64_t a = q16(fxAtan2Turns(d.z, d.x)); if (a < 0) a += kOne;
                 score -= std::abs(a - kOne / (2 * W.symN)) * 2;
             }
             if (score > bestScore) { bestScore = score; best = id; }
@@ -381,7 +381,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
                     const Vec3 d = M.pg.S.cellCenterDir(id);
                     if (M.pg.hasSea && M.pg.cellH(id) < 0) continue;
                     int64_t mn = INT64_MAX;
-                    for (auto& s : W.starts) mn = std::min<int64_t>(mn, spatial::sphereArcTurns(d, s.second).raw);
+                    for (auto& s : W.starts) mn = std::min<int64_t>(mn, q16(spatial::sphereArcTurns(d, s.second)));
                     if (mn > bd) { bd = mn; bp = d; }
                 }
                 W.starts.push_back({W.mainB, bp});
@@ -513,12 +513,12 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
         if (N <= 0) return false;
         if (p.face == a.face) { dx = p.x - a.x; dy = p.y - a.y; return true; }
         const spatial::CubeSphere S(N);
-        const Vec3 da = S.dirFromFace(a.face, Fixed::fromRaw(a.x), Fixed::fromRaw(a.y)), dp = S.dirFromFace(p.face, Fixed::fromRaw(p.x), Fixed::fromRaw(p.y));
+        const Vec3 da = S.dirFromFace(a.face, fromQ16(a.x), fromQ16(a.y)), dp = S.dirFromFace(p.face, fromQ16(p.x), fromQ16(p.y));
         Vec3 e, s;
         spatial::CubeSphere::faceTangents(a.face, da, e, s);
         const Vec3 v = dp - da;
-        const int64_t cellRad = (spatial::kFxTwoPi / (4 * N)).raw;   // radians per cell on the unit sphere
-        dx = v.dot(e).raw * kOne / cellRad; dy = v.dot(s).raw * kOne / cellRad;
+        const int64_t cellRad = q16((spatial::kFxTwoPi / (4 * N)));   // radians per cell on the unit sphere
+        dx = q16(v.dot(e)) * kOne / cellRad; dy = q16(v.dot(s)) * kOne / cellRad;
         return true;
     };
     const int64_t nearR = int64_t(std::max(6, c.pint("nearRadius", std::max(8, defN / 3)))) << 16;
@@ -592,7 +592,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
         for (int id = 0; id < B.pg.S.cellCount(); ++id)
             if (arcCells(B.pg.S, B.pg.S.cellCenterDir(id), d) <= (int64_t(r) << 16) && B.occ[size_t(id)] != 2) B.occ[size_t(id)] = 3;
     }
-    auto startFace = [&](int p) { Fixed a, b; int f; W.bodies[size_t(W.starts[size_t(p)].first)].pg.S.faceFromDir(W.starts[size_t(p)].second, f, a, b); return f; };
+    auto startFace = [&](int p) { Real a, b; int f; W.bodies[size_t(W.starts[size_t(p)].first)].pg.S.faceFromDir(W.starts[size_t(p)].second, f, a, b); return f; };
     auto placeForAll = [&](int ti, int64_t dx, int64_t dy, int owner, const Json& extra, bool core, bool ring, int nudge) {
         // owner -100: the player's own; else neutral/hostile. Shared: rotation images; separate: same face coords on each world.
         Body& B0 = W.bodies[size_t(W.starts[0].first)];
@@ -624,15 +624,15 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
             int64_t dx, dy;
             if (n < int(s.nearOff.size())) { dx = s.nearOff[size_t(n)].first; dy = s.nearOff[size_t(n)].second; }
             else {
-                const Fixed a = Fixed::fromRaw(int64_t(rng.below(65536)));
+                const Real a = fromQ16(int64_t(rng.below(65536)));
                 const int64_t r = int64_t(baseR + 1 + int(rng.below(3))) << 16;
-                dx = (r * fxCosTurns(a).raw) >> 16; dy = (r * fxSinTurns(a).raw) >> 16;
+                dx = (r * q16(fxCosTurns(a))) >> 16; dy = (r * q16(fxSinTurns(a))) >> 16;
             }
             bool ok = placeForAll(ti, dx, dy, owner, ex, false, true, 3);
             for (int t = 0; !ok && t < 6; ++t) {   // blocked: try the same distance at other angles
-                const Fixed a = Fixed::fromRaw(int64_t(rng.below(65536)));
+                const Real a = fromQ16(int64_t(rng.below(65536)));
                 const int64_t r = isqrt(((dx * dx) >> 16) + ((dy * dy) >> 16)) << 8;
-                ok = placeForAll(ti, (r * fxCosTurns(a).raw) >> 16, (r * fxSinTurns(a).raw) >> 16, owner, ex, false, true, 2);
+                ok = placeForAll(ti, (r * q16(fxCosTurns(a))) >> 16, (r * q16(fxSinTurns(a))) >> 16, owner, ex, false, true, 2);
             }
             if (ok) ++got;
         }
@@ -664,7 +664,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
         }
         // poles (fixed points of the rotation): shared objects for everybody
         for (int q = 0; q < s.pole; ++q) {
-            Vec3 pole{Fixed{}, Fixed::fromInt(q % 2 ? -1 : 1), Fixed{}};
+            Vec3 pole{Real{}, Real::fromInt(q % 2 ? -1 : 1), Real{}};
             W.placeSet(B0, ti, pole, owner, ex, false, true, 2, 1);
         }
     }
@@ -691,11 +691,11 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
         if (!pj.has("name")) pj.set("name", Json::string("Player " + std::to_string(p + 1)));
         if (!pj.has("team")) pj.set("team", Json::number(int64_t(p + 1)));
         Body& B = W.bodies[size_t(W.starts[size_t(p)].first)];
-        int f; Fixed a, b;
+        int f; Real a, b;
         B.pg.S.faceFromDir(W.starts[size_t(p)].second, f, a, b);
         Json at = Json::object();
         at.set("body", Json::string(B.id)); at.set("face", Json::number(int64_t(f)));
-        at.set("x", Json::numberText(fmtQ16(a.raw))); at.set("y", Json::numberText(fmtQ16(b.raw)));
+        at.set("x", Json::numberText(fmtQ16(q16(a)))); at.set("y", Json::numberText(fmtQ16(q16(b))));
         pj.set("start", at);
         players.push(pj);
     }
@@ -782,7 +782,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
                 if (found && !path.empty() && grid.cellOf(path.back()) != grid.index(bx, by)) found = false;
                 int64_t len = 0;
                 Vec3 q = pa;
-                for (auto& wp : path) { len += (wp - q).length().raw; q = wp; }
+                for (auto& wp : path) { len += q16((wp - q).length()); q = wp; }
                 Json e = Json::array();
                 e.push(Json::number(int64_t(a + 1))); e.push(Json::number(int64_t(b + 1)));
                 e.push(found ? Json::numberText(fmtQ16(len)) : Json::string("none"));
@@ -798,7 +798,7 @@ bool generateWorld(Ctx& c, const GenRequest& req, Json& map, std::string* err) {
             std::vector<int64_t> nearest(static_cast<size_t>(np), INT64_MAX);
             for (auto& e : paths.items()) {
                 if (!e[size_t(2)].isNumber()) continue;
-                const int64_t l = e[size_t(2)].fx().raw;
+                const int64_t l = q16(e[size_t(2)].fx());
                 const int a = int(e[size_t(0)].integer()) - 1, b = int(e[size_t(1)].integer()) - 1;
                 nearest[size_t(a)] = std::min(nearest[size_t(a)], l); nearest[size_t(b)] = std::min(nearest[size_t(b)], l);
             }

@@ -946,7 +946,7 @@ void Workspace::registerCoreOps() {
             auto read=[&](const char* key,uint32_t maximum,uint32_t minimum,bool required){
                 if(!p.has(key)&&!required)return uint32_t(0);
                 const auto& v=p[key];
-                if(!v.isNumber()||v.fx().raw%Fixed::kOne||v.integer()<minimum||uint64_t(v.integer())>maximum)
+                if(!v.isNumber()||q16(v.fx())%kQ16One||v.integer()<minimum||uint64_t(v.integer())>maximum)
                     throw std::runtime_error(std::string("invalid simulation budget field: ")+key);
                 return uint32_t(v.integer());
             };
@@ -1283,7 +1283,7 @@ void Workspace::registerCoreOps() {
         for (auto& t : R.types) {
             Json j = Json::object();
             j.set("id", str(t.id)); j.set("name", str(t.name));
-            j.set("kind", str(t.structure ? "structure" : t.resourceNode >= 0 ? "resource" : t.speed.raw > 0 ? "unit" : "object"));
+            j.set("kind", str(t.structure ? "structure" : t.resourceNode >= 0 ? "resource" : t.speed > Real{} ? "unit" : "object"));
             std::string cost;
             for (auto& c : t.cost) cost += std::to_string(c.value.toInt()) + " " + R.resources[c.res].id + " ";
             if (!cost.empty()) j.set("cost", str(cost));

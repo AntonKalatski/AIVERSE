@@ -229,12 +229,12 @@ int main() {
         body.meta.set("kind",Json::string("planet"));
         body.meta.set("radius",Json::number(int64_t(100)));
         const terraweave::caverns::CavePlanetAnchor anchor{
-            body.id,0,Fixed::fromInt(32),Fixed::fromInt(32),1000};
+            body.id,0,Real::fromInt(32),Real::fromInt(32),1000};
         auto region=pc::create(map,anchor);
         map.extra.set(pc::key,pc::encode(map,region));
         auto regions=pc::readRegions(map);
         AIVERSE_TEST_CHECK(regions.active==1&&regions.next==2&&regions.regions.size()==1);
-        auto second=anchor;second.a=Fixed::fromInt(4);second.b=Fixed::fromInt(4);second.halfExtentCm=100;
+        auto second=anchor;second.a=Real::fromInt(4);second.b=Real::fromInt(4);second.halfExtentCm=100;
         AIVERSE_TEST_CHECK(pc::addRegion(map,regions,pc::create(map,second))==2);
         AIVERSE_TEST_CHECK(regions.active==2&&regions.regions.size()==2);
         bool overlap=false;
@@ -257,8 +257,8 @@ int main() {
         const auto hit=globe.pick(unit*30.f,unit*(-1.f));
         AIVERSE_TEST_CHECK(hit.has_value()&&hit->regionId=="1");
         AIVERSE_TEST_CHECK(hit->face==anchor.face);
-        AIVERSE_TEST_CHECK(fxAbs(hit->a-anchor.a)<Fixed::fromRatio(1,8));
-        AIVERSE_TEST_CHECK(fxAbs(hit->b-anchor.b)<Fixed::fromRatio(1,8));
+        AIVERSE_TEST_CHECK(fxAbs(hit->a-anchor.a)<Real::fromRatio(1,8));
+        AIVERSE_TEST_CHECK(fxAbs(hit->b-anchor.b)<Real::fromRatio(1,8));
         AIVERSE_TEST_CHECK(!globe.pick(unit*30.f,unit));
         AIVERSE_TEST_CHECK(!globe.pick(unit*30.f,unit*2.f));
         const auto frame=pc::frameForDocument(map,anchor);
@@ -278,7 +278,7 @@ int main() {
         catch(const std::invalid_argument&){emptyRefused=true;}
         AIVERSE_TEST_CHECK(emptyRefused);
         auto bad=patch;
-        bad.chartTriangles.front().a.x=bad.chartTriangles.front().a.x+Fixed::fromInt(1);
+        bad.chartTriangles.front().a.x=bad.chartTriangles.front().a.x+Real::fromInt(1);
         bool refused=false;
         try{(void)pc::planLocalSurfaceCut(frame,bad,region.volume,10);}
         catch(const std::invalid_argument&){refused=true;}
@@ -288,7 +288,7 @@ int main() {
     // the shared chart adapter from the real planet cutter's input policy.
     {
         namespace cave=terraweave::caverns;
-        const auto p=[](int x,int z){return Vec3{Fixed::fromRatio(x,2),{},Fixed::fromRatio(z,2)};};
+        const auto p=[](int x,int z){return Vec3{Real::fromRatio(x,2),{},Real::fromRatio(z,2)};};
         const std::array<Vec3,4> outer{p(-8,-8),p(-8,8),p(8,8),p(8,-8)};
         const std::array<Vec3,4> inner{p(-3,-3),p(-3,3),p(3,3),p(3,-3)};
         cave::CavePlanetSurfacePatch baseline;
@@ -351,7 +351,7 @@ int main() {
     // Exact vertices and shared cube seams must pick the front hemisphere.
     const spatial::CubeSphere sphere(body.faceSize);
     for(int face=0;face<6;++face)for(int x=0;x<=body.faceSize;++x)for(int y=0;y<=body.faceSize;++y){
-        const auto dir=normalize(StudioPlanetPreview::f3(sphere.dirFromFace(face,Fixed::fromInt(x),Fixed::fromInt(y))));
+        const auto dir=normalize(StudioPlanetPreview::f3(sphere.dirFromFace(face,Real::fromInt(x),Real::fromInt(y))));
         AIVERSE_TEST_CHECK(std::abs(preview->terrainHit({},dir)-64.f)<.02f);
         AIVERSE_TEST_CHECK(std::abs(preview->terrainHit(dir*128.f,dir*(-1.f))-64.f)<.02f);
     }
@@ -434,23 +434,23 @@ int main() {
     for(const auto& line:overlay.lines){if(line.owner.empty())++gravityLines;else ++regionLines;}
     AIVERSE_TEST_CHECK(regionLines==64&&gravityLines>0);
     PlanetRegionChart chart;chart.owner="entity:@front";chart.body="terra";
-    chart.radius=Fixed::fromInt(64);
-    chart.up=sphere.dirFromFace(0,Fixed::fromInt(7),Fixed::fromInt(3));
+    chart.radius=Real::fromInt(64);
+    chart.up=sphere.dirFromFace(0,Real::fromInt(7),Real::fromInt(3));
     spatial::CubeSphere::faceTangents(0,chart.up,chart.east,chart.south);
     chart.area={100,-200,300,200,true};
     const auto direction=planet_overlay_detail::regionDirection(chart.up,chart.east,chart.south,
-        chart.radius,Fixed::fromInt(12),Fixed::fromInt(3));
+        chart.radius,Real::fromInt(12),Real::fromInt(3));
     AIVERSE_TEST_CHECK(direction);
     const auto coords=planetRegionCoordinates(chart,*direction);
-    AIVERSE_TEST_CHECK(coords&&fxAbs(coords->x-Fixed::fromInt(12))<Fixed::fromRatio(1,10));
-    AIVERSE_TEST_CHECK(fxAbs(coords->y-Fixed::fromInt(3))<Fixed::fromRatio(1,10));
-    auto edited=planetRegionDragArea(chart,PlanetRegionHandle::East,{Fixed::fromInt(8),{}},false,false);
+    AIVERSE_TEST_CHECK(coords&&fxAbs(coords->x-Real::fromInt(12))<Real::fromRatio(1,10));
+    AIVERSE_TEST_CHECK(fxAbs(coords->y-Real::fromInt(3))<Real::fromRatio(1,10));
+    auto edited=planetRegionDragArea(chart,PlanetRegionHandle::East,{Real::fromInt(8),{}},false,false);
     AIVERSE_TEST_CHECK(edited&&edited->centerXcm-edited->halfWidthCm==-200);
     AIVERSE_TEST_CHECK(edited->centerXcm+edited->halfWidthCm==800);
-    edited=planetRegionDragArea(chart,PlanetRegionHandle::East,{Fixed::fromInt(8),{}},true,false);
+    edited=planetRegionDragArea(chart,PlanetRegionHandle::East,{Real::fromInt(8),{}},true,false);
     AIVERSE_TEST_CHECK(edited&&edited->centerXcm==100&&edited->halfWidthCm==700);
     edited=planetRegionDragArea(chart,PlanetRegionHandle::Center,
-        {Fixed::fromRatio(24,10),Fixed::fromRatio(-36,10)},false,true);
+        {Real::fromRatio(24,10),Real::fromRatio(-36,10)},false,true);
     AIVERSE_TEST_CHECK(edited&&edited->centerXcm==200&&edited->centerZcm==-400);
     const auto payload=planetRegionEditPayload(chart,*edited,42);
     AIVERSE_TEST_CHECK(payload.getInt("expectedRevision")==42&&payload["value"].getInt("offsetZcm")==-400);

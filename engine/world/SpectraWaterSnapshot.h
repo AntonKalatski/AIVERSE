@@ -13,7 +13,7 @@ class SpectraWaterSnapshot final {
     struct Sample {
         bool found=false, submerged=false;
         Vec3 surface{},up{},flow{};
-        Fixed depth{},thickness{};
+        Real depth{},thickness{};
     };
     SpectraFieldRegion region_{};
     uint64_t tick_=0;
@@ -23,7 +23,7 @@ public:
     // publish separate provider names for each geometry.
     static std::shared_ptr<const SpectraWaterSnapshot> capture(
         const World& world,const SpectraFieldRegion& region,
-        SpectraWaterGeometry geometry,uint64_t tick,Fixed seconds={},
+        SpectraWaterGeometry geometry,uint64_t tick,Real seconds={},
         Vec3 simulationOffset={},std::optional<Vec3> sphereCenter={}) {
         const size_t count=region.count();
         if(!count || !validSpectraFieldOffset(simulationOffset) ||
@@ -46,7 +46,7 @@ public:
                         if(s.found) {
                             v.found=true;v.submerged=s.submerged;
                             v.surface=Vec3{at.x,s.surfaceY,at.z}-simulationOffset;
-                            v.up={Fixed{},Fixed::fromInt(1),Fixed{}};
+                            v.up={Real{},Real::fromInt(1),Real{}};
                             v.flow=s.flow;v.depth=s.depth;v.thickness=s.surfaceY-s.bottomY;
                         }
                     } else {
@@ -71,7 +71,7 @@ public:
         if(channel=="found"){output=s.found?1.f:0.f;return true;}
         if(!s.found)return false;
         if(channel=="submerged"){output=s.submerged?1.f:0.f;return true;}
-        Fixed v{};
+        Real v{};
         if(channel=="depth")v=s.depth;
         else if(channel=="thickness")v=s.thickness;
         else if(channel=="surface_x")v=s.surface.x;

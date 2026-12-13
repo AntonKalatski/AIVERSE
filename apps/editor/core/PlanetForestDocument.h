@@ -68,10 +68,10 @@ inline void validateStudioPlanetForest(const editor::MapDoc& doc,const Json& rul
             const auto& at=item["at"];const int bi=doc.data.findBody(at.getStr("body"));
             const auto face=at["face"].integer(-1);
             if(item.has("entity")||!at.isObject()||bi<0||!doc.data.bodies[size_t(bi)].surface()||
-               !at["face"].isNumber()||face<0||face>5||at["face"].fx()!=Fixed::fromInt(face)||
+               !at["face"].isNumber()||face<0||face>5||at["face"].fx()!=Real::fromInt(face)||
                !at["x"].isNumber()||!at["y"].isNumber())throw std::invalid_argument("Invalid forest surface placement");
-            const auto n=Fixed::fromInt(doc.data.bodies[size_t(bi)].faceSize);
-            if(at["x"].fx()<Fixed{}||at["y"].fx()<Fixed{}||at["x"].fx()>n||at["y"].fx()>n)
+            const auto n=Real::fromInt(doc.data.bodies[size_t(bi)].faceSize);
+            if(at["x"].fx()<Real{}||at["y"].fx()<Real{}||at["x"].fx()>n||at["y"].fx()>n)
                 throw std::invalid_argument("Forest surface coordinate out of range");
             return;
         }

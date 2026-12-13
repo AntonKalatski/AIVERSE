@@ -2,7 +2,7 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
-using aiverse::Fixed;
+using aiverse::Real;
 using aiverse::Vec3;
 using namespace aiverse::terraweave::caverns;
 int main() {
@@ -10,7 +10,7 @@ int main() {
     aiverse::terraweave::TerrainPatch tile;
     tile.cell={0,0,0}; tile.resolution=2;tile.cellSizeMetres=20;
     const auto p=[](int x,int z){
-        return Vec3{Fixed::fromInt(x),Fixed::fromInt(0),Fixed::fromInt(z)};
+        return Vec3{Real::fromInt(x),Real::fromInt(0),Real::fromInt(z)};
     };
     tile.collision.push_back({p(0,0),p(20,20),p(20,0)});
     tile.collision.push_back({p(0,0),p(0,20),p(20,20)});

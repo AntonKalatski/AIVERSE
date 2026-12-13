@@ -82,13 +82,13 @@ inline CavePlanetTravelMotor cavePlanetTravelMotor(const World& world,Entity ent
 // Virtual classification cap across the exact committed rim; not collision
 // geometry. The actual swept capsule and coverage still require owner proof.
 inline bool crossesCavePlanetRim(const CaveSurfaceRim& rim,const Entrance& mouth,
-        Vec3 from,Vec3 to,Fixed margin,bool entering){
+        Vec3 from,Vec3 to,Real margin,bool entering){
     if(rim.entranceId!=mouth.id||rim.ring.size()<3||rim.ring.size()>8192||
-       margin<Fixed{}||margin>=Fixed::fromRatio(mouth.radiusCm,100))return false;
+       margin<Real{}||margin>=Real::fromRatio(mouth.radiusCm,100))return false;
     const auto vertex=[](const SurfaceVertexKey& k){
-        return Vec3{Fixed::fromRaw(k[0]),Fixed::fromRaw(k[1]),Fixed::fromRaw(k[2])};
+        return Vec3{fromQ16(k[0]),fromQ16(k[1]),fromQ16(k[2])};
     };
-    Vec3 center{Fixed::fromRatio(mouth.xCm,100),{},Fixed::fromRatio(mouth.zCm,100)};
+    Vec3 center{Real::fromRatio(mouth.xCm,100),{},Real::fromRatio(mouth.zCm,100)};
     for(const auto& k:rim.ring)center.y+=vertex(k).y;
     center.y=center.y/int64_t(rim.ring.size());
     const auto delta=to-from;
@@ -96,18 +96,18 @@ inline bool crossesCavePlanetRim(const CaveSurfaceRim& rim,const Entrance& mouth
     for(size_t i=0;i<rim.ring.size();++i){
         const auto a=vertex(rim.ring[i]),b=vertex(rim.ring[(i+1)%rim.ring.size()]);
         auto normal=fxCross(a-center,b-center);
-        if(normal.y<Fixed{})normal=normal*Fixed::fromInt(-1);
-        if(normal.y<=Fixed::fromRaw(1))continue;
+        if(normal.y<Real{})normal=normal*Real::fromInt(-1);
+        if(normal.y<=fromQ16(1))continue;
         // Compare heights at a uniform Q16 scale. The area of a narrow
         // rim fan triangle must not expand the zero-distance band.
         normal=normal/normal.y;
         const auto start=(from-center).dot(normal),finish=(to-center).dot(normal);
-        if(entering?(start<Fixed{}||finish>=Fixed{}):(start>=Fixed{}||finish<Fixed{}))continue;
+        if(entering?(start<Real{}||finish>=Real{}):(start>=Real{}||finish<Real{}))continue;
         const auto at=from+delta*(start/(start-finish));
         const auto side=crossXZ(a-center,b-center);
         const auto edgeOk=[&](Vec3 p,Vec3 q){
             const auto v=crossXZ(q-p,at-p);
-            return side>Fixed{}?v>=-Fixed::fromRaw(4):v<=Fixed::fromRaw(4);
+            return side>Real{}?v>=-fromQ16(4):v<=fromQ16(4);
         };
         if(!edgeOk(center,a)||!edgeOk(a,b)||!edgeOk(b,center))continue;
         bool clear=true;
@@ -115,9 +115,9 @@ inline bool crossesCavePlanetRim(const CaveSurfaceRim& rim,const Entrance& mouth
             const auto p=vertex(rim.ring[j]),q=vertex(rim.ring[(j+1)%rim.ring.size()]);
             const auto edge=q-p;
             const auto len=Vec2{edge.x,edge.z}.length();
-            if(len<=Fixed::fromRaw(1))continue;
+            if(len<=fromQ16(1))continue;
             const auto inward=crossXZ(edge,center-p),dist=crossXZ(edge,at-p);
-            if(inward==Fixed{}||(inward>Fixed{}?dist:-dist)<margin*len){clear=false;break;}
+            if(inward==Real{}||(inward>Real{}?dist:-dist)<margin*len){clear=false;break;}
         }
         if(clear)return true;
     }
@@ -190,8 +190,8 @@ struct CavePlanetCrossingGuidance {
 // movement, support, climbing or flight. Never teleport to these points.
 inline std::optional<CavePlanetCrossingGuidance> cavePlanetCrossingGuidance(
         const CavePlanetRuntimeFrame& runtime,const World& world,Entity entity,
-        const std::shared_ptr<const game::Surface>& surface,Fixed extent){
-    if(!surface||extent<=Fixed{}||extent>20_fx||!cavePlanetCrossingReady(runtime,world,entity))return {};
+        const std::shared_ptr<const game::Surface>& surface,Real extent){
+    if(!surface||extent<=Real{}||extent>20_fx||!cavePlanetCrossingReady(runtime,world,entity))return {};
     const auto& state=*world.tryGetConst<CavePlanetTravel>(entity);
     const auto* entry=findPlanetCaveRegion(world,state.pendingRegion);
     const auto* mouth=cavePlanetTravelEntrance(world,state.pendingRegion,state.entrance);
@@ -200,10 +200,10 @@ inline std::optional<CavePlanetCrossingGuidance> cavePlanetCrossingGuidance(
     const auto rim=std::find_if(cut->rims.begin(),cut->rims.end(),[&](const auto& v){return v.entranceId==state.entrance;});
     if(rim==cut->rims.end()||rim->ring.size()<3)return {};
     try{
-        auto lo=Fixed::fromRaw(rim->ring.front()[1]),hi=lo;
-        for(const auto& v:rim->ring){lo=fxMin(lo,Fixed::fromRaw(v[1]));hi=fxMax(hi,Fixed::fromRaw(v[1]));}
+        auto lo=fromQ16(rim->ring.front()[1]),hi=lo;
+        for(const auto& v:rim->ring){lo=fxMin(lo,fromQ16(v[1]));hi=fxMax(hi,fromQ16(v[1]));}
         const auto frame=CavePlanetFrame::make(surface,entry->region.anchor);
-        Vec3 outside{Fixed::fromRatio(mouth->xCm,100),hi+extent,Fixed::fromRatio(mouth->zCm,100)};
+        Vec3 outside{Real::fromRatio(mouth->xCm,100),hi+extent,Real::fromRatio(mouth->zCm,100)};
         Vec3 inside=outside;inside.y=lo-extent;
         const bool entering=!state.occupiedRegion;
         return CavePlanetCrossingGuidance{frame.toSimulation(entering?outside:inside),
@@ -217,20 +217,20 @@ inline CavePlanetCrossingResult advanceCavePlanetCrossing(
         CavePlanetRuntimeFrame& runtime,World& world,Entity entity,
         const std::shared_ptr<const game::Surface>& surface,Vec3 previous,
         const CaveSimulationPosition& position,const CavePlanetCrossingProof& swept,
-        const CavePlanetSideProof& classify,Fixed capsuleMargin,uint32_t tick,
+        const CavePlanetSideProof& classify,Real capsuleMargin,uint32_t tick,
         const std::optional<CavePlanetCrossingGoal>& goal={},bool oneStepOnly=false,
         const std::function<bool()>& commitMotion={}){
     using R=CavePlanetCrossingResult;
     const auto* ptr=world.tryGetConst<CavePlanetTravel>(entity);
     if(!world.alive(entity)||!ptr||!validCavePlanetTravel(*ptr)||!ptr->pendingRegion||
        tick<ptr->requestedTick||(ptr->hasReceipt&&tick<=ptr->lastReceiptTick)||
-       !position||!swept||!classify||!surface||capsuleMargin<=Fixed{})return R::Refused;
+       !position||!swept||!classify||!surface||capsuleMargin<=Real{})return R::Refused;
     const auto state=*ptr;const bool entering=!state.occupiedRegion;
     if(entering!=goal.has_value())return R::Refused;
     const auto* epoch=world.resourceConst<CavePlanetEnvironmentEpoch>();
     const auto* entry=findPlanetCaveRegion(world,state.pendingRegion);
     const auto* mouth=cavePlanetTravelEntrance(world,state.pendingRegion,state.entrance);
-    if(!epoch||!entry||!mouth||capsuleMargin>=Fixed::fromRatio(mouth->radiusCm,100))return R::Refused;
+    if(!epoch||!entry||!mouth||capsuleMargin>=Real::fromRatio(mouth->radiusCm,100))return R::Refused;
     bool irreversible=false;
     const auto publishMotion=[&](){
         irreversible=true;
@@ -270,7 +270,7 @@ inline CavePlanetCrossingResult advanceCavePlanetCrossing(
         if(entering){
             const auto landing=CavePlanetFrame::centimetres(to);
             const auto destination=CavePlanetFrame::centimetres(frame.fromSimulation(goal->simulationGoal));
-            if(capsuleMargin<Fixed::fromRatio(goal->agent.radiusCm,100)||
+            if(capsuleMargin<Real::fromRatio(goal->agent.radiusCm,100)||
                !lease->provider->sample(landing,goal->agent).traversable||
                !lease->provider->sample(destination,goal->agent).traversable){
                 // The cap was crossed, but the motor still needs a legal
@@ -303,7 +303,7 @@ inline CavePlanetCrossingResult advanceCavePlanetCrossing(
 inline bool commitCavePlanetCrossing(CavePlanetRuntimeFrame& runtime,World& world,Entity entity,
         const std::shared_ptr<const game::Surface>& surface,Vec3 previous,
         const CaveSimulationPosition& position,const CavePlanetCrossingProof& swept,
-        Fixed capsuleMargin,uint32_t tick,const std::optional<CavePlanetCrossingGoal>& goal={}){
+        Real capsuleMargin,uint32_t tick,const std::optional<CavePlanetCrossingGoal>& goal={}){
     const auto* state=world.tryGetConst<CavePlanetTravel>(entity);
     if(!state||state->hasReceipt)return false;
     const auto side=[](const World&,Entity,uint64_t,uint64_t,Vec3,bool){

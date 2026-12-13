@@ -17,9 +17,9 @@ using namespace detail;
 namespace tl = lib::mechanics;
 
 namespace {
-Vec3 v3(Vec2 p) { return {p.x, Fixed{}, p.y}; }
+Vec3 v3(Vec2 p) { return {p.x, Real{}, p.y}; }
 Vec2 v2(Vec3 p) { return {p.x, p.z}; }
-uint32_t ticksOf(Fixed seconds, uint32_t rate) { return uint32_t(std::max<int64_t>(0, (seconds * int64_t(rate)).toInt())); }
+uint32_t ticksOf(Real seconds, uint32_t rate) { return uint32_t(std::max<int64_t>(0, (seconds * int64_t(rate)).toInt())); }
 TrafficCar* carOf(TrafficStore& st, Entity e) {
     auto it = std::lower_bound(st.cars.begin(), st.cars.end(), e.index, [](const TrafficCar& c, uint32_t i) { return c.e.index < i; });
     return it != st.cars.end() && it->e == e ? &*it : nullptr;
@@ -33,9 +33,9 @@ void silentRemove(Simulation& sim, Entity e) {
     if (!e.valid() || !w.alive(e)) return;
     Unit& u = w.get<Unit>(e);
     u.flags |= kUnitSilent;
-    u.hp = Fixed{};
+    u.hp = Real{};
 }
-bool living(World& w, Entity e) { return e.valid() && w.alive(e) && w.get<Unit>(e).hp.raw > 0; }
+bool living(World& w, Entity e) { return e.valid() && w.alive(e) && w.get<Unit>(e).hp > Real{}; }
 const char* kKindNames[kIncidentKinds] = {"injured", "crime", "fire", "wreck"};
 } // namespace
 
@@ -56,8 +56,8 @@ void Traffic::parseCity(const Json& j, TrafficRules& r, const std::vector<std::s
     };
     auto seconds = [&](const Json& o, const char* key, uint32_t def, const std::string& where) {
         if (!o.isObject() || !o.has(key)) return def;
-        const Fixed v = o.getFx(key);
-        if (v.raw < 0) throw std::runtime_error(where + "." + key + ": must not be negative");
+        const Real v = o.getFx(key);
+        if (v < Real{}) throw std::runtime_error(where + "." + key + ": must not be negative");
         return ticksOf(v, rate);
     };
     if (const Json& sv = j["services"]; sv.isObject())
@@ -82,13 +82,13 @@ void Traffic::parseCity(const Json& j, TrafficRules& r, const std::vector<std::s
             s.carry = v.getBool("carry", false);
             s.officers = typeList(v["officers"], where + ".officers");
             s.wards = typeList(v["wards"], where + ".wards");
-            s.workTicks = std::max<uint32_t>(1, seconds(v, "work", ticksOf(Fixed::fromInt(5), rate), where));
-            s.maxWorkTicks = std::max(s.workTicks, seconds(v, "maxWork", ticksOf(Fixed::fromInt(60), rate), where));
+            s.workTicks = std::max<uint32_t>(1, seconds(v, "work", ticksOf(Real::fromInt(5), rate), where));
+            s.maxWorkTicks = std::max(s.workTicks, seconds(v, "maxWork", ticksOf(Real::fromInt(60), rate), where));
             s.max = int(std::clamp<int64_t>(v.getInt("max", 1), 1, 32));
             if (const Json& sp = v["speed"]; sp.isArray() && sp.size() == 2) { s.speedMin = sp[0].fx(); s.speedMax = sp[1].fx(); }
             else if (sp.isNumber()) s.speedMin = s.speedMax = sp.fx();
             else if (!sp.isNull()) throw std::runtime_error(where + ".speed: a number or [min, max]");
-            if (s.speedMin.raw <= 0 || s.speedMax < s.speedMin) throw std::runtime_error(where + ".speed: 0 < min <= max");
+            if (s.speedMin <= Real{} || s.speedMax < s.speedMin) throw std::runtime_error(where + ".speed: 0 < min <= max");
             s.siren = v.getBool("siren", kind != kIncidentWreck);
             s.owner = uint8_t(std::clamp<int64_t>(v.getInt("owner", 0), 0, 255));
             if (r.services.size() >= 100) throw std::runtime_error("traffic.services: at most 100");
@@ -101,18 +101,18 @@ void Traffic::parseCity(const Json& j, TrafficRules& r, const std::vector<std::s
     if (in.has("body")) ir.body = typeOf(in.getStr("body"), where + ".body");
     if (in.has("wreck")) ir.wreck = typeOf(in.getStr("wreck"), where + ".wreck");
     if (in.has("fire")) ir.fire = typeOf(in.getStr("fire"), where + ".fire");
-    ir.bodyTicks = seconds(in, "bodyTime", ticksOf(Fixed::fromInt(90), rate), where);
-    ir.wreckTicks = seconds(in, "wreckTime", ticksOf(Fixed::fromInt(300), rate), where);
-    ir.burnTicks = seconds(in, "burn", ticksOf(Fixed::fromInt(45), rate), where);
-    ir.crimeTicks = seconds(in, "crimeTime", ticksOf(Fixed::fromInt(60), rate), where);
-    ir.timeoutTicks = std::max<uint32_t>(rate, seconds(in, "timeout", ticksOf(Fixed::fromInt(150), rate), where));
+    ir.bodyTicks = seconds(in, "bodyTime", ticksOf(Real::fromInt(90), rate), where);
+    ir.wreckTicks = seconds(in, "wreckTime", ticksOf(Real::fromInt(300), rate), where);
+    ir.burnTicks = seconds(in, "burn", ticksOf(Real::fromInt(45), rate), where);
+    ir.crimeTicks = seconds(in, "crimeTime", ticksOf(Real::fromInt(60), rate), where);
+    ir.timeoutTicks = std::max<uint32_t>(rate, seconds(in, "timeout", ticksOf(Real::fromInt(150), rate), where));
     ir.abandonTicks = seconds(in, "abandon", 0, where);
-    ir.treatTicks = seconds(in, "treat", ticksOf(Fixed::fromInt(60), rate), where);
+    ir.treatTicks = seconds(in, "treat", ticksOf(Real::fromInt(60), rate), where);
     if (in.has("fireDamage")) ir.fireDamage = in.getFx("fireDamage");
     if (in.has("fireRadius")) ir.fireRadius = in.getFx("fireRadius");
     if (in.has("witness")) ir.witness = in.getFx("witness");
     if (in.has("lethal")) ir.lethal = in.getFx("lethal");
-    if (ir.fireDamage.raw < 0 || ir.fireRadius.raw < 0 || ir.witness.raw < 0) throw std::runtime_error(where + ": fireDamage, fireRadius and witness must not be negative");
+    if (ir.fireDamage < Real{} || ir.fireRadius < Real{} || ir.witness < Real{}) throw std::runtime_error(where + ": fireDamage, fireRadius and witness must not be negative");
     ir.lots = typeList(in["lots"], where + ".lots");
     if (const Json& b = in["bodies"]; b.isObject()) {
         for (const auto& [tid, body] : b.members()) ir.bodies.push_back({typeOf(tid, where + ".bodies"), typeOf(body.str(), where + ".bodies." + tid)});
@@ -122,7 +122,7 @@ void Traffic::parseCity(const Json& j, TrafficRules& r, const std::vector<std::s
     for (const Json& e : in["unarmed"].items()) ir.unarmed.push_back(e.str());
 }
 
-bool Traffic::roadSpot(Vec2 p, int radius, int32_t& piece, Fixed& along) const {
+bool Traffic::roadSpot(Vec2 p, int radius, int32_t& piece, Real& along) const {
     const int cx = int(p.x.floorInt()), cz = int(p.y.floorInt());
     for (int r = 0; r <= radius; ++r)
         for (int dz = -r; dz <= r; ++dz)
@@ -134,7 +134,7 @@ bool Traffic::roadSpot(Vec2 p, int radius, int32_t& piece, Fixed& along) const {
                 if (pi < 0 || net_.pieces[size_t(pi)].lanes <= 0 || net_.pieces[size_t(pi)].length() < 3) continue;
                 const auto& P = net_.pieces[size_t(pi)];
                 piece = pi;
-                along = fxClamp(tl::trafficAlongOf(P, p), Fixed::fromInt(P.along0 + 1), Fixed::fromInt(P.along1));
+                along = fxClamp(tl::trafficAlongOf(P, p), Real::fromInt(P.along0 + 1), Real::fromInt(P.along1));
                 return true;
             }
     return false;
@@ -212,12 +212,12 @@ uint32_t Traffic::report(Simulation& sim, uint8_t kind, Vec2 pos, Entity subject
     World& w = sim.world();
     if (kind == kIncidentCrime && !witnessed) {   // nobody saw it: nobody calls the police
         bool seen = false;
-        const Fixed r2 = rules_.incidents.witness * rules_.incidents.witness;
+        const Real r2 = rules_.incidents.witness * rules_.incidents.witness;
         for (auto& p : st->people) if (living(w, p.e) && (v2(w.get<Transform>(p.e).pos) - pos).lengthSq() <= r2) { seen = true; break; }
         if (!seen) return 0;
     }
     // the same thing again at the same place: one incident
-    const Fixed merge = kind == kIncidentCrime ? Fixed::fromInt(10) : Fixed::fromInt(2);
+    const Real merge = kind == kIncidentCrime ? Real::fromInt(10) : Real::fromInt(2);
     for (auto& i : st->incidents)
         if (i.kind == kind && (i.pos - pos).lengthSq() <= merge * merge && (kind == kIncidentCrime || i.subject == subject || !subject.valid())) {
             if (kind == kIncidentCrime && i.state < 2) { i.pos = pos; if (offender.valid()) i.offender = offender; }
@@ -254,11 +254,11 @@ void Traffic::incidents(Simulation& sim, TrafficStore& st) {
     };
 
     // 1) what happened last tick
-    struct Happened { uint16_t ev; uint16_t type; Vec2 pos; Entity by; Fixed blow; Entity who; };
+    struct Happened { uint16_t ev; uint16_t type; Vec2 pos; Entity by; Real blow; Entity who; };
     std::vector<Happened> happened;
     for (const TrafficEvent& ev : st.happened) {
         if (ev.type == kEvDied) happened.push_back({kEvDied, ev.unitType, v2(ev.pos), ev.b, ev.blow, ev.a});
-        else if (ev.type == kEvAttack) happened.push_back({kEvAttack, 0, v2(ev.pos), ev.a, Fixed{}, kNullEntity});
+        else if (ev.type == kEvAttack) happened.push_back({kEvAttack, 0, v2(ev.pos), ev.a, Real{}, kNullEntity});
     }
     for (auto& h : happened) {
         const Entity hero = heroBehind(h.by);
@@ -298,7 +298,7 @@ void Traffic::incidents(Simulation& sim, TrafficStore& st) {
             Entity wreck = kNullEntity;
             if (ir.wreck != UINT16_MAX && gs.grid.passableAt(v3(h.pos), kLayerGround)) {
                 wreck = m_->spawn(sim, ir.wreck, 0, v3(h.pos));
-                int32_t piece; Fixed along;
+                int32_t piece; Real along;
                 if (wreck.valid() && roadSpot(h.pos, 1, piece, along)) w.get<Unit>(wreck).facing = v3(tl::trafficDir(net_.pieces[size_t(piece)], along, 1));
             }
             if (ir.fire != UINT16_MAX) {
@@ -365,7 +365,7 @@ void Traffic::incidents(Simulation& sim, TrafficStore& st) {
                         cell = z * net_.w + x; break;
                     }
             if (cell < 0) continue;
-            const Vec3 spot{Fixed::fromInt(cell % net_.w) + kHalf, Fixed{}, Fixed::fromInt(cell / net_.w) + kHalf};
+            const Vec3 spot{Real::fromInt(cell % net_.w) + kHalf, Real{}, Real::fromInt(cell / net_.w) + kHalf};
             const Entity e = m_->spawn(sim, q.type, rules_.peopleOwner, spot);
             if (!e.valid() || !isPersonType(q.type)) continue;   // other types (crews) just stand there for their owner
             TrafficPerson p;
@@ -389,10 +389,10 @@ void Traffic::incidents(Simulation& sim, TrafficStore& st) {
         else if (inc.kind == kIncidentWreck) over = inc.state == 0 && age > ir.wreckTicks && w.get<Unit>(inc.subject).type == ir.wreck;
         else if (inc.kind == kIncidentFire) {
             over = false; // persistent wreck fires are extinguished by responders.
-            if (!over && slow && ir.fireDamage.raw > 0)
+            if (!over && slow && ir.fireDamage > Real{})
                 gs.hash.query(v3(inc.pos), ir.fireRadius + kOne, [&](Entity o) {
                     auto* ou = w.tryGet<Unit>(o);
-                    if (!ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap) || o == inc.subject) return;
+                    if (!ou || ou->hp <= Real{} || (ou->flags & kUnitOffMap) || o == inc.subject) return;
                     const UnitType& ot = m_->rules().types[ou->type];
                     if (ot.structure || ou->type == ir.fire || ou->type == ir.wreck || ou->type == ir.body) return;
                     for (auto& s : rules_.services) if (s.crew == ou->type) return;   // they know what they are doing
@@ -423,7 +423,7 @@ void Traffic::incidents(Simulation& sim, TrafficStore& st) {
         const TrafficIncident inc = st.incidents[i];
         if (inc.kind == kIncidentWreck) {
             bool burning = false;
-            for (auto& f : st.incidents) burning = burning || (f.kind == kIncidentFire && (f.pos - inc.pos).lengthSq() < Fixed::fromInt(9));
+            for (auto& f : st.incidents) burning = burning || (f.kind == kIncidentFire && (f.pos - inc.pos).lengthSq() < Real::fromInt(9));
             if (burning) continue;
         }
         for (size_t si = 0; si < rules_.services.size(); ++si) {
@@ -440,17 +440,17 @@ bool Traffic::dispatch(Simulation& sim, TrafficStore& st, TrafficIncident& inc, 
     World& w = sim.world();
     GameState& gs = m_->state(sim);
     const TrafficService& sv = rules_.services[size_t(si)];
-    int32_t destPiece; Fixed destAlong;
+    int32_t destPiece; Real destAlong;
     if (!roadSpot(inc.pos, 10, destPiece, destAlong)) return false;
     // Reuse a free returning crew before allocating another station vehicle.
     // CrewBack is deliberately ineligible: everyone must board first.
-    std::vector<std::pair<Fixed, Entity>> availableCrews;
+    std::vector<std::pair<Real, Entity>> availableCrews;
     for (const auto& c : st.cars) {
         if (c.service != si || c.call || !c.crew.empty() ||
             (c.task != kTaskHome && c.task != kTaskNone) || !living(w,c.e)) continue;
         const auto* dc=m_->driving() ? m_->driving()->car(sim,c.e) : nullptr;
         if (!dc || dc->driver.valid() || (w.get<Unit>(c.e).flags & kUnitOffMap)) continue;
-        const Fixed distance=(v2(w.get<Transform>(c.e).pos)-inc.pos).lengthSq();
+        const Real distance=(v2(w.get<Transform>(c.e).pos)-inc.pos).lengthSq();
         if(distance<=sv.range*sv.range) availableCrews.push_back({distance,c.e});
     }
     std::sort(availableCrews.begin(),availableCrews.end(),[](const auto& a,const auto& b){
@@ -469,20 +469,20 @@ bool Traffic::dispatch(Simulation& sim, TrafficStore& st, TrafficIncident& inc, 
         return true;
     }
     const Station* from = nullptr;
-    Fixed best{};
+    Real best{};
     for (auto& s : stations_[size_t(si)]) {
         const auto& piece=net_.pieces[size_t(s.piece)];
         const Vec2 gate=tl::trafficLanePoint(net_,piece,s.dir,0,s.along);
         const Vec2 direction=tl::trafficDir(piece,s.along,s.dir);
         bool available=true;
-        gs.hash.query(v3(gate),Fixed::fromInt(5),[&](Entity o){
+        gs.hash.query(v3(gate),Real::fromInt(5),[&](Entity o){
             const auto* u=w.tryGet<Unit>(o);
-            if(!u||u->hp.raw<=0||(u->flags&kUnitOffMap)||m_->rules().types[u->type].structure)return;
+            if(!u||u->hp <= Real{}||(u->flags&kUnitOffMap)||m_->rules().types[u->type].structure)return;
             const Vec2 rel=v2(w.get<Transform>(o).pos)-gate;
-            if(fxAbs(tl::trafficDetail::cross(direction,rel))<Fixed::fromRatio(7,10)&&fxAbs(rel.dot(direction))<Fixed::fromInt(3)+m_->rules().types[u->type].radius)available=false;
+            if(fxAbs(tl::trafficDetail::cross(direction,rel))<Real::fromRatio(7,10)&&fxAbs(rel.dot(direction))<Real::fromInt(3)+m_->rules().types[u->type].radius)available=false;
         });
         if(!available)continue;
-        const Fixed d = (s.pos - inc.pos).lengthSq();
+        const Real d = (s.pos - inc.pos).lengthSq();
         if (d <= sv.range * sv.range && (!from || d < best)) { from = &s; best = d; }
     }
     Entity e = kNullEntity;
@@ -490,13 +490,13 @@ bool Traffic::dispatch(Simulation& sim, TrafficStore& st, TrafficIncident& inc, 
         const auto& P = net_.pieces[size_t(from->piece)];
         const uint16_t type = pick(sim, sv.types);
         const Vec2 pos = tl::trafficLanePoint(net_, P, from->dir, 0, from->along), dir = tl::trafficDir(P, from->along, from->dir);
-        const Fixed body = m_->rules().types[type].radius;
+        const Real body = m_->rules().types[type].radius;
         bool clear = true;
-        gs.hash.query(v3(pos), Fixed::fromInt(3) + body, [&](Entity o) {
+        gs.hash.query(v3(pos), Real::fromInt(3) + body, [&](Entity o) {
             auto* ou = w.tryGet<Unit>(o);
-            if (!ou || ou->hp.raw <= 0 || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
+            if (!ou || ou->hp <= Real{} || (ou->flags & kUnitOffMap) || m_->rules().types[ou->type].structure) return;
             const Vec2 rel = v2(w.get<Transform>(o).pos) - pos;
-            if (fxAbs(tl::trafficDetail::cross(dir, rel)) < Fixed::fromRatio(7, 10) && fxAbs(rel.dot(dir)) < Fixed::fromRatio(3, 2) + body + m_->rules().types[ou->type].radius) clear = false;
+            if (fxAbs(tl::trafficDetail::cross(dir, rel)) < Real::fromRatio(7, 10) && fxAbs(rel.dot(dir)) < Real::fromRatio(3, 2) + body + m_->rules().types[ou->type].radius) clear = false;
         });
         if (!clear) return false;   // the gate is blocked: next time
         e = m_->spawn(sim, type, sv.owner, v3(pos));
@@ -512,7 +512,7 @@ bool Traffic::dispatch(Simulation& sim, TrafficStore& st, TrafficIncident& inc, 
         c.wp = 1;
         c.service = int8_t(si);
         c.homePiece = from->piece; c.homeAlong = from->along;
-        m_->driving()->adopt(sim, e, Fixed{});
+        m_->driving()->adopt(sim, e, Real{});
         auto it = std::lower_bound(st.cars.begin(), st.cars.end(), e.index, [](const TrafficCar& x, uint32_t i) { return x.e.index < i; });
         st.cars.insert(it, std::move(c));
     } else {   // Services without authored stations may enter from the map edge.
@@ -583,7 +583,7 @@ void Traffic::resolve(Simulation& sim, TrafficStore& st, TrafficIncident& inc) {
                 Vec2 lot = lots_[0];
                 for (auto& l : lots_) if ((l - inc.pos).lengthSq() < (lot - inc.pos).lengthSq()) lot = l;
                 const uint32_t n = st.towed++ % 16;
-                const Vec3 spot{lot.x + Fixed::fromRatio(int(n % 4) * 13 - 20, 10), Fixed{}, lot.y + Fixed::fromRatio(15 + int(n / 4) * 9, 10)};
+                const Vec3 spot{lot.x + Real::fromRatio(int(n % 4) * 13 - 20, 10), Real{}, lot.y + Real::fromRatio(15 + int(n / 4) * 9, 10)};
                 if (m_->state(sim).grid.passableAt(spot, kLayerGround)) m_->spawn(sim, type, owner, spot);
             }
         }
@@ -602,11 +602,11 @@ void Traffic::responders(Simulation& sim, TrafficStore& st) {
         TrafficIncident* inc = incidentOf(st, c.call);
         const Vec3 pos3 = w.get<Transform>(c.e).pos;
         const Vec2 pos = v2(pos3);
-        const bool slowNow = fxAbs(drv->speed(sim, c.e)) < Fixed::fromRatio(3, 5);
+        const bool slowNow = fxAbs(drv->speed(sim, c.e)) < Real::fromRatio(3, 5);
         auto atAddress = [&]() {
             const int cell = gs.grid.cellOf(pos3);
             if (cell < 0 || net_.pieceAt[size_t(cell)] != c.destPiece || c.destPiece < 0) return false;
-            return fxAbs(c.destAlong - tl::trafficAlongOf(net_.pieces[size_t(c.destPiece)], pos)) < Fixed::fromRatio(7, 10);
+            return fxAbs(c.destAlong - tl::trafficAlongOf(net_.pieces[size_t(c.destPiece)], pos)) < Real::fromRatio(7, 10);
         };
         c.crew.erase(std::remove_if(c.crew.begin(), c.crew.end(), [&](Entity m) { return !living(w, m); }), c.crew.end());
         if (sv.carry) {     // rule traffic.services.<id>.carry: the crew carries the patient and delivers him
@@ -619,19 +619,19 @@ void Traffic::responders(Simulation& sim, TrafficStore& st) {
         case kTaskGoing: {
             if (!inc) { finish(sim, st, c, false); break; }   // it is over already
             if (sim.tick() - inc->assigned > rules_.incidents.timeoutTicks) { finish(sim, st, c, false); break; }   // cannot get there
-            if (!slowNow || !(atAddress() || (pos - inc->pos).lengthSq() < (sv.answers==kIncidentFire ? Fixed::fromInt(16) : Fixed::fromRatio(9, 4)))) break;
+            if (!slowNow || !(atAddress() || (pos - inc->pos).lengthSq() < (sv.answers==kIncidentFire ? Real::fromInt(16) : Real::fromRatio(9, 4)))) break;
             inc->state = 2;
             inc->assigned = sim.tick();
             if (sv.crew == UINT16_MAX) { c.task = kTaskWorking; c.taskUntil = sim.tick() + sv.workTicks; break; }
             // the crew gets out on the kerb side and goes to the scene
             const Vec3 f = w.get<Unit>(c.e).facing;
-            Vec3 right{-f.z, Fixed{}, f.x};
-            if ((v3(inc->pos)-pos3).dot(right).raw<0) right=right*Fixed::fromInt(-1);
+            Vec3 right{-f.z, Real{}, f.x};
+            if ((v3(inc->pos)-pos3).dot(right) < Real{}) right=right*Real::fromInt(-1);
             // Outside the separation body, on the patient's side: a straight path
             // from the far-side door otherwise gets pinned against the ambulance.
-            const Fixed exitDistance=m_->rules().types[w.get<Unit>(c.e).type].radius+m_->rules().types[sv.crew].radius+Fixed::fromRatio(1,5);
+            const Real exitDistance=m_->rules().types[w.get<Unit>(c.e).type].radius+m_->rules().types[sv.crew].radius+Real::fromRatio(1,5);
             for (int i = 0; i < sv.crewCount; ++i) {
-                Vec3 spot = pos3 + right * (sv.answers==kIncidentFire ? fxMax(exitDistance,Fixed::fromRatio(9,10)) : exitDistance) + f * Fixed::fromRatio(i * 2 - (sv.crewCount - 1), 5);
+                Vec3 spot = pos3 + right * (sv.answers==kIncidentFire ? fxMax(exitDistance,Real::fromRatio(9,10)) : exitDistance) + f * Real::fromRatio(i * 2 - (sv.crewCount - 1), 5);
                 if (!gs.grid.passableAt(spot, kLayerGround)) spot = pos3 - right * exitDistance;
                 if (!gs.grid.passableAt(spot, kLayerGround)) continue;
                 const Entity m = m_->spawn(sim, sv.crew, sv.owner, spot);
@@ -648,7 +648,7 @@ void Traffic::responders(Simulation& sim, TrafficStore& st) {
         }
         case kTaskCrewOut: {
             if (!inc || c.crew.empty()) { finish(sim, st, c, false); break; }
-            const Fixed reach = sv.answers == kIncidentCrime ? Fixed::fromInt(3) : Fixed::fromRatio(9, 10);
+            const Real reach = sv.answers == kIncidentCrime ? Real::fromInt(3) : Real::fromRatio(9, 10);
             bool there = sv.answers != kIncidentFire && sv.answers != kIncidentInjured && sim.tick() >= c.taskUntil;
             for (Entity m : c.crew) there = there || (v2(w.get<Transform>(m).pos) - inc->pos).lengthSq() < reach * reach;
             if (w.has<ServiceHold>(c.e)) break;   // a script / native module runs the work at the scene
@@ -660,7 +660,7 @@ void Traffic::responders(Simulation& sim, TrafficStore& st) {
             if (sv.answers == kIncidentCrime && sim.tick() % sim.tickRate() == 0 && living(w, inc->offender) && !(w.get<Unit>(inc->offender).flags & kUnitOffMap)) {
                 // the offender is still around: they go for him, and stay as long as it lasts
                 const Vec3 op = w.get<Transform>(inc->offender).pos;
-                if ((v2(op) - inc->pos).lengthSq() < Fixed::fromInt(15 * 15)) {
+                if ((v2(op) - inc->pos).lengthSq() < Real::fromInt(15 * 15)) {
                     Order at; at.type = OrderType::Attack; at.target = inc->offender; at.point = op;
                     for (Entity m : c.crew) if (auto* o = w.tryGet<Orders>(m); o && o->queue.empty()) m_->issue(sim, m, at, false);
                     if (sim.tick() - inc->assigned < sv.maxWorkTicks) c.taskUntil = std::max(c.taskUntil, sim.tick() + sim.tickRate() * 3);
@@ -674,7 +674,7 @@ void Traffic::responders(Simulation& sim, TrafficStore& st) {
         case kTaskCrewBack: {
             if (w.has<ServiceHold>(c.e)) break;   // a script / native module brings the crew back in
             bool back = sv.answers != kIncidentFire && sim.tick() >= c.taskUntil;
-            if (!back) { back = true; for (Entity m : c.crew) back = back && (v2(w.get<Transform>(m).pos) - pos).lengthSq() < Fixed::fromRatio(36, 25); }
+            if (!back) { back = true; for (Entity m : c.crew) back = back && (v2(w.get<Transform>(m).pos) - pos).lengthSq() < Real::fromRatio(36, 25); }
             if (!back) break;
             for (Entity m : c.crew) silentRemove(sim, m);
             c.crew.clear();

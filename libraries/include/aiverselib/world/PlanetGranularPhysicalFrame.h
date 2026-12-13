@@ -38,9 +38,9 @@ inline std::optional<PlanetGranularPhysicalFrame> resolvePlanetGranularPhysicalF
        (!localBody.empty()&&localBody!=expectedBody))return {};
     const auto radius=surface.bodies[size_t(frame->body)].radius;
     const auto circumference=radius*spatial::kFxTwoPi;
-    if(radius.raw<=0||Fixed::fromRatio(int64_t(field->width)*scale.cellSizeCm,200)>=circumference/4||
-       Fixed::fromRatio(scale.depthCm,200)>=circumference/4||
-       fxAbs(surface.altitude(tr->pos)-surface.heightAt(tr->pos))>Fixed::fromRatio(1,8))return {};
+    if(radius <= Real{}||Real::fromRatio(int64_t(field->width)*scale.cellSizeCm,200)>=circumference/4||
+       Real::fromRatio(scale.depthCm,200)>=circumference/4||
+       fxAbs(surface.altitude(tr->pos)-surface.heightAt(tr->pos))>Real::fromRatio(1,8))return {};
     PlanetGranularPhysicalFrame result;
     result.body=frame->body;result.bodyId=std::string(expectedBody);
     result.placement={tr->pos,scale.cellSizeCm,scale.bottomClearanceCm};
