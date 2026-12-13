@@ -5696,13 +5696,13 @@
         },
         {
           "id": "protected-build",
-          "status": "in-progress",
+          "status": "done",
           "target": "4.1.0",
-          "date": "2026-12-11",
+          "date": "2026-12-13",
           "title": "Защищённая сборка",
           "titleEn": "Protected build",
-          "text": "Опциональный защищённый билд поднимает стоимость ИИ-распаковки и копирования игры. Готовы шифрованный пак, офлайн-ключ и удаление символов. Дальше: онлайн-ключ с сервера, шифрование оглавления пака, проверка целостности, настройки защиты в окне сборки Studio и обфускация нативных модулей. По умолчанию выключено.",
-          "textEn": "An optional protected build raises the cost of AI-assisted unpacking and copying of a game. Done: encrypted pack, offline key and symbol stripping. Next: an online server key, pack table encryption, integrity checks, protection settings in Studio's build window and native module obfuscation. Off by default."
+          "text": "Опциональный защищённый билд поднимает стоимость ИИ-распаковки и копирования игры: шифрованный пак с запечатанным оглавлением, офлайн-ключ или онлайн-ключ с сервера (и в вебе), привязка ключа к своему паку, удаление символов, обфускация строк и констант с новым зерном на каждую сборку, отказ работать под отладчиком. Все настройки и описание режимов в окне сборки Studio. По умолчанию выключено.",
+          "textEn": "An optional protected build raises the cost of AI-assisted unpacking and copying of a game: an encrypted pack with a sealed table of contents, an offline key or an online server key (web too), a key bound to its own pack, symbol stripping, string and constant obfuscation with a new seed per build, and a refusal to run under a debugger. All settings and mode descriptions live in Studio's build window. Off by default."
         },
         {
           "id": "protected-build-rpak",
@@ -5736,12 +5736,13 @@
         },
         {
           "id": "protected-build-online-key",
-          "status": "in-progress",
+          "status": "done",
           "target": null,
           "title": "Защищённая сборка: онлайн-ключ и настройки в Studio",
           "titleEn": "Protected build: online key and Studio settings",
           "text": "Ключ выдаёт сервер при активации, поэтому голая копия игры не запустится; переключатели защиты и описание режимов в окне сборки Studio.",
-          "textEn": "A server hands out the key on activation, so a bare copy of the game does not run; protection toggles and mode descriptions in Studio's build window."
+          "textEn": "A server hands out the key on activation, so a bare copy of the game does not run; protection toggles and mode descriptions in Studio's build window.",
+          "date": "2026-12-13"
         },
         {
           "id": "client-markup-camera-release",
