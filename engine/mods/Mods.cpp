@@ -142,7 +142,7 @@ uint32_t permissionForFile(const std::string& modPath) {
     if (startsWith(l, "logic/")) {
         const std::string name = modPath.substr(6);
         if (name.find('/') != std::string::npos || !endsWith(name, ".twin.lua")) return 0;
-        return validId(name.substr(0, name.size() - 9)) ? kLogic : 0;
+        return validId(name.substr(0, name.size() - 9)) ? uint32_t(kLogic) : 0u;
     }
     return 0;
 }
