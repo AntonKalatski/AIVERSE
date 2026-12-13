@@ -1301,7 +1301,8 @@ private:
                           pack_.programCount(), pack_.computeCount(), pack_.moduleCount());
     }
 public:
-    size_t packPrograms() const { return pack_.programCount(); }
+    // Graphics programs plus compute kernels: a compute-only pack (tools, twin test page) is usable too.
+    size_t packPrograms() const { return pack_.programCount() + pack_.computeCount(); }
     bool wantsWebGL2() const { return packMissed_ && !record_; }
 private:
     wgpu::ShaderModule module(const std::string& wgsl, const char* label) {
