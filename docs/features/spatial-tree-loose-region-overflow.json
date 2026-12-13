@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "id": "spatial-tree-loose-region-overflow",
+  "owner": "ecs",
+  "changed_paths": [
+    "engine/spatial/SpatialTree.h",
+    "tests/libraries/spatium_trees_lists.cpp"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "SpatialTree::region() in engine/spatial/SpatialTree.h computes the distances to the int64 limits in uint64.",
+      "evidence": [
+        "docs/agent-handoffs/spatial-tree-loose-region-overflow-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Same unsigned-distance form the function already used for pad; no new helper.",
+      "evidence": [
+        "docs/agent-handoffs/spatial-tree-loose-region-overflow-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API signature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new mcp surface.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Same arithmetic, unsigned instead of signed.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC and clang-cl UBSan test runs; Linux gcc ASan+UBSan fork verify found the overflow, see the handoff. macOS not run.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/spatial-tree-loose-region-overflow-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Header-only spatial structure; no headless runner change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "spatium_trees_lists: new check 'loose octree parity at the int64 limits'; under UBSan (clang-cl) the test fails at SpatialTree.h:32 on the old header and passes with the fix; MSVC passes. No test report file is recorded.",
+      "evidence": [
+        "docs/agent-handoffs/spatial-tree-loose-region-overflow-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/spatial-tree-loose-region-overflow-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A code comment at the changed lines states why the distances are unsigned.",
+      "evidence": [
+        "docs/agent-handoffs/spatial-tree-loose-region-overflow-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

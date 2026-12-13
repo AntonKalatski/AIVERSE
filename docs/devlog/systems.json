@@ -3230,6 +3230,16 @@
           "titleEn": "On-device neural networks: the SYNAPSE runtime",
           "text": "Движок сам запускает обученные модели ONNX на CPU и на GPU (Vulkan, OpenGL ES, Metal) без сторонних библиотек: ботов, обученных на записях матчей, нейро-локомоцию персонажей, апскейл и шумоподавление кадров, распознавание поз на видео и синтез речи. В детерминированном режиме политики считаются в целых числах и дают один результат бит в бит на всех машинах; у каждого оператора есть GPU-двойник.",
           "textEn": "The engine runs trained ONNX models on the CPU and the GPU (Vulkan, OpenGL ES, Metal) with no third-party libraries: bots trained on recorded matches, neural character locomotion, frame upscaling and denoising, pose detection in video and speech synthesis. In deterministic mode policies run in integers and give bit-identical results on every machine; every operator has a GPU twin."
+        },
+        {
+          "id": "spatial-tree-loose-region-overflow",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "SPATIUM: свободное дерево без знакового переполнения у границ int64",
+          "titleEn": "SPATIUM: loose tree regions without signed overflow at the int64 limits",
+          "text": "Расстояния до границ int64 в SpatialTree::region() считаются без знакового переполнения.",
+          "textEn": "SpatialTree::region() (loose octree and quadtree) computed b.min - INT64_MIN and INT64_MAX - b.max in signed int64, which overflows for most coordinates (undefined behaviour; gcc UBSan stops spatium_trees_lists). The distances are now computed in uint64, the result is unchanged, and the test covers boxes at the int64 limits."
         }
       ]
     },

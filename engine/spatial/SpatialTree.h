@@ -29,8 +29,9 @@ private:
             Bounds r=b;
             for(size_t i=0;i<N;++i){
                 const uint64_t pad=(uint64_t(b.max[i])-uint64_t(b.min[i]))/2+1;
-                r.min[i]=uint64_t(b.min[i]-lo)<pad?lo:int64_t(uint64_t(b.min[i])-pad);
-                r.max[i]=uint64_t(hi-b.max[i])<pad?hi:int64_t(uint64_t(b.max[i])+pad);
+                // distances to the int64 limits in uint64: b.min-lo and hi-b.max overflow int64 for most coordinates
+                r.min[i]=uint64_t(b.min[i])-uint64_t(lo)<pad?lo:int64_t(uint64_t(b.min[i])-pad);
+                r.max[i]=uint64_t(hi)-uint64_t(b.max[i])<pad?hi:int64_t(uint64_t(b.max[i])+pad);
             }
             return r;
         }
