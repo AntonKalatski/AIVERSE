@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "id": "asset-packs",
+  "owner": "build",
+  "changed_paths": [
+    "tools/pkg/asset_packs.py",
+    "tools/pkg/aiverse_pkg.py",
+    "tools/pkg/test_asset_packs.py",
+    "tools/vivid-dna-import/catalog_packs.py",
+    "apps/editor/core/PackageOps.cpp",
+    "apps/studio-web/src/panels/assetPacks.ts",
+    "apps/studio-web/src/panels/generated/CatalogPanel.tsx",
+    "apps/studio-web/src/panels/generated/CatalogPanel.css",
+    "apps/studio-web/src/locale.ts",
+    "apps/studio-web/src/mock.ts",
+    "apps/studio-web/tests/assetPacks.test.mjs",
+    "apps/studio-web/package.json",
+    "CMakeLists.txt",
+    "docs/asset-packs.md",
+    "docs/packages.md",
+    "skills/workflow/aiverse-packages/SKILL.md"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": false,
+    "visible": true,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "aiverse_pkg assets/copy, pack lock fields, copy rules per item type, reference guard on remove; catalog categories characters/scenes in AIVERSE-PACKAGES #15; VIVID packs released in #16.",
+      "evidence": [
+        "tools/pkg/asset_packs.py",
+        "tools/pkg/aiverse_pkg.py"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "Asset packs are ordinary content packages (one package tool, one lock); no second installer; verified-author rule shared with Studio plugins (reads tools/studio-plugins/verified-authors.json). No engine runtime code, no genre code.",
+      "evidence": [
+        "docs/asset-packs.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "Workspace ops pack_assets, pack_copy, scene_add_from_pack and extended package_search/package_remove in PackageOps.cpp (used by Studio and aiversemcp).",
+      "evidence": [
+        "apps/editor/core/PackageOps.cpp"
+      ]
+    },
+    "skill": {
+      "status": "pass",
+      "note": "aiverse-packages skill gained the asset packs section (assets/copy, MCP ops, VIVID packs).",
+      "evidence": [
+        "skills/workflow/aiverse-packages/SKILL.md"
+      ]
+    },
+    "mcp": {
+      "status": "pass",
+      "note": "aiversemcp tools/list includes pack_assets, pack_copy, scene_add_from_pack; pack_copy of vivid-heads/looks/ama followed by human_look_get returned the look (Linux, aiversemcp Release build).",
+      "evidence": [
+        "apps/editor/core/PackageOps.cpp"
+      ]
+    },
+    "studio": {
+      "status": "pass",
+      "note": "Catalog window: Characters (VIVID)/Scenes categories, verified author, pack page with gallery and contents, installed pack items with copy/add/apply buttons; captured in the browser demo (mock data from the published manifest).",
+      "evidence": [
+        "apps/studio-web/src/panels/generated/CatalogPanel.tsx",
+        "docs/devlog/media/2026-12-13-asset-packs/catalog-vivid-actors.png"
+      ]
+    },
+    "inspector": {
+      "status": "pass",
+      "note": "The selected package/pack is inspected on the Catalog page: version, licence, size, needs, installs-to, contents by type, gallery; installed pack items list their source path and action.",
+      "evidence": [
+        "apps/studio-web/src/panels/generated/CatalogPanel.tsx",
+        "docs/devlog/media/2026-12-13-asset-packs/catalog-vivid-actors.png"
+      ]
+    },
+    "persistence": {
+      "status": "pass",
+      "note": "aiverse.lock entries keep category/provides/texts; copies are ordinary project files (human-looks, content/Characters, maps, rules.json); tests cover install, copy, remove.",
+      "evidence": [
+        "tools/pkg/test_asset_packs.py"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "No graph consumes catalog packages.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Tool-side file copies only; no runtime or per-frame work.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "pass",
+      "note": "Linux (tests, aiversemcp) and macOS (Release aiversemcp + Studio build, real catalog install of vivid-heads 1.0.0, MCP ops, ctest). Windows not run; tool code is Python stdlib with pathlib.",
+      "evidence": [
+        "docs/agent-handoffs/asset-packs-a1.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependencies (Python stdlib, existing studio-web packages).",
+      "evidence": [
+        "apps/studio-web/package.json"
+      ]
+    },
+    "headless": {
+      "status": "pass",
+      "note": "aiverse_pkg.py assets/copy and MCP ops work without Studio.",
+      "evidence": [
+        "tools/pkg/test_asset_packs.py"
+      ]
+    },
+    "examples": {
+      "status": "pass",
+      "note": "Published packs vivid-actors and vivid-heads in AIVERSE-PACKAGES; builder tools/vivid-dna-import/catalog_packs.py.",
+      "evidence": [
+        "tools/vivid-dna-import/catalog_packs.py",
+        "docs/asset-packs.md"
+      ]
+    },
+    "tests": {
+      "status": "pass",
+      "note": "tools/pkg/test_asset_packs.py, tools/pkg/test_aiverse_pkg.py, apps/studio-web/tests/assetPacks.test.mjs, mock test, tsc.",
+      "evidence": [
+        "tools/pkg/test_asset_packs.py",
+        "apps/studio-web/tests/assetPacks.test.mjs"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Stage handoff with SHA and tests.",
+      "evidence": [
+        "docs/agent-handoffs/asset-packs-a1.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "docs/asset-packs.md, docs/packages.md section; catalog docs/manifest.md in AIVERSE-PACKAGES.",
+      "evidence": [
+        "docs/asset-packs.md"
+      ]
+    },
+    "publishing": {
+      "status": "pass",
+      "note": "Devlog entry 2026-12-13-asset-packs with Studio frames; roadmap asset-packs in-progress (scenes pack next); packs published in AIVERSE-PACKAGES.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-asset-packs.json",
+        "docs/devlog/media/2026-12-13-asset-packs/catalog-vivid-actors-ru.png"
+      ]
+    }
+  },
+  "integrations": {
+    "skills": [
+      "aiverse-packages"
+    ],
+    "mcp_tools": [
+      "pack_assets",
+      "pack_copy",
+      "scene_add_from_pack"
+    ],
+    "studio_panels": [
+      "catalog"
+    ],
+    "studio_methods": [
+      "studio.op",
+      "studio.project"
+    ]
+  },
+  "test_reports": [
+    "docs/evidence/asset-packs-a1-linux.json"
+  ]
+}

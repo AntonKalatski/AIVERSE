@@ -1,0 +1,54 @@
+{
+  "id": "2026-12-13-asset-packs",
+  "date": "2026-12-13",
+  "system": "build",
+  "title": "Наборы ассетов в каталоге: 14 готовых людей VIVID из MakeHuman CC0",
+  "summary": "В каталоге AIVERSE-PACKAGES появились наборы без кода: «Персонажи (VIVID)» и «Сцены». Первые два набора, vivid-actors и vivid-heads, дают 14 человек в шести причёсках с готовым обликом у каждого. Набор ставится в проект только для чтения, а правка создаёт свою копию.",
+  "body": [
+    "Набор ставится в content/packs/<id> одной кнопкой в окне Catalog или командой aiverse_pkg.py add. В проектные файлы он ничего не дописывает. Его предметы видны рядом с собственными, а «Сделать копию» кладёт облик в human-looks, персонажа в content/Characters, сцену в maps и game.json под свободным именем. Сам набор остаётся как выпущен, поэтому verify и обновления работают. Удалить набор, на файлы которого ещё ссылается проект, можно только явно.",
+    "Базу людей собрали заново из базовой сетки, таргетов и системных ассетов MakeHuman (CC0) инструментом движка build_head_library.py. vivid-actors — это анимируемые актёры в полный рост со скелетом, выражениями и одеждой, vivid-heads — портретные головы. Облики проверены по контролам внешности движка. Сканов и экспорта MetaHuman в наборах нет. Плагин Human Creator находит головы и внутри наборов.",
+    "Агентам доступны операции pack_assets, pack_copy и scene_add_from_pack, а package_search показывает состав набора и автора. Проверка автора та же, что у плагинов Studio."
+  ],
+  "status": "done",
+  "verified": "Mac (Release, ветка со слитым main): реальная установка vivid-heads 1.0.0 из каталога во временный проект (175 файлов, verify без расхождений), 14 обликов в списке, копия облика читается движком через human_look_get, MCP pack_assets/pack_copy, ctest aiverse_pkg и asset_packs, studio-web: tsc, 25 тестов ассетов, сборка. Linux: те же тесты пакетного инструмента, aiversemcp. Каталог: check 45 пакетов без ошибок.",
+  "limits": "Окно Catalog снято в браузерной демо-версии Studio на данных опубликованного набора, на Mac окно не открывали. Набор сцен природы ещё не выпущен. У обликов в наборах пока нет своих миниатюр.",
+  "branch": "claude/project-thread-xetwr6",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-asset-packs/vivid-actors.jpg",
+      "caption": "Актёры VIVID из набора vivid-actors: кадры Studio с MakeHuman CC0 людьми в полный рост и крупным планом.",
+      "captionEn": "VIVID actors from the vivid-actors pack: Studio frames of MakeHuman CC0 people, full body and close up."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-asset-packs/catalog-vivid-actors-ru.png",
+      "caption": "Окно Catalog: набор «Актёры VIVID» с отметкой проверенного автора, составом (облики и модели) и галереей.",
+      "captionEn": "The Catalog window: the VIVID actors pack with the verified author mark, its contents (looks and models) and gallery."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-asset-packs/catalog-pack-items.png",
+      "caption": "Предметы установленного набора: у каждого облика кнопка «Сделать копию».",
+      "captionEn": "Items of an installed pack: every look has a Make a copy button."
+    }
+  ],
+  "links": [
+    {
+      "title": "Наборы ассетов",
+      "href": "docs/asset-packs.md"
+    },
+    {
+      "title": "Каталог AIVERSE-PACKAGES",
+      "href": "https://github.com/chromealex/AIVERSE-PACKAGES"
+    }
+  ],
+  "author": "build",
+  "titleEn": "Asset packs in the catalog: 14 ready VIVID people from MakeHuman CC0",
+  "summaryEn": "The AIVERSE-PACKAGES catalog now has code-free packs: Characters (VIVID) and Scenes. The first two, vivid-actors and vivid-heads, bring 14 people in six hairstyles, each with a ready look. A pack installs into the project read-only, and editing makes your own copy.",
+  "bodyEn": [
+    "A pack installs into content/packs/<id> with one button in the Catalog window or with aiverse_pkg.py add. It writes nothing into project files. Its items are listed next to your own, and Make a copy puts a look into human-looks, a character into content/Characters, a scene into maps and game.json under a free name. The pack itself stays as published, so verify and updates keep working. A pack whose files the project still uses is only removed on explicit request.",
+    "The people were rebuilt from the MakeHuman base mesh, targets and system assets (CC0) with the engine tool build_head_library.py. vivid-actors are animated full-body actors with a skeleton, expressions and clothing, vivid-heads are portrait heads. The looks are checked against the engine's appearance controls. The packs contain no scans and no MetaHuman exports. The Human Creator plugin finds heads inside packs too.",
+    "Agents get the pack_assets, pack_copy and scene_add_from_pack operations, and package_search shows a pack's contents and author. The author check is the same as for Studio plugins."
+  ],
+  "verifiedEn": "Mac (Release, branch with main merged): a real install of vivid-heads 1.0.0 from the catalog into a temporary project (175 files, verify clean), 14 looks listed, a copied look read by the engine through human_look_get, MCP pack_assets/pack_copy, ctest aiverse_pkg and asset_packs, studio-web: tsc, 25 asset tests, build. Linux: the same package tool tests, aiversemcp. Catalog: check of 45 packages without errors.",
+  "limitsEn": "The Catalog window was captured in the browser demo of Studio with the published pack's data; it was not opened on the Mac. The nature scenes pack is not out yet. Looks in the packs have no thumbnails of their own yet."
+}

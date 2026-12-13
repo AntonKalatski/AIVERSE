@@ -22,7 +22,7 @@
     "test:facial": "node --experimental-strip-types --test tests/facialRigSchema.test.mjs",
     "test:human": "node --experimental-strip-types --test tests/humanCreatorNative.test.mjs",
     "test:history": "node --experimental-strip-types --test tests/historyLogic.test.mjs tests/markupHistoryFilter.test.mjs",
-    "test:assets": "node --experimental-strip-types --test tests/assetTree.test.mjs"
+    "test:assets": "node --experimental-strip-types --test tests/assetTree.test.mjs tests/assetPacks.test.mjs"
   },
   "dependencies": {
     "jsonc-parser": "3.3.1",

@@ -1,0 +1,11 @@
+{
+  "sha": "fad85de32c4be4e9c8bdcbe28b14bd0d7d9d7f03",
+  "argv": [
+    "bash",
+    "-c",
+    "python3 tools/pkg/test_asset_packs.py && python3 tools/pkg/test_aiverse_pkg.py && cd apps/studio-web && npx tsc --noEmit && node --test tests/assetPacks.test.mjs && npm run test:mock"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/asset-packs-a1-linux.log.txt",
+  "sha256": "5b4f31adc28a6ce6531626fc61344366326bed6495130745da1d11b957122fa1"
+}

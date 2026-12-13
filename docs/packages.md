@@ -53,6 +53,8 @@ python3 tools/pkg/aiverse_pkg.py create <template-id> ~/Games/New    # new proje
   project's packages have missing or changed files and restores them from `aiverse.lock`. Agents use the
   same through MCP: `package_search`, `package_info`, `package_status`, `package_add`, `package_remove`,
   `package_install`, `package_skill` (they run `aiverse_pkg.py` on the open project).
+- **Asset packs** (categories `characters`, `scenes`): read-only libraries in `content/packs/<id>/` whose items
+  are listed with `assets` and copied with `copy` before editing; see [asset-packs.md](asset-packs.md).
 
 ## Project templates come from the catalog
 

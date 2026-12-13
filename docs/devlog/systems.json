@@ -6271,12 +6271,12 @@
         },
         {
           "id": "asset-packs",
-          "status": "planned",
+          "status": "in-progress",
           "target": "4.1.0",
           "title": "Наборы ассетов в каталоге: персонажи VIVID и сцены",
           "titleEn": "Asset packs in the catalog: VIVID characters and scenes",
-          "text": "Каталог AIVERSE-PACKAGES получает готовые наборы без кода: персонажи VIVID, гардероб и сцены. Набор ставится в проект только для чтения, правка создаёт локальную копию; в Studio это вкладка «Наборы» рядом с плагинами.",
-          "textEn": "The AIVERSE-PACKAGES catalog gets ready-made packs without code: VIVID characters, wardrobe and scenes. A pack installs into the project read-only and editing makes a local copy; in Studio it is a Packs tab next to plugins."
+          "text": "Каталог AIVERSE-PACKAGES получил наборы без кода: категории «Персонажи (VIVID)» и «Сцены». Набор ставится в проект только для чтения, правка создаёт локальную копию; в Studio набор показывает свои предметы в окне Catalog. Первые наборы vivid-actors и vivid-heads (14 человек из MakeHuman CC0) выпущены; следующий — сцены природы.",
+          "textEn": "The AIVERSE-PACKAGES catalog has code-free packs: categories Characters (VIVID) and Scenes. A pack installs into the project read-only and editing makes a local copy; in Studio the Catalog window lists the pack items. The first packs vivid-actors and vivid-heads (14 people from MakeHuman CC0) are out; nature scenes come next."
         },
         {
           "id": "studio-plugin-registry",

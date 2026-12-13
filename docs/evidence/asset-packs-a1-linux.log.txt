@@ -1,0 +1,140 @@
+asset packs test: ok
+aiverse_pkg: ok
+TAP version 13
+# Subtest: pack categories and the action of every type
+ok 1 - pack categories and the action of every type
+  ---
+  duration_ms: 1.494402
+  type: 'test'
+  ...
+# Subtest: items are grouped by type, scenes first, sorted by localized title
+ok 2 - items are grouped by type, scenes first, sorted by localized title
+  ---
+  duration_ms: 8.547491
+  type: 'test'
+  ...
+# Subtest: contents line and copy results
+ok 3 - contents line and copy results
+  ---
+  duration_ms: 0.245844
+  type: 'test'
+  ...
+# Subtest: project maps for applying an environment
+ok 4 - project maps for applying an environment
+  ---
+  duration_ms: 0.224095
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 115.515716
+
+> @aiverse/studio-web@0.1.0 test:mock
+> node --experimental-strip-types --test tests/mock.test.mjs
+
+TAP version 13
+# Subtest: typed mock snapshots remain valid for browser demo
+ok 1 - typed mock snapshots remain valid for browser demo
+  ---
+  duration_ms: 1.864301
+  type: 'test'
+  ...
+# Subtest: mock Shader Graph endpoints return method-specific result shapes
+ok 2 - mock Shader Graph endpoints return method-specific result shapes
+  ---
+  duration_ms: 1.042818
+  type: 'test'
+  ...
+# Subtest: mock assets, materials and lighting use separate typed envelopes
+ok 3 - mock assets, materials and lighting use separate typed envelopes
+  ---
+  duration_ms: 0.22783
+  type: 'test'
+  ...
+# Subtest: mock viewport acknowledges layout, not a synthetic GPU frame
+ok 4 - mock viewport acknowledges layout, not a synthetic GPU frame
+  ---
+  duration_ms: 0.10741
+  type: 'test'
+  ...
+# Subtest: native-only editing rejects in DEMO mode
+ok 5 - native-only editing rejects in DEMO mode
+  ---
+  duration_ms: 0.21896
+  type: 'test'
+  ...
+# Subtest: entity authoring never writes through the browser demo
+ok 6 - entity authoring never writes through the browser demo
+  ---
+  duration_ms: 0.423123
+  type: 'test'
+  ...
+# Subtest: document mutation requires a native project
+ok 7 - document mutation requires a native project
+  ---
+  duration_ms: 0.257151
+  type: 'test'
+  ...
+# Subtest: browser demo never simulates native gameplay
+ok 8 - browser demo never simulates native gameplay
+  ---
+  duration_ms: 0.320378
+  type: 'test'
+  ...
+# Subtest: demo inspector groups entity fields into components and reorder keeps entities
+ok 9 - demo inspector groups entity fields into components and reorder keeps entities
+  ---
+  duration_ms: 1.636298
+  type: 'test'
+  ...
+# Subtest: project history in demo is explicitly unavailable and cannot mutate files
+ok 10 - project history in demo is explicitly unavailable and cannot mutate files
+  ---
+  duration_ms: 0.62267
+  type: 'test'
+  ...
+# Subtest: asset history demo is read-only
+ok 11 - asset history demo is read-only
+  ---
+  duration_ms: 0.21057
+  type: 'test'
+  ...
+# Subtest: browser demo cannot browse or mutate native asset recovery storage
+ok 12 - browser demo cannot browse or mutate native asset recovery storage
+  ---
+  duration_ms: 0.144064
+  type: 'test'
+  ...
+# Subtest: agent scoped history mutations require a native session
+ok 13 - agent scoped history mutations require a native session
+  ---
+  duration_ms: 0.129567
+  type: 'test'
+  ...
+# Subtest: demo transforms expose nine axes, keeping Enabled on the entity
+ok 14 - demo transforms expose nine axes, keeping Enabled on the entity
+  ---
+  duration_ms: 0.43815
+  type: 'test'
+  ...
+# Subtest: demo inspector values survive selection and follow undo and redo
+ok 15 - demo inspector values survive selection and follow undo and redo
+  ---
+  duration_ms: 0.924691
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 129.927704
