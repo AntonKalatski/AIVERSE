@@ -239,18 +239,35 @@ jobs:
       - name: Template packages (sample games from the package catalog)
         shell: bash
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/pkg/fetch_templates.py
-      - name: Build (universal, Xcode)
+      # Own Mac: arm64 only, Ninja (or Makefiles when Ninja is not installed) with ccache when present, in
+      # a kept tree. The universal Xcode build took ~2 h per push there and held the only Mac runner, so
+      # perf-regress waited for hours. The universal (arm64 + x86_64) Xcode build stays on hosted runs
+      # and in release packaging.
+      - name: Build (own Mac arm64, otherwise universal Xcode)
         run: |
-          cmake --preset macos
-          cmake --build build/macos --config Release -- -quiet
+          if [ "$AIVERSE_OWN_MAC" = "true" ]; then
+            if command -v ninja >/dev/null; then
+              dir=build/macos-ninja; bin=$dir/Release
+              cmake -S . -B "$dir" -G "Ninja Multi-Config" -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+            else
+              dir=build/macos-make; bin=$dir
+              cmake -S . -B "$dir" -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+            fi
+            cmake --build "$dir" --config Release --parallel "$(sysctl -n hw.ncpu)"
+          else
+            dir=build/macos; bin=$dir/Release
+            cmake --preset macos
+            cmake --build "$dir" --config Release -- -quiet
+          fi
+          { echo "MAC_BUILD=$dir"; echo "MAC_BIN=$bin"; } >> "$GITHUB_ENV"
       - name: Tests (all CTest cases)
-        run: ctest --test-dir build/macos -C Release --output-on-failure --no-tests=error -j3 -LE "$CTEST_GPU_LABELS"
+        run: ctest --test-dir "$MAC_BUILD" -C Release --output-on-failure --no-tests=error -j3 -LE "$CTEST_GPU_LABELS"
       - name: Bot matches
-        run: .github/scripts/headless-checksums.sh build/macos/Release/aiverse_headless checksums-macos-arm64.txt
+        run: .github/scripts/headless-checksums.sh "$MAC_BIN/aiverse_headless" checksums-macos-arm64.txt
       - name: Package .app and iOS project (aiversebuild)
         run: |
-          build/macos/Release/aiversebuild --project "$AIVERSE_TEMPLATES_DIR/skirmish" --target macos --out dist
-          build/macos/Release/aiversebuild --project "$AIVERSE_TEMPLATES_DIR/skirmish" --target ios --out dist
+          "$MAC_BIN/aiversebuild" --project "$AIVERSE_TEMPLATES_DIR/skirmish" --target macos --out dist
+          "$MAC_BIN/aiversebuild" --project "$AIVERSE_TEMPLATES_DIR/skirmish" --target ios --out dist
       - uses: actions/upload-artifact@v4
         with: { name: checksums-macos-arm64, path: checksums-*.txt }
       - uses: actions/upload-artifact@v4
