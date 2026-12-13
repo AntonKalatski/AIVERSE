@@ -4903,6 +4903,38 @@
       "contentPackages": []
     },
     {
+      "id": "aiverse-neural",
+      "package": null,
+      "path": "skills/ai/aiverse-neural/SKILL.md",
+      "domain": "gameplay",
+      "summary": "SYNAPSE on-device neural networks: ONNX inference CPU + GPU twins, NeuralPolicy ECS, deterministic int8 path, neural locomotion, image upscale, training scripts",
+      "side": "tools",
+      "runtime": "none",
+      "target": null,
+      "dependencies": [],
+      "backendDependencies": [],
+      "requiresOwner": null,
+      "source": "engine/neural/NeuralSession.h",
+      "keywords": [
+        "neural",
+        "network",
+        "onnx",
+        "inference",
+        "policy",
+        "machine learning",
+        "imitation",
+        "train",
+        "quantize",
+        "upscale",
+        "locomotion",
+        "нейросеть",
+        "нейросети",
+        "обучение",
+        "политика"
+      ],
+      "contentPackages": []
+    },
+    {
       "id": "aiverse-new-feature",
       "package": null,
       "path": "skills/workflow/aiverse-new-feature/SKILL.md",

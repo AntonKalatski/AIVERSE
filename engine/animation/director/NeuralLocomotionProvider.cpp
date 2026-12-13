@@ -1,9 +1,9 @@
 // SYNAPSE N5: neural locomotion provider. The network runs in NeuralSession (CPU reference / GPU twin of
 // NeuralOps.h); this file is sampling, phase integration and clip assembly (per frame control code, presentation data),
 // outside the GPU twin rule.
-#include "engine/neural/NeuralMotion.h"
+#include "engine/animation/director/NeuralLocomotionProvider.h"
 
-#include "engine/animation/director/ClipBake.h"
+#include "ClipBake.h"
 #include "engine/data/Json.h"
 #include "engine/neural/OnnxReader.h"
 

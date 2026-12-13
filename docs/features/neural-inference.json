@@ -52,8 +52,8 @@
     "tests/neural/fixtures/seek_policy.onnx",
     "tests/neural/fixtures/seek_policy_q.onnx",
     "docs/agent-handoffs/neural-inference-n4.md",
-    "engine/neural/NeuralMotion.h",
-    "engine/neural/NeuralMotion.cpp",
+    "engine/animation/director/NeuralLocomotionProvider.h",
+    "engine/animation/director/NeuralLocomotionProvider.cpp",
     "engine/neural/NeuralImage.h",
     "engine/neural/NeuralImage.cpp",
     "engine/neural/NeuralDataset.h",
@@ -65,7 +65,24 @@
     "tests/neural/fixtures/humanoid_locomotion.onnx.json",
     "tests/neural/fixtures/upscale_x2.onnx",
     "tests/neural/fixtures/meadow_192x128.ppm",
-    "docs/agent-handoffs/neural-inference-n5.md"
+    "docs/agent-handoffs/neural-inference-n5.md",
+    "apps/editor/core/NeuralModelOps.cpp",
+    "apps/editor/core/NeuralModelOps.h",
+    "apps/editor/core/Workspace.cpp",
+    "tests/neural_mcp.py",
+    "tools/mcp/audit_registry.py",
+    "apps/studio-web/src/panels/NeuralModelsPanel.tsx",
+    "apps/studio-web/src/panels/NeuralModelsPanel.css",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "skills/ai/aiverse-neural/SKILL.md",
+    "skills/catalog.json",
+    "tools/skills/catalog.py",
+    "tools/neural/capture_studio_panel.mjs",
+    "docs/devlog/entries/2026-12-13-ecs-synapse-neural.json",
+    "docs/agent-handoffs/neural-inference-n6.md"
   ],
   "traits": {
     "editable": true,
@@ -203,6 +220,8 @@
     "docs/evidence/neural-inference-n4-policy.json",
     "docs/evidence/neural-inference-n5-motion.json",
     "docs/evidence/neural-inference-n5-image.json",
-    "docs/evidence/neural-inference-n5-policy.json"
+    "docs/evidence/neural-inference-n5-policy.json",
+    "docs/evidence/neural-inference-n6-mcp.json",
+    "docs/evidence/neural-inference-n6-studio-web.json"
   ]
 }

@@ -1,0 +1,13 @@
+{
+  "sha": "dcc3083107d8d62663b1caf0e1f098bb5185d8ee",
+  "argv": [
+    "npm",
+    "--prefix",
+    "apps/studio-web",
+    "run",
+    "test:dock"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/neural-inference-n6-studio-web.log.txt",
+  "sha256": "698156bf8d0f774bba6484f10de8576baa85c14279b5d51066cac6d6234dc14b"
+}

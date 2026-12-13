@@ -8,7 +8,7 @@
 //   neural_motion_test tests/neural/fixtures --record locomotion.synds   (writes the sidecar next to the fixtures)
 //   python3 tools/neural/train_policy.py locomotion.synds --out tests/neural/fixtures/humanoid_locomotion.onnx \
 //       --hidden 96,96 --epochs 400
-#include "engine/neural/NeuralMotion.h"
+#include "engine/animation/director/NeuralLocomotionProvider.h"
 #include "engine/render/ProceduralHumanoid.h"
 
 #include <cmath>

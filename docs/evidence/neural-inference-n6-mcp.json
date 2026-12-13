@@ -1,0 +1,12 @@
+{
+  "sha": "dcc3083107d8d62663b1caf0e1f098bb5185d8ee",
+  "argv": [
+    "python3",
+    "tests/neural_mcp.py",
+    "/tmp/bn/aiversemcp",
+    "."
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/neural-inference-n6-mcp.log.txt",
+  "sha256": "4a462511d4148e3b0263cc566887976163d2bffa9459452eb26a94caed7ce768"
+}

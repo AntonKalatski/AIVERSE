@@ -15,7 +15,7 @@
 // Sequence params: providerParams.model (model path, resolved by the provider's resolver), .speed (m/s when the
 // sequence has no root path), .rootBone (as in the stub provider), .phase (start phase, 0..1).
 #pragma once
-#include "engine/animation/director/MotionProvider.h"
+#include "MotionProvider.h"
 #include "engine/neural/NeuralDataset.h"
 #include "engine/neural/NeuralSession.h"
 

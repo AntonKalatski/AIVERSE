@@ -1,0 +1,14 @@
+/* Neural Models: layout only; colours, type and controls come from the Studio UI tokens. */
+.nm__row { display: flex; flex-wrap: wrap; gap: var(--au-space-2, 8px); align-items: flex-end; margin-top: var(--au-space-2, 8px); }
+.nm__row label { display: flex; flex-direction: column; gap: 2px; font-size: var(--au-font-size-sm, 12px); color: var(--au-text-muted); flex: 1 1 200px; min-width: 0; }
+.nm__card { border: 1px solid var(--au-border); border-radius: var(--au-radius-md, 6px); background: var(--au-surface-2);
+  padding: 8px; margin-top: var(--au-space-2, 8px); display: flex; flex-direction: column; gap: 6px; }
+.nm__badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.nm__meta { color: var(--au-text-muted); font-size: var(--au-font-size-sm, 12px); }
+.nm__table { border-collapse: collapse; font-size: var(--au-font-size-sm, 12px); width: 100%; }
+.nm__table th, .nm__table td { text-align: left; padding: 2px 6px; border-bottom: 1px solid var(--au-border); font-variant-numeric: tabular-nums; }
+.nm__table th { color: var(--au-text-muted); font-weight: normal; }
+.nm__ops { display: flex; flex-wrap: wrap; gap: 4px; }
+.nm__op { font-size: var(--au-font-size-sm, 12px); padding: 1px 6px; border-radius: var(--au-radius-sm, 4px); border: 1px solid var(--au-border); }
+.nm__result { display: flex; flex-direction: column; gap: 2px; }
+.nm__values { font-size: var(--au-font-size-sm, 12px); font-variant-numeric: tabular-nums; word-break: break-all; }
