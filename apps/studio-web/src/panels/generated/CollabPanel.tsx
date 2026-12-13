@@ -7,6 +7,7 @@ import {
   StudioPanel, StudioSection, StudioBadge, StudioAlert, StudioEmptyState, StudioButton, StudioField,
   StudioInput, StudioTextarea, StudioCheckbox
 } from '../../ui';
+import { webAddressError } from '../../collab/webAddress';
 import { ago, canFollow, relayError, changeAuthor, filesSummary, historyRow, peerLeases, recoveryText, initials, linkState, maskInvite, onlinePeers, parseInvite, peerActivity, recentChanges, safeColor } from '../collabLogic';
 import './CollabPanel.css';
 
@@ -20,11 +21,13 @@ function Avatar({ name, color }: { name: string; color: string }) {
 }
 
 /** Collaborative session (docs/collab.md, C5): host or join, invite, participants, follow a camera, own undo,
- *  changes with authors. All state lives in the native MapCollabSession; this panel only calls studio.collab*. */
+ *  changes with authors. In the desktop Studio all state lives in the native MapCollabSession; in a browser
+ *  (C10) studio.collab* reach the browser's own participant (src/collab/webSession.ts), which can only join. */
 export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | null }) {
   const [status, setStatus] = useState<StudioCollabStatus | null>(null);
   const [name, setName] = useState(readName);
   const [invite, setInvite] = useState('');
+  const [address, setAddress] = useState('');
   const [localOnly, setLocalOnly] = useState(false);
   const [overInternet, setOverInternet] = useState(() => readRelay() !== '');
   const [relay, setRelay] = useState(readRelay);
@@ -64,7 +67,10 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
   const discard = () => run(() => invoke('studio.collabDiscardRecovery', {}));
   const loadHistory = () => run(async () => { setHistory((await invoke('studio.collabHistory', { limit: 200 })).entries); });
   const parsed = parseInvite(invite);
-  const join = () => run(async () => { const s = await invoke('studio.collabJoin', { ...identity(), invite: invite.trim() }); setInvite(''); return s; });
+  const join = () => run(async () => {
+    const s = await invoke('studio.collabJoin', { ...identity(), invite: invite.trim(), ...(!native && address.trim() ? { address: address.trim() } : {}) });
+    setInvite(''); return s;
+  });
   const leave = () => run(async () => { setFollowing(0); return invoke('studio.collabLeave', {}); });
   const step = (redo: boolean) => run(async () => { await invoke(redo ? 'studio.redo' : 'studio.undo', {}); });
   const view = (peer: StudioCollabPeer, mode: 'once' | 'follow' | 'stop') => run(async () => {
@@ -88,12 +94,10 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
       {error && <StudioAlert tone="danger" title="Session error">{error}</StudioAlert>}
       {active && status?.error && !error && <StudioAlert tone="warning" title="Last session problem">{status.error}</StudioAlert>}
       {note && <StudioAlert tone="success" title="Invite">{note}</StudioAlert>}
-      {!native ? <StudioEmptyState icon={<Users size={22}/>} title="Native Studio required"
-          description="Collaborative sessions run in the native Studio host; this browser preview cannot host or join."/> :
-       !projectLoaded ? <StudioEmptyState icon={<Users size={22}/>} title="No project"
+      {!projectLoaded ? <StudioEmptyState icon={<Users size={22}/>} title="No project"
           description="Open a project first. People who join must open the same project."/> :
        !active ? <>
-        {recoveryText(status) && <StudioAlert tone="warning" title="Unfinished session">
+        {native && recoveryText(status) && <StudioAlert tone="warning" title="Unfinished session">
           {recoveryText(status)}
           {!status?.recovery?.error && <> Restoring brings back the map and shared files as of the last accepted change and
             starts hosting again; people join with the new invite.</>}
@@ -108,7 +112,10 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
             <StudioInput id="collab-name" maxLength={64} value={name} placeholder="Studio" onChange={e => setName(e.currentTarget.value)}/>
           </StudioField>
         </StudioSection>
-        <StudioSection title="Host this scene">
+        {!native && <StudioAlert tone="neutral" title="Browser Studio">
+          This browser can join a session that a desktop Studio hosts: you see and edit the shared map in Hierarchy and
+          Inspector, with your own undo. Hosting, the Scene view and project files need the desktop Studio.</StudioAlert>}
+        {native && <StudioSection title="Host this scene">
           <p className="collab-hint">Everyone edits this map at the same time. Edits merge; each person undoes only their own.</p>
           <StudioCheckbox label="Over the internet, through my relay" checked={overInternet} onChange={e => setOverInternet(e.currentTarget.checked)}/>
           {overInternet ? <StudioField label="Relay address" htmlFor="collab-relay" error={relay.trim() ? relayError(relay) || undefined : undefined}
@@ -117,14 +124,18 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
           </StudioField> :
           <StudioCheckbox label="Only this computer (test with a second Studio)" checked={localOnly} onChange={e => setLocalOnly(e.currentTarget.checked)}/>}
           <StudioButton variant="primary" disabled={busy || !!relayProblem} loading={busy} onClick={() => void host()}><Radio size={14}/> Start session</StudioButton>
-        </StudioSection>
+        </StudioSection>}
         <StudioSection title="Join a session">
           <StudioField label="Invite" htmlFor="collab-invite" error={invite && !parsed.ok ? parsed.error : undefined}
             hint="Your map is replaced by the session map while you are in it">
             <StudioTextarea id="collab-invite" rows={2} spellCheck={false} value={invite} placeholder="aiverse-collab:1:…"
               onChange={e => setInvite(e.currentTarget.value)}/>
           </StudioField>
-          <StudioButton disabled={busy || !parsed.ok} onClick={() => void join()}><UserPlus size={14}/> Join</StudioButton>
+          {!native && <StudioField label="Address (optional)" htmlFor="collab-address" error={address.trim() ? webAddressError(address) || undefined : undefined}
+            hint="On an HTTPS page the browser needs a TLS relay: relay+wss://relay.example.org/<room>. Leave empty to use the invite's address.">
+            <StudioInput id="collab-address" spellCheck={false} value={address} placeholder="relay+wss://…" onChange={e => setAddress(e.currentTarget.value)}/>
+          </StudioField>}
+          <StudioButton disabled={busy || !parsed.ok || (!native && !!address.trim() && !!webAddressError(address))} onClick={() => void join()}><UserPlus size={14}/> Join</StudioButton>
         </StudioSection>
        </> : <>
         {status?.hosting && status.invite && <StudioSection title="Invite">
@@ -151,14 +162,14 @@ export default function CollabPanel({ snapshot }: { snapshot: StudioSnapshot | n
                 <span className="collab-muted">{peerActivity(peer)}</span>
                 {peerLeases(peer) && <span className="collab-lease">{peerLeases(peer)}</span>}
               </div>
-              <div className="collab-person-actions">
+              {native && <div className="collab-person-actions">
                 <StudioButton size="sm" variant="ghost" disabled={busy || !canFollow(peer)} title="Move your Scene camera to their view"
                   onClick={() => void view(peer, 'once')}><Eye size={13}/> View</StudioButton>
                 {following === peer.actor ?
                   <StudioButton size="sm" variant="ghost" disabled={busy} onClick={() => void view(peer, 'stop')}><VideoOff size={13}/> Stop</StudioButton> :
                   <StudioButton size="sm" variant="ghost" disabled={busy || !canFollow(peer)} title="Keep your camera on their view"
                     onClick={() => void view(peer, 'follow')}><Video size={13}/> Follow</StudioButton>}
-              </div>
+              </div>}
             </li>)}
           </ul>
           {!peers.length && <p className="collab-hint">Nobody else is here yet. Their selections and cameras appear in Scene in their colour.</p>}

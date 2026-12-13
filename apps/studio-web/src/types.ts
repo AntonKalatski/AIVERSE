@@ -807,7 +807,7 @@ export interface StudioParams {
   'studio.wind':Record<string,never>;
   'studio.collabStatus':Record<string,never>;
   'studio.collabHost':StudioCollabIdentity&{address?:string;port?:number;loopbackOnly?:boolean;recover?:boolean;relay?:string};
-  'studio.collabJoin':StudioCollabIdentity&{invite:string};
+  'studio.collabJoin':StudioCollabIdentity&{invite:string;/** Browser participant only: replaces the invite's address (relay+wss:// on HTTPS pages). */address?:string};
   'studio.collabLeave':Record<string,never>;
   'studio.collabPresence':{state:Pick<StudioCollabPeerState,'panel'|'field'|'status'>};
   'studio.collabFollow':{actor:number;mode:'once'|'follow'|'stop'};

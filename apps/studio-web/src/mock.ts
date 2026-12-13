@@ -1,5 +1,6 @@
 import type { StudioMethod, StudioParams, StudioResult, StudioSnapshot } from './types';
 import { mockBuildPanel, mockCloudBuildOp } from './mockCloudBuild';
+import { webCollabInvoke } from './collab/webCollabMock';
 
 let snapshot: StudioSnapshot = {
   project: { name: 'AIVERSE Demo', path: 'DEMO / no native project', dirty: false },
@@ -58,6 +59,9 @@ const clone = (): StudioSnapshot => ({ ...structuredClone(snapshot), history: { 
  // cannot narrow generic M through a runtime method comparison.
 export function mockInvoke<M extends StudioMethod>(method: M, params: StudioParams[M]): Promise<StudioResult[M]>;
 export async function mockInvoke(method: StudioMethod, params: StudioParams[StudioMethod]): Promise<StudioResult[StudioMethod]> {
+  // Browser participant of a collaborative session (docs/collab.md, C10): collab methods, and the scene while joined.
+  const web = webCollabInvoke(method, params);
+  if (web !== undefined) return web as StudioResult[StudioMethod];
   if(method.startsWith('studio.previewSession.')||method==='studio.previewPackage.openInstalled')throw new Error('Native Studio preview is unavailable in browser demo mode');
   if (method === 'studio.worldProcessDiagnostics') return {active:false} as StudioResult['studio.worldProcessDiagnostics'];
   if (method === 'studio.evolveState') return {active:false,regions:[]} as StudioResult['studio.evolveState'];
@@ -113,9 +117,6 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
         profiles:[],uniqueMasks:8,warnings:[]},scene:{}} as StudioResult['studio.wind'];
   }
   if(method==='studio.windSet')throw Error('Wind preview requires the native host');
-  if(method==='studio.collabStatus')return {active:false} as StudioResult['studio.collabStatus'];
-  if(method==='studio.collabHost'||method==='studio.collabJoin'||method==='studio.collabLeave'||method==='studio.collabPresence'||method==='studio.collabFollow'||method==='studio.collabHistory'||method==='studio.collabDiscardRecovery')
-    throw Error('Collaborative sessions require the native Studio host');
   if(method==='studio.nereidFlow')return {surfaces:[],computed:[]};
   if(method==='studio.nereidFlowSet')throw Error('NEREID flow editing requires the native host');
   if (method === 'studio.renderLighting') return { version: 1, indirect: 'off', direct: 'legacy', quality: 'high', probes: 8, layers: 4, spacing: 4, samples: 32, distance: 32, cpuBudgetMs: 2 } as StudioResult['studio.renderLighting'];

@@ -123,13 +123,39 @@ with the invite key, so the relay can neither read nor change the session, and s
 by the host exactly as on a LAN. The relay refuses a second host for a live room, unknown rooms, more than 32
 participants per room and oversized messages; when the relay or the host's link drops, the host registers the room
 again and participants reconnect on their own. The native client speaks ws:// only (no TLS), which is safe here
-because of the end-to-end sealing; put the relay behind a TLS proxy only if browsers need it.
+because of the end-to-end sealing; put the relay behind a TLS proxy when browsers on HTTPS pages join (C10).
 
     aiverse_collab_relay --port 47391          # on your server; open TCP 47391
     # Studio A: Collaboration > Over the internet > relay.example.org:47391 > Start session, send the invite
     # Studio B: Collaboration > Join > paste the invite
 
-The web Studio is not a participant yet: the HTML5 build of Studio has no native session (planned with C9 or later).
+## Browser participant (C10)
+
+The HTML5 Studio opened in a browser (no native host) joins a session that a desktop Studio hosts: Collaboration
+panel > Join with the invite. It keeps its own replica of the shared map and shows the map's entities in Hierarchy
+and their fields (name, position X / Z, owner, other scalar members) in Inspector; edits, reordering and deletion
+go out as its changes, Ctrl+Z undoes only its own, its selection is published as presence (the desktop Studios
+draw it in Scene and Hierarchy), and the panel lists the participants and recent changes. A browser cannot host
+(it cannot accept connections), has no Scene viewport (no camera to share or follow), does not edit terrain tiles
+and does not receive project files.
+
+The protocol is the same bytes as the native participant: `apps/studio-web/src/collab/` ports
+`engine/collab/Document` (`doc.ts`), `collab::Client` (`client.ts`), the sealed framing and challenge of
+`Link.cpp` and the participant half of `Relay.cpp` (`link.ts`), and XChaCha20-Poly1305 (`xchacha.ts`, WebCrypto
+has no ChaCha20; checked against Monocypher by the interop test). `mapView.ts` turns Inspector edits into
+id-addressed operations; `webSession.ts` is the browser's session and `webCollabMock.ts` routes `studio.collab*`
+and the scene methods to it while joined.
+
+Addresses: a page served over plain HTTP (local `npm run dev`, an intranet server) can use the invite as it is
+(`ws://` or `relay+ws://`). A page served over HTTPS may only open `wss://`: put the room relay behind a TLS proxy
+(Caddy, nginx) and type its address in the panel's optional Address field, e.g.
+`relay+wss://relay.example.org/collab/<room>` (the path before the room is passed to the proxy; the relay ignores
+it). Frames stay sealed end to end, so the proxy sees only ciphertext.
+
+Tests: `apps/studio-web/tests/collabMapView.test.mjs` (pure) and `tests/collabWebInterop.test.mjs`, which runs the
+browser code under Node against the native host helper `aiverse_collab_web_host` (CTest `collab_web_interop`):
+crypto equal to Monocypher, join directly and through the relay, edits both ways, insert / remove / undo,
+presence, convergence of all replicas, a wrong key never joins, and the Studio routing.
 
 ## Agents (C6)
 
@@ -152,5 +178,6 @@ tools are refused while in a session.
 | C5 | Presence in Studio: selections and cameras in Scene, follow a participant's camera, Collaboration panel (host/join/invite, participants, own undo, changes with authors), Hierarchy dots |
 | C6 | Agents as participants: name, undo, status, area lease; MCP `collab_*` tools; skill |
 | C7 | Host journal (`collab-journal.jsonl`), restore after a crash, full session history with authors |
-| C8 | Over the internet: self-hosted room relay `aiverse_collab_relay` (end-to-end sealed, reconnects); web Studio as a participant still open |
+| C8 | Over the internet: self-hosted room relay `aiverse_collab_relay` (end-to-end sealed, reconnects) |
+| C10 | Browser participant: the HTML5 Studio joins a session (TypeScript port of the protocol and XChaCha20-Poly1305), Hierarchy / Inspector on the shared map, own undo, presence; relay+wss for HTTPS pages |
 | C9 | Documentation, example, devlog with frames, roadmap done |

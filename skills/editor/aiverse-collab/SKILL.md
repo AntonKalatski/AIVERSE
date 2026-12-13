@@ -38,3 +38,6 @@ and by 32x32 terrain tile; the later write to the same field wins; Ctrl+Z (`stud
 6. JSON assets under `content/` (materials, graphs, data) are shared and merge per field: edit them with the
    normal tools. Binary assets (models, textures, audio) are not sent: put their paths in `lease` before
    changing them and tell the person to share them through version control.
+7. A browser Studio (HTML5, no native host) can join but never host: it edits entities in Hierarchy / Inspector,
+   not terrain tiles or files, and has no camera. To let a browser on an HTTPS page join, the relay must be behind
+   TLS and the person types `relay+wss://<host>[/<path>]/<room>` in the panel's Address field (docs/collab.md, C10).

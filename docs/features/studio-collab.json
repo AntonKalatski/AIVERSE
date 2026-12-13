@@ -54,7 +54,18 @@
     "engine/collab/Relay.h",
     "engine/collab/Relay.cpp",
     "tools/collab/relay_main.cpp",
-    "tests/collab/collab_relay_tests.cpp"
+    "tests/collab/collab_relay_tests.cpp",
+    "apps/studio-web/src/collab/xchacha.ts",
+    "apps/studio-web/src/collab/doc.ts",
+    "apps/studio-web/src/collab/client.ts",
+    "apps/studio-web/src/collab/link.ts",
+    "apps/studio-web/src/collab/mapView.ts",
+    "apps/studio-web/src/collab/webSession.ts",
+    "apps/studio-web/src/collab/webCollabMock.ts",
+    "apps/studio-web/src/collab/webAddress.ts",
+    "apps/studio-web/tests/collabMapView.test.mjs",
+    "apps/studio-web/tests/collabWebInterop.test.mjs",
+    "tests/collab/collab_web_host.cpp"
   ],
   "traits": {
     "editable": true,
@@ -213,6 +224,9 @@
     "docs/evidence/studio-collab-c8-web-linux.json",
     "docs/evidence/studio-collab-c8-typecheck-linux.json",
     "docs/evidence/studio-collab-c8-mcp-linux.json",
-    "docs/evidence/studio-collab-racy-studio-linux.json"
+    "docs/evidence/studio-collab-racy-studio-linux.json",
+    "docs/evidence/studio-collab-c10-interop-linux.json",
+    "docs/evidence/studio-collab-c10-mapview-linux.json",
+    "docs/evidence/studio-collab-c10-typecheck-linux.json"
   ]
 }
