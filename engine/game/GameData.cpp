@@ -182,6 +182,11 @@ void loadFlowFieldRules(const Json& ff, FlowFieldRules& fr, const std::string& w
 Rules loadRules(const Json& j) {
     if (needsExtends(j)) return loadRules(resolveExtends(j));   // "extends" / "abstract" entries (engine/data/JsonCompose.h)
     if (j.has("designs")) return loadRules(expandDesigns(j));   // agent-mech UD
+    // Module blocks whose parsers treat a non-object as "no block": a JSON text stored as a string (an agent's rules_set)
+    // would otherwise switch the whole module off without an error. null still means no block.
+    for (const char* block : {"encounters", "topDown", "arsenal", "careers", "commerce"})
+        if (j.has(block) && !j[block].isNull() && !j[block].isObject())
+            throw std::runtime_error(std::string(block) + ": expected an object");
     Rules r;
     if (j.has("minUnitSpeed")) {
         if (!j["minUnitSpeed"].isNumber() || j["minUnitSpeed"].fx().raw < 0)

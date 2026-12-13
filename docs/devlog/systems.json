@@ -7523,6 +7523,16 @@
           "titleEn": "Player mods",
           "text": "Игра принимает моды игроков: замену и добавление моделей, текстур и звуков, патчи правил и карт, интерфейс и игровую логику через Lua-двойники нативных модулей. Доверие как у плагинов Studio: мод с подписью Ed25519 автора, которого перечислила игра, работает с полными правами, остальные в песочнице с правами, которые открыла игра. Порядок загрузки задаёт игрок, конфликты файлов, ключей и логики видны в отчёте. В защищённой сборке моды не подменяют зашифрованный контент. Есть утилита автора (подпись, проверка, упаковка), MCP, панель Studio и skill.",
           "textEn": "A game accepts its players' mods: new and replaced models, textures and sounds, patches of rules and maps, UI, and gameplay logic through Lua twins of native modules. Trust works like Studio plugins: a mod signed (Ed25519) by an author the game lists runs with full permissions, others run sandboxed with the permissions the game opens. The player sets the load order; file, key and logic conflicts are reported. In a protected build mods never replace the encrypted content. Comes with an author tool (sign, verify, pack), MCP, a Studio panel and a skill."
+        },
+        {
+          "id": "rules-module-block-not-object",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Правила: блок модуля, который не объект, — ошибка загрузки, а не тихо выключенный модуль",
+          "titleEn": "Rules: a module block that is not an object is a loader error, not silently off",
+          "text": "Блоки encounters, topDown, arsenal, careers и commerce, которые не объект и не null, теперь дают ошибку загрузки правил.",
+          "textEn": "The parsers of the rules blocks encounters, topDown, arsenal, careers and commerce treated a value that is not an object as no block, so a block that rules_set stored as a JSON string switched the whole module off without an error. game::loadRules now throws \"<block>: expected an object\" for such a value; null still means no block. rules_set rolls back and reports the error, and match start fails with the same message."
         }
       ]
     }

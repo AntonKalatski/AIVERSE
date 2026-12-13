@@ -1,0 +1,140 @@
+{
+  "schema": 1,
+  "id": "rules-module-block-not-object",
+  "owner": "gameplay",
+  "changed_paths": [
+    "engine/game/GameData.cpp",
+    "tests/tests.cpp",
+    "tests/tests_encounters.inc",
+    "tests/tests_rules_split.inc"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "game::loadRules in engine/game/GameData.cpp throws \"<block>: expected an object\" when encounters, topDown, arsenal, careers or commerce is present, not null and not an object.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The check sits in the shared rules loader that rules_set and match start already call; the module parsers are unchanged.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "pass",
+      "note": "No C++ or Lua API signature change; loadRules keeps its signature and only rejects more invalid input.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction turns silently ignored input into a loader error without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "rules_set with the block as a JSON string returns \"rules rejected by the loader: encounters: expected an object\" and rolls back (rules_split_editor_saves_back). Fork CI and local results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction turns silently ignored input into a loader error without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction turns silently ignored input into a loader error without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "rules.json is not rewritten when rules_set is refused (rules_split_editor_saves_back). Fork CI and local results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction turns silently ignored input into a loader error without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "pass",
+      "note": "Five key lookups once per rules load; nothing per tick.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC and Linux gcc/clang pass; macOS not run (Mac quick gate asked of the project owner). Fork CI and local results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Simulation setup fails with \"encounters: expected an object\" for a non-object block (encounters_rules_parse_and_errors). Fork CI and local results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction turns silently ignored input into a loader error without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "aiverse_rules_load, encounters_rules_parse_and_errors and rules_split_editor_saves_back pass on Windows MSVC and Linux gcc/clang; full aiverse_tests passes on all three. Fork CI and local results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A code comment at the check states why a non-object block is an error and that null still means no block.",
+      "evidence": [
+        "docs/agent-handoffs/rules-module-block-not-object-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction turns silently ignored input into a loader error without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

@@ -188,6 +188,13 @@ TEST(rules_split_editor_saves_back) {
     const bool lastInMore = Json::parse(d.get("rules/more/units.json"))["types"].has(lastType);
     CHECK(Json::parse(d.get(lastInMore ? "rules/more/units.json" : "rules/types.json"))["types"].has("scout"));
     CHECK(!Json::parse(d.get("rules.json")).has("types") && Json::parse(d.get("rules.json")).has("include"));
+    // a module block sent as a JSON string (agents do this) is refused and rolled back, not stored as a silently ignored string
+    const std::string rootBeforeBlock = d.get("rules.json");
+    p.set("path", Json::string("encounters"));
+    p.set("value", Json::string(R"({"bosses": {}})"));
+    Json bad = ws.call("rules_set", p);
+    CHECK(bad.has("error") && bad.getStr("error").find("encounters: expected an object") != std::string::npos);
+    CHECK(!ws.project.rulesJson.has("encounters") && d.get("rules.json") == rootBeforeBlock);
     // rules_get shows the files; a game file write to a rules part is refused
     Json g = ws.call("rules_get", Json::parse(R"({"path": "resources"})"));
     CHECK(g["files"].size() == 3);

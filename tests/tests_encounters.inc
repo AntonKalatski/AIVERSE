@@ -114,6 +114,16 @@ TEST(encounters_rules_parse_and_errors) {
     auto plain = makeSimJson(R"({"types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}})", encMap(R"({"type":"u","owner":1,"pos":[3.5,3.5]})"));
     CHECK(mod(*plain).encounters() && !mod(*plain).encounters()->active() && !mod(*plain).encounters()->store(*plain));
     run(*plain, 0.5);
+    // "encounters": null is no block; a block that is not an object (an agent's rules_set with the JSON as a string) is an error,
+    // not a silently inactive boss
+    auto nulled = makeSimJson(R"({"types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}, "encounters": null})", encMap(""));
+    CHECK(!mod(*nulled).encounters()->active());
+    for (const char* bad : {R"("{\"bosses\": {}}")", "true", "[]", "3"}) {
+        const std::string r = std::string(R"({"types": {"u": {"health": {"max": 10}, "move": {"speed": 1}}}, "encounters": )") + bad + "}";
+        bool threw = false;
+        try { makeSimJson(r, encMap("")); } catch (const std::exception& e) { threw = std::string(e.what()).find("encounters: expected an object") != std::string::npos; }
+        CHECK(threw);
+    }
 }
 
 TEST(encounters_boss_phases_attacks_adds_and_defeat) {

@@ -236,6 +236,15 @@ TEST(aiverse_rules_load) {
     bool threw = false;
     try { game::loadRules(Json::parse(R"({"types":{"a":{"produces":["nope"]}}})")); } catch (const std::exception&) { threw = true; }
     CHECK(threw);
+    // module blocks: null is no block; anything else that is not an object (e.g. the JSON stored as a string) is an error
+    for (const char* block : {"encounters", "topDown", "arsenal", "careers", "commerce"}) {
+        game::loadRules(Json::parse(std::string(R"({"types": {"u": {"health": {"max": 10}}}, ")") + block + R"(": null})"));
+        for (const char* bad : {R"("{\"bosses\": {}}")", "false", "[]", "3"}) {
+            std::string what;
+            try { game::loadRules(Json::parse(std::string(R"({"types": {"u": {"health": {"max": 10}}}, ")") + block + "\": " + bad + "}")); } catch (const std::exception& e) { what = e.what(); }
+            CHECK(what == std::string(block) + ": expected an object");
+        }
+    }
 }
 
 TEST(aiverse_pathfinding_avoids_water) {
