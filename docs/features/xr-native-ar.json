@@ -86,7 +86,7 @@
     },
     "platforms": {
       "status": "not_run",
-      "note": "Mapping tested on Linux. ARCore file syntax-checked on Linux against arcore_c_api.h; no NDK build, no ARCore device (A05s lacks ARCore: start-without-AR only). ARKit build and iPhone not run.",
+      "note": "Mapping tested on Linux. ARCore file syntax-checked on Linux against arcore_c_api.h. ARKit .mm syntax-checked clean on Mac (iPhoneOS 26.2 SDK, main b1d71bbe). A05s regression (default build, no ARCore) starts fine on main 9c211f6b. Not run: AIVERSE_ARCORE APK, ARCore device, iPhone.",
       "evidence": [
         "tests/xr/ar_native_mapping_tests.cpp"
       ]

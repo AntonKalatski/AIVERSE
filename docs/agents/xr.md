@@ -280,4 +280,7 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   Galaxy A05s has no ARCore: it checks only that the app starts without AR), the ARKit build and an iPhone (Mac
   syntax build requested through the coordinator).
 - Fix after the Mac syntax check (iPhoneOS 26.2 SDK): the constant is `ARFrameSemanticSceneDepth`; no other errors.
+- Device checks (coordinator, 2026-12-13): `xcrun --sdk iphoneos clang++ -fsyntax-only -fobjc-arc` of `ArKitBackend.mm`
+  clean on main b1d71bbe (exit 0, no warnings). Galaxy A05s regression on main 9c211f6b: Android export (no ARCore)
+  installs and starts, menu first frame 4516 ms. Still NOT RUN: an `AIVERSE_ARCORE=ON` APK, ARCore/ARKit devices.
 
