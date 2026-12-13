@@ -26,7 +26,6 @@ static bool throws(const std::function<void()> &f) {
     }
     return false;
 }
-static const double pi = 3.14159265358979323846;
 static double volume(const Mesh &m) {
     double v = 0;
     for (size_t i = 0; i < m.indices.size(); i += 3) {
