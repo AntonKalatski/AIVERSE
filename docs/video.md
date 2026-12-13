@@ -4,7 +4,7 @@ REEL plays video inside the engine (video textures, in-world screens, full-scree
 and records gameplay to an MP4 file with one button. It is shared engine code under `engine/video/`; games
 only reference video files and components, and there is no game-specific code in it.
 
-Status: planned for release 4.2.0. Stage V1 (core) is in progress; see the stage table below.
+Status: planned for release 4.2.0. Stage V1 (core) is in main; stage V2 (playback in games) is in progress; see the stage table below.
 
 ## What exists and what REEL reuses
 
@@ -78,11 +78,33 @@ the platform hardware codecs listed above, so there is no engine algorithm to po
 | Stage | Content | State |
 |---|---|---|
 | V0 | Plan, roadmap items for 4.2.0, feature manifest, site | done |
-| V1 | Core: MP4/MOV demux + mux, color conversion + GPU twin, built-in Motion-JPEG/PCM codec, media clock, CPU `VideoFrameReader`; tests on Linux | in progress |
-| V2 | Video textures: ECS components and system, texture upload, sound of a video into the mixer, in-world screens; MCP, Studio panel, skill | planned |
+| V1 | Core: MP4/MOV demux + mux, color conversion + GPU twin, built-in Motion-JPEG/PCM codec, media clock, CPU `VideoFrameReader`; tests on Linux | done |
+| V2 | Video textures: ECS components and system, texture upload, sound of a video into the mixer, in-world screens; MCP, Studio panel, skill | in progress: player, texture, sound voice, ECS system, screen binding, MCP `video_*`, skill done; Studio panel and client wiring next |
 | V3 | Platform decoders: VideoToolbox, AMediaCodec, Media Foundation, WebCodecs / `<video>`; live camera capture (`CameraCapture`) | planned |
 | V4 | Clip recording: one-button record (InputFlow action, Studio button, MCP), GPU NV12 + async readback, platform H.264/AAC encoders, built-in fallback | planned |
 | V5 | Instant replay (last N seconds), full-screen skippable clips, devlog with frames, web demo | planned |
 
 Mac, Android and Windows codec backends are verified on real devices before the feature is called ready; Linux
 results do not stand in for them.
+
+## Using it (stage V2)
+
+An entity plays a video with two components (`engine/video/VideoComponents.h`):
+
+```cpp
+world.add<video::VideoSource>(e, {.path = "videos/intro.mp4", .loop = true});
+world.add<video::VideoPlayback>(e);          // autoplay starts it; write playing / positionUs + ++seekSerial
+```
+
+`video::VideoSystem::update(world, dtUs, host)` runs once per presented frame on the presentation side. It opens
+the file through `host.resolve`, keeps a `VideoPlayer` (decode-ahead worker), uploads the current picture into a
+`VideoTexture` (`host.device`), and plays the clip's sound as a voice of `host.audio` on the Voice bus
+(`AudioEngine::playClip`, positional when `VideoSource::positional` and `host.position` give a place). While the
+sound plays, its voice time is the clock, so the picture follows what is heard; otherwise game time drives it.
+`VideoSystem::texture(e)` is the texture to sample; `bindVideoScreen(model, material, tex, w, h)`
+(`VideoScreen.h`) puts it on a model material as base colour and emission (an in-world display).
+
+Persistence: `registerVideoComponents` registers `aiverse.video.source` v1 and `aiverse.video.playback` v1.
+Playback state is presentation: gameplay never reads the position; multiplayer replicates play/pause/seek only.
+
+MCP: `video_codecs`, `video_info`, `video_frame` (picture at a time as PNG). Skill: `skills/visuals/aiverse-video`.

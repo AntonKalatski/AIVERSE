@@ -1,0 +1,12 @@
+REEL video core: PASS
+REEL video player: PASS
+  h264.mp4: decodable=False (no decoder for video codec h264 (avc1) in this build)
+REEL video ops: PASS
+REEL ffmpeg interop: PASS
+PASS tools/list == mcp_registry (count, names, guiOnly metadata)
+FEATURE {"declared_status": "not_run", "id": "reel-video", "missing": [], "registration": "registered", "runtime_verification": "not_run", "tools": ["video_codecs", "video_frame", "video_info"]}
+NOTE: authoring and GPU validation still need dedicated per-system tests.
+0 error(s), 0 warning(s)
+Validated 321 skills, 25 intents and isolated library mappings
+genre-free engine: 1 files with debt, ident 0, game 0, word 5
+numeric mode: no REEL files reported

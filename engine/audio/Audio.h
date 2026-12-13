@@ -224,6 +224,10 @@ public:
     // ---- playback
     VoiceId play(SoundId id, const PlayParams& p = {});
     VoiceId play(std::string_view name, const PlayParams& p = {}) { return play(find(name), p); }
+    // A clip that is not in the bank (the sound of a video, generated audio): an ordinary voice on `bus`, positional
+    // with `distance` when p.positional. voiceState()/setVoice()/pauseVoice()/seekVoice()/stop() work as for play().
+    VoiceId playClip(std::shared_ptr<const Clip> clip, const PlayParams& p = {}, Bus bus = Bus::Sfx,
+                     const DistanceDef& distance = {});
     void stop(VoiceId v, float fadeSeconds = 0.05f);
     // busMask: bit (1 << Bus) of the buses whose voices stop (default every bus)
     void stopAll(float fadeSeconds = 0.1f, uint32_t busMask = ~0u);
