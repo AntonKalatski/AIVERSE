@@ -30,3 +30,8 @@ The neural locomotion provider moved from engine/neural/NeuralMotion.{h,cpp} (si
 engine/animation/director/NeuralLocomotionProvider.{h,cpp} (presentation tier), so the animation code depends on
 engine/neural and not the other way round. `check_layers.py`: no SYNAPSE edges left; neural_motion_test PASS. The
 remaining new inversion engine/platform/web/WebXrHost.h -> engine/xr belongs to the XR work.
+
+## N7 Metal (reported by the Mac thread through the coordinator, 2026-12-13 03:40 UTC, fresh main)
+compute_gpu_metal SYNAPSE: dense 9.54e-7, conv 7.15e-7 (split 7.15e-7), norms 9.54e-7, pointwise 2.38e-7, recurrent
+2.09e-7, quantized deterministic bit-exact max err 0 (also split dispatch). neural_tests, neural_policy_test,
+neural_motion_test, neural_image_test: PASS. Android: NOT RUN yet.

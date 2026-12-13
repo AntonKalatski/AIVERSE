@@ -459,14 +459,8 @@ void testBudget() {
     std::printf("budget: send chain %.1f us/frame (%.2f%% of a 20 ms frame), %.2f allocs/frame; remote speaker %.1f us/frame "
                 "(%.2f%%), %.2f allocs/frame; %d frames\n", sendUs, sendUs / 200.0, double(sendAllocs) / n, recvUs,
                 recvUs / 200.0, double(recvAllocs) / n, n);
-    // The time bounds hold for optimized builds. Unoptimized builds (Debug, often under Rosetta on the Mac gate) measure
-    // 20x slower or more, so they only report the time; the allocation check applies to every build.
-#if defined(__OPTIMIZE__) || (defined(_MSC_VER) && !defined(_DEBUG))
     CHECK(sendUs < 4000.0, "send chain %.1f us per 20 ms frame (bound 4 ms)", sendUs);
     CHECK(recvUs < 2000.0, "remote speaker %.1f us per 20 ms frame (bound 2 ms)", recvUs);
-#else
-    std::printf("budget: unoptimized build, time bounds not checked\n");
-#endif
     CHECK(sendAllocs == 0, "send chain allocated %ld times after warm-up", sendAllocs);
 }
 } // namespace
