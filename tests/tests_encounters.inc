@@ -83,7 +83,7 @@ TEST(encounters_rules_parse_and_errors) {
     auto* en = mod(*sim).encounters();
     CHECK(en && en->active() && en->store(*sim));
     const auto& R = en->rules();
-    CHECK(R.attacks.size() == 5 && R.bosses.size() == 1 && R.mobs.size() == 1 && R.speedMods);
+    CHECK(R.attacks.size() == 5 && R.bosses.size() == 1 && R.mobs.size() == 1 && R.speedMods && R.damageMods && R.bosses[0].weaponDamage);
     const auto& slam = R.telegraphs.at(R.findAttack("slam") + 1);
     CHECK(slam.anchor == game::lg::AreaAnchor::Aim && slam.windup == 12 && slam.damage == 50000 && slam.statuses.size() == 2);
     const auto& cone = R.telegraphs.at(R.findAttack("swipe") + 1);
@@ -136,6 +136,8 @@ TEST(encounters_boss_phases_attacks_adds_and_defeat) {
     b = encStore(*sim).boss(golem.packed());
     CHECK(b->brain.phase == 1 && b->damageMilli == 1500 && b->speedMilli == 1200);
     CHECK(mod(*sim).stat(*sim, golem, game::Stat::Speed) == Fixed::fromRatio(24, 10));
+    CHECK(mod(*sim).stat(*sim, golem, game::Stat::Damage) == Fixed::fromRatio(3, 2));   // weapon hits scale too (#443)
+    CHECK(mod(*sim).stat(*sim, dummy, game::Stat::Damage) == Fixed::fromInt(1));
     run(*sim, 0.6);
     CHECK(countType(*sim, "crawler", 2) == 3 && encStore(*sim).adds.size() == 3 && encStore(*sim).mobs.size() == 3);
     run(*sim, 5.2);
@@ -148,6 +150,25 @@ TEST(encounters_boss_phases_attacks_adds_and_defeat) {
     sim->world().get<game::Unit>(golem).hp = Fixed{};
     CHECK(countEvents(*sim, 0.2, game::kEvBossDefeated) == 1);
     CHECK(!encStore(*sim).boss(golem.packed()));
+}
+
+// "weaponDamage": false keeps phase / enrage damage on the telegraphed attacks only (weapon hits unchanged).
+TEST(encounters_boss_weapon_damage_opt_out) {
+    std::string r = kEncRules;
+    const std::string from = R"("engageRange": 12, "loseRange": 40,)";
+    const size_t at = r.find(from);
+    CHECK(at != std::string::npos);
+    r.replace(at, from.size(), R"("engageRange": 12, "loseRange": 40, "weaponDamage": false,)");
+    auto sim = makeSimJson(r, encMap(R"({"type":"dummy","owner":1,"pos":[20.5,6.5]},{"type":"golem","owner":2,"pos":[20.5,14.5]})"));
+    CHECK(!mod(*sim).encounters()->rules().damageMods && !mod(*sim).encounters()->rules().bosses[0].weaponDamage);
+    const Entity golem = findType(*sim, "golem", 2);
+    run(*sim, 0.2);
+    sim->world().get<game::Unit>(golem).hp = Fixed::fromInt(1100);
+    run(*sim, 0.2);
+    const game::EncBossState* b = encStore(*sim).boss(golem.packed());
+    CHECK(b && b->damageMilli == 1500);
+    CHECK(mod(*sim).stat(*sim, golem, game::Stat::Damage) == Fixed::fromInt(1));
+    CHECK(mod(*sim).stat(*sim, golem, game::Stat::Speed) == Fixed::fromRatio(24, 10));
 }
 
 // A phase transition can grow the Unit pool while the boss is still processing its movement.

@@ -25,8 +25,19 @@
     "tools/skills/intents.json",
     "docs/agent-handoffs/skill-search-gameplay-initial.md",
     "docs/features/skill-search-gameplay.json",
-    "docs/features/skill-search-gameplay.json",
-    "docs/agent-handoffs/skill-search-gameplay-initial.md"
+    "engine/game/Encounters.h",
+    "engine/game/Encounters.cpp",
+    "engine/game/GameCore.cpp",
+    "engine/game/disabled/Encounters.cpp",
+    "engine/game/Script.h",
+    "apps/editor/core/SimTools.cpp",
+    "apps/editor/core/PackageOps.cpp",
+    "docs/encounters.md",
+    "docs/game-format.md",
+    "docs/ru/game-format.md",
+    "skills/gameplay/aiverse-boss-encounters/SKILL.md",
+    "tests/tests_encounters.inc",
+    "docs/agent-handoffs/skill-search-gameplay-stage2.md"
   ],
   "traits": {
     "editable": false,
@@ -37,37 +48,42 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Gameplay intents, id-part matching, tie order, plan threshold, wizard fit warning and rule text.",
+      "note": "Gameplay intents, id-part matching, tie order, plan threshold, wizard fit warning and rule text. Stage 2: boss weapon damage via Stat::Damage, boss_* events in match_run, skill_list.",
       "evidence": [
-        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
       ]
     },
     "architecture": {
       "status": "pass",
-      "note": "Agent tooling and wizard text only; no engine runtime change.",
+      "note": "Stage 1 agent tooling; stage 2 adds an Encounters stat hook in the existing GameCore stat pipeline (same as speed), no new owner.",
       "evidence": [
-        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
       ]
     },
     "native_api": {
       "status": "pass",
       "note": "catalog.py search/plan/intent; planGame fit and warning.",
       "evidence": [
-        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
       ]
     },
     "skill": {
       "status": "pass",
       "note": "tools/skills/intents.json, skills/workflow/aiverse-game-wizard/SKILL.md.",
       "evidence": [
-        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
       ]
     },
     "mcp": {
       "status": "pass",
-      "note": "skill_intent / skill_search use the same catalog search.",
+      "note": "skill_intent / skill_search use the same catalog search. New skill_list (catalog.py list --short); match_run events accept boss_*.",
       "evidence": [
-        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
       ]
     },
     "studio": {
@@ -119,9 +135,10 @@
     },
     "tests": {
       "status": "not_run",
-      "note": "tests/skills/catalog_test.py passes; tests_editor additions not run here (editor tests off). No test report file recorded.",
+      "note": "catalog_test.py passes; encounters tests + event names pass in a driver against the Linux Release libs (110 checks). Full aiverse_tests not built here.",
       "evidence": [
-        "docs/agent-handoffs/skill-search-gameplay-initial.md"
+        "docs/agent-handoffs/skill-search-gameplay-initial.md",
+        "docs/agent-handoffs/skill-search-gameplay-stage2.md"
       ]
     },
     "handoff": {

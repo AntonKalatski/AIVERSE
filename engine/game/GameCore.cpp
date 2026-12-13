@@ -913,6 +913,7 @@ Fixed GameCore::stat(Simulation& sim, Entity e, Stat s) const {
             if (rules_.originals) add += playerModsStat(sim, owner, u.type, s, mul);   // forges, morale
             if (s == Stat::Speed && fields_ && fields_->hasSpeed()) if (auto* tr = w.tryGet<Transform>(e)) mul *= fields_->speedMul(sim, tr->pos, owner);   // grid fields
             if (s == Stat::Speed && encounters_ && encounters_->hasSpeed()) mul *= encounters_->speedMul(sim, e);   // boss phase / enrage speed
+            if (s == Stat::Damage && encounters_ && encounters_->hasDamage()) mul *= encounters_->damageMul(sim, e);   // boss phase / enrage weapon damage
             if (s == Stat::Speed && env_ && env_->active()) env_->speed(sim, e, add, mul);   // environment: wind, zones, weather, trample fields
             if (s == Stat::Speed && native_.has(kHookSpeed)) native_.unitSpeed(const_cast<GameCore&>(*this), sim, e, add, mul);
         },

@@ -31,6 +31,9 @@ owners and for planning the same mechanics as data. The rules block currently ru
 5. Views: draw `TelegraphView` (shape, pose, `progressMilli` fill) with `telegraphDecal` -> `GameGroundCanvas` /
    Lua `view.draw_ground`; status visuals follow `StatusViewEvent` (one per instance, Ground or ModelTop anchor).
    Presentation reads these records only.
+   In a game's rules (`"encounters"` block, docs/encounters.md) a phase / enrage `damage` multiplier also scales the
+   boss's ordinary weapon hits through the `damage` stat; `"weaponDamage": false` on the boss keeps them unchanged.
+   `match_run {events: ["boss_enraged", ...]}` logs the boss events, so a fight can be checked from a bot match.
 6. Determinism: Fixed math, integer ticks, one step per object per tick (repeated/backwards ticks return nullopt and
    leave the state unchanged); RNG only through the passed `Random&` (sim.rng() or one saved with the sim): weighted
    patterns, variant choice and wander legs. Targets are processed in ascending id.

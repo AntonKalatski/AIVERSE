@@ -71,14 +71,22 @@ Json mapForSim(Json map, const std::string& gameDir) {
 
 Fixed toFixed(double v) { return Fixed::fromRaw(int64_t(std::llround(v * double(Fixed::kOne)))); }
 
-const char* simEventName(uint16_t type) { return type < kEventCount ? kEventNames[type] : ""; }
+// Events after kEvFortified (raids, progression, boss encounters, ...) use their Lua on() names (Script.cpp).
+const char* simEventName(uint16_t type) {
+    if (type < kEventCount) return kEventNames[type];
+    const char* n = script::simEventName(type);
+    return n ? n : "";
+}
 int simEventByName(const std::string& name) {
     for (size_t i = 1; i < kEventCount; ++i) if (name == kEventNames[i]) return int(i);
-    return -1;
+    const int t = script::simEventType(name);
+    return t >= int(kEventCount) ? t : -1;
 }
 std::string simEventNames() {
     std::string s;
     for (size_t i = 1; i < kEventCount; ++i) s += (i > 1 ? ", " : "") + std::string(kEventNames[i]);
+    for (uint32_t t = uint32_t(kEventCount); t <= uint32_t(kEvAttackReleased); ++t)   // kEvAttackReleased: last GameEvent
+        if (const char* n = script::simEventName(uint16_t(t))) s += ", " + std::string(n);
     return s;
 }
 const char* orderName(OrderType t) {

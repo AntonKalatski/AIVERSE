@@ -210,6 +210,7 @@ EncounterRules Encounters::parse(const Json& j, const Rules& rules, uint32_t rat
         ed.engage = nonNeg(b, "engageRange", ed.engage, w);
         ed.lose = fxMax(ed.engage, nonNeg(b, "loseRange", fxMax(ed.lose, ed.engage), w));
         ed.approach = nonNeg(b, "approach", ed.approach, w);
+        ed.weaponDamage = b.getBool("weaponDamage", true);
         for (auto& s : b["immune"].items()) ed.immune.push_back(int16_t(statusIdx(rules, s.str(), w + ".immune")));
         std::sort(ed.immune.begin(), ed.immune.end());
         lg::BossDef bd; bd.id = int64_t(ed.type) + 1;
@@ -272,6 +273,11 @@ EncounterRules Encounters::parse(const Json& j, const Rules& rules, uint32_t rat
             if (bd.enrage.speedMilli != 1000) R.speedMods = true;
         }
         if (!lg::valid(bd, R.telegraphs)) fail(w, "invalid boss (phases, ranges or multipliers out of bounds)");
+        if (ed.weaponDamage) {
+            bool scaled = bd.enrage.damageMilli != 1000;
+            for (auto& pd : bd.phases) scaled = scaled || pd.damageMilli != 1000;
+            if (scaled) R.damageMods = true;
+        }
         R.bossOfType[ed.type] = int16_t(R.bosses.size());
         R.bossSet[bd.id] = std::move(bd);
         R.bosses.push_back(std::move(ed));
@@ -453,6 +459,17 @@ Fixed Encounters::speedMul(Simulation& sim, Entity e) const {
     if (!st) return kOne;
     const EncBossState* b = st->boss(e.packed());
     return b && b->speedMilli != 1000 ? Fixed::fromRatio(b->speedMilli, 1000) : kOne;
+}
+
+Fixed Encounters::damageMul(Simulation& sim, Entity e) const {
+    EncounterStore* st = store(sim);
+    if (!st) return kOne;
+    const EncBossState* b = st->boss(e.packed());
+    if (!b || b->damageMilli == 1000) return kOne;
+    const auto* u = sim.world().tryGet<Unit>(e);
+    if (!u || u->type >= R_.bossOfType.size() || R_.bossOfType[u->type] < 0) return kOne;
+    if (!R_.bosses[size_t(R_.bossOfType[u->type])].weaponDamage) return kOne;
+    return Fixed::fromRatio(b->damageMilli, 1000);
 }
 
 bool Encounters::wavesAllowed(Simulation& sim, uint8_t player) const {

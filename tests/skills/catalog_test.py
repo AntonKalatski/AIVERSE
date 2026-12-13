@@ -124,3 +124,11 @@ def _plan(q):
 assert 'error' in _plan('add a weather radar satellite network')
 assert 'aiverse-inventory' in _plan('добавь инвентарь')['result']['requested']
 print('Skill plan threshold passed')
+
+# skill_list (#443): one short "id: first clause" line per skill, so a model can choose from the whole catalog.
+assert m.short_summary('Telegraphed area attacks, statuses and boss phases; mobs')=='Telegraphed area attacks'
+assert len(m.short_summary('x'*300))==90
+_short=json.loads(_sp.run([sys.executable,str(ROOT/'tools/skills/catalog.py'),'list','--short','--json'],capture_output=True,text=True).stdout)['result']
+assert len(_short)==len(entries) and all(isinstance(x,str) and x.split(': ',1)[0] in entries for x in _short)
+assert sum(len(x) for x in _short)<40000,sum(len(x) for x in _short)
+print('Skill short list passed')

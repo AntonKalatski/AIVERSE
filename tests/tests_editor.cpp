@@ -1841,3 +1841,14 @@ TEST(ktx2_astc6x6_and_packaging_writer) {
         CHECK(parseKtx2(ktx2, ci, err) && ci.format == BlockFormat::ASTC_6x6 && ci.levels.size() == 5 && ci.srgb);
     }
 }
+
+// match_run / scenario event filters know the events after kEvFortified by their Lua names (#443: boss_*).
+TEST(editor_sim_event_names_cover_boss_events) {
+    using namespace aiverse::editor;
+    CHECK(simEventByName("boss_enraged") == int(game::kEvBossEnraged));
+    CHECK(simEventByName("telegraph_strike") == int(game::kEvTelegraphStrike));
+    CHECK(std::string(simEventName(game::kEvBossDefeated)) == "boss_defeated");
+    CHECK(simEventByName("spawned") == int(game::kEvSpawned));
+    CHECK(simEventByName("nope") < 0);
+    CHECK(simEventNames().find("boss_engaged") != std::string::npos);
+}

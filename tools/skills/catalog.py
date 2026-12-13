@@ -554,6 +554,15 @@ def plan(entries,roots,side):
         selection=[{k:e.get(k) for k in ('id','side','runtime','target','dependencies','requiresOwner')} for e in choices],
         cmake=commands,nativeCmake=(["aiverse_native_use_meta(aiverse_native_GAME game_meta)"] if policies else [])+(["aiverse_native_use_meta(aiverse_native_GAME CLIENT)"] if 'meta-client' in order else []),serverModules=policies,clientFeatures=[entries[key]['package'] for key in original if entries[key]['domain']=='meta'] if side in ('client','both') else [])
 
+def short_summary(text,limit=90):
+    """First clause of a summary for the compact skill list (#443: a model picks from id + this line)."""
+    text=' '.join(text.split())
+    cut=len(text)
+    for sep in ('; ',': ',' (',' — ',', ','. '):
+        at=text.find(sep)
+        if 12<=at<cut:cut=at
+    text=text[:cut]
+    return text if len(text)<=limit else text[:limit-1].rstrip()+'…'
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command',choices=['generate','check','list','search','intent','plan'])
@@ -562,6 +571,7 @@ def main():
     parser.add_argument('--domain',choices=['all','meta','gameplay','workflow'],default='all')
     parser.add_argument('--side',choices=['both','client','server'],default='both')
     parser.add_argument('--json',action='store_true',help='machine envelope {"result"} / {"error"} for the editor and MCP')
+    parser.add_argument('--short',action='store_true',help='list: one "id: first clause of the summary" line per skill')
     args=parser.parse_args()
     try:
         expected=generate()
@@ -585,7 +595,10 @@ def main():
                 raise ValueError(f'stale skill catalog ({details}); run generate')
             validate_intents(load_intents(),entries)
             print(f'Validated {len(entries)} skills, {len(load_intents())} intents and isolated library mappings');return
-        if args.command=='list':result=[{k:e[k] for k in ('id','summary','side','runtime','target')} for e in entries.values() if args.domain=='all' or e['domain']==args.domain]
+        if args.command=='list':
+            listed=[e for e in entries.values() if args.domain=='all' or e['domain']==args.domain]
+            if args.short:result=[e['id']+': '+short_summary(e['summary']) for e in listed]
+            else:result=[{k:e[k] for k in ('id','summary','side','runtime','target')} for e in listed]
         elif args.command=='intent':
             result=[dict(intent=i['id'],**{k:i.get(k) for k in ('owner','use','webgl2','fallback','docs')},
                          skills=[{'id':key,'path':entries[key]['path']} for key in i['skills']]) for i in match_intents(args.query)]

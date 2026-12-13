@@ -55,6 +55,7 @@ struct EncBossDef {
     uint16_t type = 0;
     Fixed engage = Fixed::fromInt(12), lose = Fixed::fromInt(24), approach = Fixed::fromInt(2);
     std::vector<int16_t> immune;          // rules statuses this boss ignores from encounter attacks (sorted)
+    bool weaponDamage = true;             // phase / enrage "damage" also scales the boss's weapon hits (Stat::Damage)
 };
 struct EncMobDef {
     uint16_t type = 0;
@@ -77,6 +78,7 @@ struct EncounterRules {
     Fixed spawnMin = Fixed::fromInt(8), spawnMax = Fixed::fromInt(12);   // scheduled boss: ring around the participant
     std::vector<int16_t> bossOfType, mobOfType;   // per unit type: index into bosses / mobs or -1
     bool speedMods = false;                        // a phase / enrage changes speed (stat hook)
+    bool damageMods = false;                       // a phase / enrage changes weapon damage (stat hook)
     uint64_t preferAny = 0;                        // union of the mobs' preferTags (0: no mob prefers anything)
     int findAttack(const std::string& id) const { for (size_t i = 0; i < attacks.size(); ++i) if (attacks[i].id == id) return int(i); return -1; }
 };
@@ -137,6 +139,9 @@ public:
     // stat hook: phase / enrage speed multiplier of a boss (1 for everything else)
     bool hasSpeed() const { return R_.speedMods; }
     Fixed speedMul(Simulation& sim, Entity e) const;
+    // stat hook: phase / enrage damage multiplier on a boss's weapon hits (1 when the boss sets "weaponDamage": false)
+    bool hasDamage() const { return R_.damageMods; }
+    Fixed damageMul(Simulation& sim, Entity e) const;
     // GameHost::castAbility: a unit ability whose id an attack names starts that attack toward `point`
     void onAbility(Simulation& sim, Entity caster, int index, Entity target, Vec3 point);
     // starts attack `attack` of `caster` toward `aim` (Lua encounters.cast, abilities, bosses, mobs); false when invalid

@@ -77,6 +77,16 @@ void registerPackageOps(Workspace& ws) {
             if (p.has("domain")) { args.push_back("--domain"); args.push_back(p.getStr("domain")); }
             return runPythonJsonTool(ws.engineDir, "tools/skills/catalog.py", args);
         }, false});
+    ws.registerOp({"skill_list",
+        "Every engine skill as one line \"id: what it is\" (first clause of its catalog summary), ~330 lines, optional domain "
+        "(meta, gameplay, workflow). The way to find a feature when the user's words match nothing in skill_intent / skill_search: "
+        "read the list, choose the skills that fit the request (or none), then skill_read {id}.",
+        Json::parse(R"({"properties":{"domain":{"type":"string","enum":["all","meta","gameplay","workflow"]}}})"),
+        [&ws](const Json& p) {
+            std::vector<std::string> args{"list", "--short"};
+            if (p.has("domain")) { args.push_back("--domain"); args.push_back(p.getStr("domain")); }
+            return runPythonJsonTool(ws.engineDir, "tools/skills/catalog.py", args);
+        }, false});
     ws.registerOp({"skill_read",
         "Text of one engine skill (its SKILL.md) by catalog id, e.g. aiverse-prisma: {id, path, text}. Engine skills are "
         "not project files, so game_file_read cannot open them.",
@@ -101,7 +111,7 @@ void registerPackageOps(Workspace& ws) {
                 r.set("text", Json::string(std::string(std::istreambuf_iterator<char>(f), {})));
                 return r;
             }
-            throw std::runtime_error("unknown skill: " + id + " (use skill_search)");
+            throw std::runtime_error("unknown skill: " + id + " (use skill_list or skill_search)");
         }, false});
     ws.registerOp({"package_info",
         "Full catalog entry of a package: manifest (title, summary, description and their -<lang> translations, licence, "

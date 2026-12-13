@@ -88,13 +88,16 @@ as 0..1. Sizes must be positive (`encounters.attacks.rock.length: must be positi
 
 ### `bosses.<unit type>`
 
-`engageRange` (a hostile this close starts the fight), `loseRange` (the target is dropped beyond it), `approach`
+`engageRange` (a hostile this close starts the fight), `weaponDamage` (default true: phase / enrage `damage`
+also multiplies weapon hits), `loseRange` (the target is dropped beyond it), `approach`
 (walks to this distance from its target), `immune` (rules statuses encounter attacks don't apply to it), `archetype`
 (schedule rotation), `phases` (first = start; later phases need `hpBelow` and / or `after` seconds since the fight
 began), `enrage` (`after` seconds and / or `hpBelow`: multipliers on top of the phase).
 Per phase: `pattern` (`mode` `byRange` = first ready entry whose band [`minRange`, `maxRange`] contains the target
 distance, `sequence`, `weighted` with `weight`; `alternate` = every second use starts that attack instead),
-`damage` / `speed` / `cooldown` multipliers, `globalCooldown` after every attack, `transition` (stands still, no
+`damage` / `speed` / `cooldown` multipliers (`damage` scales the telegraphed attacks and, through the `damage` stat,
+the boss's ordinary weapon hits; set `"weaponDamage": false` on the boss to keep weapon hits unchanged),
+`globalCooldown` after every attack, `transition` (stands still, no
 attacks), `adds` waves (`unit`, `count`, `every` seconds (0: once at phase start), `maxAlive`, `minRadius`,
 `maxRadius` ring around the boss). Adds of a mob type get mob behaviour; adds of a personal boss prefer its
 participant's hero.
@@ -134,7 +137,8 @@ speed multiplier below 1, positive tick damage).
 
 ## Lua
 
-Events (`on(name, fn(e))`, e = {player, unit, other, value, x, z}):
+Events (`on(name, fn(e))`, e = {player, unit, other, value, x, z}). The same names work in the MCP `match_run`
+`events` filter and in scenario checks, so a boss fight can be verified from a bot match:
 
 | Event | unit / other / value |
 |---|---|
