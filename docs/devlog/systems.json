@@ -1562,7 +1562,8 @@
         },
         {
           "id": "human-creator-plugin",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-13",
           "title": "Редактор персонажей как плагин Studio",
           "titleEn": "Human Creator as a Studio plugin",
           "text": "Редактор персонажей ставится из каталога как доверенный плагин, а его окна живут только в репозитории плагина; рантайм VIVID, MCP и нативный фасад остаются в движке.",

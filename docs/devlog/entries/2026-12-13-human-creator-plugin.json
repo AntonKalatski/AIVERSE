@@ -1,0 +1,38 @@
+{
+  "id": "2026-12-13-human-creator-plugin",
+  "date": "2026-12-13",
+  "system": "vivid",
+  "title": "Редактор персонажей стал плагином Studio",
+  "summary": "Окна Character Creator и VIVID Appearance теперь ставятся из каталога как доверенный плагин Human Creator; в самой Studio их больше нет.",
+  "body": [
+    "Код окон редактора персонажей переехал в отдельный репозиторий AIVERSE-SDK-HumanCreator, как у Hospital и Simulation SDK. Плагин берёт у Studio React, набор интерфейса, мост к нативной части, вьюпорт и выбор ассетов, поэтому второй копии в нём нет. Рантайм VIVID, операции MCP и нативный фасад редактирования остались в движке.",
+    "Сохранённые раскладки и рабочее пространство Character открывают окна плагина на месте прежних встроенных. Пока плагин не установлен, их вкладки говорят, что его нужно поставить. Плагин умеет брать базовые головы VIVID из паков vivid-heads и vivid-actors."
+  ],
+  "status": "done",
+  "verified": "Linux: проверка типов, сборка и все веб-тесты Studio, тесты плагина (бандл, окна, фасад против нативных обработчиков), проверка пакета менеджером плагинов Studio. Mac: плагин 0.2.0 встал через режим разработчика, окна открываются без ошибок; 0.1.0 загружал персонажа из MakeHuman и применял правку возраста.",
+  "limits": "Головы из паков на Mac не проверялись. Подпись сборки в каталоге ещё не добавлена.",
+  "branch": "claude/project-thread-10f1ke",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-human-creator-plugin/character-creator.jpg",
+      "caption": "Character Creator из плагина Human Creator 0.2.0 в Studio на Mac",
+      "captionEn": "Character Creator from the Human Creator 0.2.0 plugin in Studio on the Mac"
+    }
+  ],
+  "links": [
+    {
+      "title": "VIVID",
+      "href": "docs/vivid.md"
+    }
+  ],
+  "author": "vivid",
+  "titleEn": "Human Creator became a Studio plugin",
+  "summaryEn": "The Character Creator and VIVID Appearance windows now install from the catalog as the trusted Human Creator plugin; Studio itself no longer ships them.",
+  "bodyEn": [
+    "The window code moved to its own repository, AIVERSE-SDK-HumanCreator, like the Hospital and Simulation SDKs. The plugin takes React, the UI kit, the native bridge, the viewport and the asset picker from Studio, so it carries no second copy. The VIVID runtime, the MCP operations and the native editing facade stay in the engine.",
+    "Saved layouts and the Character workspace open the plugin's windows where the built-in ones were. Until the plugin is installed, their tabs say to install it. The plugin can take VIVID base heads from the vivid-heads and vivid-actors packs."
+  ],
+  "verifiedEn": "Linux: Studio typecheck, build and all web tests, plugin tests (bundle, windows, facade against native handlers), package check by Studio's plugin manager. Mac: plugin 0.2.0 installed through Dev mode, windows open without errors; 0.1.0 loaded a MakeHuman character and applied an Age edit.",
+  "limitsEn": "Heads from packs were not checked on the Mac. The catalog build is not signed yet."
+}
