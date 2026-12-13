@@ -41,6 +41,7 @@ struct Change {
     uint64_t clientSeq = 0;   // participant's own counter, 1, 2, ...
     uint64_t base = 0;        // last host sequence the participant had seen (diagnostics)
     std::string label;
+    std::string by;           // optional: the local agent that made it ("" = the participant itself)
     std::vector<Op> ops;
 };
 Json encodeChange(const Change& c);
@@ -48,7 +49,8 @@ bool decodeChange(const Json& j, Change& out, const Limits& limits, std::string*
 
 // Who is in the session and what they look at. `state` holds only these keys (others are dropped):
 // cursor {x,y,z} (world), pointer {panel,x,y} (2D), selection [ids], camera {pos:[3],target:[3],fov},
-// panel, field (focused inspector path), status (agent's current task), lease [ids or region].
+// panel, field (focused inspector path), status (agent's current task), lease [ids or region],
+// agent {name, status} (an agent working through this participant's Studio, e.g. over the agent link).
 struct Presence {
     ActorId actor = 0;
     std::string name, color, kind = "human";   // kind: "human" or "agent"
@@ -124,28 +126,35 @@ public:
 
     // A local edit: applied at once and recorded for undo. Returns the line to send, "" when offline
     // (it is sent after the next welcome) or when nothing changed. Requires a first welcome.
-    std::string edit(std::vector<Op> ops, std::string label);
+    // `author` 0 is the participant, 1 the local agent working through it: separate undo stacks, and
+    // changes by the agent carry its name (setAgentName) for History.
+    std::string edit(std::vector<Op> ops, std::string label, int author = 0);
     // The same from a whole edited document (diff against document()).
-    std::string commit(const Json& after, std::string label) { return edit(diff(visible_, after), std::move(label)); }
+    std::string commit(const Json& after, std::string label, int author = 0) { return edit(diff(visible_, after), std::move(label), author); }
+    void setAgentName(std::string name) { agentName_ = std::move(name); }
 
     struct UndoResult { std::string line; std::string label; size_t applied = 0, skipped = 0; bool done = false; };
-    bool canUndo() const { return !undo_.empty(); }
-    bool canRedo() const { return !redo_.empty(); }
-    UndoResult undo() { return step(undo_, redo_); }
-    UndoResult redo() { return step(redo_, undo_); }
-    const std::string& undoLabel() const;
+    bool canUndo(int author = 0) const { return !undo_[slot(author)].empty(); }
+    bool canRedo(int author = 0) const { return !redo_[slot(author)].empty(); }
+    UndoResult undo(int author = 0) { return step(undo_[slot(author)], redo_[slot(author)], author); }
+    UndoResult redo(int author = 0) { return step(redo_[slot(author)], undo_[slot(author)], author); }
+    const std::string& undoLabel(int author = 0) const;
 
     // Presence: returns the line to send ("" when unchanged or offline). Throttling is the caller's.
     std::string setPresence(const Json& state);
     const std::map<ActorId, Presence>& peers() const { return peers_; }
+
+    // The last confirmed changes, newest last (History with authors): host sequence, actor, agent, label.
+    struct Recent { uint64_t seq; ActorId actor; std::string by, label; };
+    const std::deque<Recent>& recent() const { return recent_; }
 
 private:
     struct Step { Op forward; std::vector<Op> inverse; };
     struct Entry { std::string label; std::vector<Step> steps; };
     struct Pending { uint64_t clientSeq; Change change; };
     std::string send(const Change& c) const;
-    std::string record(std::vector<Op> ops, std::string label, std::deque<Entry>* stack);
-    UndoResult step(std::deque<Entry>& from, std::deque<Entry>& to);
+    static size_t slot(int author) { return author == 1 ? 1 : 0; }
+    UndoResult step(std::deque<Entry>& from, std::deque<Entry>& to, int author);
     void rebase();
 
     std::string name_, kind_, color_;
@@ -156,10 +165,13 @@ private:
     uint64_t seq_ = 0, clientSeq_ = 0;
     Json confirmed_, visible_;
     std::deque<Pending> pending_;
-    std::deque<Entry> undo_, redo_;
+    std::deque<Entry> undo_[2], redo_[2];
+    std::string agentName_ = "Agent";
     static constexpr size_t kMaxUndo = 256;
     Json presence_ = Json::object();
     std::map<ActorId, Presence> peers_;
+    std::deque<Recent> recent_;
+    static constexpr size_t kMaxRecent = 64;
 };
 
 } // namespace aiverse::collab

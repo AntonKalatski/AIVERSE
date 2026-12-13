@@ -233,6 +233,19 @@ void testUndoPerAuthor() {
     net.flush();
     CHECK(elementId(net.host.document()["entities"][1]) == "e2" && net.host.document()["entities"][1].getInt("x") == 7);
     for (size_t i : {a, b}) CHECK(equivalent(net.c(i).document(), net.host.document()));
+
+    // The local agent working through A's Studio has its own undo stack and its name on its changes.
+    net.c(a).setAgentName("Claude");
+    net.send(a, net.c(a).edit({Op::set(P("/settings/fog"), J("8"))}, "person"));
+    net.send(a, net.c(a).edit({Op::set(P("/name"), J("\"Agent map\""))}, "agent", 1));
+    net.flush();
+    CHECK(net.c(b).recent().back().by == "Claude" && net.c(b).recent().back().label == "agent");
+    CHECK(net.c(a).canUndo(1) && net.c(a).undoLabel(1) == "agent" && net.c(a).undoLabel() == "person");
+    auto ua = net.c(a).undo(1);
+    net.send(a, ua.line);
+    net.flush();
+    CHECK(net.host.document().getStr("name") == "Map" && net.host.document()["settings"].getInt("fog") == 8);
+    CHECK(!net.c(a).canUndo(1) && net.c(a).canRedo(1));
 }
 
 void testReconnect() {

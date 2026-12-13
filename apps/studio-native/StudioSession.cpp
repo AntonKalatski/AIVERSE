@@ -152,6 +152,40 @@ void prepareProjectMaterials(editor::Workspace& ws) {
 }
 StudioSession::StudioSession(const std::string& engineRoot, const std::string& project) {
     ws_.engineDir = engineRoot;
+    {   // Collaborative session tools for the agent link (placeholders in Workspace.cpp advertise them headless).
+        const auto linked=[this](const char* name){
+            for(const auto& op:ws_.ops())if(op.name==name){auto copy=op;return copy;}
+            throw std::logic_error("collab op not advertised");
+        };
+        auto bind=[&](const char* name,editor::Workspace::OpFn fn){auto op=linked(name);op.fn=std::move(fn);op.studioLinkOnly=true;ws_.registerOp(std::move(op));};
+        bind("collab_status",[this](const Json&){return collab_.status();});
+        bind("collab_host",[this](const Json& p){
+            Json q=p;if(!q.has("name"))q.set("name",str("Studio"));
+            return collabRequest("studio.collabHost",q);
+        });
+        bind("collab_join",[this](const Json& p){
+            Json q=p;if(!q.has("name"))q.set("name",str("Agent"));
+            q.set("kind",str("agent"));
+            return collabRequest("studio.collabJoin",q);
+        });
+        bind("collab_leave",[this](const Json&){collab_.leave();return collab_.status();});
+        bind("collab_presence",[this](const Json& p){
+            if(!collab_.active())throw std::runtime_error("Not in a collaborative session");
+            collab_.setAgentPresence(p.getStr("name","Agent"),p.getStr("status"));
+            Json state=Json::object();
+            for(const char* k:{"cursor","selection","lease"})if(p.has(k))state.set(k,p[k]);
+            if(state.size())collab_.setPresence(state);
+            return collab_.status();
+        });
+        for(const bool redo:{false,true})bind(redo?"collab_redo":"collab_undo",[this,redo](const Json&){
+            if(!collab_.active())throw std::runtime_error("Not in a collaborative session");
+            if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
+            Json r=redo?collab_.redo(ws_.map,aiverse::net::nowMs(),1):collab_.undo(ws_.map,aiverse::net::nowMs(),1);
+            dropOrdinalFlags();
+            if(!selected_.empty()&&!documentHas(selected_))clearSelection();
+            return r;
+        });
+    }
     ws_.aiGraphReplacementPublisher=[this](const editor::ProjectFileEdit& edit){
         if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
         if(!assetHistoryPersistenceWarning_.empty())throw std::runtime_error("Resolve asset history warning before saving AI graph");
@@ -1894,7 +1928,14 @@ bool StudioSession::pollAgentLink() {
         if(name=="open_game"||name=="open_project"||name=="create_game"||name=="create_project")assetHistory_.reset();
         const auto assetProjectBefore=ws_.project.dir;
         if(!agentBatchOwnerVersion_.empty()&&agentBatchOwnerVersion_!=batchOwnerVersion())agentBatchFenced_=true;
+        static const std::set<std::string> switchingTools={"open_game","open_project","create_game","create_project","open_map","new_map"};
+        if(collab_.active()&&switchingTools.count(name)){
+            agentServer_.send(m.client,reply(id,error("Leave the collaborative session first (collab_leave): the map is shared")).dump(-1));continue;
+        }
         const Json result=agentLinkedCall(name,args);
+        // In a session the agent's map edits go out as its own changes (own undo stack, its name on them).
+        if(collab_.active()&&name.rfind("collab_",0)!=0)
+            changed|=collab_.sync(ws_.map,!stroking_,"Agent · "+studioToolLabel(name),aiverse::net::nowMs(),1);
         agentBatchOwnerVersion_=batchOwnerVersion();
         if(name=="studio_agent_history_step"||name=="studio_agent_batch_apply"||name=="studio_owner_history_step"){
             const bool ownerChanged=ws_.map.historyMark()!=before||ws_.project.documentHistory.version()!=projectBefore||

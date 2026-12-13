@@ -1971,6 +1971,37 @@
       "contentPackages": []
     },
     {
+      "id": "aiverse-collab",
+      "package": null,
+      "path": "skills/editor/aiverse-collab/SKILL.md",
+      "domain": "workflow",
+      "summary": "Collaborative Studio editing: host/join a session, presence, own undo for agents through collab_* MCP tools",
+      "side": "tools",
+      "runtime": "none",
+      "target": null,
+      "dependencies": [],
+      "backendDependencies": [],
+      "source": "docs/collab.md",
+      "keywords": [
+        "collaborative",
+        "co-editing",
+        "multiplayer",
+        "editor",
+        "session",
+        "invite",
+        "presence",
+        "cursor",
+        "together",
+        "совместное",
+        "редактирование",
+        "вместе",
+        "приглашение",
+        "курсоры",
+        "одновременно"
+      ],
+      "contentPackages": []
+    },
+    {
       "id": "aiverse-collections",
       "package": "collections",
       "path": "skills/core/aiverse-collections/SKILL.md",

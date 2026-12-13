@@ -64,6 +64,7 @@ Json encodeChange(const Change& c) {
     j.set("cs", Json::number(int64_t(c.clientSeq)));
     j.set("base", Json::number(int64_t(c.base)));
     j.set("label", Json::string(c.label));
+    if (!c.by.empty()) j.set("by", Json::string(c.by));
     Json ops = Json::array();
     for (const auto& op : c.ops) ops.push(encodeOp(op));
     j.set("ops", std::move(ops));
@@ -78,6 +79,7 @@ bool decodeChange(const Json& j, Change& out, const Limits& limits, std::string*
     if (cs < 1 || base < 0 || actor < 0 || actor > int64_t(UINT32_MAX)) return fail("bad change counters");
     c.clientSeq = uint64_t(cs); c.base = uint64_t(base); c.actor = ActorId(actor);
     c.label = utf8Prefix(j.getStr("label"), limits.maxLabelBytes);
+    c.by = utf8Prefix(j.getStr("by"), limits.maxNameBytes);
     const Json& ops = j["ops"];
     if (!ops.isArray() || ops.items().empty()) return fail("change has no operations");
     if (ops.items().size() > limits.maxOpsPerChange) return fail("too many operations in one change");
@@ -126,6 +128,13 @@ Json sanitizePresenceState(const Json& s, const Limits& limits) {
         c.set("pos", camera["pos"]); c.set("target", camera["target"]);
         if (camera["fov"].isNumber()) c.set("fov", camera["fov"]);
         out.set("camera", std::move(c));
+    }
+    const Json& agent = s["agent"];
+    if (agent.isObject() && agent["name"].isString()) {
+        Json a = Json::object();
+        a.set("name", Json::string(utf8Prefix(agent["name"].str(), limits.maxNameBytes)));
+        if (agent["status"].isString()) a.set("status", Json::string(utf8Prefix(agent["status"].str(), 256)));
+        out.set("agent", std::move(a));
     }
     for (const char* k : {"panel", "field", "status"})
         if (s[k].isString()) out.set(k, Json::string(utf8Prefix(s[k].str(), 256)));
@@ -330,6 +339,8 @@ std::vector<std::string> Client::onLine(const std::string& text) {
         if (!decodeChange(msg["change"], c, relaxed, &error_)) return {};
         seq_ = uint64_t(std::max<int64_t>(0, msg.getInt("seq")));
         for (const auto& op : c.ops) apply(confirmed_, op);
+        recent_.push_back({seq_, c.actor, c.by, c.label});
+        while (recent_.size() > kMaxRecent) recent_.pop_front();
         if (c.actor == actor_ && !pending_.empty() && pending_.front().clientSeq == c.clientSeq) {
             pending_.pop_front();   // own change confirmed: visible already holds it
         } else if (pending_.empty()) {
@@ -361,7 +372,7 @@ std::vector<std::string> Client::onLine(const std::string& text) {
     return {};
 }
 
-std::string Client::edit(std::vector<Op> ops, std::string label) {
+std::string Client::edit(std::vector<Op> ops, std::string label, int author) {
     if (!everJoined_) { error_ = "not joined"; return {}; }
     Entry entry{utf8Prefix(label, limits_.maxLabelBytes), {}};
     for (auto& op : ops) {
@@ -370,19 +381,21 @@ std::string Client::edit(std::vector<Op> ops, std::string label) {
         entry.steps.push_back({std::move(op), std::move(inv)});
     }
     if (entry.steps.empty()) return {};
-    redo_.clear();
+    auto& undo = undo_[slot(author)];
+    redo_[slot(author)].clear();
     Change c;
     c.actor = actor_;
     c.clientSeq = ++clientSeq_;
     c.label = entry.label;
+    if (slot(author) == 1) c.by = agentName_;
     for (const auto& s : entry.steps) c.ops.push_back(s.forward);
     pending_.push_back({c.clientSeq, c});
-    undo_.push_back(std::move(entry));
-    while (undo_.size() > kMaxUndo) undo_.pop_front();
+    undo.push_back(std::move(entry));
+    while (undo.size() > kMaxUndo) undo.pop_front();
     return joined_ ? send(c) : std::string();
 }
 
-Client::UndoResult Client::step(std::deque<Entry>& from, std::deque<Entry>& to) {
+Client::UndoResult Client::step(std::deque<Entry>& from, std::deque<Entry>& to, int author) {
     UndoResult r;
     if (from.empty() || !everJoined_) return r;
     Entry e = std::move(from.back());
@@ -403,6 +416,7 @@ Client::UndoResult Client::step(std::deque<Entry>& from, std::deque<Entry>& to) 
     c.actor = actor_;
     c.clientSeq = ++clientSeq_;
     c.label = e.label;
+    if (slot(author) == 1) c.by = agentName_;
     for (const auto& s : back.steps) c.ops.push_back(s.forward);
     pending_.push_back({c.clientSeq, c});
     to.push_back(std::move(back));
@@ -412,9 +426,10 @@ Client::UndoResult Client::step(std::deque<Entry>& from, std::deque<Entry>& to) 
     return r;
 }
 
-const std::string& Client::undoLabel() const {
+const std::string& Client::undoLabel(int author) const {
     static const std::string none;
-    return undo_.empty() ? none : undo_.back().label;
+    const auto& undo = undo_[slot(author)];
+    return undo.empty() ? none : undo.back().label;
 }
 
 std::string Client::setPresence(const Json& state) {

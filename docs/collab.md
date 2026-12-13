@@ -62,6 +62,15 @@ Studio bridge (`StudioSession`): `studio.collabHost {address?, port?, loopbackOn
 opening another map or project are refused until the session is left. The host frame loop calls
 `pollCollab()` and emits `document.changed` + `collab.changed` when someone else's edit arrives.
 
+## Agents (C6)
+
+An agent works inside a session through the linked Studio's agent link. Every map tool it calls is synced as
+a change by that Studio with author "agent": a separate undo stack (`collab_undo` / `collab_redo`), the agent's
+name in the change (`by`, shown in History and in `collab_status.recent`), and an `agent {name, status}` entry in
+the Studio's presence. Tools: `collab_status`, `collab_host`, `collab_join`, `collab_leave`, `collab_presence`,
+`collab_undo`, `collab_redo` (linked Studio only; skill `skills/editor/aiverse-collab`). Map and project switching
+tools are refused while in a session.
+
 ## Stages
 
 | Stage | Content |

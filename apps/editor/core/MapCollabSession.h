@@ -33,19 +33,24 @@ public:
 
     // Pumps the network and reconciles the map. canWrite=false while a Scene stroke owns the MapDoc
     // (local and remote edits wait). Returns true when remote edits changed the map.
-    bool sync(MapDoc& map, bool canWrite, const std::string& label, uint64_t nowMs);
+    // `author` 0 = the person at this Studio, 1 = the agent working through its agent link (own undo stack,
+    // its name on the change).
+    bool sync(MapDoc& map, bool canWrite, const std::string& label, uint64_t nowMs, int author = 0);
     // Per-author undo / redo of the map; returns {label, applied, skipped}. Throws when there is nothing.
-    Json undo(MapDoc& map, uint64_t nowMs) { return step(map, false, nowMs); }
-    Json redo(MapDoc& map, uint64_t nowMs) { return step(map, true, nowMs); }
-    bool canUndo() const { return client_ && client_->canUndo(); }
-    bool canRedo() const { return client_ && client_->canRedo(); }
+    Json undo(MapDoc& map, uint64_t nowMs, int author = 0) { return step(map, false, nowMs, author); }
+    Json redo(MapDoc& map, uint64_t nowMs, int author = 0) { return step(map, true, nowMs, author); }
+    bool canUndo(int author = 0) const { return client_ && client_->canUndo(author); }
+    bool canRedo(int author = 0) const { return client_ && client_->canRedo(author); }
 
     void setPresence(const Json& state);
+    // The local agent's name and status shown to everyone (presence "agent"); "" name clears it.
+    void setAgentPresence(const std::string& name, const std::string& status);
     Json status() const;
     const collab::Client* client() const { return client_.get(); }
 
 private:
-    Json step(MapDoc& map, bool redo, uint64_t nowMs);
+    Json step(MapDoc& map, bool redo, uint64_t nowMs, int author);
+    Json presence_ = Json::object();
     void pump(uint64_t nowMs);
     void applyRemote(MapDoc& map);
 

@@ -95,6 +95,7 @@ void MapCollabSession::leave() {
     hasShared_ = false;
     shared_ = Json();
     invite_ = {};
+    presence_ = Json::object();
 }
 
 void MapCollabSession::pump(uint64_t now) {
@@ -112,7 +113,7 @@ void MapCollabSession::applyRemote(MapDoc& map) {
     seenRevision_ = map.revision;
 }
 
-bool MapCollabSession::sync(MapDoc& map, bool canWrite, const std::string& label, uint64_t now) {
+bool MapCollabSession::sync(MapDoc& map, bool canWrite, const std::string& label, uint64_t now, int author) {
     if (!active()) return false;
     pump(now);
     if (!client_->everJoined() || !canWrite) return false;
@@ -125,7 +126,7 @@ bool MapCollabSession::sync(MapDoc& map, bool canWrite, const std::string& label
     if (map.revision != seenRevision_) {
         Json local = codec_.encode(map);
         auto ops = collab::diff(shared_, local);
-        if (!ops.empty()) link_->send(client_->edit(std::move(ops), label.empty() ? std::string("Edit") : label));
+        if (!ops.empty()) link_->send(client_->edit(std::move(ops), label.empty() ? std::string("Edit") : label, author));
         shared_ = std::move(local);
         seenRevision_ = map.revision;
         pump(now);
@@ -137,10 +138,10 @@ bool MapCollabSession::sync(MapDoc& map, bool canWrite, const std::string& label
     return false;
 }
 
-Json MapCollabSession::step(MapDoc& map, bool redo, uint64_t now) {
+Json MapCollabSession::step(MapDoc& map, bool redo, uint64_t now, int author) {
     if (!active() || !client_->everJoined()) throw std::runtime_error("Not in a collaborative session");
-    sync(map, true, "Edit", now);   // local edits first, so undo sees them
-    auto r = redo ? client_->redo() : client_->undo();
+    sync(map, true, author == 1 ? "Agent edit" : "Edit", now, author);   // local edits first, so undo sees them
+    auto r = redo ? client_->redo(author) : client_->undo(author);
     if (!r.done && r.applied == 0 && r.skipped == 0) throw std::runtime_error(redo ? "Nothing to redo" : "Nothing to undo");
     link_->send(r.line);
     if (!collab::equivalent(client_->document(), shared_)) applyRemote(map);
@@ -153,7 +154,22 @@ Json MapCollabSession::step(MapDoc& map, bool redo, uint64_t now) {
 }
 
 void MapCollabSession::setPresence(const Json& state) {
-    if (link_ && client_) link_->send(client_->setPresence(state));
+    const Json agent = presence_["agent"];
+    presence_ = state.isObject() ? state : Json::object();
+    if (agent.isObject()) presence_.set("agent", agent);
+    if (link_ && client_) link_->send(client_->setPresence(presence_));
+}
+
+void MapCollabSession::setAgentPresence(const std::string& name, const std::string& status) {
+    if (name.empty()) presence_.erase("agent");
+    else {
+        Json a = Json::object();
+        a.set("name", Json::string(name));
+        if (!status.empty()) a.set("status", Json::string(status));
+        presence_.set("agent", std::move(a));
+        if (client_) client_->setAgentName(name);
+    }
+    if (link_ && client_) link_->send(client_->setPresence(presence_));
 }
 
 Json MapCollabSession::status() const {
@@ -175,6 +191,18 @@ Json MapCollabSession::status() const {
     s.set("canUndo", Json::fromBool(client_->canUndo()));
     s.set("canRedo", Json::fromBool(client_->canRedo()));
     s.set("undoLabel", Json::string(client_->undoLabel()));
+    s.set("agentCanUndo", Json::fromBool(client_->canUndo(1)));
+    s.set("agentCanRedo", Json::fromBool(client_->canRedo(1)));
+    Json recent = Json::array();
+    for (const auto& r : client_->recent()) {
+        Json e = Json::object();
+        e.set("seq", Json::number(int64_t(r.seq)));
+        e.set("actor", Json::number(int64_t(r.actor)));
+        if (!r.by.empty()) e.set("by", Json::string(r.by));
+        e.set("label", Json::string(r.label));
+        recent.push(std::move(e));
+    }
+    s.set("recent", std::move(recent));
     Json peers = Json::array();
     for (const auto& [id, p] : client_->peers()) peers.push(collab::encodePresence(p));
     s.set("peers", std::move(peers));

@@ -1,0 +1,15 @@
+{
+  "sha": "712c0c56323b41831351167c6cb113088436bf35",
+  "argv": [
+    "python3",
+    "tools/mcp/audit_registry.py",
+    "/tmp/cbuild/aiversemcp",
+    "--engine",
+    ".",
+    "--feature-manifest",
+    "docs/features/studio-collab.json"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-collab-c6-mcp-linux.log.txt",
+  "sha256": "a43948eb519d8999809de2eeee7da95102fa1accc46f3a0e3872a103b2b8186d"
+}

@@ -1107,6 +1107,22 @@ void Workspace::registerCoreOps() {
     };
     const auto requireStudioLink=[](const Json&)->Json{throw std::runtime_error("Requires an authenticated HTML5 Studio agent link");};
     addLinked("view_wind","Control forest and nature in the private PHYSIS viewport.",windShowcaseSchema,requireStudioLink);
+    // Collaborative editing (docs/collab.md): the agent works inside the linked Studio's session as that
+    // Studio's agent (own undo stack, its name on every change, its status shown to everyone).
+    addLinked("collab_status","Collaborative session of the linked Studio: link state, participants with cursors/selections/status, recent changes with authors, invite (host only).",
+        R"({"type":"object","properties":{},"additionalProperties":false})",requireStudioLink);
+    addLinked("collab_host","Start hosting the open map as a collaborative session; returns the invite others join with. address: what others dial (default: this machine's LAN address); port 0 = 47390 or a free one.",
+        R"({"type":"object","properties":{"address":{"type":"string"},"port":{"type":"integer","minimum":0,"maximum":65535},"loopbackOnly":{"type":"boolean"},"name":{"type":"string"}},"additionalProperties":false})",requireStudioLink);
+    addLinked("collab_join","Join a collaborative session with an invite (aiverse-collab:1:...); the linked Studio's map is replaced by the session map.",
+        R"({"type":"object","properties":{"invite":{"type":"string"},"name":{"type":"string"}},"required":["invite"],"additionalProperties":false})",requireStudioLink);
+    addLinked("collab_leave","Leave the collaborative session (the map keeps its current state).",
+        R"({"type":"object","properties":{},"additionalProperties":false})",requireStudioLink);
+    addLinked("collab_presence","Tell the other participants what the agent is doing: name, status line, world cursor {x,y,z}, selection and lease (ids it is working on).",
+        R"({"type":"object","properties":{"name":{"type":"string"},"status":{"type":"string"},"cursor":{"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"}}},"selection":{"type":"array","items":{"type":"string"}},"lease":{"type":"array","items":{"type":"string"}}},"additionalProperties":false})",requireStudioLink);
+    addLinked("collab_undo","Undo the agent's own last map edit in the session; paths someone else changed since are skipped and counted.",
+        R"({"type":"object","properties":{},"additionalProperties":false})",requireStudioLink);
+    addLinked("collab_redo","Redo the agent's own last undone map edit in the session.",
+        R"({"type":"object","properties":{},"additionalProperties":false})",requireStudioLink);
     addLinked("physis_nature_preview","Inspect or control the PHYSIS nature preview in linked Studio.",
         physisNatureCommandSchema,requireStudioLink);
     for(const char* name:{"animation_runtime_status","rig_runtime_status"})
