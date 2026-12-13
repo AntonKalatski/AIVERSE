@@ -248,9 +248,11 @@ jobs:
           if [ "$AIVERSE_OWN_MAC" = "true" ]; then
             if command -v ninja >/dev/null; then
               dir=build/macos-ninja; bin=$dir/Release
+              .github/scripts/drop-moved-cmake-tree.sh "$dir"
               cmake -S . -B "$dir" -G "Ninja Multi-Config" -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
             else
               dir=build/macos-make; bin=$dir
+              .github/scripts/drop-moved-cmake-tree.sh "$dir"
               cmake -S . -B "$dir" -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
             fi
             cmake --build "$dir" --config Release --parallel "$(sysctl -n hw.ncpu)"

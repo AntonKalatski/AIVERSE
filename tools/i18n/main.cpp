@@ -54,22 +54,6 @@ Json parseFile(const fs::path& p) {
     catch (const std::exception& e) { throw std::runtime_error(p.string() + ": " + e.what()); }
 }
 
-std::string quote(const std::string& s) {
-    std::string o = "\"";
-    for (unsigned char c : s) {
-        switch (c) {
-        case '"': o += "\\\""; break;
-        case '\\': o += "\\\\"; break;
-        case '\n': o += "\\n"; break;
-        case '\t': o += "\\t"; break;
-        default:
-            if (c < 0x20) { char b[8]; std::snprintf(b, sizeof b, "\\u%04x", c); o += b; }
-            else o += char(c);
-        }
-    }
-    return o + "\"";
-}
-
 struct Game {
     fs::path dir;
     Json manifest, rules;

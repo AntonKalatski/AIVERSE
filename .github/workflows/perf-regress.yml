@@ -36,6 +36,7 @@ jobs:
       # arm64 explicitly: an x86_64 cmake on the Mac would otherwise build for Rosetta and skew frame times.
       - name: Build renderbench (Release)
         run: |
+          .github/scripts/drop-moved-cmake-tree.sh build/perf
           gen=()
           command -v ninja >/dev/null && gen=(-G Ninja)
           cmake -S . -B build/perf "${gen[@]}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DAIVERSE_BUILD_RENDERBENCH=ON \
