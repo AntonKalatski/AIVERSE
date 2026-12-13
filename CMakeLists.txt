@@ -110,7 +110,7 @@ message(STATUS "AIVERSE platform: ${AIVERSE_PLATFORM}")
 if(EMSCRIPTEN)
     option(AIVERSE_WEB_OPTIMIZE_SIZE "Web Release: -Oz and LTO" ON)
     # WebXR sessions (roadmap xr-ar X9b): opt-in so web games without XR keep their startup size. aiversebuild turns it
-    # on when game.json enables XR; the runtime then compiles engine/platform/web/WebXrHost.cpp and links
+    # on when game.json enables XR; the runtime then compiles engine/xr/WebXrHost.cpp and links
     # engine/platform/web/webxr.js as --pre-js. Set before any target so every translation unit sees the same API.
     option(AIVERSE_WEB_XR "Web: WebXR immersive-vr / immersive-ar session host" OFF)
     if(AIVERSE_WEB_XR)
@@ -2181,7 +2181,7 @@ elseif(AIVERSE_PLATFORM STREQUAL "android")
 elseif(AIVERSE_PLATFORM STREQUAL "web")
     list(APPEND AIVERSE_RUNTIME_SRC engine/platform/web/PlatformWeb.cpp engine/gfx/gl/GfxGL.cpp)
     if(AIVERSE_WEB_XR)
-        list(APPEND AIVERSE_RUNTIME_SRC engine/platform/web/WebXrHost.cpp)
+        list(APPEND AIVERSE_RUNTIME_SRC engine/xr/WebXrHost.cpp)
     endif()
 elseif(AIVERSE_PLATFORM STREQUAL "windows")
     list(APPEND AIVERSE_RUNTIME_SRC engine/platform/windows/PlatformWin32.cpp engine/gfx/gl/GfxGL.cpp)

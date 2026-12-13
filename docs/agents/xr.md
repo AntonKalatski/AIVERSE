@@ -177,7 +177,7 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
 - Next: Studio inspectors for XrRig / XrGrabbable / XrTeleporter / XrWorldPanel, X9b web host, X8 native AR.
 
 ### X9b — WebXR session host (2026-12-12)
-- `engine/platform/web/WebXrHost.{h,cpp}`: opt-in with CMake `AIVERSE_WEB_XR` (default OFF, so other web games keep
+- `engine/xr/WebXrHost.{h,cpp}` (moved from engine/platform/web: the host sits in the xr tier above device): opt-in with CMake `AIVERSE_WEB_XR` (default OFF, so other web games keep
   their startup size; aiversebuild should set it when game.json enables XR). `available()/supported(mode)` (async
   isSessionSupported), `start(Vr|Ar)` from a user gesture, `end()`. While a session runs the window loop pauses and the
   session's frame loop runs the platform frame (`platform::detail::runWebFrame()` in PlatformWeb.cpp); inside it

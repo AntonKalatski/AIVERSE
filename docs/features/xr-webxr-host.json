@@ -9,8 +9,8 @@
     "engine/gfx/gl/GfxGL.cpp",
     "engine/gfx/gl/GlExternalBlit.h",
     "engine/platform/web/PlatformWeb.cpp",
-    "engine/platform/web/WebXrHost.cpp",
-    "engine/platform/web/WebXrHost.h",
+    "engine/xr/WebXrHost.cpp",
+    "engine/xr/WebXrHost.h",
     "engine/platform/web/webxr.js",
     "engine/xr/WebXrProtocol.h",
     "tests/xr/web/build.sh",
@@ -31,14 +31,14 @@
       "status": "not_run",
       "note": "Stage X9b: WebXR session host (opt-in AIVERSE_WEB_XR), JS session loop, views and present into the XR layer.",
       "evidence": [
-        "engine/platform/web/WebXrHost.h"
+        "engine/xr/WebXrHost.h"
       ]
     },
     "architecture": {
       "status": "pass",
       "note": "Holds and throws are ECS state changed only by validated commands; physics owner applies velocities; presentation queries supplied by the game; Real throughout the simulation.",
       "evidence": [
-        "engine/platform/web/WebXrHost.h",
+        "engine/xr/WebXrHost.h",
         "docs/agents/xr.md"
       ]
     },
@@ -46,7 +46,7 @@
       "status": "not_run",
       "note": "platform::webxr available/supported/start/end/active/views/present/attachInput/attachAr public; gfx::blitGlColorToFramebuffer.",
       "evidence": [
-        "engine/platform/web/WebXrHost.h"
+        "engine/xr/WebXrHost.h"
       ]
     },
     "skill": {
@@ -75,7 +75,7 @@
       "status": "pass",
       "note": "Session runtime, nothing saved.",
       "evidence": [
-        "engine/platform/web/WebXrHost.h",
+        "engine/xr/WebXrHost.h",
         "tests/xr/web/webxr_host_test.cpp"
       ]
     },
@@ -100,7 +100,7 @@
       "status": "pass",
       "note": "Engine core ECS, Fixed, InputFlow headers; physics only through the templated bridge.",
       "evidence": [
-        "engine/platform/web/WebXrHost.h"
+        "engine/xr/WebXrHost.h"
       ]
     },
     "headless": {

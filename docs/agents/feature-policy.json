@@ -2146,8 +2146,8 @@
         "id": "xr-ar"
       },
       "api_paths": [
-        "engine/platform/web/WebXrHost.h",
-        "engine/platform/web/WebXrHost.cpp",
+        "engine/xr/WebXrHost.h",
+        "engine/xr/WebXrHost.cpp",
         "engine/gfx/gl/GlExternalBlit.h"
       ]
     },

@@ -2,7 +2,7 @@
 // navigator.xr — EM_JS install, isSessionSupported, session start pausing the window loop, XR frames copied into
 // the heap, decoded into XrInput / InputFlow and WebXrArBackend, views and the layer framebuffer name, present(),
 // session end resuming the window loop. Built with Emscripten by tests/xr/web/build.sh; driven by run.mjs.
-#include "engine/platform/web/WebXrHost.h"
+#include "engine/xr/WebXrHost.h"
 #include "engine/platform/InputFlow.h"
 
 #include <emscripten.h>
