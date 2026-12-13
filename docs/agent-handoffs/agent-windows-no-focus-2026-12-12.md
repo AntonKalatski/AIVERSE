@@ -72,3 +72,9 @@ and activated Studio; in two runs the main window did not open within 25 s. Stud
 `NSTreatUnknownArgumentsAsOpen NO` (the game platform does), so AppKit could hand arguments to `openFiles`, whose
 "Could not open project" `runModal` alert activates the app and blocks launch. Fix in `apps/studio-native/mac/Main.mm`:
 register the default before `NSApplication`, and without focus log open failures to stderr instead of a modal alert.
+
+## Mac acceptance (2026-12-13)
+
+Mac session on main 9f22461b (CMake 3.27 configures): Studio `--no-focus` 3/3 runs, frontmost app polled every 0.25 s,
+focus never changed, the 260x204 alert is gone, the main window opens every time; AiverseGame with AIVERSE_NO_FOCUS=1
+passed earlier (UIElement, window on screen). Remaining: Windows Studio compile (not built by CI).

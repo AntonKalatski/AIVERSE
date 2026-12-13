@@ -107,8 +107,8 @@
       ]
     },
     "platforms": {
-      "status": "not_run",
-      "note": "Linux compiled and unit-tested in the cloud; macOS (Metal) and Windows code paths compile only on those hosts: Mac check through the Mac session, Windows through CI.",
+      "status": "pass",
+      "note": "Linux compiled and configured in the cloud; Windows MSVC CI builds the engine and MCP; Mac on main 9f22461b: game and Studio keep focus in the other app in 3/3 runs each. Windows Studio (win/Main.cpp) not compiled in CI.",
       "evidence": [
         "docs/agent-handoffs/agent-windows-no-focus-2026-12-12.md"
       ]
