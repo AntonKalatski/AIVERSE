@@ -19,4 +19,8 @@
 .modeling-workbench__variants li{display:flex;align-items:center;gap:8px}
 .modeling-workbench__variants li span{flex:1;font-variant-numeric:tabular-nums}
 .modeling-workbench__stroke{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.modeling-workbench__marker{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid var(--au-accent);
+  border-radius:50%;box-shadow:0 0 0 2px var(--au-canvas);pointer-events:none}
+.modeling-workbench__badge{position:absolute;left:var(--au-space-2);top:var(--au-space-2);padding:2px var(--au-space-2);
+  border-radius:var(--au-radius-sm);background:var(--au-panel-raised);color:var(--au-text);font-size:var(--au-font-sm);pointer-events:none}
 .modeling-workbench__stroke polyline{fill:none;stroke:var(--au-accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:.85}

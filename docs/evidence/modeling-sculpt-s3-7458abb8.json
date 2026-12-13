@@ -1,0 +1,11 @@
+{
+  "sha": "7458abb8bed2d931cb15e0d546320f1ad7c5c3be",
+  "argv": [
+    "sh",
+    "-c",
+    "ctest --test-dir \"$BUILD_ROOT\" -R \"modeling|model_inspector|surface_proxy\" -j4 --output-on-failure > /tmp/scev.txt 2>&1; r=$?; sed \"s|$BUILD_ROOT|\\$BUILD_ROOT|g; s|$PWD|.|g\" /tmp/scev.txt; exit $r"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/modeling-sculpt-s3-7458abb8.log.txt",
+  "sha256": "e7f81417eecf6e39c3bf6b227c2c4748dbc241a329c68def195d70094c40abab"
+}

@@ -14,7 +14,8 @@ import ModelingSculptControls,{SCULPT_DEFAULTS,sculptMaskShown,sculptRequest,typ
 
 type Json=Record<string,unknown>;
 type Tool='orbit'|'translate'|'rotate'|'scale'|'sculpt';
-type Pick={node:string;triangle:number;normal:number[];select:Json};
+// at: the clicked preview point (0..1) and the view it was picked in, for the on-preview marker.
+type Pick={node:string;triangle:number;normal:number[];select:Json;at:[number,number];view:{yaw:number;pitch:number}};
 const TOOLS:ReadonlyArray<{id:Tool;label:string}>=[{id:'orbit',label:'Orbit'},{id:'translate',label:'Move'},{id:'rotate',label:'Rotate'},{id:'scale',label:'Scale'},{id:'sculpt',label:'Sculpt'}];
 const SCRIPT_EXAMPLE=`-- Lua model script: loops, math, parts, parameters
 local n = parameter("count", 6)
@@ -44,6 +45,7 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
   const [view,setView]=useState({yaw:.65,pitch:.4});
   const [tool,setTool]=useState<Tool>('orbit');
   const [pick,setPick]=useState<Pick|null>(null);
+  const [pickMiss,setPickMiss]=useState(false);
   const [parts,setParts]=useState<Json[]>([]);
   const [script,setScript]=useState(SCRIPT_EXAMPLE);
   const [log,setLog]=useState<string[]>([]);
@@ -75,7 +77,7 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
     }).catch(e=>setError(String(e)));
     void op('modeling_catalog',{}).then(r=>setParts(Array.isArray(r.parts)?r.parts.filter(isObject):[])).catch(()=>{});
   },[projectPath]);
-  useEffect(()=>{setPick(null);setSculptNode('');void load(name).catch(e=>setError(String(e)));},[name,load]);
+  useEffect(()=>{setPick(null);setPickMiss(false);setSculptNode('');void load(name).catch(e=>setError(String(e)));},[name,load]);
   // Preview of the current revision in the bind pose (clip ""), the pose modeling_pick and modeling_gizmo use.
   useEffect(()=>{
     if(!name||!revision)return;
@@ -133,10 +135,12 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
             continue;
           }
           if(e.kind==='select'&&width>0&&height>0){
+            const x=Math.min(1,Math.max(0,e.x/width)),y=Math.min(1,Math.max(0,e.y/height)),view=s.view;
             void run(async()=>{
-              const r=await op('modeling_pick',{name:s.name,yaw:s.view.yaw,pitch:s.view.pitch,
-                x:Math.min(1,Math.max(0,e.x/width)),y:Math.min(1,Math.max(0,e.y/height))});
-              setPick(r.hit?{node:String(r.node),triangle:Number(r.triangle),normal:(r.normal as number[])??[],select:isObject(r.select)?r.select:{}}:null);
+              const r=await op('modeling_pick',{name:s.name,yaw:view.yaw,pitch:view.pitch,x,y});
+              setPickMiss(!r.hit);
+              setPick(r.hit?{node:String(r.node),triangle:Number(r.triangle),normal:(r.normal as number[])??[],
+                select:isObject(r.select)?r.select:{},at:[x,y],view}:null);
             });
           }else if(e.kind==='dragStart'){drag.current={dx:0,dy:0};}
           else if(e.kind==='drag'){drag.current.dx+=(e.dx??0)/Math.max(1,width);drag.current.dy+=(e.dy??0)/Math.max(1,height);}
@@ -229,6 +233,11 @@ export default function ModelingWorkbench({projectPath,onChanged}:{projectPath:s
         {stroke.length>0&&<svg className="modeling-workbench__stroke" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
           <polyline points={stroke.map(p=>p[0]+','+p[1]).join(' ')} vectorEffect="non-scaling-stroke"/>
         </svg>}
+        {/* Picked face: a marker where it was clicked (while the view is unchanged) and the node name on the preview. */}
+        {tool!=='sculpt'&&pick&&pick.view.yaw===view.yaw&&pick.view.pitch===view.pitch&&
+          <span className="modeling-workbench__marker" style={{left:`${pick.at[0]*100}%`,top:`${pick.at[1]*100}%`}} aria-hidden="true"/>}
+        {tool!=='sculpt'&&(pick||pickMiss)&&<span className="modeling-workbench__badge" role="status">
+          {pick?`Selected: ${pick.node}`:'No face under the cursor'}</span>}
       </div>
       {tool==='sculpt'&&<ModelingSculptControls settings={sculpt} onChange={setSculpt} node={sculptTarget} nodes={sculptable}
         onNode={setSculptNode} busy={busy}

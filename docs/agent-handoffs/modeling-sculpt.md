@@ -97,3 +97,21 @@ fails on clean origin/main for `engine/compute/GpuFixedPoint.h` (moved by the la
 Roadmap `modeling-sculpt` set to in-progress; it flips to done with the devlog entry once the Mac recheck gives real
 frames of the working Sculpt tool. User approved landing without a card (2026-12-12 22:50 UTC, "Вливай без
 разрешения").
+
+## Stage 3 — Mac recheck fixes on main 816566bc
+
+Mac recheck (Debug, Metal, showcase ball): Node list, Prepare mesh, all brushes, mask and Mirror X worked. Open:
+- Cmd+Z in Sculpt: "This operation is not available in Studio panels: modeling_undo". Fix: `modeling_undo` and
+  `modeling_redo` added to the Modeling panel allowlist (`apps/studio-native/StudioTools.h`); the panel already sent
+  them for InputFlow Undo/Redo in every tool.
+- Orbit pick "selects nothing": the pick result was shown only as a hint line below the preview (off-screen in the
+  Mac window). The preview now shows a marker at the clicked point (while the view is unchanged) and a
+  "Selected: <node>" / "No face under the cursor" label on the preview (`ModelingWorkbench.tsx/.css`).
+- Mirror X looked weaker on the left: checked numerically on a remeshed (Prepare mesh) ball with a stroke drawn from
+  the default view (yaw .65, pitch .4): max growth +x 0.04951, -x 0.04949. The difference is the oblique view (the
+  mirrored side faces away). New check in `tests/modeling/sculpt.cpp` (43 checks).
+- First quick stroke lost: the host input path gives dragStart/drag/dragEnd for a fresh owner with a 5-sample stroke
+  in one or several batches (probe against `StudioPanelInput`). Most likely the Studio window was not focused yet:
+  `studio.panelInput` cancels gestures from an unfocused WebView by design. Not changed; Mac recheck to confirm.
+Evidence on 7458abb8: `docs/evidence/modeling-sculpt-s3-7458abb8.json` (ctest 23/23 PASS). `npx tsc --noEmit`,
+`npm run build` PASS; numeric mode debt ok. NOT RUN: live WebView (Mac recheck requested).

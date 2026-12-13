@@ -193,6 +193,22 @@ int main() {
             check(front > 1.02f, "preview stroke pulls the front surface towards the viewer");
             check(sculptScreenStroke(d0, Json::parse(R"({"points":[[0,0]],"yaw":0,"pitch":0})")).getStr("node").empty(), "all-miss stroke has no node");
         }
+        // Mac recheck (Studio default view yaw .65, pitch .4, "Prepare mesh" remesh 96): a Mirror X stroke on the
+        // remeshed (not mirror-symmetric) surface grows both sides by the same amount.
+        {
+            const auto d0 = sphereDoc(R"({"kind":"remesh","resolution":96,"dimension":96})");
+            auto req = Json::parse(R"({"brush":"pull","yaw":0.65,"pitch":0.4,"radiusView":0.06,"strength":0.5,"symmetry":"x","points":[[0.62,0.45],[0.64,0.5],[0.62,0.55]]})");
+            const auto r = sculptScreenStroke(d0, req);
+            check(r.getInt("used") == 3, "remeshed ball takes the default-view stroke");
+            const auto before = positions(d0), after = positions(sculptDocument(d0, r.getStr("node"), r["stroke"]));
+            float pos = 0, neg = 0;
+            for (size_t i = 0; i < before.size(); ++i) {
+                const float grow = length(after[i]) - length(before[i]);
+                (before[i].x >= 0 ? pos : neg) = std::max(before[i].x >= 0 ? pos : neg, grow);
+            }
+            std::cout << "mirror x on remeshed ball: +x " << pos << " -x " << neg << "\n";
+            check(pos > .005f && std::abs(pos - neg) < .1f * pos, "mirror x grows both sides of the remeshed ball equally");
+        }
         // Work budget: 4 m at 0.05 mm spacing is 80001 dabs (> 65536).
         {
             const std::string big = R"({"brush":"pull","radius":0.001,"spacing":0.05,"points":[[-2,1,0],[2,1,0]]})";

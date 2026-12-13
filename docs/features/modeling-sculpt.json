@@ -57,7 +57,8 @@
       "evidence": [
         "libraries/include/aiverselib/modeling/Sculpt.h",
         "libraries/modeling/Sculpt.cpp",
-        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+        "docs/evidence/modeling-sculpt-s3-7458abb8.json",
+    "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
       ]
     },
     "architecture": {
