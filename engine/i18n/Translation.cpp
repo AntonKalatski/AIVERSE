@@ -8,7 +8,7 @@ namespace aiverse::i18n {
 
 namespace {
 
-std::string quoted(const std::string& s) { return Json::string(s).dump(-1); }
+std::string jsonQuoted(const std::string& s) { return Json::string(s).dump(-1); }
 
 std::string trim(std::string_view s) {
     size_t a = 0, b = s.size();
@@ -268,12 +268,12 @@ ApplyResult applyTranslations(std::string_view raw, const Catalog& base, const s
             bool first = true;
             for (int f = 0; f < kPluralCount; ++f) {
                 if (got.forms[f].empty()) continue;
-                value += (first ? "" : ", ") + quoted(pluralName(Plural(f))) + ": " + quoted(got.forms[f]);
+                value += (first ? "" : ", ") + jsonQuoted(pluralName(Plural(f))) + ": " + jsonQuoted(got.forms[f]);
                 first = false;
             }
             value += " }";
         } else {
-            value = quoted(got.text);
+            value = jsonQuoted(got.text);
         }
         accepted.emplace_back(key, std::move(value));
     }
@@ -282,7 +282,7 @@ ApplyResult applyTranslations(std::string_view raw, const Catalog& base, const s
     const bool blank = trim(raw).empty();
     if (blank) {
         lines = {"{"};
-        if (auto self = builtinSelfName(targetLang); !self.empty()) lines.push_back("  \"@language\": " + quoted(self));
+        if (auto self = builtinSelfName(targetLang); !self.empty()) lines.push_back("  \"@language\": " + jsonQuoted(self));
         lines.push_back("}");
         lines.push_back("");
     }
@@ -294,7 +294,7 @@ ApplyResult applyTranslations(std::string_view raw, const Catalog& base, const s
             const std::string body = withoutComment(line);
             const bool comma = !body.empty() && body.back() == ',';
             const size_t indent = line.find_first_not_of(" \t");
-            line = line.substr(0, indent) + quoted(key) + ": " + value + (comma ? "," : "");
+            line = line.substr(0, indent) + jsonQuoted(key) + ": " + value + (comma ? "," : "");
             done = true;
             break;
         }
@@ -320,7 +320,7 @@ ApplyResult applyTranslations(std::string_view raw, const Catalog& base, const s
         }
         std::vector<std::string> add;
         for (size_t i = 0; i < appended.size(); ++i) {
-            add.push_back("  " + quoted(appended[i].first) + ": " + appended[i].second + (i + 1 < appended.size() ? "," : ""));
+            add.push_back("  " + jsonQuoted(appended[i].first) + ": " + appended[i].second + (i + 1 < appended.size() ? "," : ""));
             r.applied.push_back(appended[i].first);
         }
         lines.insert(lines.begin() + std::ptrdiff_t(close), add.begin(), add.end());
