@@ -177,3 +177,18 @@ Metal and Android NOT RUN yet. Runners now compile `engine/core/Fixed.cpp`.
   `AIVERSE_COMPUTE=gpu` (lavapipe): stepper called from liqua.step (gdb backtrace), liquids move and render.
 - Not yet: batching substeps without emitters/drains into one GPU frame, GPU-resident render upload from the twin's
   state buffer, Metal run.
+
+### F8b (2026-12-13) Web demo performance
+
+- User report: liquids very slow in the web demo. Measured: the deterministic CPU step in wasm took ~63 ms per tick at
+  start (budget 50 ms at 20 ticks/s, growing with the lava), headless Chromium 1.3-1.8 FPS in game vs 7.5 for a demo
+  without liquids (software GL).
+- `BasicLiquaSolver`: per neighbour slot caches (`pairW_`, `pairG_`): `deltaPass` reuses poly6 and spiky/r from
+  `lambdaPass` of the same iteration, `heatPass` reuses poly6 from `viscosityPass`. Same operations on the same
+  positions, so results are bit-identical (hashes of the demo map equal before/after); ~20% faster natively. The GPU
+  twin is unchanged.
+- `demos/liqua-pools`: h 0.35, 2 substeps, render radius 0.154, wider emitters, smaller mud fill, closer lava drain and
+  coolRate 0.03 (lava no longer piles up): ~1500 particles at 60 s, ~5 ms per tick natively, ~15 ms in wasm.
+- Evidence: liqua ctests 9/9, compute_gpu_vulkan / compute_gpu_gles (lavapipe / llvmpipe) passed; headless Chromium
+  (lavapipe Vulkan ANGLE, 960x600) 5.1 FPS in game vs 1.8 before (7.5 baseline demo).
+- Not yet: half-resolution liquid targets for low-end GPUs, GPU step on the web (no compute device in WebGL2).

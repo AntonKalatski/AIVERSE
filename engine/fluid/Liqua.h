@@ -606,6 +606,8 @@ private:
         points_.resize(p_.size());
         for (size_t i = 0; i < p_.size(); ++i) points_[i] = gridPoint(p_[i]);
         rows_ = spatial::gpuNeighborReference(points_, neighborParams());
+        pairW_.resize(p_.size() * params_.maxNeighbors);
+        pairG_.resize(p_.size() * params_.maxNeighbors);
     }
     template <class F>
     void forNeighbors(size_t i, F&& f) const {
@@ -614,16 +616,30 @@ private:
         const uint32_t count = row[0] < params_.maxNeighbors ? row[0] : params_.maxNeighbors;
         for (uint32_t k = 0; k < count; ++k) f(row[1 + k]);
     }
+    // Same walk with the slot index into the per-pair caches (pairW_ / pairG_): passes that read the same
+    // positions reuse the kernel values instead of recomputing them (identical results, fewer sqrt/div).
+    template <class F>
+    void forNeighborSlots(size_t i, F&& f) const {
+        const uint32_t stride = params_.maxNeighbors + 1;
+        const uint32_t* row = rows_.data() + i * stride;
+        const uint32_t count = row[0] < params_.maxNeighbors ? row[0] : params_.maxNeighbors;
+        const size_t base = i * params_.maxNeighbors;
+        for (uint32_t k = 0; k < count; ++k) f(row[1 + k], base + k);
+    }
     void lambdaPass(size_t i) {
         const V3 pi = p_[i];
         S rho = S::fromInt(1); // self term poly6(0)
         V3 gradI{};
         S sumGrad2{};
-        forNeighbors(i, [&](uint32_t j) {
+        forNeighborSlots(i, [&](uint32_t j, size_t slot) {
             const V3 d = pi - p_[j];
             const S r2 = d.dot(d);
-            rho += liquaPoly6(r2);
-            const V3 g = d * (liquaSpikyOverR(r2, c_.kg) * c_.invD0);
+            const S w = liquaPoly6(r2);
+            const S sp = liquaSpikyOverR(r2, c_.kg);
+            pairW_[slot] = w;
+            pairG_[slot] = sp;
+            rho += w;
+            const V3 g = d * (sp * c_.invD0);
             gradI += g;
             sumGrad2 += g.dot(g);
         });
@@ -647,13 +663,12 @@ private:
         const V3 pi = p_[i];
         const S li = lambda_[i];
         V3 acc{};
-        forNeighbors(i, [&](uint32_t j) {
+        forNeighborSlots(i, [&](uint32_t j, size_t slot) {   // p_ unchanged since lambdaPass: cached kernels
             const V3 d = pi - p_[j];
-            const S r2 = d.dot(d);
-            const S w = liquaPoly6(r2) * c_.invWdq;
+            const S w = pairW_[slot] * c_.invWdq;
             const S w2 = w * w;
             const S scorr = -(params_.tensileK * (w2 * w2));
-            acc += d * ((li + lambda_[j] + scorr) * liquaSpikyOverR(r2, c_.kg));
+            acc += d * ((li + lambda_[j] + scorr) * pairG_[slot]);
         });
         delta_[i] = acc * (-c_.invD0) + bgrad_[i] * li;
     }
@@ -690,9 +705,11 @@ private:
         const V3 pi = p_[i];
         const V3 vi = vtmp_[i];
         V3 acc{};
-        forNeighbors(i, [&](uint32_t j) {
+        forNeighborSlots(i, [&](uint32_t j, size_t slot) {
             const V3 d = pi - p_[j];
-            acc += (vtmp_[j] - vi) * liquaPoly6(d.dot(d));
+            const S w = liquaPoly6(d.dot(d));
+            pairW_[slot] = w;              // heatPass reads the same final positions
+            acc += (vtmp_[j] - vi) * w;
         });
         acc = acc - vi * phi_[i];          // solids are resting neighbours: viscous drag at walls (no slip)
         v_[i] = vi + acc * (visc_[i] * c_.invD0);
@@ -703,10 +720,7 @@ private:
         const V3 pi = p_[i];
         const S ti = temp_[i];
         S acc{};
-        forNeighbors(i, [&](uint32_t j) {
-            const V3 d = pi - p_[j];
-            acc += (temp_[j] - ti) * liquaPoly6(d.dot(d));
-        });
+        forNeighborSlots(i, [&](uint32_t j, size_t slot) { acc += (temp_[j] - ti) * pairW_[slot]; });
         tnew_[i] = ti + acc * (m.diffusion * c_.invD0) - m.coolRate * params_.dt * (ti - params_.ambientTemp);
     }
     void materialPass(size_t i) {
@@ -726,6 +740,7 @@ private:
     std::vector<V3> contact_, bodyPush_, bodyTorque_;
     std::vector<uint32_t> contactBody_;
     std::vector<S> lambda_, density_, visc_, tnew_, temp_, phi_;
+    std::vector<S> pairW_, pairG_;   // per neighbour slot: poly6 and spiky/r of the current pass positions
     std::vector<uint32_t> mat_;
     std::vector<std::array<int32_t, 4>> points_;
     std::vector<uint32_t> rows_;

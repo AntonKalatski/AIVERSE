@@ -52,9 +52,9 @@
             3.5
           ]
         },
-        "h": 0.25,
+        "h": 0.35,
         "spacing": 0.5,
-        "substeps": 3,
+        "substeps": 2,
         "materials": [
           {
             "preset": "water"
@@ -87,7 +87,7 @@
               5,
               0
             ],
-            "radius": 0.16,
+            "radius": 0.224,
             "material": 0
           }
         ],
@@ -101,12 +101,12 @@
             "hi": [
               3.5,
               0.5,
-              1.7
+              2.0
             ]
           }
         ],
         "render": {
-          "radius": 0.11
+          "radius": 0.154
         }
       },
       {
@@ -123,9 +123,9 @@
             3.5
           ]
         },
-        "h": 0.25,
+        "h": 0.35,
         "spacing": 0.5,
-        "substeps": 3,
+        "substeps": 2,
         "materials": [
           {
             "preset": "mud"
@@ -140,14 +140,14 @@
             ],
             "hi": [
               7,
-              0.8,
+              0.5,
               3.5
             ],
             "material": 0
           }
         ],
         "render": {
-          "radius": 0.11
+          "radius": 0.154
         }
       },
       {
@@ -164,13 +164,13 @@
             10
           ]
         },
-        "h": 0.25,
+        "h": 0.35,
         "spacing": 0.5,
-        "substeps": 3,
+        "substeps": 2,
         "materials": [
           {
             "preset": "lava",
-            "coolRate": 0.06
+            "coolRate": 0.03
           }
         ],
         "emitters": [
@@ -185,7 +185,7 @@
               0,
               0
             ],
-            "radius": 0.14,
+            "radius": 0.196,
             "material": 0,
             "temperature": 1200
           }
@@ -193,7 +193,7 @@
         "drains": [
           {
             "lo": [
-              9.2,
+              5.0,
               0,
               7
             ],
@@ -205,7 +205,7 @@
           }
         ],
         "render": {
-          "radius": 0.11
+          "radius": 0.154
         }
       }
     ]
