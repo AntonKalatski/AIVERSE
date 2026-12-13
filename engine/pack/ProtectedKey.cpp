@@ -379,7 +379,7 @@ EM_JS(char*, aiverse_take_grant, (int wantError), {
     return stringToNewUTF8(v);
 });
 EM_JS(void, aiverse_forget_grant, (const char* build), {
-    try { localStorage.removeItem('aiverse-grant-' + UTF8ToString(build)); } catch (e) {}
+    try { localStorage.removeItem("aiverse-grant-" + UTF8ToString(build)); } catch (e) {}
 });
 std::string takeGrant(bool error) {
     char* s = aiverse_take_grant(error ? 1 : 0);
