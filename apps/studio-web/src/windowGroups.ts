@@ -25,7 +25,7 @@ export const PANEL_WINDOW_GROUP: Record<StudioPanel, WindowGroup> = {
   postfx: 'render', lightbake: 'render', texture_resources: 'render',
   effects: 'fx', fx_graph: 'fx', fx_library: 'fx', fx_functions: 'fx', wind: 'fx',
   animation: 'animation', anim_assets: 'animation', anim_graph: 'animation',
-  anim_rig: 'animation', motion_director: 'animation', model_anim: 'animation', attachments: 'animation',
+  anim_rig: 'animation', motion_director: 'animation', video_mocap: 'animation', model_anim: 'animation', attachments: 'animation',
   facial_rig: 'character',
   assets: 'assets', static_geometry: 'assets', models: 'assets', modeling: 'assets', asset_audit: 'assets', catalog: 'assets',
   rules: 'gameplay', scripts: 'gameplay', input: 'gameplay', overlays: 'gameplay',

@@ -624,7 +624,7 @@ Rules:
 - Editor ops/MCP/Studio panel are hidden behind CMake flag `AIVERSE_VIDEO_MOCAP` (OFF until 4.2.0); OFF must not
   change behaviour.
 - Editor ops (C8, `apps/editor/core/MocapOps.cpp`, registered only with `-DAIVERSE_VIDEO_MOCAP=ON`):
-  `mocap_estimators`, `mocap_list`, `mocap_import` (keypoint file + optional face file), `mocap_estimate` (project
+  `mocap_estimators`, `mocap_list`, `mocap_import` (keypoint file or inline `document` + optional face file), `mocap_estimate` (project
   video + estimator `neural` with `options.model` / `preset`; start/end/stride/maxFrames), `mocap_get` (summary, frames
   as flat xyz + confidence, at most 600 per call), `mocap_process` (clean → lift 2D → ground/contacts/foot lock, reports
   per step; `feet.hipCentred` defaults on for MediaPipe / raw landmark files, whose world points are hip-centred),
@@ -634,6 +634,15 @@ Rules:
   format + `mimic` meta: origin, file, detected, steps) and `<name>.face.json`. All paths project-relative, names
   `[A-Za-z0-9_-]{1,64}`; no operation starts a process (sidecars are run by the user).
   Tests: `animation_video_mocap_ops` (flag ON, aiverse_modeling CLI), `animation_video_mocap_flag_off` (OFF, aiversemcp).
+- Studio panel (C9): `video_mocap` (`apps/studio-web/src/panels/VideoMocapPanel.tsx`, pure helpers
+  `videoMocapModel.ts`, Node test `tests/videoMocap.test.mjs`), gated like Motion Director: hidden unless
+  `studio.ops {panel:"video_mocap"}` lists ops (native group in `apps/studio-native/StudioTools.h`). It shows the video
+  picture (`mocap_frame`, display rotation, PNG data URL) under the skeleton overlay coloured by confidence, per-joint
+  confidence and coverage, timeline lanes (planted feet from `mocap_get contacts:true`, frames without a person, frames
+  with few joints) on the shared `SequencerTimeline`, process / solve / sequence controls and a webcam preview:
+  pictures go to `mocap_estimate_picture` (session keeps the estimator's person tracking; at most 4 sessions; 8 MiB
+  picture cap; nothing written), recordings are saved through `mocap_import document`. The webcam is a media source,
+  not an input device: no InputFlow action involved; the timeline uses ordinary widget editing.
 
 Stages: C0 plan/roadmap/manifest; C1 landmark sets, `LandmarkTrack`, JSON import, cleanup + One Euro, bone lengths;
 C2 rotation solver + canonical clip bake + retarget hook; C3 foot contacts, ground, root path, foot lock; C4 2D→3D

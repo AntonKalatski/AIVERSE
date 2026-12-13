@@ -8,6 +8,9 @@
 // External estimators (MediaPipe sidecar tools/mocap/mediapipe_landmarks.py, OpenPose, RTMPose dumps) are run by the
 // user; their files come in through mocap_import. No operation starts a process.
 #include "MocapOps.h"
+#include "MapCollab.h"     // base64Decode
+#include "PrismaOps.h"     // encodePngRgba
+#include "BrandingOps.h"   // base64Encode
 #include "engine/animation/capture/CaptureVideo.h"
 #include "engine/animation/capture/FaceJson.h"
 #include "engine/animation/capture/FootContacts.h"
@@ -19,6 +22,10 @@
 #include "engine/animation/director/ClipBake.h"
 #include "libraries/include/aiverselib/animation/HumanoidProfile.h"
 #include <aiverselib/modeling/Modeling.h>
+#include "engine/animation/capture/PoseImage.h"
+#include "engine/render/Model.h"
+#include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -79,6 +86,14 @@ std::string readText(const fs::path& p) {
     ss << f.rdbuf();
     return ss.str();
 }
+
+// Live picture estimation (webcam preview in Studio): one estimator per session id so the crop keeps tracking the person
+// between calls. At most kMaxLiveSessions; the oldest is dropped.
+constexpr size_t kMaxLiveSessions = 4;
+constexpr size_t kMaxPictureBytes = 8u * 1024 * 1024;
+struct LiveSession { std::string key; std::unique_ptr<cap::PoseEstimator> estimator; uint64_t used = 0; };
+std::mutex& liveMutex() { static std::mutex m; return m; }
+std::vector<LiveSession>& liveSessions() { static std::vector<LiveSession> v; return v; }
 
 struct Capture {
     cap::CaptureTrack track;
@@ -212,8 +227,9 @@ void registerMocapOps(Workspace& ws) {
         }});
 
     ws.registerOp({"mocap_import", "Import keypoints an external estimator produced (MediaPipe JSON, raw sets from the sidecar, OpenPose, "
-        "native) as a capture; optional face blendshape file. Refuses overwrite unless replace.",
-        schema(R"({"type":"object","properties":{"name":{"type":"string"},"file":{"type":"string"},"face":{"type":"string"},"fps":{"type":"number"},"space":{"type":"string","enum":["world","image"]},"imageWidth":{"type":"integer"},"imageHeight":{"type":"integer"},"replace":{"type":"boolean"}},"required":["name","file"]})"),
+        "native) as a capture, from a project file or an inline document (Studio webcam recording); optional face blendshape file. "
+        "Refuses overwrite unless replace.",
+        schema(R"({"type":"object","properties":{"name":{"type":"string"},"file":{"type":"string"},"face":{"type":"string"},"fps":{"type":"number"},"space":{"type":"string","enum":["world","image"]},"imageWidth":{"type":"integer"},"imageHeight":{"type":"integer"},"replace":{"type":"boolean"},"document":{"type":"object"}},"required":["name"]})"),
         [&ws](const Json& p) {
             std::lock_guard lock(fileMutex());
             const std::string name = p.getStr("name");
@@ -223,8 +239,11 @@ void registerMocapOps(Workspace& ws) {
             if (p.has("space")) o.space = p.getStr("space") == "image" ? cap::CaptureSpace::Image : cap::CaptureSpace::World;
             o.imageWidth = int(p.getInt("imageWidth", 0));
             o.imageHeight = int(p.getInt("imageHeight", 0));
-            const std::string file = p.getStr("file");
-            auto r = cap::parseLandmarkJson(readText(projectFile(ws, file, "keypoint file")), o);
+            const bool inlineDoc = p["document"].isObject();
+            require(inlineDoc || p.has("file"), "pass file (project-relative keypoint file) or document");
+            const std::string file = inlineDoc ? std::string("(document)") : p.getStr("file");
+            auto r = inlineDoc ? cap::parseLandmarkJson(p["document"], o)
+                               : cap::parseLandmarkJson(readText(projectFile(ws, file, "keypoint file")), o);
             require(r.ok, r.error);
             require(!r.track.frames.empty(), "keypoint file has no frames");
             if (r.track.space == cap::CaptureSpace::Image && o.imageWidth) { r.track.imageWidth = o.imageWidth; r.track.imageHeight = o.imageHeight; }
@@ -290,13 +309,139 @@ void registerMocapOps(Workspace& ws) {
             return out;
         }});
 
+    ws.registerOp({"mocap_frame", "Decode one picture of a project video at a time (display orientation, scaled to maxSize) as a PNG data URL, "
+        "for keypoint overlays.",
+        schema(R"({"type":"object","properties":{"video":{"type":"string"},"time":{"type":"number"},"maxSize":{"type":"integer"}},"required":["video"]})"),
+        [&ws](const Json& p) {
+            const auto path = projectFile(ws, p.getStr("video"), "video");
+            const int maxSize = int(std::clamp<int64_t>(p.getInt("maxSize", 640), 16, 1920));
+            video::VideoFrameReader reader;
+            std::string err;
+            require(reader.open(path.string(), &err), "video: " + err);
+            require(reader.videoTrack() != nullptr, "video has no picture track");
+            const double t = p["time"].isNumber() ? std::max(0.0, p["time"].toDouble()) : 0.0;
+            const int64_t us = int64_t(t * 1e6);
+            if (us > 0) require(reader.seek(us), "seek failed: " + reader.error());
+            video::VideoFrame frame;
+            bool got = false;
+            while (reader.next(frame, true)) {   // first picture that covers `time`
+                got = true;
+                if (frame.ptsUs + std::max<int64_t>(frame.durationUs, 1) > us) break;
+            }
+            require(got, "no picture at that time: " + reader.error());
+            require(frame.layout == video::PixelLayout::Rgba8 || frame.makeRgba(), "picture conversion failed");
+            const cap::ImageView img{frame.rgba.data(), frame.width, frame.height, reader.videoTrack()->rotation, frame.ptsUs};
+            const int dw = img.displayWidth(), dh = img.displayHeight();
+            const float k = std::min(1.f, float(maxSize) / float(std::max(dw, dh)));
+            const int w = std::max(1, int(std::lround(dw * k))), h = std::max(1, int(std::lround(dh * k)));
+            std::vector<uint8_t> rgba(size_t(w) * size_t(h) * 4);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x)
+                    for (int c = 0; c < 3; ++c)
+                        rgba[(size_t(y) * size_t(w) + size_t(x)) * 4 + size_t(c)] =
+                            uint8_t(std::clamp(cap::sampleDisplay(img, (x + 0.5f) / k - 0.5f, (y + 0.5f) / k - 0.5f, c), 0.f, 255.f) + 0.5f);
+            for (size_t i = 3; i < rgba.size(); i += 4) rgba[i] = 255;
+            Json r = Json::object();
+            r.set("image", Json::string("data:image/png;base64," + base64Encode(encodePngRgba(w, h, rgba))));
+            r.set("width", Json::number(int64_t(w)));
+            r.set("height", Json::number(int64_t(h)));
+            r.set("sourceWidth", Json::number(int64_t(dw)));
+            r.set("sourceHeight", Json::number(int64_t(dh)));
+            r.set("time", num(double(frame.ptsUs) * 1e-6));
+            r.set("duration", num(double(reader.durationUs()) * 1e-6));
+            return r;
+        }});
+
+    ws.registerOp({"mocap_estimate_picture", "Estimate one picture (PNG or JPEG, base64 or data URL), e.g. a webcam frame from Studio. A session id "
+        "keeps the estimator and its person tracking between calls. Returns the 26 capture joints in picture pixels (rows top-down) "
+        "with confidence; nothing is written.",
+        schema(R"({"type":"object","properties":{"image":{"type":"string"},"estimator":{"type":"string"},"options":{"type":"object"},"session":{"type":"string"},"reset":{"type":"boolean"}},"required":["image"]})"),
+        [&ws](const Json& p) {
+            ensureEstimators();
+            std::string text = p.getStr("image");
+            if (const auto comma = text.find(','); text.rfind("data:", 0) == 0 && comma != std::string::npos) text.erase(0, comma + 1);
+            require(text.size() <= kMaxPictureBytes * 4 / 3 + 4, "picture is larger than 8 MiB");
+            std::vector<uint8_t> bytes;
+            require(base64Decode(text, bytes), "picture is not valid base64");
+            render::Image picture;
+            require(render::decodeImage(std::string(bytes.begin(), bytes.end()), picture) && picture.width > 0 && picture.height > 0 &&
+                        picture.rgba.size() == size_t(picture.width) * size_t(picture.height) * 4,
+                    "picture is not a PNG or JPEG");
+            cap::EstimatorOptions opts;
+            if (p["options"].isObject()) for (const auto& [k, v] : p["options"].members()) opts[k] = v.isString() ? v.str() : v.dump(-1);
+            if (opts.count("model")) opts["model"] = projectFile(ws, opts["model"], "pose model").string();
+            const std::string backend = p.getStr("estimator", "neural");
+            std::string key = p.getStr("session", "default") + "\n" + backend;
+            for (const auto& [k, v] : opts) key += "\n" + k + "=" + v;
+            std::lock_guard lock(liveMutex());
+            static uint64_t clock = 0;
+            auto& sessions = liveSessions();
+            auto it = std::find_if(sessions.begin(), sessions.end(), [&](const LiveSession& l) { return l.key == key; });
+            if (it == sessions.end()) {
+                std::string err;
+                auto est = cap::createPoseEstimator(backend, opts, &err);
+                require(est != nullptr, err);
+                if (sessions.size() >= kMaxLiveSessions)
+                    sessions.erase(std::min_element(sessions.begin(), sessions.end(), [](const LiveSession& a, const LiveSession& b) { return a.used < b.used; }));
+                sessions.push_back({key, std::move(est), 0});
+                it = sessions.end() - 1;
+            }
+            it->used = ++clock;
+            if (p.getBool("reset")) it->estimator->reset();
+            std::vector<uint32_t> pixels(size_t(picture.width) * size_t(picture.height));
+            std::memcpy(pixels.data(), picture.rgba.data(), picture.rgba.size());
+            const cap::ImageView img{pixels.data(), picture.width, picture.height, 0, 0};
+            cap::EstimateResult e;
+            std::string err;
+            require(it->estimator->estimate(img, e, &err), err);
+            Json r = Json::object(), pts = Json::array();
+            r.set("person", Json::fromBool(e.person));
+            r.set("width", Json::number(int64_t(picture.width)));
+            r.set("height", Json::number(int64_t(picture.height)));
+            r.set("backend", Json::string(std::string(it->estimator->name())));
+            r.set("set", Json::string(it->estimator->landmarkSet().id));
+            if (e.person) {
+                cap::LandmarkBasis keep;
+                keep.flipY = false;
+                const cap::CaptureFrame f = cap::toCaptureFrame(it->estimator->landmarkSet(), e.body, cap::CaptureSpace::Image, picture.height, keep);
+                for (size_t j = 0; j < cap::kCaptureJointCount; ++j) {
+                    Json q = Json::array();
+                    q.push(num(f.position[j].x)); q.push(num(f.position[j].y)); q.push(Json::number(double(f.confidence[j]), 3));
+                    pts.push(q);
+                }
+                Json marks = Json::array();
+                for (size_t i = 0; i < e.body.points.size(); ++i) {
+                    Json q = Json::array();
+                    q.push(num(e.body.points[i].x)); q.push(num(e.body.points[i].y));
+                    q.push(Json::number(i < e.body.confidence.size() ? double(e.body.confidence[i]) : 0.0, 3));
+                    marks.push(q);
+                }
+                r.set("landmarks", marks);
+            }
+            r.set("points", pts);
+            return r;
+        }});
+
     ws.registerOp({"mocap_get", "Read a capture: summary (space, frames, fps, joint coverage, steps) and optionally frames [from, from+count) "
         "for overlays (joints, positions, confidence; face channels when present).",
-        schema(R"({"type":"object","properties":{"name":{"type":"string"},"from":{"type":"integer"},"count":{"type":"integer"}},"required":["name"]})"),
+        schema(R"({"type":"object","properties":{"name":{"type":"string"},"from":{"type":"integer"},"count":{"type":"integer"},"contacts":{"type":"boolean"}},"required":["name"]})"),
         [&ws](const Json& p) {
             const std::string name = p.getStr("name");
             const Capture c = loadCapture(ws, name);
             Json r = summary(name, c);
+            if (p.getBool("contacts") && c.track.space == cap::CaptureSpace::World && !c.track.frames.empty()) {
+                // Planted flags per frame as "0"/"1" strings (compact for the Studio contacts lane).
+                const bool hip = c.meta.getStr("detected") == "mediapipe" || c.meta.getStr("detected") == "landmarks";
+                const bool processed = c.meta["steps"].isArray() && c.meta["steps"].dump(-1).find("feet") != std::string::npos;
+                const auto fc = hip && !processed ? cap::detectContactsHipCentred(c.track) : cap::detectContacts(c.track);
+                Json o = Json::object();
+                for (int side = 0; side < 2; ++side) {
+                    std::string bits;
+                    for (uint8_t b : fc.side(side)) bits += b ? '1' : '0';
+                    o.set(side ? "right" : "left", Json::string(bits));
+                }
+                r.set("contacts", o);
+            }
             const int64_t count = std::min<int64_t>(p.getInt("count", 0), kMaxFramesPerGet);
             if (count > 0) {
                 const size_t from = size_t(std::max<int64_t>(0, p.getInt("from", 0)));
@@ -430,6 +575,8 @@ void registerMocapOps(Workspace& ws) {
             if (p["roles"].isObject()) for (const auto& [role, bone] : p["roles"].members()) roles[role] = bone.str();
             auto result = cap::solveTrack(c.track, *model.model, roles, s, humanoidRoles);
             require(result.ok, result.error);
+            require(md::clipKeyCount(result.clip) > 0,
+                    "nothing to solve: no frame has joints that drive the rig (the body needs the pelvis or the arms; check coverage with mocap_get)");
             const Json clip = md::clipToAuthoringJson(result.clip, *model.model, id);
             Json r = Json::object(), missing = Json::array();
             for (const auto& m : result.missingRoles) missing.push(Json::string(m));

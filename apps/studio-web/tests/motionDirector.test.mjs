@@ -63,7 +63,7 @@ test('path polyline passes through the control points and the top-down view fits
 
 test('Motion Director panel is registered but hidden until the host reports its operations', () => {
   assert.ok(STUDIO_PANELS.includes('motion_director'));
-  assert.deepEqual(gatedPanels(), ['motion_director']);
+  assert.ok(gatedPanels().includes('motion_director'));
   assert.equal(panelAvailable('motion_director'), false);
   assert.ok(!availableStudioPanels().includes('motion_director'));
   setPanelAvailable('motion_director', true);

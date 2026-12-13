@@ -76,6 +76,10 @@ inline const std::vector<StudioToolGroup>& studioToolGroups() {
         // without them studio.ops returns an empty list and Studio hides the panel.
         {"motion_director", {"motion_list", "motion_create", "motion_get", "motion_set", "motion_undo", "motion_redo", "motion_validate",
                              "motion_providers", "motion_sample", "motion_generate", "motion_retarget", "modeling_list"}},
+        // Video mocap (MIMIC). Its ops exist only when the build has AIVERSE_VIDEO_MOCAP; without them the panel is hidden.
+        // The panel also reads modeling_list / modeling_get / motion_list / motion_get, allowed through their own groups.
+        {"video_mocap", {"mocap_estimators", "mocap_list", "mocap_import", "mocap_estimate", "mocap_get", "mocap_process", "mocap_solve",
+                         "mocap_frame", "mocap_estimate_picture"}},
         {"snapshot_diff", {"game_file_read"}},
         {"project_data", {"game_file_read", "game_file_write"}},
         {"project", {"game_info", "set_manifest"}},
@@ -112,6 +116,7 @@ inline bool studioToolReadOnly(const std::string& op) {
     if(op=="animation_graph_edit"||op=="animation_graph_preview"||op=="animation_ragdoll_generate"||op=="animation_root_motion_generate")return true;
     if(op=="editor_select"||op=="ai_policy_train")return true;
     if(op=="motion_providers")return true;
+    if(op=="mocap_estimators"||op=="mocap_frame"||op=="mocap_estimate_picture")return true; // video mocap: reads, nothing in undo history
     if(op=="i18n_pending"||op=="i18n_fonts")return true; // localization reads (i18n_status/_estimate/_check match the suffixes)
     if(op=="building_graph_diagnostics" || op=="view_postfx")return true;
     if(op=="building_module_simulate")return true; // headless sandbox, writes nothing

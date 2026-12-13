@@ -3,16 +3,23 @@ with native reopen between calls. A synthetic walker is written as a MediaPipe-s
 jitter, a dropout) and as a projected 2D track; both are imported, cleaned, lifted (2D), grounded, foot-locked and
 solved onto an authoring humanoid; the clip lands in the model through modeling_edit and in a Motion Director sequence.
 
-Usage: video_mocap_ops.py <aiverse_modeling-binary> <engine-root>"""
+Stage C9 adds the Studio-side operations: mocap_frame (video picture for the overlay, display rotation), picture
+estimation errors, inline documents (webcam recordings) and contact flags for the timeline.
+
+Usage: video_mocap_ops.py <aiverse_modeling-binary> <engine-root> [aiverse_video_core_test (writes a test clip)]"""
+import base64
 import json
 import math
 import random
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 
-cli, root = sys.argv[1:]
+cli, root = sys.argv[1:3]
+writer = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None
 FPS = 30.0
 FRAMES = 90
 
@@ -178,6 +185,53 @@ with tempfile.TemporaryDirectory() as tmp:
     assert 'error' in call('mocap_estimate', name='v', video='capture/walk.json', estimator='nope')
     assert 'error' in call('mocap_estimate', name='v', video='capture/walk.json', options={'model': 'models/missing.onnx'})
     assert 'error' in call('mocap_get', name='nope')
+
+    # Upper-body footage (no hips): arms and head still drive the rig, but there is no root motion.
+    def keep(limit):
+        return [{'t': f['t'], 'points': [p[:3] + [0.0 if k >= limit else p[3]] for k, p in enumerate(f['points'])]} for f in world_frames]
+    call('mocap_import', name='upper', document={'format': 'landmarks', 'set': 'blazepose33', 'space': 'world', 'fps': FPS, 'frames': keep(23)})
+    upper = call('mocap_solve', name='upper', model='hero', dryRun=True)
+    upper_channels = {(c['node'], c['path']) for c in upper['value']['channels']}
+    assert ('lowerArmL', 'rotation') in upper_channels and ('hips', 'translation') not in upper_channels, upper_channels
+    # Head and shoulders only (a face camera): nothing can be driven, refused with a reason instead of an empty clip.
+    call('mocap_import', name='face_cam', document={'format': 'landmarks', 'set': 'blazepose33', 'space': 'world', 'fps': FPS, 'frames': keep(13)})
+    assert 'nothing to solve' in call('mocap_solve', name='face_cam', model='hero', dryRun=True).get('error', '')
+
+    # Studio timeline: planted flags per frame from the engine's contact detection.
+    timeline = call('mocap_get', name='walk_clean', contacts=True)['contacts']
+    assert len(timeline['left']) == FRAMES and set(timeline['left'] + timeline['right']) <= {'0', '1'}, timeline
+    assert '1' in timeline['left'] and '1' in timeline['right'] and timeline['left'] != timeline['right'], timeline
+
+    # Webcam recording saved as an inline raw-set document.
+    recorded = {'format': 'landmarks', 'set': 'blazepose33', 'space': 'image', 'fps': FPS, 'image': [1280, 720],
+                'source': 'studio-webcam', 'frames': image_frames[:20]}
+    rec = call('mocap_import', name='webcam_take', document=recorded)
+    assert rec['capture']['frames'] == 20 and rec['capture']['space'] == 'image' and rec['capture']['meta']['file'] == '(document)', rec
+    assert 'error' in call('mocap_import', name='nothing')
+
+    # Picture estimation (webcam preview): input errors are reported, nothing is written.
+    assert 'base64' in call('mocap_estimate_picture', image='data:image/png;base64,***')['error']
+    assert 'PNG or JPEG' in call('mocap_estimate_picture', image='aGVsbG8=')['error']
+    def png_b64(w, h):
+        rows = b''.join(b'\x00' + bytes([200, 120, 40, 255]) * w for _ in range(h))
+        chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+        data = b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+        return base64.b64encode(data).decode()
+    png = png_b64(8, 6)
+    assert 'error' in call('mocap_estimate_picture', image=png, options={'model': 'models/missing.onnx'})
+    assert 'error' in call('mocap_estimate_picture', image=png, estimator='nope')
+
+    if writer:   # a REEL Motion-JPEG clip, 15 pictures 96x64 stored with a 90 degree display rotation
+        (project / 'video').mkdir()
+        subprocess.run([writer, '--write', str(project / 'video' / 'clip.mov'), '15', '96', '64', '90'], check=True, capture_output=True)
+        pic = call('mocap_frame', video='video/clip.mov', time=0.25)
+        assert pic['image'].startswith('data:image/png;base64,'), pic.get('error')
+        assert (pic['sourceWidth'], pic['sourceHeight']) == (64, 96), pic   # display orientation
+        assert (pic['width'], pic['height']) == (64, 96) and pic['time'] <= 0.25 + 1e-6, pic
+        small = call('mocap_frame', video='video/clip.mov', time=0, maxSize=32)
+        assert (small['width'], small['height']) == (21, 32), small
+        assert 'error' in call('mocap_frame', video='../clip.mov')
+        assert 'error' in call('mocap_frame', video='capture/walk.json')
 
 print(f"mocap ops: {FRAMES} frames; clean jitter {clean['jitterBefore']:.4f} -> {clean['jitterAfter']:.4f}, filled {clean['filled']}; "
       f"feet slide {feet['slideBefore']:.4f} -> {feet['slideAfter']:.4f} m/s, {feet['contactSegments']} contacts; "

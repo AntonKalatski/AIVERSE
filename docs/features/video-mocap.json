@@ -7,6 +7,17 @@
     "apps/editor/core/MocapOps.cpp",
     "apps/editor/core/MocapOps.h",
     "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/package.json",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/VideoMocapPanel.css",
+    "apps/studio-web/src/panels/VideoMocapPanel.tsx",
+    "apps/studio-web/src/panels/videoMocapModel.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/tests/motionDirector.test.mjs",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "apps/studio-web/tests/videoMocap.test.mjs",
     "docs/agent-handoffs/video-mocap-c1.md",
     "docs/agent-handoffs/video-mocap-c2.md",
     "docs/agent-handoffs/video-mocap-c3.md",
@@ -15,10 +26,13 @@
     "docs/agent-handoffs/video-mocap-c6.md",
     "docs/agent-handoffs/video-mocap-c7.md",
     "docs/agent-handoffs/video-mocap-c8.md",
+    "docs/agent-handoffs/video-mocap-c9.md",
     "docs/agent-handoffs/video-mocap-initial.md",
     "docs/agents/feature-policy.json",
     "docs/agents/motionweave.md",
     "docs/devlog/systems.json",
+    "docs/evidence/video-mocap-c9/panel-video-overlay.jpg",
+    "docs/evidence/video-mocap-c9/panel-world-solve.jpg",
     "docs/features/video-mocap.json",
     "engine/animation/capture/CaptureSkeleton.h",
     "engine/animation/capture/CaptureVideo.h",
@@ -93,9 +107,11 @@
       ]
     },
     "studio": {
-      "status": "not_run",
-      "note": "Pending implementation and verification.",
-      "evidence": []
+      "status": "pass",
+      "note": "C9 Studio panel video_mocap (gated on studio.ops): video picture via mocap_frame under the keypoint overlay coloured by confidence, per-joint confidence/coverage, timeline lanes (planted feet, no person, few joints) on SequencerTimeline, clean/lift/feet with reports, solve onto a model + Motion Director sequence, webcam preview through mocap_estimate_picture with recording to a capture. Captured in Chromium against the real aiverse_modeling operations (docs/evidence/video-mocap-c9/*.jpg). Native macOS WebView and a real webcam not run here.",
+      "evidence": [
+        "docs/evidence/video-mocap-c9-merged-linux.json"
+      ]
     },
     "inspector": {
       "status": "not_run",
@@ -173,15 +189,22 @@
     ],
     "mcp_tools": [
       "mocap_estimate",
+      "mocap_estimate_picture",
       "mocap_estimators",
+      "mocap_frame",
       "mocap_get",
       "mocap_import",
       "mocap_list",
       "mocap_process",
       "mocap_solve"
     ],
-    "studio_panels": [],
-    "studio_methods": []
+    "studio_panels": [
+      "video_mocap"
+    ],
+    "studio_methods": [
+      "studio.op",
+      "studio.ops"
+    ]
   },
   "test_reports": [
     "docs/evidence/video-mocap-c1-linux.json",
