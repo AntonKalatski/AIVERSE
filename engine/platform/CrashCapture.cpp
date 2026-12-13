@@ -176,9 +176,10 @@ int captureStack(void** frames, int max) {
 int captureStack(void** frames, int max) { return int(RtlCaptureStackBackTrace(0, DWORD(max), frames, nullptr)); }
 #endif
 
-// The faulting instruction of a signal context, 0 when this architecture is not known here.
-uintptr_t contextPc(void* uc) {
 #if !defined(_WIN32)
+// The faulting instruction of a signal context, 0 when this architecture is not known here.
+// POSIX only: on Windows the faulting address comes from EXCEPTION_RECORD (onException).
+uintptr_t contextPc(void* uc) {
     if (!uc) return 0;
     auto* c = static_cast<ucontext_t*>(uc);
 #if defined(__APPLE__) && defined(__aarch64__)
@@ -195,11 +196,8 @@ uintptr_t contextPc(void* uc) {
     (void)c;
     return 0;
 #endif
-#else
-    (void)uc;
-    return 0;
-#endif
 }
+#endif
 
 // Drops the handler's own frames: everything above the faulting instruction (when the unwinder found it).
 int trimToPc(void** frames, int n, uintptr_t pc) {
