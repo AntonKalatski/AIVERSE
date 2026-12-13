@@ -52,8 +52,10 @@ sys.path.insert(0, str(HERE.parent / "pkg"))
 import aiverse_pkg as pkg
 import aiverse_signing as signing
 
-ACTIONS = ("status", "refresh", "install", "update", "remove", "enable", "disable")
-TARGETED = ("install", "update", "remove", "enable", "disable")
+ACTIONS = ("status", "refresh", "install", "update", "remove", "enable", "disable",
+           "devmode_on", "devmode_off", "install_local", "reload_local")
+TARGETED = ("install", "update", "remove", "enable", "disable", "reload_local")
+LOCAL_PATH_LIMIT = 4096
 TARGET = platform.system().lower() + "-" + platform.machine().lower()
 PANEL_ABIS = ("aiverse-panel-1",)
 NATIVE_ABIS = ("aiverse-medical-1", "aiverse-studio-1")
@@ -581,9 +583,98 @@ def prune_state(root):
     installed = installed_packages(root)
     state = read_state(root)
     kept = dict(state, disabled=[d for d in state["disabled"] if d in installed],
-                permissions={k: v for k, v in state["permissions"].items() if k in installed})
+                permissions={k: v for k, v in state["permissions"].items() if k in installed},
+                local={k: v for k, v in state["local"].items() if k in installed})
     if kept != state:
         write_state(root, kept)
+
+
+# ------------------------------------------------------------------ Dev mode (P5b)
+
+def set_dev_mode(root, on):
+    """Turning Dev mode off also disables every plugin installed from a folder (and plugins that require one), so
+    unreviewed code stops running; they stay installed and Dev mode on lets you enable them again."""
+    state = read_state(root)
+    state["devMode"] = bool(on)
+    if not on:
+        installed = installed_packages(root)
+        off = {i for i in state["local"] if i in installed}
+        while True:
+            more = {o for o, item in installed.items() if o not in off and off & set(item["requires"])}
+            if not more:
+                break
+            off |= more
+        state["disabled"] = sorted(set(state["disabled"]) | off)
+    write_state(root, state)
+
+
+def local_folder(path):
+    folder = Path(path or "")
+    if not folder.is_absolute() or len(str(folder)) > LOCAL_PATH_LIMIT or "\n" in str(folder):
+        raise ValueError("Choose the plugin folder by its full path")
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError("Plugin folder not found")
+    manifest = folder / "plugin.json"
+    if manifest.is_symlink() or not manifest.is_file() or not 0 < manifest.stat().st_size <= MANIFEST_LIMIT:
+        raise ValueError("The folder has no plugin.json (aiverse-studio-plugin-1)")
+    return folder, manifest
+
+
+def stage_folder(folder, manifest, stage_root):
+    """Copies plugin.json and exactly the files it lists into stage_root/<id>, then checks every digest."""
+    info = json.loads(manifest.read_bytes())
+    plugin_id = info.get("id") if isinstance(info, dict) else None
+    if not isinstance(plugin_id, str) or not ID_RE.fullmatch(plugin_id):
+        raise ValueError("Invalid plugin id in plugin.json")
+    if info.get("abi") != PLUGIN_ABI:
+        raise ValueError("Dev mode installs aiverse-studio-plugin-1 packages")
+    stage = stage_root / plugin_id
+    stage.mkdir()
+    (stage / "plugin.json").write_bytes(manifest.read_bytes())
+    _, info, files = read_manifest(stage)
+    run = executables(info)
+    for name, (_, limit) in files.items():
+        source = folder / name
+        if source.is_symlink() or not source.is_file() or not 0 < source.stat().st_size <= limit:
+            raise ValueError("Missing or invalid plugin file " + name + " (run sdk.py digest after editing)")
+        (stage / name).write_bytes(source.read_bytes())
+        if name in run:
+            (stage / name).chmod(stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH)
+    try:
+        verify(stage)
+    except ValueError as error:
+        raise ValueError(str(error) + " (run sdk.py digest after editing)") from error
+    return plugin_id, info, stage
+
+
+def install_local(root, path):
+    """Dev mode: installs (or replaces) a plugin from a folder on this computer, trusted ones included. The folder is
+    remembered for reload_local. Required plugins must already be installed."""
+    state = read_state(root)
+    if not state["devMode"]:
+        raise ValueError("Turn on Dev mode in Plugin Manager to install a plugin from a folder")
+    folder, manifest = local_folder(path)
+    root.mkdir(parents=True, exist_ok=True)
+    installed = installed_packages(root)
+    with tempfile.TemporaryDirectory(dir=root) as temp:
+        plugin_id, info, stage = stage_folder(folder, manifest, Path(temp))
+        missing = [r for r in (info.get("requires") or {}) if r not in installed]
+        if missing:
+            raise ValueError("Install " + ", ".join(sorted(missing)) + " first")
+        place(root, plugin_id, stage, info["version"])
+    state = read_state(root)
+    state["permissions"][plugin_id] = list(info.get("permissions", []))
+    state["local"][plugin_id] = str(folder)
+    write_state(root, state)
+    prune_state(root)
+    return plugin_id
+
+
+def reload_local(root, plugin_id):
+    folder = read_state(root)["local"].get(plugin_id)
+    if not folder:
+        raise ValueError("This plugin was not installed from a folder")
+    return install_local(root, folder)
 
 
 # ------------------------------------------------------------------ enable / disable
@@ -592,8 +683,9 @@ STATE_LIMIT = 256 << 10
 
 
 def read_state(root):
-    """{"schema": 1, "disabled": [id], "permissions": {id: [permission]}}; a damaged file reads as empty."""
-    state = {"schema": 1, "disabled": [], "permissions": {}}
+    """{"schema": 1, "disabled": [id], "permissions": {id: [permission]}, "devMode": bool, "local": {id: folder}};
+    a damaged file reads as empty. local: plugins installed from a folder in Dev mode (absolute paths, this user only)."""
+    state = {"schema": 1, "disabled": [], "permissions": {}, "devMode": False, "local": {}}
     path = root / "state.json"
     try:
         if path.is_file() and not path.is_symlink() and path.stat().st_size <= STATE_LIMIT:
@@ -602,6 +694,10 @@ def read_state(root):
             state["permissions"] = {k: [p for p in v if isinstance(p, str) and PERMISSION_RE.fullmatch(p)]
                                     for k, v in (data.get("permissions") or {}).items()
                                     if isinstance(k, str) and ID_RE.fullmatch(k) and isinstance(v, list)}
+            state["devMode"] = data.get("devMode") is True
+            state["local"] = {k: v for k, v in (data.get("local") or {}).items()
+                              if isinstance(k, str) and ID_RE.fullmatch(k) and isinstance(v, str)
+                              and 0 < len(v) <= LOCAL_PATH_LIMIT and Path(v).is_absolute()}
     except (OSError, ValueError, AttributeError):
         pass
     return state
@@ -625,6 +721,8 @@ def set_enabled(root, catalog, plugin_id, enabled):
     disabled = set(state["disabled"])
     title = lambda pid: catalog.get(pid, {}).get("title") or installed.get(pid, {}).get("title", pid)
     if enabled:
+        if plugin_id in state["local"] and not state["devMode"]:
+            raise ValueError("Turn on Dev mode to enable a plugin installed from a folder")
         for required in installed[plugin_id]["requires"]:
             if required not in installed or required in disabled:
                 raise ValueError("Enable " + title(required) + " first. " + title(plugin_id) + " requires it.")
@@ -797,7 +895,8 @@ def status(root, refresh=False):
     if refresh:
         cache_logos(root, catalog)
     installed = installed_packages(root)
-    disabled = set(read_state(root)["disabled"])
+    state = read_state(root)
+    disabled = set(state["disabled"])
     plugins = []
     for plugin_id in [*catalog, *(i for i in installed if i not in catalog)]:
         entry = catalog.get(plugin_id, {})
@@ -823,16 +922,20 @@ def status(root, refresh=False):
             release=https((build or {}).get("release")),
             requiredBy=[o for o, item in installed.items() if plugin_id in item["requires"]],
             kind=(local or {}).get("kind") or entry.get("kind", ""), requires=entry.get("requires") or (local or {}).get("requires", []),
-            installed=version, latest=latest, size=build["size"] if build else 0, update=update,
+            installed=version, latest=latest, size=build["size"] if build else 0,
+            update=update and plugin_id not in state["local"],  # a folder install is updated by reload_local
             available=bool(build), listed=plugin_id in catalog, warning=(local or {}).get("warning", ""),
             enabled=bool(local) and plugin_id not in disabled,
+            local=bool(local) and plugin_id in state["local"],
             trust=(local or {}).get("trust") or entry.get("trust", ""),
             permissions=(local or {}).get("permissions") or [p for p in entry.get("permissions") or []
                                                              if isinstance(p, str) and PERMISSION_RE.fullmatch(p)]))
     if any((root / (p["id"] + ".previous")).exists() for p in plugins):
         warning = "Interrupted update. Check for updates to recover."
     # signing: whether this Studio requires an author signature for full-access installs.
-    return dict(target=TARGET, source=source, warning=warning, plugins=plugins, signing=signing_enforced(trust))
+    # devMode: plugins may be installed from a folder on this computer (install_local), trusted ones included.
+    return dict(target=TARGET, source=source, warning=warning, plugins=plugins, signing=signing_enforced(trust),
+                devMode=state["devMode"])
 
 
 def manage(action, plugin_id=""):
@@ -840,6 +943,7 @@ def manage(action, plugin_id=""):
         raise ValueError("Unknown plugin action")
     if action in TARGETED and not ID_RE.fullmatch(plugin_id or ""):
         raise ValueError("Invalid plugin id")
+    # install_local takes the plugin folder (absolute path) in place of an id.
     root = home()
     if action == "status":
         return status(root)
@@ -854,6 +958,15 @@ def manage(action, plugin_id=""):
                 raise
         return status(root, refresh=True)
     recover(root)
+    if action in ("devmode_on", "devmode_off"):
+        set_dev_mode(root, action == "devmode_on")
+        return status(root)
+    if action == "install_local":
+        install_local(root, plugin_id)
+        return status(root)
+    if action == "reload_local":
+        reload_local(root, plugin_id)
+        return status(root)
     if action == "remove":
         catalog = {}
         with contextlib.suppress(Exception):

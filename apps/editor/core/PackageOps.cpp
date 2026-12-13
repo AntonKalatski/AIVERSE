@@ -30,6 +30,18 @@ void registerPackageOps(Workspace& ws) {
         "List every Studio plugin from the package catalog with installed, running and available versions and the windows installed plugins add, without changing anything.",
         Json::parse(R"({"properties":{}})"),
         [&ws](const Json&) { return manageStudioPlugins(ws.engineDir, "status"); }});
+    ws.registerOp({"studio_plugin_dev",
+        "Dev mode loop for a plugin you are writing: action install puts the aiverse-studio-plugin-1 folder at path "
+        "(absolute; plugin.json digests from tools/studio-plugins/sdk.py digest) into Studio, action reload re-copies a "
+        "plugin installed that way by id. Works only while the user has Dev mode on in Plugin Manager; agents cannot "
+        "turn it on. Studio pages pick the change up at once.",
+        Json::parse(R"({"properties":{"action":{"type":"string","enum":["install","reload"]},"path":{"type":"string"},"id":{"type":"string"}},"required":["action"]})"),
+        [&ws](const Json& p) {
+            const auto action = p.getStr("action");
+            if (action == "install") return manageStudioPlugins(ws.engineDir, "install_local", p.getStr("path"));
+            if (action == "reload") return manageStudioPlugins(ws.engineDir, "reload_local", p.getStr("id"));
+            throw std::runtime_error("action must be install or reload");
+        }});
     ws.registerOp({"studio_plugin_runtime",
         "List the UI plugins Studio runs now (read from disk): ready (the package can load) or the reason it is off, trust, "
         "accepted permissions and the JS operations each declares. Through the Studio agent link each plugin also has page "

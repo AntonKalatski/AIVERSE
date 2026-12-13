@@ -21,6 +21,9 @@
 .plugin-manager .pm-search { flex: 1 1 180px; display: flex; align-items: center; gap: 6px; position: relative; }
 .plugin-manager .pm-search > svg { position: absolute; left: 10px; color: var(--au-text-muted); pointer-events: none; }
 .plugin-manager .pm-search .au-input { width: 100%; padding-left: 30px; }
+.plugin-manager .pm-dev { display: flex; gap: var(--au-space-2); flex-wrap: wrap; align-items: center; }
+.plugin-manager .pm-dev .au-input { flex: 1 1 220px; font-family: var(--au-font-mono, monospace); }
+.plugin-manager .pm-dev small { flex-basis: 100%; color: var(--au-text-muted); }
 
 /* Master/detail: two columns when wide, one view at a time when narrow. */
 .plugin-manager .pm-browser { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: var(--au-space-4); align-items: start; }

@@ -1,0 +1,11 @@
+{
+  "sha": "88822995984bbd0c471e9ca3dbaf10dcebf9e2b8",
+  "argv": [
+    "bash",
+    "-c",
+    "python3 tests/studio_plugin_manager.py && bash tests/studio_plugins/run_standalone.sh && python3 tools/studio-plugins/sdk.py check examples/studio-plugins/hello-studio && cd apps/studio-web && npx tsc --noEmit -p . && npm run -s test:dock | grep -E '^# (pass|fail)'"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-plugin-extensions-p5b.log.txt",
+  "sha256": "8b8d65cb326941846cba033c547aac96bffd3a613871b9093f8bc1645eb8f719"
+}

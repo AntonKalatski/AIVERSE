@@ -6244,7 +6244,8 @@
         },
         {
           "id": "studio-plugin-extensions",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-13",
           "target": "4.1.0",
           "title": "Плагины, которые расширяют Studio",
           "titleEn": "Plugins that extend Studio",

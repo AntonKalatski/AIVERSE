@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ownerPartChanges } from '../../contributions';
 import { AppWindow, ArrowLeft, Download, ExternalLink, Power, PowerOff, Puzzle, RefreshCw, Search,
-  ShieldAlert, ShieldOff, Trash2 } from 'lucide-react';
+  ShieldAlert, ShieldOff, Trash2, Wrench, FolderInput } from 'lucide-react';
 import { invoke, nativeConnected } from '../../bridge';
 import type { StudioCatalogPlugin, StudioParams, StudioPluginProgress, StudioResult } from '../../types';
 import { StudioPanel, StudioBadge, StudioAlert, StudioButton, StudioEmptyState, StudioInput, StudioTabs } from '../../ui';
@@ -19,8 +19,10 @@ type Action = StudioParams['studio.pluginManager']['action'];
 type Status = StudioResult['studio.pluginManager'];
 const progressText: Record<Action, string> = {
   status: 'Reading plugins…', refresh: 'Checking the catalog…', install: 'Installing…', update: 'Updating…', remove: 'Removing…',
-  enable: 'Enabling…', disable: 'Disabling…',
+  enable: 'Enabling…', disable: 'Disabling…', devmode_on: 'Switching Dev mode…', devmode_off: 'Switching Dev mode…',
+  install_local: 'Installing from folder…', reload_local: 'Reloading from folder…',
 };
+const changesPlugins = (action: Action) => action !== 'status' && action !== 'refresh';
 const kindLabel = (p: StudioCatalogPlugin) => p.kind === 'panel' ? 'HTML window' : p.kind === 'native' ? 'Native code' : p.kind === 'plugin' ? 'Studio plugin' : '';
 /** Full access needs an explicit confirmation before installation; sandboxed plugins install directly. */
 const progressName = (s: Status, p?: StudioPluginProgress) => s.plugins.find(x => x.id === p?.id)?.title ?? p?.id ?? '';
@@ -42,12 +44,14 @@ export default function PluginManagerPanel(_: { projectPath?: string } = {}) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<PluginFilter>('all');
   const [selected, select] = useState<string>();
+  const [devConsent, setDevConsent] = useState(false);
+  const [folder, setFolder] = useState('');
   const runtime = usePluginRuntime();
   // Leaving a page clears its result, error and pending confirmations.
   const setSelected = (id?: string) => { setError(''); setMessage(''); setConfirm(''); setConsent(''); select(id); };
   const mac = !!window.webkit?.messageHandlers?.aiverse && !window.__aiverseLinux;
 
-  async function run(action: Action, id?: string, quiet = false) {
+  async function run(action: Action, id?: string, quiet = false, path?: string) {
     // A quiet catalog check runs in the background: buttons stay usable, and the manager does not lock the plugin
     // folder for the download. If the user changed something meanwhile, its reply is stale: reread local state.
     const background = quiet && action === 'refresh';
@@ -56,14 +60,22 @@ export default function PluginManagerPanel(_: { projectPath?: string } = {}) {
     if (!background) { setConfirm(''); setConsent(''); }
     if (!quiet) { setError(''); setMessage(''); }
     try {
-      let next = await invoke('studio.pluginManager', id ? { action, id } : { action });
+      const before = state;
+      let next = await invoke('studio.pluginManager', path ? { action, path } : id ? { action, id } : { action });
       if (background && changes.current !== started) next = await invoke('studio.pluginManager', { action: 'status' });
-      if (action !== 'status' && action !== 'refresh') changes.current++;
+      if (changesPlugins(action)) changes.current++;
       setState(next);
       setPluginWindows(next.windows);
       // Trusted UI plugins start, stop or reload at once (P2); other Studio windows follow through setPluginWindows.
-      if (action !== 'status' && action !== 'refresh') void runtime.sync();
-      const plugin = next.plugins.find(p => p.id === id);
+      if (changesPlugins(action)) void runtime.sync();
+      // A folder install names its plugin only in plugin.json: open the folder plugin that is new or changed.
+      const fromFolder = action === 'install_local' ? next.plugins.find(p => p.local
+        && before?.plugins.find(o => o.id === p.id)?.installed !== p.installed) ?? next.plugins.find(p => p.local) : undefined;
+      if (fromFolder) select(fromFolder.id);
+      const plugin = next.plugins.find(p => p.id === (fromFolder?.id ?? id));
+      if ((action === 'install_local' || action === 'reload_local') && plugin) setMessage(plugin.title + ' ' + plugin.installed + ' · '
+        + t('Installed from a folder on this computer.'));
+      if (action === 'devmode_off') setMessage(t('Turning Dev mode off disables plugins installed from a folder.'));
       if ((action === 'install' || action === 'update') && plugin) setMessage(installedMessage(plugin, next, locale));
       if (action === 'remove' && plugin) setMessage(plugin.title + (locale === 'ru' ? ' удалён. ' : ' removed. ') + t('Project files are kept.'));
       if ((action === 'enable' || action === 'disable') && plugin) setMessage(plugin.title + ' · ' + t(action === 'enable' ? 'Enabled' : 'Disabled')
@@ -115,7 +127,25 @@ export default function PluginManagerPanel(_: { projectPath?: string } = {}) {
           {s && <StudioButton variant={runtime.safeMode() ? 'primary' : undefined} aria-pressed={runtime.safeMode()}
             title={t('Safe mode: no plugin code runs in Studio windows until you turn it off.')}
             onClick={() => void runtime.setSafeMode(!runtime.safeMode())}><ShieldOff size={14}/>{t('Safe mode')}</StudioButton>}
+          {s && <StudioButton variant={s.devMode ? 'primary' : undefined} aria-pressed={!!s.devMode} disabled={!!busy}
+            title={t('Dev mode: plugins install from a folder on this computer without the catalog, signatures or review, full-access ones included. Turn it on only for plugins you write or trust.')}
+            onClick={() => s.devMode ? void run('devmode_off') : setDevConsent(true)}><Wrench size={14}/>{t('Dev mode')}</StudioButton>}
         </div>}
+      {devConsent && !s?.devMode && <StudioAlert tone="warning" title={t('Dev mode')}>
+        <ShieldAlert size={14}/> {t('Dev mode: plugins install from a folder on this computer without the catalog, signatures or review, full-access ones included. Turn it on only for plugins you write or trust.')}
+        <div className="pm-row pm-confirm">
+          <StudioButton onClick={() => setDevConsent(false)}>{t('Cancel')}</StudioButton>
+          <StudioButton variant="primary" onClick={() => { setDevConsent(false); void run('devmode_on'); }}>{t('Turn on Dev mode')}</StudioButton>
+        </div>
+      </StudioAlert>}
+      {s?.devMode && <form className="pm-dev" onSubmit={e => { e.preventDefault(); if (folder.trim()) void run('install_local', undefined, false, folder.trim()); }}>
+        <StudioBadge tone="accent">{t('Dev mode')}</StudioBadge>
+        <StudioInput value={folder} placeholder={t('Plugin folder (full path)')} aria-label={t('Plugin folder (full path)')}
+          spellCheck={false} onChange={e => setFolder(e.target.value)}/>
+        <StudioButton type="submit" disabled={!!busy || !folder.trim()} loading={busy?.action === 'install_local'}>
+          <FolderInput size={14}/>{t('Install from folder')}</StudioButton>
+        <small>{t('Run sdk.py digest after editing, then reload.')} {t('Turning Dev mode off disables plugins installed from a folder.')}</small>
+      </form>}
       {nativeConnected() && <span className="pm-status" role="status">{busy && !downloading ? t(progressText[busy.action]) : checking && !message ? t(progressText.refresh) : message}</span>}
       {runtime.safeMode() && <StudioAlert tone="warning" title={t('Safe mode')}>{t('Safe mode: no plugin code runs in Studio windows until you turn it off.')}</StudioAlert>}
       {error && <StudioAlert tone="danger" title={t('Plugin operation failed')}>{error}</StudioAlert>}
@@ -133,7 +163,7 @@ export default function PluginManagerPanel(_: { projectPath?: string } = {}) {
               </span>
               <span className="pm-item__meta">
                 <StatusBadge plugin={p} locale={locale}/>
-                <span>{p.installed || p.latest || '—'}</span>
+                <span>{p.local ? tr(locale, 'Local') + ' · ' : ''}{p.installed || p.latest || '—'}</span>
               </span>
             </button>
             {busy?.id === p.id && downloading && <ProgressLine progress={progress} name={progressName(s, progress)} locale={locale}/>}
@@ -175,6 +205,7 @@ function PluginPage({ runtime, plugin: p, state: s, locale, theme, busy, progres
         <div className="pm-row">
           <StatusBadge plugin={p} locale={locale}/>
           {p.status === 'preview' && <StudioBadge tone="accent">{t('Preview')}</StudioBadge>}
+          {p.local && <StudioBadge tone="accent">{t('Local')}</StudioBadge>}
           {p.kind && <span>{t(kindLabel(p))}</span>}
           {p.trust && <span>{t(p.trust === 'trusted' ? 'Full access' : 'Sandboxed')}</span>}
           {!p.listed && <span>{t('Not in the catalog')}</span>}
@@ -208,6 +239,8 @@ function PluginPage({ runtime, plugin: p, state: s, locale, theme, busy, progres
         <Download size={14}/>{t('Install') + (p.size > 0 ? ' · ' + formatBytes(p.size) : '')}</StudioButton>}
       {p.update && <StudioButton disabled={!!busy} variant="primary" loading={downloading} onClick={() => onRun('update', p.id)}>
         {(locale === 'ru' ? 'Обновить до ' : 'Update to ') + p.latest}</StudioButton>}
+      {p.local && s.devMode && <StudioButton disabled={!!busy} variant="primary" loading={mine && busy?.action === 'reload_local'}
+        onClick={() => onRun('reload_local', p.id)}><FolderInput size={14}/>{t('Reload from folder')}</StudioButton>}
       {p.installed && <StudioButton disabled={!!busy || disableBlocked} onClick={() => onRun(p.enabled ? 'disable' : 'enable', p.id)}>
         {p.enabled ? <PowerOff size={14}/> : <Power size={14}/>}{t(p.enabled ? 'Disable' : 'Enable')}</StudioButton>}
       {p.installed && <StudioButton disabled={!!busy || blocked.remove.length > 0} onClick={() => onConfirm(true)}><Trash2 size={14}/>{t('Remove')}</StudioButton>}

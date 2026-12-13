@@ -214,7 +214,7 @@ with tempfile.TemporaryDirectory() as tmp:
     m.manage("remove", "hospital")
     m.manage("remove", "medical")
     m.manage("remove", "vision")
-    assert m.read_state(home) == {"schema": 1, "disabled": [], "permissions": {}}, m.read_state(home)
+    assert m.read_state(home) == {"schema": 1, "disabled": [], "permissions": {}, "devMode": False, "local": {}}, m.read_state(home)
     assert not any(p.name in ("vision", "medical", "hospital") for p in home.iterdir())
     assert all(not p["installed"] for p in m.manage("status")["plugins"])
     fails("remove", "vision", text="Not installed")
@@ -368,9 +368,58 @@ with tempfile.TemporaryDirectory() as tmp:
         pass
     del os.environ["AIVERSE_STUDIO_TRUST_FILE"]
 
+    # Dev mode (P5b): install from a folder on this computer, trusted plugins included, reload after edits.
+    import shutil
+    sys.path.insert(0, str(Path(m.__file__).parent))
+    import sdk
+    example = base / "dev" / "hello-studio"
+    shutil.copytree(Path(m.__file__).resolve().parents[2] / "examples/studio-plugins/hello-studio", example)
+    assert sdk.check(example) == ("hello-studio", "1.0.0")
+    fails("install_local", str(example), text="Turn on Dev mode")
+    assert m.manage("devmode_on")["devMode"] is True
+    fails("install_local", "relative/folder", text="full path")
+    fails("install_local", str(base / "missing"), text="not found")
+    dev = {p["id"]: p for p in m.manage("install_local", str(example))["plugins"]}["hello-studio"]
+    assert dev["installed"] == "1.0.0" and dev["local"] and dev["enabled"] and not dev["update"], dev
+    assert dev["trust"] == "sandboxed" and dev["permissions"] == ["project.read"], dev
+    assert m.read_state(home)["local"]["hello-studio"] == str(example)
+    # An edit without a new digest is refused with the fix; after `sdk.py digest` reload picks it up.
+    (example / "main.js").write_text((example / "main.js").read_text(encoding="utf-8") + "\n// edited\n", encoding="utf-8")
+    fails("reload_local", "hello-studio", text="sdk.py digest")
+    info = json.loads((example / "plugin.json").read_text(encoding="utf-8"))
+    info["version"] = "1.0.1"
+    (example / "plugin.json").write_text(json.dumps(info), encoding="utf-8")
+    sdk.digest(example)
+    assert {p["id"]: p for p in m.manage("reload_local", "hello-studio")["plugins"]}["hello-studio"]["installed"] == "1.0.1"
+    assert b"// edited" in (home / "hello-studio" / "main.js").read_bytes()
+    fails("reload_local", "vision", text="not installed from a folder")
+    # A trusted folder plugin that requires a missing plugin is refused; with it installed, it installs.
+    trusted = base / "dev" / "dev-tools"
+    trusted.mkdir()
+    (trusted / "main.js").write_text("export function activate(studio) {}\n", encoding="utf-8")
+    (trusted / "plugin.json").write_text(json.dumps(dict(id="dev-tools", title="Dev tools", version="0.1.0",
+        abi=m.PLUGIN_ABI, trust="trusted", requires={"hello-studio": ">=1.0.0"}, entry={"ui": "main.js"})), encoding="utf-8")
+    sdk.digest(trusted)
+    fails("install_local", str(trusted / "main.js"), text="not found")
+    with tempfile.TemporaryDirectory() as packed:
+        size, digest = sdk.pack(trusted, Path(packed) / "dev-tools.zip")
+        assert size > 0 and len(digest) == 64
+        assert sorted(zipfile.ZipFile(Path(packed) / "dev-tools.zip").namelist()) == ["dev-tools/main.js", "dev-tools/plugin.json"]
+    assert {p["id"]: p for p in m.manage("install_local", str(trusted))["plugins"]}["dev-tools"]["trust"] == "trusted"
+    # Dev mode off disables folder installs (and what requires them); enabling them needs Dev mode again.
+    off = {p["id"]: p for p in m.manage("devmode_off")["plugins"]}
+    assert not off["hello-studio"]["enabled"] and not off["dev-tools"]["enabled"] and off["vision"]["enabled"] is not None
+    fails("enable", "hello-studio", text="Turn on Dev mode")
+    fails("install_local", str(example), text="Turn on Dev mode")
+    m.manage("devmode_on")
+    m.manage("enable", "hello-studio")
+    m.manage("remove", "dev-tools")
+    m.manage("remove", "hello-studio")
+    assert m.read_state(home)["local"] == {}, "removal prunes the folder record"
+
     # A damaged state file reads as empty instead of blocking Studio.
     (home / "state.json").write_text("{broken", encoding="utf-8")
-    assert m.read_state(home) == {"schema": 1, "disabled": [], "permissions": {}}
+    assert m.read_state(home) == {"schema": 1, "disabled": [], "permissions": {}, "devMode": False, "local": {}}
 
     # A relative catalog path is refused.
     os.environ["AIVERSE_STUDIO_PLUGIN_CATALOG"] = "index.json"
@@ -384,4 +433,4 @@ assert any(b["target"] == "aiverse-panel-1" for p in bundled["plugins"] for b in
 # The shipped trust file parses, keeps chromealex verified and holds only public keys.
 shipped = m.trust_config()
 assert shipped["authors"].get("chromealex") == "AIVERSE", shipped
-print("PASS studio plugin manager: catalog listing, panel, native and studio-plugin-1 install, dependencies, enable/disable, update, rollback, removal, signed catalog")
+print("PASS studio plugin manager: catalog listing, panel, native and studio-plugin-1 install, dependencies, enable/disable, update, rollback, removal, signed catalog, Dev mode folder installs")

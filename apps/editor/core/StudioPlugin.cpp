@@ -657,10 +657,15 @@ Json manageStudioPlugins(const std::string& engineDir, const std::string& action
         } catch (const std::exception&) {}  // between writes or after the install: no progress to show
         return out;
     }
-    static const std::set<std::string> actions{"status","refresh","install","update","remove","enable","disable"};
+    static const std::set<std::string> actions{"status","refresh","install","update","remove","enable","disable",
+                                               "devmode_on","devmode_off","install_local","reload_local"};
     if (!actions.count(action)) throw std::runtime_error("Unknown plugin action");
-    const bool targeted=action!="status"&&action!="refresh";
+    // install_local (Dev mode) passes the plugin folder, an absolute path on this computer, in place of an id.
+    const bool local=action=="install_local";
+    const bool targeted=!local&&action!="status"&&action!="refresh"&&action!="devmode_on"&&action!="devmode_off";
     if (targeted && !pluginId(id)) throw std::runtime_error("Invalid plugin id");
+    if (local && (id.empty() || id.size()>4096 || id.find_first_of("\r\n")!=std::string::npos || !fs::path(id).is_absolute()))
+        throw std::runtime_error("Choose the plugin folder by its full path");
     const std::string tool="tools/studio-plugins/manager.py";
     fs::path root(engineDir), bundled;
 #ifdef __APPLE__
@@ -675,7 +680,7 @@ Json manageStudioPlugins(const std::string& engineDir, const std::string& action
     if (bundled.is_absolute() && fs::is_regular_file(bundled/tool)) root=bundled;
     if (!root.is_absolute()) throw std::runtime_error("Missing Studio installation directory");
     std::vector<std::string> args{action};
-    if (targeted) args.push_back(id);
+    if (targeted || local) args.push_back(id);
     auto result=runPythonJsonTool(root.string(),tool,args);
     // Running versions: native packages stay loaded until restart; HTML panels reload on open.
     auto plugins=Json::array();

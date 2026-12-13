@@ -53,7 +53,12 @@
     "tests/studio_plugins/sandbox_frame_chromium.cjs",
     "tools/studio-plugins/manager.py",
     "tools/studio-plugins/sign.py",
-    "tools/studio-plugins/verified-authors.json"
+    "tools/studio-plugins/verified-authors.json",
+    "tools/studio-plugins/sdk.py",
+    "examples/studio-plugins/hello-studio/plugin.json",
+    "examples/studio-plugins/hello-studio/main.js",
+    "apps/studio-web/src/panels/generated/PluginManagerPanel.css",
+    "docs/agent-handoffs/studio-plugin-extensions-p5b.md"
   ],
   "traits": {
     "editable": true,
@@ -64,7 +69,7 @@
   "checks": {
     "implementation": {
       "status": "not_run",
-      "note": "P0 contribution registry; P1 package format aiverse-studio-plugin-1, enable/disable state, permissions record, trusted-install consent and a generic native loader without plugin ids. P2 trusted runtime activate(studio) with hot reload and safe mode. P3 sandboxed plugins in isolated frames with permission-checked RPC. P4 slots in Inspector/Hierarchy/Assets/Scene/status bar and wrap/replace/hide of built-in parts and whole windows (studioSurfaces.ts). P6/P6b Ed25519 build signatures by verified authors, kept next to each plugin in the catalog repository (signatures.json, sign.py builds --into / apply) instead of a whole-index signature; with keys listed, full access needs the author's signature (verified-authors.json schema 3; keys not yet published). Mac gate fix: sandbox frames load in WKWebView/WebKitGTK (child frames limited to about:srcdoc). P5a JS operations of UI plugins (contributes.ops) callable by MCP through the Studio agent link, studio_plugin_runtime MCP op. P5b (Dev mode, types, example) pending. Plugin Manager: search, list, plugin page with media/description/version/dependency cards, download progress. Verified author mark (verified-authors.json, chromealex by default); Mac review fixes.",
+      "note": "P0 contribution registry; P1 package format aiverse-studio-plugin-1, enable/disable state, permissions record, trusted-install consent and a generic native loader without plugin ids. P2 trusted runtime activate(studio) with hot reload and safe mode. P3 sandboxed plugins in isolated frames with permission-checked RPC. P4 slots in Inspector/Hierarchy/Assets/Scene/status bar and wrap/replace/hide of built-in parts and whole windows (studioSurfaces.ts). P6/P6b Ed25519 build signatures by verified authors, kept next to each plugin in the catalog repository (signatures.json, sign.py builds --into / apply) instead of a whole-index signature; with keys listed, full access needs the author's signature (verified-authors.json schema 3; keys not yet published). Mac gate fix: sandbox frames load in WKWebView/WebKitGTK (child frames limited to about:srcdoc). P5a JS operations of UI plugins (contributes.ops) callable by MCP through the Studio agent link, studio_plugin_runtime MCP op. P5b Dev mode: per-user switch with a warning, install/reload of a plugin folder (trusted included), turning it off disables folder plugins; tools/studio-plugins/sdk.py digest/check/pack; example examples/studio-plugins/hello-studio; MCP studio_plugin_dev. Plugin Manager: search, list, plugin page with media/description/version/dependency cards, download progress. Verified author mark (verified-authors.json, chromealex by default); Mac review fixes.",
       "evidence": [
         "apps/studio-web/src/contributions.ts",
         "apps/editor/core/StudioPlugin.cpp",
@@ -87,14 +92,14 @@
     },
     "skill": {
       "status": "not_run",
-      "note": "Editor extension skill notes the registry; plugin authoring recipe comes in P5.",
+      "note": "Editor extension skill notes the registry, slots/parts, contributes.ops and the plugin authoring loop (example, sdk.py digest, Dev mode / studio_plugin_dev, sdk.py pack).",
       "evidence": [
         "skills/workflow/aiverse-editor-extension/SKILL.md"
       ]
     },
     "mcp": {
       "status": "not_run",
-      "note": "studio_plugins_status reports enabled, trust, permissions, extends and loadError; studio_plugin_runtime lists the runtime with declared JS operations; plugin JS operations are studioLinkOnly tools. Built aiversemcp audit not run.",
+      "note": "studio_plugins_status reports enabled, trust, permissions, extends and loadError; studio_plugin_runtime lists the runtime with declared JS operations; plugin JS operations are studioLinkOnly tools; studio_plugin_dev installs/reloads a plugin folder while the user has Dev mode on. Built aiversemcp audit not run.",
       "evidence": []
     },
     "studio": {
@@ -190,7 +195,8 @@
     ],
     "mcp_tools": [
       "studio_plugins_status",
-      "studio_plugin_runtime"
+      "studio_plugin_runtime",
+      "studio_plugin_dev"
     ],
     "studio_panels": [
       "plugin_manager"
@@ -208,6 +214,7 @@
     "docs/evidence/studio-plugin-extensions-p5a-linux.json",
     "docs/evidence/studio-plugin-extensions-p3-mac-fix-linux.json",
     "docs/evidence/studio-plugin-extensions-p6b-linux.json",
-    "docs/evidence/studio-plugin-extensions-mac2-fix-linux.json"
+    "docs/evidence/studio-plugin-extensions-mac2-fix-linux.json",
+    "docs/evidence/studio-plugin-extensions-p5b.json"
   ]
 }

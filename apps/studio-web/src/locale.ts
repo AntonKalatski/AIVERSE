@@ -129,6 +129,14 @@ const RU: Strings = {
   'Author': 'Автор', 'Verified author': 'Подтверждённый автор', 'Signed by the author': 'Подписано автором', 'This build is not signed by its author, so Studio will refuse to install it with full access.': 'Эта сборка не подписана автором, поэтому Studio откажется ставить её с полным доступом.', 'The author is not verified.': 'Автор не подтверждён.',
   'Remove it first.': 'Сначала удалите его.', 'Remove or disable it first.': 'Сначала удалите или отключите его.',
   'Connecting to download': 'Подключение для загрузки',
+  'Dev mode': 'Режим разработчика', 'Install from folder': 'Установить из папки', 'Reload from folder': 'Перезагрузить из папки',
+  'Local': 'Локальный', 'Plugin folder (full path)': 'Папка плагина (полный путь)', 'Turn on Dev mode': 'Включить режим разработчика',
+  'Dev mode: plugins install from a folder on this computer without the catalog, signatures or review, full-access ones included. Turn it on only for plugins you write or trust.':
+    'Режим разработчика: плагины ставятся из папки на этом компьютере без каталога, подписи и проверки, в том числе с полным доступом. Включайте его только для своих плагинов или тех, которым доверяете.',
+  'Turning Dev mode off disables plugins installed from a folder.': 'При выключении режима разработчика плагины из папки отключаются.',
+  'Installed from a folder on this computer.': 'Установлен из папки на этом компьютере.',
+  'Run sdk.py digest after editing, then reload.': 'После правок запустите sdk.py digest и перезагрузите.',
+  'Installing from folder…': 'Установка из папки…', 'Reloading from folder…': 'Перезагрузка из папки…', 'Switching Dev mode…': 'Переключение режима разработчика…',
   'Enabled': 'Включён', 'Screenshots and videos': 'Скриншоты и видео', 'Previous': 'Назад', 'Next': 'Далее',
   'Preparing download…': 'Готовлю загрузку…', 'Downloading': 'Скачиваю', 'Installing': 'Устанавливаю',
   // Plugin windows

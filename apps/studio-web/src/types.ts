@@ -336,6 +336,8 @@ export interface StudioCatalogPlugin {
   update: boolean; available: boolean; listed: boolean; restart: boolean; warning: string;
   /** Installed and not disabled in Plugin Manager. */
   enabled: boolean;
+  /** Installed from a folder on this computer in Dev mode (reload_local reinstalls it from there). */
+  local?: boolean;
   /** `trusted` runs inside Studio with full access; `sandboxed` runs isolated with the listed permissions. */
   trust: 'sandboxed' | 'trusted' | ''; permissions: string[];
   /** Built-in windows the running plugin extends (`modeling`, ...). */
@@ -1017,7 +1019,9 @@ export interface StudioParams {
   'studio.wizardArt': Record<string, never>;
   'studio.wizardCreate': WizardPlanInput;
   'studio.wizardOptions': Record<string, never>;
-  'studio.pluginManager': { action: 'status' | 'refresh' | 'install' | 'update' | 'remove' | 'enable' | 'disable'; id?: string };
+  /** Dev mode: `devmode_on`/`devmode_off`; `install_local` takes `path`, the plugin folder's full path; `reload_local` takes `id`. */
+  'studio.pluginManager': { action: 'status' | 'refresh' | 'install' | 'update' | 'remove' | 'enable' | 'disable'
+    | 'devmode_on' | 'devmode_off' | 'install_local' | 'reload_local'; id?: string; path?: string };
   'studio.pluginProgress': Record<string, never>;
   'studio.pluginWindows': Record<string, never>;
   'studio.pluginWindow': { plugin: string; window: string };
@@ -1359,6 +1363,8 @@ export interface StudioResult {
     target: string; source: string; warning: string;
     /** `signing`: this Studio lists author keys, so full-access plugins install only with their author's signature. */
     signing?: boolean;
+    /** Dev mode is on: plugins install from a folder on this computer, full-access ones included. */
+    devMode?: boolean;
     plugins: StudioCatalogPlugin[];
     windows: StudioPluginWindow[];
   };

@@ -1,0 +1,33 @@
+{
+  "id": "2026-12-13-studio-plugin-dev-mode",
+  "date": "2026-12-13",
+  "system": "studio",
+  "title": "Режим разработчика для плагинов Studio",
+  "summary": "В менеджере плагинов появился режим разработчика: плагин ставится прямо из папки на компьютере, в том числе с полным доступом, и перезагружается после правок одной кнопкой.",
+  "body": [
+    "Режим разработчика включает сам пользователь, после предупреждения, что плагины из папки не проходят каталог, подпись и проверку. В режиме разработчика менеджер принимает полный путь к папке плагина, проверяет его файлы по манифесту и ставит его как обычный плагин. У такого плагина есть значок «Локальный» и кнопка «Перезагрузить из папки». При выключении режима плагины из папки отключаются.",
+    "Для авторов плагинов есть помощник sdk.py: он пересчитывает контрольные суммы файлов после правок, проверяет папку так же, как Studio, и собирает архив для каталога. Пример плагина hello-studio добавляет пункт меню, раздел в строке состояния и операцию для агента. Агент, который пишет плагин, ставит и перезагружает его операцией studio_plugin_dev, но только пока пользователь включил режим разработчика."
+  ],
+  "status": "done",
+  "verified": "Linux: тест менеджера плагинов (отказ без режима, установка примера и плагина с полным доступом из папки, сообщение об устаревших суммах, перезагрузка, зависимости, сборка архива, отключение при выключении режима), проверка примера через sdk.py, проверка типов и тесты окон Studio, снимок окна менеджера с настоящим менеджером плагинов.",
+  "limits": "Сборка Studio и проверка на Mac ещё не выполнены. Снимок сделан в браузере с настоящим менеджером плагинов, а не в окне Studio.",
+  "branch": "claude/project-thread-yjy40b",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-studio-plugin-dev-mode/dev-mode.jpg",
+      "caption": "Менеджер плагинов в режиме разработчика: пример hello-studio установлен из папки",
+      "captionEn": "Plugin Manager in Dev mode: the hello-studio example installed from a folder"
+    }
+  ],
+  "links": [{"title": "Plugins", "href": "docs/plugins.md"}],
+  "author": "studio",
+  "titleEn": "Dev mode for Studio plugins",
+  "summaryEn": "Plugin Manager has a Dev mode: a plugin installs straight from a folder on the computer, full-access ones included, and reloads after edits with one button.",
+  "bodyEn": [
+    "The user turns Dev mode on, after a warning that folder plugins skip the catalog, signatures and review. In Dev mode the manager takes the full path of a plugin folder, checks its files against the manifest and installs it like any plugin. Such a plugin has a Local badge and a Reload from folder button. Turning the mode off disables folder plugins.",
+    "Plugin authors get the sdk.py helper: it recomputes file checksums after edits, checks the folder the way Studio does and builds the catalog archive. The hello-studio example adds a menu item, a status bar section and an agent operation. An agent writing a plugin installs and reloads it with the studio_plugin_dev operation, but only while the user has Dev mode on."
+  ],
+  "verifiedEn": "Linux: plugin manager test (refused without the mode, folder install of the example and of a full-access plugin, stale checksum message, reload, dependencies, archive build, disabled when the mode turns off), sdk.py check of the example, Studio typecheck and window tests, Plugin Manager capture driven by the real plugin manager.",
+  "limitsEn": "Studio build and Mac check not run yet. The capture comes from a browser driving the real plugin manager, not from the Studio window."
+}

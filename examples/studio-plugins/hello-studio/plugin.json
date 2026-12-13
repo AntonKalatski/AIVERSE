@@ -1,0 +1,29 @@
+{
+  "id": "hello-studio",
+  "title": "Hello Studio",
+  "version": "1.0.0",
+  "abi": "aiverse-studio-plugin-1",
+  "studio": ">=4.1.0 <5.0.0",
+  "trust": "sandboxed",
+  "permissions": [
+    "project.read"
+  ],
+  "requires": {},
+  "entry": {
+    "ui": "main.js"
+  },
+  "contributes": {
+    "ops": [
+      {
+        "name": "hello_studio_count",
+        "description": "Count the entities of the map open in Studio.",
+        "schema": {
+          "type": "object"
+        }
+      }
+    ]
+  },
+  "files": {
+    "main.js": "f9bf220d4a3a099162fa414e8d8c1841a21d1dd2617fa5936182f7f111f0aaba"
+  }
+}

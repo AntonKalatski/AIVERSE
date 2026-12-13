@@ -7281,7 +7281,8 @@ bool StudioHost::handleHostMethod(const Json& req,StudioPreviewWebOwners::View s
         platform_.runInBackground(
             [engineDir = session_->workspace().engineDir, approvedArt = session_->wizardArtDir(), method, params, result, error] {
                 try {
-                    if (method == "studio.pluginManager") *result = editor::manageStudioPlugins(engineDir, params.getStr("action"), params.getStr("id"));
+                    if (method == "studio.pluginManager") *result = editor::manageStudioPlugins(engineDir, params.getStr("action"),
+                        params.getStr("action") == "install_local" ? params.getStr("path") : params.getStr("id"));
                     else if (method == "studio.pluginProgress") *result = editor::manageStudioPlugins(engineDir, "progress");
                     else if (method == "studio.pluginWindows") *result = editor::studioPluginWindows();
                     else if (method == "studio.pluginRuntime") *result = editor::studioPluginRuntime();
