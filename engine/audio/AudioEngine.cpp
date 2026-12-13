@@ -727,6 +727,29 @@ VoiceId AudioEngine::play(SoundId id, const PlayParams& p) {
     return vid;
 }
 
+VoiceId AudioEngine::playFeed(std::shared_ptr<PcmFeed> feed, Bus bus, const PlayParams& p, const DistanceDef* distance,
+                              int priority, float duckMusic) {
+    Impl& m = *impl_;
+    if (!feed || !m.mixing()) return kNoVoice;
+    const VoiceId vid = m.nextId++;
+    if (m.nextId == kNoVoice) m.nextId = 1;
+    MixCmd c;
+    c.kind = MixCmd::Play;
+    c.id = vid;
+    c.feed = std::move(feed);
+    c.volume = p.volume;
+    c.pan = p.pan;
+    c.bus = bus;
+    c.priority = priority;
+    c.spatial = p.positional;
+    c.x = p.x; c.y = p.y; c.z = p.z;
+    c.distance = distance ? *distance : m.env.defaults;
+    c.duck = duckMusic;
+    c.fade = 0.01f;
+    m.mixer.push(std::move(c));
+    return vid;
+}
+
 void AudioEngine::stop(VoiceId v, float fade) {
     if (v == kNoVoice || !impl_->mixing()) return;
     MixCmd c;

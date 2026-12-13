@@ -98,6 +98,12 @@ naming the row), `categories` (tags in priority order: an object's category), `g
 keys `owner`, `type`, `kind`, `category`, `origin`, `region`, `parent`, `tag`, `component`, `data:<key>`). Only the
 editor reads it. Details: docs/editor-world-tree.md § Game hooks.
 
+Optional `"voice": true` or `"voice": {"enabled": true, "microphoneReason": "..."}`: the game uses multiplayer voice chat
+(docs/voice-chat.md). aiversebuild then adds the microphone permission: `NSMicrophoneUsageDescription` (the reason text,
+default "Talk to other players with voice chat.") on iOS and macOS, `RECORD_AUDIO` + `MODIFY_AUDIO_SETTINGS` on Android
+(asked at run time through `engine/platform/Microphone.h`). The web build needs no key: the browser asks on the first
+capture (HTTPS only). Without the key no permission is requested and the microphone never opens.
+
 ## rules.json — top level
 
 | key | meaning |

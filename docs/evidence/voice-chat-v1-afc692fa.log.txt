@@ -1,0 +1,9 @@
+denoise: noise attenuation 18.9 dB, speech level change -0.0 dB (86 noise / 147 speech frames)
+denoise: SNR 14.2 dB -> 23.4 dB
+vad: speech detected 98.0%, false alarms 0.0% (251/77 frames)
+opus: 9.5 kbit/s average (DTX on silence), envelope correlation 0.999
+jitter: loss 0% jitter 0 ms -> corr 0.967 at lag 3 frames; decoded 600 fec 0 concealed 5 late 0 dropped 0 spurts 1 jitter 0.0 ms target 2
+jitter: loss 10% jitter 80 ms -> corr 0.954 at lag 6 frames; decoded 541 fec 37 concealed 27 late 0 dropped 0 spurts 1 jitter 18.8 ms target 3
+jitter: loss 20% jitter 80 ms -> corr 0.956 at lag 6 frames; decoded 483 fec 68 concealed 53 late 0 dropped 0 spurts 1 jitter 21.8 ms target 4
+open mic: sent 121/127 speech frames, 0/27 silence frames
+voice_core: all checks passed

@@ -943,13 +943,14 @@ endif()
 
 add_library(aiverse_net_server STATIC
     engine/net/server/Server.cpp
+    engine/net/server/ServerVoice.cpp
     engine/net/server/ServerMatch.cpp
     engine/net/server/Matchmaker.cpp
     engine/net/server/ServerHosted.cpp
     engine/net/server/BattleControl.cpp
     engine/net/server/ServerReserved.cpp
     engine/net/server/ServerExtension.cpp)
-target_link_libraries(aiverse_net_server PUBLIC aiverse_net)
+target_link_libraries(aiverse_net_server PUBLIC aiverse_net aiverse_voice_relay)
 target_link_libraries(aiverse_lockstep INTERFACE aiverse_net_server)   # lockstep module: the room server too
 # Game data on the network side: match loading like the game (tile maps) and the server's verdict
 # (re-simulating a match nobody settled). Server, bot client and net tests share it.
@@ -1011,6 +1012,7 @@ else()
 endif()
 add_library(aiverse_audio STATIC
     engine/audio/AudioEngine.cpp
+    engine/audio/AudioCapture.cpp
     engine/audio/AudioMixer.cpp
     engine/audio/AudioReverb.cpp
     engine/audio/AudioDecode.cpp
@@ -1037,6 +1039,196 @@ elseif(AIVERSE_PLATFORM STREQUAL "linux" OR AIVERSE_PLATFORM STREQUAL "android")
         find_package(Threads REQUIRED)
         target_link_libraries(aiverse_audio PUBLIC Threads::Threads m)
     endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# VOICE: voice chat for multiplayer (docs/voice-chat.md). Opus 1.5.2 (BSD-3) built from third_party/opus as plain
+# C with float SILK/CELT and no SIMD/RTCD/DNN, the same sources natively and under Emscripten. Opt-in: games link
+# AIVERSE::voice only when game.json has "voice".
+# ---------------------------------------------------------------------------
+add_library(aiverse_opus STATIC
+        third_party/opus/celt/bands.c
+        third_party/opus/celt/celt.c
+        third_party/opus/celt/celt_encoder.c
+        third_party/opus/celt/celt_decoder.c
+        third_party/opus/celt/cwrs.c
+        third_party/opus/celt/entcode.c
+        third_party/opus/celt/entdec.c
+        third_party/opus/celt/entenc.c
+        third_party/opus/celt/kiss_fft.c
+        third_party/opus/celt/laplace.c
+        third_party/opus/celt/mathops.c
+        third_party/opus/celt/mdct.c
+        third_party/opus/celt/modes.c
+        third_party/opus/celt/pitch.c
+        third_party/opus/celt/celt_lpc.c
+        third_party/opus/celt/quant_bands.c
+        third_party/opus/celt/rate.c
+        third_party/opus/celt/vq.c
+        third_party/opus/silk/CNG.c
+        third_party/opus/silk/code_signs.c
+        third_party/opus/silk/init_decoder.c
+        third_party/opus/silk/decode_core.c
+        third_party/opus/silk/decode_frame.c
+        third_party/opus/silk/decode_parameters.c
+        third_party/opus/silk/decode_indices.c
+        third_party/opus/silk/decode_pulses.c
+        third_party/opus/silk/decoder_set_fs.c
+        third_party/opus/silk/dec_API.c
+        third_party/opus/silk/enc_API.c
+        third_party/opus/silk/encode_indices.c
+        third_party/opus/silk/encode_pulses.c
+        third_party/opus/silk/gain_quant.c
+        third_party/opus/silk/interpolate.c
+        third_party/opus/silk/LP_variable_cutoff.c
+        third_party/opus/silk/NLSF_decode.c
+        third_party/opus/silk/NSQ.c
+        third_party/opus/silk/NSQ_del_dec.c
+        third_party/opus/silk/PLC.c
+        third_party/opus/silk/shell_coder.c
+        third_party/opus/silk/tables_gain.c
+        third_party/opus/silk/tables_LTP.c
+        third_party/opus/silk/tables_NLSF_CB_NB_MB.c
+        third_party/opus/silk/tables_NLSF_CB_WB.c
+        third_party/opus/silk/tables_other.c
+        third_party/opus/silk/tables_pitch_lag.c
+        third_party/opus/silk/tables_pulses_per_block.c
+        third_party/opus/silk/VAD.c
+        third_party/opus/silk/control_audio_bandwidth.c
+        third_party/opus/silk/quant_LTP_gains.c
+        third_party/opus/silk/VQ_WMat_EC.c
+        third_party/opus/silk/HP_variable_cutoff.c
+        third_party/opus/silk/NLSF_encode.c
+        third_party/opus/silk/NLSF_VQ.c
+        third_party/opus/silk/NLSF_unpack.c
+        third_party/opus/silk/NLSF_del_dec_quant.c
+        third_party/opus/silk/process_NLSFs.c
+        third_party/opus/silk/stereo_LR_to_MS.c
+        third_party/opus/silk/stereo_MS_to_LR.c
+        third_party/opus/silk/check_control_input.c
+        third_party/opus/silk/control_SNR.c
+        third_party/opus/silk/init_encoder.c
+        third_party/opus/silk/control_codec.c
+        third_party/opus/silk/A2NLSF.c
+        third_party/opus/silk/ana_filt_bank_1.c
+        third_party/opus/silk/biquad_alt.c
+        third_party/opus/silk/bwexpander_32.c
+        third_party/opus/silk/bwexpander.c
+        third_party/opus/silk/debug.c
+        third_party/opus/silk/decode_pitch.c
+        third_party/opus/silk/inner_prod_aligned.c
+        third_party/opus/silk/lin2log.c
+        third_party/opus/silk/log2lin.c
+        third_party/opus/silk/LPC_analysis_filter.c
+        third_party/opus/silk/LPC_inv_pred_gain.c
+        third_party/opus/silk/table_LSF_cos.c
+        third_party/opus/silk/NLSF2A.c
+        third_party/opus/silk/NLSF_stabilize.c
+        third_party/opus/silk/NLSF_VQ_weights_laroia.c
+        third_party/opus/silk/pitch_est_tables.c
+        third_party/opus/silk/resampler.c
+        third_party/opus/silk/resampler_down2_3.c
+        third_party/opus/silk/resampler_down2.c
+        third_party/opus/silk/resampler_private_AR2.c
+        third_party/opus/silk/resampler_private_down_FIR.c
+        third_party/opus/silk/resampler_private_IIR_FIR.c
+        third_party/opus/silk/resampler_private_up2_HQ.c
+        third_party/opus/silk/resampler_rom.c
+        third_party/opus/silk/sigm_Q15.c
+        third_party/opus/silk/sort.c
+        third_party/opus/silk/sum_sqr_shift.c
+        third_party/opus/silk/stereo_decode_pred.c
+        third_party/opus/silk/stereo_encode_pred.c
+        third_party/opus/silk/stereo_find_predictor.c
+        third_party/opus/silk/stereo_quant_pred.c
+        third_party/opus/silk/LPC_fit.c
+        third_party/opus/silk/float/apply_sine_window_FLP.c
+        third_party/opus/silk/float/corrMatrix_FLP.c
+        third_party/opus/silk/float/encode_frame_FLP.c
+        third_party/opus/silk/float/find_LPC_FLP.c
+        third_party/opus/silk/float/find_LTP_FLP.c
+        third_party/opus/silk/float/find_pitch_lags_FLP.c
+        third_party/opus/silk/float/find_pred_coefs_FLP.c
+        third_party/opus/silk/float/LPC_analysis_filter_FLP.c
+        third_party/opus/silk/float/LTP_analysis_filter_FLP.c
+        third_party/opus/silk/float/LTP_scale_ctrl_FLP.c
+        third_party/opus/silk/float/noise_shape_analysis_FLP.c
+        third_party/opus/silk/float/process_gains_FLP.c
+        third_party/opus/silk/float/regularize_correlations_FLP.c
+        third_party/opus/silk/float/residual_energy_FLP.c
+        third_party/opus/silk/float/warped_autocorrelation_FLP.c
+        third_party/opus/silk/float/wrappers_FLP.c
+        third_party/opus/silk/float/autocorrelation_FLP.c
+        third_party/opus/silk/float/burg_modified_FLP.c
+        third_party/opus/silk/float/bwexpander_FLP.c
+        third_party/opus/silk/float/energy_FLP.c
+        third_party/opus/silk/float/inner_product_FLP.c
+        third_party/opus/silk/float/k2a_FLP.c
+        third_party/opus/silk/float/LPC_inv_pred_gain_FLP.c
+        third_party/opus/silk/float/pitch_analysis_core_FLP.c
+        third_party/opus/silk/float/scale_copy_vector_FLP.c
+        third_party/opus/silk/float/scale_vector_FLP.c
+        third_party/opus/silk/float/schur_FLP.c
+        third_party/opus/silk/float/sort_FLP.c
+        third_party/opus/src/opus.c
+        third_party/opus/src/opus_decoder.c
+        third_party/opus/src/opus_encoder.c
+        third_party/opus/src/extensions.c
+        third_party/opus/src/opus_multistream.c
+        third_party/opus/src/opus_multistream_encoder.c
+        third_party/opus/src/opus_multistream_decoder.c
+        third_party/opus/src/repacketizer.c
+        third_party/opus/src/opus_projection_encoder.c
+        third_party/opus/src/opus_projection_decoder.c
+        third_party/opus/src/mapping_matrix.c
+        third_party/opus/src/analysis.c
+        third_party/opus/src/mlp.c
+        third_party/opus/src/mlp_data.c)
+target_include_directories(aiverse_opus PUBLIC third_party/opus/include
+    PRIVATE third_party/opus/celt third_party/opus/silk third_party/opus/silk/float third_party/opus/src)
+target_compile_definitions(aiverse_opus PRIVATE OPUS_BUILD=1 USE_ALLOCA=1 $<$<NOT:$<BOOL:${MSVC}>>:HAVE_LRINT=1 HAVE_LRINTF=1>)
+target_compile_options(aiverse_opus PRIVATE $<IF:$<BOOL:${MSVC}>,/w,-w>)
+if(NOT MSVC AND NOT APPLE)
+    target_link_libraries(aiverse_opus PUBLIC m)
+endif()
+# Header routing only (no codec): the match server links this part.
+add_library(aiverse_voice_relay STATIC engine/voice/VoiceFormat.cpp engine/voice/VoiceRelay.cpp)
+target_include_directories(aiverse_voice_relay PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/engine)
+add_library(aiverse_voice STATIC
+    engine/voice/VoiceDsp.cpp
+    engine/voice/VoiceCodec.cpp
+    engine/voice/JitterBuffer.cpp
+    engine/voice/VoiceTransmitter.cpp)
+target_include_directories(aiverse_voice PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/engine)
+target_link_libraries(aiverse_voice PUBLIC aiverse_voice_relay PRIVATE aiverse_opus)
+add_library(AIVERSE::voice ALIAS aiverse_voice)
+# Client session: microphone, playback through the engine mixer, InputFlow actions (VoiceChat.h, VoiceChatInput.h).
+add_library(aiverse_voice_chat STATIC engine/voice/VoiceChat.cpp engine/voice/VoiceChatLua.cpp)
+# VoiceChatLua.cpp also needs engine/platform/Microphone (aiverse_runtime); it is pulled only by openVoiceLua users.
+target_link_libraries(aiverse_voice_chat PUBLIC aiverse_voice aiverse_audio PRIVATE aiverse_lua)
+add_library(AIVERSE::voice_chat ALIAS aiverse_voice_chat)
+# Standalone relay (party / lobby voice outside a match) and its client: secure UDP + match tickets as voice tokens.
+if(NOT EMSCRIPTEN)
+    add_library(aiverse_voice_relay_server STATIC engine/voice/VoiceRelayServer.cpp)
+    target_link_libraries(aiverse_voice_relay_server PUBLIC aiverse_voice_relay aiverse_net)
+    add_library(AIVERSE::voice_relay_server ALIAS aiverse_voice_relay_server)
+    if(NOT ANDROID AND NOT IOS)
+        add_executable(aiverse_voice_relay_app apps/voicerelay/main.cpp)
+        set_target_properties(aiverse_voice_relay_app PROPERTIES OUTPUT_NAME aiverse_voicerelay)
+        target_link_libraries(aiverse_voice_relay_app PRIVATE aiverse_voice_relay_server)
+    endif()
+endif()
+if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
+    enable_testing()
+    add_executable(aiverse_voice_tests tests/voice/voice_core_test.cpp)
+    target_link_libraries(aiverse_voice_tests PRIVATE aiverse_voice)
+    add_test(NAME voice_core COMMAND aiverse_voice_tests)
+    add_executable(aiverse_voice_net_tests tests/voice/voice_net_test.cpp)
+    target_link_libraries(aiverse_voice_net_tests PRIVATE aiverse_net_server aiverse_voice_relay)
+    add_test(NAME voice_net COMMAND aiverse_voice_net_tests)
+    add_executable(aiverse_voice_chat_tests tests/voice/voice_chat_test.cpp engine/platform/microphone/MicrophoneCommon.cpp engine/platform/microphone/MicrophoneNone.cpp)
+    target_link_libraries(aiverse_voice_chat_tests PRIVATE aiverse_voice_chat aiverse_net_server aiverse_voice_relay_server aiverse_lua)
+    add_test(NAME voice_chat COMMAND aiverse_voice_chat_tests)
 endif()
 
 # VOCE speech synthesis (presentation only): text -> phonemes -> prosody -> closed-form harmonic + noise renderer.
@@ -5615,6 +5807,19 @@ endif()
 if(TARGET aiverse_tests)
     target_sources(aiverse_tests PRIVATE engine/platform/gamepad/GamepadCommon.cpp engine/platform/gamepad/GamepadNone.cpp apps/client/ClientGamepad.cpp apps/client/ClientGamepadKeys.cpp)
 endif()
+# Microphone permission for voice chat (engine/platform/Microphone.h): one backend per platform.
+if(TARGET aiverse_runtime)
+    target_sources(aiverse_runtime PRIVATE engine/platform/microphone/MicrophoneCommon.cpp)
+    if(AIVERSE_PLATFORM STREQUAL "macos" OR AIVERSE_PLATFORM STREQUAL "ios")
+        target_sources(aiverse_runtime PRIVATE engine/platform/microphone/MicrophoneApple.mm)
+        set_source_files_properties(engine/platform/microphone/MicrophoneApple.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+        target_link_libraries(aiverse_runtime PUBLIC "-framework AVFoundation")
+    elseif(AIVERSE_PLATFORM STREQUAL "android")
+        target_sources(aiverse_runtime PRIVATE engine/platform/microphone/MicrophoneAndroid.cpp)
+    else()
+        target_sources(aiverse_runtime PRIVATE engine/platform/microphone/MicrophoneNone.cpp)
+    endif()
+endif()
 # Haptic feedback (engine/platform/Haptics.h): shared system + one backend per platform (presentation only).
 if(TARGET aiverse_runtime)
     target_sources(aiverse_runtime PRIVATE engine/platform/haptics/HapticsCommon.cpp)
@@ -7861,7 +8066,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
             add_test(NAME game_orca_gpu_metal COMMAND aiverse_game_orca_gpu_metal)
             set_tests_properties(game_orca_gpu_metal PROPERTIES LABELS "NAV;GPU;METAL" TIMEOUT 600 SKIP_RETURN_CODE 77)
             # GPU twins of library/engine compute algorithms outside SPATIUM and NAV (integer noise, ...)
-            add_executable(aiverse_compute_gpu_metal tests/render/compute_gpu_metal.mm engine/gfx/metal/GfxMetal.mm engine/game/gen/GenNoise.cpp engine/audio/gen/NoteRender.cpp engine/audio/gen/MusicCompose.cpp engine/audio/gen/DescribeWords.cpp)
+            add_executable(aiverse_compute_gpu_metal tests/render/compute_gpu_metal.mm engine/gfx/metal/GfxMetal.mm engine/game/gen/GenNoise.cpp engine/audio/gen/NoteRender.cpp engine/audio/gen/MusicCompose.cpp engine/audio/gen/DescribeWords.cpp engine/voice/VoiceDsp.cpp)
             target_include_directories(aiverse_compute_gpu_metal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
             target_compile_features(aiverse_compute_gpu_metal PRIVATE cxx_std_20)
             set_source_files_properties(tests/render/compute_gpu_metal.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
@@ -7900,7 +8105,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
         target_compile_definitions(aiverse_nav_gpu_vulkan PRIVATE AIVERSE_NAV_GPU_MAP_GRID=1)   # map grid request batches
         add_test(NAME nav_gpu_vulkan COMMAND aiverse_nav_gpu_vulkan)
         set_tests_properties(nav_gpu_vulkan PROPERTIES LABELS "NAV;GPU;Vulkan" TIMEOUT 600 SKIP_RETURN_CODE 77)
-        add_executable(aiverse_compute_gpu_vulkan tests/render/compute_gpu_vulkan.cpp engine/game/gen/GenNoise.cpp engine/audio/gen/NoteRender.cpp engine/audio/gen/MusicCompose.cpp engine/audio/gen/DescribeWords.cpp)
+        add_executable(aiverse_compute_gpu_vulkan tests/render/compute_gpu_vulkan.cpp engine/game/gen/GenNoise.cpp engine/audio/gen/NoteRender.cpp engine/audio/gen/MusicCompose.cpp engine/audio/gen/DescribeWords.cpp engine/voice/VoiceDsp.cpp)
         target_include_directories(aiverse_compute_gpu_vulkan PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
         target_compile_features(aiverse_compute_gpu_vulkan PRIVATE cxx_std_20)
         target_link_libraries(aiverse_compute_gpu_vulkan PRIVATE aiverse_gfx_vulkan)
@@ -7966,7 +8171,7 @@ if(AIVERSE_BUILD_TESTS AND NOT EMSCRIPTEN)
         target_compile_features(aiverse_nav_gpu_gles PRIVATE cxx_std_20)
         add_test(NAME nav_gpu_gles COMMAND aiverse_nav_gpu_gles)
         set_tests_properties(nav_gpu_gles PROPERTIES LABELS "NAV;GPU;GLES" TIMEOUT 600 SKIP_RETURN_CODE 77 ENVIRONMENT "EGL_PLATFORM=surfaceless")
-        add_executable(aiverse_compute_gpu_gles tests/render/compute_gpu_gles.cpp engine/gfx/gl/GfxGL.cpp engine/game/gen/GenNoise.cpp engine/audio/gen/NoteRender.cpp engine/audio/gen/MusicCompose.cpp engine/audio/gen/DescribeWords.cpp)
+        add_executable(aiverse_compute_gpu_gles tests/render/compute_gpu_gles.cpp engine/gfx/gl/GfxGL.cpp engine/game/gen/GenNoise.cpp engine/audio/gen/NoteRender.cpp engine/audio/gen/MusicCompose.cpp engine/audio/gen/DescribeWords.cpp engine/voice/VoiceDsp.cpp)
         target_include_directories(aiverse_compute_gpu_gles PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
         target_link_libraries(aiverse_compute_gpu_gles PRIVATE EGL GLESv2)
         target_link_libraries(aiverse_compute_gpu_gles PRIVATE aiverse_speech)

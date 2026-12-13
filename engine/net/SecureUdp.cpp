@@ -18,7 +18,7 @@ constexpr size_t kHead = 1 + 4 + 8;       // kind, session id, sequence
 constexpr size_t kChannelHeader = 7;      // ReliableChannel / LatestChannel packet header we replace
 constexpr size_t kMaxPending = 256;
 constexpr uint64_t kPendingMs = 5000;
-enum Inner : uint8_t { kReliable = 1, kLatest = 2, kBye = 3, kAccept = 4 };
+enum Inner : uint8_t { kReliable = 1, kLatest = 2, kBye = 3, kAccept = 4, kDatagram = 5 };
 
 void put32(uint8_t* p, uint32_t v) { for (int i = 0; i < 4; ++i) p[i] = uint8_t(v >> (8 * i)); }
 void put64(uint8_t* p, uint64_t v) { for (int i = 0; i < 8; ++i) p[i] = uint8_t(v >> (8 * i)); }
@@ -97,6 +97,7 @@ struct Session {
     uint8_t cookie[16] = {};
     ReliableChannel chan;
     LatestChannel latest;
+    DatagramInbox inbox;
     uint64_t lastHeard = 0;
     bool closed = false, accepted = false;
     SecureStats* stats = nullptr;
@@ -133,6 +134,7 @@ struct Session {
         switch (plain[0]) {
         case kReliable: chan.onData(r, now); break;
         case kLatest: latest.receive(r); break;
+        case kDatagram: inbox.push(plain.data() + 1, plain.size() - 1); break;
         case kBye: closed = true; break;
         default: break;
         }
@@ -145,6 +147,12 @@ public:
     void send(const Bytes& msg) override { if (!s_->closed) s_->chan.queue(msg); }
     void sendLatest(const Bytes& msg) override { if (!s_->closed) s_->latest.queue(msg); }
     bool recv(Bytes& msg) override { return s_->chan.recv(msg) || s_->latest.recv(msg); }
+    bool sendDatagram(const Bytes& d) override {
+        if (s_->closed || !s_->accepted || d.empty() || d.size() > kMaxConnDatagram) return false;
+        s_->sendInner(kDatagram, d.data(), d.size());
+        return true;
+    }
+    bool recvDatagram(Bytes& d) override { return s_->inbox.pop(d); }
     uint32_t rttMs() const override { return s_->chan.rttMs(); }
 protected:
     std::shared_ptr<Session> s_;

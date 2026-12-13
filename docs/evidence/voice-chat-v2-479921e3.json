@@ -1,0 +1,11 @@
+{
+  "sha": "479921e32edba1253cb9dd3be1e2248d38a1365d",
+  "argv": [
+    "sh",
+    "-c",
+    "cmake --build \"$BUILD_ROOT\" --target aiverse_voice_tests aiverse_voice_net_tests aiverse_battle_tests >/dev/null && \"$BUILD_ROOT/aiverse_voice_tests\" && \"$BUILD_ROOT/aiverse_voice_net_tests\" && \"$BUILD_ROOT/aiverse_battle_tests\" | tail -1"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/voice-chat-v2-479921e3.log.txt",
+  "sha256": "6df0efc9c8b52a627f57bbc8a02b5318dad08b077e3b6aeeedad466a037c4162"
+}

@@ -60,6 +60,33 @@ TEST(aiversebuild_ios_sdk_plugins_plist_and_skadnetwork) {
     fs::remove_all(out);
 }
 
+// game.json "voice" (voice chat) adds the microphone permission: Info.plist text on iOS/macOS, RECORD_AUDIO on Android.
+TEST(aiversebuild_voice_microphone_permission) {
+    namespace fs = std::filesystem;
+    const fs::path engine = AIVERSE_SOURCE_DIR;
+    const fs::path out = fs::temp_directory_path() / "aiverse_voice_permission";
+    fs::remove_all(out);
+    fs::create_directories(out / "project");
+    const std::string game = R"({"voice": {"microphoneReason": "Talk & plan <together>"}})";
+    for (const char* platform : {"ios", "macos"}) {
+        build::PluginSet set = build::loadPlugins(engine, out / "project", game, platform, "");
+        CHECK(set.voice);
+        const std::string cm = readText(build::writePluginsCMake(set, out / platform));
+        CHECK(countOf(cm, "<key>NSMicrophoneUsageDescription</key><string>Talk &amp; plan &lt;together&gt;</string>") == 1);
+    }
+    const auto android = build::androidPlaceholders(build::loadPlugins(engine, out / "project", game, "android", ""));
+    CHECK(android.at("@PLUGIN_MANIFEST_ROOT@").find("android.permission.RECORD_AUDIO") != std::string::npos);
+    // "voice": true uses the default prompt; absent or disabled adds nothing.
+    build::PluginSet dflt = build::loadPlugins(engine, out / "project", R"({"voice": true})", "ios", "");
+    CHECK(readText(build::writePluginsCMake(dflt, out / "d")).find(build::kDefaultMicrophoneReason) != std::string::npos);
+    for (const char* g : {"{}", R"({"voice": {"enabled": false}})", R"({"voice": false})"}) {
+        build::PluginSet none = build::loadPlugins(engine, out / "project", g, "ios", "");
+        CHECK(!none.voice && readText(build::writePluginsCMake(none, out / "n")).find("NSMicrophoneUsageDescription") == std::string::npos);
+        CHECK(build::androidPlaceholders(build::loadPlugins(engine, out / "project", g, "android", "")).at("@PLUGIN_MANIFEST_ROOT@").find("RECORD_AUDIO") == std::string::npos);
+    }
+    fs::remove_all(out);
+}
+
 // Every folder exportSources copies (iOS / Android exports) must exist: copyTree fails on a missing one.
 // The Visual Studio path of buildWindows ships what the game runs with (exe, plugin runtime, notices, content), as the
 // MinGW path does, not the whole build/<Config> folder with every engine .lib and exes of earlier game names.

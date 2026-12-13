@@ -170,7 +170,7 @@ bool Mixer::makeRoom(const MixCmd& c, int max, Steal steal, Match match) {
     Voice* victim = nullptr;
     float victimKey = 0;
     for (auto& v : voices_) {
-        if (!v.active || v.stopping || v.role == MixCmd::Far || !match(v)) continue;
+        if (!v.active || v.stopping || v.role == MixCmd::Far || v.feed || !match(v)) continue;   // feeds are never limited
         ++count;
         if (v.priority > c.priority) continue;   // never stolen for a less important sound
         float key = 0;   // larger = better victim
@@ -194,6 +194,7 @@ bool Mixer::makeRoom(const MixCmd& c, int max, Steal steal, Match match) {
 }
 
 void Mixer::startVoice(MixCmd& c) {
+    if (c.feed) { startFeed(c); return; }
     if (!c.clip || c.clip->frames() == 0) return;
     const float stealStep = -1.0f / (kStealFade * float(rate_));
 
@@ -262,6 +263,37 @@ void Mixer::startVoice(MixCmd& c) {
     if (c.fade > 0) { v.fade = 0; v.fadeStep = 1.0f / (c.fade * float(rate_)); }
 }
 
+// A live stream (voice chat speaker): not subject to sound limits; takes a free slot or the quietest fading one,
+// otherwise steals like a priority-c.priority sound.
+void Mixer::startFeed(MixCmd& c) {
+    Voice* slot = nullptr;
+    for (auto& v : voices_) if (!v.active) { slot = &v; break; }
+    if (!slot) {
+        for (auto& v : voices_)
+            if (!v.feed && (!slot || v.priority < slot->priority || (v.priority == slot->priority && v.serial < slot->serial))) slot = &v;
+        if (!slot || slot->priority > c.priority) return;
+    }
+    Voice& v = *slot;
+    v = Voice{};
+    v.active = true;
+    v.id = c.id;
+    v.bus = c.bus;
+    v.priority = c.priority;
+    v.serial = ++serial_;
+    v.feed = std::move(c.feed);
+    v.step = double(v.feed->sampleRate()) / double(rate_);
+    v.pos = 1.0;   // fetch the first sample on the first frame
+    v.volume = c.volume;
+    v.soundVolume = 1;
+    v.pan = std::clamp(c.pan, -1.0f, 1.0f);
+    v.loop = true;
+    v.spatial = c.spatial;
+    v.x = c.x; v.y = c.y; v.z = c.z;
+    v.distance = c.distance;
+    v.duck = c.duck;
+    if (c.fade > 0) { v.fade = 0; v.fadeStep = 1.0f / (c.fade * float(rate_)); }
+}
+
 void Mixer::apply(MixCmd& c) {
     switch (c.kind) {
     case MixCmd::Play: startVoice(c); break;
@@ -275,14 +307,14 @@ void Mixer::apply(MixCmd& c) {
         for (auto& v : voices_) if (v.active && v.id == c.id) {
             if (c.setMask & 1) v.volume = v.soundVolume * std::max(0.0f, c.volume);
             if (c.setMask & 2) v.pan = std::clamp(c.pan, -1.0f, 1.0f);
-            if (c.setMask & 4) v.step = double(std::clamp(c.pitch, 0.01f, 8.0f)) * double(v.clip->sampleRate) / double(rate_);
+            if ((c.setMask & 4) && v.clip) v.step = double(std::clamp(c.pitch, 0.01f, 8.0f)) * double(v.clip->sampleRate) / double(rate_);
         }
         break;
     case MixCmd::PauseVoice:
         for (auto& v : voices_) if (v.active && v.id == c.id) v.paused = c.paused;
         break;
     case MixCmd::SeekVoice:
-        for (auto& v : voices_) if (v.active && v.id == c.id) {
+        for (auto& v : voices_) if (v.active && v.clip && v.id == c.id) {
             const double frames = double(v.clip->frames());
             v.pos = std::clamp(double(c.startAt) * double(v.clip->sampleRate), 0.0, std::max(0.0, frames - 1));
         }
@@ -392,6 +424,29 @@ void Mixer::mixVoices(float* buf, float* send, int n) {
         const bool binaural = itdT != 0 || v.itd != 0;
         const double step = v.step * double(v.dop);
 
+        if (v.feed) {   // live stream: mono, linear interpolation across the feed's own rate
+            PcmFeed& f = *v.feed;
+            bool done = false;
+            for (int k = k0; k < n; ++k) {
+                while (v.pos >= 1.0) { v.feedPrev = v.feedCur; f.read(&v.feedCur, 1); v.pos -= 1.0; }
+                float s = v.feedPrev + (v.feedCur - v.feedPrev) * float(v.pos);
+                gl += dl; gr += dr; a += dlp; sg += ds;
+                v.f1l += a * (s - v.f1l); v.f2l += a * (v.f1l - v.f2l);
+                s = v.f2l;
+                buf[k * 2] += s * gl * v.fade;
+                buf[k * 2 + 1] += s * gr * v.fade;
+                send[k] += s * sg * v.fade;
+                if (v.fadeStep != 0) {
+                    v.fade += v.fadeStep;
+                    if (v.fade >= 1.0f) { v.fade = 1.0f; v.fadeStep = 0; }
+                    else if (v.fade <= 0.0f) { done = true; break; }
+                }
+                v.pos += v.step;
+            }
+            v.gl = tl; v.gr = tr; v.lp = lpT; v.send = sendT;
+            if (done) { v.active = false; v.feed.reset(); }
+            continue;
+        }
         const Clip& c = *v.clip;
         const int16_t* pcm = c.pcm.data();
         const double frames = double(c.frames());
@@ -659,7 +714,7 @@ void Mixer::render(float* out, int frames) {
             status_.clear();
             for (auto& v : voices_)
                 if (v.active && !v.stopping && v.role != MixCmd::Far)
-                    status_.push_back({v.id, float(v.pos / double(v.clip->sampleRate)), v.paused});
+                    status_.push_back({v.id, v.clip ? float(v.pos / double(v.clip->sampleRate)) : 0.0f, v.paused});
             statusApplied_ = applied_;
         }
     }

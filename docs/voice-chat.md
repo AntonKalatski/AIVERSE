@@ -1,6 +1,6 @@
 # Voice chat in multiplayer (VOICE, 4.2.0)
 
-Status: **planned, stage V0** (plan, manifest, roadmap). Target release 4.2.0. Manifest `docs/features/voice-chat.json`,
+Status: **in progress — V1 (codec, DSP, jitter buffer), V2 (datagrams, relay, server), V3 (capture, playback, InputFlow), V4 (microphone permission, game.json), V5 (GPU twin, budget) and V6 (standalone relay, voice tokens, Lua) on the branch**. Target release 4.2.0. Manifest `docs/features/voice-chat.json`,
 roadmap item `network/voice-chat`.
 
 Players talk to their team, to everyone or to whoever stands nearby. The voice of a nearby player comes from their
@@ -67,13 +67,82 @@ mic ─► capture (miniaudio / AudioWorklet) ─► DSP: high-pass ─► AGC �
 * **Privacy.** Microphone opens only when voice is enabled and the player agreed; mobile permission strings come from
   `game.json`; no server-side recording; voice data never written to replays.
 
+## Using it (native API)
+
+Targets: `AIVERSE::voice` (codec, DSP, jitter buffer), `AIVERSE::voice_chat` (client session with microphone and the
+engine mixer, Lua table), `aiverse_voice_relay` (routing only; the match server links it), `AIVERSE::voice_relay_server`
+(standalone relay and its client, native only).
+
+```cpp
+#include "engine/voice/VoiceChat.h"
+#include "engine/voice/VoiceChatInput.h"
+#include "engine/voice/VoiceNetLink.h"      // VoiceLink over net::NetClient
+
+// Server: ServerConfig::voice = true (or "voice": {"enabled": true, "proximityRadius": 30} in the server config).
+voice::VoiceChat chat(&audio, voice::voiceLinkFor(netClient), settings, netClient.clientId());
+chat.loadSettings(savedText);                 // mode, channel, device, volumes, mutes
+chat.startCapture();                          // only after the player agreed; false + captureError() otherwise
+voice::installVoiceChatInput(flow); voice::activateVoiceChatInput(flow);
+voice::VoiceChatInput voiceInput;
+// every frame
+auto events = flow.update(dt);
+voiceInput.apply(flow, events, chat);         // Voice.PushToTalk / Voice.ToggleMute / Voice.CycleChannel
+chat.setListenerPose(me.x, me.y, me.z);       // proximity channel: the relay picks listeners by distance
+chat.setSpeakerPosition(clientIdOf(entity), pos.x, pos.y, pos.z);   // 3D voice from that character
+chat.update(dt, net::nowMs());
+for (auto& s : chat.speakers()) ui.setSpeaking(s.id, s.speaking);
+```
+
+`AudioEngine::playFeed` (engine/audio/AudioFeed.h `PcmFeed`) is the general live-stream voice the session uses;
+`AudioCapture` is the microphone (miniaudio capture on every backend, `openSource()` + `push()` for tests).
+
+## Lobby, party and voice outside a match
+
+- **Lobby / room voice** needs nothing extra: with `ServerConfig::voice` the match server puts every human slot and
+  spectator of a room into the relay as soon as they join it, before and during the match (`ServerVoice.cpp`).
+- **Party voice, voice between matches, games without the AIVERSE match server**: the standalone relay
+  `aiverse_voicerelay` (`apps/voicerelay`, library `AIVERSE::voice_relay_server`, `engine/voice/VoiceRelayServer.h`).
+  Voice tokens are match tickets (`engine/net/MatchTicket.h`) signed with the relay's key: `matchId` is the voice room
+  (party id), `slot` the team inside it, `playerId` the account; `compatHash = voiceCompatHash()` keeps voice tickets and
+  battle tickets apart. Clients connect over secure UDP (encrypted, survives NAT rebinding), get a Welcome with their
+  member id, and the shared `VoiceRelay` routes as in a match. Reconnecting with the same ticket keeps the member id;
+  `kick()` / `setServerMuted()` are operator calls, never reachable from clients. Room size is capped (`maxRoomSize`).
+
+```sh
+aiverse_voicerelay keygen > relay.key                       # share with whoever issues tickets (the game's backend)
+aiverse_voicerelay serve --key-file relay.key --port 27030
+aiverse_voicerelay ticket --key-file relay.key --room 42 --player alice --team 1 --address relay.example.com:27030
+```
+
+```cpp
+#include "engine/voice/VoiceRelayServer.h"
+// backend: net::ClientTicket t = voice::issueVoiceTicket(relayKey, partyId, accountId, team, "relay.example.com:27030", 4h);
+voice::VoiceRelayClient relay(net::connectSecure(ticket));
+voice::VoiceChat chat(&audio, relay.link());
+// every frame
+relay.update(net::nowMs()); chat.setLocalId(relay.localId()); chat.update(dt, net::nowMs());
+```
+
+The online backend (`docs/features/online-backend.json`, 4.1.0) issues these tickets for its parties once it is in
+`main`; until then any issuer with the key works (the CLI above, a game server, `issueVoiceTicket`).
+
+## Lua
+
+`engine/voice/VoiceChatLua.h` opens the `voice` table in the UI / client Lua state (never the simulation):
+`available`, `mode`/`setMode("open"|"ptt"|"muted")`, `pushToTalk(held)` for on-screen buttons, `channel`/`setChannel`,
+`talking`, `micLevel`, `speakers()`, `mute`, `block`, `whisper`, `setVolume`, `setOutputVolume`, `permission`,
+`requestPermission`, `saveSettings`, `loadSettings`. The session is looked up on every call, so the table works across
+sessions starting and stopping.
+
 ## GPU twins
 
 | Algorithm | Twin | Check |
 |---|---|---|
-| `voice.denoise` spectral noise suppression (STFT gain) | compute shader, batched speakers/frames | Tolerance: max error and PSNR stated in the test |
+| `voice.denoise` spectral noise suppression (per-bin minimum statistics + Wiener gain, `denoiseBinUpdate`) | `engine/voice/GpuDenoise.h`: one thread per (stream, bin) runs a batch of hops; FFTs stay with the caller. For batches (server/offline cleanup, Studio previews); the client's own microphone stays on the CPU (about 0.2 ms per 20 ms frame) | Tolerance: max gain error 1e-4, max relative state error 1e-3 after 64 hops (`tests/render/compute_gpu_voice_fixture.h`); measured 0 on lavapipe and llvmpipe GLES |
 | Opus encode/decode | none | `GPU-TWIN: exempt — third-party bitstream codec with sequential range coding on 20 ms frames; latency-bound` |
 | Jitter buffer, VAD, AGC, packet routing | none | control code, out of scope of the twin rule |
+
+Budget (V5, `testBudget` in `voice_core`, Linux x86_64 Release): own chain HPF+denoise+VAD+AGC+Opus encode 214 us per 20 ms frame (1.1%), each remote speaker (jitter buffer + decode) 15 us (0.08%), zero heap allocations per frame after warm-up on both paths. The test fails above 4 ms / 2 ms or on any allocation in the send chain.
 
 ## Stages
 
@@ -85,7 +154,7 @@ mic ─► capture (miniaudio / AudioWorklet) ─► DSP: high-pass ─► AGC �
 | V3 | Capture and playback in `engine/audio`, 2D/3D speaker voices on entities, ducking, InputFlow actions, settings persistence | headless test with null device + capture file; InputFlow regression for PTT cancel on focus loss |
 | V4 | Web: AudioWorklet capture, permission flow, opus in wasm, WebSocket path; Android/iOS permissions and platform AEC | web smoke in Chromium with fake media stream; Android/iOS via coordinator |
 | V5 | GPU twin `voice.denoise`, compute catalog entry, performance budget (CPU per speaker, allocations in the hot path) | twin parity test on lavapipe; measured budget in the handoff |
-| V6 | Online backend voice tokens, party/lobby voice, standalone relay, reports; Lua API | `tests/online` extension |
+| V6 | Voice tokens (match tickets with `voiceCompatHash`), party/lobby voice, standalone relay `aiverse_voicerelay`, Lua API | CTest `voice_chat`: relay over SimNet secure UDP (rooms, teams, refusals, reconnect, kick), Lua table; online backend issues tickets after it lands |
 | V7 | Native API docs, skill `skills/net/aiverse-voice-chat`, MCP tools, Studio panel (mic meter, loopback, simulated peers), sample, captures, web demo, devlog | `check_feature.py --ready`, MCP audit, real captures |
 
 Landing in `main` happens by the user's decision, as a squash with a devlog entry and the roadmap item flipped to done.

@@ -1,0 +1,25 @@
+voice_core: all checks passed
+voice_net: all checks passed
+open mic: A captured 250 frames, sent 161 packets; B decoded 161 frames from speaker 7, rms 0.0935
+input: PTT sent 25 packets while held; focus loss released it with an end marker; mute/channel actions OK
+proximity: speaker at +x -> left 12.856 right 571.382 (ratio 44.4)
+proximity: speaker at 200 m -> left 0.01983 right 0.88148
+team channel: left 366.615 right 366.615
+settings: {
+"mode": "open",
+"channel": 2,
+"device": "USB Mic",
+"volume": 75,
+"denoise": true,
+"denoiseDb": 18,
+"agc": true,
+"sensitivityDb": 9,
+"bitrate": 24000,
+"duck": 30,
+"speakerVolume": {"12": 150},
+"muted": [4, 9]
+}
+through the server (5% datagram loss, 20+-10 ms): B decoded 133 frames from client 1 (A is 1); relay forwarded 131
+voice_chat: all checks passed
+    [plugins] att: bad SKAdNetwork id "bad id" skipped
+52 checks, 0 failed

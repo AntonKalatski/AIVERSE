@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 #include "Audio.h"
+#include "AudioFeed.h"
 #include "AudioReverb.h"
 
 namespace aiverse::audio {
@@ -83,6 +84,7 @@ struct MixCmd {
     VoiceId id = kNoVoice;
     SoundId sound = kNoSound;
     std::shared_ptr<const Clip> clip;
+    std::shared_ptr<PcmFeed> feed;          // Play: a live stream instead of a clip (AudioEngine::playFeed)
     std::shared_ptr<const Playlist> playlist;
     float volume = 1, pitch = 1, x = 0, y = 0, z = 0, fade = 0;
     Bus bus = Bus::Sfx;
@@ -136,6 +138,8 @@ private:
         int priority = 0;
         uint64_t serial = 0;
         std::shared_ptr<const Clip> clip;
+        std::shared_ptr<PcmFeed> feed;      // live stream: read sample by sample, never ends by itself
+        float feedPrev = 0, feedCur = 0;    // interpolation pair of a feed voice
         double pos = 0, step = 1;
         float volume = 1, x = 0, y = 0, z = 0;
         DistanceDef distance, pairDistance;
@@ -175,6 +179,7 @@ private:
 
     void apply(MixCmd& c);
     void startVoice(MixCmd& c);
+    void startFeed(MixCmd& c);
     // Makes room among the playing voices that `match` (a limit of `max`), or returns false: the
     // new sound must be dropped. Counts logical sounds: the far half of a near/far pair is ignored
     // and stopped together with its near half.

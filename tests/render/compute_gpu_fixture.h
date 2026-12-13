@@ -20,7 +20,8 @@
 // GPU twins of engine/library compute algorithms outside SPATIUM and NAV.
 // Each fixture compares bit for bit with the CPU reference, except the named
 // tolerance-verified exemptions (baked output: BC mips, SDF bake; cave mesh geometry; modeling volume field, texture bake; terrain brushes;
-// SpectraFX particle evolution, presentation-only float; VOCE speech renderer, presentation audio; audio note render; SYNAPSE float neural kernels).
+// SpectraFX particle evolution, presentation-only float; VOCE speech renderer, presentation audio; audio note render; SYNAPSE float neural kernels; voice denoise gains).
+#include "compute_gpu_voice_fixture.h"
 namespace aiverse::computegpu::test {
 inline int run(gfx::Device& d){
     try{
@@ -41,6 +42,7 @@ inline int run(gfx::Device& d){
         runAudioNotes(d);
         runNeural(d);
         runDestruction(d);
+        runVoiceDenoise(d);
     }catch(const std::exception& e){
         std::cout<<"COMPUTE GPU FAIL: "<<e.what()<<'\n';
         return 1;

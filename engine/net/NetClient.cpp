@@ -199,6 +199,12 @@ void NetClient::handle(const Bytes& b) {
         else { earlyRate_ = m; haveEarlyRate_ = true; }   // before the session exists (resume / late spectator)
         break;
     }
+    case Msg::VoiceRelayed:
+        if (b.size() > 1 && b.size() <= kMaxConnDatagram + 1) {
+            if (voiceIn_.size() >= 256) voiceIn_.pop_front();
+            voiceIn_.emplace_back(b.begin() + 1, b.end());
+        }
+        break;
     case Msg::MatchPause: {   // a player's MARKUP paused the match (or it resumed)
         MatchPauseMsg m;
         if (!decode(r, m) || !match_) break;
@@ -270,6 +276,18 @@ void NetClient::resendLivePatch() {
     if (!pause_ || liveTick_ != pause_->tick || liveAcked_ >= liveAll_.size()) return;
     LivePatchMsg m; m.tick = liveTick_; m.byClient = clientId_; m.first = 0; m.commands = liveAll_;
     send(encode(m, false));
+}
+
+bool NetClient::sendVoice(const Bytes& packet) {
+    if (!conn_ || phase_ != Phase::Online || packet.empty() || packet.size() > kMaxConnDatagram) return false;
+    if (conn_->sendDatagram(packet)) return true;
+    conn_->send(encodeVoiceMessage(Msg::Voice, packet.data(), packet.size()));
+    return true;
+}
+
+bool NetClient::recvVoice(Bytes& packet) {
+    if (!voiceIn_.empty()) { packet = std::move(voiceIn_.front()); voiceIn_.pop_front(); return true; }
+    return conn_ && conn_->recvDatagram(packet);
 }
 
 void NetClient::requestMarkupPause(bool on) {

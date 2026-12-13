@@ -1,0 +1,11 @@
+{
+  "sha": "cd29c907b97edd8af8f6a5f586ab03276309b3c5",
+  "argv": [
+    "sh",
+    "-c",
+    "cmake --build \"$BUILD_ROOT\" --target aiverse_voice_tests aiverse_voice_net_tests aiverse_voice_chat_tests aiverse_voice_relay_app >/dev/null && \"$BUILD_ROOT/aiverse_voice_tests\" | tail -1 && \"$BUILD_ROOT/aiverse_voice_net_tests\" | tail -1 && \"$BUILD_ROOT/aiverse_voice_chat_tests\" | grep -E \"standalone|lua|through the server|voice_chat:\""
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/voice-chat-v6-cd29c907.log.txt",
+  "sha256": "3cbed55d1d5d9f419914795b720b7c96ef2cef2d5f6bb98ea5fa7501c9e589f0"
+}

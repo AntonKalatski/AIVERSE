@@ -171,6 +171,10 @@ struct Server::Impl {
     std::map<uint64_t, uint32_t> hostedRooms;      // match id -> room id
     std::vector<MatchReport> reports;
     std::string lastReplayPath;
+    voice::VoiceRelay voice;
+    void syncVoice();                                    // relay membership follows rooms, slots and teams
+    void onVoice(Client& c, const uint8_t* packet, size_t n);
+    void onVoiceControl(Client& c, ByteReader& r);
 #ifndef __EMSCRIPTEN__
     std::unique_ptr<SecureListener> secure;
     std::function<uint64_t()> ticketClock = unixMs;

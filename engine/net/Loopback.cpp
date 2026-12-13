@@ -20,6 +20,7 @@ struct Wire {
 
 struct Shared {
     Wire ab, ba;              // a->b, b->a
+    Wire dab, dba;            // datagrams: unordered, may be lost
     bool closed = false;
     LoopbackOptions opt;
     Random rng;
@@ -42,6 +43,23 @@ public:
         Wire& w = a_ ? s_->ba : s_->ab;
         if (w.q.empty() || w.q.front().at > s_->now) return false;
         msg = std::move(w.q.front().data);
+        w.q.pop_front();
+        return true;
+    }
+    bool sendDatagram(const Bytes& d) override {
+        if (s_->closed || !s_->opt.datagrams || d.empty() || d.size() > kMaxConnDatagram) return false;
+        if (s_->opt.datagramLossPercent && s_->rng.below(100) < s_->opt.datagramLossPercent) return true;
+        Wire& w = a_ ? s_->dab : s_->dba;
+        const uint64_t at = s_->now + s_->opt.latencyMs + (s_->opt.jitterMs ? s_->rng.below(s_->opt.jitterMs + 1) : 0);
+        auto pos = w.q.begin();
+        while (pos != w.q.end() && pos->at <= at) ++pos;   // delivery order follows arrival time: reordering is real
+        w.q.insert(pos, {at, d});
+        return true;
+    }
+    bool recvDatagram(Bytes& d) override {
+        Wire& w = a_ ? s_->dba : s_->dab;
+        if (w.q.empty() || w.q.front().at > s_->now) return false;
+        d = std::move(w.q.front().data);
         w.q.pop_front();
         return true;
     }

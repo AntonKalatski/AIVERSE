@@ -1190,3 +1190,14 @@ valve/index, htc/vive, microsoft/motion, bytedance/pico4, ext/hand_interaction; 
 `XrFrame::hands`; `XrInput::submit` from `OpenXrStereo::frame`; session focus state → `focusLost()`; vibration
 through `XrHapticVibration`; Android GLES host. Acceptance: a fake OpenXR runtime test (or loader-less unit test of
 the binding table) plus a headset run by the user.
+## Stage 70 — voice chat actions (consumer, 2026-12-12)
+
+Status: implemented on `claude/project-thread-lou7fx` (PR #500, feature `voice-chat`). InputFlow core unchanged.
+`engine/voice/VoiceChatInput.h` defines `Voice.PushToTalk` (Boolean, held; V + gamepad D-pad down, `consume = false`),
+`Voice.ToggleMute` and `Voice.CycleChannel` (Pressed; F7 / F8) in the owner-scoped context `VoiceChat`
+(`installVoiceChatInput`, `activateVoiceChatInput`), and `VoiceChatInput::apply(flow, events, chat)` maps action state
+to `voice::VoiceChat`. No raw device reads: push-to-talk is the action's `active` state, so `cancelAll()` on focus loss
+releases it (the transmitter then sends its end-of-talk packet). Regression: CTest `voice_chat`
+(`tests/voice/voice_chat_test.cpp`, `testInputFlowPushToTalk`: keyboard and gamepad bindings, focus-loss cancel,
+mute toggle, channel cycle) — PASS on Linux; see `docs/agent-handoffs/voice-chat-v3.md`.
+Next: Studio/settings rebinding UI for the `VoiceChat` context in V7.

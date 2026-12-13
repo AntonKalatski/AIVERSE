@@ -20,6 +20,7 @@
 #include "../Protocol.h"
 #ifndef __EMSCRIPTEN__
 #include "../SecureUdp.h"
+#include "../../voice/VoiceRelay.h"
 #endif
 
 namespace aiverse { class Json; }
@@ -203,6 +204,11 @@ struct ServerConfig {
     TicketCheck ticketCheck;
     std::function<void(const std::string& externalId)> onExternalMatchStarted;
     std::function<void(const ExternalMatchEnd&)> onExternalMatchEnd;
+    // Voice chat relay (docs/voice-chat.md): room members talk on All / Team / Proximity / Direct / custom channels.
+    // Off by default; config key "voice": {"enabled": true, "proximityRadius": 30, "maxPacketsPerSec": 60,
+    // "spectatorsTalkToPlayers": false, "spectatorsHearPlayers": true}.
+    bool voice = false;
+    voice::RelaySettings voiceRelay;
     std::uint16_t systemInputType=0; // reserved, never admitted from client frames
     ConfirmedSystemInputFactory systemInputFactory;
 };
@@ -246,6 +252,7 @@ public:
     void addSecureConnection(std::unique_ptr<Conn> c, const TicketClaims& claims);
     std::vector<HostedMatchInfo> hostedMatches() const;
     std::vector<MatchReport> takeReports();                    // finished hosted matches since the last call
+    const voice::VoiceRelay& voiceRelay() const;               // routing state and counters (tests, MCP)
 #ifndef __EMSCRIPTEN__
     // Secure battle transport: ticket holders connect here; tickets are admitted by admits().
     bool listenSecure(uint16_t port, const Key& serverKey, bool loopbackOnly = false, std::string* error = nullptr);

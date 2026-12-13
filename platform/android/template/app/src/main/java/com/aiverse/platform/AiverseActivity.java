@@ -218,6 +218,32 @@ public class AiverseActivity extends NativeActivity {
         } catch (Exception e) {}
     }
 
+    // ---- microphone (voice chat, engine/platform/microphone/MicrophoneAndroid.cpp). Called from the game thread.
+    // 0 unknown (never asked), 1 asking (dialog shown), 2 granted, 3 denied. The manifest entry exists only when
+    // game.json has "voice"; without it the permission can never be granted and the state reads denied.
+    static final int MIC_REQUEST = 7301;
+    private volatile int micState = 0;
+    public int microphonePermission() {
+        try {
+            if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return 2;
+        } catch (Exception e) { return 3; }
+        return micState;
+    }
+    public void requestMicrophone() {
+        if (micState == 1) return;
+        micState = 1;
+        runOnUiThread(new Runnable() { @Override public void run() {
+            try { requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, MIC_REQUEST); }
+            catch (Exception e) { micState = 3; }
+        }});
+    }
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == MIC_REQUEST)
+            micState = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED ? 2 : 3;
+        else super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
     // Called from the game thread (JNI): a link in the browser (PlatformAndroid.cpp openUrl).
     public boolean openUrl(String url) {
         try {

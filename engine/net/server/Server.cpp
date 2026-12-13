@@ -33,6 +33,13 @@ ServerConfig loadServerConfig(const Json& j) {
     c.log = j.getBool("log", true);
     c.surrenderCommand = uint16_t(j.getInt("surrenderCommand", 0));
     for (auto& [id, dir] : j["games"].members()) c.gameDirs[id] = dir.str();
+    if (const Json& v = j["voice"]; v.isObject()) {
+        c.voice = v.getBool("enabled", true);
+        c.voiceRelay.proximityRadius = float(v.getInt("proximityRadius", int64_t(c.voiceRelay.proximityRadius)));
+        c.voiceRelay.maxPacketsPerSec = uint32_t(std::clamp<int64_t>(v.getInt("maxPacketsPerSec", c.voiceRelay.maxPacketsPerSec), 10, 200));
+        c.voiceRelay.spectatorsTalkToPlayers = v.getBool("spectatorsTalkToPlayers", false);
+        c.voiceRelay.spectatorsHearPlayers = v.getBool("spectatorsHearPlayers", true);
+    }
     const RoomSettings defaults = settingsFrom(j["defaults"]);
     const Json& qs = j["queues"];
     for (size_t i = 0; i < qs.size(); ++i) {
@@ -140,6 +147,10 @@ void Server::update(uint64_t now) {
         // handle() may delete the client (a resume moves the connection to the old record): look it up each time.
         for (int n = 0; n < 512 && (c = i.client(id)) && c->conn && c->conn->recv(msg); ++n) i.handle(*c, msg);
         if (!(c = i.client(id)) || !c->conn) continue;
+        if (i.cfg.voice) {
+            if (ids.front() == id) i.syncVoice();
+            for (int n = 0; n < 256 && c->conn->recvDatagram(msg); ++n) i.onVoice(*c, msg.data(), msg.size());
+        }
         if (c->conn->state() == ConnState::Closed) i.onDisconnect(*c);
         else if (!c->hello && now - c->connectedAt > 10000) { c->conn->close(); i.onDisconnect(*c); }
     }
@@ -296,6 +307,8 @@ void Server::Impl::handle(Client& c, const Bytes& msg) {
         if (Member* m = member(*room, c.id); m && m->slot) m->report = std::move(rr.blob);
         break;
     }
+    case Msg::Voice: if (cfg.voice && msg.size() > 1) onVoice(c, msg.data() + 1, msg.size() - 1); break;
+    case Msg::VoiceControl: if (cfg.voice) onVoiceControl(c, r); break;
     case Msg::Ping: {
         Writer w(Msg::Pong); w.u64(r.u64());
         w.u32(room && room->match ? room->match->nominal(now, room->settings.tickRate) : 0);
