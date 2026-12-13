@@ -5542,6 +5542,16 @@
       ],
       "roadmap": [
         {
+          "id": "release-packages-all-platforms",
+          "status": "in-progress",
+          "date": "2026-12-12",
+          "target": "4.1.0",
+          "title": "Релиз по тегу: движок под Apple Silicon, примеры для Android, iOS и веба",
+          "titleEn": "Release from a tag: the engine for Apple Silicon, samples for Android, iOS and the web",
+          "text": "Тег v4.1.0 сам собирает релиз: движок для Windows, Linux и macOS одним универсальным пакетом (arm64 и x86_64, без Rosetta на M-чипах) и пример игры для Android, симулятора iOS и веба. Релиз на GitHub создаётся с описанием из списка релизов, ветка builds обновляется. Упаковщик отказывается собирать пакет macOS только под x86_64.",
+          "textEn": "A v4.1.0 tag builds the release by itself: the engine for Windows, Linux and macOS as one universal package (arm64 and x86_64, no Rosetta on M chips) and the sample game for Android, the iOS Simulator and the web. The GitHub release is created with the notes from the release list and the builds branch is updated. The packager refuses an x86_64-only macOS package."
+        },
+        {
           "id": "ci-perf-regress",
           "status": "in-progress",
           "date": "2026-12-12",

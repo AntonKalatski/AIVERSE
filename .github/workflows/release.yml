@@ -1,15 +1,26 @@
-# Release: push a tag "v1.2.3" (or run manually) → every platform is packaged with aiversebuild and
-# attached to a GitHub Release; the web build can also go to GitHub Pages.
+# Engine release (release-site §8): pushing a tag "v4.1.0" packages the engine and creates the GitHub release.
 #
-# Signing is optional and switches on per platform when its secrets exist (Settings → Secrets):
-#   Android  ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
-#   Apple    APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64 (App Store Connect API key:
-#            iOS upload to TestFlight and macOS notarization), MACOS_CERT_P12_BASE64 + MACOS_CERT_PASSWORD
-#            (Developer ID Application certificate)
-#   Windows  WINDOWS_CERT_PFX_BASE64, WINDOWS_CERT_PASSWORD (Authenticode)
-# Without them: APK signed with the debug key, ad-hoc signed .app, unsigned .exe/installer, the
-# iOS Xcode project as a zip. Web → GitHub Pages: set the repository variable DEPLOY_WEB_PAGES=true
-# and Pages source "GitHub Actions".
+#   engine  Windows x64 (MSVC), macOS universal arm64 + x86_64 (own Mac runner), Linux x64 tools
+#   sample  the skirmish template built with aiversebuild for Android (APK + AAB), the iOS Simulator and the web
+#
+# The tag must match project(AIVERSE VERSION) in CMakeLists.txt. Each platform job uploads its files as an
+# artifact; `publish` creates the release (or adds files to one made by hand) with the notes of
+# docs/devlog/releases.json, attaches every file that was built and republishes the `builds` branch with
+# the engine zips. A platform that failed is listed in the run summary and makes `publish` fail after it
+# uploaded the rest: re-run the failed jobs and `publish` adds the missing files (uploads replace by name).
+#
+# A manual run builds every package of any ref without publishing (a dry run before tagging); with
+# publish=true and a tag in `ref` it publishes like a tag push.
+#
+# Packages carry no local paths: engine builds use AIVERSE_PORTABLE_PATHS (package_engine.py checks the
+# binaries), sample games built on the own Mac use aiversebuild --portable-paths and are scanned.
+# macOS jobs run on the own runner (labels aiverse-mac) when the repository variable AIVERSE_MAC_RUNNER is
+# '1', otherwise on a hosted macos-15 runner. Only tag pushes and manual runs start this workflow, both need
+# write access, so the self-hosted runner never runs code from a fork.
+#
+# Optional signing secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+# ANDROID_KEY_PASSWORD (release APK/AAB; otherwise the debug key). The game release workflow for a game's own
+# repository is .github/workflows/game-release.yml.
 name: Release
 
 on:
@@ -17,121 +28,143 @@ on:
     tags: ['v*']
   workflow_dispatch:
     inputs:
-      game:
-        description: Game folder to package (default the skirmish template package)
-        default: ''
+      ref:
+        description: Commit, branch or tag to package
+        default: main
+      publish:
+        description: Create the GitHub release and republish the builds branch (ref must be a tag v<version>)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
+
+concurrency:
+  group: release-${{ github.event.inputs.ref || github.ref }}
+  cancel-in-progress: false
 
 env:
-  # sample games: official template packages of the catalog, installed by tools/pkg/fetch_templates.py
+  REF: ${{ github.event.inputs.ref || github.ref }}
   AIVERSE_TEMPLATES_DIR: ${{ github.workspace }}/.aiverse-templates
-  GAME: ${{ github.event.inputs.game || format('{0}/.aiverse-templates/skirmish', github.workspace) }}
+  GAME: ${{ github.workspace }}/.aiverse-templates/skirmish
   CMAKE_BUILD_PARALLEL_LEVEL: 4
 
 jobs:
   info:
     runs-on: ubuntu-24.04
     outputs:
-      name: ${{ steps.g.outputs.NAME }}
-      id: ${{ steps.g.outputs.ID }}
-      version: ${{ steps.g.outputs.VERSION }}
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      commit: ${{ steps.v.outputs.commit }}
       exe: ${{ steps.g.outputs.EXE }}
+      publish: ${{ steps.v.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ env.REF }}' }
+      - id: v
+        env:
+          PUBLISH_INPUT: ${{ github.event.inputs.publish }}
+        run: |
+          tag=""
+          if [ "${{ github.event_name }}" = push ]; then tag="${GITHUB_REF#refs/tags/}"
+          elif [ "$PUBLISH_INPUT" = true ]; then tag="${REF#refs/tags/}"; fi
+          if [ -n "$tag" ]; then
+            version=$(python3 tools/release/release_assets.py version --tag "$tag")
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            version=$(python3 tools/release/release_assets.py version)
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+          { echo "version=$version"; echo "tag=$tag"; echo "commit=$(git rev-parse HEAD)"; } | tee -a "$GITHUB_OUTPUT"
       - name: Template packages (sample games from the package catalog)
-        shell: bash
-        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/pkg/fetch_templates.py
+        run: python3 tools/pkg/fetch_templates.py
       - id: g
         run: python3 .github/scripts/game-info.py "$GAME" | tee -a "$GITHUB_OUTPUT"
 
-  # ---------------------------------------------------------------- Windows
-  windows:
+  # ---------------------------------------------------------------- engine: Windows
+  engine-windows:
     needs: info
     runs-on: windows-2022
-    env:
-      EXE: ${{ needs.info.outputs.exe }}
-      HAS_CERT: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' }}
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
-      - name: Template packages (sample games from the package catalog)
+        with: { ref: '${{ needs.info.outputs.commit }}' }
+      - name: Template packages (the game player's default content)
         shell: bash
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/pkg/fetch_templates.py
-      - name: Build tools and package
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Studio HTML5 frontend
         shell: bash
-        run: |
-          cmake --preset windows-msvc -DAIVERSE_BUILD_TESTS=OFF
-          cmake --build build/windows-msvc --config Release --target aiversebuild
-          build/windows-msvc/Release/aiversebuild.exe --project "$GAME" --target windows --out dist
-      - name: Sign (Authenticode)
-        if: ${{ env.HAS_CERT == 'true' }}
-        env:
-          CERT: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
-          PASS: ${{ secrets.WINDOWS_CERT_PASSWORD }}
-        shell: pwsh
-        run: |
-          [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\cert.pfx", [Convert]::FromBase64String($env:CERT))
-          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
-          & $signtool sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:PASS /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 "dist\windows\$env:EXE\$env:EXE.exe"
-      - name: Installer (Inno Setup) and portable zip
-        shell: pwsh
-        run: |
-          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
-            $inno = "${env:ProgramFiles(x86)}\Inno Setup 6"
-            if (-not (Test-Path "$inno\ISCC.exe")) { choco install innosetup -y --no-progress }
-            $env:Path += ";$inno"
-          }
-          New-Item -ItemType Directory -Force out | Out-Null
-          iscc /DAppName="${{ needs.info.outputs.name }}" /DAppVersion="${{ needs.info.outputs.version }}" `
-               /DAppId="${{ needs.info.outputs.id }}" /DExeName="$env:EXE" /DSourceDir="$PWD\dist\windows\$env:EXE" `
-               /DOutputDir="$PWD\out" platform\windows\installer.iss
-          Compress-Archive -Path "dist\windows\$env:EXE" -DestinationPath "out\$env:EXE-${{ needs.info.outputs.version }}-windows-portable.zip"
-      - name: Sign installer
-        if: ${{ env.HAS_CERT == 'true' }}
-        env:
-          PASS: ${{ secrets.WINDOWS_CERT_PASSWORD }}
-        shell: pwsh
-        run: |
-          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Select-Object -Last 1
-          & $signtool sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:PASS /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 (Get-ChildItem out\*-setup.exe).FullName
+        run: cd apps/studio-web && npm install --no-audit --no-fund && npm run build
+      - name: Configure
+        run: cmake -S . -B build/.temp/windows -G "Visual Studio 17 2022" -A x64 -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=ON -DAIVERSE_BUILD_TOOLS=ON -DAIVERSE_PORTABLE_PATHS=ON -DAIVERSE_FETCH_TEMPLATES=OFF
+      - name: Build
+        run: cmake --build build/.temp/windows --config Release --parallel 4 --target aiverse_studio aiversemcp aiversebuild aiverse_headless aiverse_client assetpipe
+      - name: Package
+        shell: bash
+        run: python tools/release/package_engine.py --platform windows --bin build/.temp/windows --out out
       - uses: actions/upload-artifact@v4
-        with: { name: release-windows, path: out/* }
+        with: { name: release-engine-windows, path: out/*.zip, compression-level: 0 }
 
-  # ---------------------------------------------------------------- Linux
-  linux:
+  # ---------------------------------------------------------------- engine: macOS (universal)
+  engine-macos:
+    needs: info
+    runs-on: ${{ vars.AIVERSE_MAC_RUNNER == '1' && fromJSON('["self-hosted","macOS","ARM64","aiverse-mac"]') || 'macos-15' }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.info.outputs.commit }}
+          # the own Mac keeps the ignored build/ tree between runs, so a release rebuilds incrementally
+          clean: ${{ vars.AIVERSE_MAC_RUNNER != '1' }}
+      - name: Template packages (the game player's default content)
+        shell: bash
+        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/pkg/fetch_templates.py
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build and package (arm64 + x86_64)
+        run: |
+          rm -rf out
+          tools/release/build_engine_mac.sh --arch universal --out out
+          for b in out/*.zip; do unzip -l "$b" | tail -1; done
+      - uses: actions/upload-artifact@v4
+        with: { name: release-engine-macos, path: out/*.zip, compression-level: 0 }
+
+  # ---------------------------------------------------------------- engine: Linux tools
+  engine-linux:
     needs: info
     runs-on: ubuntu-24.04
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
-      - name: Template packages (sample games from the package catalog)
+        with: { ref: '${{ needs.info.outputs.commit }}' }
+      - name: Template packages (the game player's default content)
         shell: bash
         run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/pkg/fetch_templates.py
-      - name: Package
+      - name: Build and package (tools, no Studio)
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q ninja-build libx11-dev libegl-dev libgles-dev
-          cmake --preset linux-release -DAIVERSE_BUILD_TESTS=OFF
-          cmake --build build/linux-release --target aiversebuild
-          build/linux-release/aiversebuild --project "$GAME" --target linux --out dist
-          mkdir -p out && tar -C dist/linux -czf "out/${{ needs.info.outputs.exe }}-${{ needs.info.outputs.version }}-linux-x64.tar.gz" .
+          sudo apt-get update -q && sudo apt-get install -y -q ninja-build libx11-dev libegl-dev libgles-dev libxrandr-dev libxi-dev libxcursor-dev libasound2-dev
+          cmake -S . -B build/release-linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF -DAIVERSE_BUILD_TOOLS=ON -DAIVERSE_PORTABLE_PATHS=ON -DAIVERSE_FETCH_TEMPLATES=OFF
+          cmake --build build/release-linux --target aiversemcp aiversebuild aiverse_headless aiverse_client assetpipe
+          python3 tools/release/package_engine.py --platform linux --bin build/release-linux --out out
       - uses: actions/upload-artifact@v4
-        with: { name: release-linux, path: out/* }
+        with: { name: release-engine-linux, path: out/*.zip, compression-level: 0 }
 
-  # ---------------------------------------------------------------- Android
+  # ---------------------------------------------------------------- sample game: Android
   android:
     needs: info
     runs-on: ubuntu-24.04
+    timeout-minutes: 180
     env:
+      NAME: AIVERSE-${{ needs.info.outputs.version }}-sample-${{ needs.info.outputs.exe }}
       EXE: ${{ needs.info.outputs.exe }}
-      VERSION: ${{ needs.info.outputs.version }}
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ needs.info.outputs.commit }}' }
       - name: Template packages (sample games from the package catalog)
-        shell: bash
-        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/pkg/fetch_templates.py
+        run: python3 tools/pkg/fetch_templates.py
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
@@ -149,112 +182,71 @@ jobs:
           AIVERSE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           AIVERSE_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          export ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME
           sudo apt-get update -q && sudo apt-get install -y -q ninja-build
           cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Release -DAIVERSE_BUILD_CLIENT=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF
           cmake --build build/host --target aiversebuild
-          build/host/aiversebuild --project "$GAME" --target android --out dist
-          (cd "dist/android/$EXE" && ./gradlew bundleRelease --console=plain)
+          build/host/aiversebuild --project "$GAME" --target android --out dist --portable-paths
+          # aiversebuild leaves its Gradle project under <out>/.temp (dist/android only gets the APK)
+          GRADLE_PROJECT="dist/.temp/build/android/$EXE"
+          (cd "$GRADLE_PROJECT" && ./gradlew bundleRelease --console=plain)
           mkdir -p out
-          cp dist/android/*.apk "out/$EXE-$VERSION.apk"
-          cp "dist/android/$EXE/app/build/outputs/bundle/release/app-release.aab" "out/$EXE-$VERSION.aab"
-          [ -n "${AIVERSE_KEYSTORE:-}" ] || echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: signed with the debug key (fine for testing, not for Google Play)."
+          cp "$(find dist/android -maxdepth 1 -name "*.apk" | head -1)" "out/$NAME-android.apk"
+          cp "$GRADLE_PROJECT/app/build/outputs/bundle/release/app-release.aab" "out/$NAME-android.aab"
+          [ -n "${AIVERSE_KEYSTORE:-}" ] || echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the sample APK is signed with the debug key."
+          ls -la out
       - uses: actions/upload-artifact@v4
-        with: { name: release-android, path: out/* }
+        with: { name: release-android, path: out/*, compression-level: 0 }
 
-  # ---------------------------------------------------------------- macOS + iOS
-  apple:
+  # ---------------------------------------------------------------- sample game: iOS Simulator
+  ios:
     needs: info
-    runs-on: macos-15
+    runs-on: ${{ vars.AIVERSE_MAC_RUNNER == '1' && fromJSON('["self-hosted","macOS","ARM64","aiverse-mac"]') || 'macos-15' }}
+    timeout-minutes: 300
     env:
+      NAME: AIVERSE-${{ needs.info.outputs.version }}-sample-${{ needs.info.outputs.exe }}
       EXE: ${{ needs.info.outputs.exe }}
-      VERSION: ${{ needs.info.outputs.version }}
-      TEAM: ${{ secrets.APPLE_TEAM_ID }}
-      HAS_ASC: ${{ secrets.ASC_KEY_P8_BASE64 != '' }}
-      HAS_DEVID: ${{ secrets.MACOS_CERT_P12_BASE64 != '' }}
+      OWN_MAC: ${{ vars.AIVERSE_MAC_RUNNER == '1' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.info.outputs.commit }}
+          clean: ${{ vars.AIVERSE_MAC_RUNNER != '1' }}
       - name: Template packages (sample games from the package catalog)
-        shell: bash
-        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/pkg/fetch_templates.py
-      - name: Tools
+        run: python3 tools/pkg/fetch_templates.py
+      - name: aiversebuild (host)
         run: |
-          cmake -S . -B build/host -DCMAKE_BUILD_TYPE=Release -DAIVERSE_BUILD_CLIENT=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF
-          cmake --build build/host --target aiversebuild
-          mkdir -p out
-      - name: App Store Connect API key
-        if: ${{ env.HAS_ASC == 'true' }}
-        env:
-          P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          cmake -S . -B build/release-host -DCMAKE_BUILD_TYPE=Release -DCMAKE_IGNORE_PREFIX_PATH="/usr/local;/opt/homebrew" -DAIVERSE_BUILD_CLIENT=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF -DAIVERSE_FETCH_TEMPLATES=OFF
+          cmake --build build/release-host --target aiversebuild --parallel 6
+      - name: Simulator app (Xcode build without signing)
         run: |
-          mkdir -p ~/.appstoreconnect/private_keys
-          echo "$P8" | base64 -D > ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8
-      - name: Developer ID certificate
-        if: ${{ env.HAS_DEVID == 'true' }}
-        env:
-          P12: ${{ secrets.MACOS_CERT_P12_BASE64 }}
-          PASS: ${{ secrets.MACOS_CERT_PASSWORD }}
-        run: |
-          KC="$RUNNER_TEMP/build.keychain"
-          echo "$P12" | base64 -D > "$RUNNER_TEMP/cert.p12"
-          security create-keychain -p ci "$KC" && security set-keychain-settings "$KC" && security unlock-keychain -p ci "$KC"
-          security import "$RUNNER_TEMP/cert.p12" -k "$KC" -P "$PASS" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC" >/dev/null
-          # keep the existing keychains in the search list (word splitting intended)
-          # shellcheck disable=SC2046
-          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
-      - name: macOS .app (sign + notarize when secrets exist)
-        run: |
-          build/host/aiversebuild --project "$GAME" --target macos --out dist
-          APP="dist/macos/$EXE.app"
-          if [ "$HAS_DEVID" = true ]; then
-            codesign --force --deep --options runtime --timestamp --sign "Developer ID Application" "$APP"
+          rm -rf dist/ios out && mkdir -p out
+          build/release-host/aiversebuild --project "$GAME" --target ios --out dist --portable-paths
+          # CMake's Xcode project puts products under its own build tree (dist/ios/xcode/<config>-iphonesimulator),
+          # not under the derived data folder
+          APP=$(find dist/ios/xcode dist/.temp/build/ios-derived -path '*-iphonesimulator/*.app' -prune -print 2>/dev/null | head -1)
+          [ -d "$APP" ] || { echo "::error::no simulator .app was built"; exit 1; }
+          codesign --force --deep --sign - "$APP"
+          if [ "$OWN_MAC" = true ]; then
+            python3 tools/release/release_assets.py scan-paths --root "$GITHUB_WORKSPACE" "$APP"
           fi
-          ditto -c -k --keepParent "$APP" "out/$EXE-$VERSION-macos.zip"
-          if [ "$HAS_DEVID" = true ] && [ "$HAS_ASC" = true ]; then
-            xcrun notarytool submit "out/$EXE-$VERSION-macos.zip" --wait \
-              --key ~/.appstoreconnect/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8 --key-id "${{ secrets.ASC_KEY_ID }}" --issuer "${{ secrets.ASC_ISSUER_ID }}"
-            xcrun stapler staple "$APP"
-            rm "out/$EXE-$VERSION-macos.zip" && ditto -c -k --keepParent "$APP" "out/$EXE-$VERSION-macos.zip"
-          else
-            echo "::warning::macOS app is ad-hoc signed (no Developer ID / notarization secrets): Gatekeeper will ask users to confirm."
-          fi
-      - name: iOS (Xcode project; TestFlight upload when secrets exist)
-        run: |
-          build/host/aiversebuild --project "$GAME" --target ios --out dist ${TEAM:+--team "$TEAM"}
-          (cd dist/ios && zip -qr "../../out/$EXE-$VERSION-ios-xcode-project.zip" src xcode gen -x 'xcode/build/*')
-          if [ "$HAS_ASC" = true ] && [ -n "$TEAM" ]; then
-            AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$HOME/.appstoreconnect/private_keys/AuthKey_${{ secrets.ASC_KEY_ID }}.p8"
-                  -authenticationKeyID "${{ secrets.ASC_KEY_ID }}" -authenticationKeyIssuerID "${{ secrets.ASC_ISSUER_ID }}")
-            xcodebuild -project dist/ios/xcode/AIVERSE.xcodeproj -scheme aiverse_client -configuration Release -sdk iphoneos \
-              -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" DEVELOPMENT_TEAM="$TEAM" "${AUTH[@]}" archive
-            cat > "$RUNNER_TEMP/export.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$TEAM</string>
-            <key>signingStyle</key><string>automatic</string>
-          </dict></plist>
-          PLIST
-            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
-              -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}"
-            echo "Uploaded to App Store Connect: it appears in TestFlight after processing."
-          else
-            echo "::warning::No APPLE_TEAM_ID / App Store Connect key: iOS ships as an Xcode project only."
-          fi
+          ditto -c -k --keepParent "$APP" "out/$NAME-ios-simulator.zip"
+          ls -la out
       - uses: actions/upload-artifact@v4
-        with: { name: release-apple, path: out/* }
+        with: { name: release-ios, path: out/*, compression-level: 0 }
 
-  # ---------------------------------------------------------------- Web
+  # ---------------------------------------------------------------- sample game: web
   web:
     needs: info
     runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      NAME: AIVERSE-${{ needs.info.outputs.version }}-sample-${{ needs.info.outputs.exe }}
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ needs.info.outputs.commit }}' }
       - name: Template packages (sample games from the package catalog)
-        shell: bash
-        run: ${{ runner.os == 'Windows' && 'python' || 'python3' }} tools/pkg/fetch_templates.py
+        run: python3 tools/pkg/fetch_templates.py
       - uses: mymindstorm/setup-emsdk@v14
         with: { version: 6.0.13 }
       - name: Package
@@ -262,39 +254,78 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q ninja-build
           cmake -S . -B build/host -G Ninja -DCMAKE_BUILD_TYPE=Release -DAIVERSE_BUILD_CLIENT=OFF -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF
           cmake --build build/host --target aiversebuild
-          build/host/aiversebuild --project "$GAME" --target web --out dist
-          mkdir -p out && (cd dist/web && zip -qr "../../out/${{ needs.info.outputs.exe }}-${{ needs.info.outputs.version }}-web.zip" .)
-      - name: Smoke test
+          build/host/aiversebuild --project "$GAME" --target web --out dist --portable-paths
+          mkdir -p out && (cd dist/web && zip -qr "../../out/$NAME-web.zip" .)
+      - name: Smoke test in headless Chromium
         run: |
           npm install --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
           node platform/web/smoke.mjs dist/web web-smoke
       - uses: actions/upload-artifact@v4
-        with: { name: release-web, path: out/* }
-      - uses: actions/upload-pages-artifact@v3
-        if: ${{ vars.DEPLOY_WEB_PAGES == 'true' }}
-        with: { path: dist/web }
+        with: { name: release-web, path: out/*, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: web-smoke, path: web-smoke/ }
 
-  pages:
-    needs: web
-    if: ${{ vars.DEPLOY_WEB_PAGES == 'true' }}
-    runs-on: ubuntu-24.04
-    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v4
-
-  # ---------------------------------------------------------------- GitHub Release
+  # ---------------------------------------------------------------- GitHub release + builds branch
   publish:
-    needs: [info, windows, linux, android, apple, web]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [info, engine-windows, engine-macos, engine-linux, android, ios, web]
+    if: ${{ always() && needs.info.result == 'success' }}
     runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.info.outputs.tag }}
+      VERSION: ${{ needs.info.outputs.version }}
+      COMMIT: ${{ needs.info.outputs.commit }}
+      PUBLISH: ${{ needs.info.outputs.publish }}
     steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ needs.info.outputs.commit }}' }
       - uses: actions/download-artifact@v4
         with: { pattern: release-*, merge-multiple: true, path: out }
-      - run: ls -la out
-      - uses: softprops/action-gh-release@v2
-        with:
-          name: ${{ needs.info.outputs.name }} ${{ github.ref_name }}
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          files: out/*
-          generate_release_notes: true
+      - name: Release notes and summary
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          mkdir -p out && ls -la out
+          python3 tools/release/release_assets.py notes --version "$VERSION" --commit "$COMMIT" --assets out > notes.md
+          {
+            echo "## AIVERSE $VERSION ${TAG:-(dry run, not published)}"
+            echo
+            echo "| Job | Result |"; echo "|---|---|"
+            echo "$RESULTS" | python3 -c 'import json,sys; [print("| " + k + " | " + v["result"] + " |") for k, v in json.load(sys.stdin).items()]'
+            echo; echo "### Files"; echo
+            for f in out/*; do [ -f "$f" ] && echo "- \`$(basename "$f")\` ($(du -m "$f" | cut -f1) MB)"; done
+            echo; echo "### Release notes"; echo; cat notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: GitHub release
+        if: ${{ env.PUBLISH == 'true' }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG exists (made by hand?): adding the files, keeping its notes"
+          else
+            pre=""; case "$TAG" in *-*) pre="--prerelease";; esac
+            gh release create "$TAG" --verify-tag --title "AIVERSE $VERSION" --notes-file notes.md $pre
+          fi
+          files=(out/*)
+          [ -e "${files[0]}" ] && gh release upload "$TAG" "${files[@]}" --clobber
+      - name: builds branch (engine zips)
+        if: ${{ env.PUBLISH == 'true' }}
+        run: |
+          zips=(out/AIVERSE-"$VERSION"-*-windows.zip out/AIVERSE-"$VERSION"-*-macos.zip out/AIVERSE-"$VERSION"-*-linux.zip)
+          have=(); for z in "${zips[@]}"; do [ -f "$z" ] && have+=("$z"); done
+          [ ${#have[@]} -gt 0 ] || { echo "no engine zips to publish"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # publish_builds.py pushes from a fresh repository under build/.temp: give it the job's token
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+          python3 tools/release/publish_builds.py "${have[@]}" --release "$TAG"
+      - name: Fail when a platform is missing
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | python3 -c '
+          import json, sys
+          bad = [k for k, v in json.load(sys.stdin).items() if v["result"] != "success"]
+          if bad:
+              sys.exit("not built: " + ", ".join(bad) + " (re-run the failed jobs; publish adds their files)")
+          print("every platform built")'

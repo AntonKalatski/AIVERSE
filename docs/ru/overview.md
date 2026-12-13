@@ -633,8 +633,10 @@ HTML; для Google Play и RuStore собирайте отдельно: `--plug
 
 ### Релизы
 
-`.github/workflows/release.yml`: тег `v1.2.3` (или ручной запуск с выбором папки игры) собирает все
-платформы через `aiversebuild` и публикует GitHub Release:
+`.github/workflows/game-release.yml` выпускает игру: скопируйте его в репозиторий игры, там тег `v1.2.3` (или ручной
+запуск с выбором папки игры) собирает все платформы через `aiversebuild` и публикует GitHub Release (в репозитории
+движка он запускается только вручную; тег движка запускает `release.yml`, который выпускает движок для Windows,
+macOS universal и Linux и пример игры для Android, симулятора iOS и веба):
 
 | Платформа | Что выходит | Подпись (секреты репозитория) |
 |---|---|---|
@@ -651,7 +653,7 @@ HTML; для Google Play и RuStore собирайте отдельно: `--plug
 
 Готовые редактор и инструменты публикуются в ветке
 **`builds`**: `<platform>/AIVERSE-<version>-<commit>-<platform>.zip` (сейчас `windows` x86_64 и `macos`
-arm64; `linux` x86_64 — когда интегратор опубликует). Внутри — папка `AIVERSE/` с исходниками движка на
+universal arm64 + x86_64 с 4.1.0; `linux` x86_64 — когда интегратор опубликует). Внутри — папка `AIVERSE/` с исходниками движка на
 этом коммите (шаблоны `templates/`, `engine/assets`, `docs/` — их читает MCP-сервер) и `AIVERSE/bin/` с
 программами. Собирает `tools/release/package_engine.py`, публикует `tools/release/publish_builds.py`
 ; Linux-пакет может быть без редактора — только `aiversemcp` и `aiverse_headless`.

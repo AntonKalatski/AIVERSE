@@ -556,7 +556,7 @@ RuStore는 따로 빌드하세요: `--plugins googleplay,admob`과 `--plugins ru
 
 ### 릴리스
 
-`.github/workflows/release.yml`: 태그 `v1.2.3`(또는 원하는 게임 폴더를 지정한 수동 실행)으로 `aiversebuild`가 모든 플랫폼을 빌드하고 GitHub
+`.github/workflows/game-release.yml`: 태그 `v1.2.3`(또는 원하는 게임 폴더를 지정한 수동 실행)으로 `aiversebuild`가 모든 플랫폼을 빌드하고 GitHub
 Release를 게시합니다:
 
 | 플랫폼 | 산출물 | 서명(저장소 시크릿) |

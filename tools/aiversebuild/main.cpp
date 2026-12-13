@@ -2,7 +2,7 @@
 //
 //   aiversebuild --project <project dir or .aiverse> --target <macos|ios|android|web|windows|linux|all>
 //            [--engine <engine dir>] [--out <dir>] [--config Debug|Release]
-//            [--generate-only] [--team <Apple team id>] [--jobs N]
+//            [--generate-only] [--team <Apple team id>] [--jobs N] [--portable-paths]
 //            [--no-pack] [--pack-level N] [--no-atlas] [--audio auto|off|desktop|mobile|web]
 //            [--split | --no-split] [--chunk-size 8MB] [--base-size 40MB] [--total-size 1GB] [--fill-base]
 //
@@ -141,6 +141,7 @@ struct Options {
     bool jobsGiven = false;        // --jobs on the command line: used as is, also for Android and the MSVC compiler cap
     bool installMissing = false;   // --install-missing: install what the target needs, then build
     bool precompileMetal = false;  // --precompile-metal: macOS ships offline .metallib + pipeline archive
+    bool portablePaths = false;    // --portable-paths (or AIVERSE_PORTABLE_PATHS=ON): no build-machine paths in binaries
     bool protect = false;          // --protect: protected build (game.json "protection" also turns it on)
     // Protected build key, generated once per invocation (lazy, see protectedKey()): the plaintext
     // key seals the resource pack; the scrambled form is compiled into the game binary.
@@ -1131,6 +1132,9 @@ std::string cmakeVars(const Game& g, const Options& o, const fs::path& content, 
     s += " -DAIVERSE_GAME_EXECUTABLE=" + g.exe;
     s += " -DAIVERSE_BUILD_EDITOR=OFF -DAIVERSE_BUILD_STUDIO_HTML5=OFF -DAIVERSE_BUILD_TOOLS=OFF -DAIVERSE_BUILD_TESTS=OFF -DAIVERSE_BUILD_HEADLESS=OFF -DAIVERSE_BUILD_SERVER=OFF -DAIVERSE_BUILD_FPS_CLIENT=OFF";
     s += engineModuleVars(o) + bridgeVars(o) + protectVar(o);
+    // Release packages built on a developer's machine (tools/release, release.yml) carry no source, build or
+    // home paths (platform/cmake/PortablePaths.cmake). Always explicit, so a reused CMake cache follows the flag.
+    s += std::string(" -DAIVERSE_PORTABLE_PATHS=") + (o.portablePaths ? "ON" : "OFF");
     if (!gen.empty()) s += " -DAIVERSE_GEN_DIR=" + quote(gen);
     s += " -DAIVERSE_SPLASH_BACKGROUND=" + aiverse::build::splashBackgroundHex(o.gameJson);   // window colour before the first frame
     return s;
@@ -1601,6 +1605,7 @@ void usage() {
                  "                [--shader-warmup all|visible|after-first-frame]  (web: shader links before the first map frame)\n"
               "                [--plugins name,name]   (native plugins; default: game.json \"plugins\")\n"
                  "                [--split | --no-split] [--chunk-size 8MB] [--base-size 40MB] [--total-size 1GB] [--fill-base]\n"
+                 "                [--portable-paths]  (no source/build/home paths in binaries: release packages; env AIVERSE_PORTABLE_PATHS=ON)\n"
                  "                [--estimate]  (content pack + size-report.json per target only, for the editor)\n"
                  "                [--check-engine-modules]  (show selected optional client modules without building)\n"
                  "                [--install-missing]  (install missing toolchains into ~/.aiverse/toolchains first)\n"
@@ -1643,6 +1648,10 @@ int main(int argc, char** argv) {
     o.engine = aiverse::platform::resolveEngineDir(AIVERSE_SOURCE_DIR, argc > 0 ? argv[0] : nullptr);
     std::string checkTarget, installWhat;
     bool json = false;
+    if (const char* e = std::getenv("AIVERSE_PORTABLE_PATHS")) {
+        const std::string v = e;
+        o.portablePaths = v == "1" || v == "ON" || v == "on" || v == "true" || v == "TRUE" || v == "YES" || v == "yes";
+    }
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         auto next = [&]() -> std::string { if (i + 1 >= argc) { usage(); std::exit(2); } return argv[++i]; };
@@ -1678,6 +1687,7 @@ int main(int argc, char** argv) {
         else if (a == "--install-missing") o.installMissing = true;
         else if (a == "--precompile-metal") o.precompileMetal = true;
         else if (a == "--protect") o.protect = true;
+        else if (a == "--portable-paths") o.portablePaths = true;
         else if (a == "--check-toolchain") checkTarget = next();
         else if (a == "--install-toolchain") installWhat = next();
         else if (a == "--json") json = true;

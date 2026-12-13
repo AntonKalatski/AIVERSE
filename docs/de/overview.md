@@ -607,7 +607,7 @@ Plugins selbst in Gradle/Manifest, Info.plist/Podfile und HTML ein; bauen Sie Go
 
 ### Releases
 
-`.github/workflows/release.yml`: Ein Tag `v1.2.3` (oder ein manueller Lauf mit einem Spielordner Ihrer Wahl) baut alle
+`.github/workflows/game-release.yml`: Ein Tag `v1.2.3` (oder ein manueller Lauf mit einem Spielordner Ihrer Wahl) baut alle
 Plattformen mit `aiversebuild` und veröffentlicht ein GitHub Release:
 
 | Plattform | Ergebnis | Signatur (Repository-Secrets) |

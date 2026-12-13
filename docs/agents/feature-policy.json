@@ -2671,6 +2671,14 @@
       },
       "api_paths": []
     },
+    "release-packages-all-platforms": {
+      "requires": [],
+      "roadmap": {
+        "system": "build",
+        "id": "release-packages-all-platforms"
+      },
+      "api_paths": []
+    },
     "export-sources-configure": {
       "requires": [],
       "roadmap": {

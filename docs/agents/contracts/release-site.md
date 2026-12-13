@@ -148,7 +148,7 @@ Extracted verbatim from the previous root AGENTS.md; original section numbering 
   в `limits` записи.
 ## 8. Published builds (`builds` branch)
 
-Ready-to-run editor packages for Windows and macOS live on the orphan branch **`builds`** on GitHub
+Ready-to-run editor packages for Windows, macOS and Linux live on the orphan branch **`builds`** on GitHub
 (never on `main`): `<platform>/AIVERSE-<version>-<commit>-<platform>.zip` + a README index. Each zip is
 the engine sources at that commit plus `bin/` with the editor and tools; they find the engine next to
 themselves (`engine/platform/EngineDir.h`), so the unpacked folder runs anywhere.
@@ -165,7 +165,11 @@ themselves (`engine/platform/EngineDir.h`), so the unpacked folder runs anywhere
    Build the Release configuration:
    `cmake --build build/.temp/windows --config Release --target aiverse_studio aiversemcp aiversebuild aiverse_headless aiverse_client assetpipe`.
    The Windows package contains `AiverseStudio.exe`, `WebView2Loader.dll` and the built `studio-web` assets.
-2. macOS — the Mac build (`build/mac`, BuildMac) of the same commit, configured with `-DAIVERSE_PORTABLE_PATHS=ON`.
+2. macOS — `tools/release/build_engine_mac.sh` (universal arm64 + x86_64 by default, `--arch arm64` for Apple
+   Silicon only; build tree on `$BUILD_VOLUME`). It passes `CMAKE_OSX_ARCHITECTURES` explicitly: a cmake running
+   under Rosetta otherwise configures an x86_64-only build (the 4.0.0 package), and `package_engine.py --platform
+   macos` now refuses binaries without the arm64 slice (`--mac-arch universal|arm64`). The build uses
+   `-DAIVERSE_PORTABLE_PATHS=ON`.
    Package builds always use that option: it keeps the source tree, build tree and home folder out of the
    binaries (no baked `AIVERSE_SOURCE_DIR` / `AIVERSE_TEMPLATES_DIR`, `-ffile-prefix-map` / `/d1trimfile` for
    `__FILE__`), and `package_engine.py` refuses a build without it or with any such path left in `bin/`.
@@ -177,6 +181,18 @@ themselves (`engine/platform/EngineDir.h`), so the unpacked folder runs anywhere
    A zip over 95 MB (GitHub refuses files over 100 MB in a branch) is not committed: pass `--release v<x.y.z>`,
    attach the zip to that GitHub release under the same name, and index.json points to the release asset.
    Linux is optional: `package_engine.py --platform linux --bin build/linux-release` (tools only is fine).
+
+**Tag release (4.1.0+).** Pushing a tag `v<x.y.z>` runs `.github/workflows/release.yml`: the engine for Windows
+(MSVC), macOS (universal, own Mac runner `aiverse-mac` when `AIVERSE_MAC_RUNNER=1`, else hosted macos-15) and Linux
+(tools), plus the skirmish sample game for Android (APK + AAB), the iOS Simulator and the web. The tag must equal
+`project(AIVERSE VERSION)` (bump it first). `publish` creates the GitHub release with the English notes of the
+version's `releases.json` entry (write that entry before tagging, or the notes fall back to `next.summaryEn`;
+a release made by hand keeps its notes and only gets the files), uploads every file and republishes the `builds`
+branch with the engine zips (steps 3-4 above, `--release <tag>`). A failed platform is listed in the run summary and
+fails `publish` after the rest is uploaded: re-run the failed jobs. Before tagging, a manual run of the workflow on
+`main` (input `ref`, publish off) builds every package as a dry run. Sample games built on the own Mac use
+`aiversebuild --portable-paths` and are scanned with `tools/release/release_assets.py scan-paths`. The game
+release workflow for a game's own repository is `.github/workflows/game-release.yml` (manual here).
 
 When a version is tagged as a GitHub release, also add it to the top of `docs/devlog/releases.json`
 (website page `releases.html`, rules in the site section at the top of this file).

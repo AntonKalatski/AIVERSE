@@ -1,0 +1,34 @@
+{
+  "id": "2026-12-12-release-packages-all-platforms",
+  "date": "2026-12-12",
+  "system": "build",
+  "title": "Релиз по тегу: движок под Apple Silicon и примеры для телефонов и веба",
+  "summary": "Тег версии сам собирает релиз: движок для Windows, Linux и macOS одним универсальным пакетом и пример игры для Android, симулятора iOS и веба.",
+  "body": [
+    "Пакет macOS 4.0.0 вышел только под x86_64: cmake на Mac работает через Rosetta, а архитектуры никто не задавал, поэтому на M-чипах Studio шла через эмуляцию. Теперь скрипт tools/release/build_engine_mac.sh всегда собирает arm64 и x86_64 в одном файле, а упаковщик отказывается упаковывать macOS без arm64.",
+    "Старый release.yml был шаблоном релиза игры и с версии 3.0 не запускался. Новый release.yml выпускает движок: тег собирает пакеты Windows, macOS (на собственном Mac-раннере) и Linux, пример игры для Android (APK и AAB), симулятора iOS и веба, создаёт релиз на GitHub с описанием из списка релизов и обновляет ветку builds. Ручной запуск собирает всё то же без публикации, чтобы проверить релиз до тега. Шаблон релиза игры переехал в game-release.yml.",
+    "Пакеты, собранные на своём Mac, проверяются на локальные пути: aiversebuild получил ключ --portable-paths."
+  ],
+  "status": "in-progress",
+  "verified": "Linux: тесты упаковщика (проверка архитектур Mach-O, тег и версия, описание релиза, поиск локальных путей), aiversebuild с --portable-paths, actionlint. Пробный прогон workflow запущен.",
+  "limits": "Универсальная сборка на Mac и пробный прогон всех платформ ещё идут. Пакет iOS — приложение для симулятора: для устройства нужна подпись.",
+  "branch": "claude/project-thread-a5q88r",
+  "commit": null,
+  "media": [],
+  "links": [
+    {
+      "title": "Release rules",
+      "href": "docs/agents/contracts/release-site.md"
+    }
+  ],
+  "author": "build",
+  "titleEn": "Release from a tag: the engine for Apple Silicon and samples for phones and the web",
+  "summaryEn": "A version tag builds the release by itself: the engine for Windows, Linux and macOS as one universal package and the sample game for Android, the iOS Simulator and the web.",
+  "bodyEn": [
+    "The 4.0.0 macOS package was x86_64 only: the Mac's cmake runs under Rosetta and nothing set the architectures, so Studio ran emulated on M chips. tools/release/build_engine_mac.sh now always builds arm64 and x86_64 into one file, and the packager refuses a macOS package without arm64.",
+    "The old release.yml was a game release template and had not run since 3.0. The new release.yml releases the engine: a tag builds the Windows, macOS (on the own Mac runner) and Linux packages and the sample game for Android (APK and AAB), the iOS Simulator and the web, creates the GitHub release with the notes from the release list and updates the builds branch. A manual run builds the same without publishing, to check a release before tagging. The game release template moved to game-release.yml.",
+    "Packages built on the own Mac are checked for local paths: aiversebuild gained --portable-paths."
+  ],
+  "verifiedEn": "Linux: packager tests (Mach-O architecture check, tag and version, release notes, local path scan), aiversebuild with --portable-paths, actionlint. A dry run of the workflow is under way.",
+  "limitsEn": "The universal Mac build and the dry run of every platform are still running. The iOS package is a Simulator app: a device needs signing."
+}

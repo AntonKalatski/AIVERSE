@@ -608,7 +608,7 @@ los plugins en Gradle/el manifiesto, Info.plist/Podfile y el HTML; compila Googl
 
 ### Versiones
 
-`.github/workflows/release.yml`: una etiqueta `v1.2.3` (o un lanzamiento manual con la carpeta de juego que elijas) compila
+`.github/workflows/game-release.yml`: una etiqueta `v1.2.3` (o un lanzamiento manual con la carpeta de juego que elijas) compila
 todas las plataformas con `aiversebuild` y publica una GitHub Release:
 
 | Plataforma | Resultado | Firma (secretos del repositorio) |

@@ -618,7 +618,7 @@ compilez Google Play et RuStore séparément : `--plugins googleplay,admob` et `
 
 ### Versions
 
-`.github/workflows/release.yml` : un tag `v1.2.3` (ou un lancement manuel avec le dossier de jeu de votre choix) compile toutes
+`.github/workflows/game-release.yml` : un tag `v1.2.3` (ou un lancement manuel avec le dossier de jeu de votre choix) compile toutes
 les plateformes avec `aiversebuild` et publie une GitHub Release :
 
 | Plateforme | Résultat | Signature (secrets du dépôt) |

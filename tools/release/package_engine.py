@@ -13,8 +13,13 @@ Prints the zip path. Publishing: tools/release/publish_builds.py.
 
 The build must be configured with -DAIVERSE_PORTABLE_PATHS=ON: the packager refuses binaries that contain
 this machine's source, build or home path (path privacy rule, AGENTS.md).
+
+macOS packages must run natively on Apple Silicon: every Mach-O executable in bin/ has to hold an arm64 slice.
+--mac-arch universal (default) also requires x86_64 (arm64 + x86_64 in one file), --mac-arch arm64 accepts
+arm64-only binaries. An x86_64-only build (a cmake that runs under Rosetta without CMAKE_OSX_ARCHITECTURES)
+is refused; tools/release/build_engine_mac.sh configures the architectures explicitly.
 """
-import argparse, io, os, re, shutil, stat, subprocess, sys, tarfile, zipfile
+import argparse, io, os, re, shutil, stat, struct, subprocess, sys, tarfile, zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -121,6 +126,51 @@ def check_no_local_paths(roots, needles):
                  "-DAIVERSE_PORTABLE_PATHS=ON and rebuild):\n  " + "\n  ".join(leaks))
 
 
+MACHO_CPU = {0x01000007: "x86_64", 0x0100000C: "arm64", 7: "i386", 12: "arm"}
+
+
+def macho_archs(head):
+    """CPU slices of a Mach-O file from its first bytes: a set such as {"arm64", "x86_64"}, or None when the
+    bytes are not a Mach-O executable or library. Fat headers are big-endian; thin ones little-endian."""
+    if len(head) < 8:
+        return None
+    magic = struct.unpack_from(">I", head, 0)[0]
+    if magic in (0xCAFEBABE, 0xCAFEBABF):            # FAT_MAGIC / FAT_MAGIC_64
+        count = struct.unpack_from(">I", head, 4)[0]
+        size = 20 if magic == 0xCAFEBABE else 32
+        if not 0 < count <= 16 or 8 + count * size > len(head):   # Java class files share 0xCAFEBABE
+            return None
+        return {MACHO_CPU.get(struct.unpack_from(">I", head, 8 + i * size)[0], "other") for i in range(count)}
+    if head[:4] in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe"):   # MH_MAGIC_64 / MH_MAGIC, little-endian
+        return {MACHO_CPU.get(struct.unpack_from("<I", head, 4)[0], "other")}
+    return None
+
+
+def check_mac_archs(roots, want):
+    """Exit unless every Mach-O file under roots holds arm64 (and x86_64 for want == "universal")."""
+    need = {"arm64", "x86_64"} if want == "universal" else {"arm64"}
+    bad, seen = [], 0
+    for root in roots:
+        files = [root] if os.path.isfile(root) else [os.path.join(d, f) for d, _, fs in os.walk(root) for f in fs]
+        for path in files:
+            if os.path.islink(path):
+                continue
+            with open(path, "rb") as f:
+                archs = macho_archs(f.read(4096))
+            if archs is None:
+                continue
+            seen += 1
+            if not need <= archs:
+                bad.append(f"{os.path.relpath(path, os.path.dirname(root))}: {'+'.join(sorted(archs))}")
+    if not seen:
+        sys.exit("no Mach-O executables found to package")
+    if bad:
+        sys.exit(f"refusing to package: macOS binaries are not {want} ({' + '.join(sorted(need))} required; configure "
+                 "with -DCMAKE_OSX_ARCHITECTURES=\"arm64;x86_64\", see tools/release/build_engine_mac.sh):\n  "
+                 + "\n  ".join(bad))
+    return seen
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--platform", required=True, choices=sorted(BINARIES))
@@ -128,6 +178,8 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "build", "dist"))
     ap.add_argument("--allow-local-paths", action="store_true",
                     help="skip the local path check (private test packages only; never publish them)")
+    ap.add_argument("--mac-arch", choices=("universal", "arm64"), default="universal",
+                    help="macOS: CPU slices every binary must hold (default universal = arm64 + x86_64)")
     a = ap.parse_args()
     if not a.allow_local_paths and cmake_cache(a.bin).get("AIVERSE_PORTABLE_PATHS", "").upper() not in ("ON", "1", "TRUE", "YES"):
         sys.exit(f"{a.bin} was not configured with -DAIVERSE_PORTABLE_PATHS=ON (release packages carry no local paths)")
@@ -193,9 +245,11 @@ def main():
         else:
             if not os.path.isfile(os.path.join(a.bin, "aiversemcp")):
                 sys.exit(f"no Linux HTML Studio or MCP server in {a.bin}")
+    roots = [r for r in (os.path.join(studio_files.get(b, a.bin), b) for b in binaries) if os.path.exists(r)]
+    if a.platform == "macos":
+        print(f"macOS binaries: {check_mac_archs(roots, a.mac_arch)} Mach-O files, all {a.mac_arch}", file=sys.stderr)
     if not a.allow_local_paths:
-        roots = [os.path.join(studio_files.get(b, a.bin), b) for b in binaries]
-        check_no_local_paths([r for r in roots if os.path.exists(r)], path_needles(a.bin))
+        check_no_local_paths(roots, path_needles(a.bin))
     ver, commit, date = version()
     name = f"AIVERSE-{ver}-{commit}-{a.platform}.zip"
     os.makedirs(os.path.join(a.out, ".temp"), exist_ok=True)

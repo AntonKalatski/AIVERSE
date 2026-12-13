@@ -765,8 +765,10 @@ RuStore separately: `--plugins googleplay,admob` and `--plugins rustore,yandex-a
 
 ### Releases
 
-`.github/workflows/release.yml`: a `v1.2.3` tag (or a manual run with a game folder of your choice) builds every
-platform with `aiversebuild` and publishes a GitHub Release:
+`.github/workflows/game-release.yml` releases a game: copy it into the game's repository, where a `v1.2.3` tag (or a
+manual run with a game folder of your choice) builds every platform with `aiversebuild` and publishes a GitHub Release
+(in the engine repository it runs only by hand; an engine tag runs `release.yml`, which ships the engine for Windows,
+macOS universal and Linux plus the sample game for Android, the iOS Simulator and the web):
 
 | Platform | Output | Signing (repository secrets) |
 |---|---|---|
@@ -782,7 +784,7 @@ Without secrets the release still comes out: the APK is signed with a debug key,
 ### Prebuilt engine (the `builds` branch) and aiversemcp without a compiler
 
 The prebuilt editor and tools are published on the **`builds`** branch:
-`<platform>/AIVERSE-<version>-<commit>-<platform>.zip` (currently `windows` x86_64 and `macos` arm64; `linux` x86_64
+`<platform>/AIVERSE-<version>-<commit>-<platform>.zip` (currently `windows` x86_64 and `macos` universal arm64 + x86_64 from 4.1.0; `linux` x86_64
 when the integrator publishes it). Inside is an `AIVERSE/` folder with the engine sources at that commit (templates
 `templates/`, `engine/assets`, `docs/` — the MCP server reads them) and `AIVERSE/bin/` with the programs. Packaged by
 `tools/release/package_engine.py`, published by `tools/release/publish_builds.py`; the Linux package may
