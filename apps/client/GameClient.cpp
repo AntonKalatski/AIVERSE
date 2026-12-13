@@ -334,6 +334,7 @@ void GameClient::initAudio() {
     }
     menuMusic();
     loadHaptics();
+    voice_.configure(manifest_);   // game.json "voice" (ClientVoice.h)
 }
 
 void GameClient::loadHaptics() {
@@ -1369,6 +1370,8 @@ void GameClient::frame(gfx::Device& dev, double dt) {
     }
     bool netAdvanced = false;
     updateNet(dt, netAdvanced);   // online: the network session drives the sim, even behind the pause menu
+    voice_.sync(net_.get(), &audio_);   // voice chat follows the online connection (lobby rooms and matches)
+    voice_.update(dt);
     if (netAdvanced && sim_) {
         alpha = float(sim_->alpha());
         processEvents();

@@ -1,6 +1,6 @@
 /** Tool panels migrated from the legacy editor windows: their op group (native StudioTools.h) and what they show first. */
 export const TOOL_PANEL_IDS = ['terrain', 'water', 'roads', 'tiles', 'generate', 'postfx', 'effects', 'lightbake', 'models', 'overlays', 'branding',
-  'fields', 'physis', 'actor', 'raid', 'balance', 'haptics', 'lockstep', 'liqua', 'playtest', 'mods', 'fx_graph', 'fx_functions', 'modeling', 'anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'project_import'] as const;
+  'fields', 'physis', 'actor', 'raid', 'balance', 'haptics', 'lockstep', 'liqua', 'playtest', 'mods', 'fx_graph', 'fx_functions', 'modeling', 'anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'project_import', 'voice_chat'] as const;
 export type ToolPanelId = typeof TOOL_PANEL_IDS[number];
 export interface ToolPanelSpec {
   /** Op name prefix dropped from card titles ("terrain_sculpt" -> "Sculpt"). */
@@ -70,5 +70,7 @@ export const TOOL_PANELS: Record<ToolPanelId, ToolPanelSpec> = {
     intro: 'Model animation: inspect a model and edit its clips.' },
   project_import: { prefix: 'port', state: [], open: ['port_scan'],
     intro: 'Import a project from another engine: scan, report, resolve and import.' },
+  voice_chat: { prefix: 'voice', state: ['voice_get'], open: ['voice_simulate'],
+    intro: 'Voice chat: turn it on for the game (microphone permission and Opus are packaged only then), the default talk mode and channel, and an offline simulation with simulated peers: who hears whom on team / all / proximity, noise suppression, bitrate and packet loss, with a loopback of what a listener hears.' },
 };
 export function isToolPanel(id: string): id is ToolPanelId { return (TOOL_PANEL_IDS as readonly string[]).includes(id); }

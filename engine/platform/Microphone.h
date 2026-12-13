@@ -13,7 +13,15 @@
 namespace aiverse::platform::microphone {
 
 enum class Permission : uint8_t { Unknown, Asking, Granted, Denied };
-const char* permissionName(Permission p);
+inline const char* permissionName(Permission p) {   // header-only: no link-order dependency on aiverse_runtime
+    switch (p) {
+    case Permission::Unknown: return "unknown";
+    case Permission::Asking: return "asking";
+    case Permission::Granted: return "granted";
+    case Permission::Denied: return "denied";
+    }
+    return "unknown";
+}
 
 Permission permission();
 void request();

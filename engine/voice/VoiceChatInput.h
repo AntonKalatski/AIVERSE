@@ -4,7 +4,7 @@
 //
 //   Voice.PushToTalk   held = transmit (PushToTalk mode)             default: V, gamepad D-pad down
 //   Voice.ToggleMute   triggered = muted <-> previous mode            default: F7
-//   Voice.CycleChannel triggered = Team -> All -> Proximity -> Team    default: F8
+//   Voice.CycleChannel triggered = Team -> All -> Proximity -> Team    default: F9 (F8 is the client UI debugger)
 #pragma once
 #include "VoiceChat.h"
 #include "engine/platform/Gamepad.h"
@@ -33,7 +33,7 @@ inline bool installVoiceChatInput(lib::gameplay::inputflow::InputFlow& flow) {
     ctx.bind(kVoicePushToTalk, {in::Device::Keyboard, int(platform::Key::V), 0}, {}, {}, false);
     ctx.bind(kVoicePushToTalk, {in::Device::GamepadButton, int(platform::PadButton::Down), 0}, {}, {}, false);
     ctx.bind(kVoiceToggleMute, {in::Device::Keyboard, int(platform::Key::F7), 0});
-    ctx.bind(kVoiceCycleChannel, {in::Device::Keyboard, int(platform::Key::F8), 0});
+    ctx.bind(kVoiceCycleChannel, {in::Device::Keyboard, int(platform::Key::F9), 0});   // F8 is the client UI debugger
     ok &= flow.registerContext(std::move(ctx));
     return ok;
 }

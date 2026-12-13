@@ -1194,7 +1194,7 @@ the binding table) plus a headset run by the user.
 
 Status: implemented on `claude/project-thread-lou7fx` (PR #500, feature `voice-chat`). InputFlow core unchanged.
 `engine/voice/VoiceChatInput.h` defines `Voice.PushToTalk` (Boolean, held; V + gamepad D-pad down, `consume = false`),
-`Voice.ToggleMute` and `Voice.CycleChannel` (Pressed; F7 / F8) in the owner-scoped context `VoiceChat`
+`Voice.ToggleMute` and `Voice.CycleChannel` (Pressed; F7 / F9, F8 stays the client UI debugger) in the owner-scoped context `VoiceChat`
 (`installVoiceChatInput`, `activateVoiceChatInput`), and `VoiceChatInput::apply(flow, events, chat)` maps action state
 to `voice::VoiceChat`. No raw device reads: push-to-talk is the action's `active` state, so `cancelAll()` on focus loss
 releases it (the transmitter then sends its end-of-talk packet). Regression: CTest `voice_chat`

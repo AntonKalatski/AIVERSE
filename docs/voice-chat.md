@@ -1,6 +1,6 @@
 # Voice chat in multiplayer (VOICE, 4.2.0)
 
-Status: **in progress — V1 (codec, DSP, jitter buffer), V2 (datagrams, relay, server), V3 (capture, playback, InputFlow), V4 (microphone permission, game.json), V5 (GPU twin, budget) and V6 (standalone relay, voice tokens, Lua) on the branch**. Target release 4.2.0. Manifest `docs/features/voice-chat.json`,
+Status: **landed in 4.2.0 work — V1 (codec, DSP, jitter buffer), V2 (datagrams, relay, server), V3 (capture, playback, InputFlow), V4 (microphone permission, game.json), V5 (GPU twin, budget), V6 (standalone relay, voice tokens, Lua) in main; V7 (client, MCP, Studio, skill) landing**. Target release 4.2.0. Manifest `docs/features/voice-chat.json`,
 roadmap item `network/voice-chat`.
 
 Players talk to their team, to everyone or to whoever stands nearby. The voice of a nearby player comes from their
@@ -133,6 +133,22 @@ The online backend (`docs/features/online-backend.json`, 4.1.0) issues these tic
 `talking`, `micLevel`, `speakers()`, `mute`, `block`, `whisper`, `setVolume`, `setOutputVolume`, `permission`,
 `requestPermission`, `saveSettings`, `loadSettings`. The session is looked up on every call, so the table works across
 sessions starting and stopping.
+
+## In the game client, editor, MCP and Studio
+
+- **Game client** (`apps/client/ClientVoice.*`): game.json `"voice": true` (or `{"enabled": true, "mode": "ptt", "channel":
+  "team", "microphoneReason": "..."}`) creates a session whenever the client is online on a server with voice (lobby rooms
+  and matches) and drops it with the connection. Keys and pads go through the client's own InputFlow owner (context
+  `VoiceChat`), never while a text field has focus; on phones the microphone and voices stop in the background. The
+  microphone opens once the platform permission is granted. Player settings persist in `userDataDir()/voice.cfg`; until
+  then game.json `mode` / `channel` are the defaults. UI Lua gets `voice.*`. Packaging links Opus and adds the microphone
+  permission only for games with voice (`AIVERSE_CLIENT_WITH_VOICE`, set by aiversebuild).
+- **MCP** (`apps/editor/core/VoiceOps.cpp`): `voice_get`, `voice_set` (validated, one History step, `expectedVersion`),
+  `voice_simulate` (offline: synthetic talker in noise -> real DSP + Opus -> VoiceRelay with simulated peers -> lossy
+  network -> jitter buffers; routing, noise reduction, bitrate, FEC / concealment, optional WAVs). Test: CTest `voice_mcp`.
+- **Studio**: panel **Voice Chat** (Gameplay group, on demand) runs the same ops.
+- **Skill**: `skills/network/aiverse-voice-chat/SKILL.md`.
+- Devlog frame: `tests/voice/voice_capture.py` renders `voice_simulate` output (spectrograms of microphone, sent, heard).
 
 ## GPU twins
 

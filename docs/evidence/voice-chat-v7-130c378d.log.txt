@@ -1,0 +1,10 @@
+voice_core: all checks passed
+voice_net: all checks passed
+voice_chat: all checks passed
+team: 161 frames at 20 kbps, noise -21 dB, heard by 2 of 3 {'teammate, 5 m': 153, 'enemy, 8 m': 0, 'teammate, 80 m': 154}
+all, 20% loss: 161 frames at 19 kbps, noise -21 dB, heard by 3 of 3 [('teammate, 5 m', 139, 20, 10), ('enemy, 8 m', 145, 16, 13), ('teammate, 80 m', 142, 28, 12)]
+proximity 10 m: 130 frames at 19 kbps, noise -21 dB, heard by 1 of 2
+no denoise: 128 frames at 18 kbps, noise -0 dB, heard by 2 of 3
+voice_mcp: all checks passed
+# pass 80
+# fail 0

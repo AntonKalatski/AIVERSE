@@ -29,6 +29,7 @@ extern "C" {
 #include "engine/game/InitialVars.h"
 #include "engine/services/Ads.h"
 #include "engine/services/ServicesLua.h"
+#include "engine/voice/VoiceChatLua.h"
 #include "engine/services/Store.h"
 #include "engine/ui/UiLua.h"
 
@@ -546,6 +547,9 @@ void GameClient::initLua() {
     table("ads", {{"available", LuaApi::adsAvailable}, {"ready", LuaApi::adsReady}, {"preload", LuaApi::adsPreload},
                   {"show", LuaApi::adsShow}, {"banner", LuaApi::adsBanner}, {"enabled", LuaApi::adsEnabled}});
     services::openServicesLua(lua_, luaAlive_);   // analytics.* / privacy.* (engine/services/ServicesLua.h)
+#ifndef AIVERSE_CLIENT_NO_VOICE
+    voice::openVoiceLua(lua_, [this] { return voice_.session(); });   // voice.* (engine/voice/VoiceChatLua.h)
+#endif
     openPlayerModsLua(lua_);                      // mods.* (player mods, docs/mods.md)
     lua_pushlightuserdata(lua_, this);
     lua_pushcclosure(lua_, LuaApi::log, 1);

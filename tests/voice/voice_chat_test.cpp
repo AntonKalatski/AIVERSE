@@ -158,11 +158,11 @@ void testInputFlowPushToTalk() {
     tap(platform::Key::F7);
     CHECK(a.mode() == TalkMode::PushToTalk);
     CHECK(a.channel() == uint8_t(VoiceChannel::Team));
-    tap(platform::Key::F8);
+    tap(platform::Key::F9);
     CHECK(a.channel() == uint8_t(VoiceChannel::All));
-    tap(platform::Key::F8);
+    tap(platform::Key::F9);
     CHECK(a.channel() == uint8_t(VoiceChannel::Proximity));
-    tap(platform::Key::F8);
+    tap(platform::Key::F9);
     CHECK(a.channel() == uint8_t(VoiceChannel::Team));
     // Rebinding: PTT moved to B.
     std::printf("input: PTT sent %zu packets while held; focus loss released it with an end marker; mute/channel actions OK\n", held);

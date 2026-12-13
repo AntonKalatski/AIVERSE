@@ -998,6 +998,12 @@ std::array<bool, kSimModuleCount> simModulesUsed(const Options& o) {
     return used;
 }
 
+// game.json "voice": true or {"enabled": true, ...} (same reading as Plugins.cpp and the client).
+static bool voiceEnabled(const Json& game) {
+    const Json& v = game["voice"];
+    return v.isObject() ? v["enabled"].boolean(true) : v.boolean(false);
+}
+
 // Explicit optional engine modules for packaged clients. Without a declaration
 // preserve the historical CMake defaults; an empty array selects none.
 std::string engineModuleVars(const Options& o) {
@@ -1005,7 +1011,7 @@ std::string engineModuleVars(const Options& o) {
         info("модули движка: клиент сцены (без игрового модуля)");
         std::string flags = " -DAIVERSE_SCENE_CLIENT=ON -DAIVERSE_BUILD_STRATA=OFF -DAIVERSE_RUNTIME_AUTOLOD=OFF -DAIVERSE_VULKAN=OFF"
                " -DAIVERSE_CLIENT_WITH_SPINE=OFF -DAIVERSE_CLIENT_WITH_GAMEPAD=OFF -DAIVERSE_CLIENT_WITH_FX=OFF -DAIVERSE_FBX=OFF"
-               " -DAIVERSE_LEGACY_MODELS=OFF -DAIVERSE_OBJ=OFF -DAIVERSE_BLP=OFF -DAIVERSE_CLIENT_WITH_CITY=OFF";
+               " -DAIVERSE_LEGACY_MODELS=OFF -DAIVERSE_OBJ=OFF -DAIVERSE_BLP=OFF -DAIVERSE_CLIENT_WITH_CITY=OFF -DAIVERSE_CLIENT_WITH_VOICE=OFF";
         for (const auto& m : kSimModules) flags += std::string(" -D") + m.var + "=OFF";
         return flags;
     }
@@ -1090,7 +1096,9 @@ std::string engineModuleVars(const Options& o) {
            " -DAIVERSE_LEGACY_MODELS=" + (legacyModels ? "ON" : "OFF") +
            " -DAIVERSE_OBJ=" + (obj ? "ON" : "OFF") +
            " -DAIVERSE_BLP=" + (blp ? "ON" : "OFF") +
-           " -DAIVERSE_CLIENT_WITH_CITY=" + (city ? "ON" : "OFF") + [&] {
+           " -DAIVERSE_CLIENT_WITH_CITY=" + (city ? "ON" : "OFF") +
+           // Voice chat (Opus + microphone) only for games that declare game.json "voice" (docs/voice-chat.md).
+           " -DAIVERSE_CLIENT_WITH_VOICE=" + (voiceEnabled(o.gameJson) ? "ON" : "OFF") + [&] {
                std::string f;
                for (size_t i = 0; i < kSimModuleCount; ++i) f += std::string(" -D") + kSimModules[i].var + (sim[i] ? "=ON" : "=OFF");
                return f;

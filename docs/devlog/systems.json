@@ -2749,7 +2749,8 @@
         },
         {
           "id": "voice-chat",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-13",
           "target": "4.2.0",
           "title": "Голосовой чат в мультиплеере",
           "titleEn": "Voice chat in multiplayer",
