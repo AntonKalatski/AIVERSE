@@ -6379,7 +6379,8 @@
         },
         {
           "id": "simulation-sdk-plugin",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-13",
           "target": "4.1.0",
           "title": "Simulation SDK как плагин Studio",
           "titleEn": "Simulation SDK as a Studio plugin",
