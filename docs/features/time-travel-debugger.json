@@ -141,8 +141,8 @@
       ]
     },
     "platforms": {
-      "status": "not_run",
-      "note": "Linux x64 GCC Release deterministic: pass. NOT RUN: macOS (Mac quick gate through the coordinator), Windows, Android, iOS, web; float build.",
+      "status": "pass",
+      "note": "Linux x64 GCC Release deterministic: pass. macOS merged-tree Mac quick gate r419 on main b0bf2013 (contains f83977e6): aiverse_net_tests (137 s), timetravel_mcp, lockstep_mcp, building_native_world_lockstep and aiverse_tests pass; later gates r420-r424 quick set green. Native Studio on macOS Metal checked (see studio). Not run: Windows, Android, iOS, web, float build (debugger is a desktop Studio/MCP tool over deterministic replays).",
       "evidence": [
         "docs/evidence/time-travel-aiverse-tests-2026-12-12.json"
       ]
