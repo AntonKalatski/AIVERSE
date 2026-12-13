@@ -8,6 +8,7 @@
 // livePatchModelPacket wraps an exported GLB in the LivePatch LPMDL1 frame (engine/livepatch/AssetPatch.h), so
 // an agent can show a changed model on a paused game through livepatch_propose without rebuilding the game.
 #include <aiverselib/modeling/Modeling.h>
+#include <cstdio>
 #include "engine/livepatch/AssetPatch.h"
 #include <algorithm>
 #include <cmath>
@@ -214,6 +215,40 @@ int luaSet(lua_State *L) {
     state(L)->document.set(key, toJson(L, 2, 0));
     return 0;
 }
+// curve(spec, dims) -> list of points ({x, y} or {x, y, z}) and the curve length: the same sampling sweep, loft
+// and lathe use (sampleCurve), so details can be placed exactly on a curve-driven surface.
+int luaCurve(lua_State *L) {
+    const Json spec = toJson(L, 1, 0);
+    const lua_Integer dims = luaL_optinteger(L, 2, 3);
+    std::string error;
+    Json points = Json::array();
+    double total = 0;
+    try {
+        require(dims == 2 || dims == 3, "curve dimensions must be 2 or 3");
+        const auto c = sampleCurve(spec, int(dims), lua_toboolean(L, 3) != 0);
+        for (auto q : c.points) {
+            Json p = Json::array();
+            p.push(Json::number(double(q.x), 6));
+            p.push(Json::number(double(q.y), 6));
+            if (dims == 3) p.push(Json::number(double(q.z), 6));
+            points.push(p);
+        }
+        total = c.length.back();
+    } catch (const std::exception &e) {
+        error = e.what();
+    }
+    if (!error.empty()) {
+        char message[256];   // luaL_error does not return: release the C++ objects first
+        std::snprintf(message, sizeof message, "curve: %s", error.c_str());
+        points = Json();
+        error.clear();
+        error.shrink_to_fit();
+        return luaL_error(L, "%s", message);
+    }
+    pushJson(L, points);
+    lua_pushnumber(L, total);
+    return 2;
+}
 int luaPrint(lua_State *L) {
     auto *s = state(L);
     std::string line;
@@ -256,7 +291,8 @@ Json runModelingScript(const std::string &source, const Json &parameters, Json *
         lua_pop(L, 1);
         const luaL_Reg functions[] = {{"node", luaNode},       {"material", luaMaterial}, {"part", luaPart},
                                       {"clip", luaClip},       {"skin", luaSkin},         {"instance", luaInstance},
-                                      {"parameter", luaParameter}, {"set", luaSet},       {"print", luaPrint}};
+                                      {"parameter", luaParameter}, {"set", luaSet},       {"print", luaPrint},
+                                      {"curve", luaCurve}};
         for (const auto &f : functions) {
             lua_pushcfunction(L, f.func);
             lua_setglobal(L, f.name);

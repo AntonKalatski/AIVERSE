@@ -105,6 +105,16 @@ return {lod = {levels = {{ratio = 0.5, maxPixels = 64}}}}
                   !liveModelTarget("model:") && !liveModelTarget("model:x:01"),
               "live targets");
         check(!failure([] { livePatchModelPacket("not a glb"); }).empty(), "non-GLB body rejected");
+        // Stage M9: curve() samples exactly like sweep / loft / lathe.
+        Json clog;
+        const auto cdoc = runModelingScript(R"(
+            local pts, len = curve({type = "circle", radius = 1, samples = 8}, 2)
+            print(#pts, string.format("%.4f", len), #pts[1])
+            local p3 = curve({{0, 0, 0}, {0, 2, 0}})
+            print(#p3, #p3[1])
+            node{id = "a", geometry = {kind = "sweep", profile = {type = "circle", radius = 0.1}, path = p3}})", Json(), &clog);
+        check(clog.size() == 2 && clog[0].str() == "8\t6.1229\t2" && clog[1].str() == "2\t3", "curve() points and length: " + clog.dump(-1));
+        check(!failure([] { runModelingScript("curve({type = 'spiral'})"); }).empty(), "curve() reports bad curves");
         std::cout << "modeling script: " << checks << " checks passed\n";
         return 0;
     } catch (const std::exception &e) {

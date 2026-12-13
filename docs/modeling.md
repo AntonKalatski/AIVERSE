@@ -139,7 +139,10 @@ profile samples. `modeling_curve {curve, dimensions: 2|3}` returns the sampled p
   the profile's +Z is its normal), `scale`. All profiles are resampled to `samples` points (default the largest
   count) starting nearest +X of their centre, so a square can loft into a circle. With three or more sections and
   `smooth` (default true) the surface passes through every section on Catmull-Rom curves with `steps` rings per span.
-- `lathe`: `angle` below 360 makes a partial revolution whose cut faces are capped (`caps`).
+- `lathe`: `angle` below 360 makes a partial revolution whose cut faces are capped (`caps`). A `catmullRom`
+  profile whose end lies on the axis meets it at a right angle (a dome instead of a point; `axisEnds: false` keeps
+  the plain end tangent).
+- Smooth surfaces share one vertex per grid point (indexed), flat ones keep a vertex per triangle corner.
 - UVs run along the profile (0–1) and along the path in metres. `smooth` normals default to on when the profile or
   path is a smooth curve type (`catmullRom`, `bezier`, `circle`, rounded `polyline`).
 
@@ -262,6 +265,8 @@ inset; a negative distance makes a pocket. Selection extrude, like weld and soli
   `instance(id, part, parameters?, nodeKeys?)` places a part; `parameter(name, default)` reads a caller parameter (or
   the default) and records it under `parameters`, so `{param=name}` references keep working; `set(key, value)` sets a
   document key such as `lod`; `print(...)` lines come back in `log`; `parts` is the built-in part library (read only).
+  `curve(spec, dims?)` (stage M9) returns the sampled points of a curve and its length, the same sampling `sweep`,
+  `loft` and `lathe` use, so seams, rivets or cables can be placed exactly on a curve-driven surface.
   A script may also `return {...}` document keys. Lists are Lua sequences, objects are string-keyed tables (written
   in sorted key order, so the text is the same on every run).
 - Sandbox: base, string, table, math and utf8 only (no `load`, `dofile`, `require`, `os`, `io`, `string.dump`), 256 KiB

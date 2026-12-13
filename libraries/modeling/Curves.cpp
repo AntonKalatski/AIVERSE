@@ -213,6 +213,18 @@ void emitGrid(Mesh &m, const Grid &g) {
             }
         for (auto &n : normals) n = length(n) > 1e-12f ? normalize(n) : float3{0, 1, 0};
     }
+    // Smooth surfaces share one vertex per grid point (the seam column and row are separate for their UVs).
+    std::vector<uint32_t> shared;
+    if (g.smooth) shared.assign((qj + 1) * (qk + 1), UINT32_MAX);
+    auto sharedVertex = [&](size_t j, size_t k) {
+        uint32_t &id = shared[j * (qk + 1) + k];
+        if (id == UINT32_MAX) {
+            id = uint32_t(m.vertices.size());
+            m.vertices.push_back(vertex(at(j, k), normals[(j % J) * K + k % K], float2{u[k], v[j]}));
+            require(m.vertices.size() <= 500000, "geometry budget exceeded");
+        }
+        return id;
+    };
     for (size_t j = 0; j < qj; ++j)
         for (size_t k = 0; k < qk; ++k) {
             std::array<std::pair<size_t, size_t>, 4> c{{{j, k}, {j, k + 1}, {j + 1, k + 1}, {j + 1, k}}};
@@ -225,12 +237,8 @@ void emitGrid(Mesh &m, const Grid &g) {
                     continue;
                 }
                 if (degenerate(pos(tri[0]), pos(tri[1]), pos(tri[2]))) continue;
-                std::array<ModelVertex, 3> t;
-                for (int i = 0; i < 3; ++i) {
-                    const auto [jj, kk] = c[tri[i]];
-                    t[i] = vertex(pos(tri[i]), normals[(jj % J) * K + kk % K], uv(tri[i]));
-                }
-                emitTriangle(m, t);
+                for (int i = 0; i < 3; ++i) m.indices.push_back(sharedVertex(c[tri[i]].first, c[tri[i]].second));
+                require(m.indices.size() <= 1500000, "geometry budget exceeded");
             }
         }
 }
@@ -307,10 +315,14 @@ CurveSamples sampleCurve(const Json &spec, int dims, bool closedDefault) {
             const auto p = points(spec["points"], dims, 2, "catmullRom");
             const int steps = samplesOf(spec, 8, 1, 64, "catmullRom");
             const size_t n = p.size(), segs = out.closed ? n : n - 1;
+            // axisEnds (set by lathe): an end on the axis (x = 0) mirrors its neighbour across the axis, so the
+            // revolved surface meets the axis at a right angle (a dome, not a point).
+            const bool axisEnds = spec.getBool("axisEnds", false);
             auto get = [&](long i) {
                 if (out.closed) return p[size_t((i % long(n) + long(n)) % long(n))];
-                if (i < 0) return p[0] * 2.f - p[1];
-                if (i >= long(n)) return p[n - 1] * 2.f - p[n - 2];
+                if (i < 0) return axisEnds && std::abs(p[0].x) < 1e-6f ? float3{-p[1].x, p[1].y, p[1].z} : p[0] * 2.f - p[1];
+                if (i >= long(n))
+                    return axisEnds && std::abs(p[n - 1].x) < 1e-6f ? float3{-p[n - 2].x, p[n - 2].y, p[n - 2].z} : p[n - 1] * 2.f - p[n - 2];
                 return p[size_t(i)];
             };
             for (size_t s = 0; s < segs; ++s)
@@ -565,7 +577,10 @@ Mesh loftGeometry(const Json &s) {
 
 Mesh latheGeometry(const Json &s) {
     bool closed = false;
-    auto p = profile2(s["profile"], false, closed);
+    Json profileSpec = s["profile"];
+    if (profileSpec.isObject() && profileSpec.getStr("type") == "catmullRom" && !profileSpec.has("axisEnds"))
+        profileSpec.set("axisEnds", Json::fromBool(true));
+    auto p = profile2(profileSpec, false, closed);
     for (auto q : p) require(q.x >= 0, "lathe radius must be nonnegative");
     const auto seg = s.getInt("segments", 24);
     require(seg >= 3 && seg <= 256, "segments outside limits");
