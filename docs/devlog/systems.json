@@ -5268,6 +5268,16 @@
           "titleEn": "Collaborative editing in Studio",
           "text": "Несколько людей и агентов правят одну сцену и один проект одновременно. Видны курсоры, выделение и камеры друг друга, у агента своя метка и статус. Правки сливаются сами по объектам, полям и тайлам рельефа, Ctrl+Z отменяет только свои правки, а разрыв сети не теряет работу.",
           "textEn": "Several people and agents edit one scene and one project at the same time. Everyone sees each other's cursors, selections and cameras; an agent has its own badge and status. Edits merge by object, field and terrain tile, Ctrl+Z undoes only your own edits, and a dropped connection loses no work."
+        },
+        {
+          "id": "rules-edit-load-error",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Правка правил сообщает ошибку загрузки, а не «непрочитанные» ключи",
+          "titleEn": "Rules edits report the loader error instead of every later key as unread",
+          "text": "Если полная загрузка останавливается на открытой карте, rules_set и rules_merge возвращают ошибку загрузчика, а не список «непрочитанных» ключей.",
+          "textEn": "When the full load stopped early on the open map (for example, the map still places a unit type the rules no longer have), rules_set and rules_merge reported every block after that point as an unknown key the loader never reads. They now return loadError with the loader message and no unknownKeys; map_validate already lists the loader error itself."
         }
       ],
       "enablesEn": [

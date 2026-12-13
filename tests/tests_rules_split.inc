@@ -207,6 +207,35 @@ TEST(rules_split_editor_saves_back) {
           ws2.project.rules.types.size() == ws.project.rules.types.size());
 }
 
+TEST(rules_edit_reports_load_error_not_unread_keys) {
+    // the open map places a type the rules lack (a rework in progress): the full load stops there, and a rules edit
+    // reports that cause instead of listing every block after it as "the loader never reads it"
+    using namespace rules_split;
+    Dir d("loaderr");
+    for (auto& e : fs::recursive_directory_iterator(kSkirmish)) {
+        const fs::path rel = fs::relative(e.path(), kSkirmish);
+        if (e.is_directory()) fs::create_directories(d.root / rel);
+        else fs::copy_file(e.path(), d.root / rel, fs::copy_options::overwrite_existing);
+    }
+    Json m = Json::parseFile(d.path("maps/valley.json"));
+    m.member("entities").push(Json::parse(R"({"type": "ghost", "owner": 1, "pos": [3, 3]})"));
+    d.put("maps/valley.json", m.dump());
+    editor::Workspace ws;
+    ws.engineDir = AIVERSE_SOURCE_DIR;
+    std::string err;
+    CHECK(ws.openGame(d.root.string(), &err));
+    CHECK(!ws.call("map_open", Json::parse(R"({"file": "maps/valley.json"})")).has("error"));
+    Json r = ws.call("rules_set", Json::parse(R"({"path": "supplyCap", "value": 150})"));
+    CHECK(!r.has("error") && r.getStr("loadError").find("ghost") != std::string::npos && !r.has("unknownKeys"));
+    Json v = ws.call("map_validate", Json::object());
+    bool named = false, unread = false;
+    for (auto& i : v["issues"].items()) {
+        named = named || i.getStr("text").find("ghost") != std::string::npos;
+        unread = unread || i.getStr("text").find("never reads") != std::string::npos;
+    }
+    CHECK(named && !unread);
+}
+
 TEST(rules_prune_drops_engine_defaults) {
     using namespace rules_split;
     Dir d("prune");

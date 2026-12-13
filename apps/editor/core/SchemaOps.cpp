@@ -311,6 +311,10 @@ void registerSchemaOps(Workspace& ws) {
             if (ws.project.dir.empty() || r.has("error")) return r;
             std::string err;
             Json issues = lintGameData(ws.project.rulesJson, ws.map.toJson(), &err);
+            if (!err.empty()) {   // the full load stopped early: every key after that point would look unread, so report the cause
+                if (!isValidate) r.set("loadError", str(err));   // map_validate already lists the loader error itself
+                return r;
+            }
             if (issues.size() == 0) return r;
             if (isValidate) {
                 for (auto& i : issues.items()) {

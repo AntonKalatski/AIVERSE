@@ -1,0 +1,130 @@
+{
+  "schema": 1,
+  "id": "rules-edit-load-error",
+  "owner": "studio",
+  "changed_paths": [
+    "apps/editor/core/SchemaOps.cpp",
+    "tests/tests_rules_split.inc"
+  ],
+  "traits": {
+    "editable": false,
+    "simulation": false,
+    "visible": false,
+    "runtime": false
+  },
+  "checks": {
+    "implementation": {
+      "status": "pass",
+      "note": "The registerSchemaOps hook in apps/editor/core/SchemaOps.cpp returns loadError instead of unknownKeys from rules_set and rules_merge when lintGameData reports a load error; map_validate adds nothing.",
+      "evidence": [
+        "docs/agent-handoffs/rules-edit-load-error-initial.md"
+      ]
+    },
+    "architecture": {
+      "status": "pass",
+      "note": "The existing hook now uses the error that lintGameData already returns; no new helper.",
+      "evidence": [
+        "docs/agent-handoffs/rules-edit-load-error-initial.md"
+      ]
+    },
+    "native_api": {
+      "status": "not_applicable",
+      "note": "No API signature changes.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new skill surface.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "rules_set / rules_merge now return loadError instead of unknownKeys when the full load stops on the open map; map_validate adds no unread-key noise (rules_edit_reports_load_error_not_unread_keys). Fork CI and local results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/rules-edit-load-error-initial.md"
+      ]
+    },
+    "studio": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new studio surface.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new inspector surface.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_applicable",
+      "note": "No on-disk contract changes.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new graphs surface.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_applicable",
+      "note": "Same lint call; one extra check of its error string.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Windows MSVC and Linux gcc/clang pass; macOS not run (Mac quick gate asked of the project owner). Fork CI and local results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/rules-edit-load-error-initial.md"
+      ]
+    },
+    "dependencies": {
+      "status": "pass",
+      "note": "No new dependency.",
+      "evidence": [
+        "docs/agent-handoffs/rules-edit-load-error-initial.md"
+      ]
+    },
+    "headless": {
+      "status": "not_applicable",
+      "note": "Editor operation hook only; no headless runner change.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new examples surface.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "rules_edit_reports_load_error_not_unread_keys passes on Windows MSVC and Linux gcc/clang; full aiverse_tests passes on all three. Fork CI and local results are recorded in the handoff; no in-repo test report.",
+      "evidence": [
+        "docs/agent-handoffs/rules-edit-load-error-initial.md"
+      ]
+    },
+    "handoff": {
+      "status": "pass",
+      "note": "Source revision, changed paths and verification limits are recorded.",
+      "evidence": [
+        "docs/agent-handoffs/rules-edit-load-error-initial.md"
+      ]
+    },
+    "documentation": {
+      "status": "pass",
+      "note": "A code comment at the changed lines states why the load error replaces the unread keys.",
+      "evidence": [
+        "docs/agent-handoffs/rules-edit-load-error-initial.md"
+      ]
+    },
+    "publishing": {
+      "status": "not_applicable",
+      "note": "The correction restores existing behavior without introducing a new publishing surface.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}
