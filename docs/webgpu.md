@@ -199,8 +199,46 @@ the canvas come out black. Plain JS pages show the same. `smoke.mjs` launches Ch
   get WebGL2). Recording in CI with a cached Tint, or translating misses in the browser, is W5 work, before
   WebGPU becomes the default.
 
+## W4 result (2026-12-13): compute and GPU twins in the browser
+
+- **Compute on the WebGPU device.** `GfxWebGPU` now implements the compute part of the RHI with the same ABI as
+  Vulkan (`VkCompute.cpp`): texture-resource kernels (storage images 0..3, sampled 4..11, buffers 12..15,
+  uniforms 16), buffer + push-constant kernels (push block becomes a read-only storage buffer at group 3) and
+  storage-uniform kernels (buffers 0..N-1, uniforms 8). Kernels come from the same pack as graphics programs
+  (`C <fnv> <module>` records keyed by the hash of the final compute source), so a twin whose kernel the pack
+  lacks reports itself unsupported and the CPU reference runs. Storage textures RGBA8/RGBA16F/RGBA32F; an unbound
+  image gets a 1x1 dummy; pipelines are cached per unfilterable-texture mask.
+- **Blocking reads only with ASYNCIFY.** `readBuffer` and `waitForSubmittedGpuWork` wait with
+  `emscripten_sleep` (600 s limit) and work only in `-sASYNCIFY` builds. The game build has no ASYNCIFY, so in-game
+  twins on the web stay on the CPU for now (`supportsCompute` is false there); asynchronous readback for the game
+  runtime is W6 work. `GpuFlatQuery::supported` accepts WebGPU with 9 storage slots; SpectraFx keeps its
+  compute GLSL when the WebGPU backend is built (its execution policy still excludes WebGPU).
+- **Translation fixes for kernels.** `aiverse_glsl_webgpu_spv` rewrites the -Inf bit pattern to `-3.4e38` and
+  NaN bit patterns to a private variable (Tint aborts on NaN constants). `wgsl_corpus.py` moves every split
+  `<name>_sampler` to group 1 with its image's binding, translates browser-recorded `.comp.glsl` files and
+  works around a Tint minifier bug (`/*` produced by division by a dereference). The compute corpus is recorded
+  natively (`AIVERSE_SHADER_CORPUS_DIR` with `aiverse_compute_gpu_vulkan` on lavapipe): the browser-recorded
+  texts were a byte-identical subset, so native and web hashes agree. `record_misses.mjs` gained `--page`,
+  `--until` and `--show` and writes compute misses.
+- **Test page.** CMake target `aiverse_compute_gpu_web` (AIVERSE_WEBGPU=ON, EXCLUDE_FROM_ALL) builds
+  `compute-gpu-web.html` from `tests/webgpu/compute_gpu_web.cpp`: the 19 fixture families of the native
+  `compute_gpu_*` tests on the browser's WebGPU device, unchanged tolerances, `?only=a,b` to pick families,
+  output `TWIN <family> PASS|FAIL|SKIP` and `TWINS p/t`. Run it with the pack of 101 kernels next to it:
+  `node tools/webgpu/record_misses.mjs --dir $DIR --page compute-gpu-web.html --until 'TWINS [0-9]+/' --show '^TWIN'`.
+- **Checked** (headless Chromium, WebGPU on SwiftShader, pack of 101 compute kernels): 16 of 19 families pass
+  against unchanged tolerances (noise, grid fields, BC encode, gen, bake SDF, vision, caves, modeling bake,
+  terrain brush, modeling image, fx evolution, video colour, speech, neural, destruction, voice denoise).
+  Two miss by a hair, probably WGSL builtin precision on the software adapter: modeling SDF (one "frames" node
+  2.5e-4 off, tolerance 2.2e-4) and audio notes (max error 2.69e-3, tolerance 2e-3; PSNR 88.7 dB passes).
+  LIQUA: its kernels compile (pipeline validation passes), but the browser's GPU process drops the device on the
+  first fixed-point substep (also with the GPU watchdog off), so it needs a real GPU. Native
+  `aiverse_compute_gpu_vulkan` on lavapipe: all families pass. Web build (game + test page) with
+  `-DCMAKE_COMPILE_WARNING_AS_ERROR=ON` clean; CTest `webgpu_glsl_prepare` and `webgpu_wgsl_pack` pass.
+- **Open:** Chrome on a real GPU (Mac) for the two precision misses and LIQUA; asynchronous twins in the game
+  build (W6).
+
 ## Stages
 
 W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in
-the browser · W5 GPU timers, WebGPU by default, device checks · W6 compute GI / shadows / GPU culling ·
+the browser (done) · W5 GPU timers, WebGPU by default, device checks · W6 compute GI / shadows / GPU culling ·
 W7 Studio, MCP, skill, devlog.

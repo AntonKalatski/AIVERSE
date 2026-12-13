@@ -47,9 +47,28 @@ namespace aiverse::fx {
 }
 )GPU"
 
+// The Vulkan GLSL also serves the WebGPU web backend (translated offline to WGSL, docs/webgpu.md), so web
+// builds with AIVERSE_WITH_WEBGPU keep it; other web builds drop every compute source.
+#if !defined(__EMSCRIPTEN__) || defined(AIVERSE_WITH_WEBGPU)
+inline constexpr const char* kSpectraFxComputeGLSL=R"GPU(
+layout(local_size_x=64,local_size_y=1) in;
+layout(std430,binding=12) buffer A { vec4 positionAge[]; };
+layout(std430,binding=13) buffer B { vec4 velocityLife[]; };
+layout(std430,binding=14) buffer Events { vec4 impactEvents[]; };
+layout(std140,binding=16) uniform Parameters {
+    uint count; float dt; float damping; float pad; vec4 acceleration; vec4 ground;
+} p;
+layout(rgba32f,binding=0) uniform writeonly image2D positionTexture;
+#define SPFX_ID gl_GlobalInvocationID
+#define SPFX_WRITE_OUT(i,value) imageStore(positionTexture,ivec2(int(i)%imageSize(positionTexture).x,int(i)/imageSize(positionTexture).x),(value))
+void main() {
+)GPU" AIVERSE_SPFX_EVOLUTION_BODY;
+#else
+inline constexpr const char* kSpectraFxComputeGLSL = "";
+#endif
+
 #if defined(__EMSCRIPTEN__)
 inline constexpr const char* kSpectraFxComputeMetal = "";
-inline constexpr const char* kSpectraFxComputeGLSL = "";
 inline constexpr const char* kSpectraFxComputeGLES = "";
 #else
 inline constexpr const char* kSpectraFxComputeMetal=AIVERSE_MSL_SOURCE(R"GPU(
@@ -67,20 +86,6 @@ kernel void cs_main(uint2 tid [[thread_position_in_grid]],
                     constant Parameters& p [[buffer(8)]],
                     texture2d<float,access::write> positionTexture [[texture(0)]]) {
 )GPU" AIVERSE_SPFX_EVOLUTION_BODY);
-
-inline constexpr const char* kSpectraFxComputeGLSL=R"GPU(
-layout(local_size_x=64,local_size_y=1) in;
-layout(std430,binding=12) buffer A { vec4 positionAge[]; };
-layout(std430,binding=13) buffer B { vec4 velocityLife[]; };
-layout(std430,binding=14) buffer Events { vec4 impactEvents[]; };
-layout(std140,binding=16) uniform Parameters {
-    uint count; float dt; float damping; float pad; vec4 acceleration; vec4 ground;
-} p;
-layout(rgba32f,binding=0) uniform writeonly image2D positionTexture;
-#define SPFX_ID gl_GlobalInvocationID
-#define SPFX_WRITE_OUT(i,value) imageStore(positionTexture,ivec2(int(i)%imageSize(positionTexture).x,int(i)/imageSize(positionTexture).x),(value))
-void main() {
-)GPU" AIVERSE_SPFX_EVOLUTION_BODY;
 
 inline constexpr const char* kSpectraFxComputeGLES=R"GPU(
 layout(local_size_x=64,local_size_y=1) in;

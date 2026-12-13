@@ -160,6 +160,8 @@ public:
         switch(d.info().backend) {
         case gfx::Backend::Metal: return true;
         case gfx::Backend::Vulkan: return d.supportsStorageUniformCompute(9);
+        // Vulkan GLSL translated offline to WGSL (docs/webgpu.md, W4); same StorageUniforms ABI.
+        case gfx::Backend::WebGPU: return d.supportsStorageUniformCompute(9);
         case gfx::Backend::GLES3: return d.supportsGlesComputeResources(3,0);
         default: return false;
         }

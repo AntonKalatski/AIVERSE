@@ -15,7 +15,8 @@
 //     following barrier() becomes workgroupBarrier/storageBarrier semantics in the backend);
 //   * `writeonly` on storage buffer blocks dropped (WGSL storage buffers are read or read_write).
 //   * `layout(push_constant) uniform` -> std430 read-only storage buffer at set 3, binding 0;
-//   * uintBitsToFloat(0x7f800000u) (+Inf) -> 3.402823466e38 (WGSL constants must be finite).
+//   * uintBitsToFloat(0x7f800000u) (+Inf) -> 3.402823466e38, -Inf likewise (WGSL constants must be finite);
+//     a NaN bit pattern -> uintBitsToFloat(aiverse_nan_bits), a private variable Tint does not fold.
 //   * vertex stage: gl_Position.y negated after the clip-z remap. WebGPU clip y points up while its
 //     framebuffer rows run top-down; the flip makes texel row 0 the bottom of clip space, the memory layout
 //     of GL and of the unflipped Vulkan backend, so render-target sampling and gl_FragCoord.y match theirs.
@@ -37,6 +38,7 @@
 namespace {
 const char* kPrelude = R"GLSL(
 #define AIVERSE_WEBGPU 1
+uint aiverse_nan_bits = 0x7fc00000u;
 bool aiverse_isnan(float x){uint u=floatBitsToUint(x);return (u&0x7f800000u)==0x7f800000u&&(u&0x007fffffu)!=0u;}
 bvec2 aiverse_isnan(vec2 v){return bvec2(aiverse_isnan(v.x),aiverse_isnan(v.y));}
 bvec3 aiverse_isnan(vec3 v){return bvec3(aiverse_isnan(v.x),aiverse_isnan(v.y),aiverse_isnan(v.z));}
@@ -100,6 +102,10 @@ std::string prepare(std::string src, bool vertex) {
     // A +Inf literal folds to a non-finite WGSL constant, which WGSL forbids: use the largest finite
     // float (same ordering against every finite value; used as a "nothing selected yet" sentinel).
     src = std::regex_replace(src, std::regex(R"(uintBitsToFloat\s*\(\s*0x7[fF]800000u?\s*\))"), "3.402823466e38");
+    src = std::regex_replace(src, std::regex(R"(uintBitsToFloat\s*\(\s*0x[fF][fF]800000u?\s*\))"), "(-3.402823466e38)");
+    // A NaN constant cannot be folded into WGSL either: read its bits from a private variable instead.
+    src = std::regex_replace(src, std::regex(R"(uintBitsToFloat\s*\(\s*0x[7fF][fF][89a-fA-F][0-9a-fA-F]{5}u?\s*\))"),
+                             "uintBitsToFloat(aiverse_nan_bits)");
     if (vertex) {
         const std::string remap = "gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;";
         const size_t at = src.rfind(remap);

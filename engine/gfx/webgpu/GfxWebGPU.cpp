@@ -116,6 +116,7 @@ constexpr size_t kUniformRange = 4096;                 // per slot, as the Vulka
 constexpr size_t kUniformChunk = 1u << 20;             // ring chunk; kUniformRange slack past the last offset
 constexpr int kTextureSlots = vk::kMaxTextureSlots;
 constexpr const char* kWgslPackPath = "/shaders.wgslpack";
+constexpr double kBlockingWaitMs = 600000.0;   // readBuffer / waitForSubmittedGpuWork (ASYNCIFY tools and tests only)
 
 const char* kBlitWgsl = R"WGSL(
 @group(0) @binding(0) var src : texture_2d<f32>;
@@ -400,6 +401,383 @@ public:
         return int(std::min(limits_.maxSampledTexturesPerShaderStage, limits_.maxSamplersPerShaderStage));
     }
 
+    // ---- compute (docs/webgpu.md, W4) ----
+    // The Vulkan compute ABI from WGSL translated offline: the final GLSL is built exactly as VkCompute.cpp
+    // does, hashed, and looked up in the pack's compute records. Binding numbers stay the Vulkan ones:
+    // TextureResources storage images 0..3, sampled 4..11 (18.. beyond 8), buffers 12..15, uniform block 16;
+    // BufferPushConstants buffers 0..7 and the push block as a read-only storage buffer at group 3 binding 0;
+    // StorageUniforms buffers 0..N-1 with the uniform block at 8. Split samplers sit at group 1, same number.
+    // A program missing from the pack makes createCompute fail (recorded for record_misses.mjs); callers keep
+    // the CPU reference, so a stale pack never breaks a GPU twin's result.
+    // Twins read results back synchronously; without ASYNCIFY (the game build) the page cannot block, so
+    // compute is reported unsupported there and every twin keeps its CPU reference.
+    bool supportsCompute() const override { return !lost_ && emscripten_has_asyncify(); }
+    bool supportsStorageUniformCompute(uint32_t slots) const override {
+        return supportsCompute() && slots >= 9 && slots - 1 <= limits_.maxStorageBuffersPerShaderStage;
+    }
+    bool supportsBufferPushConstantCompute(uint32_t buffers) const override {
+        return supportsCompute() && buffers + 1 <= limits_.maxStorageBuffersPerShaderStage;
+    }
+    bool supportsStorageTexture(PixelFormat f, TextureDimension dim) const override {
+        return dim == TextureDimension::Texture2D &&
+               (f == PixelFormat::RGBA8 || f == PixelFormat::RGBA16F || f == PixelFormat::RGBA32F);
+    }
+    ComputeHandle createCompute(const ComputeDesc& d) override {
+        if (!d.glsl) { error_ = "WebGPU: compute needs the Vulkan GLSL body"; return {}; }
+        if (d.vulkanLayout == VulkanComputeLayout::TextureResourcesRayQuery || d.textureTableCapacity) {
+            error_ = "WebGPU: no ray queries or bindless texture tables";
+            return {};
+        }
+        WCompute c;
+        c.layout = d.vulkanLayout;
+        c.localX = std::max(1u, d.localSizeX);
+        c.localY = std::max(1u, d.localSizeY);
+        std::string source = d.glsl;
+        if (c.layout == VulkanComputeLayout::TextureResources) {
+            // compileComputeBody (VkShaderCompiler.cpp): same prefix, same default local size.
+            std::string s = "#version 450\n#define AIVERSE_VULKAN 1\n";
+            if (source.find("local_size_x") == std::string::npos)
+                s += "layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;\n";
+            source = s + source;
+        }
+        const uint64_t key = vk::glslTextHash(source);
+        const std::string* wgsl = pack_.compute(key);
+        if (!wgsl) {
+            char hex[17];
+            std::snprintf(hex, sizeof hex, "%016llx", (unsigned long long)key);
+            error_ = std::string("WebGPU: WGSL pack has no compute program ") + hex + (d.label ? std::string(" (") + d.label + ")" : "");
+            std::fprintf(stderr, "[gfx] %s\n", error_.c_str());
+            EM_ASM({
+                Module.aiverseWgslMisses = Module.aiverseWgslMisses || [];
+                Module.aiverseWgslMisses.push({ c: UTF8ToString($0), cs: UTF8ToString($1) });
+            }, hex, source.c_str());
+            return {};
+        }
+        c.bindings = webgpu::parseWgslBindings(*wgsl);
+        for (const WgslBinding& b : c.bindings) {
+            const bool sampled = b.kind == WgslBinding::Kind::Texture || b.kind == WgslBinding::Kind::DepthTexture;
+            const bool storage = b.kind == WgslBinding::Kind::Storage || b.kind == WgslBinding::Kind::ReadOnlyStorage;
+            c.sampled += sampled; c.storage += storage; c.images += b.kind == WgslBinding::Kind::StorageTexture;
+        }
+        if (c.sampled > limits_.maxSampledTexturesPerShaderStage || c.storage > limits_.maxStorageBuffersPerShaderStage ||
+            c.images > limits_.maxStorageTexturesPerShaderStage) {
+            error_ = "WebGPU: compute program over this device's per-stage binding limits";
+            return {};
+        }
+        c.module = module(*wgsl, d.label ? d.label : "aiverse compute");
+        if (!c.module) { error_ = "WebGPU: compute module creation failed"; return {}; }
+        const uint32_t id = next_++;
+        computes_.emplace(id, std::move(c));
+        return ComputeHandle{id};
+    }
+    void destroyCompute(ComputeHandle h) override {
+        computes_.erase(h.id);
+        if (activeCompute_ == h.id) activeCompute_ = 0;
+    }
+    bool beginCompute(ComputeHandle h) override {
+        if (!encoder_ || pass_ || activeCompute_ || !computes_.count(h.id)) {
+            error_ = "WebGPU: compute must begin within a frame, outside render passes";
+            return false;
+        }
+        activeCompute_ = h.id;
+        computeValid_ = true;
+        cBuffers_.fill(0); cTextures_.fill(0); cImages_.fill(0);
+        cUniforms_.clear();
+        lastDispatchOk_ = false;
+        return true;
+    }
+    void setComputeBuffer(int slot, BufferHandle b) override {
+        if (!activeCompute_ || slot < 0 || slot >= int(cBuffers_.size()) || !buffers_.count(b.id)) { computeValid_ = false; return; }
+        cBuffers_[size_t(slot)] = b.id;
+    }
+    bool supportsComputeGeometryRead() const override { return supportsCompute(); }
+    bool computeGeometryReadable(BufferHandle h) const override { return buffers_.count(h.id) != 0; }
+    bool computeVertexStreamReadable(BufferHandle h) const override {
+        auto it = buffers_.find(h.id);
+        return it != buffers_.end() && it->second.type == BufferType::Storage;
+    }
+    bool computeIndexStreamReadable(BufferHandle h) const override {
+        auto it = buffers_.find(h.id);
+        return it != buffers_.end() && (it->second.type == BufferType::Index || it->second.type == BufferType::Storage);
+    }
+    bool bindComputeGeometryRead(int slot, BufferHandle h) override {
+        setComputeBuffer(slot, h);
+        return computeValid_;
+    }
+    void setComputeTexture(int slot, TextureHandle t) override {
+        if (!activeCompute_ || slot < 0 || slot >= int(cTextures_.size()) || !textures_.count(t.id)) { computeValid_ = false; return; }
+        cTextures_[size_t(slot)] = t.id;
+    }
+    bool bindComputeStorageTexture(int slot, TextureHandle t) override {
+        auto it = textures_.find(t.id);
+        if (!activeCompute_ || slot < 0 || slot >= int(cImages_.size()) || it == textures_.end() || !it->second.desc.storage) {
+            computeValid_ = false;
+            return false;
+        }
+        cImages_[size_t(slot)] = t.id;
+        return true;
+    }
+    void setComputeUniforms(const void* data, size_t size) override {
+        if (!activeCompute_ || (size && !data) || size > kUniformRange) { computeValid_ = false; return; }
+        const auto* p = static_cast<const uint8_t*>(data);
+        cUniforms_.assign(p, p + size);
+    }
+    void dispatch(uint32_t x, uint32_t y) override { (void)dispatchChecked(x, y); }
+    bool dispatchChecked(uint32_t x, uint32_t y) override {
+        lastDispatchOk_ = false;
+        auto it = computes_.find(activeCompute_);
+        if (it == computes_.end() || !computeValid_ || !encoder_ || pass_ || !x || !y || lost_) return false;
+        WCompute& c = it->second;
+        const uint32_t gx = (x + c.localX - 1) / c.localX, gy = (y + c.localY - 1) / c.localY;
+        if (gx > limits_.maxComputeWorkgroupsPerDimension || gy > limits_.maxComputeWorkgroupsPerDimension) {
+            error_ = "WebGPU: compute dispatch exceeds the workgroup count limit";
+            return false;
+        }
+        // Uniform block / push block bytes go into the frame's uniform ring (flushed before submit).
+        UniformRef u;
+        if (!cUniforms_.empty()) {
+            UniformChunk& ch = chunkFor(cUniforms_.size());
+            std::memcpy(ch.staging.data() + ch.used, cUniforms_.data(), cUniforms_.size());
+            u = {&ch - chunks_.data(), uint32_t(ch.used)};
+            ch.used = (ch.used + cUniforms_.size() + 255) & ~size_t(255);
+        }
+        WComputeVariant* v = computeVariant(c);
+        if (!v) return false;
+        std::array<std::vector<wgpu::BindGroupEntry>, 4> entries;
+        for (const WgslBinding& b : c.bindings) {
+            wgpu::BindGroupEntry e;
+            e.binding = b.binding;
+            switch (b.kind) {
+            case WgslBinding::Kind::Uniform:
+            case WgslBinding::Kind::Storage:
+            case WgslBinding::Kind::ReadOnlyStorage: {
+                const bool block = b.kind == WgslBinding::Kind::Uniform || (b.group == 3 && b.binding == 0);
+                if (block) {
+                    if (u.chunk < 0) { error_ = "WebGPU: compute uniform bytes missing"; return false; }
+                    e.buffer = chunks_[size_t(u.chunk)].buffer;
+                    e.offset = u.offset;
+                    e.size = kUniformRange;   // the ring keeps kUniformRange of slack past every offset
+                } else {
+                    const int slot = computeBufferSlot(c, b.binding);
+                    auto bi = slot >= 0 ? buffers_.find(cBuffers_[size_t(slot)]) : buffers_.end();
+                    if (bi == buffers_.end()) { error_ = "WebGPU: compute storage buffer not bound"; return false; }
+                    e.buffer = bi->second.buffer;
+                    e.size = bi->second.size;
+                }
+                break;
+            }
+            case WgslBinding::Kind::Texture:
+            case WgslBinding::Kind::DepthTexture: {
+                const WTexture* t = computeTexture(c, b.binding);
+                e.textureView = t && b.dim == WgslBinding::Dim::D2 ? t->view : dummy(b);
+                break;
+            }
+            case WgslBinding::Kind::StorageTexture: {
+                const int slot = int(b.binding);
+                auto ti = slot >= 0 && slot < 4 ? textures_.find(cImages_[size_t(slot)]) : textures_.end();
+                if (ti == textures_.end()) {
+                    // Vulkan leaves an unbound storage image descriptor alone; WebGPU needs every entry, so a
+                    // private 1x1 image of the declared format takes the writes.
+                    e.textureView = dummyStorage(storageFormat(b.storageFormat));
+                    if (!e.textureView) { error_ = "WebGPU: compute storage image not bound"; return false; }
+                    break;
+                }
+                wgpu::TextureViewDescriptor vd;
+                vd.dimension = wgpu::TextureViewDimension::e2D;
+                vd.baseMipLevel = 0; vd.mipLevelCount = 1;
+                e.textureView = ti->second.texture.CreateView(&vd);
+                break;
+            }
+            case WgslBinding::Kind::Sampler:
+            case WgslBinding::Kind::ComparisonSampler: {
+                const bool cmp = b.kind == WgslBinding::Kind::ComparisonSampler;
+                const WTexture* t = computeTexture(c, b.binding);
+                const bool unf = t && unfilterable(*t);
+                e.sampler = t ? sampler(t->desc.filter, t->desc.repeat, t->mips > 1, cmp, unf && !cmp)
+                              : sampler(Filter::Nearest, false, false, cmp, true);
+                break;
+            }
+            }
+            if (b.group < 4) entries[b.group].push_back(e);
+        }
+        wgpu::ComputePassEncoder cp = encoder_.BeginComputePass();
+        cp.SetPipeline(v->pipeline);
+        for (uint32_t g = 0; g < v->groups; ++g) {
+            wgpu::BindGroupDescriptor bd;
+            bd.layout = v->layouts[g];
+            bd.entryCount = entries[g].size();
+            bd.entries = entries[g].data();
+            cp.SetBindGroup(g, device_.CreateBindGroup(&bd));
+        }
+        cp.DispatchWorkgroups(gx, gy, 1);
+        cp.End();
+        lastDispatchOk_ = true;
+        return true;
+    }
+    void endCompute() override { activeCompute_ = 0; }
+    bool computeDispatchSucceeded() const override { return lastDispatchOk_; }
+    bool supportsStorageBufferCopy() const override { return true; }
+    bool copyStorageBufferChecked(BufferHandle from, BufferHandle to, size_t bytes, size_t srcOffset, size_t dstOffset) override {
+        auto a = buffers_.find(from.id), b = buffers_.find(to.id);
+        if (a == buffers_.end() || b == buffers_.end() || !bytes || (bytes & 3) || (srcOffset & 3) || (dstOffset & 3) ||
+            srcOffset + bytes > a->second.size || dstOffset + bytes > b->second.size || pass_)
+            return false;
+        withEncoder([&](wgpu::CommandEncoder& e) { e.CopyBufferToBuffer(a->second.buffer, srcOffset, b->second.buffer, dstOffset, bytes); });
+        return true;
+    }
+    bool updateStorageBufferChecked(BufferHandle h, const void* data, size_t size, size_t offset) override {
+        auto it = buffers_.find(h.id);
+        if (it == buffers_.end() || !data || !size || offset + size > it->second.size) return false;
+        write(it->second.buffer, offset, data, size);
+        return true;
+    }
+    // Blocking readback for tools and tests built with -sASYNCIFY (the browser main thread cannot block
+    // otherwise): the map callback is awaited by yielding to the browser.
+    bool readBuffer(BufferHandle h, void* out, size_t size) override {
+        if (!emscripten_has_asyncify() || !out || !size) return false;
+        bool done = false, ok = false;
+        if (!readBufferRangeAsync(h, 0, size, [&](std::vector<uint8_t> data) {
+                ok = data.size() >= size;
+                if (ok) std::memcpy(out, data.data(), size);
+                done = true;
+            })) return false;
+        // Generous limit: software adapters compile big compute pipelines on first use for minutes.
+        for (const double end = emscripten_get_now() + kBlockingWaitMs; !done && !lost_ && emscripten_get_now() < end;) {
+            emscripten_sleep(1);
+            deliverReadbacks();
+        }
+        return ok;
+    }
+    bool waitForSubmittedGpuWork() override {
+        if (!emscripten_has_asyncify()) return false;
+        bool done = false;
+        queue_.OnSubmittedWorkDone(wgpu::CallbackMode::AllowSpontaneous, [&](wgpu::QueueWorkDoneStatus, wgpu::StringView) { done = true; });
+        for (const double end = emscripten_get_now() + kBlockingWaitMs; !done && !lost_ && emscripten_get_now() < end;) emscripten_sleep(1);
+        if (!done || lost_) std::fprintf(stderr, "[gfx] WebGPU: waiting for submitted work failed (%s)\n", lost_ ? "device lost" : "timeout");
+        return done && !lost_;
+    }
+private:
+    struct WComputeVariant { uint64_t key = 0; wgpu::ComputePipeline pipeline; std::array<wgpu::BindGroupLayout, 4> layouts; uint32_t groups = 0; };
+    struct WCompute {
+        VulkanComputeLayout layout = VulkanComputeLayout::TextureResources;
+        uint32_t localX = 64, localY = 1, sampled = 0, storage = 0, images = 0;
+        wgpu::ShaderModule module;
+        std::vector<WgslBinding> bindings;
+        std::vector<WComputeVariant> variants;
+    };
+    // Buffer slot of a storage binding number (see the ABI comment above), -1 when it is not a buffer slot.
+    static int computeBufferSlot(const WCompute& c, uint32_t binding) {
+        if (c.layout == VulkanComputeLayout::TextureResources) return binding >= 12 && binding < 16 ? int(binding - 12) : -1;
+        if (c.layout == VulkanComputeLayout::StorageUniforms && binding == 8) return -1;
+        return binding < 16 ? int(binding) : -1;
+    }
+    const WTexture* computeTexture(const WCompute& c, uint32_t binding) {
+        if (c.layout != VulkanComputeLayout::TextureResources) return nullptr;
+        const int slot = binding >= 4 && binding < 12 ? int(binding - 4) : binding >= 18 && binding < 22 ? int(binding - 10) : -1;
+        if (slot < 0 || !cTextures_[size_t(slot)]) return nullptr;
+        return texture(TextureHandle{cTextures_[size_t(slot)]});
+    }
+    static wgpu::TextureFormat storageFormat(const std::string& f) {
+        if (f == "rgba8unorm") return wgpu::TextureFormat::RGBA8Unorm;
+        if (f == "rgba16float") return wgpu::TextureFormat::RGBA16Float;
+        if (f == "rgba32float") return wgpu::TextureFormat::RGBA32Float;
+        if (f == "r32float") return wgpu::TextureFormat::R32Float;
+        if (f == "r32uint") return wgpu::TextureFormat::R32Uint;
+        if (f == "r32sint") return wgpu::TextureFormat::R32Sint;
+        if (f == "rgba32uint") return wgpu::TextureFormat::RGBA32Uint;
+        if (f == "rg32float") return wgpu::TextureFormat::RG32Float;
+        return wgpu::TextureFormat::Undefined;
+    }
+    // Layouts depend on which bound textures are unfilterable (32-bit float without float32-filterable,
+    // depth read as float): one pipeline per mask, built on first use.
+    WComputeVariant* computeVariant(WCompute& c) {
+        uint64_t key = 0;
+        for (const WgslBinding& b : c.bindings)
+            if (b.kind == WgslBinding::Kind::Texture)
+                if (const WTexture* t = computeTexture(c, b.binding); t && unfilterable(*t)) key |= 1ull << b.binding;
+        for (auto& v : c.variants) if (v.key == key) return &v;
+        std::array<std::vector<wgpu::BindGroupLayoutEntry>, 4> le;
+        WComputeVariant v;
+        v.key = key;
+        for (const WgslBinding& b : c.bindings) {
+            if (b.group >= 4) { error_ = "WebGPU: compute bind group above 3"; return nullptr; }
+            wgpu::BindGroupLayoutEntry e;
+            e.binding = b.binding;
+            e.visibility = wgpu::ShaderStage::Compute;
+            const bool unf = b.binding < 64 && (key >> b.binding & 1u);
+            switch (b.kind) {
+            case WgslBinding::Kind::Uniform: e.buffer.type = wgpu::BufferBindingType::Uniform; break;
+            case WgslBinding::Kind::Storage: e.buffer.type = wgpu::BufferBindingType::Storage; break;
+            case WgslBinding::Kind::ReadOnlyStorage: e.buffer.type = wgpu::BufferBindingType::ReadOnlyStorage; break;
+            case WgslBinding::Kind::Texture:
+                e.texture.sampleType = b.sample == WgslBinding::Sample::Sint ? wgpu::TextureSampleType::Sint :
+                                       b.sample == WgslBinding::Sample::Uint ? wgpu::TextureSampleType::Uint :
+                                       unf || b.multisampled ? wgpu::TextureSampleType::UnfilterableFloat : wgpu::TextureSampleType::Float;
+                e.texture.viewDimension = viewDim(b.dim);
+                e.texture.multisampled = b.multisampled;
+                break;
+            case WgslBinding::Kind::DepthTexture:
+                e.texture.sampleType = wgpu::TextureSampleType::Depth;
+                e.texture.viewDimension = viewDim(b.dim);
+                break;
+            case WgslBinding::Kind::StorageTexture:
+                e.storageTexture.access = b.access == "read" ? wgpu::StorageTextureAccess::ReadOnly :
+                                          b.access == "read_write" ? wgpu::StorageTextureAccess::ReadWrite : wgpu::StorageTextureAccess::WriteOnly;
+                e.storageTexture.format = storageFormat(b.storageFormat);
+                e.storageTexture.viewDimension = viewDim(b.dim);
+                break;
+            case WgslBinding::Kind::Sampler: {
+                // The sampler's texture shares its binding number in group 0.
+                const bool texUnf = b.binding < 64 && (key >> b.binding & 1u);
+                e.sampler.type = texUnf ? wgpu::SamplerBindingType::NonFiltering : wgpu::SamplerBindingType::Filtering;
+                break;
+            }
+            case WgslBinding::Kind::ComparisonSampler: e.sampler.type = wgpu::SamplerBindingType::Comparison; break;
+            }
+            le[b.group].push_back(e);
+            v.groups = std::max(v.groups, b.group + 1);
+        }
+        for (uint32_t g = 0; g < v.groups; ++g) {
+            wgpu::BindGroupLayoutDescriptor ld;
+            ld.entryCount = le[g].size();
+            ld.entries = le[g].data();
+            v.layouts[g] = device_.CreateBindGroupLayout(&ld);
+        }
+        wgpu::PipelineLayoutDescriptor pl;
+        pl.bindGroupLayoutCount = v.groups;
+        pl.bindGroupLayouts = v.layouts.data();
+        wgpu::ComputePipelineDescriptor cd;
+        cd.layout = device_.CreatePipelineLayout(&pl);
+        cd.compute.module = c.module;
+        cd.compute.entryPoint = "main";
+        v.pipeline = device_.CreateComputePipeline(&cd);
+        if (!v.pipeline) { error_ = "WebGPU: compute pipeline creation failed"; return nullptr; }
+        c.variants.push_back(std::move(v));
+        return &c.variants.back();
+    }
+    wgpu::TextureView dummyStorage(wgpu::TextureFormat f) {
+        if (f == wgpu::TextureFormat::Undefined) return {};
+        auto it = dummyStorage_.find(uint32_t(f));
+        if (it != dummyStorage_.end()) return it->second.CreateView();
+        wgpu::TextureDescriptor td;
+        td.size = {1, 1, 1};
+        td.format = f;
+        td.usage = wgpu::TextureUsage::StorageBinding;
+        td.label = "aiverse dummy storage image";
+        wgpu::Texture t = device_.CreateTexture(&td);
+        if (!t) return {};
+        dummyStorage_.emplace(uint32_t(f), t);
+        return t.CreateView();
+    }
+    std::unordered_map<uint32_t, wgpu::Texture> dummyStorage_;
+    std::unordered_map<uint32_t, WCompute> computes_;
+    uint32_t activeCompute_ = 0;
+    bool computeValid_ = false, lastDispatchOk_ = false;
+    std::array<uint32_t, 16> cBuffers_{};
+    std::array<uint32_t, 12> cTextures_{};
+    std::array<uint32_t, 4> cImages_{};
+    std::vector<uint8_t> cUniforms_;
+public:
     // ---- frame ----
     void beginFrame(int w, int h) override {
         deliverReadbacks();
@@ -1031,7 +1409,7 @@ private:
             UniformChunk c;
             wgpu::BufferDescriptor bd;
             bd.size = kUniformChunk + kUniformRange;
-            bd.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
+            bd.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst;   // Storage: compute push blocks
             bd.label = "aiverse uniforms";
             c.buffer = device_.CreateBuffer(&bd);
             c.staging.assign(kUniformChunk + kUniformRange, 0);

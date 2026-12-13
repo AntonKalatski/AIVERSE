@@ -6,6 +6,10 @@
 //
 //   node tools/webgpu/record_misses.mjs --dir $WEB_BUILD --corpus $CORPUS [--query '&map=0&spectate'] [--seconds 90]
 //
+// --page <file>: another page of the build (default index.html), e.g. compute-gpu-web.html (W4 twins).
+// --until <regex>: stop as soon as a console line matches; --show <regex>: print the matching console lines.
+// Compute programs missing from the pack are written as <fnv>.comp.glsl.
+// --chrome <a,b>: extra Chromium flags without the dashes, e.g. disable-gpu-watchdog for long kernels on SwiftShader.
 // --play 1: open the page as a player would (no record mode): a missing pack or a pack miss must end on WebGL2;
 // the last line then names the backend the page settled on ("settled: webgpu" / "settled: webgl2").
 //
@@ -35,7 +39,8 @@ await new Promise(r => server.once('listening', r));
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const browser = await chromium.launch({ args: ['--headless=new', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist',
-    '--enable-features=Vulkan,WebGPU', '--disable-features=SkiaGraphite', '--use-gl=angle', '--use-angle=vulkan'] });
+    '--enable-features=Vulkan,WebGPU', '--disable-features=SkiaGraphite', '--use-gl=angle', '--use-angle=vulkan',
+    ...(typeof args.chrome === 'string' ? args.chrome.split(',').filter(Boolean).map(f => '--' + f) : [])] });
 const tab = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const logs = [];
 tab.on('console', m => logs.push(m.text()));
@@ -45,19 +50,26 @@ await tab.goto(`http://localhost:${server.address().port}/${page}?gfx=webgpu${ar
 const seen = new Map();
 const deadline = Date.now() + 1000 * Number(args.seconds || 90);
 let unanswered = 0;
+const until = args.until ? new RegExp(args.until) : null;
 while (Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, 5000));
+    await new Promise(r => setTimeout(r, until ? 1000 : 5000));
     const got = await Promise.race([
         tab.evaluate(() => (window.Module && Module.aiverseWgslMisses) || []).catch(() => null),
         new Promise(r => setTimeout(() => r(null), 15000))]);
     if (got === null) { ++unanswered; continue; }
-    for (const m of got) seen.set(`${m.v}-${m.f}`, m);
+    for (const m of got) seen.set(m.c ? `c${m.c}` : `${m.v}-${m.f}`, m);
+    if (until && logs.some(l => until.test(l))) break;
 }
 if (unanswered) console.log(`page did not answer ${unanswered} poll(s) (main thread busy)`);
 const misses = [...seen.values()];
 const backend = logs.find(l => l.includes('[gfx] WebGPU')) || '(no WebGPU device line)';
 let written = 0;
 for (const m of misses) {
+    if (m.c) {   // compute program: <fnv>.comp.glsl
+        const comp = path.join(corpus, `${m.c}.comp.glsl`);
+        if (!fs.existsSync(comp)) { fs.writeFileSync(comp, m.cs); ++written; }
+        continue;
+    }
     const pair = path.join(corpus, `${m.v}-${m.f}.pair`);
     if (fs.existsSync(pair)) continue;
     fs.writeFileSync(path.join(corpus, `${m.v}.vert.glsl`), m.vs);
@@ -70,6 +82,7 @@ const settled = logs.some(l => /using WebGL2|reloading on WebGL2/.test(l)) ? 'we
     logs.some(l => l.includes('[gfx] WebGPU ') && !l.includes('pack')) ? 'webgpu' : 'unknown';
 console.log(`${backend}\nmisses this run: ${misses.length}, new pairs written: ${written}\nsettled: ${settled}`);
 for (const l of logs.filter(l => /error|Error|WebGPU|abort|Abort/.test(l)).slice(0, 15)) console.log('   ', l.slice(0, 300));
+if (args.show) for (const l of logs.filter(l => new RegExp(args.show).test(l))) console.log(l);
 if (args.verbose) for (const l of logs.slice(-40)) console.log('  >', l.slice(0, 4000));
 await browser.close().catch(() => {});
 server.close();

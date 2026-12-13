@@ -44,24 +44,16 @@ def translate(tint, spv, wgsl, glsl_tool=None, glsl=None, stage=None):
             msg = (r.stderr or r.stdout).strip().splitlines()
             return False, 'glslang: ' + (next((l for l in msg if 'ERROR' in l or 'error' in l), msg[0] if msg else 'failed'))[:300]
         spv = prepared
-    try:
-        r = subprocess.run([tint, '--format', 'wgsl', '--allow-non-uniform-derivatives', 'true',
-                            '--sampler-mapping', SAMPLER_MAPPING, '-o', wgsl, spv],
-                           capture_output=True, text=True, timeout=120)
-    except subprocess.TimeoutExpired:
-        return False, 'timeout'
-    if r.returncode == 0 and os.path.exists(wgsl):
-        return True, ''
-    msg = (r.stderr or r.stdout).strip().splitlines()
-    first = next((l for l in msg if 'error' in l.lower()), msg[0] if msg else 'tint failed')
-    return False, first
+    return tint_translate(tint, spv, wgsl)
 
 
 # Tint's SPIR-V reader applies --sampler-mapping only to some split samplers (observed on Dawn main 2026-12:
-# usually the first; the rest get free group 0 bindings). The engine contract is fixed (texture slot K at
-# group 0 binding 8+K, its sampler at group 1 binding 8+K), so split samplers named tex<K>_sampler are moved
-# there after translation.
-SAMPLER_DECL = re.compile(r'@group\((\d+)u?\)\s*@binding\((\d+)u?\)(\s*var\s+tex(\d+)_sampler\s*:\s*sampler(?:_comparison)?\s*;)')
+# usually the first; the rest get free group 0 bindings). The engine contract is fixed: a combined sampler
+# at GLSL binding N becomes the texture `<name>_image` at group 0 binding N and its sampler `<name>_sampler`
+# at group 1 binding N (graphics: texture slot K at 8+K; compute TextureResources: slot K at 4+K / 18+K-8).
+# So every split sampler is moved next to its image after translation.
+IMAGE_DECL = re.compile(r'@group\(0u?\)\s*@binding\((\d+)u?\)\s*var\s+(\w+)_image\s*:')
+SAMPLER_DECL = re.compile(r'@group\((\d+)u?\)\s*@binding\((\d+)u?\)(\s*var\s+(\w+)_sampler\s*:\s*sampler(?:_comparison)?\s*;)')
 
 
 BINDING_DECL = re.compile(r'^@group\(\d+u?\) @binding\(\d+u?\) var(?:<[^>]*>)? (\w+) :[^\n]*\n', re.M)
@@ -78,7 +70,9 @@ def drop_unused_bindings(text):
 
 def fix_samplers(wgsl):
     text = open(wgsl).read()
-    fixed = SAMPLER_DECL.sub(lambda m: f'@group(1) @binding({8 + int(m.group(4))}){m.group(3)}', text)
+    images = {m.group(2): m.group(1) for m in IMAGE_DECL.finditer(text)}
+    fixed = SAMPLER_DECL.sub(lambda m: f'@group(1) @binding({images[m.group(4)]}){m.group(3)}' if m.group(4) in images
+                             else m.group(0), text)
     fixed = drop_unused_bindings(fixed)
     if fixed != text:
         with open(wgsl, 'w') as fh:
@@ -97,9 +91,16 @@ def minify(tint_bin, wgsl):
         r = None
     if (r is None or r.returncode != 0) and os.path.exists(out):
         os.remove(out)
+    elif os.path.exists(out):
+        # Tint's minifier writes `a/*p` for a division by a dereference, which WGSL parses as the start of a
+        # block comment. Minified output has no comments, so every "/*" is that pair of operators.
+        text = open(out).read()
+        if '/*' in text:
+            with open(out, 'w') as fh:
+                fh.write(text.replace('/*', '/ *'))
 
 
-def tint(tint_bin, spv, wgsl):
+def tint_translate(tint_bin, spv, wgsl):
     try:
         r = subprocess.run([tint_bin, '--format', 'wgsl', '--allow-non-uniform-derivatives', 'true',
                             '--sampler-mapping', SAMPLER_MAPPING, '-o', wgsl, spv],
@@ -126,7 +127,7 @@ def translate_pair(tint_bin, glsl_tool, corpus, out, pair):
         msg = (r.stderr or r.stdout).strip().splitlines()
         return False, 'glslang: ' + (next((l for l in msg if 'ERROR' in l or 'error' in l), msg[0] if msg else 'failed'))[:300]
     for st in ('vert', 'frag'):
-        ok, err = tint(tint_bin, base + f'.{st}.webgpu.spv', base + f'.{st}.wgsl')
+        ok, err = tint_translate(tint_bin, base + f'.{st}.webgpu.spv', base + f'.{st}.wgsl')
         if not ok:
             return False, f'{st}: {err}'
     return True, ''
@@ -160,6 +161,11 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     spvs = sorted(f for f in os.listdir(a.corpus) if f.endswith('.spv'))
+    if a.glsl_tool:
+        # Compute programs recorded from the browser (record_misses.mjs) come as <fnv>.comp.glsl without SPIR-V.
+        have = set(spvs)
+        spvs += sorted(f[:-5] + '.spv' for f in os.listdir(a.corpus)
+                       if f.endswith('.comp.glsl') and f[:-5] + '.spv' not in have)
     pairs = sorted(f[:-5] for f in os.listdir(a.corpus) if f.endswith('.pair')) if a.glsl_tool else []
     jobs = {}
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
@@ -170,12 +176,14 @@ def main():
             stage = name.rsplit('.', 1)[-1]
             if pairs and stage in ('vert', 'frag'):
                 continue
+            if not a.glsl_tool and not os.path.exists(os.path.join(a.corpus, f)):
+                continue
             jobs[name] = ex.submit(translate, a.tint, os.path.join(a.corpus, f),
                                    os.path.join(a.out, name + '.wgsl'),
                                    a.glsl_tool if stage != 'rq' else None,
                                    os.path.join(a.corpus, name + '.glsl'), stage)
     if not jobs:
-        sys.exit('no programs in corpus (.spv files or, with --glsl-tool, .pair markers)')
+        sys.exit('no programs in corpus (.spv files or, with --glsl-tool, .pair markers / .comp.glsl)')
     report = {'shaders': {}, 'summary': {}}
     by_stage = collections.defaultdict(lambda: [0, 0])
     classes = collections.Counter()
