@@ -2,6 +2,7 @@
 // AIVERSE mesh-fracture: topological welded-position connectivity analysis
 // and connected-island decomposition (union-find over canonical position keys).
 // Zero dependency on engine/render.
+// GPU-TWIN: exempt — variable-size CPU topology union-find and island partitioning feeding CPU shard consumers.
 
 #include "MeshFractureTypes.h"
 #include <algorithm>

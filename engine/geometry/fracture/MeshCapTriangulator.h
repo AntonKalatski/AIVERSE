@@ -3,6 +3,7 @@
 // disjoint contours and interior holes) and exact-predicate 2D cap triangulation.
 // Delegates 2D polygon geometry, hole bridging, and ear clipping to MeshPolygon2D.h.
 // Zero dependency on engine/render.
+// GPU-TWIN: exempt — serial topological loop stitching, hole bridging, and exact-predicate ear clipping producing variable-size CPU mesh caps.
 
 #include "MeshPolygon2D.h"
 #include <algorithm>

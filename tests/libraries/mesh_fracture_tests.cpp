@@ -588,6 +588,57 @@ void testLatencyBenchmarks() {
 #endif
 }
 
+void testPrePrRobustnessRegressions() {
+    // 1) Prebuilt SPATIUM FloatBoxHierarchy slice matches no-BVH volume & triangle conservation
+    const SplitMesh denseBox = makeSubdividedBox({0.f, 0.f, 0.f}, {1.2f, 1.4f, 0.8f}, 12, 12, 6);
+    aiverse::spatial::FloatBoxHierarchy bvh;
+    slicer_detail::buildTriangleHierarchy(denseBox, bvh);
+    const CutPlane oblique{{0.1f, -0.05f, 0.03f}, {0.4f, 0.85f, -0.32f}};
+    const auto resLinear = sliceMeshByPlane(denseBox, oblique);
+    const auto resBvh = sliceMeshByPlane(denseBox, oblique, {}, {}, &bvh);
+    AIVERSE_TEST_CHECK(resLinear.didSplit && resBvh.didSplit);
+    AIVERSE_TEST_CHECK(resLinear.positiveShards.size() == resBvh.positiveShards.size());
+    AIVERSE_TEST_CHECK(resLinear.negativeShards.size() == resBvh.negativeShards.size());
+    const auto volLinearPos = computeShardMassProps(resLinear.positiveShards[0].mesh, 1000.f, false).signedVolume;
+    const auto volBvhPos = computeShardMassProps(resBvh.positiveShards[0].mesh, 1000.f, false).signedVolume;
+    const auto volLinearNeg = computeShardMassProps(resLinear.negativeShards[0].mesh, 1000.f, false).signedVolume;
+    const auto volBvhNeg = computeShardMassProps(resBvh.negativeShards[0].mesh, 1000.f, false).signedVolume;
+    AIVERSE_TEST_CHECK(std::fabs(volLinearPos - volBvhPos) <= 1e-4f);
+    AIVERSE_TEST_CHECK(std::fabs(volLinearNeg - volBvhNeg) <= 1e-4f);
+    AIVERSE_TEST_CHECK(analyzeMeshTopology(resBvh.positiveShards[0].mesh).isWatertightManifold());
+    AIVERSE_TEST_CHECK(analyzeMeshTopology(resBvh.negativeShards[0].mesh).isWatertightManifold());
+
+    // 2) Failed clip clears stale destination and rejects NaN/negative epsilon
+    SplitMesh staleOut = makeSubdividedBox({0.f, 0.f, 0.f}, {0.5f, 0.5f, 0.5f});
+    SplitBudgets nanBudgets{};
+    nanBudgets.epsilon = std::numeric_limits<float>::quiet_NaN();
+    const bool okNan = clipMeshToPositiveHalfSpaceOut(denseBox, staleOut, oblique, {}, nanBudgets);
+    AIVERSE_TEST_CHECK(!okNan);
+    AIVERSE_TEST_CHECK(staleOut.empty());
+    const auto nanSlice = sliceMeshByPlane(denseBox, oblique, {}, nanBudgets);
+    AIVERSE_TEST_CHECK(!nanSlice.didSplit && nanSlice.positiveShards.empty() && nanSlice.negativeShards.empty());
+
+    // 3) Collinear 3D sites fallback to exact all-pairs bisectors without collapsing
+    const std::vector<Vec3f> collinearSites = {
+        {-0.4f, 0.f, 0.f}, {-0.1f, 0.f, 0.f}, {0.2f, 0.f, 0.f}, {0.45f, 0.f, 0.f}
+    };
+    const auto nb3d = voronoi_detail::buildNeighbors3D(collinearSites, {-0.5f, -0.5f, -0.5f}, {0.5f, 0.5f, 0.5f});
+    AIVERSE_TEST_CHECK(nb3d.size() == collinearSites.size());
+    for (std::size_t i = 0; i < nb3d.size(); ++i) {
+        AIVERSE_TEST_CHECK(nb3d[i].size() == collinearSites.size() - 1u);
+    }
+
+    // 4) Quantization collision in 2D neighbors falls back cleanly to all-pairs
+    const std::vector<Vec3f> colliding2d = {
+        {0.f, 0.f, 0.f}, {1e-9f, 0.f, 0.f}, {1.f, 0.f, 0.f}, {0.f, 1.f, 0.f}
+    };
+    const auto nb2d = voronoi_detail::buildNeighbors2D(colliding2d, 0, 1, {-1.f, -1.f, -1.f}, {1.f, 1.f, 1.f});
+    AIVERSE_TEST_CHECK(nb2d.size() == colliding2d.size());
+    for (std::size_t i = 0; i < nb2d.size(); ++i) {
+        AIVERSE_TEST_CHECK(nb2d[i].size() == colliding2d.size() - 1u);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -596,6 +647,7 @@ int main() {
         testAttributesCapMaterialsAndSkinWeights();
         testRadialGlassShatterAndVoronoi3D();
         testDegenerateGrazingRecursiveAndOpenMesh();
+        testPrePrRobustnessRegressions();
         testLatencyBenchmarks();
         std::cout << "mesh_fracture_tests: ALL PASSED\n";
         return 0;

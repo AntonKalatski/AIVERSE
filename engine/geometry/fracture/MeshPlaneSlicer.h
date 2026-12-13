@@ -3,6 +3,7 @@
 // with canonical edge-split caching (zero T-junctions) and automatic boundary capping.
 // Delegates low-level edge caching and half-mesh builders to MeshSliceHelpers.h.
 // Zero dependency on engine/render.
+// GPU-TWIN: exempt — synchronous CPU mesh output; measured 5120-tri cut is ~0.76 ms and requires exact boundary classification and stable emission order.
 
 #include "MeshCapTriangulator.h"
 #include "MeshSliceHelpers.h"
@@ -122,25 +123,51 @@ inline void classifyVerticesAgainstPlane(const SplitMesh& input,
     }
 }
 
+// Inline-first traversal stack that spills cleanly to heap if a deep/degenerate BVH
+// exceeds kBvhStackCapacity, guaranteeing zero silent triangle drops.
+struct BvhTraversalStack {
+    std::array<uint32_t, kBvhStackCapacity> inlineBuf{};
+    uint32_t inlineTop = 0u;
+    std::vector<uint32_t> spill;
+
+    bool empty() const noexcept { return inlineTop == 0u && spill.empty(); }
+
+    void push(uint32_t nodeIdx) {
+        if (spill.empty() && inlineTop < kBvhStackCapacity) {
+            inlineBuf[inlineTop++] = nodeIdx;
+        } else {
+            spill.push_back(nodeIdx);
+        }
+    }
+
+    uint32_t pop() noexcept {
+        if (!spill.empty()) {
+            const uint32_t v = spill.back();
+            spill.pop_back();
+            return v;
+        }
+        return inlineBuf[--inlineTop];
+    }
+};
+
 inline void copyBvhSubtree(const SplitMesh& input,
                            const spatial::FloatBoxHierarchy& bvh,
                            uint32_t nodeIdx,
                            HalfBuilder* dst) {
     if (!dst) return;
-    uint32_t stack[kBvhStackCapacity];
-    uint32_t top = 0u;
-    stack[top++] = nodeIdx;
-    while (top > 0u) {
-        const auto& n = bvh.nodes[stack[--top]];
+    BvhTraversalStack stack;
+    stack.push(nodeIdx);
+    while (!stack.empty()) {
+        const auto& n = bvh.nodes[stack.pop()];
         if (n.info[2] == spatial::FloatBoxHierarchy::kLeaf) {
             const uint32_t first = n.info[0];
             const uint32_t count = n.info[1];
             for (uint32_t k = 0; k < count; ++k) {
                 dst->copyOriginalTriangle(input, bvh.order[first + k]);
             }
-        } else if (top + 2u <= kBvhStackCapacity) {
-            stack[top++] = n.info[2];
-            stack[top++] = n.info[3];
+        } else {
+            stack.push(n.info[2]);
+            stack.push(n.info[3]);
         }
     }
 }
@@ -154,11 +181,10 @@ inline void traverseBvhAgainstPlane(const SplitMesh& input,
                                     SkinWeightTransfer skinMode,
                                     HalfBuilder* posOut,
                                     HalfBuilder* negOut) {
-    uint32_t stack[kBvhStackCapacity];
-    uint32_t top = 0u;
-    stack[top++] = 0u;
-    while (top > 0u) {
-        const uint32_t ni = stack[--top];
+    BvhTraversalStack stack;
+    stack.push(0u);
+    while (!stack.empty()) {
+        const uint32_t ni = stack.pop();
         const auto& node = bvh.nodes[ni];
         const int cls = classifyAabbPlane(node.lo, node.hi, plane, eps);
         if (cls > 0) {
@@ -176,9 +202,9 @@ inline void traverseBvhAgainstPlane(const SplitMesh& input,
                 clipTriangleToHalves(input, bvh.order[first + k], plane, dists, sides,
                                      skinMode, posOut, negOut);
             }
-        } else if (top + 2u <= kBvhStackCapacity) {
-            stack[top++] = node.info[2];
-            stack[top++] = node.info[3];
+        } else {
+            stack.push(node.info[2]);
+            stack.push(node.info[3]);
         }
     }
 }
@@ -250,6 +276,9 @@ inline void appendSideShards(SplitMesh& sideMesh,
 } // namespace slicer_detail
 
 // Clips `input` into `outMesh` (positive half-space of `rawPlane`) reusing scratch buffers.
+// Contract: clears `outMesh` on failure (returning false) so callers never observe stale
+// geometry; entirely coplanar input belongs to the negative side and yields empty `outMesh`.
+// If supplied, `prebuiltBvh` must match the exact `input` topology and coordinates.
 inline bool clipMeshToPositiveHalfSpaceOut(const SplitMesh& input,
                                            SplitMesh& outMesh,
                                            const CutPlane& rawPlane,
@@ -258,7 +287,9 @@ inline bool clipMeshToPositiveHalfSpaceOut(const SplitMesh& input,
                                            const spatial::FloatBoxHierarchy* prebuiltBvh = nullptr,
                                            slicer_detail::SlicerScratch* scratch = nullptr,
                                            bool skipInputValidation = false) {
-    if (input.empty() || (!skipInputValidation && !input.valid()) || !rawPlane.isValid()) {
+    outMesh = SplitMesh{};
+    if (input.empty() || (!skipInputValidation && !input.valid()) || !rawPlane.isValid() ||
+        !std::isfinite(budgets.epsilon) || budgets.epsilon < 0.f) {
         return false;
     }
     const CutPlane plane = rawPlane.normalized();
@@ -310,7 +341,8 @@ inline bool clipMeshToPositiveHalfSpace(SplitMesh& mesh,
                                         const spatial::FloatBoxHierarchy* prebuiltBvh = nullptr,
                                         slicer_detail::SlicerScratch* scratch = nullptr,
                                         bool skipInputValidation = false) {
-    if (mesh.empty() || (!skipInputValidation && !mesh.valid()) || !rawPlane.isValid()) {
+    if (mesh.empty() || (!skipInputValidation && !mesh.valid()) || !rawPlane.isValid() ||
+        !std::isfinite(budgets.epsilon) || budgets.epsilon < 0.f) {
         return false;
     }
     const CutPlane plane = rawPlane.normalized();
@@ -347,7 +379,8 @@ inline PlaneSplitResult sliceMeshByPlane(const SplitMesh& input,
                                          const SplitBudgets& budgets = {},
                                          const spatial::FloatBoxHierarchy* prebuiltBvh = nullptr) {
     PlaneSplitResult result{};
-    if (input.empty() || !input.valid() || !rawPlane.isValid()) {
+    if (input.empty() || !input.valid() || !rawPlane.isValid() ||
+        !std::isfinite(budgets.epsilon) || budgets.epsilon < 0.f) {
         return result;
     }
 

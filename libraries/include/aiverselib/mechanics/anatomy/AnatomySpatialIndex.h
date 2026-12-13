@@ -2,6 +2,7 @@
 // anatomy-damage: deterministic per-tick SPATIUM broadphase over multi-body
 // anatomy AABBs (quantized Q47.16 integer coordinates, exact 128-bit rational slab test).
 // Derived cache only — rebuild at each publication barrier; never serialize across COW rollback.
+// GPU-TWIN: exempt — CPU-authoritative dynamic BVH with exact 128-bit rational slab predicates (ExactRatio) and ordered CPU results (~0.9-1.1 ms/tick for 256 bodies).
 
 #include "AnatomyGeometry.h"
 #ifdef _MSC_VER
@@ -153,6 +154,8 @@ public:
     }
 
     // Sparse incremental update for a single moved body already present in the BVH.
+    // Returns false if the body is absent or has no alive shaped zones (leaving its prior
+    // broadphase leaf intact until the next rebuild(); callers must filter narrow-phase liveness).
     bool refitBody(const AnatomySpatialBodyEntry& entry) {
         if (entry.bodyId == 0 || bvh_.boundsOf(entry.bodyId) == nullptr) {
             return false;

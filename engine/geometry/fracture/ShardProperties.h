@@ -3,6 +3,7 @@
 // tight OBB fitting, exact integer 3D convex hulls, and optional V-HACD decomposition.
 // Reuses SPATIUM OrientedBox.h, ConvexHull3.h, and ConvexDecomposition.h.
 // Zero dependency on engine/render.
+// GPU-TWIN: exempt — per-shard CPU rigid-body property and collider cooking built over SPATIUM exact integer hulls.
 
 #include "MeshFractureTypes.h"
 #include "engine/spatial/ConvexDecomposition.h"

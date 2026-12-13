@@ -1,6 +1,7 @@
 #pragma once
 // anatomy-damage: strategy interface and default multi-layer tissue/armour damage policy.
 // Pure deterministic simulation (Fixed / integer only).
+// GPU-TWIN: exempt — authoritative fixed-point per-hit tissue mitigation with serial layer dependencies and exact integer rounding.
 
 #include "AnatomyContext.h"
 #include <algorithm>
@@ -85,8 +86,13 @@ private:
             st.reachedStructural = true;
         }
 
+        static_assert(
+            int64_t(kAnatomyMaxLayerIntegrity) <= (INT64_MAX / 4) / int64_t(kAnatomyMaxMultiplierMilli),
+            "anatomy damage intermediate products must stay well within int64 range");
+
         const int32_t mult = layerDef.damageMultMilli[st.typeIdx];
-        const int32_t pass = layerDef.passThroughMilli[st.typeIdx];
+        const int32_t pass = std::clamp<int32_t>(
+            layerDef.passThroughMilli[st.typeIdx], 0, kAnatomyMilliScale);
         const int64_t passEnergy = (st.energy * pass) / kAnatomyMilliScale;
         const int64_t directEnergy = st.energy - passEnergy;
         if (mult <= 0) {
@@ -138,8 +144,10 @@ private:
             : layerDef.surfaceCueTag;
         zoneState.exposedLayerIndex = nextExposed;
 
+        const int64_t denom = std::max<int64_t>(1, layerDef.maxIntegrity);
+        const int64_t clampedPotential = std::clamp<int64_t>(potential, 0, denom);
         const int32_t intensityMilli = static_cast<int32_t>(
-            std::clamp<int64_t>((potential * kAnatomyMilliScale) / layerDef.maxIntegrity,
+            std::clamp<int64_t>((clampedPotential * kAnatomyMilliScale) / denom,
                                 1, kAnatomyMilliScale));
         ctx.result().surfaceCues.push_back({
             zoneDef.id,

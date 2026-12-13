@@ -2,6 +2,7 @@
 // AIVERSE mesh-fracture: deterministic 2D radial glass shatter (via SPATIUM Delaunay2)
 // and 3D volumetric Voronoi fracture (via SPATIUM DelaunayTetrahedralization + MeshPlaneSlicer).
 // Zero dependency on engine/render.
+// GPU-TWIN: exempt — sequential PCG32 site/Delaunay construction and CPU mesh shard assembly (single-shot/async prop fracture; per-cell Voronoi clipping tracked as future GPU-twin candidate after stage profiling).
 
 #include "MeshPlaneSlicer.h"
 #include "ShardProperties.h"
@@ -171,6 +172,28 @@ inline std::vector<Vec3f> generateVolumetricSites(const Vec3f& mn,
     return sites;
 }
 
+inline std::vector<std::vector<uint32_t>> buildAllPairsNeighbors(std::size_t n) {
+    std::vector<std::vector<uint32_t>> nb(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        nb[i].reserve(n > 0u ? n - 1u : 0u);
+        for (std::size_t j = 0; j < n; ++j) {
+            if (i != j) nb[i].push_back(static_cast<uint32_t>(j));
+        }
+    }
+    return nb;
+}
+
+inline bool hasQuantizedCollision2D(const std::vector<spatial::DelaunayPoint>& qpts) {
+    std::vector<std::pair<int32_t, int32_t>> sorted;
+    sorted.reserve(qpts.size());
+    for (const auto& p : qpts) sorted.emplace_back(p[0], p[1]);
+    std::sort(sorted.begin(), sorted.end());
+    for (std::size_t i = 1u; i < sorted.size(); ++i) {
+        if (sorted[i] == sorted[i - 1u]) return true;
+    }
+    return false;
+}
+
 inline std::vector<std::vector<uint32_t>> buildNeighbors2D(const std::vector<Vec3f>& sites,
                                                            int uAxis,
                                                            int vAxis,
@@ -189,7 +212,7 @@ inline std::vector<std::vector<uint32_t>> buildNeighbors2D(const std::vector<Vec
     const double cv = 0.5 * (double(mn[size_t(vAxis)]) + double(mx[size_t(vAxis)]));
     const double half = std::max(0.5 * (double(mx[size_t(uAxis)]) - double(mn[size_t(uAxis)])),
                                  0.5 * (double(mx[size_t(vAxis)]) - double(mn[size_t(vAxis)])));
-    if (half <= 1e-8) return nb;
+    if (half <= 1e-8) return buildAllPairsNeighbors(n);
 
     constexpr double kLimit = double(spatial::kDelaunayCoordLimit / 2);
     const double scale = kLimit / half;
@@ -200,17 +223,16 @@ inline std::vector<std::vector<uint32_t>> buildNeighbors2D(const std::vector<Vec
             static_cast<int32_t>(std::llround(std::clamp((double(sites[i][size_t(vAxis)]) - cv) * scale, -kLimit, kLimit)))
         };
     }
+    if (hasQuantizedCollision2D(qpts)) {
+        return buildAllPairsNeighbors(n);
+    }
 
     spatial::Delaunay2 del;
     del.build(qpts);
     nb = del.neighbors();
     const bool anyEdge = std::any_of(nb.begin(), nb.end(), [](const auto& l) { return !l.empty(); });
     if (!anyEdge) {
-        for (std::size_t i = 0; i < n; ++i) {
-            for (std::size_t j = 0; j < n; ++j) {
-                if (i != j) nb[i].push_back(static_cast<uint32_t>(j));
-            }
-        }
+        return buildAllPairsNeighbors(n);
     }
     return nb;
 }
@@ -237,8 +259,8 @@ inline void appendTetrahedronAdjacency(const spatial::DelaunayTetrahedralization
 }
 
 inline std::vector<std::vector<uint32_t>> buildNeighbors3D(const std::vector<Vec3f>& sites,
-                                                           const Vec3f& mn,
-                                                           const Vec3f& mx) {
+                                                           const Vec3f& /*mn*/,
+                                                           const Vec3f& /*mx*/) {
     const std::size_t n = sites.size();
     std::vector<std::vector<uint32_t>> nb(n);
     if (n < 2u) return nb;
@@ -252,8 +274,9 @@ inline std::vector<std::vector<uint32_t>> buildNeighbors3D(const std::vector<Vec
         }
     }
 
-    const int thinAxis = resolveThinAxis(detail::vSub(mx, mn), -1);
-    return buildNeighbors2D(sites, (thinAxis + 1) % 3, (thinAxis + 2) % 3, mn, mx);
+    // Conservative exact 3D fallback for degenerate/collinear/coplanar site sets (n <= 256):
+    // avoids projected 2D collapse dropping required bisector planes.
+    return buildAllPairsNeighbors(n);
 }
 
 // Builds bisector planes for one Voronoi cell ordered greedily for slab enclosure
@@ -313,25 +336,29 @@ inline std::vector<CutPlane> buildOrderedCellPlanes(const std::vector<Vec3f>& si
     return cellPlanes;
 }
 
-inline SplitMesh clipCellAgainstPlanes(const SplitMesh& input,
-                                       const std::vector<CutPlane>& cellPlanes,
-                                       const spatial::FloatBoxHierarchy* rootBvhPtr,
-                                       const VoronoiFractureParams& params,
-                                       slicer_detail::SlicerScratch& scratch) {
-    SplitMesh cellMesh;
+// Returns false on invalid clip input/plane (clearing outCellMesh so stale geometry is never published).
+inline bool clipCellAgainstPlanes(const SplitMesh& input,
+                                  const std::vector<CutPlane>& cellPlanes,
+                                  const spatial::FloatBoxHierarchy* rootBvhPtr,
+                                  const VoronoiFractureParams& params,
+                                  slicer_detail::SlicerScratch& scratch,
+                                  SplitMesh& outCellMesh) {
+    outCellMesh = SplitMesh{};
     bool firstClip = true;
     for (const auto& bisector : cellPlanes) {
-        if (firstClip) {
-            (void)clipMeshToPositiveHalfSpaceOut(
-                input, cellMesh, bisector, params.capPolicy, params.budgets, rootBvhPtr, &scratch, true);
-            firstClip = false;
-        } else {
-            (void)clipMeshToPositiveHalfSpace(
-                cellMesh, bisector, params.capPolicy, params.budgets, nullptr, &scratch, true);
+        const bool ok = firstClip
+            ? clipMeshToPositiveHalfSpaceOut(
+                  input, outCellMesh, bisector, params.capPolicy, params.budgets, rootBvhPtr, &scratch, true)
+            : clipMeshToPositiveHalfSpace(
+                  outCellMesh, bisector, params.capPolicy, params.budgets, nullptr, &scratch, true);
+        firstClip = false;
+        if (!ok) {
+            outCellMesh = SplitMesh{};
+            return false;
         }
-        if (cellMesh.empty()) break;
+        if (outCellMesh.empty()) break;
     }
-    return cellMesh;
+    return true;
 }
 
 inline void appendVoronoiCellShards(const SplitMesh& input,
@@ -354,8 +381,11 @@ inline void appendVoronoiCellShards(const SplitMesh& input,
         const auto cellPlanes = buildOrderedCellPlanes(result.sites, i, neighbors[i], isRadial, thinAxis);
         if (cellPlanes.empty()) continue;
 
-        SplitMesh cellMesh = clipCellAgainstPlanes(input, cellPlanes, rootBvhPtr, params, scratch);
-        if (cellMesh.empty()) continue;
+        SplitMesh cellMesh;
+        if (!clipCellAgainstPlanes(input, cellPlanes, rootBvhPtr, params, scratch, cellMesh) ||
+            cellMesh.empty()) {
+            continue;
+        }
 
         std::vector<SplitMesh> parts;
         if (params.capPolicy.splitDisconnectedIslands) {
@@ -446,6 +476,8 @@ inline void linkTouchingCellShards(const std::vector<std::size_t>& shardsA,
     }
 }
 
+// Populates broad-phase shard adjacency candidates (AABB proximity across Delaunay neighbor cells).
+// Callers requiring strict physical face contact should verify coplanar overlap on the shared bisector.
 inline void finalizeShardOutputs(const std::vector<std::vector<uint32_t>>& neighbors,
                                  const std::vector<std::vector<std::size_t>>& cellToShardIndices,
                                  float eps,
@@ -478,7 +510,8 @@ inline void finalizeShardOutputs(const std::vector<std::vector<uint32_t>>& neigh
 inline VoronoiFractureResult fractureMeshVoronoi(const SplitMesh& input,
                                                  const VoronoiFractureParams& params = {}) {
     VoronoiFractureResult result{};
-    if (input.empty() || !input.valid()) {
+    if (input.empty() || !input.valid() ||
+        !std::isfinite(params.budgets.epsilon) || params.budgets.epsilon < 0.f) {
         return result;
     }
 
