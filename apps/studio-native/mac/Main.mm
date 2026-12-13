@@ -10,7 +10,7 @@
 #import "StudioPreviewPackageWindow.h"
 #include "apps/studio-native/StudioHost.h"
 #include "apps/studio-native/StudioFramePolicy.h"
-#include "engine/platform/WindowPresence.h"
+#import "StudioWindowPresence.h"
 #include "apps/studio-native/StudioNetworkPlay.h"
 #include "apps/studio-native/StudioGameInput.h"
 #include "apps/editor/core/BuildTool.h"
@@ -894,7 +894,7 @@ static NSString* studioDraggedAsset(id<NSDraggingInfo> sender) {
                 core_->setPendingProject(dir);
                 hasFinderProject_=YES;
             } else if (mainWebReady_ && core_->session().workspace().project.dir==dir) {
-                [window_ makeKeyAndOrderFront:nil];
+                studioPresentWindow(window_);
             } else {
                 platform_->openProjectStudio(NSBundle.mainBundle.executablePath.fileSystemRepresentation,dir);
             }
@@ -987,7 +987,7 @@ static NSString* studioDraggedAsset(id<NSDraggingInfo> sender) {
     [window_.contentView addSubview:chrome positioned:NSWindowAbove relativeTo:nil];
     window_.acceptsMouseMovedEvents=YES;
     [self installEditMenu];
-    if (aiverse::platform::windowTakesFocus(aiverse::platform::windowPresenceFromEnv())) {
+    if (studioTakesFocus()) {
         [window_ makeKeyAndOrderFront:nil];
         [NSApp activateIgnoringOtherApps:YES];
     } else {
@@ -1117,7 +1117,7 @@ static NSString* studioFloatPanel(NSWindow* window,NSDictionary<NSString*,NSWind
     }
     NSString* nsKey=ns(key);
     if (NSWindow* existing=floatWindows_[nsKey]) {
-        [existing makeKeyAndOrderFront:nil];
+        studioPresentWindow(existing);
         result.set("opened",Json::fromBool(true));return result;
     }
     if (panels.empty()) throw std::runtime_error("A floating window needs a panel");
@@ -1153,7 +1153,7 @@ static NSString* studioFloatPanel(NSWindow* window,NSDictionary<NSString*,NSWind
     NSURL* url=devURL_ ? [NSURL URLWithString:query relativeToURL:devURL_]
                        : [NSURL URLWithString:[@"aiverse-studio://shell/index.html" stringByAppendingString:query]];
     [web loadRequest:[NSURLRequest requestWithURL:url]];
-    [window makeKeyAndOrderFront:nil];
+    studioPresentWindow(window);
     result.set("opened",Json::fromBool(true));
     return result;
 }

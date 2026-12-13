@@ -55,3 +55,12 @@ PR #497 CI on b4b16ca6: Windows MSVC, Linux x64 gcc/clang, arm64 gcc build engin
 (Windows), `rt_reflections_vulkan` (llvmpipe timeout) are outside this diff (analysis in PR comments). Devlog entry
 `docs/devlog/entries/2026-12-13-agent-windows-no-focus.json`, roadmap done, feed regenerated. Still open: Mac check
 (window appears, other app stays active; Studio `--no-focus`; quick gate) through the Mac session.
+
+## Stage 3 — Studio macOS floating windows (2026-12-13)
+
+Mac check on main 1efd61bd: AiverseGame with AIVERSE_NO_FOCUS=1 keeps focus in the other app (UIElement, window on
+screen). Studio `--no-focus` became frontmost 3/3 runs (4, 11, 22 s) with an extra 260x204 window: restored floating
+panels, the project-reopen path and the preview package window still called makeKeyAndOrderFront, which activates a
+Regular app. Fix: `apps/studio-native/mac/StudioWindowPresence.h` `studioPresentWindow` (orderFrontRegardless without
+focus until the person activates Studio) used at every makeKeyAndOrderFront in Main.mm and StudioPreviewPackageWindow.h.
+Not compiled in the cloud (no Apple toolchain); Mac rerun requested.

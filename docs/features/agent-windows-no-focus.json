@@ -6,6 +6,8 @@
     "CMakeLists.txt",
     "apps/studio-native/linux/Main.cpp",
     "apps/studio-native/mac/Main.mm",
+    "apps/studio-native/mac/StudioPreviewPackageWindow.h",
+    "apps/studio-native/mac/StudioWindowPresence.h",
     "apps/studio-native/win/Main.cpp",
     "docs/agent-handoffs/agent-windows-no-focus-2026-12-12.md",
     "docs/agents/contracts/build-testing.md",
