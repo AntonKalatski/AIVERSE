@@ -42,6 +42,26 @@ int g_failed = 0;
 constexpr float kPi = std::numbers::pi_v<float>;
 constexpr int F = kVoiceFrameSamples;
 
+// Portable seeded generator: std::*_distribution output differs between libstdc++ and libc++ (Mac), so the synthetic
+// signals and the simulated network must not use them, or each platform tests a different packet schedule.
+struct Rng {
+    uint64_t s;
+    explicit Rng(uint64_t seed) : s(seed * 0x9E3779B97F4A7C15ull + 1) {}
+    uint64_t next() {
+        uint64_t z = (s += 0x9E3779B97F4A7C15ull);
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+        return z ^ (z >> 31);
+    }
+    float uniform() { return float(next() >> 40) * (1.f / 16777216.f); }       // [0, 1)
+    float uniform(float a, float b) { return a + (b - a) * uniform(); }
+    int uniformInt(int lo, int hi) { return lo + int(next() % uint64_t(hi - lo + 1)); } // [lo, hi]
+    float gauss() {                                                                  // Box-Muller
+        const float u1 = std::max(uniform(), 1e-7f), u2 = uniform();
+        return std::sqrt(-2.f * std::log(u1)) * std::cos(2.f * kPi * u2);
+    }
+};
+
 struct Signal {
     std::vector<float> clean, noisy;
     std::vector<bool> speechFrame; // ground truth per 20 ms frame
@@ -54,8 +74,7 @@ Signal makeSignal(float seconds, float noiseDb, uint32_t seed) {
     s.clean.assign(size_t(n), 0.f);
     s.noisy.assign(size_t(n), 0.f);
     s.speechFrame.assign(size_t(n / F), false);
-    std::mt19937 rng(seed);
-    std::normal_distribution<float> gauss(0.f, 1.f);
+    Rng rng(seed);
     const float noiseRms = std::pow(10.f, noiseDb / 20.f);
     double phase = 0.0;
     for (int i = 0; i < n; ++i) {
@@ -78,7 +97,7 @@ Signal makeSignal(float seconds, float noiseDb, uint32_t seed) {
             v *= 0.08f * env * fade;
         }
         s.clean[size_t(i)] = v;
-        s.noisy[size_t(i)] = v + noiseRms * gauss(rng);
+        s.noisy[size_t(i)] = v + noiseRms * rng.gauss();
         if (speech) s.speechFrame[size_t(i / F)] = true;
     }
     return s;
@@ -139,9 +158,8 @@ void testWireFormat() {
 
 void testFft() {
     std::vector<std::complex<float>> a(1024), ref;
-    std::mt19937 rng(3);
-    std::uniform_real_distribution<float> u(-1, 1);
-    for (auto& v : a) v = {u(rng), 0.f};
+    Rng rng(3);
+    for (auto& v : a) v = {rng.uniform(-1.f, 1.f), 0.f};
     ref = a;
     fftInPlace(a, false);
     fftInPlace(a, true);
@@ -247,15 +265,13 @@ void testCodecRoundTrip() {
 struct NetSim {
     struct InFlight { uint64_t at; std::vector<uint8_t> bytes; };
     std::vector<InFlight> q;
-    std::mt19937 rng;
+    Rng rng;
     float loss;
     int jitterMs;
     NetSim(float l, int j, uint32_t seed) : rng(seed), loss(l), jitterMs(j) {}
     void send(const std::vector<uint8_t>& b, uint64_t now) {
-        std::uniform_real_distribution<float> u(0, 1);
-        if (u(rng) < loss) return;
-        std::uniform_int_distribution<int> d(0, jitterMs);
-        q.push_back({now + 40 + uint64_t(d(rng)), b});
+        if (rng.uniform() < loss) return;
+        q.push_back({now + 40 + uint64_t(rng.uniformInt(0, jitterMs)), b});
     }
     template <class Fn> void deliver(uint64_t now, Fn&& fn) {
         std::stable_sort(q.begin(), q.end(), [](auto& x, auto& y) { return x.at < y.at; });
@@ -265,7 +281,7 @@ struct NetSim {
     }
 };
 
-void runLossCase(float loss, int jitterMs, double minCorr) {
+void runLossCase(float loss, int jitterMs, double minCorr, uint32_t seed) {
     const Signal s = makeSignal(12.f, -55.f, 41);
     TransmitterSettings ts;
     ts.mode = TalkMode::PushToTalk;
@@ -276,7 +292,7 @@ void runLossCase(float loss, int jitterMs, double minCorr) {
     VoiceTransmitter tx(42, ts);
     tx.setTalkHeld(true);
     JitterBuffer jb;
-    NetSim net(loss, jitterMs, 77 + uint32_t(loss * 100));
+    NetSim net(loss, jitterMs, 77 + uint32_t(loss * 100) + 1000u * seed);
     std::vector<float> in = s.clean, out;
     std::vector<std::vector<uint8_t>> dgrams;
     std::vector<float> frame(F);
@@ -307,8 +323,8 @@ void runLossCase(float loss, int jitterMs, double minCorr) {
         if (c > best) { best = c; bestLag = lag; }
     }
     const auto& st = jb.stats();
-    std::printf("jitter: loss %.0f%% jitter %d ms -> corr %.3f at lag %d frames; decoded %u fec %u concealed %u late %u dropped %u spurts %u jitter %.1f ms target %d\n",
-                loss * 100, jitterMs, best, bestLag, st.decoded, st.fec, st.concealed, st.late, st.dropped, st.talkSpurts, double(st.jitterMs), st.targetFrames);
+    std::printf("jitter: seed %u loss %.0f%% jitter %d ms -> corr %.3f at lag %d frames; decoded %u fec %u concealed %u late %u dropped %u spurts %u jitter %.1f ms target %d\n",
+                seed, loss * 100, jitterMs, best, bestLag, st.decoded, st.fec, st.concealed, st.late, st.dropped, st.talkSpurts, double(st.jitterMs), st.targetFrames);
     CHECK(best >= minCorr, "loss %.0f%%: correlation %.3f < %.2f", loss * 100, best, minCorr);
     if (loss > 0) CHECK(st.fec > 0, "loss %.0f%%: no FEC recovery", loss * 100);
     CHECK(st.late <= st.received / 20, "loss %.0f%%: too many late packets %u", loss * 100, st.late);
@@ -316,9 +332,12 @@ void runLossCase(float loss, int jitterMs, double minCorr) {
 }
 
 void testJitterBuffer() {
-    runLossCase(0.0f, 0, 0.95);
-    runLossCase(0.10f, 80, 0.90);
-    runLossCase(0.20f, 80, 0.85);
+    // Several network schedules per case: the buffer must hold for any of them, not one lucky seed.
+    runLossCase(0.0f, 0, 0.95, 0);
+    for (uint32_t seed = 0; seed < 8; ++seed) {
+        runLossCase(0.10f, 80, 0.90, seed);
+        runLossCase(0.20f, 80, 0.85, seed);
+    }
     // Duplicates and late packets are dropped; end-of-talk stops playout.
     JitterBuffer jb;
     VoiceEncoder enc;

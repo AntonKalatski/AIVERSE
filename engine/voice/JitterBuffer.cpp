@@ -15,6 +15,7 @@ void JitterBuffer::reset() {
     playing_ = haveFirst_ = haveArrival_ = false;
     missingRun_ = 0;
     jitter_ = 0.f;
+    lateBoost_ = sinceLate_ = 0;
     stats_ = {};
     stats_.targetFrames = settings_.minFrames;
     decoder_.reset();
@@ -28,6 +29,14 @@ int JitterBuffer::buffered() const {
     return n;
 }
 
+int JitterBuffer::span() const {
+    const uint16_t base = playing_ ? nextSeq_ : firstSeq_;
+    int n = 0;
+    for (const auto& sl : slots_)
+        if (sl.valid) n = std::max(n, seqDelta(base, sl.seq) + 1);
+    return n;
+}
+
 void JitterBuffer::stop() {
     playing_ = false;
     haveFirst_ = false;
@@ -38,6 +47,11 @@ void JitterBuffer::stop() {
         // Packets already queued after the gap start the next talk spurt.
         if (!haveFirst_ || seqDelta(firstSeq_, sl.seq) < 0) { firstSeq_ = sl.seq; haveFirst_ = true; }
     }
+}
+
+void JitterBuffer::updateTarget() {
+    const int base = int(std::ceil((2.f * jitter_ + float(kVoiceFrameMs)) / float(kVoiceFrameMs)));
+    stats_.targetFrames = std::clamp(base + lateBoost_, settings_.minFrames, settings_.maxFrames);
 }
 
 void JitterBuffer::push(const VoicePacket& p, uint64_t arrivalMs) {
@@ -57,12 +71,18 @@ void JitterBuffer::push(const VoicePacket& p, uint64_t arrivalMs) {
         lastArrivalSeq_ = p.seq;
     }
     stats_.jitterMs = jitter_;
-    stats_.targetFrames = std::clamp(int(std::ceil((2.f * jitter_ + float(kVoiceFrameMs)) / float(kVoiceFrameMs))),
-                                     settings_.minFrames, settings_.maxFrames);
+    updateTarget();
 
     if (playing_) {
         const int d = seqDelta(nextSeq_, p.seq);
-        if (d < 0) { ++stats_.late; return; }
+        if (d < 0) {
+            ++stats_.late;
+            // A frame we already played around: the delay is too short for this path, raise the target.
+            if (lateBoost_ < settings_.maxFrames) ++lateBoost_;
+            sinceLate_ = 0;
+            updateTarget();
+            return;
+        }
         if (d >= kSlots) { stop(); }          // a jump past the window: start over on this packet
     }
     if (!playing_) {
@@ -94,16 +114,30 @@ FrameKind JitterBuffer::pull(std::span<float> out) {
         ++stats_.talkSpurts;
     }
     // Too much queued (the network sped up after a stall): drop the oldest frame to bring the delay back.
-    if (buffered() > stats_.targetFrames + 3) {
+    if (span() > stats_.targetFrames + 3) {
         Slot& old = slot(nextSeq_);
         if (old.valid && old.seq == nextSeq_) old.valid = false;
         ++nextSeq_;
         ++stats_.dropped;
     }
+    if (lateBoost_ > 0 && ++sinceLate_ >= kLateDecayFrames) { --lateBoost_; sinceLate_ = 0; updateTarget(); }
     FrameKind kind;
     Slot& cur = slot(nextSeq_);
     bool endOfTalk = false;
-    if (cur.valid && cur.seq == nextSeq_) {
+    const bool due = cur.valid && cur.seq == nextSeq_;
+    if (!due) {
+        const int queued = span();
+        if (queued < stats_.targetFrames) {
+            // Grow the delay: wait one frame for the missing packet instead of skipping it.
+            decoder_.conceal(out);
+            ++stats_.concealed;
+            ++stats_.held;
+            if (queued == 0 && ++missingRun_ >= kMaxConcealFrames) stop(); // nothing coming: the talker went quiet
+            stats_.bufferedFrames = buffered();
+            return FrameKind::Concealed;
+        }
+    }
+    if (due) {
         cur.valid = false;
         missingRun_ = 0;
         endOfTalk = (cur.flags & VoiceFlagEndOfTalk) != 0;
@@ -117,12 +151,13 @@ FrameKind JitterBuffer::pull(std::span<float> out) {
             decoder_.decodeFec(nx.payload, out);
             kind = FrameKind::Fec;
             ++stats_.fec;
+            missingRun_ = 0; // the talker is still sending: a recovered frame is not a gap
         } else {
             decoder_.conceal(out);
             kind = FrameKind::Concealed;
             ++stats_.concealed;
+            ++missingRun_;
         }
-        ++missingRun_;
     }
     ++nextSeq_;
     if (endOfTalk || missingRun_ >= kMaxConcealFrames) stop();

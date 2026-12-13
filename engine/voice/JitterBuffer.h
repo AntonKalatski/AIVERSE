@@ -2,7 +2,11 @@
 //
 // push() takes packets as they arrive (any order, duplicates and late packets are dropped); pull() is called once per
 // 20 ms of played audio and always yields exactly one frame. The playout delay adapts to the measured interarrival
-// jitter (RFC 3550 estimator): target = 2 x jitter + one frame, clamped to [minFrames, maxFrames]. A missing frame is
+// jitter (RFC 3550 estimator): target = 2 x jitter + one frame + late boost, clamped to [minFrames, maxFrames]. Each
+// late packet adds one frame of boost (the mean-deviation estimate underrates wide jitter); the boost decays one frame
+// per kLateDecayFrames without late packets. When the frame due is missing and less playout time than the target is queued,
+// playout holds (one concealed frame, the sequence does not advance), which is how the delay grows to a raised target
+// mid-spurt. Otherwise a missing frame is
 // rebuilt from the next packet's in-band FEC when that packet is already here, otherwise concealed; after
 // kMaxConcealFrames missing frames in a row, or an end-of-talk packet, the buffer goes quiet and rebuffers on the
 // next talk spurt. Control code: no GPU twin (out of scope of the twin rule).
@@ -22,6 +26,7 @@ struct JitterSettings { int minFrames = 2, maxFrames = 10; };
 
 struct JitterStats {
     uint32_t received = 0, decoded = 0, fec = 0, concealed = 0, late = 0, duplicates = 0, dropped = 0, talkSpurts = 0;
+    uint32_t held = 0; // concealed frames inserted to grow the playout delay
     float jitterMs = 0.f;
     int targetFrames = 0;
     int bufferedFrames = 0;
@@ -31,6 +36,7 @@ class JitterBuffer {
 public:
     static constexpr int kSlots = 64;
     static constexpr int kMaxConcealFrames = 5;
+    static constexpr int kLateDecayFrames = 500; // 10 s
 
     explicit JitterBuffer(JitterSettings s = {});
     void push(const VoicePacket& p, uint64_t arrivalMs);
@@ -42,7 +48,9 @@ private:
     struct Slot { bool valid = false; uint16_t seq = 0; uint8_t flags = 0; std::vector<uint8_t> payload; };
     Slot& slot(uint16_t seq) { return slots_[seq % kSlots]; }
     int buffered() const;
+    int span() const; // frames of playout time queued: up to the newest packet held, gaps included
     void stop();
+    void updateTarget();
 
     JitterSettings settings_;
     VoiceDecoder decoder_;
@@ -53,6 +61,7 @@ private:
     uint64_t lastArrivalMs_ = 0;
     float jitter_ = 0.f;
     int missingRun_ = 0;
+    int lateBoost_ = 0, sinceLate_ = 0;
 };
 
 } // namespace aiverse::voice
