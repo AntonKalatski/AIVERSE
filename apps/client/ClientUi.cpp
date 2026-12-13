@@ -122,6 +122,7 @@ void GameClient::initUi() {
     c.Bind("sfx", &sfxVolume_);          // sound effects (every bus but music), percent
     c.Bind("musicOn", &musicOn_);        // music on / off (1 / 0), keeps the volume
     c.Bind("sfxOn", &sfxOn_);
+    c.Bind("screenReader", &screenReader_);   // screen reader on / off (VOCE S5); Ctrl+Alt+R does the same
     c.Bind("netAddress", &netAddress_);
     c.Bind("netName", &netName_);
     c.Bind("chatInput", &chatInput_);
@@ -566,6 +567,7 @@ void GameClient::updateUi() {
             boundFxQuality_ = fxQuality_;
         }
     }
+    if (screenReader_ != boundScreenReader_) setScreenReader(screenReader_ != 0, true);   // pause menu row
     ui_.update();
     {   // localization fit check (AIVERSE_UI_TEXT_REPORT, used by i18n_fit_check)
         static long uiFrames = 0;

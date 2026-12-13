@@ -43,7 +43,17 @@
     "apps/client/GameClientInput.cpp",
     "apps/client/ClientScript.cpp",
     "apps/client/ClientUi.cpp",
-    "tests/speech/screen_reader_input_test.cpp"
+    "tests/speech/screen_reader_input_test.cpp",
+    "engine/platform/SystemSpeech.h",
+    "engine/platform/speech/SystemSpeechApple.mm",
+    "engine/platform/speech/SystemSpeechLinux.cpp",
+    "engine/platform/speech/SystemSpeechNone.cpp",
+    "engine/platform/speech/SystemSpeechWeb.cpp",
+    "engine/platform/speech/SystemSpeechWin.cpp",
+    "tests/speech/system_speech_linux_test.cpp",
+    "engine/assets/ui/hud.rml",
+    "engine/assets/lang/en.json",
+    "engine/assets/lang/ru.json"
   ],
   "traits": {
     "editable": true,
@@ -180,6 +190,8 @@
     "docs/evidence/speech-synthesis-s4-audio-tests.json",
     "docs/evidence/speech-synthesis-s4-lua-tests.json",
     "docs/evidence/speech-synthesis-s5-ui-tests.json",
-    "docs/evidence/speech-synthesis-s5-input-tests.json"
+    "docs/evidence/speech-synthesis-s5-input-tests.json",
+    "docs/evidence/speech-synthesis-s5b-system-speech.json",
+    "docs/evidence/speech-synthesis-s5b-ui-tests.json"
   ]
 }

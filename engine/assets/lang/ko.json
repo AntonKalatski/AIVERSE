@@ -227,6 +227,8 @@
   "pause.sound": "소리:",
   "pause.music": "음악:",
   "pause.off": "끔",
+  "pause.on": "켬",
+  "pause.screen_reader": "화면 낭독기:",
   "pause.particles": "파티클:",
   "pause.materials": "지면 텍스처:",
   "pause.low": "낮음",

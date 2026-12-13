@@ -793,6 +793,7 @@ private:
     ScreenReaderInput readerInput_;      // Ctrl+Alt+R / Ctrl+Alt+Space: screen reader on/off, read again (any screen)
     void setupScreenReader();            // narrator -> VOCE, saved setting, UI language
     void setScreenReader(bool on, bool save);
+    int screenReader_ = 0, boundScreenReader_ = 0;   // pause menu "Screen reader" row (0 / 1)
     ClientInputRouting inputShortcuts_;  // presentation-only semantic Actions -> validated Commands
     std::vector<Entity> selection_;
     std::array<std::vector<Entity>, 10> groups_;

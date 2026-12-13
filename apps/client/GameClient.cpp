@@ -1,5 +1,6 @@
 #include "engine/ui/UiLanguage.h"
 #include "engine/ui/UiScreenReader.h"
+#include "engine/platform/SystemSpeech.h"
 #include "engine/ui/RaceHud.h"
 #include "engine/platform/WindowSettings.h"
 #include "engine/platform/Haptics.h"
@@ -398,6 +399,8 @@ static constexpr uint64_t kScreenReaderSpeaker = 0x5C2EE9EADE2ull;
 void GameClient::setupScreenReader() {
     ui::ScreenReader& sr = ui_.screenReader();
     sr.setNarrator([this](const std::string& text, bool interrupt) {
+        const auto& set = ui_.screenReader().settings();
+        if (set.systemVoice && platform::systemSpeak(text, loc_.language(), interrupt)) return;   // the player's OS voice
         audio::SpeakOrder o;
         o.speaker = kScreenReaderSpeaker;
         o.voice = scriptSoundImpl_.speech().voice("narrator") ? "narrator" : "";
@@ -410,26 +413,34 @@ void GameClient::setupScreenReader() {
     rs.lang = loc_.language();
     rs.enabled = manifest_["accessibility"].getBool("screenReader", false);
     rs.hover = manifest_["accessibility"].getBool("screenReaderHover", true);
+    rs.systemVoice = manifest_["accessibility"].getStr("screenReaderVoice", "system") != "engine";
     std::ifstream f(platform::userDataDir() + "/accessibility.cfg");
+    bool saved = false;
     for (std::string k; f >> k;) {
         int v = 0;
         if (!(f >> v)) break;
-        if (k == "screenReader") rs.enabled = v != 0;
+        if (k == "screenReader") { rs.enabled = v != 0; saved = true; }
         else if (k == "screenReaderHover") rs.hover = v != 0;
+        else if (k == "screenReaderSystemVoice") rs.systemVoice = v != 0;
     }
+    if (!saved && platform::systemScreenReaderActive()) rs.enabled = true;   // VoiceOver / Narrator runs: start reading
     if (const char* env = std::getenv("AIVERSE_SCREEN_READER")) rs.enabled = std::string(env) != "0";
     sr.setSettings(rs);
+    screenReader_ = boundScreenReader_ = rs.enabled ? 1 : 0;
 }
 void GameClient::setScreenReader(bool on, bool save) {
     ui::ScreenReader& sr = ui_.screenReader();
     auto rs = sr.settings();
+    screenReader_ = boundScreenReader_ = on ? 1 : 0;
+    if (model_) model_.DirtyVariable("screenReader");
     if (rs.enabled == on) return;
     if (!on) sr.announce(loc_.language().rfind("ru", 0) == 0 ? "Экранный диктор выключен" : "Screen reader off", true);
     rs.enabled = on;
     sr.setSettings(rs);
     if (save) {
         std::ofstream f(platform::userDataDir() + "/accessibility.cfg");
-        if (f) f << "screenReader " << (on ? 1 : 0) << "\nscreenReaderHover " << (rs.hover ? 1 : 0) << "\n";
+        if (f) f << "screenReader " << (on ? 1 : 0) << "\nscreenReaderHover " << (rs.hover ? 1 : 0)
+                 << "\nscreenReaderSystemVoice " << (rs.systemVoice ? 1 : 0) << "\n";
     }
 }
 

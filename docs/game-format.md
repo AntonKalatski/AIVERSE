@@ -76,8 +76,8 @@ sRGB-encoded layer and one full-screen pass composites it over the scene in line
 nothing). GPUs without sRGB render targets silently keep the default. Code: `engine/ui/UiColor.h` (curves, key),
 `UiLinear.*` (layer + composite, GLSL and MSL), RHI `PixelFormat::RGBA8_sRGB`, `Device::copyColor`.
 
-Optional `"accessibility"` block: `{"screenReader": false, "screenReaderHover": true}` sets the default of the screen
-reader that reads the UI aloud (VOCE, [docs/speech.md](speech.md#screen-reader)); the player's own choice (Ctrl+Alt+R,
+Optional `"accessibility"` block: `{"screenReader": false, "screenReaderHover": true, "screenReaderVoice": "system"}`
+sets the default of the screen reader that reads the UI aloud (`"engine"` = always the VOCE voice) (VOCE, [docs/speech.md](speech.md#screen-reader)); the player's own choice (Ctrl+Alt+R,
 Lua `game.screenReader(on)`) is saved and wins.
 
 Optional `"camera"` block (2D games, see "2D games" below):

@@ -227,6 +227,8 @@
   "pause.sound": "Son :",
   "pause.music": "Musique :",
   "pause.off": "désactivé",
+  "pause.on": "activé",
+  "pause.screen_reader": "Lecteur d'écran :",
   "pause.particles": "Particules :",
   "pause.materials": "Textures du sol :",
   "pause.low": "bas",

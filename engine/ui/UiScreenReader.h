@@ -5,7 +5,7 @@
 // disabled, slider value, chosen option). The name comes from aria-label, then the text of the element named by
 // aria-labelledby, alt, title, then the element's own text. aria-hidden="true" hides an element and its children;
 // role="..." overrides the role from the tag. Elements with aria-live="polite|assertive" are read when their text
-// changes ("assertive" interrupts). Speech goes through a narrator callback set by the host (the game client sends
+// changes ("assertive" interrupts). aria-describedby adds a description read last. Speech goes through a narrator callback set by the host (the game client sends
 // it to VOCE, engine/audio/SpeechPlayer.h, or to the platform's own text-to-speech).
 #pragma once
 #include <cstdint>
@@ -23,6 +23,7 @@ struct UiNodeInfo {
     std::string role;        // button, link, checkbox, radio, slider, textbox, combobox, heading, image, text, ...
     std::string name;        // accessible name
     std::string value;       // text field contents, slider value, chosen option
+    std::string description; // aria-describedby text, read last ("Off, button, Screen reader")
     bool checkable = false, checked = false, disabled = false, password = false;
     int level = 0;           // heading level 1..6
 };
@@ -37,6 +38,7 @@ struct ScreenReaderSettings {
     bool hover = true;        // also read what the pointer moves onto (mouse players with low vision)
     bool live = true;         // read aria-live regions when they change
     std::string lang = "en";  // role words: "ru" or "en"
+    bool systemVoice = true;  // host hint: speak with the OS voice when it has one (engine/platform/SystemSpeech.h)
 };
 
 class ScreenReader {

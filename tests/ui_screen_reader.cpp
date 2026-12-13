@@ -32,6 +32,8 @@ int testScreenReader(UiLayer& ui) {
         <h1 id="title">Main menu</h1>
         <button id="play">Play <span aria-hidden="true">&gt;&gt;</span></button>
         <button id="icon" aria-label="Settings"><img src="none.png"/></button>
+        <span id="reader-label">Screen reader:</span>
+        <button id="reader-on" aria-describedby="reader-label">on</button>
         <span id="vol-label">Music volume</span>
         <input id="vol" type="range" min="0" max="100" value="40" aria-labelledby="vol-label"/>
         <input id="subs" type="checkbox" title="Subtitles" checked=""/>
@@ -59,6 +61,7 @@ int testScreenReader(UiLayer& ui) {
     check(focus("play") == "Play, button", "button text, aria-hidden child skipped");
     check(!said.empty() && said.back().interrupt, "moving focus interrupts");
     check(focus("icon") == "Settings, button", "aria-label");
+    check(focus("reader-on") == "on, button, Screen reader", "aria-describedby read last, colon dropped");
     check(focus("vol") == "Music volume, slider, 40", "aria-labelledby + slider value");
     said.clear();
     d->GetElementById("vol")->SetAttribute("value", "55"); ui.update();

@@ -83,6 +83,7 @@ std::string describeNode(const UiNodeInfo& n, std::string_view lang) {
     if (n.password) add(n.value.empty() ? std::string() : (r ? "скрытый текст" : "hidden text"));
     else if (!n.value.empty() && n.value != n.name) add(n.value);
     if (n.disabled) add(r ? "недоступно" : "unavailable");
+    add(n.description);
     return out;
 }
 
@@ -103,6 +104,12 @@ UiNodeInfo ScreenReader::describeElement(Rml::Element* e) {
             if (Rml::ElementDocument* d = e->GetOwnerDocument())
                 if (Rml::Element* l = d->GetElementById(by)) n.name = textOf(l);
     }
+    if (const std::string by = attr(e, "aria-describedby"); !by.empty())
+        if (Rml::ElementDocument* d = e->GetOwnerDocument())
+            if (Rml::Element* l = d->GetElementById(by)) {
+                n.description = textOf(l);
+                while (!n.description.empty() && (n.description.back() == ':' || n.description.back() == ' ')) n.description.pop_back();
+            }
     if (n.name.empty()) n.name = collapse(attr(e, "alt"));
     if (n.name.empty()) n.name = collapse(attr(e, "title"));
     const bool field = n.role == "textbox" || n.role == "slider" || n.role == "combobox" || n.role == "checkbox" || n.role == "radio";

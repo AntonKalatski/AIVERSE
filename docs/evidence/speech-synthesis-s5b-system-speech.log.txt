@@ -1,0 +1,4 @@
+[-l][ru][--][Привет; rm -rf / $(x)]
+[-C]
+[--][Next]
+system speech linux tests: 7 passed, 0 failed

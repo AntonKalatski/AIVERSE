@@ -9,7 +9,7 @@
      hasSelection, ownSelection, selTitle, selInfo[], emptyHint, showCard,
      card[] {header, kind, label, cost, hotkey, tip, enabled, active, progress, id} (header = section start),
      tools[] (skills bar: player abilities, dig / room / road tools, hand, possession; same fields as card),
-     boxStyle, lines[], modeHint, hintStyle, screen, overTitle, overTime, shadows, materials (0..2: terrain / model material tier), particles (0..3), volume, music (0..100).
+     boxStyle, lines[], modeHint, hintStyle, screen, overTitle, overTime, shadows, materials (0..2: terrain / model material tier), particles (0..3), volume, music (0..100), screenReader (0 / 1).
      dispatchCount, dispatchCaption, dispatchRatio, dispatchStyle (floating region order preview).
      netMatch (online match: no restart, "leave match" instead of "main menu").
      Events: act(id), howto() (toggles the "How to play" panel, howto.rml), pause(), resume(), restart(), tomenu(), quit(). Static text: {{ 'key' | tr(lang) }}, keys in engine/assets/lang (engine/i18n/README.md). -->
@@ -142,6 +142,11 @@
                 <button data-class-active="music == 50" data-event-click="music = 50">50</button>
                 <button data-class-active="music == 75" data-event-click="music = 75">75</button>
                 <button data-class-active="music == 100" data-event-click="music = 100">100</button>
+            </div>
+            <div class="choice">
+                <span class="dim" id="pause-reader">{{ 'pause.screen_reader' | tr(lang) }} </span>
+                <button aria-describedby="pause-reader" data-class-active="screenReader == 0" data-event-click="screenReader = 0">{{ 'pause.off' | tr(lang) }}</button>
+                <button aria-describedby="pause-reader" data-class-active="screenReader == 1" data-event-click="screenReader = 1">{{ 'pause.on' | tr(lang) }}</button>
             </div>
             <button class="wide" data-if="!netMatch" data-event-click="restart()">{{ 'pause.restart' | tr(lang) }}</button>
             <button class="wide" data-if="!netMatch" data-event-click="tomenu()">{{ 'pause.to_menu' | tr(lang) }}</button>

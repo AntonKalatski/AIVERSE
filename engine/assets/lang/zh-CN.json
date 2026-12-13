@@ -227,6 +227,8 @@
   "pause.sound": "音效：",
   "pause.music": "音乐：",
   "pause.off": "关",
+  "pause.on": "开",
+  "pause.screen_reader": "屏幕阅读器：",
   "pause.particles": "粒子：",
   "pause.materials": "地面纹理：",
   "pause.low": "低",

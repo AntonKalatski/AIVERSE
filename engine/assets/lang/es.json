@@ -227,6 +227,8 @@
   "pause.sound": "Sonido:",
   "pause.music": "Música:",
   "pause.off": "no",
+  "pause.on": "sí",
+  "pause.screen_reader": "Lector de pantalla:",
   "pause.particles": "Partículas:",
   "pause.materials": "Texturas del suelo:",
   "pause.low": "bajo",

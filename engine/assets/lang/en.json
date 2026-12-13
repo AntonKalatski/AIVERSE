@@ -243,6 +243,8 @@
     "sound": "Sound:",
     "music": "Music:",
     "off": "off",
+    "on": "on",
+    "screen_reader": "Screen reader:",
     "particles": "Particles:",
     "materials": "Ground textures:",
     "low": "low",

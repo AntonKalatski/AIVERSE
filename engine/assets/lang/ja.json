@@ -227,6 +227,8 @@
   "pause.sound": "サウンド：",
   "pause.music": "音楽：",
   "pause.off": "オフ",
+  "pause.on": "オン",
+  "pause.screen_reader": "スクリーンリーダー：",
   "pause.particles": "パーティクル：",
   "pause.materials": "地面テクスチャ：",
   "pause.low": "低",
