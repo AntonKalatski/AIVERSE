@@ -113,6 +113,8 @@ def main() -> int:
         dump = json.dumps(store.rows("SELECT * FROM intervals") + store.rows("SELECT * FROM crashes"))
         check("127.0.0.1" not in dump, "no client address stored")
         server.shutdown()
+        server.server_close()
+        store.close()   # Windows cannot delete the temp folder while the database file is open
 
     print("telemetry server:", "OK" if not failures else f"{len(failures)} failure(s)")
     return 1 if failures else 0

@@ -19,7 +19,7 @@ def call_all(binary, engine, project, calls):
         requests.append({"jsonrpc": "2.0", "id": index, "method": "tools/call", "params": {"name": tool, "arguments": arguments}})
     result = subprocess.run([binary, "--engine", engine, "--no-editor", "--port", "0"],
                             input="".join(json.dumps(r) + "\n" for r in requests),
-                            capture_output=True, text=True, check=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", check=True, timeout=300)
     replies = {r["id"]: r for line in result.stdout.splitlines() if line.startswith("{")
                for r in [json.loads(line)] if "id" in r}
     out = []
@@ -102,7 +102,7 @@ def main(binary, engine):
         bad(r[13], "unknown sound provider")
         bad(r[14], "synth")
 
-        bank = json.loads((project / "audio.json").read_text())
+        bank = json.loads((project / "audio.json").read_text(encoding="utf-8"))
         assert bank["sounds"]["boom"]["generate"]["text"] == "heavy explosion" and bank["sounds"]["boom"]["volume"] == 0.7, bank
         assert "files" not in bank["sounds"]["boom"], "old source dropped"
         assert isinstance(bank["sounds"]["coin"]["synth"], list) and bank["sounds"]["coin"]["bus"] == "ui"

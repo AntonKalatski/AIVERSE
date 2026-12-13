@@ -22,7 +22,7 @@ int main() {
     if (!p.webgpu || !p.pack.empty()) return 4;
     // auto with a pack: WebGPU by default, the pack ships.
     fs::create_directories(dir / "webgpu");
-    { std::ofstream(dir / kWebGpuPackPath) << "AIVERSE-WGSL 2\n"; }
+    { std::ofstream(dir / kWebGpuPackPath, std::ios::binary) << "AIVERSE-WGSL 2\n"; }   // binary: 15 bytes on Windows too
     p = webGraphicsPlan(none, dir);
     if (!p.webgpu || p.pack != dir / kWebGpuPackPath || p.packBytes != 15) return 5;
     if (p.cmakeVars().find(" -DAIVERSE_WEBGPU=ON -DAIVERSE_WEBGPU_PACK=\"") != 0) return 6;

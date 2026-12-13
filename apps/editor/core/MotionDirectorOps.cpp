@@ -180,6 +180,9 @@ bool runExternalProvider(const md::ExternalProviderManifest& m, const std::strin
     std::string command;
     for (const auto& a : m.command) command += (command.empty() ? "" : " ") + quoteArg(a);
     command += " < " + quoteArg(tmp.string());
+#ifdef _WIN32
+    command = "\"" + command + "\"";   // cmd.exe /c strips the outer quotes of a command that starts with one
+#endif
     std::FILE* pipe = shellOpen(command);
     if (!pipe) { std::error_code ec; fs::remove(tmp, ec); error = "cannot start the provider command"; return false; }
     std::mutex mu;

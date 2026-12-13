@@ -219,6 +219,10 @@ class Store:
         with self.lock:
             self.db.executescript(DDL)
 
+    def close(self) -> None:
+        with self.lock:
+            self.db.close()
+
     def insert(self, row: dict) -> None:
         table = "intervals" if row["kind"] == "interval" else "crashes"
         cols = [k for k in row if k != "kind"] + ["received"]

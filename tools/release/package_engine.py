@@ -120,7 +120,7 @@ def check_no_local_paths(roots, needles):
                 data = f.read()
             kinds = sorted({kind for kind, needle in needles if needle in data})
             if kinds:
-                leaks.append(f"{os.path.relpath(path, os.path.dirname(root))}: {', '.join(kinds)} path")
+                leaks.append(f"{os.path.relpath(path, os.path.dirname(root)).replace(os.sep, '/')}: {', '.join(kinds)} path")
     if leaks:
         sys.exit("refusing to package: binaries contain local paths of this machine (configure with "
                  "-DAIVERSE_PORTABLE_PATHS=ON and rebuild):\n  " + "\n  ".join(leaks))

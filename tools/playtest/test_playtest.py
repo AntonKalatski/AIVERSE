@@ -3,6 +3,7 @@
 turned into "crash" runs with the last reported tick, partial replay and repro; normal runs are left to the runner."""
 import importlib.util
 import json
+import os
 import stat
 import sys
 import tempfile
@@ -39,6 +40,9 @@ if seed == 3:
 
 
 class PlaytestDriverTest(unittest.TestCase):
+    # The fake headless is a Python script that kills itself with SIGSEGV: POSIX only (no Win32
+    # executable, no signal-terminated exit status on Windows).
+    @unittest.skipIf(os.name == 'nt', 'fake headless relies on POSIX signals and a script executable')
     def test_crash_hang_and_ok(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
