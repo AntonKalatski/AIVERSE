@@ -212,6 +212,7 @@
     "docs/evidence/studio-collab-c8-studio-linux.json",
     "docs/evidence/studio-collab-c8-web-linux.json",
     "docs/evidence/studio-collab-c8-typecheck-linux.json",
-    "docs/evidence/studio-collab-c8-mcp-linux.json"
+    "docs/evidence/studio-collab-c8-mcp-linux.json",
+    "docs/evidence/studio-collab-racy-studio-linux.json"
   ]
 }

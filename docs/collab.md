@@ -67,8 +67,9 @@ opening another map or project are refused until the session is left. The host f
 When the session starts, the host's JSON documents under `content/` (materials, shader / effect / AI graphs, data
 tables: any `content/**/*.json` up to 1 MiB each, 16 MiB and 2000 files in total) go into the session document as
 `{"files": {"content/x.json": <json>}}` next to the map, and merge per JSON field like the map. Each Studio polls
-its own copies about once a second (size and mtime; immediately when someone else's change arrives, so an unsent
-save is merged instead of overwritten), sends what changed, and writes what others changed atomically
+its own copies about once a second (size and mtime, plus a content hash for files whose mtime is less than 3 s old,
+so a same-size save inside one coarse timestamp tick is not missed; immediately when someone else's change arrives,
+so an unsent save is merged instead of overwritten), sends what changed, and writes what others changed atomically
 (`apps/editor/core/MapCollabFiles.h`). Hidden paths, symlinks, backslashes and paths outside `content/` are never
 read or written. On joining, local files that differ from the session's are copied to
 `.aiverse-cache/collab-backup/<time>/` before they are replaced; a file someone deletes is moved there rather than

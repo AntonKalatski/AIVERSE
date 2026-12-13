@@ -1,4 +1,5 @@
 #include "apps/editor/core/MapCollabFiles.h"
+#include <chrono>
 #include <fstream>
 #include <system_error>
 #include "apps/editor/core/ProjectFileEdits.h"
@@ -17,6 +18,19 @@ bool readBytes(const fs::path& p, std::string& out, size_t limit) {
     if (!in) return false;
     out.assign(size_t(size), '\0');
     return size == 0 || bool(in.read(out.data(), std::streamsize(size)));
+}
+uint64_t fnv1a(const std::string& bytes) {
+    uint64_t h = 1469598103934665603ull;
+    for (unsigned char c : bytes) { h ^= c; h *= 1099511628211ull; }
+    return h;
+}
+// Coarse filesystems (HFS+ 1 s, FAT 2 s) and lazily updated mtimes: a stamp taken this close to the file's
+// mtime can be followed by a same-size rewrite that keeps the same mtime.
+constexpr auto kRacyWindow = std::chrono::seconds(3);
+bool racyNow(int64_t mtime) {
+    const auto now = fs::file_time_type::clock::now().time_since_epoch();
+    const auto window = std::chrono::duration_cast<fs::file_time_type::duration>(kRacyWindow).count();
+    return int64_t(now.count()) - mtime < window;
 }
 bool parseJson(const std::string& bytes, Json& out) {
     try { out = Json::parse(bytes); return true; }
@@ -81,6 +95,7 @@ CollabProjectFiles::Stamps CollabProjectFiles::stampAll() const {
         if (s.size > limits_.maxFileBytes) continue;
         s.mtime = int64_t(fs::last_write_time(it->path(), ec).time_since_epoch().count());
         if (ec) { ec.clear(); continue; }
+        s.racy = racyNow(s.mtime);
         out.emplace(rel, s);
         if (out.size() >= limits_.maxFiles) break;
     }
@@ -96,7 +111,9 @@ Json CollabProjectFiles::scan(const Json& shared) {
         if (total + stamp.size > limits_.maxTotalBytes) continue;
         std::string bytes;
         Json value;
-        if (!readBytes(root_ / rel, bytes, limits_.maxFileBytes) || !parseJson(bytes, value)) continue;
+        if (!readBytes(root_ / rel, bytes, limits_.maxFileBytes)) continue;
+        stampContent(stamps_[rel], bytes);
+        if (!parseJson(bytes, value)) continue;
         total += bytes.size();
         files.set(rel, std::move(value));
     }
@@ -116,10 +133,25 @@ bool CollabProjectFiles::changedOnDisk(uint64_t nowMs, uint64_t intervalMs) {
     lastPoll_ = nowMs ? nowMs : 1;
     const Stamps now = stampAll();
     if (now.size() != stamps_.size()) return true;
-    auto b = stamps_.cbegin();
+    auto b = stamps_.begin();
     for (auto a = now.cbegin(); a != now.cend(); ++a, ++b)
         if (a->first != b->first || a->second.size != b->second.size || a->second.mtime != b->second.mtime) return true;
+    // Same size and mtime: for racy stamps compare content too. Once the mtime is old enough the stamp stops
+    // being racy, so the extra read happens only for files touched in the last few seconds.
+    for (auto& [rel, stamp] : stamps_) {
+        if (!stamp.racy) continue;
+        std::string bytes;
+        if (!readBytes(root_ / rel, bytes, limits_.maxFileBytes)) return true;
+        const uint64_t h = fnv1a(bytes);
+        if (!stamp.hasHash || h != stamp.hash) return true;
+        stamp.racy = racyNow(stamp.mtime);
+    }
     return false;
+}
+
+void CollabProjectFiles::stampContent(Stamp& s, const std::string& bytes) const {
+    s.hash = fnv1a(bytes);
+    s.hasHash = true;
 }
 
 bool CollabProjectFiles::safeTarget(const std::string& relative, fs::path& out) const {
@@ -167,12 +199,15 @@ bool CollabProjectFiles::backup(const fs::path& source, const std::string& relat
 CollabProjectFiles::ApplyResult CollabProjectFiles::apply(const Json& prev, const Json& next, bool backupReplaced) {
     ApplyResult r;
     if (root_.empty()) return r;
-    auto touched = [&](const std::string& rel, const fs::path& p) {
+    auto touched = [&](const std::string& rel, const fs::path& p, const std::string& bytes) {
         std::error_code ec;
         Stamp s;
         s.size = fs::file_size(p, ec);
         if (!ec) s.mtime = int64_t(fs::last_write_time(p, ec).time_since_epoch().count());
-        if (ec) stamps_.erase(rel); else stamps_[rel] = s;
+        if (ec) { stamps_.erase(rel); return; }
+        s.racy = racyNow(s.mtime);
+        stampContent(s, bytes);
+        stamps_[rel] = s;
     };
     auto note = [&](const std::string& why) { if (r.error.empty()) r.error = why; };
     if (next.isObject()) {
@@ -186,8 +221,9 @@ CollabProjectFiles::ApplyResult CollabProjectFiles::apply(const Json& prev, cons
             if (exists && parseJson(bytes, local) && collab::equivalent(local, value)) continue;
             try {
                 if (exists && backupReplaced && backup(target, rel, false)) ++r.backedUp;
-                writeAtomic(target, value.dump(2) + "\n");
-                touched(rel, target);
+                const std::string text = value.dump(2) + "\n";
+                writeAtomic(target, text);
+                touched(rel, target, text);
                 ++r.written;
             } catch (const std::exception& e) { note(rel + ": " + e.what()); }
         }

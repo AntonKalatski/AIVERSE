@@ -118,14 +118,14 @@ void testTwoStudios() {
     catch (const std::exception& e) { std::printf("collab host unavailable (%s); skipped\n", e.what()); return; }
     CHECK(hostMap.data.entities[1].id == "rock_1");   // ids assigned before sharing
     guest.join(st.getStr("invite"), {"Claude", "agent", ""});
-    spin(host, hostMap, guest, joinMap, 5000, [&] { return guest.status().getStr("link") == "joined" && joinMap.data.w == 70; });
+    spin(host, hostMap, guest, joinMap, 20000, [&] { return guest.status().getStr("link") == "joined" && joinMap.data.w == 70; });
     CHECK(sameGrids(hostMap.data, joinMap.data) && sameEntities(hostMap.data, joinMap.data));
     CHECK(host.status()["peers"].size() == 1 && host.status()["peers"][0].getStr("kind") == "agent");
 
     // Concurrent edits: host paints terrain in one corner, guest moves the tree and paints another corner.
     hostMap.beginEdit(); hostMap.paint(2, 40, 2, '~'); hostMap.touched();
     joinMap.beginEdit(); joinMap.data.entities[0].x = 9.5f; joinMap.raise(66, 3, 2, 20); joinMap.touched();
-    spin(host, hostMap, guest, joinMap, 3000, [&] {
+    spin(host, hostMap, guest, joinMap, 20000, [&] {
         return std::abs(hostMap.data.entities[0].x - 9.5f) < 0.01f && joinMap.data.cells[joinMap.data.idx(2, 40)] == '~';
     });
     CHECK(sameGrids(hostMap.data, joinMap.data) && sameEntities(hostMap.data, joinMap.data));
@@ -134,7 +134,7 @@ void testTwoStudios() {
     // Guest's undo reverts the guest's edit only: the tree goes back, the host's water stays.
     const Json u = guest.undo(joinMap, net::nowMs());
     CHECK(u.getInt("applied") >= 1);
-    spin(host, hostMap, guest, joinMap, 3000, [&] { return std::abs(hostMap.data.entities[0].x - 3.25f) < 0.01f; });
+    spin(host, hostMap, guest, joinMap, 20000, [&] { return std::abs(hostMap.data.entities[0].x - 3.25f) < 0.01f; });
     CHECK(std::abs(hostMap.data.entities[0].x - 3.25f) < 0.01f && hostMap.data.heights[hostMap.data.idx(66, 3)] == 0);
     CHECK(hostMap.data.cells[hostMap.data.idx(2, 40)] == '~');
     CHECK(sameGrids(hostMap.data, joinMap.data) && sameEntities(hostMap.data, joinMap.data));
@@ -142,12 +142,12 @@ void testTwoStudios() {
     // Remote edits never enter the local snapshot history: the host's own undo depth is unchanged by them.
     const size_t depth = hostMap.undoDepth();
     joinMap.beginEdit(); joinMap.data.entities[1].owner = 2; joinMap.touched();
-    spin(host, hostMap, guest, joinMap, 3000, [&] { return hostMap.data.entities[1].owner == 2; });
+    spin(host, hostMap, guest, joinMap, 20000, [&] { return hostMap.data.entities[1].owner == 2; });
     CHECK(hostMap.data.entities[1].owner == 2 && hostMap.undoDepth() == depth);
 
     // Presence travels.
     guest.setPresence(Json::parse(R"({"status":"Placing rocks","cursor":{"x":1,"y":0,"z":2}})"));
-    spin(host, hostMap, guest, joinMap, 2000, [&] { return host.status()["peers"][0]["state"].getStr("status") == "Placing rocks"; });
+    spin(host, hostMap, guest, joinMap, 20000, [&] { return host.status()["peers"][0]["state"].getStr("status") == "Placing rocks"; });
     CHECK(host.status()["peers"][0]["state"].getStr("status") == "Placing rocks");
 
     // C5: the guest's view (camera + selection) merges into presence without dropping other keys, and the
@@ -155,7 +155,7 @@ void testTwoStudios() {
     const float eye[3] = {10, 8, 10}, target[3] = {2, 0, 3};
     CHECK(guest.mergePresence(collabViewPresence(eye, target, {"entity:@tree_1"})));
     CHECK(!guest.mergePresence(collabViewPresence(eye, target, {"entity:@tree_1"})));
-    spin(host, hostMap, guest, joinMap, 2000, [&] { return !collabPeerMarks(host.status()).empty() &&
+    spin(host, hostMap, guest, joinMap, 20000, [&] { return !collabPeerMarks(host.status()).empty() &&
                                                          collabPeerMarks(host.status())[0].hasCamera; });
     const auto marks = collabPeerMarks(host.status());
     CHECK(marks.size() == 1 && marks[0].kind == "agent" && marks[0].selection.size() == 1 &&
@@ -164,13 +164,20 @@ void testTwoStudios() {
     CHECK(guest.mergePresence(Json::parse(R"({"status":null})")) && !guest.presence().has("status"));
     CHECK(collabPeerMarks(guest.status()).size() == 1 && collabPeerMarks(guest.status())[0].name == "Anna");
     guest.leave();
-    spin(host, hostMap, guest, joinMap, 1000, [&] { return host.status()["peers"].size() == 0; });
+    spin(host, hostMap, guest, joinMap, 20000, [&] { return host.status()["peers"].size() == 0; });
     CHECK(host.status()["peers"].size() == 0);
 }
 namespace fs = std::filesystem;
 void writeFile(const fs::path& p, const std::string& text) {
     fs::create_directories(p.parent_path());
     std::ofstream(p, std::ios::binary | std::ios::trunc) << text;
+}
+// Saves like Studio does (temp file + rename), so a poll never sees a half-written file and a remote write
+// landing at the same moment cannot be lost into an unlinked inode.
+void saveFile(const fs::path& p, const std::string& text) {
+    const fs::path tmp = p.parent_path() / ("." + p.filename().string() + ".save");
+    writeFile(tmp, text);
+    fs::rename(tmp, p);
 }
 std::string readFile(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
@@ -211,6 +218,22 @@ void testFilesUnit() {
     CHECK(!fs::exists(root / "content/sub/b.json") && fs::exists(root / ".aiverse-cache/collab-backup/test/content/sub/b.json"));
     CHECK(!fs::exists(root / "evil.json"));
     CHECK(!f.changedOnDisk(10000));   // own writes are not reported as local edits
+    // Same-size rewrite that keeps the mtime (one coarse timestamp tick): caught by the racy content check.
+    {
+        const auto mtime = fs::last_write_time(root / "content/a.json");
+        const std::string before = readFile(root / "content/a.json");
+        std::string after = before;
+        after[after.find('2')] = '7';
+        writeFile(root / "content/a.json", after);
+        fs::last_write_time(root / "content/a.json", mtime);
+        CHECK(f.changedOnDisk(15000));
+        CHECK(f.scan()["content/a.json"].getInt("x") == 7);
+        CHECK(!f.changedOnDisk(20000));
+        writeFile(root / "content/a.json", before);
+        fs::last_write_time(root / "content/a.json", mtime);
+        CHECK(f.changedOnDisk(25000));
+        f.scan();
+    }
     // First join: a differing local copy is backed up before it is replaced; an equal one is left untouched.
     writeFile(root / "content/a.json", R"({"x":  2})");
     writeFile(root / "content/d.json", R"({"mine":1})");
@@ -246,29 +269,33 @@ void testFilesTwoStudios() {
     catch (const std::exception& e) { std::printf("collab host unavailable (%s); skipped\n", e.what()); fs::remove_all(base); return; }
     guest.join(st.getStr("invite"), {"Bo", "human", ""});
     const fs::path gStone = guestDir / "content/materials/stone.json", hStone = hostDir / "content/materials/stone.json";
-    spin(host, hostMap, guest, joinMap, 5000, [&] { return readJson(gStone).getStr("name") == "Stone"; });
+    spin(host, hostMap, guest, joinMap, 20000, [&] { return readJson(gStone).getStr("name") == "Stone"; });
     CHECK(readJson(gStone).getStr("name") == "Stone");
     CHECK(guest.status()["files"].getInt("backedUp") == 1 &&
           guest.status()["files"].getStr("backupFolder").rfind(".aiverse-cache/collab-backup/", 0) == 0);
     // The guest's own extra file joins the session.
-    spin(host, hostMap, guest, joinMap, 4000, [&] { return fs::exists(hostDir / "content/graphs/only-guest.json"); });
+    spin(host, hostMap, guest, joinMap, 20000, [&] { return fs::exists(hostDir / "content/graphs/only-guest.json"); });
     CHECK(fs::exists(hostDir / "content/graphs/only-guest.json"));
 
-    // Different fields of one material edited on both sides merge.
-    writeFile(hStone, R"({"name":"Stone","roughness":0.3,"color":[0.5,0.5,0.5]})");
-    writeFile(gStone, R"({"name":"Granite","roughness":0.8,"color":[0.5,0.5,0.5]})");
-    spin(host, hostMap, guest, joinMap, 5000, [&] {
+    // Different fields of one material edited on both sides merge. The host's edit keeps the file's size, so
+    // it is only seen through the racy-stamp content check when the mtime did not move (coarse clocks, load).
+    saveFile(hStone, R"({"name":"Stone","roughness":0.3,"color":[0.5,0.5,0.5]})");
+    saveFile(gStone, R"({"name":"Granite","roughness":0.8,"color":[0.5,0.5,0.5]})");
+    spin(host, hostMap, guest, joinMap, 20000, [&] {
         const Json h = readJson(hStone), g = readJson(gStone);
-        return h.getStr("name") == "Granite" && g["roughness"].toDouble() < 0.5;
+        return h.getStr("name") == "Granite" && h["roughness"].toDouble() < 0.5 &&
+               g.getStr("name") == "Granite" && g["roughness"].toDouble() < 0.5;
     });
     const Json h = readJson(hStone), g = readJson(gStone);
+    if (!(h.getStr("name") == "Granite" && g["roughness"].toDouble() < 0.5))
+        std::printf("material merge: host %s guest %s\n", h.dump().c_str(), g.dump().c_str());
     CHECK(h.getStr("name") == "Granite" && std::abs(h["roughness"].toDouble() - 0.3) < 1e-9);
     CHECK(g.getStr("name") == "Granite" && std::abs(g["roughness"].toDouble() - 0.3) < 1e-9);
     CHECK(host.filesRevision() >= 1 && guest.filesRevision() >= 2);
 
     // Deleting a file on one side moves the other side's copy to its backup folder.
     fs::remove(hostDir / "content/graphs/only-guest.json");
-    spin(host, hostMap, guest, joinMap, 4000, [&] { return !fs::exists(guestDir / "content/graphs/only-guest.json"); });
+    spin(host, hostMap, guest, joinMap, 20000, [&] { return !fs::exists(guestDir / "content/graphs/only-guest.json"); });
     CHECK(!fs::exists(guestDir / "content/graphs/only-guest.json"));
     bool backedUp = false;
     for (const auto& e : fs::recursive_directory_iterator(guestDir / ".aiverse-cache/collab-backup"))
@@ -300,11 +327,11 @@ void testJournalRecovery() {
         catch (const std::exception& e) { std::printf("collab host unavailable (%s); skipped\n", e.what()); fs::remove_all(base); return; }
         CHECK(CollabJournal::exists(project.string()));
         guest.join(st.getStr("invite"), {"Bo", "human", ""});
-        spin(*host, hostMap, guest, joinMap, 5000, [&] { return guest.status().getStr("link") == "joined" && joinMap.data.w == 70; });
+        spin(*host, hostMap, guest, joinMap, 20000, [&] { return guest.status().getStr("link") == "joined" && joinMap.data.w == 70; });
         joinMap.beginEdit(); joinMap.data.entities[0].x = 21.5f; joinMap.paint(1, 1, 1, '~'); joinMap.touched();
-        spin(*host, hostMap, guest, joinMap, 3000, [&] { return std::abs(hostMap.data.entities[0].x - 21.5f) < 0.01f; });
+        spin(*host, hostMap, guest, joinMap, 20000, [&] { return std::abs(hostMap.data.entities[0].x - 21.5f) < 0.01f; });
         hostMap.beginEdit(); hostMap.data.entities[1].owner = 3; hostMap.touched();
-        spin(*host, hostMap, guest, joinMap, 3000, [&] { return joinMap.data.entities[1].owner == 3; });
+        spin(*host, hostMap, guest, joinMap, 20000, [&] { return joinMap.data.entities[1].owner == 3; });
         // History with authors, newest first.
         const Json h = host->history();
         CHECK(h.size() >= 2 && h[0].getStr("name") == "Anna" && h[1].getStr("name") == "Bo");

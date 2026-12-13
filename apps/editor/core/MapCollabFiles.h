@@ -41,7 +41,9 @@ public:
     // limit) keeps its shared value, so a save in progress never reads as a deletion.
     Json scan(const Json& shared = Json());
     // True when the files on disk differ (by size / mtime / presence) from the last scan or write. Checks at
-    // most once per `intervalMs`.
+    // most once per `intervalMs`. A file whose mtime was within the filesystem's timestamp resolution of the
+    // moment it was stamped ("racy", as in git's index) is also compared by content hash, so a same-size
+    // rewrite inside one timestamp tick is not missed.
     bool changedOnDisk(uint64_t nowMs, uint64_t intervalMs = 1000);
 
     struct ApplyResult { size_t written = 0, removed = 0, backedUp = 0; std::string error; };
@@ -55,9 +57,16 @@ public:
     uint64_t revision() const { return revision_; }
 
 private:
-    struct Stamp { uintmax_t size = 0; int64_t mtime = 0; };
+    struct Stamp {
+        uintmax_t size = 0;
+        int64_t mtime = 0;
+        uint64_t hash = 0;      // FNV-1a of the bytes, valid when hasHash
+        bool hasHash = false;
+        bool racy = false;      // mtime too close to the stamping time to trust size + mtime alone
+    };
     using Stamps = std::map<std::string, Stamp>;
     Stamps stampAll() const;
+    void stampContent(Stamp& s, const std::string& bytes) const;
     bool safeTarget(const std::string& relative, std::filesystem::path& out) const;
     void writeAtomic(const std::filesystem::path& target, const std::string& bytes) const;
     bool backup(const std::filesystem::path& source, const std::string& relative, bool move);
