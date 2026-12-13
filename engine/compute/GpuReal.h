@@ -2,7 +2,7 @@
 // Shader scalar for GPU twins of code written over `Real` (engine/core/Fixed.h): one kernel body for both numeric
 // modes. A twin writes its body with the type `RT` and the r* helpers below; gpuRealFunctions(deterministic)
 // supplies them for the mode:
-//   deterministic  RT is a Q47.16 Fixed raw value as uvec2 (engine/spatial/GpuFixedPoint.h): rAdd/rMul/rDiv/rSqrt
+//   deterministic  RT is a Q47.16 Fixed raw value as uvec2 (engine/compute/GpuFixedPoint.h): rAdd/rMul/rDiv/rSqrt
 //                  follow Fixed's integer operations, so results match the CPU bit for bit;
 //   float          RT is float; the CPU reference runs in double, so the twin is checked by a stated tolerance.
 // Buffers hold reals as uint words: RT_WORDS words per value (2 or 1). Kernel bodies use the macros
@@ -12,7 +12,7 @@
 // R3 is a 3-vector of reals with mk3 / r3Add / r3Sub / r3Scale / r3Dot (BasicVec3 operation order).
 // Host side: gpuRealWords(value) packs a Fixed or FloatReal into those words.
 #include "engine/core/Fixed.h"
-#include "engine/spatial/GpuFixedPoint.h"
+#include "engine/compute/GpuFixedPoint.h"
 #include <bit>
 #include <cstdint>
 #include <cstring>

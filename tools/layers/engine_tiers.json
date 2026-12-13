@@ -78,7 +78,8 @@
     "ui",
     "video",
     "xr",
-    "destruction"
+    "destruction",
+    "fluid"
    ],
    "what": "rendering, world assembly, animation, audio"
   },
@@ -87,6 +88,7 @@
    "dirs": [
     "game",
     "net",
+    "voice",
     "view",
     "livepatch",
     "grpc",
