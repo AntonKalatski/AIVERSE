@@ -60,7 +60,7 @@ jobs:
           c++ -std=c++20 -Wall -Wextra -Werror -I. -Ithird_party/lua -c engine/game/disabled/Progression.cpp -o "$RUNNER_TEMP/stub.o"
       - name: Native host factory rejection (both optional hosts omitted)
         run: |
-          c++ -std=c++20 -Wall -Wextra -Werror -Wno-misleading-indentation -I. -Ithird_party/lua -Ilibraries/include -DAIVERSE_GAME_NO_ACTOR_SYSTEMS=1 -DAIVERSE_GAME_NO_VOXEL_SYSTEMS=1 tests/build/optional_host_factory.cpp engine/game/HostSystems.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/hosts"
+          c++ -std=c++20 -Wall -Wextra -Werror -Wno-misleading-indentation -I. -Ithird_party/lua -Ilibraries/include -DAIVERSE_GAME_NO_ACTOR_SYSTEMS=1 -DAIVERSE_GAME_NO_VOXEL_SYSTEMS=1 tests/build/optional_host_factory.cpp engine/game/HostSystems.cpp games/voxel-sandbox/native/VoxelHostDisabled.cpp engine/data/Json.cpp engine/core/Fixed.cpp -o "$RUNNER_TEMP/hosts"
           "$RUNNER_TEMP/hosts"
   web:
     runs-on: ubuntu-24.04
