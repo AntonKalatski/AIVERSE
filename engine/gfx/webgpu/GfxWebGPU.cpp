@@ -2056,7 +2056,7 @@ void requestDevice(std::shared_ptr<Pending> p) {
 
 } // namespace
 
-bool requestWebGPUDevice(const char* canvasSelector, WebGPUDeviceReady ready) {
+bool requestWebGPUDevice(const char* canvasSelector, WebGPUDeviceReady ready, WebGPUAdapterFilter adapterFilter) {
     if (!EM_ASM_INT({ return (typeof navigator !== "undefined" && navigator.gpu) ? 1 : 0; })) return false;
     auto p = std::make_shared<Pending>();
     wgpu::InstanceDescriptor id;
@@ -2072,10 +2072,23 @@ bool requestWebGPUDevice(const char* canvasSelector, WebGPUDeviceReady ready) {
     wgpu::RequestAdapterOptions opts;
     opts.powerPreference = wgpu::PowerPreference::HighPerformance;
     p->instance.RequestAdapter(&opts, wgpu::CallbackMode::AllowSpontaneous,
-        [p](wgpu::RequestAdapterStatus status, wgpu::Adapter adapter, wgpu::StringView msg) {
+        [p, filter = std::move(adapterFilter)](wgpu::RequestAdapterStatus status, wgpu::Adapter adapter, wgpu::StringView msg) {
             if (status != wgpu::RequestAdapterStatus::Success || !adapter) {
                 if (auto ready = std::move(p->ready)) { p->ready = nullptr; ready(nullptr, "no WebGPU adapter: " + viewString(msg)); }
                 return;
+            }
+            if (filter) {
+                wgpu::AdapterInfo ai;
+                adapter.GetInfo(&ai);
+                const std::string vendor = viewString(ai.vendor), arch = viewString(ai.architecture), desc = viewString(ai.description);
+                if (std::string reason = filter(vendor, arch, desc); !reason.empty()) {
+                    if (auto ready = std::move(p->ready)) {
+                        p->ready = nullptr;
+                        ready(nullptr, "WebGPU adapter " + vendor + " " + arch + (desc.empty() ? "" : " (" + desc + ")") + " declined: " +
+                                       reason + " (force WebGPU with ?gfx=webgpu or game.json graphics.web \"webgpu\")");
+                    }
+                    return;
+                }
             }
             p->adapter = std::move(adapter);
             requestDevice(p);
@@ -2098,7 +2111,7 @@ bool webGPUWantsWebGL2(const Device& device) {
 #else  // !AIVERSE_WITH_WEBGPU
 
 namespace aiverse::gfx {
-bool requestWebGPUDevice(const char*, WebGPUDeviceReady) { return false; }
+bool requestWebGPUDevice(const char*, WebGPUDeviceReady, WebGPUAdapterFilter) { return false; }
 bool webGPUDeviceLost(const Device&) { return false; }
 bool webGPUWantsWebGL2(const Device&) { return false; }
 } // namespace aiverse::gfx

@@ -320,6 +320,21 @@ traffic that WebGL2 does not have, and that costs most on a tiled mobile GPU suc
   GPU ms per pass kind (screen/target/depth/blit) through timestamp queries when the browser has them.
 - Shader precision is not the cause: GfxGL compiles `precision highp float`, the same as WGSL f32.
 
+## Device policy (2026-12-13): WebGL2 by default on Adreno 6xx and older
+
+Measured on a Samsung A05s (Chrome 158, Adreno 6xx, 2.11 Mpx) with main 64788d8b: the mushrooms match ran
+35.8 fps on WebGPU and 59.9 fps on WebGL2. GPU time per frame was 23.7-24.8 ms, almost all of it in the screen
+pass. Shadow/target passes took about 0.05 ms, and the old blit path measured 34.5 fps, so present and depth
+traffic are not the cause: the browser's WebGPU path on this GPU is slower at the same fragment work.
+So in **auto** mode (no `?gfx=`, no game.json `graphics.web`) the page declines a WebGPU adapter whose
+vendor/architecture/description names a Qualcomm Adreno of generation 6 or older, and starts on WebGL2.
+- The policy is `platform::webGPUAutoPrefersWebGL2` (GraphicsSettings.h; tests in tests_gameplay_kits
+  graphics_setting). It is passed into `gfx::requestWebGPUDevice` as an adapter filter.
+- It does not apply to Adreno 7xx+, the laptop Adreno X1, Mali, Apple or desktop GPUs. These are not
+  measured slower and keep WebGPU.
+- `?gfx=webgpu` or game.json `"graphics": {"web": "webgpu"}` skips the policy. The console says
+  "WebGPU adapter ... declined: Adreno 6xx or older ...".
+
 ## Stages
 
 W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in

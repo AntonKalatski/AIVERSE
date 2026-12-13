@@ -279,6 +279,20 @@ TEST(graphics_setting_from_game_json_and_command_line) {
     CHECK(platform::wantWebGPU(web, ""));
     CHECK(!platform::wantWebGPU(web, "webgl2"));
     CHECK(platform::wantWebGPU(AppConfig{}, "") == platform::kWebGPUByDefault);
+    // Device policy of the auto choice (docs/webgpu.md "Device policy"): Adreno 6xx and older start on WebGL2.
+    CHECK(!platform::webGPUAutoPrefersWebGL2("qualcomm", "adreno-6xx", "").empty());
+    CHECK(!platform::webGPUAutoPrefersWebGL2("", "", "Adreno (TM) 610").empty());
+    CHECK(!platform::webGPUAutoPrefersWebGL2("Qualcomm", "", "").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("qualcomm", "adreno-7xx", "").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("", "", "Adreno (TM) 830").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("qualcomm", "", "Adreno X1-85").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("apple", "metal-3", "").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("arm", "valhall", "Mali-G57").empty());
+    CHECK(platform::webGPUAutoPrefersWebGL2("google", "swiftshader", "").empty());
+    CHECK(platform::webGPUAskedExplicitly(AppConfig{}, "webgpu"));
+    CHECK(!platform::webGPUAskedExplicitly(AppConfig{}, ""));
+    CHECK(platform::webGPUAskedExplicitly(web, ""));          // game.json "webgpu"
+    CHECK(!platform::webGPUAskedExplicitly(web, "webgl2"));
     AppConfig desktop;   // web names on a desktop keep GL
     platform::applyGraphicsSettings(desktop, Json::string("webgpu"), "linux");
     CHECK(!platform::wantVulkan(desktop));

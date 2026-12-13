@@ -231,7 +231,7 @@ bool g_contextLost = false;
 bool g_contextRestorePending = false;
 bool g_initialized = false;
 // WebGPU (docs/webgpu.md): chosen in run(), device created asynchronously in startAfterStorage().
-bool g_wantWebGPU = false;
+bool g_wantWebGPU = false, g_webGPUExplicit = false;
 bool g_webgpuRequestPending = false;
 bool g_canvasHasWebGPU = false;  // a canvas holds one context type: WebGL2 after WebGPU needs a fresh canvas
 // A lost context that is never restored (the browser's GPU process crashed and
@@ -608,6 +608,7 @@ int run(const AppConfig& cfg, AppCallbacks cb) {
     plugins::detail::setBackend(&g_pluginBackend);
 
     g_wantWebGPU = wantWebGPU(cfg, urlGraphicsOverride());
+    g_webGPUExplicit = webGPUAskedExplicitly(cfg, urlGraphicsOverride());
     if (!g_wantWebGPU && !createWebGLContext()) return 1;
     registerInputCallbacks();
 
@@ -652,7 +653,7 @@ void requestWebGPUThen(bool startLoop) {
             startWithDevice(webGLFallbackDevice());
         }
         if (startLoop) emscripten_set_main_loop_arg(frame, nullptr, 0, EM_FALSE);
-    });
+    }, g_webGPUExplicit ? gfx::WebGPUAdapterFilter{} : gfx::WebGPUAdapterFilter{&webGPUAutoPrefersWebGL2});
     if (!asked) {
         g_webgpuRequestPending = false;
         emscripten_log(EM_LOG_WARN, "AIVERSE: WebGPU is not available in this browser; using WebGL2");
