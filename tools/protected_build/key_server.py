@@ -16,6 +16,9 @@ HTTPS termination, licence / store-receipt checks, rate limits and logging. See 
 
     python3 tools/protected_build/key_server.py --grants Builds/protected-keys --port 8790
     game.json: "keyServer": "http://127.0.0.1:8790/activate"   (plain http is accepted for localhost only)
+
+Web builds activate from the browser, so the server must allow the game's origin (CORS):
+    --allow-origin https://games.example.com   (repeatable; "*" allows any page, fine for local tests)
 """
 import argparse
 import json
@@ -43,13 +46,29 @@ def load_grants(folder: Path) -> dict:
     return grants
 
 
-def make_handler(grants: dict, revoked: set, path: str):
+def make_handler(grants: dict, revoked: set, path: str, origins: list):
     class Handler(BaseHTTPRequestHandler):
         server_version = "aiverse-key-server/1"
+
+        def cors(self) -> None:
+            origin = self.headers.get("Origin")
+            if origin and ("*" in origins or origin in origins):
+                self.send_header("Access-Control-Allow-Origin", "*" if "*" in origins else origin)
+                self.send_header("Vary", "Origin")
+
+        def do_OPTIONS(self) -> None:  # noqa: N802 — CORS preflight of the web build's JSON POST
+            self.send_response(204)
+            self.cors()
+            self.send_header("Access-Control-Allow-Methods", "POST")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Accept")
+            self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def reply(self, status: int, body: dict) -> None:
             data = json.dumps(body).encode()
             self.send_response(status)
+            self.cors()
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
@@ -89,10 +108,12 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8790)
     parser.add_argument("--path", default="/activate", help="endpoint path ('' accepts any)")
     parser.add_argument("--revoke", action="append", default=[], help="build id to refuse (repeatable)")
+    parser.add_argument("--allow-origin", action="append", default=[],
+                        help="web origin allowed to activate (CORS, repeatable; '*' for any)")
     args = parser.parse_args()
     grants = load_grants(args.grants)
     print(f"[key-server] {len(grants)} build(s) on http://{args.host}:{args.port}{args.path}", file=sys.stderr)
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(grants, set(args.revoke), args.path))
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(grants, set(args.revoke), args.path, args.allow_origin))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -1495,7 +1495,7 @@ export interface StudioBuildTarget { rules?:StudioBuildFileRule[]; id: string; n
 /** game.json "protection" (docs/protected-build.md), edited by the Build panel's Protection card. */
 export type StudioProtection = {
   encryptAssets: boolean; stripSymbols: boolean; keySource: 'derived' | 'server';
-  keyServer: string; offlineAfterActivation: boolean; antiDebug: boolean;
+  keyServer: string; offlineAfterActivation: boolean; antiDebug: boolean; obfuscateCode: boolean;
 };
 export interface StudioBuildInfo {
   gameWindow?:Record<string,unknown>|null; windowRevision?:string;

@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "third_party/monocypher/monocypher.h"
+#include "engine/core/Obfuscate.h"
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -62,6 +63,16 @@ std::array<uint8_t, 24> deriveNonce(uint64_t contentHash, uint8_t chunk, uint64_
     put64(msg + 9, offset);
     std::array<uint8_t, 24> nonce{};
     crypto_blake2b(nonce.data(), nonce.size(), msg, sizeof msg);
+    return nonce;
+}
+
+std::array<uint8_t, 24> tocNonce(uint64_t contentHash) {
+    std::string msg = AIVERSE_OBF("aiverse-pack-toc-nonce-v1");
+    uint8_t tail[8];
+    put64(tail, contentHash);
+    msg.append(reinterpret_cast<const char*>(tail), sizeof tail);
+    std::array<uint8_t, 24> nonce{};
+    crypto_blake2b(nonce.data(), nonce.size(), reinterpret_cast<const uint8_t*>(msg.data()), msg.size());
     return nonce;
 }
 

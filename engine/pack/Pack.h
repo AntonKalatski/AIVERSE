@@ -57,9 +57,13 @@ constexpr uint32_t kFlagTocZstd = 1u << 0;
 constexpr uint32_t kFlagExternal = 1u << 1;
 // Protected build: every entry's stored payload is AEAD-sealed (engine/pack/PackCrypto.h). The
 // pack holds no key; opening it needs the build's key. storedSize counts the sealed bytes (inner
-// stored size + kPackMacSize). The TOC itself stays in the clear in this version; paths are
-// visible, file bytes are not.
+// stored size + kPackMacSize). Without kFlagTocEncrypted the TOC stays in the clear (paths are
+// visible, file bytes are not).
 constexpr uint32_t kFlagEncrypted = 1u << 2;
+// Protected build, TOC too: the stored TOC (after optional zstd) is AEAD-sealed with the same key and
+// tocNonce(contentHash), so file names, sizes and the chunk table are not readable without the key.
+// header tocStored counts the sealed bytes. Only together with kFlagEncrypted.
+constexpr uint32_t kFlagTocEncrypted = 1u << 3;
 
 // Random-access byte source behind a pack (file, Android asset, memory).
 class Source {

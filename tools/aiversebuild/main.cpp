@@ -161,6 +161,8 @@ struct Options {
     aiverse::pack::GrantNonce grantNonce{};
     // Stage 5: the build's own layout for the key compiled into the binary (random share + byte order).
     aiverse::pack::KeyLayout keyLayout{};
+    // Stage 6: per-build obfuscation seed (hidden literals / constants, code layout), < 2^63.
+    uint64_t obfSeed = 0;
 };
 
 // Physical memory in GiB, 0 when unknown.
@@ -807,7 +809,7 @@ std::string packVar(Options& o) {
     std::string out = " -DAIVERSE_CONTENT_PACK=" + quote(pack), digest;
     if (protectionOn(o) && o.keyReady) {
         std::string err;
-        auto p = aiverse::pack::Pack::openFile(pack.string(), &err);
+        auto p = aiverse::pack::Pack::openFile(pack.string(), &o.protectKey, &err);   // the TOC is sealed too
         if (!p) die("защищённая сборка: не открыть ресурс-пак для привязки: " + err);
         if (!p->encrypted()) die("защищённая сборка: ресурс-пак не зашифрован");
         digest = byteList(p->tocDigest().data(), p->tocDigest().size());
@@ -850,6 +852,7 @@ std::string byteList(const uint8_t* data, size_t size) {
 //   AIVERSE_PROTECT_SERVER_URL / _BUILD_ID / _KCV / _CACHE   online key source (Stage 4)
 //   AIVERSE_PROTECT_SHARE / _PERM   the build's own key layout (Stage 5): KEY is wrapped with it
 //   AIVERSE_PROTECT_ANTIDEBUG      refuse to unlock the content under a debugger (game.json protection.antiDebug)
+//   AIVERSE_PROTECT_OBF_SEED       per-build obfuscation seed (game.json protection.obfuscateCode, default on)
 // AIVERSE_PROTECT_CONTENT (the pack's TOC digest) comes with packVar, since it is per target.
 // The key material is generated eagerly in main() before any configure, so this reads it const.
 std::string protectVar(const Options& o) {
@@ -877,6 +880,13 @@ std::string protectVar(const Options& o) {
     out += " -DAIVERSE_PROTECTED_KEY=" + key + " -DAIVERSE_PROTECT_SERVER_URL=" + url + " -DAIVERSE_PROTECT_BUILD_ID=" + build +
            " -DAIVERSE_PROTECT_KCV=" + kcv + " -DAIVERSE_PROTECT_CACHE=" + cache + " -DAIVERSE_PROTECT_SHARE=" + share +
            " -DAIVERSE_PROTECT_PERM=" + perm + " -DAIVERSE_PROTECT_ANTIDEBUG=" + antiDebug;
+    std::string seed;
+    if (protectionOn(o) && o.keyReady && o.gameJson["protection"].getBool("obfuscateCode", true)) {
+        char b[24];
+        std::snprintf(b, sizeof b, "0x%016llx", static_cast<unsigned long long>(o.obfSeed));
+        seed = b;
+    }
+    out += " -DAIVERSE_PROTECT_OBF_SEED=" + seed;
     return out;
 }
 // Online key: the grant for the developer's key server, written next to the builds — never inside a
@@ -1537,8 +1547,28 @@ fs::path findEmcmake() {
     return {};
 }
 
+// Web + online key: platform/web/protect-activate.js with this build's config, linked with --pre-js. The page
+// activates with the key server before main() (the URL and build id are public anyway: the request shows them).
+std::string webProtectVar(const Game& g, const Options& o, const fs::path& bdir) {
+    if (!serverKeyOn(o) || !o.keyReady) return " -DAIVERSE_WEB_PRE_JS=";
+    Json cfg = Json::object();
+    cfg.set("url", Json::string(keyServerOf(o)));
+    cfg.set("build", Json::string(aiverse::pack::toHex(o.buildId.data(), o.buildId.size())));
+    cfg.set("game", Json::string(g.id));
+    cfg.set("cache", Json::fromBool(o.gameJson["protection"].getBool("offlineAfterActivation", true)));
+    std::string js = readText(o.engine / "platform" / "web" / "protect-activate.js");
+    const std::string marker = "/*AIVERSE_PROTECT_CONFIG*/null";
+    if (js.find(marker) == std::string::npos) die("platform/web/protect-activate.js: нет метки конфигурации");
+    js = replaceAll(js, marker, cfg.dump());
+    const fs::path out = bdir / "gen" / "protect-activate.js";
+    std::error_code ec;
+    fs::create_directories(out.parent_path(), ec);
+    writeText(out, js);
+    info("Web: онлайн-ключ — страница активируется на " + keyServerOf(o) + " до старта игры (серверу нужен CORS для домена игры)");
+    return " -DAIVERSE_WEB_PRE_JS=" + quote(out);
+}
+
 void buildWeb(const Game& g, Options& o) {
-    if (serverKeyOn(o)) die("онлайн-ключ (keySource \"server\") пока не поддержан для web");
     // Resolve before touching generated output; always reset the cached mode.
     std::string exceptionVars;
     try { exceptionVars=aiverse::build::webExceptionCmakeVars(o.gameJson); }
@@ -1557,7 +1587,7 @@ void buildWeb(const Game& g, Options& o) {
     std::string gen_ = findTool("ninja").empty() ? "" : " -G Ninja";
     aiverse::build::PluginSet plugins = pluginsFor(o, "web");
     std::string pvar = " -DAIVERSE_PLUGINS_FILE=" + quote(aiverse::build::writePluginsCMake(plugins, bdir / "gen"));
-    mustRun(quote(emcmake) + " cmake -S " + quote(o.engine) + " -B " + quote(bdir) + gen_ + cmakeVars(g, o, gameContent(o), {}) + exceptionVars + warmupVars + packVar(o) + pvar);
+    mustRun(quote(emcmake) + " cmake -S " + quote(o.engine) + " -B " + quote(bdir) + gen_ + cmakeVars(g, o, gameContent(o), {}) + exceptionVars + warmupVars + packVar(o) + pvar + webProtectVar(g, o, bdir));
     step("Web: сборка");
     mustRun("cmake --build " + quote(bdir) + " --target aiverse_client -j " + std::to_string(o.jobs));
     fs::create_directories(out);
@@ -1900,12 +1930,16 @@ int main(int argc, char** argv) {
             if (o.precompileMetal) die("защищённая сборка: --precompile-metal собирает с распакованным контентом и несовместим с защитой");
             protectedKey(o);   // eager: fills o.protectKey / keyReady
             o.keyLayout = aiverse::pack::randomKeyLayout();
+            {
+                const aiverse::pack::Key r = aiverse::pack::randomKey();
+                std::memcpy(&o.obfSeed, r.data(), sizeof o.obfSeed);
+                o.obfSeed &= 0x7fffffffffffffffull;
+                if (!o.obfSeed) o.obfSeed = 1;
+            }
             if (ks == "server") {
                 const std::string url = keyServerOf(o);
                 if (!validKeyServer(url))
                     die("protection.keyServer: нужен адрес https://… сервера ключей (http допустим только для localhost / 127.0.0.1), получено \"" + url + "\"");
-                if (!o.estimate && (o.target == "web" || o.target == "all"))
-                    die("онлайн-ключ (keySource \"server\") пока не поддержан для web; соберите web с keySource \"derived\" или без защиты");
                 const aiverse::pack::Key a = aiverse::pack::randomKey(), b = aiverse::pack::randomKey();
                 o.buildSecret = aiverse::pack::randomKey();
                 std::memcpy(o.buildId.data(), a.data(), o.buildId.size());

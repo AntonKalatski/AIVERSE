@@ -41,6 +41,10 @@ function(aiverse_native_module)
     target_include_directories(aiverse_native_${M_ID} PRIVATE "${AIVERSE_NATIVE_ENGINE_ROOT}")
     target_compile_features(aiverse_native_${M_ID} PRIVATE cxx_std_20)
     set_target_properties(aiverse_native_${M_ID} PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    # Protected build: AIVERSE_OBF(...) in the module hides marked strings / constants (engine/core/Obfuscate.h).
+    if(AIVERSE_PROTECT_OBF_SEED)
+        target_compile_definitions(aiverse_native_${M_ID} PRIVATE AIVERSE_OBFUSCATE=1 "AIVERSE_OBF_SEED=${AIVERSE_PROTECT_OBF_SEED}ull")
+    endif()
     target_sources(aiverse_native_modules INTERFACE $<TARGET_OBJECTS:aiverse_native_${M_ID}>)
     if(AIVERSE_NATIVE_HOT_RELOAD AND NOT EMSCRIPTEN AND NOT ANDROID AND NOT IOS)
         aiverse_native_hot_library(TARGET aiverse_native_${M_ID}_hot ID ${M_ID}

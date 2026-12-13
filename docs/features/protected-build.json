@@ -33,7 +33,11 @@
     "docs/protected-build.md",
     "engine/platform/android/PlatformAndroid.cpp",
     "engine/render/TextureCache.cpp",
-    "engine/render/Model.cpp"
+    "engine/render/Model.cpp",
+    "engine/core/Obfuscate.h",
+    "engine/game/native/Build.cmake",
+    "platform/web/protect-activate.js",
+    "platform/web/shell.html"
   ],
   "traits": {
     "editable": false,
@@ -44,13 +48,14 @@
   "checks": {
     "implementation": {
       "status": "pass",
-      "note": "Stages 1-3 on main: encrypted RPAK codec (PackCrypto, XChaCha20-Poly1305), offline derived key (ProtectedKey, --protect / game.json protection), symbol stripping (AIVERSE_PROTECT_STRIP). Squashes c627f572, 45c8b39e, 847280ca. Stage 4 (online key, Studio card, MCP protect) and Stage 5 (per-build key layout, content binding, wiped plaintext buffers, anti-debug) on the feature branch.",
+      "note": "Stages 1-3 on main: encrypted RPAK codec (PackCrypto, XChaCha20-Poly1305), offline derived key (ProtectedKey, --protect / game.json protection), symbol stripping (AIVERSE_PROTECT_STRIP). Squashes c627f572, 45c8b39e, 847280ca. Stage 4 (online key, Studio card, MCP protect) and Stage 5 (per-build key layout, content binding, wiped plaintext buffers, anti-debug) on the feature branch. Stage 6 (4.1.0): sealed TOC, online key for Web, native code obfuscation (hidden literals/constants, per-build code layout).",
       "evidence": [
         "docs/agent-handoffs/protected-build-stage1.md",
         "docs/agent-handoffs/protected-build-stage2.md",
         "docs/agent-handoffs/protected-build-stage3.md",
         "docs/agent-handoffs/protected-build-stage4.md",
-        "docs/agent-handoffs/protected-build-stage5.md"
+        "docs/agent-handoffs/protected-build-stage5.md",
+        "docs/agent-handoffs/protected-build-stage6.md"
       ]
     },
     "architecture": {
@@ -64,12 +69,13 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "Pack::open key overload, PackWriter WriteOptions{encrypt,key}, protectedBuildKey(), PackCrypto::randomKey(); aiversebuild --protect. Stage 4: ServerConfig/unlockGrant/fetchServerGrant, platform::protectionStatus(). Stage 5: KeyLayout/wrapBuildKey, Pack::tocDigest/setVerifyReads, acceptProtectedPack, debuggerAttached.",
+      "note": "Pack::open key overload, PackWriter WriteOptions{encrypt,key}, protectedBuildKey(), PackCrypto::randomKey(); aiversebuild --protect. Stage 4: ServerConfig/unlockGrant/fetchServerGrant, platform::protectionStatus(). Stage 5: KeyLayout/wrapBuildKey, Pack::tocDigest/setVerifyReads, acceptProtectedPack, debuggerAttached. Stage 6: kFlagTocEncrypted/tocNonce, WriteOptions::encryptToc, forgetWebGrant, engine/core/Obfuscate.h (AIVERSE_OBF, AIVERSE_OBF_U32/U64).",
       "evidence": [
         "docs/agent-handoffs/protected-build-stage1.md",
         "docs/agent-handoffs/protected-build-stage2.md",
         "docs/agent-handoffs/protected-build-stage4.md",
-        "docs/agent-handoffs/protected-build-stage5.md"
+        "docs/agent-handoffs/protected-build-stage5.md",
+        "docs/agent-handoffs/protected-build-stage6.md"
       ]
     },
     "skill": {
@@ -88,10 +94,11 @@
     },
     "studio": {
       "status": "pass",
-      "note": "Build panel Protection card: mode, symbol strip, anti-debug, key server; native studio.buildProtection. Captures in the handoffs.",
+      "note": "Build panel Protection card: mode, symbol strip, code obfuscation, anti-debug, key server (Web CORS note); native studio.buildProtection. Captures in the handoffs.",
       "evidence": [
         "docs/agent-handoffs/protected-build-stage4.md",
-        "docs/agent-handoffs/protected-build-stage5.md"
+        "docs/agent-handoffs/protected-build-stage5.md",
+        "docs/agent-handoffs/protected-build-stage6.md"
       ]
     },
     "inspector": {
@@ -101,11 +108,12 @@
     },
     "persistence": {
       "status": "pass",
-      "note": "game.json \"protection\" block: encryptAssets, keySource derived|server, keyServer, offlineAfterActivation, stripSymbols, antiDebug.",
+      "note": "game.json \"protection\" block: encryptAssets, keySource derived|server, keyServer, offlineAfterActivation, stripSymbols, antiDebug, obfuscateCode.",
       "evidence": [
         "docs/agent-handoffs/protected-build-stage2.md",
         "docs/agent-handoffs/protected-build-stage4.md",
-        "docs/agent-handoffs/protected-build-stage5.md"
+        "docs/agent-handoffs/protected-build-stage5.md",
+        "docs/agent-handoffs/protected-build-stage6.md"
       ]
     },
     "graphs": {
@@ -153,13 +161,14 @@
     },
     "handoff": {
       "status": "pass",
-      "note": "Handoffs for stages 1-5 written.",
+      "note": "Handoffs for stages 1-6 written.",
       "evidence": [
         "docs/agent-handoffs/protected-build-stage1.md",
         "docs/agent-handoffs/protected-build-stage2.md",
         "docs/agent-handoffs/protected-build-stage3.md",
         "docs/agent-handoffs/protected-build-stage4.md",
-        "docs/agent-handoffs/protected-build-stage5.md"
+        "docs/agent-handoffs/protected-build-stage5.md",
+        "docs/agent-handoffs/protected-build-stage6.md"
       ]
     },
     "documentation": {

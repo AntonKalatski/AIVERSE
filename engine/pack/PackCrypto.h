@@ -28,6 +28,8 @@ inline void wipeString(std::string& s) { if (!s.empty()) wipeBytes(s.data(), s.s
 // Nonce for the blob at (chunk, offset) of a build identified by contentHash. Deterministic, so the
 // reader reproduces it from the TOC entry alone.
 std::array<uint8_t, 24> deriveNonce(uint64_t contentHash, uint8_t chunk, uint64_t offset);
+// Nonce of the sealed table of contents (kFlagTocEncrypted): its own domain, never equal to a blob nonce.
+std::array<uint8_t, 24> tocNonce(uint64_t contentHash);
 
 // out = ciphertext(plain.size()) || mac(16). Returns plain.size() + kPackMacSize bytes.
 std::string sealBytes(const Key& key, const std::array<uint8_t, 24>& nonce, const std::string& plain);

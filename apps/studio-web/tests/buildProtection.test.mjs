@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { MODES, modeChanges, protectionDiff, protectionMode, protectionNotes, protectionSettings, validKeyServer } from '../src/panels/buildProtectionLogic.ts';
 
 test('protection defaults match the build tool: off, strip on, offline key, offline start allowed', () => {
-  assert.deepEqual(protectionSettings(undefined), {encryptAssets:false,stripSymbols:true,keySource:'derived',keyServer:'',offlineAfterActivation:true,antiDebug:false});
+  assert.deepEqual(protectionSettings(undefined), {encryptAssets:false,stripSymbols:true,keySource:'derived',keyServer:'',offlineAfterActivation:true,antiDebug:false,obfuscateCode:true});
   assert.equal(protectionMode(protectionSettings(null)), 'off');
   assert.equal(protectionSettings({keySource:'bogus'}).keySource, 'derived');
 });
@@ -18,7 +18,7 @@ test('mode selector maps to game.json fields and back, keeping the other setting
     assert.equal(next.keyServer, 'https://k.example/a');
   }
   assert.ok(MODES.basic.does && MODES.basic.outcome && MODES.basic.cost);
-  assert.ok(MODES.strengthened.cost.includes('Web'));
+  assert.ok(MODES.strengthened.cost.includes('CORS'));
 });
 
 test('key server rule mirrors validKeyServerUrl', () => {
@@ -28,10 +28,11 @@ test('key server rule mirrors validKeyServerUrl', () => {
     assert.ok(!validKeyServer(bad), bad);
 });
 
-test('notes warn about Debug, Web online key and a missing server', () => {
+test('notes warn about Debug, the Web key server CORS and a missing server', () => {
   const strengthened = protectionSettings({encryptAssets:true,keySource:'server'});
   const notes = protectionNotes(strengthened,'web','Debug');
   assert.equal(notes.length, 3);
+  assert.ok(notes.some(n => n.includes('CORS')));
   assert.deepEqual(protectionNotes({...strengthened,keyServer:'https://k.example'},'android','Release'), []);
   assert.deepEqual(protectionNotes(protectionSettings({}),'web','Debug'), []);
 });

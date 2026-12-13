@@ -3079,7 +3079,7 @@ Json StudioSession::buildRequest(const std::string& method, const Json& params) 
         if (!changes.isObject()) throw std::runtime_error("Expected protection settings.");
         Json next=original.isObject()?original:Json::object();
         for (const auto& [key,value]:changes.members()) {
-            if (key=="encryptAssets" || key=="stripSymbols" || key=="offlineAfterActivation" || key=="antiDebug") {
+            if (key=="encryptAssets" || key=="stripSymbols" || key=="offlineAfterActivation" || key=="antiDebug" || key=="obfuscateCode") {
                 if (value.type()!=Json::Type::Bool) throw std::runtime_error("Expected a boolean protection setting: "+key);
             } else if (key=="keySource") {
                 if (!value.isString() || (value.str()!="derived" && value.str()!="server"))

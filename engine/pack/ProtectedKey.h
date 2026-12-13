@@ -113,6 +113,9 @@ bool unlockGrant(const ServerConfig& config, const ServerGrant& grant, Key& out,
 
 // Blocking request for this build's grant: POST config.url {"schema":1,"build":"<hex>","game":...}.
 // Native only (waits on the platform HTTP stack); the web build refuses. No redirects, small reply.
+// Web: drop the grant protect-activate.js kept in localStorage (it did not unlock), so the next visit
+// activates again. No-op on native.
+void forgetWebGrant(const ServerConfig& config);
 bool fetchServerGrant(const ServerConfig& config, const std::string& gameId, uint32_t timeoutMs,
                       ServerGrant& out, std::string* error);
 

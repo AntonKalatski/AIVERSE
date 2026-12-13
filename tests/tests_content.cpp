@@ -569,16 +569,31 @@ TEST(pack_encrypted_round_trip) {
     CHECK(p->read("data/copy.txt", out, true) && out == big);              // de-duplicated blob decodes
     CHECK(p->read("tiny.bin", out, true) && out == std::string("\x01\x02\x03", 3));
 
-    // No key: paths visible, data not.
-    auto noKey = Pack::open(memorySource(bytes));
+    // No key: the sealed table of contents does not open, so not even the file names are readable.
+    CHECK(bytes.find("rules.json") == std::string::npos && bytes.find("data/big.txt") == std::string::npos);
+    std::string why;
+    CHECK(Pack::open(memorySource(bytes), &why) == nullptr && why.find("key") != std::string::npos);
+
+    // Wrong key: the TOC seal rejects it before any file is touched.
+    Key bad = key;
+    bad[0] ^= 0xff;
+    CHECK(Pack::open(memorySource(bytes), &bad) == nullptr);
+
+    // A flipped byte in the sealed TOC (the end of the file) is caught by its MAC.
+    std::string badToc = bytes;
+    badToc[badToc.size() - 3] ^= 0x01;
+    CHECK(Pack::open(memorySource(badToc), &key) == nullptr);
+
+    // encryptToc = false (older protected packs): paths visible, data not; wrong key fails on read.
+    WriteOptions openToc = opt;
+    openToc.encryptToc = false;
+    std::string visible;
+    CHECK(w.writeToString(visible, openToc));
+    auto noKey = Pack::open(memorySource(visible));
     CHECK(noKey && noKey->encrypted() && !noKey->hasKey());
     CHECK(noKey && noKey->contains("rules.json"));
     CHECK(noKey && !noKey->read("rules.json", out));
-
-    // Wrong key: AEAD rejects it.
-    Key bad = key;
-    bad[0] ^= 0xff;
-    auto wrong = Pack::open(memorySource(bytes), &bad);
+    auto wrong = Pack::open(memorySource(visible), &bad);
     CHECK(wrong && !wrong->read("rules.json", out));
 
     // A flipped byte in the first blob's ciphertext is caught by the MAC on that entry.
@@ -641,7 +656,7 @@ TEST(protected_key_layout_and_binding) {
     if (!p || !u) return;
     const std::array<uint8_t, 32> zero{};
     CHECK(p->tocDigest() != zero && u->tocDigest() == zero);
-    auto again = Pack::open(memorySource(bytes));                  // digest needs no key
+    auto again = Pack::open(memorySource(bytes), &k);              // same digest on every open
     CHECK(again && again->tocDigest() == p->tocDigest());
     PackWriter w2;
     CHECK(w2.addData("game.json", R"({"name":"other"})"));

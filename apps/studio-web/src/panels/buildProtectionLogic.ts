@@ -13,6 +13,7 @@ export function protectionSettings(raw: Partial<StudioProtection> | null | undef
     keyServer: typeof p.keyServer === 'string' ? p.keyServer : '',
     offlineAfterActivation: p.offlineAfterActivation !== false,
     antiDebug: p.antiDebug === true,
+    obfuscateCode: p.obfuscateCode !== false,
   };
 }
 
@@ -47,7 +48,7 @@ export const MODES: Record<ProtectionMode, ModeInfo> = {
   basic: {
     label: 'Basic · offline key',
     summary: 'Encrypted content, key hidden in the game',
-    does: 'Every file in the content pack is encrypted (XChaCha20-Poly1305) and decrypted in memory when it loads. ' +
+    does: 'Every file in the content pack and the pack\'s file list are encrypted (XChaCha20-Poly1305); files are decrypted in memory when they load. ' +
       'A new key is generated for each build and hidden in the game binary in a layout unique to that build. ' +
       'Plaintext copies are wiped right after upload, and the game opens only its own content pack.',
     outcome: 'Generic unpackers and AI-assisted extraction get nothing usable; tampered files are rejected. ' +
@@ -63,13 +64,17 @@ export const MODES: Record<ProtectionMode, ModeInfo> = {
       'Neither the game nor the server data alone opens the content.',
     cost: 'The first launch on each device needs the internet and a key server you run. Each build writes its ' +
       'activation record to Builds/protected-keys/ for upload (reference server: tools/protected_build/key_server.py). ' +
-      'Not available for Web yet.',
+      'Web: the page activates before the game starts, so your server must allow the game\'s site (CORS).',
   },
 };
 
 export const STRIP_INFO = 'Hides internal function names and strips the symbol table of Release binaries ' +
   '(Web: the WebAssembly name section). The code is harder to read; behaviour does not change. ' +
-  'Deep control-flow obfuscation is not available yet.';
+  'Control-flow flattening is not available.';
+
+export const OBFUSCATE_INFO = 'Hides the engine\'s protection strings and constants, and the ones you mark with ' +
+  'AIVERSE_OBF(...) in your native modules, with a new seed for every build. On Android and Linux the linker also ' +
+  'shuffles the code layout per build, so a pattern found in one build does not match the next.';
 
 export const ANTIDEBUG_INFO = 'The game refuses to open its content while a debugger is attached ' +
   '(Windows, macOS, iOS, Linux and Android). A speed bump against stepping through the key code, not a wall: ' +
@@ -82,7 +87,7 @@ export function protectionNotes(p: StudioProtection, target: string, config: str
   if (mode === 'off') return notes;
   if (markupRelease) notes.push('MARKUP in Release is on: a protected build cannot carry MARKUP, LivePatch and the Agent Bridge. Turn MARKUP in Release off to apply protection.');
   if (config === 'Debug') notes.push('Debug builds are never protected (MARKUP, LivePatch and Agent Bridge stay available). Choose Release to build protected.');
-  if (mode === 'strengthened' && target === 'web') notes.push('Web builds cannot use the online key yet: the Web build will stop. Use Basic for Web.');
+  if (mode === 'strengthened' && target === 'web') notes.push('Web: your key server must allow the game\'s site (CORS), for example key_server.py --allow-origin https://your.site.');
   if (mode === 'strengthened' && !validKeyServer(p.keyServer)) notes.push('Enter the key server address: https://… (plain http only for localhost testing).');
   return notes;
 }

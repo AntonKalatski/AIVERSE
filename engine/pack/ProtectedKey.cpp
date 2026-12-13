@@ -4,8 +4,12 @@
 #include "Sha256.h"   // toHex
 #include "http/HttpRequest.h"
 #include "third_party/monocypher/monocypher.h"
+#include "engine/core/Obfuscate.h"   // protected builds: no telltale strings / constants (Stage 6)
 
 #include <atomic>
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif
 #include <cstdio>
 #include <cstdlib>
 #if defined(_WIN32)
@@ -33,28 +37,42 @@ namespace aiverse::pack {
 namespace {
 // Fixed in-code secret. Not a secret from a determined reverse engineer (it is in the binary); its
 // job is only to keep the scrambled key from being a usable constant that a scanner can lift whole.
-constexpr uint8_t kScrambleSecret[32] = {
-    0x9e, 0x37, 0x79, 0xb9, 0x7f, 0x4a, 0x7c, 0x15, 0xf3, 0x9c, 0xc0, 0x60, 0x5c, 0xed, 0xc8, 0x34,
-    0x8d, 0x2e, 0x1b, 0x6a, 0x51, 0xa4, 0x00, 0xff, 0x62, 0x13, 0xd7, 0x29, 0x44, 0x8b, 0xe1, 0x05,
+// Bytes (little-endian words): 9e3779b97f4a7c15 f39cc0605cedc834 8d2e1b6a51a400ff 6213d729448be105. In a
+// protected build the words are hidden (AIVERSE_OBF_U64), so the array is not a findable constant.
+struct ScrambleSecret {
+    uint8_t bytes[32];
+    ScrambleSecret() {
+        const uint64_t w[4] = {AIVERSE_OBF_U64(0x157c4a7fb9793799ull), AIVERSE_OBF_U64(0x34c8ed5c60c09cf3ull),
+                               AIVERSE_OBF_U64(0xff00a4516a1b2e8dull), AIVERSE_OBF_U64(0x05e18b4429d71362ull)};
+        for (int i = 0; i < 32; ++i) bytes[i] = uint8_t(w[i / 8] >> (8 * (i % 8)));
+    }
+    ~ScrambleSecret() { crypto_wipe(bytes, sizeof bytes); }
 };
+// msg = domain | tail (domains are AIVERSE_OBF strings: invisible to `strings` in a protected build).
+std::string domainMessage(const std::string& domain, const uint8_t* tail, size_t size) {
+    std::string msg = domain;
+    msg.append(reinterpret_cast<const char*>(tail), size);
+    return msg;
+}
 } // namespace
 
 Key scrambleKey(const Key& k) {
+    const ScrambleSecret secret;
     uint8_t stream[32];
-    crypto_blake2b(stream, sizeof stream, kScrambleSecret, sizeof kScrambleSecret);
+    crypto_blake2b(stream, sizeof stream, secret.bytes, sizeof secret.bytes);
     Key out{};
     for (size_t i = 0; i < out.size(); ++i) out[i] = uint8_t(k[i] ^ stream[i]);
     return out;
 }
 
 namespace {
-constexpr char kLayoutDomain[] = "aiverse-protect-layout-v1";
 Key layoutPad(const Key& share) {
-    uint8_t msg[sizeof kLayoutDomain - 1 + 32];
-    std::memcpy(msg, kLayoutDomain, sizeof kLayoutDomain - 1);
-    std::memcpy(msg + sizeof kLayoutDomain - 1, share.data(), share.size());
+    std::string msg = domainMessage(AIVERSE_OBF("aiverse-protect-layout-v1"), share.data(), share.size());
+    const ScrambleSecret secret;
     Key pad{};
-    crypto_blake2b_keyed(pad.data(), pad.size(), kScrambleSecret, sizeof kScrambleSecret, msg, sizeof msg);
+    crypto_blake2b_keyed(pad.data(), pad.size(), secret.bytes, sizeof secret.bytes,
+                         reinterpret_cast<const uint8_t*>(msg.data()), msg.size());
+    wipeString(msg);
     return pad;
 }
 #if defined(AIVERSE_PROTECTED_KEY)
@@ -122,10 +140,11 @@ void maskWithLayout(uint8_t* data, size_t size, const KeyLayout& layout) {
     Key block{};
     for (size_t i = 0; i < size; ++i) {
         if (i % 32 == 0) {   // BLAKE2b-256(key = share, "aiverse-protect-mask-v1" | block index)
-            uint8_t msg[24 + 8] = "aiverse-protect-mask-v1";
+            std::string msg = AIVERSE_OBF("aiverse-protect-mask-v1");
+            msg.push_back('\0');   // 24-byte domain field, as before
             const uint64_t n = i / 32;
-            for (int b = 0; b < 8; ++b) msg[24 + b] = uint8_t(n >> (8 * b));
-            crypto_blake2b_keyed(block.data(), 32, layout.share.data(), 32, msg, sizeof msg);
+            for (int b = 0; b < 8; ++b) msg.push_back(char(uint8_t(n >> (8 * b))));
+            crypto_blake2b_keyed(block.data(), 32, layout.share.data(), 32, reinterpret_cast<const uint8_t*>(msg.data()), msg.size());
         }
         data[i] ^= block[i % 32];
     }
@@ -199,8 +218,6 @@ bool debuggerAttached() {
 
 // ---- online ("server") key source ----------------------------------------------------------------
 namespace {
-constexpr char kGrantDomain[] = "aiverse-protect-grant-v1";
-constexpr char kCheckDomain[] = "aiverse-protect-kcv-v1";
 
 // Value of a top-level string field "name":"..." in a small JSON object (no escapes needed: hex only).
 bool jsonString(const std::string& body, const char* name, std::string& out) {
@@ -220,12 +237,10 @@ void fail(std::string* error, const std::string& why) { if (error) *error = why;
 } // namespace
 
 Key wrapServerKey(const Key& buildSecret, const BuildId& build, const GrantNonce& nonce, const Key& k) {
-    uint8_t msg[sizeof kGrantDomain - 1 + 16 + 24];
-    std::memcpy(msg, kGrantDomain, sizeof kGrantDomain - 1);
-    std::memcpy(msg + sizeof kGrantDomain - 1, build.data(), build.size());
-    std::memcpy(msg + sizeof kGrantDomain - 1 + 16, nonce.data(), nonce.size());
+    std::string msg = domainMessage(AIVERSE_OBF("aiverse-protect-grant-v1"), build.data(), build.size());
+    msg.append(reinterpret_cast<const char*>(nonce.data()), nonce.size());
     uint8_t pad[32];
-    crypto_blake2b_keyed(pad, sizeof pad, buildSecret.data(), buildSecret.size(), msg, sizeof msg);
+    crypto_blake2b_keyed(pad, sizeof pad, buildSecret.data(), buildSecret.size(), reinterpret_cast<const uint8_t*>(msg.data()), msg.size());
     Key out{};
     for (size_t i = 0; i < out.size(); ++i) out[i] = uint8_t(k[i] ^ pad[i]);
     crypto_wipe(pad, sizeof pad);
@@ -233,12 +248,10 @@ Key wrapServerKey(const Key& buildSecret, const BuildId& build, const GrantNonce
 }
 
 KeyCheck keyCheck(const Key& k) {
-    uint8_t msg[sizeof kCheckDomain - 1 + 32];
-    std::memcpy(msg, kCheckDomain, sizeof kCheckDomain - 1);
-    std::memcpy(msg + sizeof kCheckDomain - 1, k.data(), k.size());
+    std::string msg = domainMessage(AIVERSE_OBF("aiverse-protect-kcv-v1"), k.data(), k.size());
     uint8_t h[32];
-    crypto_blake2b(h, sizeof h, msg, sizeof msg);
-    crypto_wipe(msg, sizeof msg);
+    crypto_blake2b(h, sizeof h, reinterpret_cast<const uint8_t*>(msg.data()), msg.size());
+    wipeString(msg);
     KeyCheck out{};
     std::memcpy(out.data(), h, out.size());
     return out;
@@ -354,11 +367,47 @@ bool unlockGrant(const ServerConfig& config, const ServerGrant& grant, Key& out,
     return true;
 }
 
+#if defined(__EMSCRIPTEN__)
+namespace {
+// Web: platform/web/protect-activate.js (--pre-js) activates before main() and leaves the key server's
+// reply in Module.aiverseGrant, or the reason in Module.aiverseGrantError. Both are read once and cleared.
+EM_JS_DEPS(aiverse_protect_grant, "$stringToNewUTF8,$UTF8ToString");
+EM_JS(char*, aiverse_take_grant, (int wantError), {
+    var key = wantError ? 'aiverseGrantError' : 'aiverseGrant';
+    var v = (typeof Module !== 'undefined' && typeof Module[key] === 'string') ? Module[key] : '';
+    if (Module) Module[key] = undefined;
+    return stringToNewUTF8(v);
+});
+EM_JS(void, aiverse_forget_grant, (const char* build), {
+    try { localStorage.removeItem('aiverse-grant-' + UTF8ToString(build)); } catch (e) {}
+});
+std::string takeGrant(bool error) {
+    char* s = aiverse_take_grant(error ? 1 : 0);
+    std::string out = s ? s : "";
+    std::free(s);
+    return out;
+}
+} // namespace
+#endif
+
+void forgetWebGrant(const ServerConfig& config) {
+#if defined(__EMSCRIPTEN__)
+    aiverse_forget_grant(toHex(config.build.data(), config.build.size()).c_str());
+#else
+    (void)config;
+#endif
+}
+
 bool fetchServerGrant(const ServerConfig& config, const std::string& gameId, uint32_t timeoutMs,
                       ServerGrant& out, std::string* error) {
 #if defined(__EMSCRIPTEN__)
-    (void)config; (void)gameId; (void)timeoutMs; (void)out;
-    return fail(error, "online key is not supported in web builds yet"), false;
+    (void)gameId; (void)timeoutMs;
+    const std::string body = takeGrant(false);
+    if (body.empty()) {
+        const std::string why = takeGrant(true);
+        return fail(error, why.empty() ? "this web build was not activated (missing protect-activate.js)" : why), false;
+    }
+    return parseGrant(body, config.build, out, error);
 #else
     struct Wait { std::mutex m; std::condition_variable cv; bool done = false; HttpReply reply; };
     auto wait = std::make_shared<Wait>();

@@ -24,6 +24,8 @@ struct WriteOptions {
     // the blob's location, so no randomness enters the file. The pack never stores the key.
     bool encrypt = false;
     Key key{};
+    // With encrypt: also seal the table of contents (kFlagTocEncrypted), hiding file names and sizes.
+    bool encryptToc = true;
 };
 
 struct WriteStats {

@@ -18,9 +18,10 @@ servers), not here.
 | `offlineAfterActivation` | `true` | `"server"`: keep the activation on the device so later launches work offline. `false`: every launch asks the server. |
 | `stripSymbols` | `true` | While protected: hidden symbol visibility and stripped symbol tables. |
 | `antiDebug` | `false` | While protected: the game refuses to open its content while a debugger is attached. |
+| `obfuscateCode` | `true` | While protected: hidden protection strings / constants and `AIVERSE_OBF(...)` marks with a per-build seed; per-build code layout where the linker is lld. |
 
 Edit them in Studio (Build panel → **Protection** card: mode, symbol strip, key server, with a description of
-what each mode does and costs, anti-debug), through MCP `set_manifest {path: "protection"}`, or by hand. A one-off
+what each mode does and costs, code obfuscation, anti-debug), through MCP `set_manifest {path: "protection"}`, or by hand. A one-off
 protected build without changing `game.json`: `aiversebuild --protect` / MCP `build_start {protect: true}`.
 
 Release only: a Debug build of a protected project is built unprotected (MARKUP, LivePatch and the Agent
@@ -32,8 +33,8 @@ Bridge keep working); an explicit `--protect` with Debug is an error. "MARKUP in
 | Studio mode | Fields | What it does | Result | Cost |
 |---|---|---|---|---|
 | Off | `encryptAssets: false` | Ordinary build. | Any `.rpak` tool unpacks the content. | — |
-| Basic · offline key | `encryptAssets: true`, `keySource: "derived"` | Every packed file is AEAD-encrypted (XChaCha20-Poly1305), decrypted in memory on read. A fresh key per build, compiled in with a layout unique to the build; the game opens only its own pack and wipes plaintext after use. | Generic unpackers get nothing; tampered files are rejected. The key can be recovered from the binary by a determined reverse engineer. | +16 bytes per file; works offline; all platforms. |
-| Strengthened · online key | `keySource: "server"`, `keyServer` | Content encrypted; the key is not in the game. First launch on a device activates with your key server. | A copied build does not start without your server; leaked builds can be revoked. Neither the binary nor the server data alone opens the content. | Internet on first launch per device; you run a key server; not for Web yet. |
+| Basic · offline key | `encryptAssets: true`, `keySource: "derived"` | Every packed file and the pack's file list (TOC) are AEAD-encrypted (XChaCha20-Poly1305), decrypted in memory on read. A fresh key per build, compiled in with a layout unique to the build; the game opens only its own pack and wipes plaintext after use. | Generic unpackers get nothing; tampered files are rejected. The key can be recovered from the binary by a determined reverse engineer. | +16 bytes per file; works offline; all platforms. |
+| Strengthened · online key | `keySource: "server"`, `keyServer` | Content encrypted; the key is not in the game. First launch on a device activates with your key server. | A copied build does not start without your server; leaked builds can be revoked. Neither the binary nor the server data alone opens the content. | Internet on first launch per device; you run a key server (Web: it must allow the game's site, CORS). |
 
 ## How it works
 
@@ -101,9 +102,38 @@ everything around it.
 
 `aiversebuild` refuses `--no-pack` and `--precompile-metal` with protection: both ship loose content.
 
+**Sealed table of contents** (Stage 6). New protected packs also seal the stored TOC (`kFlagTocEncrypted`,
+nonce `tocNonce(contentHash)` in its own domain): without the key a `.rpak` shows neither file names nor sizes nor
+the chunk table, and `Pack::open` fails ("the table of contents needs the build's key"). Older protected packs
+(TOC in the clear) still open.
+
+**Online key for Web** (Stage 6). Web builds with `keySource: "server"` link `platform/web/protect-activate.js`
+(`--pre-js`; aiversebuild fills in the key server URL, build id, game id and `offlineAfterActivation`). Before
+`main()` the page POSTs the same activation request as the native game (`fetch`, no redirects, 15 s, reply
+≤ 4 KiB) and leaves the reply in `Module.aiverseGrant`; the module unwraps it with the build secret compiled into
+the WebAssembly and checks the kcv, exactly as on native. With `offlineAfterActivation` the grant is kept in
+`localStorage` (`aiverse-grant-<build id>`); a grant that does not unlock is forgotten so the next visit
+activates again. The browser calls your server from the game's page, so the server must allow that origin:
+`key_server.py --allow-origin https://your.site` (`*` for local tests) answers CORS and the preflight. The URL
+and build id are visible in the page — they are in every request anyway; the grant alone opens nothing.
+
+**Native code obfuscation** (Stage 6, `obfuscateCode`). `aiversebuild` draws a seed per build
+(`AIVERSE_PROTECT_OBF_SEED`):
+
+- `engine/core/Obfuscate.h`: `AIVERSE_OBF("text")`, `AIVERSE_OBF_U32(x)`, `AIVERSE_OBF_U64(x)`. With
+  `AIVERSE_OBFUSCATE` the literal or constant is XOR-encrypted at compile time with a keystream from the seed,
+  the line and a counter, and decrypted on use through a volatile key read (so the optimizer cannot fold it
+  back). Without it the macros are the plain value. The engine's protection code (domain strings, scramble
+  secret) uses it, and every project native module gets the define: mark the strings and constants your own
+  licence or anti-cheat logic depends on.
+- Where the linker is lld (Android NDK; Linux when `-fuse-ld=lld` links) Release objects use
+  `-ffunction-sections` and the link shuffles `.text.*` with the seed (`--shuffle-sections`), so offsets and byte
+  patterns differ from build to build.
+- Not done on purpose: control-flow flattening. It needs an LLVM pass plugin, which Apple's clang (iOS/macOS)
+  cannot load and Android/Web toolchains do not ship; the string/constant hiding and per-build layout work on
+  every toolchain.
+
 ## Not yet
 
-- Online key for Web (the loader would have to activate before the module starts); Web builds with
-  `keySource: "server"` stop with an error — use Basic for Web.
-- Table-of-contents encryption (file names are visible), LLVM control-flow obfuscation of marked native
-  modules, a self-hash of the executable on desktop.
+- Self-hash of the executable on desktop (mobile relies on OS code signing).
+- Control-flow flattening (see above).
