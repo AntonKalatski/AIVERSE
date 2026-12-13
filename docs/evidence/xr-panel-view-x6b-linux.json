@@ -1,0 +1,11 @@
+{
+  "sha": "15ea9ce27bca9a4f493d342a5352420a7cd2b9c2",
+  "argv": [
+    "bash",
+    "-c",
+    "for f in '' -DAIVERSE_NUMERIC_FLOAT=1; do c++ -std=c++20 -Wall -Wextra -Werror -pedantic $f -I . -I libraries/include tests/xr/xr_panel_view_tests.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/pvt-ev && /tmp/pvt-ev || exit 1; done && source /tmp/emsdk/emsdk_env.sh >/dev/null 2>&1 && bash demos/xr-room/build.sh /tmp/webxr-build /tmp/xr-room-site/xr-ev6 2>&1 | grep -v '^shared:INFO'; (cd /tmp/xr-room-site/xr-ev6 && sha256sum index.data index.html index.js index.wasm) && node demos/xr-room/check.cjs http://127.0.0.1:8767/xr-ev6/index.html /tmp/xr-cap4"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-panel-view-x6b-linux.log.txt",
+  "sha256": "d16ef924b8e490a4972ba5ead2fb1a506b659de1defb601c084e0a2afdebbdd7"
+}

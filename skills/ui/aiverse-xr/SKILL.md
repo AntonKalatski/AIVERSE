@@ -21,6 +21,7 @@ validated commands.
 | Grab and throw | `XrGrabbable`, `applyXrGrabCommands()`, `XrGrabDriver`, `driveHeldBodies()` | `engine/xr/XrGrab.h` |
 | Teleport | `XrTeleporter`, `applyXrTeleportCommands()`, `XrTeleportDriver`, `physicsArcRay()` | `engine/xr/XrTeleport.h` |
 | UI panels in the world | `XrWorldPanel`, `XrWorldUiDriver` (events for the panel's `UiLayer`) | `engine/xr/XrWorldUi.h` |
+| Drawing a panel, laser, cursor | `XrPanelView` (UiLayer into a target, quad in Renderer3D), `xrLaser()` | `engine/xr/XrPanelView.h` |
 | Phone AR | `ArSession`, `ArSceneSync`, `ArAttached`, `ArRecordedBackend`, `ArRecorder` | `engine/xr/ArSession.h` |
 | Browser XR | `webxr.js` packer, `decodeWebXrFrame()`, `WebXrArBackend` | `engine/platform/web/webxr.js`, `engine/xr/WebXrProtocol.h` |
 | Saves | `registerXrRigPersistence(sim)` (rig, grabbable, held, teleporter, panel) | `engine/xr/XrRigPersistence.h` |
@@ -56,6 +57,7 @@ validated commands.
 - Do not read OpenXR/WebXR/ARCore/ARKit input outside these hosts or bind devices to gameplay directly.
 - Do not put poses, AR planes or anchors into simulation state; send validated commands.
 - Do not add a second UI system for VR: panels forward ordinary pointer events to `UiLayer`.
+- RmlUi is process-global: one `UiLayer`, so `XrPanelView` keeps ONE live panel (the game's UI moves onto it in XR).
 - Do not claim headset or phone behaviour from Linux tests; report hardware checks as NOT RUN.
 
 ## Tests

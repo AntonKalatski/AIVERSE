@@ -2151,6 +2151,18 @@
         "engine/gfx/gl/GlExternalBlit.h"
       ]
     },
+    "xr-panel-view": {
+      "requires": [
+        "xr-world-ui"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/xr/XrPanelView.h"
+      ]
+    },
     "xr-room": {
       "requires": [
         "xr-webxr-host",

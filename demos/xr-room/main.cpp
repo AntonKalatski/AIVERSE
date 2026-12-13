@@ -1,7 +1,7 @@
 // AIVERSE XR room (roadmap xr-ar X11): one small room played with the shared XR pieces — InputFlow XR bindings,
-// XR rig, grab and throw, teleport — rendered as a stereo pair. In a browser with WebXR (built with AIVERSE_WEB_XR)
+// XR rig, grab and throw, teleport, an in-world UI panel (X6b). In a browser with WebXR (built with AIVERSE_WEB_XR)
 // "Enter VR" / "Enter AR" start a session and each eye is presented into the XR layer; without a headset the page
-// plays a scripted controller (pick up a cube, lift it, teleport) and shows both eyes side by side.
+// plays scripted controllers (pick up a cube, lift it, press a panel button, aim a teleport) and shows the head's view.
 #include "engine/gfx/gl/GlExternalBlit.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
@@ -11,8 +11,15 @@
 #include "engine/xr/XrGrab.h"
 #include "engine/xr/XrRig.h"
 #include "engine/xr/XrTeleport.h"
+#include "engine/xr/XrPanelView.h"
+#include "engine/xr/XrWorldUi.h"
+
+#include <RmlUi/Core.h>
 
 #include <array>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <cmath>
 #include <memory>
 #include <vector>
@@ -44,6 +51,43 @@ xr::WebXrArBackend arBackend;
 double clock = 0;
 int scriptFrame = 0;
 
+// In-world panel: the game's UiLayer drawn on a quad, driven by controller rays (X6, X6b).
+ui::UiLayer uiLayer;
+Entity panel = kNullEntity;
+xr::XrPanelView panelView;
+xr::XrWorldUiDriver worldUi;
+std::array<xr::XrLaser, 2> lasers{};
+int clicks = 0;
+Rml::Element* clicksText = nullptr;
+std::vector<render::float3> cubeHome;
+constexpr const char* kPanelDocument = R"(<rml><head><style>
+body { width: 100%; height: 100%; font-family: ui; color: #E9E4DA; background-color: #12151B; }
+h1 { display: block; font-size: 30dp; padding: 22dp 26dp 6dp 26dp; color: #E9C3A4; }
+p { display: block; font-size: 17dp; padding: 0dp 26dp 14dp 26dp; color: #A7ADB8; }
+button { display: block; margin: 10dp 26dp; padding: 14dp 18dp; font-size: 22dp; background-color: #232A35;
+         border-width: 2dp; border-color: #3B4656; border-radius: 10dp; }
+button:hover { background-color: #2E3A4C; border-color: #8CCBFF; }
+button:active { background-color: #E9C3A4; color: #141210; }
+#clicks { font-size: 18dp; color: #8CCBFF; }
+</style></head><body>
+<h1>XR room</h1>
+<p>Point and pull the trigger.</p>
+<button id="reset">Reset cubes</button>
+<p id="clicks">Presses: 0</p>
+</body></rml>)";
+
+struct ResetListener final : Rml::EventListener {
+    void ProcessEvent(Rml::Event&) override {
+        ++clicks;
+        world.each<xr::XrGrabbable>([](Entity e, xr::XrGrabbable&) {
+            if (world.has<xr::XrHeld>(e)) return;  // a cube in a hand stays there
+            for (std::size_t i = 0; i < cubes.size(); ++i)
+                if (cubes[i] == e) world.get<Transform>(e).pos = {xr::xrReal(cubeHome[i].x), xr::xrReal(cubeHome[i].y), xr::xrReal(cubeHome[i].z)};
+        });
+        if (clicksText) clicksText->SetInnerRML("Presses: " + std::to_string(clicks));
+    }
+} resetListener;
+
 render::float3 f3(const Vec3& v) { return {float(v.x.toDouble()), float(v.y.toDouble()), float(v.z.toDouble())}; }
 render::float3 f3(const ei::XrVec3& v) { return {v.x, v.y, v.z}; }
 ei::XrVec3 xv(const Vec3& v) { return {float(v.x.toDouble()), float(v.y.toDouble()), float(v.z.toDouble())}; }
@@ -72,7 +116,26 @@ void buildScene() {
         world.add<Transform>(c).pos = {xr::xrReal(x), xr::xrReal(0.86f), xr::xrReal(-0.9f)};
         world.add<xr::XrGrabbable>(c);
         cubes.push_back(c);
+        cubeHome.push_back({x, 0.86f, -0.9f});
     }
+    // A 0.5 × 0.4 m panel left of the table, turned 1/8 turn towards the player and tilted up a little.
+    panel = world.create();
+    auto& pt = world.add<Transform>(panel);
+    pt.pos = {xr::xrReal(-0.62f), xr::xrReal(1.25f), xr::xrReal(-0.95f)};
+    pt.yaw = Fixed::fromRatio(1, 8);
+    auto& spec = world.add<xr::XrWorldPanel>(panel);
+    spec.width = xr::xrReal(0.5f); spec.height = xr::xrReal(0.4f);
+    spec.pitch = Real::fromRatio(1, 48);
+    spec.pixelWidth = 500; spec.pixelHeight = 400; spec.density = Real::fromInt(1);
+    spec.document = "ui/xr-menu.rml";
+}
+
+// Orientation whose −Z points along `d` (yaw about +Y, then pitch), as an XR aim pose wants.
+ei::XrQuat lookAlong(ei::XrVec3 d) {
+    const float yaw = std::atan2(-d.x, -d.z), pitch = std::atan2(d.y, std::sqrt(d.x * d.x + d.z * d.z));
+    const ei::XrQuat qy{0, std::sin(yaw * 0.5f), 0, std::cos(yaw * 0.5f)};
+    const ei::XrQuat qx{std::sin(pitch * 0.5f), 0, 0, std::cos(pitch * 0.5f)};
+    return {qy.w * qx.x, qy.y * qx.w, -qy.y * qx.x, qy.w * qx.w};
 }
 
 // Ray against the floor (y = 0, inside the room) and the table top, for the teleport arc.
@@ -105,14 +168,25 @@ ei::XrFrame scriptedFrame() {
     p.y += 0.35f * lift;
     p.z += 0.25f * lift;
     c.grip = c.aim = {p, {0, 0, 0, 1}, true};
-    if (s >= 145) c.aim.orientation = {-0.1677f, -0.2549f, -0.0449f, 0.9513f};  // 30° right, 20° down: at the floor
-    const bool grip = s >= 62 && s < 200;
+    if (s >= 215) c.aim.orientation = {-0.1677f, -0.2549f, -0.0449f, 0.9513f};  // 30° right, 20° down: at the floor
+    const bool grip = s >= 62 && s < 270;
     c.button(ei::XrButton::Grip) = c.axis(ei::XrAxis::Grip) = grip ? 1.0f : 0.0f;
     auto& l = f.controllers[0];
     l.active = true;
     l.grip = l.aim = {{-0.25f, 1.1f, -0.3f}, {-0.38f, 0, 0, 0.92f}, true};
+    if (s >= 150 && s < 210) {
+        // Point the left controller at the panel's button (u 0.5, v 0.36 of the face) and pull the trigger.
+        const auto pf = xr::panelFrame(panel, world.get<Transform>(panel), world.get<xr::XrWorldPanel>(panel));
+        const float du = (0.5f - 0.5f) * 2 * pf.halfWidth, dv = (0.5f - 0.36f) * 2 * pf.halfHeight;
+        const ei::XrVec3 target{pf.centre.x + pf.right.x * du + pf.up.x * dv, pf.centre.y + pf.right.y * du + pf.up.y * dv,
+                                pf.centre.z + pf.right.z * du + pf.up.z * dv};
+        const ei::XrVec3 from{-0.2f, 1.2f, -0.35f};
+        l.grip = l.aim = {from, lookAlong({target.x - from.x, target.y - from.y, target.z - from.z}), true};
+        const bool pull = s >= 172 && s < 182;
+        l.button(ei::XrButton::Trigger) = l.axis(ei::XrAxis::Trigger) = pull ? 1.0f : 0.0f;
+    }
     l.axis(ei::XrAxis::ThumbstickY) = 0;
-    f.controllers[1].axis(ei::XrAxis::ThumbstickY) = (s >= 150 && s < 200) ? 1.0f : 0.0f;  // aim teleport
+    f.controllers[1].axis(ei::XrAxis::ThumbstickY) = (s >= 220 && s < 270) ? 1.0f : 0.0f;  // aim teleport
     return f;
 }
 
@@ -148,6 +222,11 @@ void drawWorld(const render::Camera& cam, int eye) {
         const auto p = rigDriver->worldPose(node, xv(rt.pos), yaw);
         if (p.valid) draw(*handModel, f3(p.position), {p.orientation.x, p.orientation.y, p.orientation.z, p.orientation.w});
     }
+    {
+        const auto& pt = world.get<Transform>(panel);
+        const auto frame = xr::panelFrame(panel, pt, world.get<xr::XrWorldPanel>(panel));
+        panelView.draw(renderer, &frame, lasers);
+    }
     if (teleportDriver->phase() == xr::XrTeleportPhase::Aiming) {
         const auto& arc = teleportDriver->arc();
         for (const auto& point : arc.points) draw(*arcModel, f3(point));
@@ -180,6 +259,12 @@ void simulate(float dt) {
         (void)t;  // no physics in this room: a released cube stays where it was let go
     }
     world.each<xr::XrHeld>([](Entity e, xr::XrHeld& h) { world.get<Transform>(e).pos = h.targetPosition; });
+    // Panel: controller rays become pointer events for the UiLayer shown on it; lasers and cursors for drawing.
+    const auto panels = xr::collectXrPanels(world);
+    const std::array<ei::XrPose, 2> noTips{};
+    const auto uiEvents = worldUi.update(input, aims, noTips, panels);
+    panelView.deliver(uiEvents);
+    for (int h = 0; h < 2; ++h) lasers[std::size_t(h)] = xr::xrLaser(worldUi, ei::XrHand(h), aims[std::size_t(h)], panels);
     const auto head = rigDriver->worldPose(xr::XrNode::Head, xv(rt.pos), yaw);
     const ei::XrVec3 headOffset{head.position.x - float(rt.pos.x.toDouble()), 0, head.position.z - float(rt.pos.z.toDouble())};
     if (auto jump = teleportDriver->update(input, aims[1], headOffset, dt, roomRay)) {
@@ -204,6 +289,7 @@ render::Camera eyeCamera(const ei::XrPose& pose, float l, float r, float d, floa
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_enter(int ar) { return wx::start(ar ? wx::Mode::Ar : wx::Mode::Vr) ? 1 : 0; }
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_supported(int ar) { return wx::supported(ar ? wx::Mode::Ar : wx::Mode::Vr) ? 1 : 0; }
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_frame() { return scriptFrame; }
+extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_clicks() { return clicks; }
 extern "C" EMSCRIPTEN_KEEPALIVE int xr_room_held() { int n = 0; world.each<xr::XrHeld>([&](Entity, xr::XrHeld&) { ++n; }); return n; }
 #endif
 
@@ -238,12 +324,33 @@ int aiverseMain(int, char**) {
             nullptr,
             [](Entity e) { return ei::XrPose{xv(world.get<Transform>(e).pos), {}, true}; });
         teleportDriver = std::make_unique<xr::XrTeleportDriver>(rig);
+        // The panel document is embedded; the font comes from the engine assets packed with the demo.
+        uiLayer.init(dev, "fonts/ui.ttf", [](const std::string& path, std::string& out) {
+            if (path == "ui/xr-menu.rml") { out = kPanelDocument; return true; }
+            // build.sh packs the engine font and the engine UI documents (the on-screen keyboard) under /xr.
+            std::string file;
+            if (path == "fonts/ui.ttf" || path == "engine/fonts/ui.ttf") file = "/xr/ui.ttf";
+            else if (path.rfind("engine/ui/", 0) == 0) file = "/xr/ui/" + path.substr(10);
+            if (file.empty()) return false;
+            std::ifstream f(file, std::ios::binary);
+            out.assign(std::istreambuf_iterator<char>(f), {});
+            return !out.empty();
+        });
+        uiLayer.setOnScreenKeyboard(ui::UiLayer::OnScreenKeyboard::Never);  // no text fields on this panel
+        panelView.init(dev);
+        panelView.attach(uiLayer, panel, world.get<xr::XrWorldPanel>(panel));
+        if (auto* doc = uiLayer.context() ? uiLayer.context()->LoadDocument("ui/xr-menu.rml") : nullptr) {
+            doc->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+            if (auto* b = doc->GetElementById("reset")) b->AddEventListener(Rml::EventId::Click, &resetListener);
+            clicksText = doc->GetElementById("clicks");
+        }
         wx::attachInput(xrInput.get());
         wx::attachAr(&arBackend);
         wx::available();
     };
     cb.frame = [](gfx::Device& dev, double dt) {
         simulate(float(std::clamp(dt, 0.001, 0.05)));
+        panelView.renderPanel();
         if (wx::inXrFrame() && wx::views().size() == 2) {
             const auto& views = wx::views();
             ensureTargets(dev, views[0].width, views[0].height);
@@ -262,6 +369,8 @@ int aiverseMain(int, char**) {
     };
     cb.shutdown = [] {
         device->waitForResourceIdle();
+        panelView.shutdown();
+        uiLayer.shutdown();
         renderer.shutdown();
         for (auto* m : {floorModel.get(), tableModel.get(), cubeModel.get(), handModel.get(), arcModel.get(), markerModel.get()}) render::releaseModel(*device, *m);
         for (int i = 0; i < 2; ++i) { if (eyeColor[i].valid()) device->destroyTexture(eyeColor[i]); if (eyeDepth[i].valid()) device->destroyTexture(eyeDepth[i]); }

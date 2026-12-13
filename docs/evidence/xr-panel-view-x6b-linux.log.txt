@@ -1,0 +1,7 @@
+xr panel view: quad matrix, uv agreement, ray laser + cursor, pressed, beam box, idle beam, poke cursor passed
+xr panel view: quad matrix, uv agreement, ray laser + cursor, pressed, beam box, idle beam, poke cursor passed
+6d5fb4de21ce3ac16573db40f22a7a4442611411d6d6bbf23f9f279fb00f6c4c  index.data
+d17cfaf2b8bb9bdc3218c180f3e7ab518d73b639d67cec2df6845551c3ab35f4  index.html
+c094f99a860865ebdbffbd0f20a5da415d550d5d0a835348f6cf9db4caf44d71  index.js
+e6c0e2c2ee41aa94d46dc6318ed498dc787bce2d30aec624532a71c5e7bc3bf4  index.wasm
+xr room: replay, held cube, panel press, spectator view, captures passed

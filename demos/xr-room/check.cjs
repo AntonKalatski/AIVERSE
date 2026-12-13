@@ -1,4 +1,4 @@
-// Run with Playwright against a locally served XR room: replay without a headset (cube picked up and lifted,
+// Run with Playwright against a locally served XR room: replay without a headset (cube picked up and lifted, panel button pressed,
 // spectator view drawn), captures for the devlog. Usage: node check.cjs <url> <capture-dir>
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
@@ -21,11 +21,14 @@ if (!url || !output) throw Error("Expected demo URL and existing capture directo
     assert.equal(await page.evaluate(() => +document.getElementById("status").dataset.held), 1, "the cube is not held");
     const lifted = await canvas.screenshot({ path: join(output, "xr-room-lift.png") });
     assert(!reach.equals(lifted), "no visible change between reach and lift");
-    await frameAt(170);
+    await frameAt(186);
+    assert.equal(await page.evaluate(() => +document.getElementById("status").dataset.clicks), 1, "the panel button was not pressed once");
+    await canvas.screenshot({ path: join(output, "xr-room-panel.png") });
+    await frameAt(245);
     await canvas.screenshot({ path: join(output, "xr-room-teleport-aim.png") });
     assert.equal(await page.locator("#vr").isDisabled(), true, "Enter VR enabled without WebXR");
     assert.deepEqual(errors, []);
-    console.log("xr room: replay, held cube, spectator view, captures passed");
+    console.log("xr room: replay, held cube, panel press, spectator view, captures passed");
   } finally {
     await browser.close();
   }

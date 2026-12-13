@@ -1,0 +1,46 @@
+{
+  "id": "2026-12-13-inputflow-xr-panel",
+  "date": "2026-12-13",
+  "status": "done",
+  "branch": "main",
+  "system": "inputflow",
+  "author": null,
+  "title": "Панель интерфейса в XR: навести луч и нажать кнопку",
+  "titleEn": "A UI panel in XR: point the laser and press a button",
+  "summary": "Обычный интерфейс игры теперь можно повесить в мире на панель. Контроллер рисует луч и курсор, нажатие курка срабатывает как клик мышью.",
+  "summaryEn": "The game's ordinary UI can now hang in the world on a panel. A controller draws a laser and a cursor, and pulling the trigger works like a mouse click.",
+  "body": [
+    "Панель рисует тот же интерфейс, что и на экране, только в текстуру нужного размера. В шлеме нет экранного интерфейса, поэтому весь интерфейс игры переезжает на панель. Отдельной системы интерфейса для VR нет.",
+    "В XR-комнате слева от стола висит панель с кнопкой «Reset cubes». Без шлема левый контроллер наводит на неё луч, кнопка подсвечивается, курок нажимает её, и счётчик нажатий растёт."
+  ],
+  "bodyEn": [
+    "The panel draws the same UI as the screen, only into a texture of the chosen size. A headset has no screen UI, so the game's whole UI moves onto the panel. There is no separate UI system for VR.",
+    "In the XR room a panel with a Reset cubes button hangs left of the table. Without a headset the left controller points its laser at it, the button lights up, the trigger presses it and the press counter goes up."
+  ],
+  "verified": "Нажатие кнопки лучом проверено в Chromium (WebGL 2): кнопка сработала один раз. Отдельный тест проверяет положение панели, совпадение текстуры с точкой попадания луча, луч и курсор.",
+  "verifiedEn": "Checked a laser press in Chromium (WebGL 2): the button fired once. A separate test checks the panel placement, that the texture matches the laser hit point, and the laser and cursor.",
+  "limits": "Одновременно живёт одна панель: библиотека интерфейса хранит одно общее состояние. На настоящем шлеме ещё не запускалось. Нажатие пальцем проверено только в тесте.",
+  "limitsEn": "Only one panel is live at a time because the UI library keeps one shared state. Not yet run on a real headset. Finger presses are checked only in the test.",
+  "links": [
+    {
+      "title": "Play Web",
+      "href": "https://chromealex.github.io/AIVERSE/demos/xr-room/"
+    },
+    {
+      "title": "Source",
+      "href": "demos/xr-room/README.md"
+    }
+  ],
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-inputflow-xr-panel/panel.jpg",
+      "caption": "Левый контроллер навёл луч на кнопку и нажал её.",
+      "captionEn": "The left controller points its laser at the button and presses it."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-inputflow-xr-panel/panel-close.jpg",
+      "caption": "Вблизи: кнопка подсвечена, курсор на ней, счётчик показывает одно нажатие.",
+      "captionEn": "Close up: the button is highlighted, the cursor sits on it and the counter shows one press."
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 # XR room
 
-A small room played with the shared XR pieces: InputFlow XR bindings, the XR rig, grab and throw, and teleport,
-In a browser with WebXR, **Enter VR** / **Enter AR** start a session: each eye is rendered into its own
-target and presented into the XR layer (`engine/xr/WebXrHost.h`). Without a headset the page replays a scripted
-controller (it picks up a cube, lifts it and aims a teleport) and draws the simulated head's view on the canvas.
+A small room played with the shared XR pieces: InputFlow XR bindings, the XR rig, grab and throw, teleport and an
+in-world UI panel (`engine/xr/XrPanelView.h`) with a laser and cursor. In a browser with WebXR, **Enter VR** / **Enter AR** start a session: each eye is rendered into its own
+target and presented into the XR layer (`engine/xr/WebXrHost.h`). Without a headset the page replays scripted
+controllers (pick up a cube, lift it, press the panel button with the left laser, aim a teleport) and draws the simulated head's view on the canvas.
 
 Build an Emscripten client with WebXR on, then link the demo:
 

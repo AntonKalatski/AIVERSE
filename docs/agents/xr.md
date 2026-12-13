@@ -211,3 +211,19 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
   reaches frames 40/130/170, cube held, captures differ, Enter VR disabled without WebXR. `tests/xr/web/test.sh` PASS.
   NOT RUN: a real headset, a phone browser (AR), the native OpenXrStereo client wiring.
 - Next: X6b panel drawing, X10c Studio inspectors, X8 native ARCore/ARKit, X2b Android OpenXR + haptics.
+
+### X6b — drawing in-world panels (2026-12-13)
+- `engine/xr/XrPanelView.h`: `panelWorldMatrix()` (unit quad -> panel rectangle), `xrLaser()` (beam to the hit while
+  ray-pointing, cursor only while poking, optional idle beam), `laserWorldMatrix()`; `XrPanelView` renders the game's
+  `UiLayer` into an RGBA8 + Depth target sized by `XrWorldPanel` (`setViewport` + `setTarget`, own pass) and draws it on
+  a quad through Renderer3D (borrowed texture as emissive, v flipped where `renderTargetFlipY`), plus laser/cursor
+  boxes (pressed colour while select is held). `deliver()` forwards `XrWorldUiDriver` events of the attached panel.
+- RmlUi is process-global (one `Rml::Initialise`, one UiLayer): ONE live panel. Several live panels need several
+  RmlUi contexts inside UiLayer (ui owner change, follow-up).
+- GPU-TWIN: exempt (presentation glue), catalog row `xr.panel_view`.
+- Demo: `demos/xr-room` panel with a Reset cubes button; build.sh packs engine/assets/fonts/ui.ttf and
+  engine/assets/ui (UiKeyboard loads keyboard.rml at init) under /xr and strips the output path from the loader.
+- Checks: `xr_panel_view` PASS (GCC -Werror -pedantic, Fixed and float); root ctest `xr_` 10/10;
+  `demos/xr-room/check.cjs` PASS (left laser presses the button once at frame ~176). NOT RUN: real headset,
+  Metal (flip path), finger poke on a device.
+- Next: X10c Studio inspectors, X8 native ARCore/ARKit, X2b Android OpenXR + haptics.
