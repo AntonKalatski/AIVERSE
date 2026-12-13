@@ -58,9 +58,9 @@
         "libraries/include/aiverselib/modeling/Sculpt.h",
         "libraries/modeling/Sculpt.cpp",
         "docs/evidence/modeling-sculpt-s5-web-e7ad58f1.json",
-    "docs/evidence/modeling-sculpt-s4-panel-input-52e8fd6e.json",
-    "docs/evidence/modeling-sculpt-s3-7458abb8.json",
-    "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
+        "docs/evidence/modeling-sculpt-s4-panel-input-52e8fd6e.json",
+        "docs/evidence/modeling-sculpt-s3-7458abb8.json",
+        "docs/evidence/modeling-sculpt-s2-c71bffc0.json"
       ]
     },
     "architecture": {
@@ -97,10 +97,12 @@
       ]
     },
     "studio": {
-      "status": "not_run",
-      "note": "Modeling Workbench Sculpt tool (ModelingSculpt.tsx): node list, brushes, radius, strength, mirror X/Y/Z, mask invert/clear/show, prepare mesh; stroke overlay. Mac live run at 0f85efab found presses never arriving (panel input re-attached on every parent render); fixed in stage 2, tsc + vite build pass; Mac recheck pending.",
+      "status": "pass",
+      "note": "Mac Studio (Metal) recheck on main 816566bc, 6da56009 and 66d390a3: node list, prepare mesh, all brushes, mask show/protect/clear/invert, Mirror X, Cmd+Z/Cmd+Shift+Z (r15 push, r16 undo, r17 redo), Orbit face pick incl. instant clicks. Frames in the devlog entry.",
       "evidence": [
-        "apps/studio-web/src/panels/ModelingSculpt.tsx"
+        "apps/studio-web/src/panels/ModelingSculpt.tsx",
+        "docs/devlog/media/2026-12-13-modeling-sculpt/mask.jpg",
+        "docs/devlog/media/2026-12-13-modeling-sculpt/sculpted.jpg"
       ]
     },
     "inspector": {
@@ -187,9 +189,11 @@
       ]
     },
     "publishing": {
-      "status": "not_run",
-      "note": "Devlog entry with real Studio frames after the Mac run.",
-      "evidence": []
+      "status": "pass",
+      "note": "Devlog entry 2026-12-13-modeling-sculpt with Mac Studio frames; roadmap modeling-sculpt done.",
+      "evidence": [
+        "docs/devlog/entries/2026-12-13-modeling-sculpt.json"
+      ]
     }
   },
   "integrations": {

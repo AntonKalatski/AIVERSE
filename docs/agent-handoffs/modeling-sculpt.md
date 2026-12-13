@@ -141,3 +141,11 @@ did. The host path gives `select` for that input, so the press was lost in the D
 - Regression case in `apps/studio-web/tests/markupPanelInput.test.mjs` (pointerdown and pointerup both with buttons 0
   -> samples buttons 1 then 0); fails on the old code, passes now. `npm run test:scene` 55/55, `tsc` PASS, see
   `docs/evidence/modeling-sculpt-s5-web-e7ad58f1.json`. NOT RUN: live WebView (Mac recheck requested).
+
+## Stage 6 — Mac confirmed, devlog and roadmap
+
+Mac on main 66d390a3: instant clicks pick (triangle 224126, then 232041); no other sculpt remarks. Devlog entry
+`docs/devlog/entries/2026-12-13-modeling-sculpt.json` with the Mac Studio frames (mask, sculpted ball) in
+`docs/devlog/media/2026-12-13-modeling-sculpt/`; roadmap `modeling-sculpt` done (2026-12-13); live feed regenerated;
+`tools/site/build.py check` 0 errors. Manifest checks studio and publishing set to pass. Remaining not_run:
+performance and platforms (no device runs beyond Mac Studio). Feature complete.

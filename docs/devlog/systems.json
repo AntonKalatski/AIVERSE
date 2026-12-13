@@ -5201,7 +5201,8 @@
         },
         {
           "id": "modeling-sculpt",
-          "status": "in-progress",
+          "status": "done",
+          "date": "2026-12-13",
           "target": "4.1.0",
           "title": "Моделирование: скульптинг кистями в Studio",
           "titleEn": "Modeling: brush sculpting in Studio",

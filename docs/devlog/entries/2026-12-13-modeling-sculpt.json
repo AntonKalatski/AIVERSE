@@ -1,0 +1,45 @@
+{
+  "id": "2026-12-13-modeling-sculpt",
+  "date": "2026-12-13",
+  "system": "studio",
+  "title": "Моделирование: скульптинг кистями в Studio",
+  "summary": "Модель в Studio теперь можно лепить кистями прямо на превью: вытягивать и вдавливать поверхность, сглаживать, сплющивать и защищать области маской. Работают зеркальная симметрия, отмена штрихов и давление пера.",
+  "body": [
+    "Во вкладке Sculpt панели Моделирования пять кистей: «вытянуть», «вдавить», «сгладить», «сплющить» и «маска». Маску можно обратить, очистить и показать цветом на модели. Mirror X, Y и Z повторяют штрих по другую сторону плоскости симметрии детали. Кнопка «Prepare mesh» добавляет перестроение сетки, чтобы у простой детали было достаточно вершин для лепки.",
+    "Каждый штрих хранится в документе модели как часть модификатора sculpt и заново применяется при сборке. Один штрих — одна ревизия, поэтому Cmd+Z и Cmd+Shift+Z отменяют и возвращают штрихи по одному. Мышь и перо идут через InputFlow: давление пера — отдельное действие Pressure, его можно переназначить. Агенты рисуют те же штрихи операцией MCP modeling_sculpt: точками на превью или точками в координатах детали.",
+    "Кисти считаются на CPU, у них есть GPU-двойник (Vulkan, GLES и Metal из одного шейдера). Его результат сверяется с CPU по допуску."
+  ],
+  "status": "done",
+  "verified": "Mac (Metal, Studio): все кисти, маска, симметрия, отмена и возврат, выбор грани на превью. Linux: 43 проверки кистей и симметрии (в том числе на перестроенной сетке), проверки MCP и ввода панелей, GPU-двойник на Vulkan и GLES совпал с CPU (ошибка 0 на 475 мазках).",
+  "limits": "Кисти двигают существующие вершины, новых не добавляют: у простых деталей сначала нужно перестроить сетку. Штрих применяется после отпускания кнопки. Детали-копии (instance) лепить нельзя.",
+  "branch": "claude/project-thread-gi5qwb",
+  "commit": null,
+  "media": [
+    {
+      "src": "docs/devlog/media/2026-12-13-modeling-sculpt/mask.jpg",
+      "caption": "Studio на Mac: маска показана цветом на шаре, кисти «вытянуть» её не трогают.",
+      "captionEn": "Studio on a Mac: the mask is shown in colour on the ball, and Pull leaves it untouched."
+    },
+    {
+      "src": "docs/devlog/media/2026-12-13-modeling-sculpt/sculpted.jpg",
+      "caption": "Тот же шар после нескольких штрихов «вытянуть», «вдавить», «сгладить» и «сплющить».",
+      "captionEn": "The same ball after a few Pull, Push, Smooth and Flatten strokes."
+    }
+  ],
+  "links": [
+    {
+      "title": "Моделирование",
+      "href": "docs/modeling.md"
+    }
+  ],
+  "author": "studio",
+  "titleEn": "Modeling: brush sculpting in Studio",
+  "summaryEn": "A model in Studio can now be shaped with brushes right on the preview: pull and push the surface, smooth it, flatten it and protect areas with a mask. Mirror symmetry, stroke undo and pen pressure work.",
+  "bodyEn": [
+    "The Sculpt tab of the Modeling panel has five brushes: Pull, Push, Smooth, Flatten and Mask. The mask can be inverted, cleared and shown in colour on the model. Mirror X, Y and Z repeat a stroke across the part's symmetry plane. Prepare mesh adds a remesh so a simple part has enough vertices to sculpt.",
+    "Each stroke is stored in the model document as part of a sculpt modifier and replayed on build. One stroke is one revision, so Cmd+Z and Cmd+Shift+Z undo and redo strokes one at a time. Mouse and pen go through InputFlow: pen pressure is its own rebindable Pressure action. Agents draw the same strokes with the modeling_sculpt MCP operation, as points on the preview or in the part's coordinates.",
+    "Brushes run on the CPU and have a GPU twin (Vulkan, GLES and Metal from one shader body), checked against the CPU by tolerance."
+  ],
+  "verifiedEn": "Mac (Metal, Studio): all brushes, mask, symmetry, undo and redo, face picking on the preview. Linux: 43 checks of brushes and symmetry (including a remeshed surface), MCP and panel input checks, the GPU twin on Vulkan and GLES matched the CPU (error 0 over 475 dabs).",
+  "limitsEn": "Brushes move existing vertices and add none: simple parts need a remesh first. A stroke applies when the button is released. Instance parts cannot be sculpted."
+}
