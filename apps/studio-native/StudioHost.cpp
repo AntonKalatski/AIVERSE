@@ -2258,6 +2258,7 @@ void StudioHost::tick() {
         sendEvent("document.changed", "");
         sendEvent("collab.changed", "");
     }
+    if (pendingProject_.empty()) pumpCollabPresence();
     // AgentLink can change map/history without any new pointer sample.
     reconcileSceneCapture();
     pollSceneMarkup();
@@ -2686,6 +2687,74 @@ void StudioHost::focusLiveSelection() {
 void StudioHost::focusSelection() {
     if (projectLoading_ || !preview_) return;
     onScene([&] { preview_->focusSelected(session_->workspace().map, session_->workspace().map.data.worldSpace, session_->selectedObjectId()); });
+}
+void StudioHost::pumpCollabPresence() {
+    const auto& collab=session_->collab();
+    if(!collab.active()){
+        if(!collabPeersKey_.empty()){
+            collabPeersKey_.clear();collabFollowActor_=0;collabFollowCamera_.clear();
+            if(preview_)onScene([&]{preview_->setCollabMarks({});});
+            sendEvent("collab.changed","");
+        }
+        return;
+    }
+    const auto now=std::chrono::steady_clock::now();
+    if(now-lastCollabPresence_<std::chrono::milliseconds(120))return;
+    lastCollabPresence_=now;
+    if(preview_&&!projectLoading_){
+        float eye[3]={0,0,0},target[3]={0,0,0};
+        const bool camera=onScene([&]{
+            if(!preview_->hasSceneCamera())return false;
+            const auto e=preview_->cameraEye();const auto st=preview_->cameraState();
+            eye[0]=e.x;eye[1]=e.y;eye[2]=e.z;target[0]=st.target.x;target[1]=st.target.y;target[2]=st.target.z;
+            return true;
+        });
+        if(camera)session_->publishCollabView(eye,target);
+    }
+    const Json status=collab.status();
+    const std::string key=status["peers"].dump(-1);
+    if(key==collabPeersKey_)return;
+    collabPeersKey_=key.empty()?"[]":key;
+    auto marks=editor::collabPeerMarks(status);
+    if(collabFollowActor_){
+        const auto it=std::find_if(marks.begin(),marks.end(),[&](const auto& m){return m.actor==collabFollowActor_;});
+        if(it==marks.end())collabFollowActor_=0,collabFollowCamera_.clear();   // left: stop following
+        else if(it->hasCamera){
+            const std::string cam=std::to_string(it->eye[0])+","+std::to_string(it->eye[1])+","+std::to_string(it->eye[2])+"/"+
+                std::to_string(it->target[0])+","+std::to_string(it->target[1])+","+std::to_string(it->target[2]);
+            editor::CollabOrbit orbit;
+            if(cam!=collabFollowCamera_&&editor::collabOrbitFromEye(it->eye,it->target,orbit)&&preview_){
+                collabFollowCamera_=cam;
+                onScene([&]{preview_->lookFromCollab(orbit);});
+            }
+        }
+    }
+    if(preview_)onScene([&]{preview_->setCollabMarks(std::move(marks));});
+    sendEvent("collab.changed","");
+}
+
+// studio.collabFollow {actor, mode}: "once" moves the Scene camera to that participant's view, "follow" keeps
+// doing so while their camera moves, actor 0 (or mode "stop") stops following. Programmatic camera setter.
+Json StudioHost::collabFollow(const Json& params) {
+    const auto& collab=session_->collab();
+    if(!collab.active())throw std::runtime_error("Not in a collaborative session");
+    const int64_t actor=params.getInt("actor",0);
+    const std::string mode=params.getStr("mode","once");
+    if(mode!="once"&&mode!="follow"&&mode!="stop")throw std::invalid_argument("mode must be once, follow or stop");
+    Json out=Json::object();
+    if(mode=="stop"||actor==0){collabFollowActor_=0;collabFollowCamera_.clear();out.set("following",Json::number(int64_t(0)));return out;}
+    const auto marks=editor::collabPeerMarks(collab.status());
+    const auto it=std::find_if(marks.begin(),marks.end(),[&](const auto& m){return int64_t(m.actor)==actor;});
+    if(it==marks.end())throw std::runtime_error("That participant is not in the session");
+    editor::CollabOrbit orbit;
+    if(!it->hasCamera||!editor::collabOrbitFromEye(it->eye,it->target,orbit))
+        throw std::runtime_error(it->name+" has not shared a Scene camera yet");
+    if(projectLoading_||!preview_)throw std::runtime_error("Scene is not ready");
+    onScene([&]{preview_->lookFromCollab(orbit);});
+    collabFollowActor_=mode=="follow"?uint32_t(actor):0;
+    collabFollowCamera_.clear();
+    out.set("following",Json::number(int64_t(collabFollowActor_)));
+    return out;
 }
 void StudioHost::resetView() { if (preview_) onScene([&] { preview_->resetView(); }); }
 void StudioHost::frameAll() {
@@ -5667,6 +5736,7 @@ bool StudioHost::handleHostMethod(const Json& req,StudioPreviewWebOwners::View s
         sendReply(reply);
         return true;
     };
+    if(method=="studio.collabFollow")return answer([&]{return collabFollow(params);});
     if(method=="studio.sceneInput.get")return answer([&]{
         auto result=navigationInputSettings(sceneNavigation_.keyboardBindings(),sceneNavigation_.deviceBindings());
         const auto& c=sceneInputGeneration_.counters();

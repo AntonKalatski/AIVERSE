@@ -9,6 +9,7 @@ import { StudioButton, StudioIconButton, StudioSelect, type StudioMenuItem } fro
 import type { StudioPanelContext } from './StudioPanelRenderer';
 import './HierarchyPanel.css';
 import { useLuaMenu } from './useLuaMenu';
+import { useCollabSelection } from './useCollabSelection';
 import { ExtensionSlot, StudioPart } from '../components/ExtensionSlot';
 
 const DRAG_MIME = 'application/x-aiverse-entity';
@@ -19,6 +20,7 @@ const kindIcon = (node: StudioEntity) => node.kind === 'Light' ? Lightbulb
 export default function HierarchyPanel({ snapshot, busy, connected, search, setSearch,
   rows, select, selectIds, hoverId, updateSnapshot, setBusy, showPanel }: StudioPanelContext) {
   const [grouping, setGrouping] = useState<HierarchyGrouping>('scene');
+  const peerSelection = useCollabSelection();
   const [preview,setPreview]=useState<StudioEntity[]>([]);
   const [paths,setPaths]=useState<StudioHierarchyPaths>();
   const [parents,setParents]=useState<Record<string,string>>();
@@ -429,6 +431,11 @@ export default function HierarchyPanel({ snapshot, busy, connected, search, setS
                 }
               }}/> : <span className="hier__name" title={node.name}>{node.name}</span>}
           {node.kind && node.kind !== node.name && <span className="hier__kind">{node.kind}</span>}
+          {peerSelection.get(node.id) && <span className="hier__peers" role="img"
+            aria-label={'Selected by ' + peerSelection.get(node.id)!.map(m => m.name).join(', ')}
+            title={'Selected by ' + peerSelection.get(node.id)!.map(m => m.name).join(', ')}>
+            {peerSelection.get(node.id)!.slice(0, 3).map(m => <span key={m.actor} className="hier__peer" style={{ background: m.color }}/>)}
+          </span>}
           <ExtensionSlot slot="hierarchy.row" props={{entityId: node.id, name: node.name, kind: node.kind ?? ''}}/>
           <button type="button" className={'hier__flag' + (hidden ? ' is-on' : '')} aria-label={hidden ? 'Show in Scene' : 'Hide in Scene'}
             title={hidden ? 'Hidden in Scene' : 'Hide in Scene'} disabled={busy}

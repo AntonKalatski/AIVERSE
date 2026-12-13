@@ -1117,8 +1117,8 @@ void Workspace::registerCoreOps() {
         R"({"type":"object","properties":{"invite":{"type":"string"},"name":{"type":"string"}},"required":["invite"],"additionalProperties":false})",requireStudioLink);
     addLinked("collab_leave","Leave the collaborative session (the map keeps its current state).",
         R"({"type":"object","properties":{},"additionalProperties":false})",requireStudioLink);
-    addLinked("collab_presence","Tell the other participants what the agent is doing: name, status line, world cursor {x,y,z}, selection and lease (ids it is working on).",
-        R"({"type":"object","properties":{"name":{"type":"string"},"status":{"type":"string"},"cursor":{"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"}}},"selection":{"type":"array","items":{"type":"string"}},"lease":{"type":"array","items":{"type":"string"}}},"additionalProperties":false})",requireStudioLink);
+    addLinked("collab_presence","Tell the other participants what the agent is doing: name, status line, world cursor {x,y,z} and lease (ids it is working on). Selection comes from the Studio selection.",
+        R"({"type":"object","properties":{"name":{"type":"string"},"status":{"type":"string"},"cursor":{"type":"object","properties":{"x":{"type":"number"},"y":{"type":"number"},"z":{"type":"number"}}},"lease":{"type":"array","items":{"type":"string"}}},"additionalProperties":false})",requireStudioLink);
     addLinked("collab_undo","Undo the agent's own last map edit in the session; paths someone else changed since are skipped and counted.",
         R"({"type":"object","properties":{},"additionalProperties":false})",requireStudioLink);
     addLinked("collab_redo","Redo the agent's own last undone map edit in the session.",

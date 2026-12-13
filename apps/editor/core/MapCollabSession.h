@@ -43,6 +43,10 @@ public:
     bool canRedo(int author = 0) const { return client_ && client_->canRedo(author); }
 
     void setPresence(const Json& state);
+    // Changes only the keys in `patch` (a null value removes the key); other keys stay. Returns false when
+    // nothing changed, so callers can publish selection / camera every frame without flooding the link.
+    bool mergePresence(const Json& patch);
+    const Json& presence() const { return presence_; }
     // The local agent's name and status shown to everyone (presence "agent"); "" name clears it.
     void setAgentPresence(const std::string& name, const std::string& status);
     Json status() const;

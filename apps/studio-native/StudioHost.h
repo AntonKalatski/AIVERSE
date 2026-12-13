@@ -197,6 +197,13 @@ public:
     void pan(double dx, double dy);
     void moveCamera(double right, double up, double forward);
     void focusSelection();
+    // Collaborative session (C5): publish this view, draw other participants, follow one participant's camera.
+    void pumpCollabPresence();
+    Json collabFollow(const Json& params);
+    std::chrono::steady_clock::time_point lastCollabPresence_{};
+    std::string collabPeersKey_;
+    uint32_t collabFollowActor_=0;
+    std::string collabFollowCamera_;
     void focusLiveSelection();
     void resetView();
     void frameAll();

@@ -160,6 +160,20 @@ void MapCollabSession::setPresence(const Json& state) {
     if (link_ && client_) link_->send(client_->setPresence(presence_));
 }
 
+bool MapCollabSession::mergePresence(const Json& patch) {
+    if (!patch.isObject()) return false;
+    Json next = presence_;
+    for (const auto& [key, value] : patch.members()) {
+        if (key == "agent") continue;                     // owned by setAgentPresence
+        if (value.isNull()) next.erase(key);
+        else next.set(key, value);
+    }
+    if (next.dump(-1) == presence_.dump(-1)) return false;
+    presence_ = std::move(next);
+    if (link_ && client_) link_->send(client_->setPresence(presence_));
+    return true;
+}
+
 void MapCollabSession::setAgentPresence(const std::string& name, const std::string& status) {
     if (name.empty()) presence_.erase("agent");
     else {

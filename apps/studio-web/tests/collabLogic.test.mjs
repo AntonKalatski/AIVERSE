@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseInvite, maskInvite, safeColor, initials, linkState, onlinePeers, peerActivity, selectionIndex, changeAuthor, recentChanges, canFollow } from '../src/panels/collabLogic.ts';
+
+const KEY = 'ab'.repeat(32);
+const status = {active:true, hosting:true, link:'joined', actor:1, invite:`aiverse-collab:1:192.168.1.5:47390#${KEY}`,
+  recent:[{seq:3,actor:2,label:'Move tree'},{seq:5,actor:1,by:'Claude',label:'Agent · entity_create'},{seq:4,actor:1,label:'Paint'}],
+  peers:[
+    {actor:1,name:'Me',color:'#000000',kind:'human',online:true,state:{}},
+    {actor:2,name:'Anna Petrova',color:'#ff6b5b',kind:'human',online:true,state:{selection:['entity:@tree_1','entity:@rock_1'],camera:{pos:[1,2,3],target:[0,0,0]}}},
+    {actor:3,name:'Claude',color:'bad',kind:'agent',online:true,state:{selection:['entity:@tree_1'],agent:{name:'Claude',status:'Placing trees'}}},
+    {actor:4,name:'Gone',color:'#123456',kind:'human',online:false,state:{selection:['entity:@x']}}]};
+
+test('invite validation accepts the host format and rejects damaged invites', () => {
+  assert.deepEqual(parseInvite(` aiverse-collab:1:10.0.0.2:47390#${KEY}\n`), {ok:true, address:'10.0.0.2:47390'});
+  assert.deepEqual(parseInvite(`aiverse-collab:1:[::1]:5#${KEY}`), {ok:true, address:'[::1]:5'});
+  assert.equal(parseInvite('').ok, false);
+  assert.match(parseInvite('https://example.com').error, /not an AIVERSE/);
+  assert.match(parseInvite(`aiverse-collab:1:#${KEY}`).error, /no address/);
+  assert.match(parseInvite(`aiverse-collab:1:host#${KEY.slice(2)}`).error, /damaged/);
+  assert.match(parseInvite(`aiverse-collab:1:ho st#${KEY}`).error, /not valid/);
+});
+
+test('the displayed invite hides the key', () => {
+  const masked = maskInvite(status.invite);
+  assert.ok(!masked.includes(KEY.slice(0, 8)) && masked.startsWith('aiverse-collab:1:192.168.1.5:47390#'));
+});
+
+test('colours, initials and link labels', () => {
+  assert.equal(safeColor('#AbCdEf'), '#AbCdEf');
+  assert.equal(safeColor('red', 1), '#ff6b5b');
+  assert.equal(safeColor(undefined, 13), '#ff6b5b');
+  assert.equal(initials('Anna Petrova'), 'AP');
+  assert.equal(initials('claude'), 'CL');
+  assert.equal(initials('  '), '?');
+  assert.deepEqual(linkState(null), {tone:'neutral', label:'Not in a session'});
+  assert.equal(linkState(status).label, 'Hosting · 2 other participants');
+  assert.equal(linkState({...status, hosting:false, peers:[status.peers[1]]}).label, 'Joined · 1 other participant');
+  assert.equal(linkState({...status, link:'connecting'}).tone, 'warning');
+  assert.equal(linkState({...status, link:'offline'}).tone, 'danger');
+});
+
+test('peers exclude self and offline; activity prefers agent status', () => {
+  assert.deepEqual(onlinePeers(status).map(p => p.actor), [2, 3]);
+  assert.deepEqual(onlinePeers({active:false, peers:status.peers}), []);
+  assert.equal(peerActivity(status.peers[2]), 'Placing trees');
+  assert.equal(peerActivity(status.peers[1]), '2 objects selected');
+  assert.equal(peerActivity({...status.peers[1], state:{camera:{pos:[0,0,1],target:[0,0,0]}}}), 'Looking around');
+  assert.equal(peerActivity({...status.peers[1], state:{}}), 'Idle');
+  assert.equal(canFollow(status.peers[1]), true);
+  assert.equal(canFollow(status.peers[2]), false);
+});
+
+test('selection index groups participants per object for Hierarchy dots', () => {
+  const index = selectionIndex(status);
+  assert.deepEqual(index.get('entity:@tree_1').map(m => m.actor), [2, 3]);
+  assert.equal(index.get('entity:@tree_1')[1].color, safeColor('bad', 3));
+  assert.deepEqual(index.get('entity:@rock_1').map(m => m.name), ['Anna Petrova']);
+  assert.equal(index.has('entity:@x'), false);
+  assert.equal(selectionIndex(null).size, 0);
+});
+
+test('changes are newest first with authors, agents named on behalf of their person', () => {
+  const changes = recentChanges(status);
+  assert.deepEqual(changes.map(c => c.seq), [5, 4, 3]);
+  assert.equal(changeAuthor(changes[0], status).name, 'Claude (agent)');
+  assert.equal(changeAuthor(changes[1], status).name, 'You');
+  assert.equal(changeAuthor(changes[2], status).name, 'Anna Petrova');
+  assert.equal(changeAuthor({seq:9, actor:2, by:'Bot', label:''}, status).name, 'Bot (agent of Anna Petrova)');
+  assert.equal(changeAuthor({seq:9, actor:7, label:''}, status).name, 'Participant 7');
+  assert.equal(recentChanges(status, 1).length, 1);
+});

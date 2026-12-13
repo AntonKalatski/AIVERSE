@@ -18,6 +18,7 @@
 #include "apps/studio-native/StudioWindPreview.h"
 #include "apps/editor/core/Net.h"
 #include "apps/editor/core/MapCollabSession.h"
+#include "apps/editor/core/MapCollabPresence.h"
 #include "apps/editor/core/WizardAgent.h"
 #include "apps/studio-native/StudioMarkupAgentJournal.h"
 #include "apps/studio-native/StudioLuaPanel.h"
@@ -85,6 +86,8 @@ public:
     // True when someone else's edit changed the document (the host then refreshes the Scene and panels).
     bool pollCollab();
     const editor::MapCollabSession& collab() const { return collab_; }
+    // Publishes this Studio's view (Scene camera + current selection) as presence; false when unchanged.
+    bool publishCollabView(const float eye[3], const float target[3]);
     // Native trusted host only: a journal is correlation evidence, not execution authority.
     Json startMarkupAgent(const Json& request,const std::filesystem::path& journalDir,const std::string& feedbackId);
     void pollMarkupAgentOutcome();

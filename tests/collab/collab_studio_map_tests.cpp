@@ -6,6 +6,8 @@
 #include <thread>
 #include "apps/editor/core/MapCollab.h"
 #include "apps/editor/core/MapCollabSession.h"
+#include "apps/editor/core/MapCollabPresence.h"
+#include <cmath>
 #include "tests/TestCheck.h"
 
 using namespace aiverse;
@@ -142,14 +144,73 @@ void testTwoStudios() {
     guest.setPresence(Json::parse(R"({"status":"Placing rocks","cursor":{"x":1,"y":0,"z":2}})"));
     spin(host, hostMap, guest, joinMap, 2000, [&] { return host.status()["peers"][0]["state"].getStr("status") == "Placing rocks"; });
     CHECK(host.status()["peers"][0]["state"].getStr("status") == "Placing rocks");
+
+    // C5: the guest's view (camera + selection) merges into presence without dropping other keys, and the
+    // host turns it into a Scene mark; an unchanged view is not resent.
+    const float eye[3] = {10, 8, 10}, target[3] = {2, 0, 3};
+    CHECK(guest.mergePresence(collabViewPresence(eye, target, {"entity:@tree_1"})));
+    CHECK(!guest.mergePresence(collabViewPresence(eye, target, {"entity:@tree_1"})));
+    spin(host, hostMap, guest, joinMap, 2000, [&] { return !collabPeerMarks(host.status()).empty() &&
+                                                         collabPeerMarks(host.status())[0].hasCamera; });
+    const auto marks = collabPeerMarks(host.status());
+    CHECK(marks.size() == 1 && marks[0].kind == "agent" && marks[0].selection.size() == 1 &&
+          marks[0].selection[0] == "entity:@tree_1" && std::abs(marks[0].eye[1] - 8.0f) < 1e-3f);
+    CHECK(host.status()["peers"][0]["state"].getStr("status") == "Placing rocks");
+    CHECK(guest.mergePresence(Json::parse(R"({"status":null})")) && !guest.presence().has("status"));
+    CHECK(collabPeerMarks(guest.status()).size() == 1 && collabPeerMarks(guest.status())[0].name == "Anna");
     guest.leave();
     spin(host, hostMap, guest, joinMap, 1000, [&] { return host.status()["peers"].size() == 0; });
     CHECK(host.status()["peers"].size() == 0);
+}
+void testPresenceHelpers() {
+    uint8_t rgb[3] = {1, 2, 3};
+    CHECK(parseCollabColor("#4F8cff", rgb) && rgb[0] == 0x4f && rgb[1] == 0x8c && rgb[2] == 0xff);
+    CHECK(!parseCollabColor("4f8cff", rgb) && !parseCollabColor("#4f8cfg", rgb) && !parseCollabColor("#4f8", rgb));
+    CHECK(rgb[0] == 0x4f);   // untouched on failure
+
+    // The orbit recovered from (eye, target) reproduces render::Camera::eye().
+    const float target[3] = {3, 1, -2};
+    for (float yaw : {0.0f, 0.7f, -2.5f, 3.0f})
+        for (float pitch : {-0.6f, 0.0f, 0.4f, 1.4f}) {
+            const float dist = 12.5f;
+            const float eye[3] = {target[0] + std::sin(yaw) * std::cos(pitch) * dist, target[1] + std::sin(pitch) * dist,
+                                  target[2] + std::cos(yaw) * std::cos(pitch) * dist};
+            CollabOrbit o;
+            CHECK(collabOrbitFromEye(eye, target, o));
+            CHECK(std::abs(o.distance - dist) < 1e-3f && std::abs(o.pitch - pitch) < 1e-4f &&
+                  std::abs(std::remainder(o.yaw - yaw, 6.2831853f)) < 1e-4f && o.target[2] == -2.0f);
+        }
+    CollabOrbit o;
+    CHECK(!collabOrbitFromEye(target, target, o));
+    const float bad[3] = {NAN, 0, 0};
+    CHECK(!collabOrbitFromEye(bad, target, o));
+
+    // Hostile or partial status: own actor, offline peers, bad colours and cameras are skipped or ignored.
+    const Json st = Json::parse(R"({"active":true,"actor":1,"peers":[
+        {"actor":1,"name":"me","online":true,"state":{}},
+        {"actor":2,"name":"Bo","color":"#ff0000","kind":"human","online":true,
+         "state":{"selection":["entity:@a",5,""],"camera":{"pos":[1,2,3],"target":[0,0,0]}}},
+        {"actor":3,"name":"off","online":false,"state":{}},
+        {"actor":4,"name":"Claude","color":"red","kind":"agent","online":true,
+         "state":{"camera":{"pos":[1,2],"target":[0,0,0]},"agent":{"name":"Claude","status":"Placing trees"}}},
+        "junk", {"actor":-5}]})");
+    const auto marks = collabPeerMarks(st);
+    CHECK(marks.size() == 2);
+    CHECK(marks[0].actor == 2 && marks[0].rgb[0] == 255 && marks[0].rgb[1] == 0 && marks[0].selection.size() == 1 &&
+          marks[0].hasCamera && marks[0].eye[2] == 3.0f);
+    CHECK(marks[1].actor == 4 && !marks[1].hasCamera && marks[1].rgb[0] == 79 && marks[1].agentStatus == "Placing trees");
+    CHECK(collabPeerMarks(Json::parse(R"({"active":false,"peers":[{"actor":2}]})")).empty());
+
+    // Rounded to centimetres: jitter below that produces the same patch.
+    const float e1[3] = {1.001f, 2, 3}, e2[3] = {1.002f, 2, 3};
+    CHECK(collabViewPresence(e1, target, {}).dump(-1) == collabViewPresence(e2, target, {}).dump(-1));
+    CHECK(!collabViewPresence(bad, target, {"x"}).has("camera") && collabViewPresence(bad, target, {"x"})["selection"].size() == 1);
 }
 } // namespace
 
 int main() {
     testCodec();
+    testPresenceHelpers();
     testTwoStudios();
     std::printf("collab studio map tests passed\n");
     return 0;

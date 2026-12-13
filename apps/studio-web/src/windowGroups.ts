@@ -17,7 +17,7 @@ export type WindowGroup = typeof WINDOW_GROUPS[number][0];
 
 // Adding a panel to STUDIO_PANELS requires choosing its category here.
 export const PANEL_WINDOW_GROUP: Record<StudioPanel, WindowGroup> = {
-  scene: 'scene', hierarchy: 'scene', inspector: 'scene', history: 'scene',
+  scene: 'scene', hierarchy: 'scene', inspector: 'scene', history: 'scene', collab: 'scene',
   terrain: 'world', water: 'world', nereid_flow: 'world', roads: 'world',
   tiles: 'world', fog: 'world', generate: 'world', fields: 'world',
   building_generator: 'world', feature_readiness: 'project', terraweave_generator: 'world', caverns: 'world', world_explorer: 'world', world_persistence: 'world',

@@ -113,6 +113,9 @@ export async function mockInvoke(method: StudioMethod, params: StudioParams[Stud
         profiles:[],uniqueMasks:8,warnings:[]},scene:{}} as StudioResult['studio.wind'];
   }
   if(method==='studio.windSet')throw Error('Wind preview requires the native host');
+  if(method==='studio.collabStatus')return {active:false} as StudioResult['studio.collabStatus'];
+  if(method==='studio.collabHost'||method==='studio.collabJoin'||method==='studio.collabLeave'||method==='studio.collabPresence'||method==='studio.collabFollow')
+    throw Error('Collaborative sessions require the native Studio host');
   if(method==='studio.nereidFlow')return {surfaces:[],computed:[]};
   if(method==='studio.nereidFlowSet')throw Error('NEREID flow editing requires the native host');
   if (method === 'studio.renderLighting') return { version: 1, indirect: 'off', direct: 'legacy', quality: 'high', probes: 8, layers: 4, spacing: 4, samples: 32, distance: 32, cpuBudgetMs: 2 } as StudioResult['studio.renderLighting'];

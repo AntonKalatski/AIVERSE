@@ -173,8 +173,9 @@ StudioSession::StudioSession(const std::string& engineRoot, const std::string& p
             if(!collab_.active())throw std::runtime_error("Not in a collaborative session");
             collab_.setAgentPresence(p.getStr("name","Agent"),p.getStr("status"));
             Json state=Json::object();
-            for(const char* k:{"cursor","selection","lease"})if(p.has(k))state.set(k,p[k]);
-            if(state.size())collab_.setPresence(state);
+            // Selection is not taken here: Studio publishes its own selection (select through the Studio tools).
+            for(const char* k:{"cursor","lease"})if(p.has(k))state.set(k,p[k]);
+            if(state.size())collab_.mergePresence(state);
             return collab_.status();
         });
         for(const bool redo:{false,true})bind(redo?"collab_redo":"collab_undo",[this,redo](const Json&){
@@ -1778,7 +1779,7 @@ Json StudioSession::collabRequest(const std::string& method,const Json& params){
         return collab_.join(params.getStr("invite"),identity());
     }
     if(method=="studio.collabLeave"){collab_.leave();return collab_.status();}
-    if(method=="studio.collabPresence"){collab_.setPresence(params["state"]);return Json::object();}
+    if(method=="studio.collabPresence"){collab_.mergePresence(params["state"]);return Json::object();}   // keeps camera/selection
     if(method=="studio.undo"||method=="studio.redo"){
         if(stroking_)throw std::runtime_error("Finish the active Scene stroke first");
         Json r=method=="studio.redo"?collab_.redo(ws_.map,aiverse::net::nowMs()):collab_.undo(ws_.map,aiverse::net::nowMs());
@@ -1788,6 +1789,11 @@ Json StudioSession::collabRequest(const std::string& method,const Json& params){
         return out;
     }
     throw std::runtime_error("Unknown collaborative session request");
+}
+
+bool StudioSession::publishCollabView(const float eye[3], const float target[3]) {
+    if(!collab_.active())return false;
+    return collab_.mergePresence(editor::collabViewPresence(eye,target,selectedObjectIds()));
 }
 
 bool StudioSession::pollCollab() {

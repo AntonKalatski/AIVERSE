@@ -1,0 +1,13 @@
+{
+  "sha": "9a4ccd3e53d5cd8880730910c0a9c84701b61d45",
+  "argv": [
+    "node",
+    "--experimental-strip-types",
+    "--test",
+    "apps/studio-web/tests/collabLogic.test.mjs",
+    "apps/studio-web/tests/nested-dock.mjs"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/studio-collab-c5-web-linux.log.txt",
+  "sha256": "ccfe5ffd0770429cb1a28795e852123b9265b7e0e1b8bb2552d982c78f495357"
+}

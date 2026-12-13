@@ -27,7 +27,26 @@
     "tests/collab/collab_link_tests.cpp",
     "tests/collab/collab_studio_map_tests.cpp",
     "tests/collab/collab_tests.cpp",
-    "tools/skills/catalog.py"
+    "tools/skills/catalog.py",
+    "apps/editor/core/MapCollabPresence.h",
+    "apps/editor/core/MapCollabPresence.cpp",
+    "apps/studio-native/StudioScene.h",
+    "apps/studio-native/StudioScene.cpp",
+    "apps/studio-native/StudioHost.h",
+    "apps/studio-web/src/panels/generated/CollabPanel.tsx",
+    "apps/studio-web/src/panels/generated/CollabPanel.css",
+    "apps/studio-web/src/panels/collabLogic.ts",
+    "apps/studio-web/src/panels/useCollabSelection.ts",
+    "apps/studio-web/src/panels/HierarchyPanel.tsx",
+    "apps/studio-web/src/panels/HierarchyPanel.css",
+    "apps/studio-web/src/types.ts",
+    "apps/studio-web/src/mock.ts",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/tests/collabLogic.test.mjs",
+    "apps/studio-web/tests/nested-dock.mjs",
+    "apps/studio-web/package.json"
   ],
   "traits": {
     "editable": true,
@@ -170,6 +189,10 @@
     "docs/evidence/studio-collab-c6-core-linux.json",
     "docs/evidence/studio-collab-c6-link-linux.json",
     "docs/evidence/studio-collab-c6-studio-linux.json",
-    "docs/evidence/studio-collab-c6-mcp-linux.json"
+    "docs/evidence/studio-collab-c6-mcp-linux.json",
+    "docs/evidence/studio-collab-c5-studio-linux.json",
+    "docs/evidence/studio-collab-c5-core-linux.json",
+    "docs/evidence/studio-collab-c5-web-linux.json",
+    "docs/evidence/studio-collab-c5-typecheck-linux.json"
   ]
 }
