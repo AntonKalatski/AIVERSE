@@ -100,12 +100,14 @@
       ]
     },
     "studio": {
-      "status": "not_run",
-      "note": "Time Travel panel (runtime group, on demand) over studio.op with the ops allowlisted and read-only. tsc and Studio web dock/shell tests pass; captures taken in the Studio web shell driven by real aiversemcp replies (900 and 380 px). NOT RUN: native Studio on macOS (WKWebView) capture.",
+      "status": "pass",
+      "note": "Time Travel panel (runtime group, on demand) over studio.op with the ops allowlisted and read-only. tsc and Studio web dock/shell tests pass; captures in the Studio web shell driven by real aiversemcp replies (900 and 380 px). Native Studio on macOS (Metal, main d43e1377, 2026-12-13): two showcase replays (seed 7 and 8, 11171 ticks) open and compare (recording matches, compared replay differs), steps +-100 and Go to tick 5000 (250.00 s, checksum 8c098b5e0edcf06c, 51 keyframes), Find first divergence reports different match seeds. Not run natively: same-seed divergence between builds, Restore check (both covered by timetravel_mcp on Linux).",
       "evidence": [
         "apps/studio-web/src/panels/generated/TimeTravelPanel.tsx",
         "docs/evidence/time-travel-studio-web-2026-12-12.json",
-        "docs/devlog/media/2026-12-12-time-travel-debugger/divergence.jpg"
+        "docs/devlog/media/2026-12-12-time-travel-debugger/divergence.jpg",
+        "docs/devlog/media/2026-12-12-time-travel-debugger/mac-native-tick5000.jpg",
+        "docs/devlog/media/2026-12-12-time-travel-debugger/mac-native-divergence.jpg"
       ]
     },
     "inspector": {
