@@ -121,6 +121,9 @@ struct Options {
     // --markup-release or game.json "markup.release": MARKUP, LivePatch and the bridge client also in Release
     // (docs/markup.md "MARKUP in a Release build"). Never together with the protected build.
     bool markupRelease = false;
+    // --ar or game.json "xr.ar": the phone's AR backend (iOS ARKit; Android ARCore needs ARCORE_SDK_DIR, see
+    // docs/agents/xr.md); --ar-probe also logs AR tracking/planes/anchors to the device console (device check).
+    bool ar = false, arProbe = false;
     fs::path bridgeHome;    // --bridge-home: the bridge home of run_bridge.py --home (else $AIVERSE_BRIDGE_HOME)
     bool generateOnly = false;
     bool estimate = false;    // --estimate: content packs and size-report.json only, no app build (editor Build window)
@@ -1265,6 +1268,8 @@ void buildIOS(const Game& g, Options& o) {
     vars += " -DAIVERSE_PROJECT_NOTICES=" + quote(src / "project-notices.txt");
     vars += o.pack ? " -DAIVERSE_CONTENT_PACK=" + quote(src / "content" / "content.rpak") : std::string(" -DAIVERSE_CONTENT_PACK=");
     if (!o.team.empty()) vars += " -DAIVERSE_APPLE_TEAM_ID=" + o.team;
+    // Always explicit, so a reused CMake cache follows the flags.
+    vars += std::string(" -DAIVERSE_ARKIT=") + (o.ar ? "ON" : "OFF") + " -DAIVERSE_AR_PROBE=" + (o.arProbe ? "ON" : "OFF");
     mustRun("cmake -S " + quote(src) + " -B " + quote(xc) + " -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0" + vars);
     fs::path proj = xc / "AIVERSE.xcodeproj";
     std::string xcodeTarget = "-project " + quote(proj);
@@ -1601,6 +1606,7 @@ void usage() {
                  "                [--markup]  (Debug build with MARKUP Send to Agent: the bridge profile of tools/agent_bridge/run_bridge.py)\n"
                  "                [--bridge-home DIR]  (the bridge home of run_bridge.py --home; default $AIVERSE_BRIDGE_HOME or ~/.aiverse/agent-bridge)\n"
                  "                [--markup-release]  (MARKUP, LivePatch and the bridge client also in Release: testers only, never with protection; game.json markup.release)\n"
+                 "                [--ar] [--ar-probe]  (iOS: ARKit phone AR, game.json xr.ar; --ar-probe logs AR tracking/planes to the console)\n"
                  "                [--no-pack] [--pack-level 1..22] [--no-atlas] [--audio auto|off|desktop|mobile|web]\n"
                  "                [--shader-warmup all|visible|after-first-frame]  (web: shader links before the first map frame)\n"
               "                [--plugins name,name]   (native plugins; default: game.json \"plugins\")\n"
@@ -1667,6 +1673,8 @@ int main(int argc, char** argv) {
         else if (a == "--bridge-ca") o.bridgeCa = next();
         else if (a == "--markup") o.markup = true;
         else if (a == "--markup-release") o.markupRelease = true;
+        else if (a == "--ar") o.ar = true;
+        else if (a == "--ar-probe") o.ar = o.arProbe = true;
         else if (a == "--bridge-home") o.bridgeHome = next();
         else if (a == "--team") o.team = next();
         else if (a == "--jobs") { o.jobs = unsigned(std::atoi(next().c_str())); o.jobsGiven = true; }
@@ -1726,6 +1734,7 @@ int main(int argc, char** argv) {
     if (o.out.empty()) o.out = o.project / "Builds";   // inside the project (like Unity); never packed
     try {   // Studio's "MARKUP in Release" checkbox (game.json "markup.release"); read before the bridge checks
         if (Json::parseFile((o.project / "game.json").string())["markup"].getBool("release", false)) o.markupRelease = true;
+        if (Json::parseFile((o.project / "game.json").string())["xr"].getBool("ar", false)) o.ar = true;
     } catch (const std::exception&) {}   // game.json errors are reported below
     if (o.markupRelease && o.config == "Release") {
         std::cout << "\033[1;31m  ВНИМАНИЕ: MARKUP в Release-сборке. В игре есть MARKUP, LivePatch (живые правки идущей игры)"

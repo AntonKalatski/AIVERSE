@@ -4,6 +4,8 @@
   "owner": "xr",
   "changed_paths": [
     "CMakeLists.txt",
+    "apps/client/ClientArProbe.cpp",
+    "apps/client/GameClient.cpp",
     "docs/agents/feature-policy.json",
     "docs/agents/xr.md",
     "docs/features/xr-native-ar.json",
@@ -13,8 +15,12 @@
     "engine/xr/ArNativeBackend.h",
     "engine/xr/ArNativeMapping.h",
     "engine/xr/ArNativeNone.cpp",
+    "engine/xr/ArProbe.h",
+    "platform/ios/Info.plist.in",
     "skills/ui/aiverse-xr/SKILL.md",
-    "tests/xr/ar_native_mapping_tests.cpp"
+    "tests/xr/ar_native_mapping_tests.cpp",
+    "tests/xr/ar_probe_tests.cpp",
+    "tools/aiversebuild/main.cpp"
   ],
   "traits": {
     "editable": false,
@@ -41,10 +47,11 @@
     },
     "native_api": {
       "status": "pass",
-      "note": "makeNativeArBackend(&why), nativeArSetDisplay(); ArNativeMapping conversions.",
+      "note": "makeNativeArBackend(&why), nativeArSetDisplay(); ArNativeMapping conversions. ArProbe device check; aiversebuild --ar / --ar-probe, game.json xr.ar.",
       "evidence": [
         "engine/xr/ArNativeBackend.h",
-        "engine/xr/ArNativeMapping.h"
+        "engine/xr/ArNativeMapping.h",
+        "engine/xr/ArProbe.h"
       ]
     },
     "skill": {
@@ -112,10 +119,12 @@
     },
     "tests": {
       "status": "pass",
-      "note": "xr_ar_native_mapping PASS (Fixed and float); ctest xr_ 12/12.",
+      "note": "xr_ar_native_mapping and xr_ar_probe PASS (Fixed and float); ctest xr_ 13/13.",
       "evidence": [
         "tests/xr/ar_native_mapping_tests.cpp",
-        "docs/evidence/xr-native-ar-x8-linux.json"
+        "tests/xr/ar_probe_tests.cpp",
+        "docs/evidence/xr-native-ar-x8-linux.json",
+        "docs/evidence/xr-ar-probe-x8b-linux.json"
       ]
     },
     "handoff": {
@@ -147,6 +156,7 @@
     "studio_methods": []
   },
   "test_reports": [
-    "docs/evidence/xr-native-ar-x8-linux.json"
+    "docs/evidence/xr-native-ar-x8-linux.json",
+    "docs/evidence/xr-ar-probe-x8b-linux.json"
   ]
 }

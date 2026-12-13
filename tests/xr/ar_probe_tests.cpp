@@ -1,0 +1,62 @@
+// AIVERSE XR stage X8b: the AR device probe on a recorded session (tracking report, one anchor on the first plane
+// the camera looks at, summary lines) and its report when there is no backend.
+#include "engine/xr/ArNativeBackend.h"
+#include "engine/xr/ArProbe.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <vector>
+
+namespace ax = aiverse::xr;
+#define CHECK(x) do { if (!(x)) { std::cerr << "AR probe failed line " << __LINE__ << ": " #x "\n"; std::abort(); } } while (false)
+static bool has(const std::vector<std::string>& log, const std::string& s) {
+    for (const auto& l : log) if (l.find(s) != std::string::npos) return true;
+    return false;
+}
+
+int main() {
+    // A phone looking 45° down at a 4 m floor 1.2 m below, then a wall appears.
+    ax::ArRecorder rec;
+    const float s = std::sin(-0.39269908f), c = std::cos(-0.39269908f);   // half of −45° about X
+    ax::ArFrame f;
+    f.time = 0; f.tracking = ax::ArTracking::Limited; f.camera = {{0, 0, 0}, {s, 0, 0, c}, true};
+    rec.add(f);
+    f.time = 0.5; f.tracking = ax::ArTracking::Tracking;
+    ax::ArPlaneState floor;
+    floor.id = 1; floor.pose = {{0, -1.2f, -1.0f}, {0, 0, 0, 1}, true}; floor.extentX = floor.extentZ = 4;
+    floor.polygon = {{-2, 2}, {2, 2}, {2, -2}, {-2, -2}};
+    f.planes = {floor};
+    f.light.valid = true; f.light.intensity = 0.9f;
+    rec.add(f);
+    f.time = 3.0;
+    ax::ArPlaneState wall = floor;
+    wall.id = 2; wall.kind = ax::ArPlaneKind::Vertical; wall.pose = {{0, 0, -3}, {0.70710678f, 0, 0, 0.70710678f}, true};
+    f.planes = {floor, wall};
+    rec.add(f);
+
+    std::vector<std::string> log;
+    ax::ArProbe probe(std::make_unique<ax::ArRecordedBackend>(rec.json()), [&](const std::string& l) { log.push_back(l); });
+    CHECK(probe.started());
+    CHECK(has(log, "backend=recorded started"));
+    for (int i = 0; i < 300; ++i) probe.frame(1.0 / 60.0);   // 5 s
+    CHECK(has(log, "AR probe: tracking tracking"));
+    CHECK(probe.anchor() != 0);
+    CHECK(has(log, "on plane 1 at 1.70 m"));          // 1.2 m down at 45°: 1.2·√2
+    CHECK(has(log, "planes=2 (h=1 v=1) seen=2 anchors=1 light=0.90"));
+    CHECK(probe.planesSeen() == 2);
+    const std::string sum = probe.summary();
+    CHECK(sum.find("tracking=tracking") != std::string::npos && sum.find("camera=(0.00,0.00,0.00)") != std::string::npos);
+
+    // No device backend on a desktop build: one line with the reason, then nothing.
+    std::string why;
+    auto none = ax::makeNativeArBackend(&why);
+    std::vector<std::string> log2;
+    ax::ArProbe empty(std::move(none), [&](const std::string& l) { log2.push_back(l); }, why);
+    CHECK(!empty.started());
+    empty.frame(1.0);
+    CHECK(log2.size() == 1 && log2[0].find("AR probe: no backend: this build has no native AR backend") == 0);
+
+    std::cout << "AR probe passed\n";
+    return 0;
+}

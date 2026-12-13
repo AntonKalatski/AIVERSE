@@ -1,0 +1,11 @@
+{
+  "sha": "3093df6540fed9e74ac4d3b92ede6d297bb3e6cd",
+  "argv": [
+    "bash",
+    "-c",
+    "set -e; for m in \"\" -DAIVERSE_NUMERIC_FLOAT=1; do g++ -std=c++20 -Wall -Wextra -Werror -pedantic $m -I. -Ilibraries/include tests/xr/ar_probe_tests.cpp engine/xr/ArNativeNone.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/arp_ev && /tmp/arp_ev; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-ar-probe-x8b-linux.log.txt",
+  "sha256": "b6279686d06950f7dee3367483855105f954851af1f54e6b516fe3c3644f873c"
+}

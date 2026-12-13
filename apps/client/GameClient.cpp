@@ -1255,6 +1255,10 @@ void GameClient::computeFrame(gfx::Device& dev, double cpuFrameMs) {
     computeRuntime_->frame(cpuFrameMs, dev.gpuFrameMs(), telemetry_.thermalThrottled());
 }
 
+#if defined(AIVERSE_AR_PROBE)
+void clientArProbeFrame(double dt);   // ClientArProbe.cpp
+#endif
+
 void GameClient::frame(gfx::Device& dev, double dt) {
     // CPU frame time for the compute policy, closed however this frame returns
     struct ComputeFrameGuard {
@@ -1264,6 +1268,9 @@ void GameClient::frame(gfx::Device& dev, double dt) {
         }
     } computeFrameGuard{*this, dev};
     try { telemetry_.frame(dev, dt); } catch (...) {}   // diagnostics never stop a frame
+#if defined(AIVERSE_AR_PROBE)
+    try { clientArProbeFrame(dt); } catch (...) {}      // AR device check (CMake AIVERSE_AR_PROBE, ClientArProbe.cpp)
+#endif
     // Retry an exceptional previous-view CPU detachment before live reload
     // or a new primary submission. Empty ticket list is a no-op.
     const bool residentReplayReady=view_->finishSunVsmCheckedResidentReplay(*r3d_);

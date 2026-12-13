@@ -36,6 +36,7 @@ or `engine/render/OpenXrStereo.*`. InputFlow rules (`docs/agents/inputflow.md`) 
 | `engine/xr/ArNativeMapping.h` | per-frame conversion of one camera pose, a handful of planes and one light estimate |
 | `engine/xr/ArNativeBackend.h`, `ArNativeNone.cpp` | backend selection, no computation |
 | `engine/xr/ArCoreBackend.cpp`, `ArKitBackend.mm` | SDK glue: a handful of planes and anchors per frame |
+| `engine/xr/ArProbe.h` | device diagnostics: one ray against a handful of planes per frame |
 
 Planned and to be recorded here when they land: AR plane triangulation (convex ≤ 64 vertices, a few times per second). AR depth
 occlusion and the camera background are render passes and are compared to reference frames by PSNR.
@@ -283,4 +284,23 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
 - Device checks (coordinator, 2026-12-13): `xcrun --sdk iphoneos clang++ -fsyntax-only -fobjc-arc` of `ArKitBackend.mm`
   clean on main b1d71bbe (exit 0, no warnings). Galaxy A05s regression on main 9c211f6b: Android export (no ARCore)
   installs and starts, menu first frame 4516 ms. Still NOT RUN: an `AIVERSE_ARCORE=ON` APK, ARCore/ARKit devices.
+
+### X8b — AR device probe and build switches (2026-12-13)
+- `engine/xr/ArProbe.h`: runs an `ArSession` on any backend, places one anchor where the camera's view ray first hits
+  a plane and reports a summary line every 2 s (backend, tracking, planes h/v, anchors, light, camera position).
+  `apps/client/ClientArProbe.cpp` starts it from `GameClient::frame` in builds with CMake `AIVERSE_AR_PROBE=ON`;
+  lines go to stderr (iOS console) or logcat tag `aiverse-ar` (Android).
+- CMake `AIVERSE_ARKIT=ON` adds `NSCameraUsageDescription` to `platform/ios/Info.plist.in` (`AIVERSE_IOS_AR_PLIST`).
+- aiversebuild: `--ar` (or game.json `"xr": {"ar": true}`) passes `-DAIVERSE_ARKIT=ON` for iOS; `--ar-probe` also
+  passes `-DAIVERSE_AR_PROBE=ON`. Android ARCore is not wired into aiversebuild yet (needs the SDK and Gradle entries
+  listed under X8).
+- iPhone check recipe (Mac with Xcode, iPhone on the same network, paired for wireless debugging):
+  1. `aiversebuild --project <any game, e.g. a copy of templates/mushrooms> --target ios --config Debug --ar-probe
+     --team <AppleTeamID>` (simulator build first checks that it compiles and links).
+  2. Open the generated Xcode project, choose the iPhone, run; allow camera access.
+  3. Point the phone at the floor and a wall for ~20 s. Expected console lines: `AR probe: backend=arkit started`,
+     `AR probe: tracking tracking`, `planes=N (h=… v=…)` growing, `AR probe: anchor 1 on plane …`, `light=…`.
+     The game's own screen stays as usual (the camera image is not drawn yet).
+- Checks: `xr_ar_probe` PASS (Fixed and float, recorded session + no-backend report); root ctest `xr_` 13/13;
+  aiversebuild builds on Linux. NOT RUN: iOS build with `--ar-probe`, the iPhone run.
 

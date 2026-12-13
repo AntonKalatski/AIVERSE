@@ -25,6 +25,7 @@ validated commands.
 | Controller vibration | `XrHapticsBridge` (XR controllers as gamepads in `haptics::system()`, `pulse(hand, ...)`) | `engine/xr/XrHaptics.h` |
 | Phone AR | `ArSession`, `ArSceneSync`, `ArAttached`, `ArRecordedBackend`, `ArRecorder` | `engine/xr/ArSession.h` |
 | Phone AR on the device (ARCore / ARKit, opt-in builds) | `makeNativeArBackend(&why)`, `nativeArSetDisplay()` | `engine/xr/ArNativeBackend.h`, `engine/xr/ArNativeMapping.h` |
+| Checking AR on a phone | `ArProbe` (log of tracking/planes/anchors); `aiversebuild --ar-probe` | `engine/xr/ArProbe.h` |
 | Browser XR | `webxr.js` packer, `decodeWebXrFrame()`, `WebXrArBackend` | `engine/platform/web/webxr.js`, `engine/xr/WebXrProtocol.h` |
 | Saves | `registerXrRigPersistence(sim)` (rig, grabbable, held, teleporter, panel) | `engine/xr/XrRigPersistence.h` |
 

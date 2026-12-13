@@ -31,6 +31,8 @@
         <string>UIInterfaceOrientationLandscapeLeft</string>
         <string>UIInterfaceOrientationLandscapeRight</string>
     </array>
+    <!-- phone AR (CMake AIVERSE_ARKIT): camera usage text -->
+    ${AIVERSE_IOS_AR_PLIST}
     <!-- native plugins (aiversebuild → plugins.cmake) -->
     ${AIVERSE_PLUGIN_PLIST_XML}
 </dict>
