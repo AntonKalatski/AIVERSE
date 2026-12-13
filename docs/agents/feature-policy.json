@@ -2151,6 +2151,18 @@
         "engine/gfx/gl/GlExternalBlit.h"
       ]
     },
+    "xr-haptics": {
+      "requires": [
+        "xr-openxr-input"
+      ],
+      "roadmap": {
+        "system": "inputflow",
+        "id": "xr-ar"
+      },
+      "api_paths": [
+        "engine/xr/XrHaptics.h"
+      ]
+    },
     "xr-inspectors": {
       "requires": [
         "xr-tools"

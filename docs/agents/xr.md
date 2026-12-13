@@ -237,3 +237,15 @@ XR devices, gestures, `xrReference()` preset, simulator. Details in `docs/enhanc
 - Checks: `xr_tools` PASS (every listed field present with its kind; Fixed and float); `XrOps.cpp` syntax-checked.
   NOT RUN: a built Studio (no editor build in the cloud container), Studio capture.
 - Next: X8 native ARCore/ARKit backends, X2b Android OpenXR (Quest) + haptics: both need devices (coordinator).
+
+### X2b (part 1) — controller haptics (2026-12-13)
+- `engine/xr/XrHaptics.h`: `XrHapticsBridge` wraps the current `platform::haptics` backend. While `setControllers(true)`
+  both XR controllers are listed as gamepads in free gamepad slots (real pads keep theirs), so every haptics effect and
+  rule (game.json "haptics", player settings, mixer, keep-alive) reaches them. Motor levels on those slots become
+  controller pulses through the sink (`OpenXrInput::vibrate`): amplitude = max(low, high), frequency lowHz..highHz by
+  the light-motor share, pulse length 2.5 × keep-alive; zero levels call the stop callback. `pulse(hand, ...)` is the
+  direct per-hand path (grab, UI hover), scaled by the player's settings. One bridge at a time; uninstall restores the
+  previous backend.
+- Checks: `xr_haptics` PASS (Fixed and float); root ctest `xr_` 11/11. NOT RUN: a real controller.
+- Still in X2b: Android OpenXR host for Quest (loader, Android instance/session, Vulkan or GLES swapchain) — needs
+  a device; the coordinator is asking the user about a headset.

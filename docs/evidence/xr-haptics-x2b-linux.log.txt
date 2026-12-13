@@ -1,0 +1,2 @@
+xr haptics: controller slots, mixed pulses, keep-alive, stop, frequency, settings, uninstall passed
+xr haptics: controller slots, mixed pulses, keep-alive, stop, frequency, settings, uninstall passed

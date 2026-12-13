@@ -185,6 +185,7 @@ enum class TwinCheck : uint8_t { BitExact, Tolerance, Conservative, Exempt };
     X("xr.teleport", "xr", "engine/xr/XrTeleport.h", "", Exempt) \
     X("xr.world_ui", "xr", "engine/xr/XrWorldUi.h", "", Exempt) \
     X("xr.panel_view", "xr", "engine/xr/XrPanelView.h", "", Exempt) \
+    X("xr.haptics", "xr", "engine/xr/XrHaptics.h", "", Exempt) \
     X("xr.ar_session", "xr", "engine/xr/ArSession.h", "", Exempt) \
     X("xr.webxr_protocol", "xr", "engine/xr/WebXrProtocol.h", "", Exempt) \
     X("xr.tools", "xr", "engine/xr/XrTools.h", "", Exempt) \

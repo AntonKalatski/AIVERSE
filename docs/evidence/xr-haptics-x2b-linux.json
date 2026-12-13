@@ -1,0 +1,11 @@
+{
+  "sha": "b3897c01e7e6965e295f0c0a7d7e7f22e4db2eab",
+  "argv": [
+    "bash",
+    "-c",
+    "for f in '' -DAIVERSE_NUMERIC_FLOAT=1; do c++ -std=c++20 -Wall -Wextra -Werror -pedantic $f -I . -I libraries/include tests/xr/xr_haptics_tests.cpp engine/platform/haptics/HapticsCommon.cpp engine/platform/haptics/HapticsNone.cpp engine/core/Fixed.cpp engine/data/Json.cpp -o /tmp/xht-ev && /tmp/xht-ev || exit 1; done"
+  ],
+  "exit_code": 0,
+  "log": "docs/evidence/xr-haptics-x2b-linux.log.txt",
+  "sha256": "493ebfa4b8d2b41c9c89911953b91ae672eaea453ad8a56f8982a70b90d32b31"
+}
