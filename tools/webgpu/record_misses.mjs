@@ -12,6 +12,7 @@
 // --gfx default: open without ?gfx= (the build's default backend, W5); --gfx webgl2 forces WebGL2.
 // --lose-device <s>: destroy the GPUDevice after s seconds; with --play the page must settle on WebGL2.
 // --fail-on-miss 1: exit code 1 when the run found programs missing from the pack (pack freshness check).
+// --mobile 1: record as a phone (portrait, touch); record_pack.sh MOBILE=1 adds those runs.
 // --chrome <a,b>: extra Chromium flags without the dashes, e.g. disable-gpu-watchdog for long kernels on SwiftShader.
 // --play 1: open the page as a player would (no record mode): a missing pack or a pack miss must end on WebGL2;
 // the last line then names the backend the page settled on ("settled: webgpu" / "settled: webgl2").
@@ -44,7 +45,11 @@ const { chromium } = require('playwright');
 const browser = await chromium.launch({ args: ['--headless=new', '--enable-unsafe-webgpu', '--ignore-gpu-blocklist',
     '--enable-features=Vulkan,WebGPU', '--disable-features=SkiaGraphite', '--use-gl=angle', '--use-angle=vulkan',
     ...(typeof args.chrome === 'string' ? args.chrome.split(',').filter(Boolean).map(f => '--' + f) : [])] });
-const tab = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+// --mobile 1: a phone (portrait 412x915, DPR 2.625, touch, coarse pointer): the game picks its mobile/touch tier
+// and portrait layout, whose programs a desktop run never compiles (A05s pack misses, W7 follow-up).
+const tab = await browser.newPage(args.mobile
+    ? { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true }
+    : { viewport: { width: 1280, height: 720 } });
 // --lose-device <s>: destroy the page's GPUDevice after s seconds (device-loss fallback check, W5).
 if (args['lose-device']) await tab.addInitScript(ms => {
     const req = GPUAdapter.prototype.requestDevice;

@@ -957,15 +957,20 @@ public:
     uint64_t completedFrameSerial() const override { return completed_; }
     bool gpuHealthy() const override { return !lost_; }
 
+    // Rects come in top-left window coordinates (as on GL). Targets are stored in GL row order (vertex stage
+    // negates clip y), so a WebGPU row equals a GL row counted from the bottom: flip y exactly like GfxGL's
+    // glViewport / glScissor (passH - (y + h)).
     void setViewport(const Rect& r) override {
-        if (pass_ && r.w > 0 && r.h > 0) pass_.SetViewport(float(r.x), float(r.y), float(r.w), float(r.h), 0.f, 1.f);
+        if (pass_ && r.w > 0 && r.h > 0)
+            pass_.SetViewport(float(r.x), float(passH_ - (r.y + r.h)), float(r.w), float(r.h), 0.f, 1.f);
     }
     void setScissor(const Rect& r) override {
         if (!pass_) return;
         const int w = std::max(passW_, 1), h = std::max(passH_, 1);
-        if (r.w <= 0) { pass_.SetScissorRect(0, 0, uint32_t(w), uint32_t(h)); return; }
-        const int x0 = std::clamp(r.x, 0, w), y0 = std::clamp(r.y, 0, h);
-        const int x1 = std::clamp(r.x + r.w, x0, w), y1 = std::clamp(r.y + r.h, y0, h);
+        if (r.w <= 0 || r.h <= 0) { pass_.SetScissorRect(0, 0, uint32_t(w), uint32_t(h)); return; }
+        const int gy = h - (r.y + r.h);
+        const int x0 = std::clamp(r.x, 0, w), y0 = std::clamp(gy, 0, h);
+        const int x1 = std::clamp(r.x + r.w, x0, w), y1 = std::clamp(gy + r.h, y0, h);
         pass_.SetScissorRect(uint32_t(x0), uint32_t(y0), uint32_t(x1 - x0), uint32_t(y1 - y0));
     }
 

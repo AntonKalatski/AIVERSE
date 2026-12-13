@@ -29,10 +29,11 @@ The pack is per game build: shaders are translated offline (GLSL -> SPIR-V -> Ti
 actually compiles. After any shader change, record again.
 
 1. Web build of the project with `-DAIVERSE_WEBGPU=ON` (emsdk with `--use-port=emdawnwebgpu`).
-2. `tools/webgpu/record_pack.sh $WEB_BUILD $CORPUS $TINT $GLSL_TOOL [query ...]` (default queries: menu and
-   `&map=0&spectate`; add queries that reach the project's other scenes).
+2. `MOBILE=1 tools/webgpu/record_pack.sh $WEB_BUILD $CORPUS $TINT $GLSL_TOOL [query ...]` (default queries: menu
+   and `&map=0&spectate`; add queries that reach the project's other scenes). `MOBILE=1` also records as a phone:
+   touch devices use the mobile tier, whose programs a desktop run never compiles (phones would fall back to WebGL2).
 3. Check freshness before publishing:
-   `node tools/webgpu/record_misses.mjs --dir $WEB_BUILD --corpus $CORPUS --play 1 --fail-on-miss 1 [--query ...]`
+   `node tools/webgpu/record_misses.mjs --dir $WEB_BUILD --corpus $CORPUS --play 1 --fail-on-miss 1 [--mobile 1] [--query ...]`
    (exit 1 while programs are missing; `settled: webgpu|webgl2` names the backend the page ended on).
 4. Copy `$WEB_BUILD/shaders.wgslpack` to `<project>/webgpu/shaders.wgslpack`.
 

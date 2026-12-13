@@ -289,6 +289,19 @@ GPU fences). Roadmap item `webgpu-render-tier`, target 4.2.0.
 - **Skill** `skills/visuals/aiverse-webgpu/SKILL.md` (catalog regenerated). Devlog entry `2026-12-13-webgpu-web`,
   roadmap `webgpu-web` done, `webgpu-render-tier` planned for 4.2.0.
 
+## Device check fixes (2026-12-13, after the Mac/A05s run of templates/mushrooms)
+
+- **Missing UI in the menu** (title, "How to play", "Difficulty" absent on Chrome Metal and the A05s): the WebGPU
+  backend stores targets in GL row order (WGSL negates clip y) but set viewport and scissor rects in top-down
+  order, so every clipped UI widget drew into the mirrored strip. `setViewport`/`setScissor` now flip y like GL
+  (`passH - (y + h)`). Regression: `webgpu-smoke` clips a 16 px corner and reads it back
+  (`scissor=[top-right, bottom-right]` in `tools/webgpu/smoke.mjs`; it FAILs without the fix).
+- **Pack misses on phones** (A05s match fell back to WebGL2): touch devices pick the mobile tier and portrait
+  layout, whose programs a desktop recording never compiles. `record_misses.mjs --mobile 1` records as a phone
+  (412x915 portrait, touch, coarse pointer); `MOBILE=1 tools/webgpu/record_pack.sh ...` adds those runs, and the
+  loop now repacks whenever a run still misses (pairs written by an earlier run used to be skipped). Mushrooms:
+  56 -> 71 programs, 0 misses on desktop and phone emulation. **Record every game with `MOBILE=1`.**
+
 ## Stages
 
 W0 translator spike (done) · W1 skeleton + fallback (done) · W2 drawing (done) · W3 WGSL pack (done) · W4 compute and twins in
