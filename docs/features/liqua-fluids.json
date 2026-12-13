@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "id": "liqua-fluids",
+  "owner": "physics/liqua",
+  "changed_paths": [
+    "AGENTS.md",
+    "CMakeLists.txt",
+    "apps/editor/core/LiquaOps.cpp",
+    "apps/editor/core/Workspace.cpp",
+    "apps/studio-native/StudioTools.h",
+    "apps/studio-web/src/nestedDock.ts",
+    "apps/studio-web/src/panels/StudioPanelRenderer.tsx",
+    "apps/studio-web/src/panels/toolPanels.ts",
+    "apps/studio-web/src/windowGroups.ts",
+    "apps/studio-web/src/workspaces.ts",
+    "demos/liqua-pools/README.md",
+    "demos/liqua-pools/game.json",
+    "demos/liqua-pools/maps/pools.json",
+    "demos/liqua-pools/rules.json",
+    "docs/agents/feature-policy.json",
+    "docs/agents/liqua.md",
+    "docs/compute-gpu.md",
+    "docs/evidence/liqua-f6-gles-lava.png",
+    "docs/evidence/liqua-f6-vulkan-lava.png",
+    "docs/evidence/liqua-f6-vulkan-mud.png",
+    "docs/evidence/liqua-f6-vulkan-water.png",
+    "docs/evidence/liqua-f7b-game-vulkan.png",
+    "docs/liqua.md",
+    "engine/compute/ComputeTwinCatalog.h",
+    "engine/compute/GpuReal.h",
+    "engine/core/Fixed.cpp",
+    "engine/fluid/CMakeLists.txt",
+    "engine/fluid/GpuLiqua.h",
+    "engine/fluid/Liqua.h",
+    "engine/fluid/LiquaBox3D.h",
+    "engine/fluid/LiquaData.h",
+    "engine/fluid/LiquaEcs.h",
+    "engine/fluid/LiquaGpuStep.h",
+    "engine/fluid/LiquaInstall.h",
+    "engine/fluid/LiquaNereid.h",
+    "engine/fluid/LiquaRender.cpp",
+    "engine/fluid/LiquaRender.h",
+    "engine/fluid/LiquaShaders.h",
+    "engine/game/Avoidance.cpp",
+    "engine/game/GameCore.cpp",
+    "engine/game/GameCore.h",
+    "engine/view/game/GameLiquids.cpp",
+    "engine/view/game/GameLiquids.h",
+    "engine/view/game/GameView.cpp",
+    "engine/view/game/GameView.h",
+    "skills/catalog.json",
+    "skills/world/aiverse-liqua/SKILL.md",
+    "tests/fluid/liqua_box3d_test.cpp",
+    "tests/fluid/liqua_data_test.cpp",
+    "tests/fluid/liqua_ecs_test.cpp",
+    "tests/fluid/liqua_game_view_test.cpp",
+    "tests/fluid/liqua_gamecore_test.cpp",
+    "tests/fluid/liqua_nereid_test.cpp",
+    "tests/fluid/liqua_render_fixture.h",
+    "tests/fluid/liqua_render_gles.cpp",
+    "tests/fluid/liqua_render_metal.mm",
+    "tests/fluid/liqua_render_vulkan.cpp",
+    "tests/fluid/liqua_test.cpp",
+    "tests/liqua_mcp.py",
+    "tests/render/compute_gpu_fixture.h",
+    "tests/render/compute_gpu_liqua_fixture.h",
+    "tools/compute/gpu_support_headers.json",
+    "tools/mcp/audit_registry.py",
+    "tools/skills/catalog.py"
+  ],
+  "traits": {
+    "editable": true,
+    "simulation": true,
+    "visible": true,
+    "runtime": true
+  },
+  "checks": {
+    "implementation": {
+      "status": "not_run",
+      "note": "F1-F5 done: CPU solver, GPU twin, colliders and bodies, materials, ECS and persistence, Box3D bridge; rendering, Studio/MCP/skill, performance pending (F6-F8).",
+      "evidence": [
+        "engine/fluid/Liqua.h"
+      ]
+    },
+    "architecture": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "native_api": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "skill": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "mcp": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "studio": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "inspector": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "persistence": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "graphs": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "performance": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "platforms": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "dependencies": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "headless": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "examples": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "tests": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "handoff": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "documentation": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    },
+    "publishing": {
+      "status": "not_run",
+      "note": "Pending implementation and verification.",
+      "evidence": []
+    }
+  },
+  "integrations": {
+    "skills": [],
+    "mcp_tools": [],
+    "studio_panels": [],
+    "studio_methods": []
+  },
+  "test_reports": []
+}

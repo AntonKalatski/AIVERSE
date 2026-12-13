@@ -149,6 +149,7 @@ match's `GameCore` (`GameCore::setCompute(ctx, device)`) and calls `runtime.fram
 | call site | twin | GPU path | evidence |
 |---|---|---|---|
 | `GameCore::moveAgents` (`engine/game/Avoidance.cpp`) ORCA solve | `nav.orca` (bit-exact) | neighbour lists recorded in the loop, one `nav::OrcaGpuBatch` (`engine/nav/OrcaGpuBatch.h`) solves all moving agents; static colliders go in as zero-velocity neighbours with full responsibility; if the device refuses, the same lines are solved on the CPU and the twin is marked unavailable | CTests `game_orca_gpu_vulkan`, `game_orca_gpu_gles`: per-tick checksums identical on CPU, GPU and alternating paths |
+| `liqua.step` of a map's `liqua` volumes (`GameCore::setupLiquids`, `engine/fluid/LiquaEcs.h`) | `fluid.liqua_substep` (bit-exact in the deterministic mode) | each substep chosen per volume: `fluid::LiquaGpuStepper` (`engine/fluid/LiquaGpuStep.h`) uploads the state, runs `GpuLiquaSolver::step`, reads state and body pushes back (`BasicLiquaSolver::adoptSubstep`); emitters and drains stay on the CPU between substeps; a refused device steps on the CPU and marks the twin unavailable | live case of the LIQUA fixture in `compute_gpu_vulkan` / `compute_gpu_gles`: 48 substeps with a jet and a drain changing the count every substep, state hash and body impulses identical |
 
 Every other catalogued twin still runs only in tests and the twin bench; each new call site adds a row here.
 
@@ -492,3 +493,21 @@ independent. The CPU reference is `renderScore` in `engine/audio/gen/NoteRender.
 `audio.effect_describe` (word matching, a few hundred bytes of control data), `audio.effect_synth`
 (`engine/audio/Synth.h`: short sequential IIR/delay layers rendered once at load) and `audio.spatial_mix`
 (`engine/audio/AudioMixer.h`: real-time per-voice recursive filters on the audio thread, latency-bound).
+## Volumetric liquids (LIQUA)
+
+`engine/fluid/GpuLiqua.h` (`GpuLiquaSolver`) is the twin of one substep of the Position Based Fluids solver in
+`engine/fluid/Liqua.h` (catalog id `fluid.liqua_substep`). Kernels are written once over the mode-generic scalar of
+`engine/compute/GpuReal.h` (`RT`, `rAdd`, `rMul`, `rDiv`, `rSqrt`, `R3`), which is a Fixed `uvec2` in the
+deterministic mode and `float` in the float mode. Neighbour lists come from SPATIUM's `GpuNeighborGrid` on the same
+quantised points as the CPU's `gpuNeighborReference`.
+
+- Deterministic mode: positions, velocities and body impulses bit for bit after every substep (fixture: 504
+  particles, 40 substeps, dam break plus a side jet, an SDF bowl, a moving sphere and a tilted box).
+- Float mode (CPU double, GPU float): one substep within 1e-4 kernel units of position and 1e-2 kernel units/s of
+  velocity (measured 8e-7 / 1e-4 on lavapipe and llvmpipe). Switch CPU/GPU only at a safe point in this mode.
+
+In games the substeps of live volumes run through `fluid::LiquaGpuStepper` (`engine/fluid/LiquaGpuStep.h`) when the
+host's compute policy picks the GPU (call-site table above).
+
+Tests: the LIQUA case of `compute_gpu_vulkan`, `compute_gpu_gles`, `compute_gpu_metal` (twin substeps plus the live
+stepper path).

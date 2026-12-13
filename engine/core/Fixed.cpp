@@ -1,4 +1,5 @@
 #include "Fixed.h"
+#include <cmath>
 #include <cstdio>
 
 namespace aiverse {
@@ -12,16 +13,15 @@ Fixed Fixed::operator/(Fixed o) const {
     return fromRaw(q * kOne + (r * kOne) / o.raw);
 }
 
+// floor(sqrt(v)). The double estimate is within a few units of the root; the integer corrections below make the
+// result exact, so it is bit-identical on every platform (and to the bit-by-bit loop it replaced).
 static uint64_t isqrt64(uint64_t v) {
-    uint64_t res = 0;
-    uint64_t bit = uint64_t(1) << 62;
-    while (bit > v) bit >>= 2;
-    while (bit != 0) {
-        if (v >= res + bit) { v -= res + bit; res = (res >> 1) + bit; }
-        else res >>= 1;
-        bit >>= 2;
-    }
-    return res;
+    if (v == 0) return 0;
+    uint64_t r = static_cast<uint64_t>(std::sqrt(static_cast<double>(v)));
+    if (r > 0xFFFFFFFFull) r = 0xFFFFFFFFull;
+    while (r * r > v) --r;
+    while (r < 0xFFFFFFFFull && (r + 1) * (r + 1) <= v) ++r;
+    return r;
 }
 
 Fixed fxSqrt(Fixed a) {

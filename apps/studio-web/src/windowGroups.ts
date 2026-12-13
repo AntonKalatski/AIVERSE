@@ -19,7 +19,7 @@ export type WindowGroup = typeof WINDOW_GROUPS[number][0];
 export const PANEL_WINDOW_GROUP: Record<StudioPanel, WindowGroup> = {
   scene: 'scene', hierarchy: 'scene', inspector: 'scene', history: 'scene', collab: 'scene',
   terrain: 'world', water: 'world', nereid_flow: 'world', roads: 'world',
-  tiles: 'world', fog: 'world', generate: 'world', fields: 'world',
+  tiles: 'world', fog: 'world', generate: 'world', fields: 'world', liqua: 'world',
   building_generator: 'world', feature_readiness: 'project', terraweave_generator: 'world', caverns: 'world', world_explorer: 'world', world_persistence: 'world',
   materials: 'render', lighting: 'render', shader_graph: 'render', texture_graph: 'render',
   postfx: 'render', lightbake: 'render', texture_resources: 'render', video: 'render',

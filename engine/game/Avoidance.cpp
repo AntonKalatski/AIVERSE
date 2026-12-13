@@ -28,10 +28,11 @@ const int kOrcaTwin = compute::computeTwinIndex("nav.orca");
 void GameCore::OrcaGpuDeleter::operator()(nav::OrcaGpuBatch* p) const { delete p; }
 
 void GameCore::setCompute(const compute::ComputeContext& ctx, gfx::Device* device) {
-    if (device != computeDevice_) orcaGpu_.reset();   // GPU buffers belong to the old device
+    if (device != computeDevice_) { orcaGpu_.reset(); liquaGpu_.reset(); }   // GPU buffers belong to the old device
     compute_ = ctx;
     computeDevice_ = device;
     if (compute_.policy) compute_.policy->setGpuAvailable(kOrcaTwin, device && nav::GpuOrca::supported(*device));
+    setLiquaCompute();
 }
 
 void GameCore::moveAgents(Simulation& sim) {

@@ -7,6 +7,7 @@
     "engine/character/vivid/GpuMorphMeshShaders.h": "presentation or render pipeline GPU code with no CPU compute reference (render contract, not a compute twin)",
     "engine/character/vivid/GpuMorphMeshStream.h": "presentation or render pipeline GPU code with no CPU compute reference (render contract, not a compute twin)",
     "engine/character/vivid/GpuMorphSharedAsset.h": "GPU resource lifetime / budget / scheduling infrastructure, not an algorithm",
+    "engine/compute/GpuReal.h": "shared shader helper or buffer layout used by twins, not an algorithm",
     "engine/core/GpuInt64.h": "shared shader helper or buffer layout used by twins, not an algorithm",
     "engine/gfx/GpuAllocationBudget.h": "GPU resource lifetime / budget / scheduling infrastructure, not an algorithm",
     "engine/gfx/GpuBackgroundWorkBudget.h": "GPU resource lifetime / budget / scheduling infrastructure, not an algorithm",

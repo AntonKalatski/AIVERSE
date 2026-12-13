@@ -27,6 +27,7 @@ namespace aiverse::editor { void registerBattleNetOps(Workspace& ws); }   // age
 namespace aiverse::editor { void registerLockstepOps(Workspace& ws); }    // lockstep-module
 namespace aiverse::editor { void registerModsOps(Workspace& ws); }        // player-mods
 namespace aiverse::editor { void registerTimeTravelOps(Workspace& ws); }  // time-travel debugger
+namespace aiverse::editor { void registerLiquaOps(Workspace& ws); }       // liqua-fluids (engine/fluid)
 #endif
 namespace aiverse::editor { void registerPlaytestOps(Workspace& ws); }    // agent playtest (docs/playtest.md)
 namespace aiverse::editor { void registerCampaignOps(Workspace& ws); }   // CampaignOps.cpp
@@ -464,6 +465,7 @@ Workspace::Workspace() { registerLensOps(*this); registerGeometryOps(*this); reg
     registerModsOps(*this);
     registerPlaytestOps(*this);
     registerTimeTravelOps(*this);
+    registerLiquaOps(*this);
     // Discoverable, genre-independent SpectraFX native Studio tools.
     // Headless MCP hosts retain the schemas but receive an explicit
     // no-native-viewport error from spectraPreview().

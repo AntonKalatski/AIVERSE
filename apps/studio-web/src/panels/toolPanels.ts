@@ -1,6 +1,6 @@
 /** Tool panels migrated from the legacy editor windows: their op group (native StudioTools.h) and what they show first. */
 export const TOOL_PANEL_IDS = ['terrain', 'water', 'roads', 'tiles', 'generate', 'postfx', 'effects', 'lightbake', 'models', 'overlays', 'branding',
-  'fields', 'physis', 'actor', 'raid', 'balance', 'haptics', 'lockstep', 'playtest', 'mods', 'fx_graph', 'fx_functions', 'modeling', 'anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'project_import'] as const;
+  'fields', 'physis', 'actor', 'raid', 'balance', 'haptics', 'lockstep', 'liqua', 'playtest', 'mods', 'fx_graph', 'fx_functions', 'modeling', 'anim_assets', 'anim_graph', 'anim_rig', 'model_anim', 'project_import'] as const;
 export type ToolPanelId = typeof TOOL_PANEL_IDS[number];
 export interface ToolPanelSpec {
   /** Op name prefix dropped from card titles ("terrain_sculpt" -> "Sculpt"). */
@@ -52,6 +52,8 @@ export const TOOL_PANELS: Record<ToolPanelId, ToolPanelSpec> = {
     intro: 'Player mods: whether the shipped game accepts mods and what signed (trusted) and unsigned (sandboxed) mods may change; test mods from the project\'s mods/ folder with their load order, conflicts and the files as the game would read them.' },
   playtest: { prefix: 'playtest', state: ['playtest_report_get'], open: ['playtest_run'],
     intro: 'Agent playtest: bots play the open map over several seeds and report crashes, script errors, stuck objects, dead ends, idle players, frozen worlds and nondeterminism, each with a top-down frame and a replay, plus bot-vs-bot win rates. The report is written to playtest/latest in the project.' },
+  liqua: { prefix: 'liqua', state: ['liqua_list'], open: ['liqua_set', 'liqua_preview'],
+    intro: 'Volumetric liquids of the open map: water, oil, honey, mud and lava in container boxes with fills, emitters, drains and hand-over to NEREID water. Preview runs a volume headless and reports what the liquid did.' },
   fx_graph: { prefix: 'fx_graph', state: ['fx_graph_list'], open: ['fx_graph_get'],
     intro: 'SpectraFX graphs: spawn, initialize, update and output stages; drafts and bake.' },
   fx_functions: { prefix: 'fx_function', state: ['fx_function_list'], open: ['fx_function_get'],

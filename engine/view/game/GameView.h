@@ -164,6 +164,9 @@ inline render::mat4 authoredPoseFrame(const SceneObject& o, float facingYaw, ren
 }
 
 
+struct LiquidSceneFrame;
+class GameLiquidsView;
+
 struct GameScene {
     std::shared_ptr<render::PaintLayers> paintLayers;
     // view.entity_fx overrides (scale, opacity, colour) by entity; null = none (EntityFx.h)
@@ -202,6 +205,8 @@ struct GameScene {
     std::vector<FieldSceneLayer> fields;
     // drag-to-send arrows (Mushroom-Wars input) and box selection are drawn by the client
     bool gameplayOverlays=true; // authoring Scene opts out; native game hosts retain module HUD
+    // LIQUA particle liquids of this frame (sceneFromSim; null = the world has no LiquaVolume). GameLiquids.h
+    std::shared_ptr<LiquidSceneFrame> liquids;
 };
 
 // Things the view noticed this frame, for sound and particles: clip events ("step", "hit"),
@@ -1355,6 +1360,7 @@ private:
     SurfacePrewarmStats surfacePrewarmStats_;
     std::unique_ptr<roads::RoadView> roads_;   // spline roads: map roadNetwork (engine/roads/RoadView.cpp)
     std::unique_ptr<GameShoreView> shores_; // water shores: map waterNetwork (GameShoreView.cpp, docs/water.md)
+    std::unique_ptr<GameLiquidsView> liquids_; // LIQUA particle liquids (GameLiquids.cpp, docs/liqua.md)
     // Staged GPU kits may still own RHI handles after a refused full-idle
     // rollback. Do not drop their owner until a later host recovery/shutdown.
     std::unique_ptr<roads::RoadView> pendingRoadRecovery_;

@@ -1,4 +1,6 @@
 #include "engine/view/MaterialLibraryFiles.h"
+#include "engine/view/game/GameLiquids.h"
+#include "engine/fluid/LiquaEcs.h"
 #include "GameViewParts.h"
 #include "GameSelectionPresentation.h"
 #include "engine/view/View.h"
@@ -319,7 +321,8 @@ struct GameView::PreparedSurfaceLease final {
     }
 };
 
-GameView::GameView() : roads_(std::make_unique<roads::RoadView>()), shores_(std::make_unique<GameShoreView>()) {}
+GameView::GameView() : roads_(std::make_unique<roads::RoadView>()), shores_(std::make_unique<GameShoreView>()),
+    liquids_(std::make_unique<GameLiquidsView>()) {}
 GameView::~GameView() { pendingSurfaceLease_.reset(); }
 void GameView::discardPendingSurfaceLease() noexcept {
     pendingSurfaceLease_.reset();
@@ -753,6 +756,7 @@ void GameView::shutdown(gfx::Device& dev) {
     framePublication_.invalidate();
     nereidLegacy_->shutdown(dev);
     nereidLegacySignature_.clear();
+    liquids_->shutdown();
     if(pendingSpriteRecovery_) {
         // The barrier above proves safe retirement of the failed staged view.
         pendingSpriteRecovery_->shutdown(dev);
@@ -1786,6 +1790,10 @@ void GameView::draw(Renderer3D& r, const GameScene& input, double time, const st
     layers.append("surface paint",LayerPhase::Effects,[&] {
         paintLayers_->draw(r,*dev_,s.paintLayers,grid,*this,vision,time,s.viewer);
     });
+    // LIQUA particle liquids (GameLiquids.h): offscreen surface passes now, composite in the main pass.
+    layers.append("liquids",LayerPhase::Effects,[&] {
+        if(s.liquids&&!s.liquids->particles.empty())liquids_->draw(r,*dev_,*s.liquids);
+    });
     layers.append("surface links",LayerPhase::Overlay,[&] {
         if(tiles || !groundFx_->drawsLinks())
             for(const auto& [a,b]:s.roads)
@@ -2466,6 +2474,11 @@ void sceneFromSim(Simulation& sim, GameScene& out, float alpha, uint8_t viewer) 
                 out.fields.push_back({int(i), f.w, f.h, gf->defs()[i].resolution, f.layers, f.v.data(), f.version});
             }
         }
+    // LIQUA volumes (view-only copy of the particles; GameLiquids.h)
+    if (w.countExisting<fluid::LiquaVolume>() != 0) {
+        if (!out.liquids) out.liquids = std::make_shared<LiquidSceneFrame>();
+        liquidsFromWorld(w, alpha, sim.tickRate(), *out.liquids);
+    } else out.liquids.reset();
     if (const Surface* surf = gs.surface.get()) { sceneFromSphere(sim, *m, *surf, out, alpha, viewer); return; }   // GamePlanetView.cpp
     out.planetForestMotion.clear();
     const Driving* drivingCars = m->driving() && m->driving()->active() ? m->driving() : nullptr;

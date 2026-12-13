@@ -1,0 +1,18 @@
+{
+  "id": "org.aiverse.demos.liquapools",
+  "name": "LIQUA pools",
+  "version": "1.0",
+  "module": "game",
+  "rules": "rules.json",
+  "maps": [
+    {
+      "file": "maps/pools.json",
+      "title": "Water, mud and lava"
+    }
+  ],
+  "camera": {
+    "preset": "overhead",
+    "pitch": 42,
+    "zoom": 10
+  }
+}

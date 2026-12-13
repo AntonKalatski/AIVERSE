@@ -30,6 +30,7 @@ REQUIRED = {
     "playtest": ("playtest_run", "playtest_report_get"),
     "timetravel": ("timetravel_open", "timetravel_status", "timetravel_seek", "timetravel_state", "timetravel_commands", "timetravel_find_divergence",
                    "timetravel_trace_write", "timetravel_trace_compare", "timetravel_restore_check", "timetravel_close"),
+    "liqua": ("liqua_presets", "liqua_list", "liqua_get", "liqua_set", "liqua_delete", "liqua_preview"),
     "spectrafx": ("fx_graph_list", "fx_graph_set"),
     "postfx": ("postfx_get",),
     "geometry": ("modeling_inspector_preview", "geometry_catalog", "strata_capabilities"),
