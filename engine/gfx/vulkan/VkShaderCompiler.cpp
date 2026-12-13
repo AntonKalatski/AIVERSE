@@ -206,6 +206,21 @@ std::string translateGlsl(const std::string& body, bool vertex, bool linearTarge
     return "#version 450\n#define AIVERSE_VULKAN 1\n" + colorShaderPrefix(false, linearTarget) + s;
 }
 
+// AIVERSE_SHADER_CORPUS_DIR=<dir>: every GLSL program this compiler builds is written there
+// as <fnv>.<stage>.glsl + <fnv>.<stage>.spv (stage = vert, frag, comp, rq). Offline input
+// of the WGSL translator (tools/webgpu/wgsl_corpus.py, WebGPU web backend, docs/webgpu.md).
+// Off unless the variable is set; costs one getenv per process.
+void dumpCorpus(const std::string& glsl, const char* stage, const std::vector<uint32_t>& spirv) {
+    static const char* dir = std::getenv("AIVERSE_SHADER_CORPUS_DIR");
+    if (!dir || !*dir || spirv.empty()) return;
+    uint64_t h = 1469598103934665603ull;
+    for (unsigned char c : glsl) { h ^= c; h *= 1099511628211ull; }
+    char base[1100];
+    std::snprintf(base, sizeof base, "%s/%016llx.%s", dir, static_cast<unsigned long long>(h), stage);
+    if (std::FILE* f = std::fopen((std::string(base) + ".glsl").c_str(), "wb")) { std::fwrite(glsl.data(), 1, glsl.size(), f); std::fclose(f); }
+    if (std::FILE* f = std::fopen((std::string(base) + ".spv").c_str(), "wb")) { std::fwrite(spirv.data(), 4, spirv.size(), f); std::fclose(f); }
+}
+
 // AIVERSE_VK_SPV_DIR=<dir> (experiment): every program's SPIR-V is written there as
 // <key>.vert.spv / <key>.frag.spv; when <key>.vert.opt.spv and <key>.frag.opt.spv exist
 // (e.g. made offline with spirv-opt -O) they are used instead.
@@ -345,6 +360,8 @@ bool compileProgram(const std::string& vertexBody, const std::string& fragmentBo
             opt.validate = false;
             glslang::GlslangToSpv(*program.getIntermediate(EShLangVertex), result.vertex, &opt);
             glslang::GlslangToSpv(*program.getIntermediate(EShLangFragment), result.fragment, &opt);
+            dumpCorpus(vs, "vert", result.vertex);
+            dumpCorpus(fs, "frag", result.fragment);
             exchangeSpirv(key, result);
         }
     }
@@ -410,6 +427,7 @@ bool compileComputeBody(const std::string& glslBody, std::vector<uint32_t>& spir
         error="compute SPIR-V compilation returned no words";
         return false;
     }
+    dumpCorpus(source, rayQuery ? "rq" : "comp", spirv);
     return true;
 }
 } // namespace
@@ -454,6 +472,7 @@ bool compileComputeProgram(const std::string& source,
         if (error) *error="Vulkan compute: compiler returned empty SPIR-V";
         return false;
     }
+    dumpCorpus(source, "comp", compiled);
     spirv=std::move(compiled);
     return true;
 }

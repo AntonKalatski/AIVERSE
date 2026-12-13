@@ -7074,6 +7074,16 @@
           "text": "Видео играет на любой поверхности, на экранах в мире и во весь экран, звук синхронизирован с кадром. Декодирует системный кодек платформы: VideoToolbox, MediaCodec, Media Foundation, WebCodecs. Перевод цвета YUV в RGB идёт на GPU с проверкой по CPU.",
           "textEn": "Video plays on any surface, on in-world screens and full screen, with sound in sync with the picture. Each platform's system codec decodes it: VideoToolbox, MediaCodec, Media Foundation, WebCodecs. YUV to RGB conversion runs on the GPU and is checked against the CPU.",
           "date": "2026-12-12"
+        },
+        {
+          "id": "webgpu-web",
+          "status": "in-progress",
+          "date": null,
+          "target": "4.1.0",
+          "title": "WebGPU в вебе с откатом на WebGL2",
+          "titleEn": "WebGPU on the web with a WebGL2 fallback",
+          "text": "Веб-сборка рисует через WebGPU, а где браузер его не даёт, остаётся на WebGL2. Шейдеры переводятся в WGSL при сборке из тех же GLSL-тел, поэтому GPU-двойники (compute), таймеры GPU по проходам, GI и тени через compute работают и в браузере.",
+          "textEn": "The web build renders through WebGPU and stays on WebGL2 where the browser lacks it. Shaders are translated to WGSL at build time from the same GLSL bodies, so GPU twins (compute), per-pass GPU timers, and compute GI and shadows also work in the browser."
         }
       ]
     },
