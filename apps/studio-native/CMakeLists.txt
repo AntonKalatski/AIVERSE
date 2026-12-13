@@ -15,7 +15,32 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_property(SOURCE StudioHost.cpp StudioScene.cpp StudioSession.cpp APPEND PROPERTY
         COMPILE_OPTIONS "$<$<CONFIG:Release>:-O1;--param=ggc-min-expand=20;--param=ggc-min-heapsize=32768>")
 endif()
-if(NOT EXISTS "${AIVERSE_STUDIO_WEB_DIST}/index.html")
+# The HTML5 bundle is rebuilt by the Studio build whenever apps/studio-web changes (needs npm); without this the staged
+# UI silently stays at the last manual `npm run build`. -DAIVERSE_STUDIO_WEB_BUILD=OFF stages a prebuilt bundle as is.
+find_program(AIVERSE_NPM NAMES npm npm.cmd)
+if(AIVERSE_NPM)
+    set(_aiverse_web_build_default ON)
+else()
+    set(_aiverse_web_build_default OFF)
+endif()
+option(AIVERSE_STUDIO_WEB_BUILD "Rebuild apps/studio-web into AIVERSE_STUDIO_WEB_DIST when its sources change" ${_aiverse_web_build_default})
+if(AIVERSE_STUDIO_WEB_BUILD)
+    if(NOT AIVERSE_NPM)
+        message(FATAL_ERROR "AIVERSE_STUDIO_WEB_BUILD needs npm (Node.js); install it or pass -DAIVERSE_STUDIO_WEB_BUILD=OFF")
+    endif()
+    set(_aiverse_web "${PROJECT_SOURCE_DIR}/apps/studio-web")
+    file(GLOB_RECURSE _aiverse_web_sources CONFIGURE_DEPENDS "${_aiverse_web}/src/*")
+    set(_aiverse_web_stamp "${CMAKE_CURRENT_BINARY_DIR}/studio-web-bundle.stamp")
+    add_custom_command(OUTPUT "${_aiverse_web_stamp}"
+        COMMAND "${CMAKE_COMMAND}" "-Dweb=${_aiverse_web}" "-Dnpm=${AIVERSE_NPM}" "-Dout=${AIVERSE_STUDIO_WEB_DIST}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/BuildWebAssets.cmake"
+        COMMAND "${CMAKE_COMMAND}" -E touch "${_aiverse_web_stamp}"
+        DEPENDS ${_aiverse_web_sources} "${_aiverse_web}/index.html" "${_aiverse_web}/package.json"
+                "${_aiverse_web}/vite.config.ts" "${_aiverse_web}/tsconfig.json" "${CMAKE_CURRENT_SOURCE_DIR}/BuildWebAssets.cmake"
+        COMMENT "Building the Studio HTML5 bundle (apps/studio-web)"
+        VERBATIM)
+    add_custom_target(aiverse_studio_web_bundle DEPENDS "${_aiverse_web_stamp}")
+elseif(NOT EXISTS "${AIVERSE_STUDIO_WEB_DIST}/index.html")
     message(FATAL_ERROR "HTML5 bundle missing: build apps/studio-web (npm run build) or set AIVERSE_STUDIO_WEB_DIST")
 endif()
 set(STUDIO_CAPTION_FONT "${PROJECT_SOURCE_DIR}/engine/assets/fonts/ui.ttf" "${PROJECT_SOURCE_DIR}/engine/assets/fonts/LICENSE-ui.txt")
@@ -68,11 +93,10 @@ else()
         MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
         MACOSX_BUNDLE_GUI_IDENTIFIER "${AIVERSE_STUDIO_BUNDLE_ID}")
-    if(EXISTS "${AIVERSE_STUDIO_WEB_DIST}/index.html")
+    if(EXISTS "${AIVERSE_STUDIO_WEB_DIST}/index.html" OR AIVERSE_STUDIO_WEB_BUILD)
         # Run even when only frontend assets changed. CMake 3.22 uses CMP0112
         # NEW, so TARGET_BUNDLE_CONTENT_DIR does not introduce a reverse dependency.
         add_custom_target(aiverse_studio_web_assets
-            DEPENDS "${AIVERSE_STUDIO_WEB_DIST}/index.html"
             COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/MacOS"
             COMMAND "${CMAKE_COMMAND}" -E copy_if_different "$<TARGET_FILE:aiversemcp>" "$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/MacOS/$<TARGET_FILE_NAME:aiversemcp>"
             COMMAND "${CMAKE_COMMAND}" "-Dsource=${AIVERSE_STUDIO_WEB_DIST}" "-Ddestination=$<TARGET_BUNDLE_CONTENT_DIR:aiverse_studio>/Resources/studio-web" -P "${CMAKE_CURRENT_SOURCE_DIR}/StageWebAssets.cmake"
@@ -88,6 +112,9 @@ else()
     else()
         message(FATAL_ERROR "HTML5 bundle missing: build on BUILD_VOLUME and set AIVERSE_STUDIO_WEB_DIST")
     endif()
+endif()
+if(TARGET aiverse_studio_web_bundle)
+    add_dependencies(aiverse_studio_web_assets aiverse_studio_web_bundle)
 endif()
 if(TARGET aiverse_studio)
     option(AIVERSE_STUDIO_MARKUP_LOCAL_OBJECT "Native-confirmed local MARKUP Object transaction (Debug only)" ON)
