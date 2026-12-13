@@ -285,6 +285,28 @@ void testHostileInput() {
             for (int i = 0; i < 8 && r.nextAudio(b); ++i) {}
         }
     }
+    // A sample table that claims far more data than the file holds fails at once (no giant allocation): constant
+    // sample size 1000 x 40 million samples in a file of a few kilobytes.
+    {
+        std::vector<uint8_t> bad = good;
+        bool patched = false;
+        for (size_t i = 4; i + 16 <= bad.size() && !patched; ++i)
+            if (bad[i] == 's' && bad[i + 1] == 't' && bad[i + 2] == 's' && bad[i + 3] == 'z') {
+                const uint32_t vals[2] = {1000, 40000000};
+                for (int v = 0; v < 2; ++v)
+                    for (int b = 0; b < 4; ++b) bad[i + 8 + size_t(v) * 4 + size_t(b)] = uint8_t(vals[v] >> (24 - 8 * b));
+                patched = true;
+            }
+        CHECK(patched);
+        MemorySource src(bad);
+        std::string why;
+        CHECK(!readMovie(src, &why) && why.find("more data than the file") != std::string::npos);
+        Sample huge;
+        huge.offset = 16; huge.size = 0xffffffffu;
+        std::vector<uint8_t> d;
+        MemorySource whole(good);
+        CHECK(!readSample(whole, huge, d) && d.empty());
+    }
     MemorySource none(std::span<const uint8_t>{});
     CHECK(!readMovie(none, &err) && !err.empty());
 }

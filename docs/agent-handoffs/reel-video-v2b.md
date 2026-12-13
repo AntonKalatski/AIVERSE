@@ -40,3 +40,11 @@ VideoSource.
 ## Next (V3)
 Platform decoders (VideoToolbox, AMediaCodec, Media Foundation, WebCodecs / `<video>`) behind the backend list in
 VideoCodec.cpp, and CameraCapture; tell the video mocap thread when they land. Then V4 recording.
+
+## Follow-up: video_core timeout on the Mac gate (2026-12-13)
+Mac gate (Debug, Rosetta) hit the 120 s limit in video_core (117 s). Cause: testHostileInput's corrupted files made
+readMovie reserve up to 50M Sample records and readSample allocate up to 4 GB before failing (Linux -O0: 10.7 s,
+almost all page-zeroing). Fix in engine/video/Mp4.cpp: a constant-size sample table may not describe more bytes than
+the file, every sample must lie inside the file, reserve is capped, and readSample checks bounds before allocating.
+Test added for both. testHostileInput now 0.09 s at -O0 (whole test 0.12 s); timeout raised to 300 s for margin.
+Linux: video_core (Release, -O0, ASan/UBSan), video_player, video_ffmpeg_interop pass. Mac gate rerun pending.

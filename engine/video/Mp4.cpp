@@ -424,7 +424,7 @@ int rotationFromMatrix(const std::vector<int32_t>& m) {
     return 0;
 }
 
-bool buildSamples(RawTrack& r, std::string& err) {
+bool buildSamples(RawTrack& r, uint64_t fileBytes, std::string& err) {
     Track& t = r.t;
     const uint64_t count = r.constantSize ? r.sizeCount : r.sizes.size();
     if (count == 0) return true;
@@ -432,6 +432,9 @@ bool buildSamples(RawTrack& r, std::string& err) {
     const bool pcm = isPcm(t.codec);
     const uint32_t frameBytes = pcm ? uint32_t(t.channels) * (t.bitsPerSample / 8u) : 0;
     if (pcm && frameBytes == 0) { err = "PCM track without channels"; return false; }
+    // Every sample lies inside the file, so a sample table can never describe more bytes than the file holds:
+    // hostile counts fail here instead of allocating gigabytes of Sample records.
+    if (!pcm && r.constantSize && uint64_t(r.constantSize) * count > fileBytes) { err = "sample table describes more data than the file"; return false; }
 
     size_t sttsRun = 0; uint32_t sttsLeft = r.stts[0].count;
     size_t cttsRun = 0; uint32_t cttsLeft = r.ctts.empty() ? 0 : r.ctts[0].first;
@@ -451,7 +454,7 @@ bool buildSamples(RawTrack& r, std::string& err) {
         sync.assign(size_t(count), false);
         for (uint32_t s : r.stss) if (s >= 1 && s <= count) sync[s - 1] = true;
     }
-    if (!pcm) t.samples.reserve(size_t(count));
+    if (!pcm) t.samples.reserve(size_t(std::min<uint64_t>(count, 1u << 16)));
 
     uint64_t sample = 0;
     int64_t dts = 0;
@@ -468,6 +471,7 @@ bool buildSamples(RawTrack& r, std::string& err) {
             uint64_t dur = 0;
             for (uint32_t i = 0; i < n; ++i) dur += nextDelta();
             s.duration = uint32_t(std::min<uint64_t>(dur, std::numeric_limits<uint32_t>::max()));
+            if (s.offset > fileBytes || s.size > fileBytes - s.offset) { err = "a sample runs past the end of the file"; return false; }
             dts += int64_t(dur);
             sample += n;
             t.samples.push_back(s);
@@ -481,6 +485,7 @@ bool buildSamples(RawTrack& r, std::string& err) {
             s.dts = dts;
             s.pts = dts + nextCts();
             s.sync = r.hasStss ? bool(sync[size_t(sample)]) : true;
+            if (s.offset > fileBytes || s.size > fileBytes - s.offset) { err = "a sample runs past the end of the file"; return false; }
             dts += s.duration;
             offset += s.size;
             t.samples.push_back(s);
@@ -544,7 +549,7 @@ std::optional<Movie> readMovie(ByteSource& src, std::string* error) {
             if (r.t.timescale == 0) continue;
             r.t.rotation = rotationFromMatrix(r.matrix);
             r.t.presentationOffset = r.elstMediaTime;
-            if (!buildSamples(r, err)) return fail(err);
+            if (!buildSamples(r, total, err)) return fail(err);
             movie.tracks.push_back(std::move(r.t));
         } else if (b.type == fourcc("mvex")) return fail("fragmented MP4 (mvex) is not supported yet");
     }
@@ -553,6 +558,8 @@ std::optional<Movie> readMovie(ByteSource& src, std::string* error) {
 }
 
 bool readSample(ByteSource& src, const Sample& s, std::vector<uint8_t>& out) {
+    const uint64_t total = src.size();
+    if (s.offset > total || s.size > total - s.offset) { out.clear(); return false; }   // never allocate past the source
     out.resize(s.size);
     return src.read(s.offset, out.data(), s.size);
 }

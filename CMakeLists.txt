@@ -5881,7 +5881,7 @@ if(AIVERSE_BUILD_TESTS AND AIVERSE_DESKTOP)
     add_executable(aiverse_video_core_test tests/video/video_core_test.cpp)
     target_link_libraries(aiverse_video_core_test PRIVATE aiverse_video)
     add_test(NAME video_core COMMAND aiverse_video_core_test)
-    set_tests_properties(video_core PROPERTIES LABELS "VIDEO" TIMEOUT 120)
+    set_tests_properties(video_core PROPERTIES LABELS "VIDEO" TIMEOUT 300)   # Debug under Rosetta is ~30x slower
     add_executable(aiverse_video_player_test tests/video/video_player_test.cpp)
     target_link_libraries(aiverse_video_player_test PRIVATE aiverse_video_runtime)
     add_test(NAME video_player COMMAND aiverse_video_player_test WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
