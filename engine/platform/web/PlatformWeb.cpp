@@ -3,6 +3,8 @@
 #include "../Plugins.h"
 #include "../../gfx/Gfx.h"
 #include "../../gfx/GpuTier.h"
+#include "../../gfx/webgpu/WebGPU.h"
+#include "../GraphicsSettings.h"
 #include <algorithm>
 
 #include <emscripten.h>
@@ -228,6 +230,10 @@ EMSCRIPTEN_WEBGL_CONTEXT_HANDLE g_ctx = 0;
 bool g_contextLost = false;
 bool g_contextRestorePending = false;
 bool g_initialized = false;
+// WebGPU (docs/webgpu.md): chosen in run(), device created asynchronously in startAfterStorage().
+bool g_wantWebGPU = false;
+bool g_webgpuRequestPending = false;
+bool g_canvasHasWebGPU = false;  // a canvas holds one context type: WebGL2 after WebGPU needs a fresh canvas
 // A lost context that is never restored (the browser's GPU process crashed and
 // WebGL is blocked until restart) would leave a blank canvas: after a grace
 // period, tell the player what happened.
@@ -434,9 +440,19 @@ EM_BOOL onResize(int, const EmscriptenUiEvent*, void*) {
     return EM_FALSE;
 }
 
+void requestWebGPUThen(bool startLoop);  // below: WebGPU device request with WebGL2 fallback
 void frame(void*) {
     auto& S = state();
     double dt = g_clock.tick(emscripten_get_now() / 1000.0);
+    // WebGPU device loss: drop the app's GPU state and ask for a new device (WebGL2 if refused).
+    if (g_webgpuRequestPending) return;
+    if (g_device && g_initialized && gfx::webGPUDeviceLost(*g_device)) {
+        g_initialized = false;
+        if (S.cb.shutdown) S.cb.shutdown();
+        g_device.reset();
+        requestWebGPUThen(false);
+        return;
+    }
     // Browser-owned objects are already invalid during loss. Release the
     // old generation on the main loop before its deletes can reach a new
     // context. A hidden tab may receive both events between two frames.
@@ -510,6 +526,56 @@ struct WebPluginBackend : plugins::detail::Backend {
     }
 } g_pluginBackend;
 
+namespace {
+std::string urlGraphicsOverride() {
+    char buf[32] = {};
+    EM_ASM({
+        var v = '';
+        try { v = new URLSearchParams(location.search).get('gfx') || ''; } catch (e) {}
+        stringToUTF8(v.toLowerCase(), $0, $1);
+    }, buf, int(sizeof buf));
+    return buf;
+}
+void registerInputCallbacks() {
+    emscripten_set_mousedown_callback(kCanvas, nullptr, EM_TRUE, onMouse);
+    emscripten_set_mouseup_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, nullptr, EM_TRUE, onMouse);
+    emscripten_set_mousemove_callback(kCanvas, nullptr, EM_TRUE, onMouse);
+    emscripten_set_wheel_callback(kCanvas, nullptr, EM_TRUE, onWheel);
+    emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_TRUE, onKey);
+    emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_TRUE, onKey);
+    emscripten_set_touchstart_callback(kCanvas, nullptr, EM_TRUE, onTouch);
+    emscripten_set_touchmove_callback(kCanvas, nullptr, EM_TRUE, onTouch);
+    emscripten_set_touchend_callback(kCanvas, nullptr, EM_TRUE, onTouch);
+    emscripten_set_touchcancel_callback(kCanvas, nullptr, EM_TRUE, onTouch);
+    emscripten_set_resize_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_FALSE, onResize);
+}
+// WebGL2 context on #canvas. After a WebGPU attempt that already took the canvas, the element is
+// replaced by a clone (same id, size, classes) first; input callbacks are then registered again.
+bool createWebGLContext() {
+    if (g_canvasHasWebGPU) {
+        EM_ASM({
+            var old = document.querySelector('#canvas');
+            if (!old) return;
+            var fresh = old.cloneNode(false);
+            old.parentNode.replaceChild(fresh, old);
+            if (typeof Module !== 'undefined') Module.canvas = fresh;
+        });
+        g_canvasHasWebGPU = false;
+        registerInputCallbacks();
+    }
+    EmscriptenWebGLContextAttributes a;
+    emscripten_webgl_init_context_attributes(&a);
+    a.majorVersion = 2; a.minorVersion = 0;
+    a.depth = EM_TRUE; a.antialias = EM_TRUE; a.alpha = EM_FALSE;
+    g_ctx = emscripten_webgl_create_context(kCanvas, &a);
+    if (g_ctx <= 0) { emscripten_log(EM_LOG_ERROR, "WebGL2 is not available"); return false; }
+    emscripten_webgl_make_context_current(g_ctx);
+    emscripten_set_webglcontextlost_callback(kCanvas,nullptr,EM_TRUE,onWebGLContextLost);
+    emscripten_set_webglcontextrestored_callback(kCanvas,nullptr,EM_TRUE,onWebGLContextRestored);
+    return true;
+}
+} // namespace
+
 int run(const AppConfig& cfg, AppCallbacks cb) {
     auto& S = state();
     // Never dispatch input into a client between shutdown and re-init.
@@ -531,27 +597,9 @@ int run(const AppConfig& cfg, AppCallbacks cb) {
     aiverse_web_plugins_init();
     plugins::detail::setBackend(&g_pluginBackend);
 
-    EmscriptenWebGLContextAttributes a;
-    emscripten_webgl_init_context_attributes(&a);
-    a.majorVersion = 2; a.minorVersion = 0;
-    a.depth = EM_TRUE; a.antialias = EM_TRUE; a.alpha = EM_FALSE;
-    g_ctx = emscripten_webgl_create_context(kCanvas, &a);
-    if (g_ctx <= 0) { emscripten_log(EM_LOG_ERROR, "WebGL2 is not available"); return 1; }
-    emscripten_webgl_make_context_current(g_ctx);
-    emscripten_set_webglcontextlost_callback(kCanvas,nullptr,EM_TRUE,onWebGLContextLost);
-    emscripten_set_webglcontextrestored_callback(kCanvas,nullptr,EM_TRUE,onWebGLContextRestored);
-
-    emscripten_set_mousedown_callback(kCanvas, nullptr, EM_TRUE, onMouse);
-    emscripten_set_mouseup_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, nullptr, EM_TRUE, onMouse);
-    emscripten_set_mousemove_callback(kCanvas, nullptr, EM_TRUE, onMouse);
-    emscripten_set_wheel_callback(kCanvas, nullptr, EM_TRUE, onWheel);
-    emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_TRUE, onKey);
-    emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_TRUE, onKey);
-    emscripten_set_touchstart_callback(kCanvas, nullptr, EM_TRUE, onTouch);
-    emscripten_set_touchmove_callback(kCanvas, nullptr, EM_TRUE, onTouch);
-    emscripten_set_touchend_callback(kCanvas, nullptr, EM_TRUE, onTouch);
-    emscripten_set_touchcancel_callback(kCanvas, nullptr, EM_TRUE, onTouch);
-    emscripten_set_resize_callback(EMSCRIPTEN_EVENT_TARGET_WINDOW, nullptr, EM_FALSE, onResize);
+    g_wantWebGPU = wantWebGPU(cfg, urlGraphicsOverride());
+    if (!g_wantWebGPU && !createWebGLContext()) return 1;
+    registerInputCallbacks();
 
     // userDataDir lives in IndexedDB (IDBFS). The game starts after the saved files are loaded, so
     // init() sees settings from the last visit; writes are flushed every few seconds and when the
@@ -560,17 +608,13 @@ int run(const AppConfig& cfg, AppCallbacks cb) {
     return 0; // main returns; the runtime stays alive (EXIT_RUNTIME=0) and aiverse_web_start runs the loop
 }
 
-void startAfterStorage() {
+namespace {
+// Device is ready (WebGPU or WebGL2): initialise the app once and start the loop.
+void startWithDevice(std::unique_ptr<gfx::Device> device) {
     auto& S = state();
-    // Storage may finish while the initial context is unavailable. Let
-    // the restore path create the first device and initialise the app once.
-    if (g_contextLost || g_contextRestorePending) {
-        emscripten_set_main_loop_arg(frame, nullptr, 0, EM_FALSE);
-        return;
-    }
-    g_device = gfx::createGLDevice(gfx::Backend::GLES3);
+    g_device = std::move(device);
     if (!g_device) {
-        emscripten_log(EM_LOG_ERROR,"AIVERSE WebGL2: unable to initialize graphics device");
+        emscripten_log(EM_LOG_ERROR,"AIVERSE: unable to initialize graphics device");
         return;
     }
     if (mobileCanvas) updateSize();
@@ -579,6 +623,45 @@ void startAfterStorage() {
 #if defined(AIVERSE_WEBGL_CONTEXT_ACCEPTANCE)
     ++g_testDeviceGeneration;
 #endif
+}
+std::unique_ptr<gfx::Device> webGLFallbackDevice() {
+    if (!g_ctx || g_canvasHasWebGPU) { if (!createWebGLContext()) return nullptr; }
+    emscripten_webgl_make_context_current(g_ctx);
+    return gfx::createGLDevice(gfx::Backend::GLES3);
+}
+// Asks the browser for a WebGPU device; on refusal falls back to WebGL2 on the same (or a fresh) canvas.
+void requestWebGPUThen(bool startLoop) {
+    g_webgpuRequestPending = true;
+    const bool asked = gfx::requestWebGPUDevice(kCanvas, [startLoop](std::unique_ptr<gfx::Device> device, const std::string& error) {
+        g_webgpuRequestPending = false;
+        if (device) {
+            g_canvasHasWebGPU = true;
+            startWithDevice(std::move(device));
+        } else {
+            emscripten_log(EM_LOG_WARN, "AIVERSE: %s; using WebGL2", error.c_str());
+            startWithDevice(webGLFallbackDevice());
+        }
+        if (startLoop) emscripten_set_main_loop_arg(frame, nullptr, 0, EM_FALSE);
+    });
+    if (!asked) {
+        g_webgpuRequestPending = false;
+        emscripten_log(EM_LOG_WARN, "AIVERSE: WebGPU is not available in this browser; using WebGL2");
+        startWithDevice(webGLFallbackDevice());
+        if (startLoop) emscripten_set_main_loop_arg(frame, nullptr, 0, EM_FALSE);
+    }
+}
+} // namespace
+
+void startAfterStorage() {
+    if (g_wantWebGPU) { requestWebGPUThen(true); return; }
+    // Storage may finish while the initial context is unavailable. Let
+    // the restore path create the first device and initialise the app once.
+    if (g_contextLost || g_contextRestorePending) {
+        emscripten_set_main_loop_arg(frame, nullptr, 0, EM_FALSE);
+        return;
+    }
+    startWithDevice(gfx::createGLDevice(gfx::Backend::GLES3));
+    if (!g_device) return;
     emscripten_set_main_loop_arg(frame, nullptr, 0, EM_FALSE);
 }
 

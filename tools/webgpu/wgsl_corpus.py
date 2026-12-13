@@ -13,6 +13,11 @@ and adds the browser verdict to the same report.
 
     python3 tools/webgpu/wgsl_corpus.py --corpus $CORPUS --out $OUT --tint $TINT_BIN
 
+Graphics programs: a native run also leaves <vertex fnv>-<fragment fnv>.pair markers. With --glsl-tool and
+markers present, each pair is linked and translated as one program (<pair>.vert.wgsl + <pair>.frag.wgsl,
+report stage "pair") so varying locations match; lone vert/frag files are then skipped. Compute stays per file.
+tools/webgpu/wgsl_pack.py packs the results for the runtime (stage W2+).
+
 Ray-query programs (rq) are counted separately: WebGPU has no ray queries, they stay on the
 existing non-RT paths in the browser.
 """
@@ -52,6 +57,37 @@ def translate(tint, spv, wgsl, glsl_tool=None, glsl=None, stage=None):
     return False, first
 
 
+def tint(tint_bin, spv, wgsl):
+    try:
+        r = subprocess.run([tint_bin, '--format', 'wgsl', '--allow-non-uniform-derivatives', 'true',
+                            '--sampler-mapping', SAMPLER_MAPPING, '-o', wgsl, spv],
+                           capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return False, 'timeout'
+    if r.returncode == 0 and os.path.exists(wgsl):
+        return True, ''
+    msg = (r.stderr or r.stdout).strip().splitlines()
+    return False, next((l for l in msg if 'error' in l.lower()), msg[0] if msg else 'tint failed')
+
+
+def translate_pair(tint_bin, glsl_tool, corpus, out, pair):
+    vh, fh = pair.split('-')
+    vs, fs = os.path.join(corpus, vh + '.vert.glsl'), os.path.join(corpus, fh + '.frag.glsl')
+    if not (os.path.exists(vs) and os.path.exists(fs)):
+        return False, 'pair: stage GLSL missing from corpus'
+    base = os.path.join(out, pair)
+    r = subprocess.run([glsl_tool, 'pair', vs, fs, base + '.vert.webgpu.spv', base + '.frag.webgpu.spv'],
+                       capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        msg = (r.stderr or r.stdout).strip().splitlines()
+        return False, 'glslang: ' + (next((l for l in msg if 'ERROR' in l or 'error' in l), msg[0] if msg else 'failed'))[:300]
+    for st in ('vert', 'frag'):
+        ok, err = tint(tint_bin, base + f'.{st}.webgpu.spv', base + f'.{st}.wgsl')
+        if not ok:
+            return False, f'{st}: {err}'
+    return True, ''
+
+
 def error_class(msg):
     m = msg.lower()
     rules = [
@@ -80,17 +116,22 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     spvs = sorted(f for f in os.listdir(a.corpus) if f.endswith('.spv'))
-    if not spvs:
-        sys.exit(f'no .spv files in corpus')
+    pairs = sorted(f[:-5] for f in os.listdir(a.corpus) if f.endswith('.pair')) if a.glsl_tool else []
     jobs = {}
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
+        for pair in pairs:
+            jobs[pair + '.pair'] = ex.submit(translate_pair, a.tint, a.glsl_tool, a.corpus, a.out, pair)
         for f in spvs:
             name = f[:-4]
             stage = name.rsplit('.', 1)[-1]
+            if pairs and stage in ('vert', 'frag'):
+                continue
             jobs[name] = ex.submit(translate, a.tint, os.path.join(a.corpus, f),
                                    os.path.join(a.out, name + '.wgsl'),
                                    a.glsl_tool if stage != 'rq' else None,
                                    os.path.join(a.corpus, name + '.glsl'), stage)
+    if not jobs:
+        sys.exit('no programs in corpus (.spv files or, with --glsl-tool, .pair markers)')
     report = {'shaders': {}, 'summary': {}}
     by_stage = collections.defaultdict(lambda: [0, 0])
     classes = collections.Counter()

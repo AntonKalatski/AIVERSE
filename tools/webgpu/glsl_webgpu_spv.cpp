@@ -2,6 +2,10 @@
 // SPIR-V prepared for Tint's WGSL writer. WebGPU web backend, stage W0 (docs/webgpu.md).
 //
 //   aiverse_glsl_webgpu_spv <vert|frag|comp> in.glsl out.spv
+//   aiverse_glsl_webgpu_spv pair in.vert.glsl in.frag.glsl out.vert.spv out.frag.spv
+//
+// `pair` links a graphics program's two stages like VkShaderCompiler::compileProgram, so auto-mapped
+// varying locations match between the vertex and fragment WGSL (a stage alone may number them differently).
 //
 // The WebGPU preparation is a GLSL prelude plus two textual rewrites, never a change of shader bodies:
 //   * isnan/isinf -> bit tests (WGSL cannot represent NaN/Inf, Tint rejects OpIsNan/OpIsInf);
@@ -12,6 +16,10 @@
 //   * `writeonly` on storage buffer blocks dropped (WGSL storage buffers are read or read_write).
 //   * `layout(push_constant) uniform` -> std430 read-only storage buffer at set 3, binding 0;
 //   * uintBitsToFloat(0x7f800000u) (+Inf) -> 3.402823466e38 (WGSL constants must be finite).
+//   * vertex stage: gl_Position.y negated after the clip-z remap. WebGPU clip y points up while its
+//     framebuffer rows run top-down; the flip makes texel row 0 the bottom of clip space, the memory layout
+//     of GL and of the unflipped Vulkan backend, so render-target sampling and gl_FragCoord.y match theirs.
+//     The backend presents through a flipped blit, as the Vulkan backend does.
 // Image `writeonly` qualifiers stay (write-only storage textures exist in WGSL).
 #include <glslang/Public/ResourceLimits.h>
 #include <glslang/Public/ShaderLang.h>
@@ -20,6 +28,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <memory>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -66,7 +75,7 @@ uvec2 aiverse_usubBorrow(uvec2 a,uvec2 b,out uvec2 borrow){borrow=uvec2(lessThan
 #define groupMemoryBarrier()
 )GLSL";
 
-std::string prepare(std::string src) {
+std::string prepare(std::string src, bool vertex) {
     // Prelude goes after #version and any #extension lines.
     size_t at = 0;
     std::istringstream in(src);
@@ -91,43 +100,83 @@ std::string prepare(std::string src) {
     // A +Inf literal folds to a non-finite WGSL constant, which WGSL forbids: use the largest finite
     // float (same ordering against every finite value; used as a "nothing selected yet" sentinel).
     src = std::regex_replace(src, std::regex(R"(uintBitsToFloat\s*\(\s*0x7[fF]800000u?\s*\))"), "3.402823466e38");
+    if (vertex) {
+        const std::string remap = "gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;";
+        const size_t at = src.rfind(remap);
+        if (at != std::string::npos) src.insert(at + remap.size(), "\n    gl_Position.y = -gl_Position.y;");
+    }
     return src;
 }
 } // namespace
 
-int main(int argc, char** argv) {
-    if (argc != 4) { std::fprintf(stderr, "usage: %s <vert|frag|comp> in.glsl out.spv\n", argv[0]); return 2; }
-    const std::string stageName = argv[1];
-    const EShLanguage stage = stageName == "vert" ? EShLangVertex : stageName == "frag" ? EShLangFragment : EShLangCompute;
-    std::ifstream f(argv[2], std::ios::binary);
-    if (!f) { std::fprintf(stderr, "cannot read %s\n", argv[2]); return 2; }
+bool readFile(const char* path, std::string& out) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) { std::fprintf(stderr, "cannot read %s\n", path); return false; }
     std::stringstream ss; ss << f.rdbuf();
-    const std::string src = std::getenv("AIVERSE_WEBGPU_RAW") ? ss.str() : prepare(ss.str());
+    out = ss.str();
+    return true;
+}
+
+bool writeSpv(const char* path, const std::vector<uint32_t>& spv) {
+    std::FILE* o = std::fopen(path, "wb");
+    if (!o) return false;
+    std::fwrite(spv.data(), 4, spv.size(), o);
+    return std::fclose(o) == 0;
+}
+
+int main(int argc, char** argv) {
+    const bool pair = argc == 6 && std::string(argv[1]) == "pair";
+    if (argc != 4 && !pair) {
+        std::fprintf(stderr, "usage: %s <vert|frag|comp> in.glsl out.spv\n       %s pair in.vert.glsl in.frag.glsl out.vert.spv out.frag.spv\n", argv[0], argv[0]);
+        return 2;
+    }
+    const bool raw = std::getenv("AIVERSE_WEBGPU_RAW") != nullptr;
+    std::vector<EShLanguage> stages;
+    std::vector<std::string> sources;
+    std::vector<const char*> outputs;
+    if (pair) {
+        std::string v, f;
+        if (!readFile(argv[2], v) || !readFile(argv[3], f)) return 2;
+        stages = {EShLangVertex, EShLangFragment};
+        sources = {raw ? v : prepare(v, true), raw ? f : prepare(f, false)};
+        outputs = {argv[4], argv[5]};
+    } else {
+        const std::string stageName = argv[1];
+        const EShLanguage stage = stageName == "vert" ? EShLangVertex : stageName == "frag" ? EShLangFragment : EShLangCompute;
+        std::string src;
+        if (!readFile(argv[2], src)) return 2;
+        stages = {stage};
+        sources = {raw ? src : prepare(src, stage == EShLangVertex)};
+        outputs = {argv[3]};
+    }
     glslang::InitializeProcess();
-    glslang::TShader sh(stage);
-    const char* p = src.c_str();
-    sh.setStrings(&p, 1);
-    sh.setEnvInput(glslang::EShSourceGlsl, stage, glslang::EShClientVulkan, 100);
-    sh.setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
-    sh.setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
-    sh.setAutoMapLocations(true);
     const auto msgs = EShMessages(EShMsgSpvRules | EShMsgVulkanRules);
-    if (!sh.parse(GetDefaultResources(), 450, false, msgs)) { std::fprintf(stderr, "error: glsl: %s\n", sh.getInfoLog()); return 1; }
+    std::vector<std::unique_ptr<glslang::TShader>> shaders;
     glslang::TProgram prog;
-    prog.addShader(&sh);
+    for (size_t i = 0; i < stages.size(); ++i) {
+        auto sh = std::make_unique<glslang::TShader>(stages[i]);
+        const char* p = sources[i].c_str();
+        sh->setStrings(&p, 1);
+        sh->setEnvInput(glslang::EShSourceGlsl, stages[i], glslang::EShClientVulkan, 100);
+        sh->setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
+        sh->setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
+        sh->setAutoMapLocations(true);
+        if (!sh->parse(GetDefaultResources(), 450, false, msgs)) { std::fprintf(stderr, "error: glsl: %s\n", sh->getInfoLog()); return 1; }
+        prog.addShader(sh.get());
+        shaders.push_back(std::move(sh));
+    }
     if (!prog.link(msgs)) { std::fprintf(stderr, "error: link: %s\n", prog.getInfoLog()); return 1; }
     // Auto-mapped locations are only assigned by mapIO (same as VkShaderCompiler::compileProgram).
     if (!prog.mapIO()) { std::fprintf(stderr, "error: io mapping: %s\n", prog.getInfoLog()); return 1; }
-    std::vector<uint32_t> spv;
-    glslang::SpvOptions opt;
-    opt.disableOptimizer = true;
-    opt.validate = false;
-    glslang::GlslangToSpv(*prog.getIntermediate(stage), spv, &opt);
-    if (spv.empty()) { std::fprintf(stderr, "error: empty SPIR-V\n"); return 1; }
-    std::FILE* o = std::fopen(argv[3], "wb");
-    if (!o) return 2;
-    std::fwrite(spv.data(), 4, spv.size(), o);
-    std::fclose(o);
+    for (size_t i = 0; i < stages.size(); ++i) {
+        std::vector<uint32_t> spv;
+        glslang::SpvOptions opt;
+        opt.disableOptimizer = true;
+        opt.validate = false;
+        glslang::GlslangToSpv(*prog.getIntermediate(stages[i]), spv, &opt);
+        if (spv.empty()) { std::fprintf(stderr, "error: empty SPIR-V\n"); return 1; }
+        if (!writeSpv(outputs[i], spv)) return 2;
+    }
     glslang::FinalizeProcess();
     return 0;
 }

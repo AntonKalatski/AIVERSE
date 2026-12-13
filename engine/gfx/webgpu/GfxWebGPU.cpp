@@ -1,0 +1,1224 @@
+// WebGPU RHI backend (web build, docs/webgpu.md). W1: device, surface, buffers, textures, screen passes.
+// W2: programs from the offline WGSL pack, pipelines, uniforms, textures/samplers, offscreen and MRT passes.
+// Conventions follow the unflipped Vulkan backend: clip depth [0,1], texel row 0 = bottom of clip space (the
+// WGSL vertex stage negates y, tools/webgpu/glsl_webgpu_spv.cpp), frames render into a back buffer that is
+// blitted flipped onto the canvas.
+#include "engine/gfx/webgpu/WebGPU.h"
+
+#if defined(AIVERSE_WITH_WEBGPU)
+#include <webgpu/webgpu_cpp.h>
+#include <emscripten/emscripten.h>
+
+#include "engine/gfx/vulkan/VkGlslText.h"
+#include "engine/gfx/webgpu/WgslPack.h"
+
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <unordered_map>
+#include <vector>
+
+namespace aiverse::gfx {
+namespace {
+
+wgpu::TextureFormat toWgpu(PixelFormat f) {
+    switch (f) {
+    case PixelFormat::RGBA8: return wgpu::TextureFormat::RGBA8Unorm;
+    case PixelFormat::RGBA8_sRGB: return wgpu::TextureFormat::RGBA8UnormSrgb;
+    case PixelFormat::R8: return wgpu::TextureFormat::R8Unorm;
+    case PixelFormat::RG8: return wgpu::TextureFormat::RG8Unorm;
+    case PixelFormat::Depth: return wgpu::TextureFormat::Depth32Float;   // sampled, compared and read back
+    case PixelFormat::RGBA32F: return wgpu::TextureFormat::RGBA32Float;
+    case PixelFormat::RGBA16F: return wgpu::TextureFormat::RGBA16Float;
+    case PixelFormat::R16F: return wgpu::TextureFormat::R16Float;
+    case PixelFormat::RG16F: return wgpu::TextureFormat::RG16Float;
+    case PixelFormat::R32F: return wgpu::TextureFormat::R32Float;
+    case PixelFormat::RG32F: return wgpu::TextureFormat::RG32Float;
+    case PixelFormat::BC1: return wgpu::TextureFormat::BC1RGBAUnorm;
+    case PixelFormat::BC1_sRGB: return wgpu::TextureFormat::BC1RGBAUnormSrgb;
+    case PixelFormat::BC3: return wgpu::TextureFormat::BC3RGBAUnorm;
+    case PixelFormat::BC3_sRGB: return wgpu::TextureFormat::BC3RGBAUnormSrgb;
+    case PixelFormat::BC4: return wgpu::TextureFormat::BC4RUnorm;
+    case PixelFormat::BC5: return wgpu::TextureFormat::BC5RGUnorm;
+    case PixelFormat::BC6H_UFloat: return wgpu::TextureFormat::BC6HRGBUfloat;
+    case PixelFormat::BC6H_SFloat: return wgpu::TextureFormat::BC6HRGBFloat;
+    case PixelFormat::BC7: return wgpu::TextureFormat::BC7RGBAUnorm;
+    case PixelFormat::BC7_sRGB: return wgpu::TextureFormat::BC7RGBAUnormSrgb;
+    case PixelFormat::ETC2_RGB8: return wgpu::TextureFormat::ETC2RGB8Unorm;
+    case PixelFormat::ETC2_RGB8_sRGB: return wgpu::TextureFormat::ETC2RGB8UnormSrgb;
+    case PixelFormat::ETC2_RGBA8: return wgpu::TextureFormat::ETC2RGBA8Unorm;
+    case PixelFormat::ETC2_RGBA8_sRGB: return wgpu::TextureFormat::ETC2RGBA8UnormSrgb;
+    case PixelFormat::EAC_R11: return wgpu::TextureFormat::EACR11Unorm;
+    case PixelFormat::ASTC_4x4: return wgpu::TextureFormat::ASTC4x4Unorm;
+    case PixelFormat::ASTC_4x4_sRGB: return wgpu::TextureFormat::ASTC4x4UnormSrgb;
+    case PixelFormat::ASTC_6x6: return wgpu::TextureFormat::ASTC6x6Unorm;
+    case PixelFormat::ASTC_6x6_sRGB: return wgpu::TextureFormat::ASTC6x6UnormSrgb;
+    }
+    return wgpu::TextureFormat::Undefined;
+}
+
+bool isBc(PixelFormat f) {
+    switch (f) {
+    case PixelFormat::BC1: case PixelFormat::BC1_sRGB: case PixelFormat::BC3: case PixelFormat::BC3_sRGB:
+    case PixelFormat::BC4: case PixelFormat::BC5: case PixelFormat::BC6H_UFloat: case PixelFormat::BC6H_SFloat:
+    case PixelFormat::BC7: case PixelFormat::BC7_sRGB: return true;
+    default: return false;
+    }
+}
+bool isEtc(PixelFormat f) {
+    return f == PixelFormat::ETC2_RGB8 || f == PixelFormat::ETC2_RGB8_sRGB || f == PixelFormat::ETC2_RGBA8 ||
+           f == PixelFormat::ETC2_RGBA8_sRGB || f == PixelFormat::EAC_R11;
+}
+bool isAstc(PixelFormat f) {
+    return f == PixelFormat::ASTC_4x4 || f == PixelFormat::ASTC_4x4_sRGB || f == PixelFormat::ASTC_6x6 ||
+           f == PixelFormat::ASTC_6x6_sRGB;
+}
+
+std::string viewString(wgpu::StringView s) {
+    return s.data ? std::string(s.data, s.length == WGPU_STRLEN ? std::strlen(s.data) : s.length) : std::string();
+}
+
+struct WBuffer { wgpu::Buffer buffer; BufferType type; Usage usage; size_t size = 0; };
+struct WTexture { wgpu::Texture texture; wgpu::TextureView view; TextureDesc desc; wgpu::TextureFormat format{}; int mips = 1; };
+
+using webgpu::WgslBinding;
+
+// A linked program: both stages' modules and the union of their resource declarations.
+struct WProgram {
+    wgpu::ShaderModule vertex, fragment;
+    std::vector<WgslBinding> bindings;
+    std::string error;
+};
+struct WShader { std::string vs, fs; bool linear = false; };
+// One concrete wgpu pipeline of a PipelineDesc: pass formats, HDR variant and which texture slots hold
+// unfilterable textures (depth / float32) decide the layout and the program variant.
+struct WVariant {
+    std::array<wgpu::TextureFormat, kMaxRenderTargetColors> colors{};
+    int colorCount = 0, samples = 1;
+    wgpu::TextureFormat depth = wgpu::TextureFormat::Undefined;
+    bool hdr = false;
+    uint32_t unfilterable = 0;
+    wgpu::RenderPipeline pipeline;
+    wgpu::BindGroupLayout layout0, layout1;
+    const WProgram* program = nullptr;
+};
+struct WPipeline { PipelineDesc desc; std::vector<WVariant> variants; };
+
+constexpr size_t kUniformRange = 4096;                 // per slot, as the Vulkan backend (maxUniformBytes)
+constexpr size_t kUniformChunk = 1u << 20;             // ring chunk; kUniformRange slack past the last offset
+constexpr int kTextureSlots = vk::kMaxTextureSlots;
+constexpr const char* kWgslPackPath = "/shaders.wgslpack";
+
+const char* kBlitWgsl = R"WGSL(
+@group(0) @binding(0) var src : texture_2d<f32>;
+@vertex fn vs(@builtin(vertex_index) i : u32) -> @builtin(position) vec4f {
+    let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+    return vec4f(p * 2.0 - 1.0, 0.0, 1.0);
+}
+@fragment fn fs(@builtin(position) pos : vec4f) -> @location(0) vec4f {
+    let size = vec2i(textureDimensions(src));
+    return textureLoad(src, vec2i(i32(pos.x), size.y - 1 - i32(pos.y)), 0);
+}
+)WGSL";
+
+wgpu::VertexFormat vertexFormat(VertexFormat f) {
+    switch (f) {
+    case VertexFormat::Float2: return wgpu::VertexFormat::Float32x2;
+    case VertexFormat::Float3: return wgpu::VertexFormat::Float32x3;
+    case VertexFormat::Float4: return wgpu::VertexFormat::Float32x4;
+    case VertexFormat::UByte4N: return wgpu::VertexFormat::Unorm8x4;
+    case VertexFormat::UByte4: return wgpu::VertexFormat::Unorm8x4;   // + vertex program rescaled by 255
+    }
+    return wgpu::VertexFormat::Float32x3;
+}
+
+void blendState(BlendMode m, wgpu::BlendState& b) {
+    auto set = [&](wgpu::BlendFactor sc, wgpu::BlendFactor dc, wgpu::BlendFactor sa, wgpu::BlendFactor da,
+                   wgpu::BlendOperation op = wgpu::BlendOperation::Add) {
+        b.color.operation = op; b.color.srcFactor = sc; b.color.dstFactor = dc;
+        b.alpha.operation = wgpu::BlendOperation::Add; b.alpha.srcFactor = sa; b.alpha.dstFactor = da;
+    };
+    using F = wgpu::BlendFactor;
+    switch (m) {   // same factors as the Vulkan backend's blendState
+    case BlendMode::Opaque: break;
+    case BlendMode::Alpha: set(F::SrcAlpha, F::OneMinusSrcAlpha, F::One, F::OneMinusSrcAlpha); break;
+    case BlendMode::Additive: set(F::SrcAlpha, F::One, F::One, F::One); break;
+    case BlendMode::AdditiveUnweighted: set(F::One, F::One, F::One, F::One); break;
+    case BlendMode::Premultiplied: set(F::One, F::OneMinusSrcAlpha, F::One, F::OneMinusSrcAlpha); break;
+    case BlendMode::Multiply: set(F::Dst, F::Zero, F::Zero, F::One); break;
+    case BlendMode::Subtract: set(F::SrcAlpha, F::One, F::Zero, F::One, wgpu::BlendOperation::ReverseSubtract); break;
+    case BlendMode::Screen: set(F::One, F::OneMinusSrc, F::One, F::OneMinusSrcAlpha); break;
+    }
+}
+
+wgpu::TextureViewDimension viewDim(WgslBinding::Dim d) {
+    switch (d) {
+    case WgslBinding::Dim::D2: return wgpu::TextureViewDimension::e2D;
+    case WgslBinding::Dim::D2Array: return wgpu::TextureViewDimension::e2DArray;
+    case WgslBinding::Dim::Cube: return wgpu::TextureViewDimension::Cube;
+    case WgslBinding::Dim::CubeArray: return wgpu::TextureViewDimension::CubeArray;
+    case WgslBinding::Dim::D3: return wgpu::TextureViewDimension::e3D;
+    }
+    return wgpu::TextureViewDimension::e2D;
+}
+
+bool isDepthFormat(wgpu::TextureFormat f) {
+    return f == wgpu::TextureFormat::Depth32Float || f == wgpu::TextureFormat::Depth24Plus ||
+           f == wgpu::TextureFormat::Depth16Unorm || f == wgpu::TextureFormat::Depth24PlusStencil8;
+}
+
+class WebGPUDevice final : public Device {
+public:
+    WebGPUDevice(wgpu::Instance instance, wgpu::Adapter adapter, wgpu::Device device, std::string canvas)
+        : instance_(std::move(instance)), adapter_(std::move(adapter)), device_(std::move(device)),
+          canvas_(std::move(canvas)) {
+        queue_ = device_.GetQueue();
+        info_.backend = Backend::WebGPU;
+        info_.clipDepthZeroToOne = true;
+        info_.renderTargetFlipY = false;
+        wgpu::AdapterInfo ai;
+        adapter_.GetInfo(&ai);
+        const std::string vendor = viewString(ai.vendor), arch = viewString(ai.architecture),
+                          desc = viewString(ai.description);
+        info_.name = "WebGPU " + (desc.empty() ? vendor + (arch.empty() ? "" : " " + arch) : desc);
+        bc_ = device_.HasFeature(wgpu::FeatureName::TextureCompressionBC);
+        etc_ = device_.HasFeature(wgpu::FeatureName::TextureCompressionETC2);
+        astc_ = device_.HasFeature(wgpu::FeatureName::TextureCompressionASTC);
+        timestamps_ = device_.HasFeature(wgpu::FeatureName::TimestampQuery);
+        device_.GetLimits(&limits_);
+        wgpu::EmscriptenSurfaceSourceCanvasHTMLSelector src;
+        src.selector = canvas_.c_str();
+        wgpu::SurfaceDescriptor sd;
+        sd.nextInChain = &src;
+        surface_ = instance_.CreateSurface(&sd);
+        wgpu::SurfaceCapabilities caps;
+        surface_.GetCapabilities(adapter_, &caps);
+        surfaceFormat_ = caps.formatCount ? caps.formats[0] : wgpu::TextureFormat::BGRA8Unorm;
+        float32Filterable_ = device_.HasFeature(wgpu::FeatureName::Float32Filterable);
+        loadPack();
+        createBlit();
+        std::fprintf(stderr, "[gfx] %s (surface %s, bc=%d etc2=%d astc=%d timestamps=%d)\n", info_.name.c_str(),
+                     surfaceFormat_ == wgpu::TextureFormat::BGRA8Unorm ? "bgra8unorm" : "rgba8unorm",
+                     int(bc_), int(etc_), int(astc_), int(timestamps_));
+    }
+
+    void markLost() { lost_ = true; }
+    bool lost() const { return lost_; }
+
+    const DeviceInfo& info() const override { return info_; }
+    const std::string& lastError() const override { return error_; }
+    bool supports(PixelFormat f) const override {
+        if (isBc(f)) return bc_;
+        if (isEtc(f)) return etc_;
+        if (isAstc(f)) return astc_;
+        return toWgpu(f) != wgpu::TextureFormat::Undefined;
+    }
+
+    // ---- buffers ----
+    BufferHandle createBuffer(const BufferDesc& d) override {
+        WBuffer b;
+        b.type = d.type;
+        b.usage = d.usage;
+        b.size = std::max<size_t>(4, (d.size + 3) & ~size_t(3));
+        b.buffer = makeBuffer(d.type, b.size, d.label);
+        if (!b.buffer) { error_ = "WebGPU: buffer creation failed"; return {}; }
+        if (d.data && d.size) write(b.buffer, 0, d.data, d.size);
+        const uint32_t id = next_++;
+        buffers_.emplace(id, std::move(b));
+        return BufferHandle{id};
+    }
+    void updateBuffer(BufferHandle h, const void* data, size_t size, size_t offset) override {
+        auto it = buffers_.find(h.id);
+        if (it == buffers_.end() || !data || !size) return;
+        WBuffer& b = it->second;
+        if (offset + size > b.size) {
+            if (b.usage != Usage::Dynamic) return;
+            // Grow: a new buffer keeps the old prefix (copied on the GPU, in queue order).
+            const size_t grown = std::max(((offset + size) + 3) & ~size_t(3), b.size * 2);
+            wgpu::Buffer bigger = makeBuffer(b.type, grown, nullptr);
+            wgpu::CommandEncoder enc = device_.CreateCommandEncoder();
+            enc.CopyBufferToBuffer(b.buffer, 0, bigger, 0, b.size);
+            wgpu::CommandBuffer cmd = enc.Finish();
+            queue_.Submit(1, &cmd);
+            b.buffer = bigger;
+            b.size = grown;
+        }
+        write(b.buffer, offset, data, size);
+    }
+    void destroyBuffer(BufferHandle h) override {
+        auto it = buffers_.find(h.id);
+        if (it == buffers_.end()) return;
+        it->second.buffer.Destroy();
+        buffers_.erase(it);
+        if (vb_ == h.id) vb_ = 0;
+        if (ib_ == h.id) ib_ = 0;
+    }
+    bool bufferInfo(BufferHandle h, BufferInfo& out) const override {
+        auto it = buffers_.find(h.id);
+        if (it == buffers_.end()) return false;
+        out.logicalBytes = it->second.size;
+        out.computeStorageBindable = true;
+        return true;
+    }
+
+    // ---- textures ----
+    TextureHandle createTexture(const TextureDesc& d) override {
+        if (d.dimension != TextureDimension::Texture2D || d.width <= 0 || d.height <= 0 || !supports(d.format)) {
+            error_ = "WebGPU: unsupported texture";
+            return {};
+        }
+        const bool depth = d.format == PixelFormat::Depth;
+        const bool compressed = isCompressedTextureFormat(d.format);
+        int mips = 1;
+        if (compressed && d.levelCount > 0) mips = d.levelCount;
+        else if (d.mipLevels > 0) mips = d.mipLevels;
+        wgpu::TextureDescriptor td;
+        td.size = {uint32_t(d.width), uint32_t(d.height), 1};
+        td.format = toWgpu(d.format);
+        td.mipLevelCount = uint32_t(mips);
+        td.sampleCount = uint32_t(std::max(1, d.sampleCount));
+        td.usage = wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopyDst | wgpu::TextureUsage::CopySrc;
+        if (d.renderTarget || depth) td.usage |= wgpu::TextureUsage::RenderAttachment;
+        if (d.storage) td.usage |= wgpu::TextureUsage::StorageBinding;
+        if (d.label) td.label = d.label;
+        WTexture t;
+        t.texture = device_.CreateTexture(&td);
+        if (!t.texture) { error_ = "WebGPU: texture creation failed"; return {}; }
+        t.view = t.texture.CreateView();
+        t.format = td.format;
+        t.mips = mips;
+        t.desc = d;
+        t.desc.data = nullptr; t.desc.levelData = nullptr; t.desc.levelSize = nullptr; t.desc.label = nullptr;
+        if (compressed && d.levelData && d.levelSize) {
+            for (int level = 0; level < mips; ++level)
+                uploadCompressed(t.texture, d.format, level, std::max(1, d.width >> level), std::max(1, d.height >> level),
+                                 d.levelData[level], d.levelSize[level]);
+        } else if (d.data && !depth) {
+            const int px = uncompressedTexturePixelBytes(d.format);
+            uploadRegion(t.texture, 0, 0, 0, d.width, d.height, d.data, d.width * px, px);
+        }
+        const uint32_t id = next_++;
+        textures_.emplace(id, std::move(t));
+        return TextureHandle{id};
+    }
+    void updateTexture(TextureHandle h, int x, int y, int w, int h2, const void* pixels, int rowPitchBytes) override {
+        auto it = textures_.find(h.id);
+        if (it == textures_.end() || !pixels || w <= 0 || h2 <= 0) return;
+        const PixelFormat f = it->second.desc.format;
+        if (isCompressedTextureFormat(f) || f == PixelFormat::Depth) return;
+        const int px = uncompressedTexturePixelBytes(f);
+        uploadRegion(it->second.texture, 0, x, y, w, h2, pixels, rowPitchBytes > 0 ? rowPitchBytes : w * px, px);
+    }
+    void destroyTexture(TextureHandle h) override {
+        auto it = textures_.find(h.id);
+        if (it == textures_.end()) return;
+        it->second.texture.Destroy();
+        textures_.erase(it);
+        bindGroups_.clear();
+        for (auto& t : boundTex_) if (t == h.id) t = 0;
+    }
+    bool textureInfo(TextureHandle h, TextureInfo& out) const override {
+        auto it = textures_.find(h.id);
+        if (it == textures_.end()) return false;
+        out.width = it->second.desc.width;
+        out.height = it->second.desc.height;
+        out.format = it->second.desc.format;
+        out.sampleCount = std::max(1, it->second.desc.sampleCount);
+        return true;
+    }
+
+    // ---- shaders and pipelines (W2) ----
+    // GLSL is never compiled in the browser: the program is looked up in the offline WGSL pack by the hash
+    // of the same final Vulkan GLSL the native backend compiles (vk::translateGlsl, docs/webgpu.md).
+    void setGlslPrelude(const std::string& defines) override { glslPrelude_ = defines; }
+    ShaderHandle createShader(const ShaderDesc& d) override {
+        if (!d.glslVertex || !d.glslFragment) { error_ = "WebGPU: shader has no GLSL source"; return {}; }
+        WShader sh;
+        sh.vs = glslPrelude_ + d.glslVertex;
+        sh.fs = glslPrelude_ + d.glslFragment;
+        sh.linear = d.linearTarget;
+        const WProgram* prog = program(sh.vs, sh.fs, sh.linear);
+        if (!prog->error.empty()) { error_ = prog->error; return {}; }
+        const uint32_t id = next_++;
+        shaders_.emplace(id, std::move(sh));
+        return ShaderHandle{id};
+    }
+    void destroyShader(ShaderHandle h) override { shaders_.erase(h.id); }
+    PipelineHandle createPipeline(const PipelineDesc& d) override {
+        if (!shaders_.count(d.shader.id)) { error_ = "WebGPU: pipeline without a shader"; return {}; }
+        WPipeline p;
+        p.desc = d;
+        p.desc.label = nullptr;
+        const uint32_t id = next_++;
+        pipelines_.emplace(id, std::move(p));
+        return PipelineHandle{id};
+    }
+    void destroyPipeline(PipelineHandle h) override {
+        pipelines_.erase(h.id);
+        if (pipe_ == h.id) { pipe_ = 0; variant_ = nullptr; }
+        bindGroups_.clear();
+    }
+    size_t maxUniformBytes() const override { return kUniformRange; }
+
+    // ---- frame ----
+    void beginFrame(int w, int h) override {
+        fbW_ = w; fbH_ = h;
+        nextChunk_ = 0;
+        for (auto& c : chunks_) c.used = 0;
+        if (lost_ || w <= 0 || h <= 0) return;
+        if (w != configuredW_ || h != configuredH_) configure(w, h);
+        encoder_ = device_.CreateCommandEncoder();
+        ++frameSerial_;
+    }
+    bool supportsRenderTargetPasses() const override { return true; }
+    void beginPass(const PassDesc& d) override {
+        if (!encoder_ || pass_) return;
+        resetPassState();
+        wgpu::TextureView colorView, depthView;
+        int w = 0, h = 0;
+        if (d.colorTarget.valid() || d.depthTarget.valid()) {
+            WTexture* c = texture(d.colorTarget);
+            WTexture* z = texture(d.depthTarget);
+            if (c && z && (c->desc.width != z->desc.width || c->desc.height != z->desc.height)) z = nullptr;
+            if (c && !isDepthFormat(c->format)) { colorView = c->view; passColors_[0] = c->format; passColorCount_ = 1;
+                                                  w = c->desc.width; h = c->desc.height; hdrPass_ = c->desc.format == PixelFormat::RGBA16F; }
+            if (z && isDepthFormat(z->format)) { depthView = z->view; passDepth_ = z->format; if (!w) { w = z->desc.width; h = z->desc.height; } }
+            if (!colorView && !depthView) { passSkipped_ = true; return; }
+        } else {
+            colorView = backView_; depthView = depthView_;
+            passColors_[0] = wgpu::TextureFormat::RGBA8Unorm; passColorCount_ = 1;
+            passDepth_ = wgpu::TextureFormat::Depth32Float;
+            w = configuredW_; h = configuredH_;
+        }
+        wgpu::RenderPassColorAttachment color;
+        color.view = colorView;
+        color.loadOp = d.clearColorEnabled ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load;
+        color.storeOp = wgpu::StoreOp::Store;
+        color.clearValue = {d.clearColor[0], d.clearColor[1], d.clearColor[2], d.clearColor[3]};
+        wgpu::RenderPassDepthStencilAttachment depth;
+        depth.view = depthView;
+        depth.depthLoadOp = d.clearDepthEnabled ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load;
+        depth.depthStoreOp = wgpu::StoreOp::Store;
+        depth.depthClearValue = d.clearDepth;
+        wgpu::RenderPassDescriptor rp;
+        rp.colorAttachmentCount = colorView ? 1 : 0;
+        rp.colorAttachments = colorView ? &color : nullptr;
+        rp.depthStencilAttachment = depthView ? &depth : nullptr;
+        pass_ = encoder_.BeginRenderPass(&rp);
+        passW_ = w; passH_ = h;
+        setViewport({0, 0, w, h});
+        setScissor({});
+    }
+    bool beginRenderTargets(const RenderTargetPassDesc& desc) override {
+        if (!encoder_ || pass_ || !validateRenderTargetPassDesc(desc)) { error_ = "WebGPU: invalid or nested render-target pass"; return false; }
+        resetPassState();
+        std::array<wgpu::RenderPassColorAttachment, kMaxRenderTargetColors> colors{};
+        std::array<wgpu::TextureView, kMaxRenderTargetColors * 2> views{};
+        int w = 0, h = 0, samples = 0;
+        bool allHdr = desc.colorCount > 0;
+        auto view = [&](WTexture& t, int mip, int layer) {
+            wgpu::TextureViewDescriptor vd;
+            vd.dimension = wgpu::TextureViewDimension::e2D;
+            vd.baseMipLevel = uint32_t(mip); vd.mipLevelCount = 1;
+            vd.baseArrayLayer = uint32_t(layer); vd.arrayLayerCount = 1;
+            return t.texture.CreateView(&vd);
+        };
+        auto extent = [&](const WTexture& t, int mip) {
+            const int tw = std::max(1, t.desc.width >> mip), th = std::max(1, t.desc.height >> mip);
+            const int ts = std::max(1, t.desc.sampleCount);
+            if (!w) { w = tw; h = th; samples = ts; return true; }
+            return tw == w && th == h && ts == samples;
+        };
+        for (int i = 0; i < desc.colorCount; ++i) {
+            const auto& a = desc.colors[size_t(i)];
+            WTexture* t = texture(a.texture);
+            if (!t || isDepthFormat(t->format) || a.mipLevel >= t->mips || !extent(*t, a.mipLevel)) {
+                error_ = "WebGPU: bad colour attachment"; return false;
+            }
+            views[size_t(i)] = view(*t, a.mipLevel, a.arrayLayer);
+            colors[size_t(i)].view = views[size_t(i)];
+            colors[size_t(i)].loadOp = a.clear ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load;
+            colors[size_t(i)].storeOp = wgpu::StoreOp::Store;
+            colors[size_t(i)].clearValue = {a.clearColor[0], a.clearColor[1], a.clearColor[2], a.clearColor[3]};
+            if (WTexture* r = texture(a.resolveTexture)) {
+                views[size_t(kMaxRenderTargetColors + i)] = view(*r, a.resolveMipLevel, a.resolveArrayLayer);
+                colors[size_t(i)].resolveTarget = views[size_t(kMaxRenderTargetColors + i)];
+                colors[size_t(i)].storeOp = wgpu::StoreOp::Discard;
+            }
+            passColors_[size_t(i)] = t->format;
+            allHdr = allHdr && t->desc.format == PixelFormat::RGBA16F;
+        }
+        passColorCount_ = desc.colorCount;
+        wgpu::RenderPassDepthStencilAttachment depth;
+        wgpu::TextureView depthView;
+        if (desc.depth.texture.valid()) {
+            WTexture* t = texture(desc.depth.texture);
+            if (!t || !isDepthFormat(t->format) || !extent(*t, desc.depth.mipLevel)) { error_ = "WebGPU: bad depth attachment"; return false; }
+            depthView = view(*t, desc.depth.mipLevel, desc.depth.arrayLayer);
+            depth.view = depthView;
+            depth.depthLoadOp = desc.depth.clear ? wgpu::LoadOp::Clear : wgpu::LoadOp::Load;
+            depth.depthStoreOp = wgpu::StoreOp::Store;
+            depth.depthClearValue = desc.clearDepth;
+            passDepth_ = t->format;
+        }
+        wgpu::RenderPassDescriptor rp;
+        rp.colorAttachmentCount = size_t(desc.colorCount);
+        rp.colorAttachments = desc.colorCount ? colors.data() : nullptr;
+        rp.depthStencilAttachment = depthView ? &depth : nullptr;
+        pass_ = encoder_.BeginRenderPass(&rp);
+        passSamples_ = std::max(1, samples);
+        hdrPass_ = allHdr;
+        passW_ = w; passH_ = h;
+        setViewport({0, 0, w, h});
+        setScissor({});
+        return true;
+    }
+    void endPass() override {
+        passSkipped_ = false;
+        if (!pass_) return;
+        pass_.End();
+        pass_ = nullptr;
+    }
+    void endFrame() override {
+        if (pass_) endPass();
+        if (!encoder_) return;
+        flushUniforms();
+        // Present: the back buffer (GL row order) is drawn flipped onto the canvas texture.
+        wgpu::SurfaceTexture st;
+        surface_.GetCurrentTexture(&st);
+        const bool acquired = st.status == wgpu::SurfaceGetCurrentTextureStatus::SuccessOptimal ||
+                              st.status == wgpu::SurfaceGetCurrentTextureStatus::SuccessSuboptimal;
+        if (acquired) {
+            wgpu::RenderPassColorAttachment color;
+            color.view = st.texture.CreateView();
+            color.loadOp = wgpu::LoadOp::Clear;
+            color.storeOp = wgpu::StoreOp::Store;
+            wgpu::RenderPassDescriptor rp;
+            rp.colorAttachmentCount = 1;
+            rp.colorAttachments = &color;
+            wgpu::RenderPassEncoder blit = encoder_.BeginRenderPass(&rp);
+            blit.SetPipeline(blitPipeline_);
+            blit.SetBindGroup(0, blitGroup_);
+            blit.Draw(3);
+            blit.End();
+        } else {
+            configuredW_ = 0;   // reconfigure next frame
+        }
+        wgpu::Buffer readback;
+        uint32_t rowBytes = 0;
+        CaptureFn capture;
+        const int cw = configuredW_, ch = configuredH_;
+        if (pendingCapture_ && back_ && cw > 0 && ch > 0) {
+            capture = std::move(pendingCapture_);
+            pendingCapture_ = nullptr;
+            rowBytes = (uint32_t(cw) * 4 + 255) & ~255u;
+            readback = copyToReadback(back_, uint32_t(cw), uint32_t(ch), rowBytes);
+        }
+        wgpu::CommandBuffer cmd = encoder_.Finish();
+        queue_.Submit(1, &cmd);
+        encoder_ = nullptr;
+        completed_ = frameSerial_;
+        if (readback) mapCapture(readback, rowBytes, cw, ch, true, std::move(capture));
+    }
+    // Screen readback of the next frame (screenshots, MARKUP, smoke tests): the back buffer is copied
+    // after the frame and mapped asynchronously; the callback gets top-down RGBA8.
+    void captureNextFrame(CaptureFn fn) override { pendingCapture_ = std::move(fn); }
+    uint64_t frameSerial() const override { return frameSerial_; }
+    uint64_t completedFrameSerial() const override { return completed_; }
+    bool gpuHealthy() const override { return !lost_; }
+
+    void setViewport(const Rect& r) override {
+        if (pass_ && r.w > 0 && r.h > 0) pass_.SetViewport(float(r.x), float(r.y), float(r.w), float(r.h), 0.f, 1.f);
+    }
+    void setScissor(const Rect& r) override {
+        if (!pass_) return;
+        const int w = std::max(passW_, 1), h = std::max(passH_, 1);
+        if (r.w <= 0) { pass_.SetScissorRect(0, 0, uint32_t(w), uint32_t(h)); return; }
+        const int x0 = std::clamp(r.x, 0, w), y0 = std::clamp(r.y, 0, h);
+        const int x1 = std::clamp(r.x + r.w, x0, w), y1 = std::clamp(r.y + r.h, y0, h);
+        pass_.SetScissorRect(uint32_t(x0), uint32_t(y0), uint32_t(x1 - x0), uint32_t(y1 - y0));
+    }
+
+    // ---- draws ----
+    void setPipeline(PipelineHandle h) override { pipe_ = pipelines_.count(h.id) ? h.id : 0; variant_ = nullptr; }
+    bool setPipelineChecked(PipelineHandle h) override { setPipeline(h); return pipe_ != 0; }
+    void setVertexBuffer(BufferHandle b, size_t offset) override { vb_ = b.id; vbOffset_ = offset; }
+    void setIndexBuffer(BufferHandle b, size_t offset) override { ib_ = b.id; ibOffset_ = offset; }
+    void setTexture(int slot, TextureHandle t) override {
+        if (slot >= 0 && slot < kTextureSlots) boundTex_[size_t(slot)] = t.id;
+    }
+    void setUniforms(int slot, const void* data, size_t size) override {
+        if (slot < 0 || slot >= vk::kUniformSlots || !data || !size) return;
+        size = std::min(size, kUniformRange);
+        UniformChunk& c = chunkFor(size);
+        std::memcpy(c.staging.data() + c.used, data, size);
+        uniform_[size_t(slot)] = {&c - chunks_.data(), uint32_t(c.used)};
+        c.used = (c.used + size + 255) & ~size_t(255);   // minUniformBufferOffsetAlignment
+    }
+    void draw(uint32_t vertexCount, uint32_t firstVertex) override {
+        if (vertexCount && prepareDraw(false)) pass_.Draw(vertexCount, 1, firstVertex, 0);
+    }
+    void drawIndexed(uint32_t indexCount, uint32_t firstIndex, int32_t baseVertex, uint32_t instanceCount) override {
+        if (indexCount && instanceCount && prepareDraw(true)) pass_.DrawIndexed(indexCount, instanceCount, firstIndex, baseVertex, 0);
+    }
+
+private:
+    wgpu::Buffer makeBuffer(BufferType type, size_t size, const char* label) {
+        wgpu::BufferDescriptor bd;
+        bd.size = size;
+        bd.usage = wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc;
+        switch (type) {
+        case BufferType::Vertex: bd.usage |= wgpu::BufferUsage::Vertex | wgpu::BufferUsage::Storage; break;
+        case BufferType::Index: bd.usage |= wgpu::BufferUsage::Index | wgpu::BufferUsage::Storage; break;
+        case BufferType::Storage: bd.usage |= wgpu::BufferUsage::Storage | wgpu::BufferUsage::Vertex; break;
+        case BufferType::Indirect: bd.usage |= wgpu::BufferUsage::Indirect | wgpu::BufferUsage::Storage; break;
+        }
+        if (label) bd.label = label;
+        return device_.CreateBuffer(&bd);
+    }
+    void write(const wgpu::Buffer& b, size_t offset, const void* data, size_t size) {
+        // WriteBuffer needs 4-byte aligned offset and size.
+        const size_t start = offset & ~size_t(3), end = (offset + size + 3) & ~size_t(3);
+        if (start == offset && end == offset + size) { queue_.WriteBuffer(b, offset, data, size); return; }
+        std::vector<uint8_t> tmp(end - start, 0);
+        std::memcpy(tmp.data() + (offset - start), data, size);
+        queue_.WriteBuffer(b, start, tmp.data(), tmp.size());
+    }
+    void uploadRegion(const wgpu::Texture& t, int level, int x, int y, int w, int h, const void* data, int rowBytes, int px) {
+        wgpu::TexelCopyTextureInfo dst;
+        dst.texture = t;
+        dst.mipLevel = uint32_t(level);
+        dst.origin = {uint32_t(x), uint32_t(y), 0};
+        wgpu::TexelCopyBufferLayout layout;
+        layout.bytesPerRow = uint32_t(rowBytes);
+        layout.rowsPerImage = uint32_t(h);
+        const wgpu::Extent3D size{uint32_t(w), uint32_t(h), 1};
+        queue_.WriteTexture(&dst, data, size_t(rowBytes) * (h - 1) + size_t(w) * px, &layout, &size);
+    }
+    void uploadCompressed(const wgpu::Texture& t, PixelFormat f, int level, int w, int h, const void* data, size_t bytes) {
+        const int block = compressedTextureBlockSize(f), blockBytes = compressedTextureBlockBytes(f);
+        const int bw = (w + block - 1) / block, bh = (h + block - 1) / block;
+        wgpu::TexelCopyTextureInfo dst;
+        dst.texture = t;
+        dst.mipLevel = uint32_t(level);
+        wgpu::TexelCopyBufferLayout layout;
+        layout.bytesPerRow = uint32_t(bw * blockBytes);
+        layout.rowsPerImage = uint32_t(bh);
+        // Copy extent of a compressed level is rounded up to whole blocks (mip tail).
+        const wgpu::Extent3D size{uint32_t(bw * block), uint32_t(bh * block), 1};
+        queue_.WriteTexture(&dst, data, bytes, &layout, &size);
+    }
+    wgpu::Buffer copyToReadback(const wgpu::Texture& t, uint32_t w, uint32_t h, uint32_t rowBytes) {
+        wgpu::BufferDescriptor bd;
+        bd.size = uint64_t(rowBytes) * h;
+        bd.usage = wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::MapRead;
+        wgpu::Buffer readback = device_.CreateBuffer(&bd);
+        wgpu::TexelCopyTextureInfo src;
+        src.texture = t;
+        wgpu::TexelCopyBufferInfo dst;
+        dst.buffer = readback;
+        dst.layout.bytesPerRow = rowBytes;
+        dst.layout.rowsPerImage = h;
+        const wgpu::Extent3D size{w, h, 1};
+        encoder_.CopyTextureToBuffer(&src, &dst, &size);
+        return readback;
+    }
+    // bottomUp: rows are in GL order (back buffer, render targets); the callback always gets top-down RGBA.
+    void mapCapture(wgpu::Buffer buffer, uint32_t rowBytes, int w, int h, bool bottomUp, CaptureFn fn) {
+        buffer.MapAsync(wgpu::MapMode::Read, 0, buffer.GetSize(), wgpu::CallbackMode::AllowSpontaneous,
+            [buffer, rowBytes, w, h, bottomUp, fn = std::move(fn)](wgpu::MapAsyncStatus status, wgpu::StringView msg) mutable {
+                std::vector<uint8_t> rgba;
+                if (status != wgpu::MapAsyncStatus::Success)
+                    std::fprintf(stderr, "[gfx] WebGPU frame capture failed (%d): %s\n", int(status), viewString(msg).c_str());
+                if (status == wgpu::MapAsyncStatus::Success) {
+                    const auto* src = static_cast<const uint8_t*>(buffer.GetConstMappedRange(0, buffer.GetSize()));
+                    rgba.resize(size_t(w) * h * 4);
+                    for (int y = 0; y < h; ++y)
+                        std::memcpy(rgba.data() + size_t(y) * w * 4, src + size_t(bottomUp ? h - 1 - y : y) * rowBytes, size_t(w) * 4);
+                    buffer.Unmap();
+                }
+                buffer.Destroy();
+                if (fn) fn(rgba.empty() ? 0 : w, rgba.empty() ? 0 : h, std::move(rgba));
+            });
+    }
+    void configure(int w, int h) {
+        wgpu::SurfaceConfiguration cfg;
+        cfg.device = device_;
+        cfg.format = surfaceFormat_;
+        cfg.usage = wgpu::TextureUsage::RenderAttachment;
+        cfg.width = uint32_t(w);
+        cfg.height = uint32_t(h);
+        cfg.alphaMode = wgpu::CompositeAlphaMode::Opaque;
+        cfg.presentMode = wgpu::PresentMode::Fifo;
+        surface_.Configure(&cfg);
+        wgpu::TextureDescriptor td;
+        td.size = {uint32_t(w), uint32_t(h), 1};
+        td.format = wgpu::TextureFormat::Depth32Float;
+        td.usage = wgpu::TextureUsage::RenderAttachment;
+        td.label = "aiverse screen depth";
+        if (depth_) depth_.Destroy();
+        depth_ = device_.CreateTexture(&td);
+        depthView_ = depth_.CreateView();
+        // Back buffer: screen passes draw here in GL row order (as the Vulkan backend's back buffer).
+        td.format = wgpu::TextureFormat::RGBA8Unorm;
+        td.usage = wgpu::TextureUsage::RenderAttachment | wgpu::TextureUsage::TextureBinding | wgpu::TextureUsage::CopySrc;
+        td.label = "aiverse back buffer";
+        if (back_) back_.Destroy();
+        back_ = device_.CreateTexture(&td);
+        backView_ = back_.CreateView();
+        wgpu::BindGroupEntry e;
+        e.binding = 0;
+        e.textureView = backView_;
+        wgpu::BindGroupDescriptor bg;
+        bg.layout = blitPipeline_.GetBindGroupLayout(0);
+        bg.entryCount = 1;
+        bg.entries = &e;
+        blitGroup_ = device_.CreateBindGroup(&bg);
+        configuredW_ = w; configuredH_ = h;
+    }
+    void createBlit() {
+        wgpu::ShaderSourceWGSL src;
+        src.code = kBlitWgsl;
+        wgpu::ShaderModuleDescriptor md;
+        md.nextInChain = &src;
+        md.label = "aiverse present blit";
+        wgpu::ShaderModule m = device_.CreateShaderModule(&md);
+        wgpu::ColorTargetState target;
+        target.format = surfaceFormat_;
+        wgpu::FragmentState fs;
+        fs.module = m;
+        fs.entryPoint = "fs";
+        fs.targetCount = 1;
+        fs.targets = &target;
+        wgpu::RenderPipelineDescriptor pd;
+        pd.label = "aiverse present blit";
+        pd.vertex.module = m;
+        pd.vertex.entryPoint = "vs";
+        pd.fragment = &fs;
+        blitPipeline_ = device_.CreateRenderPipeline(&pd);
+    }
+
+    // ---- WGSL pack and programs ----
+    void loadPack() {
+        std::ifstream f(kWgslPackPath, std::ios::binary);
+        if (!f) { std::fprintf(stderr, "[gfx] WebGPU: no WGSL pack at %s (shaders will be missing)\n", kWgslPackPath); return; }
+        std::stringstream ss;
+        ss << f.rdbuf();
+        if (!pack_.parse(ss.str())) std::fprintf(stderr, "[gfx] WebGPU: malformed WGSL pack %s\n", kWgslPackPath);
+        else std::fprintf(stderr, "[gfx] WebGPU: WGSL pack %zu programs, %zu compute\n", pack_.programCount(), pack_.computeCount());
+    }
+    wgpu::ShaderModule module(const std::string& wgsl, const char* label) {
+        wgpu::ShaderSourceWGSL src;
+        src.code = wgsl.c_str();
+        wgpu::ShaderModuleDescriptor md;
+        md.nextInChain = &src;
+        md.label = label;
+        return device_.CreateShaderModule(&md);
+    }
+    // Program for these GLSL bodies (prelude included) at this target; cached, never null.
+    const WProgram* program(const std::string& vs, const std::string& fs, bool linear) {
+        const uint64_t vh = vk::glslTextHash(vk::translateGlsl(vs, true, linear));
+        const uint64_t fh = vk::glslTextHash(vk::translateGlsl(fs, false, linear));
+        const uint64_t key = vh * 1099511628211ull ^ fh;
+        auto it = programs_.find(key);
+        if (it != programs_.end()) return &it->second;
+        WProgram& p = programs_[key];
+        const webgpu::WgslProgramSource* src = pack_.program(vh, fh);
+        if (!src) {
+            char msg[160];
+            std::snprintf(msg, sizeof msg, "WebGPU: WGSL pack has no program %016llx-%016llx (record it into the shader corpus)",
+                          static_cast<unsigned long long>(vh), static_cast<unsigned long long>(fh));
+            p.error = msg;
+            std::fprintf(stderr, "[gfx] %s\n", msg);
+            return &p;
+        }
+        p.vertex = module(src->vertex, "aiverse vertex");
+        p.fragment = module(src->fragment, "aiverse fragment");
+        for (const std::string* w : {&src->vertex, &src->fragment})
+            for (const WgslBinding& b : webgpu::parseWgslBindings(*w)) {
+                const bool dup = std::any_of(p.bindings.begin(), p.bindings.end(), [&](const WgslBinding& o) {
+                    return o.group == b.group && o.binding == b.binding; });
+                if (!dup) p.bindings.push_back(b);
+            }
+        std::sort(p.bindings.begin(), p.bindings.end(), [](const WgslBinding& a, const WgslBinding& b) {
+            return a.group != b.group ? a.group < b.group : a.binding < b.binding; });
+        for (const WgslBinding& b : p.bindings)
+            if (b.group > 1 || b.kind == WgslBinding::Kind::Storage || b.kind == WgslBinding::Kind::ReadOnlyStorage ||
+                b.kind == WgslBinding::Kind::StorageTexture) {
+                p.error = "WebGPU: graphics program uses storage resources (not supported yet)";
+                break;
+            }
+        return &p;
+    }
+
+    // ---- draw state ----
+    WTexture* texture(TextureHandle h) {
+        auto it = textures_.find(h.id);
+        return it == textures_.end() ? nullptr : &it->second;
+    }
+    void resetPassState() {
+        passColors_.fill(wgpu::TextureFormat::Undefined);
+        passColorCount_ = 0;
+        passDepth_ = wgpu::TextureFormat::Undefined;
+        passSamples_ = 1;
+        hdrPass_ = false;
+        passSkipped_ = false;
+        variant_ = nullptr;
+    }
+    struct UniformChunk { wgpu::Buffer buffer; std::vector<uint8_t> staging; size_t used = 0; };
+    struct UniformRef { ptrdiff_t chunk = -1; uint32_t offset = 0; };
+    UniformChunk& chunkFor(size_t size) {
+        while (nextChunk_ < chunks_.size() && chunks_[nextChunk_].used + size > kUniformChunk) ++nextChunk_;
+        if (nextChunk_ == chunks_.size()) {
+            UniformChunk c;
+            wgpu::BufferDescriptor bd;
+            bd.size = kUniformChunk + kUniformRange;
+            bd.usage = wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst;
+            bd.label = "aiverse uniforms";
+            c.buffer = device_.CreateBuffer(&bd);
+            c.staging.assign(kUniformChunk + kUniformRange, 0);
+            chunks_.push_back(std::move(c));
+            bindGroups_.clear();
+        }
+        return chunks_[nextChunk_];
+    }
+    // Uniform data of the frame goes to the GPU once, ahead of the frame's commands (queue order).
+    void flushUniforms() {
+        for (auto& c : chunks_)
+            if (c.used) queue_.WriteBuffer(c.buffer, 0, c.staging.data(), (c.used + 3) & ~size_t(3));
+    }
+    bool unfilterable(const WTexture& t) const {
+        if (isDepthFormat(t.format)) return true;
+        const bool f32 = t.format == wgpu::TextureFormat::R32Float || t.format == wgpu::TextureFormat::RG32Float ||
+                         t.format == wgpu::TextureFormat::RGBA32Float;
+        return f32 && !float32Filterable_;
+    }
+    WVariant* variantFor(WPipeline& p) {
+        const bool hdr = hdrPass_ && !p.desc.depthOnly && p.desc.colorFormat != PixelFormat::RGBA16F;
+        const int colorCount = p.desc.depthOnly ? 0 : passColorCount_;
+        uint32_t mask = 0;
+        for (int i = 0; i < kTextureSlots; ++i)
+            if (const WTexture* t = boundTex_[size_t(i)] ? texture(TextureHandle{boundTex_[size_t(i)]}) : nullptr)
+                if (unfilterable(*t)) mask |= 1u << i;
+        for (WVariant& v : p.variants)
+            if (v.colorCount == colorCount && v.depth == passDepth_ && v.samples == passSamples_ && v.hdr == hdr &&
+                std::equal(v.colors.begin(), v.colors.begin() + colorCount, passColors_.begin()) &&
+                v.unfilterable == (mask & usedTextureMask(*v.program)))
+                return &v;
+        auto shIt = shaders_.find(p.desc.shader.id);
+        if (shIt == shaders_.end()) { error_ = "WebGPU: pipeline shader was destroyed"; return nullptr; }
+        const WShader& sh = shIt->second;
+        uint32_t ub4 = 0;
+        for (int i = 0; i < std::min(p.desc.attrCount, 8); ++i)
+            if (p.desc.attrs[i].format == VertexFormat::UByte4 && p.desc.attrs[i].location < 32) ub4 |= 1u << p.desc.attrs[i].location;
+        const WProgram* prog = program(ub4 ? vk::scaleUByte4Inputs(sh.vs, ub4) : sh.vs, sh.fs, hdr ? true : sh.linear);
+        if (!prog->error.empty()) { error_ = prog->error; return nullptr; }
+        WVariant v;
+        v.colors = passColors_;
+        v.colorCount = colorCount;
+        v.depth = passDepth_;
+        v.samples = passSamples_;
+        v.hdr = hdr;
+        v.program = prog;
+        v.unfilterable = mask & usedTextureMask(*prog);
+        // Bind group 0: uniform blocks (dynamic offsets) and textures; group 1: the textures' samplers.
+        std::vector<wgpu::BindGroupLayoutEntry> e0, e1;
+        for (const WgslBinding& b : prog->bindings) {
+            wgpu::BindGroupLayoutEntry e;
+            e.binding = b.binding;
+            e.visibility = wgpu::ShaderStage::Vertex | wgpu::ShaderStage::Fragment;
+            const int slot = int(b.binding) - vk::kTextureBinding0;
+            const bool unf = slot >= 0 && slot < 32 && (v.unfilterable >> slot & 1u);
+            switch (b.kind) {
+            case WgslBinding::Kind::Uniform:
+                e.buffer.type = wgpu::BufferBindingType::Uniform;
+                e.buffer.hasDynamicOffset = true;
+                break;
+            case WgslBinding::Kind::Texture:
+                e.texture.sampleType = b.sample == WgslBinding::Sample::Sint ? wgpu::TextureSampleType::Sint :
+                                       b.sample == WgslBinding::Sample::Uint ? wgpu::TextureSampleType::Uint :
+                                       unf || b.multisampled ? wgpu::TextureSampleType::UnfilterableFloat : wgpu::TextureSampleType::Float;
+                e.texture.viewDimension = viewDim(b.dim);
+                e.texture.multisampled = b.multisampled;
+                break;
+            case WgslBinding::Kind::DepthTexture:
+                e.texture.sampleType = wgpu::TextureSampleType::Depth;
+                e.texture.viewDimension = viewDim(b.dim);
+                e.texture.multisampled = b.multisampled;
+                break;
+            case WgslBinding::Kind::Sampler:
+                e.sampler.type = unf ? wgpu::SamplerBindingType::NonFiltering : wgpu::SamplerBindingType::Filtering;
+                break;
+            case WgslBinding::Kind::ComparisonSampler:
+                e.sampler.type = wgpu::SamplerBindingType::Comparison;
+                break;
+            default: continue;
+            }
+            (b.group == 0 ? e0 : e1).push_back(e);
+        }
+        wgpu::BindGroupLayoutDescriptor ld;
+        ld.entryCount = e0.size(); ld.entries = e0.data();
+        v.layout0 = device_.CreateBindGroupLayout(&ld);
+        ld.entryCount = e1.size(); ld.entries = e1.data();
+        v.layout1 = device_.CreateBindGroupLayout(&ld);
+        const wgpu::BindGroupLayout layouts[2] = {v.layout0, v.layout1};
+        wgpu::PipelineLayoutDescriptor pl;
+        pl.bindGroupLayoutCount = 2;
+        pl.bindGroupLayouts = layouts;
+        const wgpu::PipelineLayout layout = device_.CreatePipelineLayout(&pl);
+
+        const PipelineDesc& d = p.desc;
+        std::array<wgpu::VertexAttribute, 8> attrs{};
+        const int ac = std::min(d.attrCount, 8);
+        for (int i = 0; i < ac; ++i) {
+            attrs[size_t(i)].format = vertexFormat(d.attrs[i].format);
+            attrs[size_t(i)].offset = d.attrs[i].offset;
+            attrs[size_t(i)].shaderLocation = d.attrs[i].location;
+        }
+        wgpu::VertexBufferLayout vbl;
+        vbl.arrayStride = d.stride;
+        vbl.stepMode = d.vertexPerInstance ? wgpu::VertexStepMode::Instance : wgpu::VertexStepMode::Vertex;
+        vbl.attributeCount = size_t(ac);
+        vbl.attributes = attrs.data();
+        std::array<wgpu::ColorTargetState, kMaxRenderTargetColors> targets{};
+        std::array<wgpu::BlendState, kMaxRenderTargetColors> blends{};
+        for (int i = 0; i < colorCount; ++i) {
+            targets[size_t(i)].format = passColors_[size_t(i)];
+            targets[size_t(i)].writeMask = d.colorWrite ? wgpu::ColorWriteMask::All : wgpu::ColorWriteMask::None;
+            if (d.blend != BlendMode::Opaque) { blendState(d.blend, blends[size_t(i)]); targets[size_t(i)].blend = &blends[size_t(i)]; }
+        }
+        wgpu::FragmentState fs;
+        fs.module = prog->fragment;
+        fs.entryPoint = "main";
+        fs.targetCount = size_t(colorCount);
+        fs.targets = targets.data();
+        wgpu::DepthStencilState ds;
+        ds.format = passDepth_;
+        ds.depthWriteEnabled = d.depthWrite && d.depthTest ? wgpu::OptionalBool::True : wgpu::OptionalBool::False;
+        ds.depthCompare = !d.depthTest ? wgpu::CompareFunction::Always :
+                          d.depthAlwaysWrite ? wgpu::CompareFunction::Always :
+                          d.depthEqualOnly ? wgpu::CompareFunction::Equal : wgpu::CompareFunction::LessEqual;
+        ds.depthBias = int32_t(d.depthBiasConstant);
+        ds.depthBiasSlopeScale = d.depthBiasSlope;
+        wgpu::RenderPipelineDescriptor pd;
+        pd.layout = layout;
+        pd.vertex.module = prog->vertex;
+        pd.vertex.entryPoint = "main";
+        pd.vertex.bufferCount = ac > 0 ? 1 : 0;
+        pd.vertex.buffers = &vbl;
+        pd.primitive.topology = d.primitive == Primitive::Lines ? wgpu::PrimitiveTopology::LineList : wgpu::PrimitiveTopology::TriangleList;
+        // The WGSL vertex stage negates y (GL row order), so GL's counter-clockwise front faces read clockwise.
+        pd.primitive.frontFace = wgpu::FrontFace::CW;
+        pd.primitive.cullMode = d.cull == CullMode::None ? wgpu::CullMode::None : d.cull == CullMode::Back ? wgpu::CullMode::Back : wgpu::CullMode::Front;
+        pd.depthStencil = passDepth_ != wgpu::TextureFormat::Undefined ? &ds : nullptr;
+        pd.multisample.count = uint32_t(passSamples_);
+        pd.fragment = &fs;
+        v.pipeline = device_.CreateRenderPipeline(&pd);
+        if (!v.pipeline) { error_ = "WebGPU: render pipeline creation failed"; return nullptr; }
+        p.variants.push_back(std::move(v));
+        return &p.variants.back();
+    }
+    static uint32_t usedTextureMask(const WProgram& p) {
+        uint32_t m = 0;
+        for (const WgslBinding& b : p.bindings)
+            if (b.group == 0 && b.kind == WgslBinding::Kind::Texture) {
+                const int slot = int(b.binding) - vk::kTextureBinding0;
+                if (slot >= 0 && slot < 32) m |= 1u << slot;
+            }
+        return m;
+    }
+    wgpu::Sampler sampler(Filter filter, bool repeat, bool mipmapped, bool compare, bool nonFiltering) {
+        const uint32_t key = uint32_t(filter) | uint32_t(repeat) << 1 | uint32_t(mipmapped) << 2 | uint32_t(compare) << 3 | uint32_t(nonFiltering) << 4;
+        auto it = samplers_.find(key);
+        if (it != samplers_.end()) return it->second;
+        wgpu::SamplerDescriptor sd;
+        const auto mode = repeat ? wgpu::AddressMode::Repeat : wgpu::AddressMode::ClampToEdge;
+        sd.addressModeU = sd.addressModeV = sd.addressModeW = mode;
+        const bool linear = !nonFiltering && (filter == Filter::Linear || compare);
+        sd.magFilter = sd.minFilter = linear ? wgpu::FilterMode::Linear : wgpu::FilterMode::Nearest;
+        sd.mipmapFilter = linear && mipmapped ? wgpu::MipmapFilterMode::Linear : wgpu::MipmapFilterMode::Nearest;
+        if (!mipmapped) sd.lodMaxClamp = 0.f;
+        if (compare) sd.compare = wgpu::CompareFunction::LessEqual;
+        wgpu::Sampler s = device_.CreateSampler(&sd);
+        samplers_.emplace(key, s);
+        return s;
+    }
+    wgpu::TextureView dummy(const WgslBinding& b) {
+        const int kind = b.kind == WgslBinding::Kind::DepthTexture ? 1 : b.sample == WgslBinding::Sample::Sint ? 2 :
+                         b.sample == WgslBinding::Sample::Uint ? 3 : 0;
+        const int key = kind * 8 + int(b.dim) + (b.multisampled ? 64 : 0);
+        auto it = dummies_.find(key);
+        if (it != dummies_.end()) return it->second.view;
+        WTexture t;
+        wgpu::TextureDescriptor td;
+        const bool cube = b.dim == WgslBinding::Dim::Cube || b.dim == WgslBinding::Dim::CubeArray;
+        td.size = {1, 1, uint32_t(cube ? 6 : 1)};
+        td.dimension = b.dim == WgslBinding::Dim::D3 ? wgpu::TextureDimension::e3D : wgpu::TextureDimension::e2D;
+        td.format = kind == 1 ? wgpu::TextureFormat::Depth32Float : kind == 2 ? wgpu::TextureFormat::RGBA8Sint :
+                    kind == 3 ? wgpu::TextureFormat::RGBA8Uint : wgpu::TextureFormat::RGBA8Unorm;
+        td.sampleCount = b.multisampled ? 4 : 1;
+        td.usage = wgpu::TextureUsage::TextureBinding | (b.multisampled ? wgpu::TextureUsage::RenderAttachment : wgpu::TextureUsage::CopyDst);
+        td.label = "aiverse dummy texture";
+        t.texture = device_.CreateTexture(&td);
+        if (!b.multisampled) {   // GL's unbound sampler reads (0,0,0,1); depth dummies read 1 (far)
+            const float far = 1.0f;
+            const uint8_t black[4] = {0, 0, 0, kind == 0 ? uint8_t(255) : uint8_t(1)};
+            for (uint32_t layer = 0; layer < td.size.depthOrArrayLayers; ++layer) {
+                wgpu::TexelCopyTextureInfo dst;
+                dst.texture = t.texture;
+                dst.origin = {0, 0, layer};
+                wgpu::TexelCopyBufferLayout l;
+                l.bytesPerRow = 4;
+                const wgpu::Extent3D one{1, 1, 1};
+                queue_.WriteTexture(&dst, kind == 1 ? static_cast<const void*>(&far) : black, 4, &l, &one);
+            }
+        }
+        wgpu::TextureViewDescriptor vd;
+        vd.dimension = viewDim(b.dim);
+        t.view = t.texture.CreateView(&vd);
+        return dummies_.emplace(key, std::move(t)).first->second.view;
+    }
+    wgpu::TextureView viewFor(const WTexture& t, const WgslBinding& b) {
+        if (b.dim == WgslBinding::Dim::D2) return t.view;
+        return wgpu::TextureView();   // cube / array / 3D textures: later stage
+    }
+    bool prepareDraw(bool indexed) {
+        if (!pass_ || passSkipped_ || !pipe_) return false;
+        WPipeline& p = pipelines_.at(pipe_);
+        if (p.desc.sampleCount != passSamples_) { error_ = "WebGPU: pipeline sample count differs from the pass"; return false; }
+        WVariant* v = variant_;
+        if (!v || !texturesFit(*v)) v = variantFor(p);
+        if (!v) return false;
+        if (v != variant_) { pass_.SetPipeline(v->pipeline); variant_ = v; }
+        if (p.desc.attrCount > 0) {
+            auto it = buffers_.find(vb_);
+            if (it == buffers_.end()) return false;
+            pass_.SetVertexBuffer(0, it->second.buffer, vbOffset_);
+        }
+        if (indexed) {
+            auto it = buffers_.find(ib_);
+            if (it == buffers_.end() || p.desc.indexType == IndexType::None) return false;
+            pass_.SetIndexBuffer(it->second.buffer, p.desc.indexType == IndexType::UInt32 ? wgpu::IndexFormat::Uint32 : wgpu::IndexFormat::Uint16, ibOffset_);
+        }
+        // Bind groups: built from the current uniform chunks, textures and samplers; cached by content.
+        std::vector<wgpu::BindGroupEntry> e0, e1;
+        std::vector<uint32_t> offsets;
+        std::string key0, key1;
+        auto addKey = [](std::string& k, const void* ptr, uint32_t extra) {
+            k.append(reinterpret_cast<const char*>(&ptr), sizeof ptr);
+            k.append(reinterpret_cast<const char*>(&extra), sizeof extra);
+        };
+        if (chunks_.empty()) chunkFor(0);
+        for (const WgslBinding& b : v->program->bindings) {
+            wgpu::BindGroupEntry e;
+            e.binding = b.binding;
+            const int slot = int(b.binding) - vk::kTextureBinding0;
+            const WTexture* t = slot >= 0 && slot < kTextureSlots && boundTex_[size_t(slot)] ?
+                texture(TextureHandle{boundTex_[size_t(slot)]}) : nullptr;
+            switch (b.kind) {
+            case WgslBinding::Kind::Uniform: {
+                const UniformRef u = b.binding < uint32_t(vk::kUniformSlots) ? uniform_[b.binding] : UniformRef{};
+                const UniformChunk& c = chunks_[size_t(u.chunk >= 0 ? u.chunk : 0)];
+                e.buffer = c.buffer;
+                e.offset = 0;
+                e.size = kUniformRange;
+                offsets.push_back(u.chunk >= 0 ? u.offset : 0);
+                break;
+            }
+            case WgslBinding::Kind::Texture:
+            case WgslBinding::Kind::DepthTexture: {
+                // A depth texture also binds to a float texture (GL sampler2D on depth): its slot is in the
+                // variant's unfilterable mask, so the layout says unfilterable-float.
+                const bool fits = t && (b.kind != WgslBinding::Kind::DepthTexture || isDepthFormat(t->format));
+                wgpu::TextureView view = fits ? viewFor(*t, b) : wgpu::TextureView();
+                e.textureView = view ? view : dummy(b);
+                break;
+            }
+            case WgslBinding::Kind::Sampler:
+            case WgslBinding::Kind::ComparisonSampler: {
+                const bool cmp = b.kind == WgslBinding::Kind::ComparisonSampler;
+                const bool unf = slot >= 0 && slot < 32 && (v->unfilterable >> slot & 1u);
+                e.sampler = t ? sampler(t->desc.filter, t->desc.repeat, t->mips > 1, cmp, unf && !cmp)
+                              : sampler(Filter::Nearest, false, false, cmp, true);
+                break;
+            }
+            default: continue;
+            }
+            addKey(b.group == 0 ? key0 : key1, e.buffer ? static_cast<const void*>(e.buffer.Get()) :
+                                               e.textureView ? static_cast<const void*>(e.textureView.Get()) :
+                                               static_cast<const void*>(e.sampler.Get()), b.binding);
+            (b.group == 0 ? e0 : e1).push_back(e);
+        }
+        pass_.SetBindGroup(0, bindGroup(v->layout0, key0, e0), offsets.size(), offsets.data());
+        pass_.SetBindGroup(1, bindGroup(v->layout1, key1, e1));
+        return true;
+    }
+    bool texturesFit(const WVariant& v) {
+        const uint32_t used = usedTextureMask(*v.program);
+        uint32_t mask = 0;
+        for (int i = 0; i < 32; ++i)
+            if ((used >> i & 1u) && boundTex_[size_t(i)])
+                if (const WTexture* t = texture(TextureHandle{boundTex_[size_t(i)]}); t && unfilterable(*t)) mask |= 1u << i;
+        return mask == v.unfilterable;
+    }
+    wgpu::BindGroup bindGroup(const wgpu::BindGroupLayout& layout, std::string key, const std::vector<wgpu::BindGroupEntry>& entries) {
+        const void* l = layout.Get();
+        key.append(reinterpret_cast<const char*>(&l), sizeof l);
+        auto it = bindGroups_.find(key);
+        if (it != bindGroups_.end()) return it->second;
+        if (bindGroups_.size() > 4096) bindGroups_.clear();
+        wgpu::BindGroupDescriptor bd;
+        bd.layout = layout;
+        bd.entryCount = entries.size();
+        bd.entries = entries.data();
+        return bindGroups_.emplace(std::move(key), device_.CreateBindGroup(&bd)).first->second;
+    }
+
+    wgpu::Instance instance_;
+    wgpu::Adapter adapter_;
+    wgpu::Device device_;
+    wgpu::Queue queue_;
+    wgpu::Surface surface_;
+    wgpu::TextureFormat surfaceFormat_ = wgpu::TextureFormat::BGRA8Unorm;
+    wgpu::Texture depth_, back_;
+    wgpu::TextureView depthView_, backView_;
+    wgpu::RenderPipeline blitPipeline_;
+    wgpu::BindGroup blitGroup_;
+    CaptureFn pendingCapture_;
+    wgpu::CommandEncoder encoder_;
+    wgpu::RenderPassEncoder pass_;
+    wgpu::Limits limits_;
+    std::string canvas_;
+    DeviceInfo info_;
+    std::string error_;
+    std::string glslPrelude_;
+    webgpu::WgslPack pack_;
+    uint32_t next_ = 1;
+    std::unordered_map<uint32_t, WBuffer> buffers_;
+    std::unordered_map<uint32_t, WTexture> textures_;
+    std::unordered_map<uint32_t, WShader> shaders_;
+    std::unordered_map<uint32_t, WPipeline> pipelines_;
+    std::unordered_map<uint64_t, WProgram> programs_;
+    std::unordered_map<uint32_t, wgpu::Sampler> samplers_;
+    std::unordered_map<int, WTexture> dummies_;
+    std::unordered_map<std::string, wgpu::BindGroup> bindGroups_;
+    std::vector<UniformChunk> chunks_;
+    size_t nextChunk_ = 0;
+    std::array<UniformRef, vk::kUniformSlots> uniform_{};
+    std::array<uint32_t, kTextureSlots> boundTex_{};
+    uint32_t pipe_ = 0, vb_ = 0, ib_ = 0;
+    size_t vbOffset_ = 0, ibOffset_ = 0;
+    WVariant* variant_ = nullptr;
+    std::array<wgpu::TextureFormat, kMaxRenderTargetColors> passColors_{};
+    int passColorCount_ = 0, passSamples_ = 1, passW_ = 0, passH_ = 0;
+    wgpu::TextureFormat passDepth_ = wgpu::TextureFormat::Undefined;
+    bool hdrPass_ = false, passSkipped_ = false;
+    int fbW_ = 0, fbH_ = 0;
+    int configuredW_ = 0, configuredH_ = 0;
+    uint64_t frameSerial_ = 0, completed_ = 0;
+    bool bc_ = false, etc_ = false, astc_ = false, timestamps_ = false, lost_ = false, float32Filterable_ = false;
+};
+
+// Request state lives until the device callback finishes (browser promises resolve later).
+struct Pending {
+    wgpu::Instance instance;
+    wgpu::Adapter adapter;
+    std::string canvas;
+    WebGPUDeviceReady ready;
+    WebGPUDevice* created = nullptr;
+};
+WebGPUDevice* g_live = nullptr;  // for the loss callback; one device per page
+
+void requestDevice(std::shared_ptr<Pending> p) {
+    wgpu::Limits supported;
+    p->adapter.GetLimits(&supported);
+    // Ask for the adapter's binding limits (the engine's compute layouts use up to 10 storage buffers).
+    wgpu::Limits required;
+    required.maxStorageBuffersPerShaderStage = supported.maxStorageBuffersPerShaderStage;
+    required.maxStorageTexturesPerShaderStage = supported.maxStorageTexturesPerShaderStage;
+    required.maxSampledTexturesPerShaderStage = supported.maxSampledTexturesPerShaderStage;
+    required.maxSamplersPerShaderStage = supported.maxSamplersPerShaderStage;
+    required.maxBindGroups = supported.maxBindGroups;
+    required.maxComputeWorkgroupStorageSize = supported.maxComputeWorkgroupStorageSize;
+    required.maxComputeInvocationsPerWorkgroup = supported.maxComputeInvocationsPerWorkgroup;
+    required.maxComputeWorkgroupSizeX = supported.maxComputeWorkgroupSizeX;
+    required.maxBufferSize = supported.maxBufferSize;
+    required.maxStorageBufferBindingSize = supported.maxStorageBufferBindingSize;
+    required.maxTextureDimension2D = supported.maxTextureDimension2D;
+    std::vector<wgpu::FeatureName> features;
+    for (auto f : {wgpu::FeatureName::TextureCompressionBC, wgpu::FeatureName::TextureCompressionETC2,
+                   wgpu::FeatureName::TextureCompressionASTC, wgpu::FeatureName::TimestampQuery,
+                   wgpu::FeatureName::Float32Filterable, wgpu::FeatureName::RG11B10UfloatRenderable,
+                   wgpu::FeatureName::IndirectFirstInstance, wgpu::FeatureName::DepthClipControl})
+        if (p->adapter.HasFeature(f)) features.push_back(f);
+    wgpu::DeviceDescriptor dd;
+    dd.label = "aiverse";
+    dd.requiredLimits = &required;
+    dd.requiredFeatureCount = features.size();
+    dd.requiredFeatures = features.data();
+    dd.SetDeviceLostCallback(wgpu::CallbackMode::AllowSpontaneous,
+        [](const wgpu::Device&, wgpu::DeviceLostReason reason, wgpu::StringView msg) {
+            if (reason == wgpu::DeviceLostReason::Destroyed) return;
+            std::fprintf(stderr, "[gfx] WebGPU device lost: %s\n", viewString(msg).c_str());
+            if (g_live) g_live->markLost();
+        });
+    dd.SetUncapturedErrorCallback([](const wgpu::Device&, wgpu::ErrorType type, wgpu::StringView msg) {
+        std::fprintf(stderr, "[gfx] WebGPU error %d: %s\n", int(type), viewString(msg).c_str());
+    });
+    p->adapter.RequestDevice(&dd, wgpu::CallbackMode::AllowSpontaneous,
+        [p](wgpu::RequestDeviceStatus status, wgpu::Device device, wgpu::StringView msg) {
+            if (status != wgpu::RequestDeviceStatus::Success || !device) {
+                p->ready(nullptr, "WebGPU device request failed: " + viewString(msg));
+                return;
+            }
+            auto dev = std::make_unique<WebGPUDevice>(p->instance, p->adapter, std::move(device), p->canvas);
+            g_live = dev.get();
+            p->ready(std::move(dev), {});
+        });
+}
+
+} // namespace
+
+bool requestWebGPUDevice(const char* canvasSelector, WebGPUDeviceReady ready) {
+    if (!EM_ASM_INT({ return (typeof navigator !== 'undefined' && navigator.gpu) ? 1 : 0; })) return false;
+    auto p = std::make_shared<Pending>();
+    wgpu::InstanceDescriptor id;
+    // One instance per page for the page's lifetime: emdawnwebgpu cancels pending callbacks
+    // (map, device lost) when the instance that issued them goes away.
+    static wgpu::Instance instance = wgpu::CreateInstance(&id);
+    p->instance = instance;
+    if (!p->instance) return false;
+    p->canvas = canvasSelector ? canvasSelector : "#canvas";
+    p->ready = std::move(ready);
+    wgpu::RequestAdapterOptions opts;
+    opts.powerPreference = wgpu::PowerPreference::HighPerformance;
+    p->instance.RequestAdapter(&opts, wgpu::CallbackMode::AllowSpontaneous,
+        [p](wgpu::RequestAdapterStatus status, wgpu::Adapter adapter, wgpu::StringView msg) {
+            if (status != wgpu::RequestAdapterStatus::Success || !adapter) {
+                p->ready(nullptr, "no WebGPU adapter: " + viewString(msg));
+                return;
+            }
+            p->adapter = std::move(adapter);
+            requestDevice(p);
+        });
+    return true;
+}
+
+bool webGPUDeviceLost(const Device& device) {
+    if (device.info().backend != Backend::WebGPU) return false;
+    return static_cast<const WebGPUDevice&>(device).lost();
+}
+
+} // namespace aiverse::gfx
+
+#else  // !AIVERSE_WITH_WEBGPU
+
+namespace aiverse::gfx {
+bool requestWebGPUDevice(const char*, WebGPUDeviceReady) { return false; }
+bool webGPUDeviceLost(const Device&) { return false; }
+} // namespace aiverse::gfx
+
+#endif

@@ -32,6 +32,7 @@ const char* backendName(gfx::Backend b) {
         case gfx::Backend::GL33: return "gl33";
         case gfx::Backend::Direct3D9: return "d3d9";
         case gfx::Backend::Direct3D11: return "d3d11";
+        case gfx::Backend::WebGPU: return "webgpu";
         default: return "cpu";
     }
 }

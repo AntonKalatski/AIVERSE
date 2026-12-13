@@ -41,4 +41,13 @@ inline bool wantVulkan(const AppConfig& cfg) {
     return cfg.graphics == "vulkan";
 }
 
+// Web: game.json "graphics" -> "webgpu" asks for the WebGPU backend, "webgl2" (or "gles") keeps WebGL2.
+// The page URL `?gfx=webgpu|webgl2` overrides it (PlatformWeb). Until stage W5 of docs/webgpu.md the
+// default stays WebGL2; WebGPU falls back to WebGL2 when the browser has no adapter or device.
+inline bool wantWebGPU(const AppConfig& cfg, const std::string& urlOverride) {
+    if (urlOverride == "webgpu") return true;
+    if (urlOverride == "webgl2" || urlOverride == "webgl" || urlOverride == "gles") return false;
+    return cfg.graphics == "webgpu";
+}
+
 } // namespace aiverse::platform
