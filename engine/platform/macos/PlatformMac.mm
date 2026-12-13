@@ -1,5 +1,6 @@
 // macOS: Cocoa window + CAMetalLayer + Metal backend. Objective-C++ with ARC.
 #include "../PlatformCommon.h"
+#include "../WindowPresence.h"
 #include "../../gfx/Gfx.h"
 
 #include <cstring>
@@ -26,17 +27,19 @@ static bool g_pointerLocked = false;
 static id g_delegate = nil;
 static std::chrono::steady_clock::time_point g_last;
 
-// AIVERSE_BACKGROUND=1: a run that must not disturb the person at the Mac (agents, CI, scripted captures).
-// No Dock icon, no activation, no key window; the window is ordered in behind every other window and
-// placed beyond all screens, so it renders (and AIVERSE_SCREENSHOT works) without ever being seen.
-// It gets no mouse or keyboard input. Unset, "0" or empty: the normal foreground window.
-static bool backgroundRun() {
-    static const bool on = [] {
-        const char* v = std::getenv("AIVERSE_BACKGROUND");
-        return v && *v && std::strcmp(v, "0") != 0;
-    }();
-    return on;
+// Window presence (engine/platform/WindowPresence.h), for runs that must not disturb the person at the Mac:
+// AIVERSE_NO_FOCUS=1 (agents, tests): the window opens on screen in front of other windows, but the app never
+// activates itself or becomes key; no Dock icon, keyboard focus stays where the person types. A click on the window
+// activates it as usual. Window modes (maximized / fullscreen) are not applied: they would take the screen or a Space.
+// AIVERSE_BACKGROUND=1 (scripted captures, CI): no Dock icon, no activation, no key window; the window is ordered in
+// behind every other window and placed beyond all screens, so it renders (and AIVERSE_SCREENSHOT works) without
+// ever being seen. It gets no mouse or keyboard input. Unset, "0" or empty: the normal foreground window.
+static WindowPresence presence() {
+    static const WindowPresence p = windowPresenceFromEnv();
+    return p;
 }
+static bool backgroundRun() { return presence() == WindowPresence::Background; }
+static bool takesFocus() { return windowTakesFocus(presence()); }
 
 // AppKit keeps titled windows on a screen (constrainFrameRect); a background run needs the frame it asked for.
 @interface AiverseBackgroundWindow : NSWindow
@@ -228,6 +231,11 @@ static void updateSizes(NSView* view) {
         // the asked size, behind everything, off every screen; window modes (maximized / fullscreen) are not applied
         [g_window orderBack:nil];
         [g_window makeFirstResponder:self.view];
+    } else if (!takesFocus()) {
+        // no focus: visible in front at the asked size, the app stays inactive and the window is not key
+        [g_window orderFrontRegardless];
+        [g_window makeFirstResponder:self.view];
+        if (NSApp.isActive) [NSApp deactivate];   // `open` (Launch Services) may have activated us at launch
     } else {
         if (cfg.windowMode == AppConfig::WindowMode::Maximized && cfg.resizable && g_window.screen)
             [g_window setFrame:g_window.screen.visibleFrame display:NO];   // "maximized": the whole visible screen, still a window
@@ -329,7 +337,7 @@ static void updateSizes(NSView* view) {
 - (void)application:(NSApplication*)app openURLs:(NSArray<NSURL*>*)urls {
     for (NSURL* u in urls)
         if (u.isFileURL && u.path) detail::requestOpenFile(u.path.UTF8String);
-    if (g_window && !backgroundRun()) [NSApp activateIgnoringOtherApps:YES];
+    if (g_window && takesFocus()) [NSApp activateIgnoringOtherApps:YES];
 }
 - (BOOL)windowShouldClose:(NSWindow*)w {
     Event e; e.type = EventType::QuitRequested; detail::dispatch(e);
@@ -392,7 +400,7 @@ bool setPointerLock(bool enabled) {
 
 namespace detail {
 void applyFullscreen(bool on) {
-    if (!g_window || backgroundRun()) return;   // a background run never takes a Space
+    if (!g_window || backgroundRun()) return;   // a background run never takes a Space (no-focus: only when the person asks, F11 / green button)
     bool now = (g_window.styleMask & NSWindowStyleMaskFullScreen) != 0;
     if (on != now) [g_window toggleFullScreen:nil]; // native Spaces fullscreen; delegate updates state
 }
@@ -442,8 +450,8 @@ int run(const AppConfig& cfg, AppCallbacks cb) {
         // openURLs requests as well
         [[NSUserDefaults standardUserDefaults] registerDefaults:@{@"NSTreatUnknownArgumentsAsOpen": @"NO"}];
         [NSApplication sharedApplication];
-        // background run: no Dock icon, no menu bar, never the active app
-        [NSApp setActivationPolicy:backgroundRun() ? NSApplicationActivationPolicyAccessory : NSApplicationActivationPolicyRegular];
+        // no-focus / background run: no Dock icon, no menu bar, never activates itself
+        [NSApp setActivationPolicy:takesFocus() ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyAccessory];
         // Minimal menu so Cmd+Q works.
         NSMenu* bar = [NSMenu new];
         NSMenuItem* appItem = [NSMenuItem new];

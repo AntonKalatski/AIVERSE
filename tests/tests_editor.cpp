@@ -1392,6 +1392,27 @@ TEST(window_settings_from_game_json) {
     CHECK(platform::windowSettingsProblems(Json::parse(R"({"mode": "huge", "width": -5, "minHeight": 900, "height": 720, "windows": 3})")).size() == 4);
 }
 
+// ---------------------------------------------------------------- window presence: agent / test runs without focus
+#include "engine/platform/WindowPresence.h"
+TEST(window_presence_no_focus_and_background) {
+    using platform::WindowPresence;
+    CHECK(platform::windowPresenceFrom(nullptr, nullptr) == WindowPresence::Foreground);
+    CHECK(platform::windowPresenceFrom("", "0") == WindowPresence::Foreground);
+    CHECK(platform::windowPresenceFrom("0", "1") == WindowPresence::NoFocus);
+    CHECK(platform::windowPresenceFrom(nullptr, "yes") == WindowPresence::NoFocus);
+    CHECK(platform::windowPresenceFrom("1", "1") == WindowPresence::Background);   // background wins
+    CHECK(platform::windowPresenceFrom("1", nullptr) == WindowPresence::Background);
+    CHECK(platform::windowTakesFocus(WindowPresence::Foreground));
+    CHECK(!platform::windowTakesFocus(WindowPresence::NoFocus) && !platform::windowTakesFocus(WindowPresence::Background));
+    CHECK(platform::windowPresenceArgument("--no-focus") == WindowPresence::NoFocus);
+    CHECK(platform::windowPresenceArgument("--background") == WindowPresence::Background);
+    CHECK(platform::windowPresenceArgument("--project") == WindowPresence::Foreground);
+    CHECK(platform::windowPresenceArgument(nullptr) == WindowPresence::Foreground);
+    CHECK(std::string(platform::windowPresenceEnvName(WindowPresence::NoFocus)) == "AIVERSE_NO_FOCUS");
+    CHECK(std::string(platform::windowPresenceEnvName(WindowPresence::Background)) == "AIVERSE_BACKGROUND");
+    CHECK(platform::windowPresenceEnvName(WindowPresence::Foreground) == nullptr);
+}
+
 // ------------------------------------------------------------------ game wizard ("Сделать игру", docs/game-wizard.md)
 TEST(script_command_card_false_hides_the_button) {
     game::Rules rules = game::loadRules(Json::parseFile(kSkirmish + "/rules.json"));

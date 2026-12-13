@@ -4,6 +4,7 @@
 // injected at document creation gives it the window.webkit.messageHandlers.aiverse bridge it already uses.
 // Engine headers first: <windows.h> defines near / far / small / interface as macros.
 #include "apps/studio-native/StudioHost.h"
+#include "engine/platform/WindowPresence.h"
 #include "apps/studio-native/StudioPreviewPackagePage.h"
 #include <cstdlib>
 #include "apps/studio-native/StudioNetworkPlay.h"
@@ -292,7 +293,8 @@ public:
         if (project_.empty()) project_ = lastProject();
         core_->setPendingProject(project_);
 
-        ShowWindow(main_, SW_SHOWDEFAULT);
+        // --no-focus / AIVERSE_NO_FOCUS (agent runs, MCP launch): shown, but the person keeps the foreground
+        ShowWindow(main_, aiverse::platform::windowTakesFocus(aiverse::platform::windowPresenceFromEnv()) ? SW_SHOWDEFAULT : SW_SHOWNOACTIVATE);
         UpdateWindow(main_);
         if (!startWebView()) return 1;
         const auto association = aiverse::editor::ensureFileAssociation(narrow((exeDir() / L"AiverseStudio.exe").c_str()));
@@ -1328,14 +1330,24 @@ private:
         pane->controller->put_IsVisible(TRUE);
         pane->web->Navigate(url.c_str());
     }
+    // A floating window opened while the person works in another app (an agent call over MCP) must not take the
+    // foreground: it activates only when Studio already owns it (the person clicked in Studio).
+    static bool studioOwnsForeground() {
+        DWORD pid = 0;
+        if (HWND fg = GetForegroundWindow()) GetWindowThreadProcessId(fg, &pid);
+        return pid == GetCurrentProcessId();
+    }
+    static void showFloat(HWND hwnd) {
+        if (studioOwnsForeground()) { ShowWindow(hwnd, SW_SHOW); SetForegroundWindow(hwnd); }
+        else ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    }
     Json openFloating(const Json& params) {
         Json result = Json::object();
         const std::string key = params.getStr("window");
         if (!floatKeyOk(key)) throw std::runtime_error("Invalid floating window");
         if (FloatPane* existing = findFloat(key)) {
             if (existing->hwnd && IsWindow(existing->hwnd)) {
-                ShowWindow(existing->hwnd, SW_SHOW);
-                SetForegroundWindow(existing->hwnd);
+                showFloat(existing->hwnd);
                 result.set("opened", Json::fromBool(true));
                 return result;
             }
@@ -1386,8 +1398,7 @@ private:
         if (!raw->hwnd) { result.set("opened", Json::fromBool(false)); return result; }
         applyFloatChrome(raw->hwnd);
         floats_.push_back(std::move(pane));
-        ShowWindow(raw->hwnd, SW_SHOW);
-        SetForegroundWindow(raw->hwnd);
+        showFloat(raw->hwnd);
         const std::wstring url = dev_
             ? widen(std::string(kDevOrigin) + "?window=" + key + "&panels=" + panels)
             : std::wstring(L"https://") + kVirtualHost + L"/index.html?window=" + widen(key) + L"&panels=" + widen(panels);
@@ -1734,6 +1745,9 @@ int aiverseMain(int argc, char** argv) {
             if (!listenPort) { LocalFree(wargv); return 2; }
         }
         else if (arg == L"--project" && i + 1 < wargc) project = narrow(wargv[++i]);
+        else if (const auto p = aiverse::platform::windowPresenceArgument(narrow(wargv[i]).c_str());
+                 p != aiverse::platform::WindowPresence::Foreground)
+            _putenv_s(aiverse::platform::windowPresenceEnvName(p), "1");   // Studio and every game it starts (CRT + process env)
         else if (project.empty() && aiverse::editor::isProjectFilePath(narrow(wargv[i]))) {
             std::string error;
             project = aiverse::editor::resolveProjectDir(narrow(wargv[i]), &error);
@@ -1745,7 +1759,7 @@ int aiverseMain(int argc, char** argv) {
         }
         else {
             LocalFree(wargv);
-            MessageBoxW(nullptr, L"Usage: AiverseStudio.exe [--dev] [--listen PORT] [--project <folder> | <project file>]", L"AIVERSE Studio", MB_OK);
+            MessageBoxW(nullptr, L"Usage: AiverseStudio.exe [--dev] [--listen PORT] [--no-focus|--background] [--project <folder> | <project file>]", L"AIVERSE Studio", MB_OK);
             return 2;
         }
     }

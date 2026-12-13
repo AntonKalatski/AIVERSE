@@ -62,9 +62,14 @@ tablets are always fullscreen, the web build fills the page). Editor: **Сбор
 | `macos`, `windows`, `linux` | objects with any of the keys above that override them on that platform |
 
 Runs with `AIVERSE_EXIT_AFTER_FRAMES` (screenshots, CI) and `--size WxH` stay windowed at the asked size.
-On macOS `AIVERSE_BACKGROUND=1` keeps such a run out of the way: no Dock icon, no activation or focus, the window is
-placed off every screen (it still renders and captures) and window modes are not applied; it gets no input.
-Code: `engine/platform/WindowSettings.h` (parser, checks), `AppConfig` window fields, `AppCallbacks::configure`.
+`AIVERSE_NO_FOCUS=1` (macOS, Windows, Linux) opens the window without taking keyboard focus from the person at the
+computer: the window is visible, but the app never activates itself (macOS: no Dock icon, `orderFrontRegardless`;
+Windows: `SW_SHOWNOACTIVATE`; Linux: `_NET_WM_USER_TIME` 0) and window modes are not applied; a click on the window
+activates it as usual. Agent and test runs use it by default (ctest, `run-tests.sh`, Studio started by `aiversemcp`;
+Studio `--no-focus`). `AIVERSE_BACKGROUND=1` is stricter: the window never activates, not even on a click, and on macOS
+it is placed off every screen without a Dock icon (it still renders and captures); it gets no input.
+Code: `engine/platform/WindowSettings.h` (parser, checks), `engine/platform/WindowPresence.h` (focus modes),
+`AppConfig` window fields, `AppCallbacks::configure`.
 
 Optional `"ui"` block: how the in-game UI (RmlUi documents) blends.
 `"ui": {"blend": "linear"}` makes translucent UI blend in linear light, as a Unity project in linear colour space does

@@ -139,6 +139,10 @@ if (( LOCAL_MAC )); then
     export TMPDIR="$tmp/"
 fi
 
+# Test windows open without taking keyboard focus from the person at this computer (engine/platform/WindowPresence.h);
+# the CMake test registrations set it for every test as well; direct launches here honour AIVERSE_NO_FOCUS=0.
+export AIVERSE_NO_FOCUS="${AIVERSE_NO_FOCUS:-1}"
+
 command -v ctest >/dev/null 2>&1 || die "ctest is missing: install CMake"
 if (( ! SKIP_BUILD )); then
     command -v cmake >/dev/null 2>&1 || die "cmake is missing"

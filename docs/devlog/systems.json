@@ -5381,6 +5381,16 @@
           "titleEn": "Agent playtest",
           "text": "Боты сами играют в проект по всем картам и сидам через обычный ввод игрока и ищут падения, ошибки скриптов, застрявших юнитов, тупики, простой, замёрзший мир, матчи без победителя и расхождение реплея. Каждая находка с кадром сверху и реплеем, вместе со статистикой баланса по слотам; отчёт HTML/Markdown, aiverse_headless --playtest, tools/playtest/playtest.py, MCP playtest_run, панель Studio и skill.",
           "textEn": "Bots play the project on every map and seed through ordinary player input and look for crashes, script errors, stuck units, dead ends, idle players, a frozen world, matches nobody wins and replays that diverge. Every finding has a top-down frame and a replay, plus balance numbers per slot; an HTML/Markdown report, aiverse_headless --playtest, tools/playtest/playtest.py, MCP playtest_run, a Studio panel and a skill."
+        },
+        {
+          "id": "agent-windows-no-focus",
+          "status": "done",
+          "date": "2026-12-13",
+          "target": "4.1.0",
+          "title": "Окна тестов агентов не забирают фокус",
+          "titleEn": "Agent test windows do not steal focus",
+          "text": "Когда агент запускает игру или Studio на Mac или ПК для тестов, скриншотов или проверки, окно открывается и видно, но фокус клавиатуры остаётся у человека за компьютером. AIVERSE_NO_FOCUS=1 (macOS без активации и значка в Dock, Windows SW_SHOWNOACTIVATE, Linux без фокуса при показе), Studio --no-focus передаёт режим запускаемым играм. Включено по умолчанию во всех тестах ctest, run-tests.sh и в Studio, которую запускает MCP-сервер.",
+          "textEn": "When an agent starts a game or Studio on a Mac or PC for tests, screenshots or checks, the window opens and is visible, but keyboard focus stays with the person at the computer. AIVERSE_NO_FOCUS=1 (macOS: no activation and no Dock icon, Windows: SW_SHOWNOACTIVATE, Linux: no focus on map); Studio --no-focus passes the mode to the games it runs. On by default for every ctest test, run-tests.sh and the Studio the MCP server starts."
         }
       ]
     },

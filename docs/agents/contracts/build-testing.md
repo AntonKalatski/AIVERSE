@@ -29,9 +29,18 @@ Environment knobs: `AIVERSE_CONTENT` (content root), `AIVERSE_GFX=vulkan|gl` (RH
 (null: real audio thread without hardware), `AIVERSE_AUDIO_CAPTURE=mix.wav` (record what was played),
 `AIVERSE_SCREENSHOT`, `AIVERSE_EXIT_AFTER_FRAMES`, `AIVERSE_SPLASH=off|full` (loading screen; default: full splash, only the loading time with `--map`), `AIVERSE_FAST_FORWARD=seconds`
 (bots play that long before the first frame), `AIVERSE_SCRIPT_LOG=1` (client: script log lines `[script] t=<tick> ...` on stdout, as
-`aiverse_headless` prints them), `AIVERSE_BACKGROUND=1` (macOS: the client runs without a Dock icon, never activates or
-takes focus, and its window renders off every screen; `AIVERSE_SCREENSHOT` works, there is no mouse / keyboard input;
-use it for agent and CI runs on a Mac someone is working at).
+`aiverse_headless` prints them), `AIVERSE_NO_FOCUS=1` (macOS, Windows, Linux: the client / Studio window opens and
+stays visible but never activates itself, so the person at the computer keeps keyboard focus; a click on it activates
+it as usual; window modes maximized / fullscreen are not applied), `AIVERSE_BACKGROUND=1` (stricter: never activates,
+not even on a click; macOS: no Dock icon and the window renders off every screen; `AIVERSE_SCREENSHOT` works, there is
+no mouse / keyboard input).
+
+**Agent runs never take focus (owner rule 2026-12-12, 4.1.0).** Every game, client, tool or Studio window an agent
+starts on a Mac or a Windows PC (tests, smoke runs, screenshots, MARKUP, play tests) runs with `AIVERSE_NO_FOCUS=1` or
+`AIVERSE_BACKGROUND=1`. CTest registrations (the end of `CMakeLists.txt`), `run-tests.sh`, `tools/renderbench/run.py`
+and the Studio that `aiversemcp` starts set it by default; Studio `--no-focus` / `--background` set it for Studio and
+every game it runs. On macOS start bundles with `open -g`, never plain `open -a`. A new launcher sets it as well. Code:
+`engine/platform/WindowPresence.h`; docs: [game format](../../game-format.md#gamejson).
 
 A change is done when: it builds without warnings on gcc/clang (`-Wall -Wextra`), tests pass, the
 headless matches still finish, visual changes were checked on a screenshot, Metal code paths that

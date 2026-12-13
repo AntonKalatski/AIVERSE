@@ -1,5 +1,6 @@
 #include "StudioWebAssets.h"
 #include "engine/platform/EngineDir.h"
+#include "engine/platform/WindowPresence.h"
 #include "apps/editor/core/BuildTool.h"
 #include "apps/editor/core/ProjectFile.h"
 #include "apps/editor/core/FileAssoc.h"
@@ -265,6 +266,8 @@ int aiverseMain(int argc,char** argv) {
             if (!listenPort) { std::cerr << "Invalid Studio listener port\n"; return 2; }
         }
         else if (i+1<argc && option=="--engine") root=argv[++i];
+        else if (const auto p=aiverse::platform::windowPresenceArgument(argv[i]);p!=aiverse::platform::WindowPresence::Foreground)
+            setenv(aiverse::platform::windowPresenceEnvName(p),"1",1);   // Studio and every game it starts
         else if (project.empty() && aiverse::editor::isProjectFilePath(option)) {
             std::string error;
             project=aiverse::editor::resolveProjectDir(option,&error);
@@ -276,6 +279,8 @@ int aiverseMain(int argc,char** argv) {
     auto* window=GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
     gtk_window_set_title(window,"AIVERSE Studio");
     gtk_window_set_default_size(window,1280,800);
+    // --no-focus / AIVERSE_NO_FOCUS (agent runs, MCP launch): mapped without taking keyboard focus
+    if (!aiverse::platform::windowTakesFocus(aiverse::platform::windowPresenceFromEnv())) gtk_window_set_focus_on_map(window,FALSE);
     auto* overlay=GTK_OVERLAY(gtk_overlay_new());
     auto* web=WEBKIT_WEB_VIEW(webkit_web_view_new());
     gtk_container_add(GTK_CONTAINER(overlay),GTK_WIDGET(web));

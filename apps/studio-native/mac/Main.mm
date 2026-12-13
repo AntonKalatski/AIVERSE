@@ -10,6 +10,7 @@
 #import "StudioPreviewPackageWindow.h"
 #include "apps/studio-native/StudioHost.h"
 #include "apps/studio-native/StudioFramePolicy.h"
+#include "engine/platform/WindowPresence.h"
 #include "apps/studio-native/StudioNetworkPlay.h"
 #include "apps/studio-native/StudioGameInput.h"
 #include "apps/editor/core/BuildTool.h"
@@ -986,8 +987,14 @@ static NSString* studioDraggedAsset(id<NSDraggingInfo> sender) {
     [window_.contentView addSubview:chrome positioned:NSWindowAbove relativeTo:nil];
     window_.acceptsMouseMovedEvents=YES;
     [self installEditMenu];
-    [window_ makeKeyAndOrderFront:nil];
-    [NSApp activateIgnoringOtherApps:YES];
+    if (aiverse::platform::windowTakesFocus(aiverse::platform::windowPresenceFromEnv())) {
+        [window_ makeKeyAndOrderFront:nil];
+        [NSApp activateIgnoringOtherApps:YES];
+    } else {
+        // --no-focus / AIVERSE_NO_FOCUS (agent runs, MCP launch): on screen, the person keeps keyboard focus
+        [window_ orderFrontRegardless];
+        if (NSApp.isActive) [NSApp deactivate];
+    }
     if (devURL_) [web_ loadRequest:[NSURLRequest requestWithURL:devURL_]];
     else {
         NSString* entry=[dist_ stringByAppendingPathComponent:@"index.html"];
@@ -1514,7 +1521,9 @@ int aiverseMain(int argc,char** argv) {
                 if(!listenPort){std::fprintf(stderr,"Invalid --listen port\n");return 2;}
             }
             else if(arg=="--project"&&i+1<argc)project=argv[++i];
-            else { std::fprintf(stderr,"Usage: AiverseStudioHTML5 [--dev] [--html-composite] [--listen PORT] [--project /path/to/project]\n"); return 2; }
+            else if(const auto p=aiverse::platform::windowPresenceArgument(argv[i]);p!=aiverse::platform::WindowPresence::Foreground)
+                setenv(aiverse::platform::windowPresenceEnvName(p),"1",1);   // Studio and every game it starts
+            else { std::fprintf(stderr,"Usage: AiverseStudioHTML5 [--dev] [--html-composite] [--listen PORT] [--project /path/to/project] [--no-focus|--background]\n"); return 2; }
         }
         // Without --project, reopen the last project chosen in the Open panel.
         if(project.empty()) {
@@ -1525,6 +1534,7 @@ int aiverseMain(int argc,char** argv) {
             [NSApplication sharedApplication];
             const auto association = aiverse::editor::ensureFileAssociation(NSBundle.mainBundle.executablePath.fileSystemRepresentation);
             if (!association.empty()) std::fprintf(stderr, "%s\n", association.c_str());
+            // Regular even without focus: Studio keeps its Dock icon and menu bar; it just never activates itself
             [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
             StudioShell* shell=[[StudioShell alloc] initWithProject:project dev:dev composite:composite listenPort:listenPort];
             [NSApp setDelegate:shell];
